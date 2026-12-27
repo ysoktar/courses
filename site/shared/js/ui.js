@@ -5,6 +5,17 @@ export { h, t, EN };
 
 const SUP = { "-": "⁻", "+": "⁺", 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" };
 export const sup = (s) => [...String(s)].map((c) => SUP[c] ?? c).join("");
+/** Text with n^(log_b a), 2^k or log_2 n written with raised and lowered parts. Nodes pass through. */
+export function rich(text) {
+  if (typeof text !== "string" || !/[_^]/.test(text)) return text;
+  const parts = [];
+  let at = 0;
+  for (const m of text.matchAll(/\^\(((?:[^()]|\([^()]*\))+)\)|\^(\d+(?:[.,]\d+)?|[a-zε])|log_([a-z\d])/g)) {
+    parts.push(text.slice(at, m.index), m[3] ? ["log", h("sub", {}, m[3])] : h("sup", {}, rich(m[1] ?? m[2])));
+    at = m.index + m[0].length;
+  }
+  return [...parts, text.slice(at)];
+}
 const point = (s) => (EN ? s : s.replace(".", ",")).replace("-", "−");
 
 /** A number with `sig` significant figures: 0,0821 · 6,02 × 10²³ (a decimal comma on Turkish pages). */

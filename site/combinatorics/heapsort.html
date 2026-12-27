@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yığın sıralaması · Kombinatorik</title>
+<meta name="description" content="Yığın özelliği, HEAPIFY, doğrusal zamanda yığın kurma, sıralama ve öncelik kuyruğu.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="heapsort">
+<main><div class="content">
+
+<h1>Yığın sıralaması</h1>
+<p class="lead">Birleştirmeli sıralama hızlı ama ek bellek ister, yerleştirmeli sıralama yerinde çalışır ama yavaştır. Yığın sıralaması ikisinin iyi yanını birleştirir: Θ(n lg n) ve yerinde.</p>
+<div class="callout goals"><ul>
+<li>Diziyi ağaç, ağacı dizi olarak okumak</li><li>HEAPIFY, BUILD-HEAP ve HEAPSORT'u elle yürütmek</li><li>Yığın kurmanın neden Θ(n) olduğunu açıklamak</li><li>Öncelik kuyruğu işlemlerini yapmak</li>
+</ul></div>
+<h2>Yığın nedir?</h2>
+<p>Bir dizi, düzey düzey ve soldan doldurulan bir <strong>ikili ağaç</strong> olarak görülür. İşaretçi gerekmez, yer numaraları yeter:</p>
+\[ \text{PARENT}(i)=\lfloor i/2\rfloor\qquad \text{LEFT}(i)=2i\qquad \text{RIGHT}(i)=2i+1 \]
+<figure class="draw">
+<svg viewBox="0 0 600 236" role="img" aria-label="Yığın: ağaç ve dizi">
+<path d="M300 24L170 70M300 24L430 70M170 70L100 118M170 70L240 118M430 70L365 118M430 70L495 118M100 118L62 164M100 118L138 164M240 118L212 164" class="ln"/>
+<g class="node"><circle cx="300" cy="24" r="17"/><circle cx="170" cy="70" r="17"/><circle cx="430" cy="70" r="17"/><circle cx="100" cy="118" r="17"/><circle cx="240" cy="118" r="17"/><circle cx="365" cy="118" r="17"/><circle cx="495" cy="118" r="17"/><circle cx="62" cy="164" r="17"/><circle cx="138" cy="164" r="17"/><circle cx="212" cy="164" r="17"/></g>
+<g text-anchor="middle"><text x="300" y="29">16</text><text x="170" y="75">14</text><text x="430" y="75">10</text><text x="100" y="123">8</text><text x="240" y="123">7</text><text x="365" y="123">9</text><text x="495" y="123">3</text><text x="62" y="169">2</text><text x="138" y="169">4</text><text x="212" y="169">1</text></g>
+<g class="fl"><rect x="100" y="196" width="40" height="24"/><rect x="140" y="196" width="40" height="24"/><rect x="180" y="196" width="40" height="24"/><rect x="220" y="196" width="40" height="24"/><rect x="260" y="196" width="40" height="24"/><rect x="300" y="196" width="40" height="24"/><rect x="340" y="196" width="40" height="24"/><rect x="380" y="196" width="40" height="24"/><rect x="420" y="196" width="40" height="24"/><rect x="460" y="196" width="40" height="24"/></g>
+<g text-anchor="middle"><text x="120" y="213">16</text><text x="160" y="213">14</text><text x="200" y="213">10</text><text x="240" y="213">8</text><text x="280" y="213">7</text><text x="320" y="213">9</text><text x="360" y="213">3</text><text x="400" y="213">2</text><text x="440" y="213">4</text><text x="480" y="213">1</text></g><g text-anchor="middle"><text x="120" y="234" class="mut">1</text><text x="160" y="234" class="mut">2</text><text x="200" y="234" class="mut">3</text><text x="240" y="234" class="mut">4</text><text x="280" y="234" class="mut">5</text><text x="320" y="234" class="mut">6</text><text x="360" y="234" class="mut">7</text><text x="400" y="234" class="mut">8</text><text x="440" y="234" class="mut">9</text><text x="480" y="234" class="mut">10</text></g>
+</svg>
+<figcaption>Aynı yığın iki biçimde. 2. yerdeki 14'ün çocukları 4. ve 5. yerdedir: 8 ve 7.</figcaption>
+</figure>
+<p><strong>Maks-yığın özelliği:</strong> kök dışındaki her i için A[PARENT(i)] ≥ A[i]. Demek ki en büyük eleman köktedir. Yan yana duran düğümler arasında ise hiçbir düzen yoktur: yığın sıralı bir dizi değildir. n düğümün yüksekliği ⌊lg n⌋'dir; ⌊n/2⌋'den sonraki yerlerin hepsi yapraktır.</p>
+<div class="quiz" data-answer="3">
+<p>⟨23, 17, 14, 6, 13, 10, 1, 5, 7, 12⟩ bir maks-yığın mı?</p>
+<ol>
+<li data-why="4. yerin çocuklarına bakın.">Evet.</li>
+<li data-why="Kardeşler arasında kural yok.">Hayır, 14 &lt; 17.</li>
+<li data-why="A[9] = 7, ebeveyni A[4] = 6.">Hayır, 7, ebeveyni 6'dan büyük.</li>
+<li data-why="Yığın sıralı olmak zorunda değil.">Hayır, sıralı değil.</li>
+</ol>
+<div class="explain">Her i ≥ 2 için A[⌊i/2⌋] ≥ A[i] denetlenir. i = 9'da bozulur.</div>
+</div>
+
+<h2>HEAPIFY</h2>
+<p>Durum: i'nin iki alt ağacı da yığın, ama A[i] çocuklarından küçük olabilir. A[i], üçünün en büyüğüyle yer değiştirerek aşağı <strong>süzülür</strong>; durduğunda i'nin altı bir yığındır.</p>
+<pre class="code"><span>HEAPIFY(A, i, n)</span><span>    l ← 2i,  r ← 2i + 1,  largest ← i</span><span>    if l ≤ n and A[l] &gt; A[largest] then largest ← l</span><span>    if r ≤ n and A[r] &gt; A[largest] then largest ← r</span><span>    if largest ≠ i then</span><span>        A[i] ↔ A[largest]</span><span>        HEAPIFY(A, largest, n)</span></pre>
+<p>Her adım bir düzey iner: h yüksekliğindeki düğümde O(h), en kötü O(lg n).</p>
+<h2>Yığın kurmak</h2>
+<p>Yapraklar zaten tek elemanlı yığınlardır. Onlardan önceki düğümlerden başlayıp <strong>sondan başa</strong> HEAPIFY çağrılır:</p>
+<pre class="code"><span>BUILD-HEAP(A, n)</span><span>    for i ← ⌊n/2⌋ downto 1</span><span>        HEAPIFY(A, i, n)</span></pre>
+<div data-widget="heap" data-mode="build"></div>
+<div class="callout why" data-label="n/2 çağrı × O(lg n) = O(n lg n) değil mi?">
+<p>Doğru ama sıkı değil: çağrıların çoğu ağacın dibindedir ve kısa sürer. h yüksekliğinde en çok ⌈n/2ʰ⁺¹⌉ düğüm vardır:</p>
+\[ \sum_{h=0}^{\lfloor\lg n\rfloor}\Bigl\lceil\frac n{2^{h+1}}\Bigr\rceil O(h)=O\Bigl(n\sum_{h=0}^{\infty}\frac h{2^h}\Bigr)=O(2n)=O(n) \]
+<p>\( \sum h/2^h = 2 \) toplamını <a href="manipulation.html">19. konuda</a> kendiniz bulacaksınız.</p>
+</div>
+<h2>Sıralama</h2>
+<ol><li>Yığını kur: Θ(n).</li><li>En büyük köktedir. Son elemanla yer değiştir; artık yerindedir. Yığını bir kısalt.</li><li>Yeni kökü HEAPIFY ile süz. 2'ye dön, n − 1 kez.</li></ol>
+<div data-widget="heap" data-mode="sort"></div>
+<p>Toplam Θ(n) + (n − 1)·O(lg n) = O(n lg n), ek bellek sabit.</p>
+<h2>Öncelik kuyruğu</h2>
+<p>Yığının sıralamadan daha çok kullanıldığı yer: en önemli işi hızla veren bir bekleme sırası. İşletim sisteminde süreçler, bir oyunda olaylar böyle beklenir.</p>
+<table class="simple"><tbody><tr><td>MAXIMUM</td><td>A[1]'i oku</td><td>Θ(1)</td></tr><tr><td>EXTRACT-MAX</td><td>A[1]'i al, son elemanı köke koy, HEAPIFY</td><td>O(lg n)</td></tr><tr><td>INCREASE-KEY(i, k)</td><td>anahtarı büyüt, ebeveyninden büyük oldukça yukarı taşı</td><td>O(lg n)</td></tr><tr><td>INSERT(k)</td><td>sona ekle, sonra yukarı taşı</td><td>O(lg n)</td></tr></tbody></table>
+<p>Yukarıdaki araçta EXTRACT-MAX ve INSERT'i de deneyin. Biri aşağı süzer, öteki yukarı taşır.</p>
+<div data-widget="drill" data-topic="heapsort"></div>
+<div class="callout key" data-label="Bu konudan aklınızda kalsın"><ul>
+<li>Çocuklar 2i ve 2i + 1, ebeveyn ⌊i/2⌋.</li><li>HEAPIFY yalnızca alt ağaçlar zaten yığınsa çalışır; bu yüzden kurma sondan başa gider.</li><li>Kurma Θ(n), sıralama O(n lg n), kuyruk işlemleri O(lg n).</li>
+</ul></div>
+
+</div></main>
+</body>
+</html>

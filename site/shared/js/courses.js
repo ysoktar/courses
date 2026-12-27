@@ -45,6 +45,13 @@ export const COURSES = [
     logo: '<path d="M11 3v7.500L4.600 21.200A2.600 2.600 0 0 0 6.800 25h14.400a2.600 2.600 0 0 0 2.200-3.800L17 10.500V3" fill="none" stroke="var(--text-2)" stroke-width="2" stroke-linejoin="round"/><path d="M8.100 17h11.800l2.300 4a1.400 1.400 0 0 1-1.200 2.100H7a1.400 1.400 0 0 1-1.200-2.100z" fill="var(--accent)"/><path d="M9.300 3h9.400" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="20" r="1.300" fill="var(--accent-ink)"/><circle cx="16.200" cy="18.800" r="1" fill="var(--accent-ink)"/>',
   },
   {
+    id: "combinatorics", code: "BİL 133", layout: "suffix", accent: ["#1f5fbf", "#86b1f7"],
+    title: "Kombinatorik", title_en: "Combinatorics", brand: "Kombinatorik", brand_en: "Combinatorics",
+    desc: "Mantık ve kanıt, algoritma çözümlemesi, yinelemeler ve toplamlar; yazdığınız kanıtı satır satır denetleyen bir atölyeyle.",
+    desc_en: "Logic and proof, analysis of algorithms, recurrences and sums, with a workshop that checks your proofs line by line.",
+    logo: '<path d="M18.5 5H6.500l6.800 9-6.800 9h12" fill="none" stroke="var(--accent)" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21.500" cy="14" r="2.300" fill="var(--text-2)"/>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

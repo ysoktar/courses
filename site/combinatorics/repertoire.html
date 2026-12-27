@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dağarcık yöntemi · Kombinatorik</title>
+<meta name="description" content="Genel yinelemeyi basit fonksiyonlarla çözmek; ikilik düzende Josephus.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="repertoire">
+<main><div class="content">
+
+<h1>Dağarcık yöntemi</h1>
+<p class="lead">Genel bir yinelemeyi tek seferde çözmek yerine, yanıtını zaten bildiğiniz birkaç basit durumdan genel çözümü kurarsınız.</p>
+<div class="callout goals"><ul>
+<li>Genel yinelemenin çözümünü A(n)α + B(n)β + C(n)γ biçiminde yazmak</li><li>Basit f(n)'ler seçip katsayı denklemleri çıkarmak</li><li>Josephus'u ikilik düzende okumak</li>
+</ul></div>
+<h2>Soruyu genelleştirmek</h2>
+<p>Josephus yinelemesindeki sayıları harflerle değiştirelim. J için α = 1, β = −1, γ = 1:</p>
+\[ f(1)=\alpha,\qquad f(2n)=2f(n)+\beta,\qquad f(2n+1)=2f(n)+\gamma \]
+<table class="simple"><thead><tr><th>n</th><th>f(n)</th></tr></thead><tbody><tr><td>1</td><td>α</td></tr><tr><td>2</td><td>2α + β</td></tr><tr><td>3</td><td>2α + γ</td></tr><tr><td>4</td><td>4α + 3β</td></tr><tr><td>5</td><td>4α + 2β + γ</td></tr><tr><td>6</td><td>4α + β + 2γ</td></tr><tr><td>7</td><td>4α + 3γ</td></tr></tbody></table>
+<p>Görülen kural: f(n) = A(n)α + B(n)β + C(n)γ. n = 2ᵐ + l için A(n) = 2ᵐ, B(n) = 2ᵐ − 1 − l, C(n) = l. Bunu tümevarımla göstermek uzun ve sıkıcıdır; daha akıllıcası var.</p>
+
+<h2>Yöntemin fikri</h2>
+<p>A, B, C, <em>α, β, γ'ya bağlı değildir</em>. O hâlde hangi α, β, γ'yı seçersek seçelim aynı A, B, C'yi görürüz. Kolay seçimler yapıp üç denklem kuralım. Tersinden gidiyoruz: önce basit bir <strong>f(n)</strong> seçiyoruz, sonra onu üreten sabitleri buluyoruz.</p>
+<div class="callout example" data-label="Üç seçim"><ul>
+<li><strong>f(n) = 1.</strong> 1 = α; 1 = 2 + β, β = −1; 1 = 2 + γ, γ = −1. Demek ki <strong>A − B − C = 1</strong>.</li>
+<li><strong>f(n) = n.</strong> 1 = α; 2n = 2n + β, β = 0; 2n + 1 = 2n + γ, γ = 1. Demek ki <strong>A + C = n</strong>.</li>
+<li><strong>α = 1, β = γ = 0.</strong> f her ikiye katlamada ikiye katlanır: f(n) = 2ᵐ. Demek ki <strong>A = 2ᵐ</strong>.</li></ul>
+<p>C = n − A = l ve B = A − 1 − C = 2ᵐ − 1 − l. Bitti. J(n) = A − B + C = 2ᵐ − (2ᵐ − 1 − l) + l = 2l + 1. ✓</p>
+</div>
+<div data-widget="repertoire"></div>
+<ol class="rule-list"><li>Yinelemenin f'ye göre <strong>doğrusal</strong> olduğunu görün; çözümü harflerin toplamı olarak yazın.</li><li>Harf sayısı kadar <strong>bağımsız</strong> f seçin: 1, n, n², 2ⁿ, (−1)ⁿ gibi.</li><li>Her f için sabitleri bulun. Sabitler n'ye bağlı çıkarsa o f işe yaramaz, başkasını seçin.</li><li>Denklem sistemini çözün, küçük bir n ile sınayın.</li></ol>
+<div class="callout example" data-label="f(1) = α, f(n) = 4f(n/2) + βn² + γ (n = 2ᵏ)">
+<details class="disclosure"><summary>Kendiniz deneyin, sonra açın</summary><div class="disclosure-body">
+<ul><li>f(n) = 1: 1 = α; 1 = 4 + βn² + γ → β = 0, γ = −3. <strong>A − 3C = 1</strong></li><li>f(n) = n²: α = 1; n² = n² + βn² + γ → β = γ = 0. <strong>A = n²</strong></li><li>f(n) = n² lg n: α = 0; n² lg n = 4(n²/4)(lg n − 1) + βn² + γ → β = 1, γ = 0. <strong>B = n² lg n</strong></li></ul>
+\[ f(n)=\alpha n^2+\beta n^2\lg n+\gamma\,\frac{n^2-1}3 \]
+</div></details></div>
+<div class="callout fix" data-label="Bu akıl yürütmede ne yanlış?">
+<p>T(0) = α, T(n) = βT(n−1) + γ yinelemesinde de üç harf var. “O hâlde T(n) = A(n)α + B(n)β + C(n)γ yazıp dağarcık yöntemini uygularım.”</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>T(2) = β²α + βγ + γ. İçinde β² ve βγ var: T, <strong>β'ya göre doğrusal değil</strong>, çünkü β bilinmeyen T ile çarpılıyor. Harflerin yalnızca <em>eklenen</em> terimlerde ve başlangıçta durması gerekir. Burada β sabit bir sayı gibi görülüp yalnızca α ve γ için T(n) = A(n)α + C(n)γ yazılabilir: A = βⁿ, C = (βⁿ − 1)/(β − 1).</p>
+</div></details></div>
+
+<h2>Josephus ikilik düzende</h2>
+<p>n = 2ᵐ + l, l'nin ikilik yazılışı b<sub>m−1</sub>…b₀ olsun. n = (1 b<sub>m−1</sub> … b₀)₂. 2l + 1 ne demek? l'yi sola kaydır, sona 1 yaz:</p>
+\[ J\bigl((1\,b_{m-1}\ldots b_1b_0)_2\bigr)=(b_{m-1}\ldots b_1b_0\,1)_2 \]
+<p><strong>Baştaki 1 sona geçer.</strong> n = 100 = (1100100)₂ → (1001001)₂ = 73. Bu bir algoritmadır: hiç özyineleme olmadan tek bir kaydırma.</p>
+<div class="callout beyond" data-label="J'yi tekrar tekrar uygulamak">
+<p>J(J(…J(n)…)) bir yerde durur. Kaydırırken başa gelen sıfırlar düşer, sonunda yalnızca 1'ler kalır. n'nin ikilik yazılışındaki 1 sayısı ν(n) ise sabitlenen değer 2<sup>ν(n)</sup> − 1'dir. J(n) = n tam olarak n = 2ᵏ − 1 olduğunda.</p>
+</div>
+<div class="callout beyond" data-label="J(n) = n/2">
+<p>Baştaki tahminimiz ne zaman doğru? 2l + 1 = (2ᵐ + l)/2, yani l = (2ᵐ − 2)/3. m tek olunca bu bir tam sayıdır: n = 2, 10, 42, 170, … İkilik düzende (10)₂, (1010)₂, (101010)₂: sola ve sağa çevrimli kaydırma aynı sonucu verir.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>R(0) = α, R(n) = R(n−1) + β + γn için f(n) = n hangi denklemi verir?</p>
+<ol>
+<li data-why="α = R(0) = 0 çıkar.">A(n) = n</li>
+<li data-why="n = (n − 1) + β + γn'den γ = 0.">C(n) = n</li>
+<li data-why="α = 0, β = 1, γ = 0.">B(n) = n</li>
+<li data-why="α = 0 olduğundan A görünmez.">A(n) + B(n) = n</li>
+</ol>
+<div class="explain">n = n − 1 + β + γn her n için ancak β = 1, γ = 0 ile tutar.</div>
+</div>
+<div data-widget="drill" data-topic="repertoire"></div>
+<div class="callout key" data-label="Bu konudan aklınızda kalsın"><ul>
+<li>Önce f'yi seç, sonra sabitleri bul.</li><li>Harf sayısı kadar bağımsız denklem gerekir.</li><li>Yalnızca doğrusal yinelemelerde çalışır.</li><li>J(n): ikilik yazılışta baştaki 1'i sona al.</li>
+</ul></div>
+
+</div></main>
+</body>
+</html>

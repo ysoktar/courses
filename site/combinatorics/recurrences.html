@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yinelemeleri çözmek · Kombinatorik</title>
+<meta name="description" content="Yerine koyma yöntemi, daha güçlü varsayım, özyineleme ağacı ve değişken değiştirme.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="recurrences">
+<main><div class="content">
+
+<h1>Yinelemeleri çözmek</h1>
+<p class="lead">Kendini çağıran bir algoritmanın süresi de kendini çağıran bir eşitlikle verilir. Bu konuda T(n) = 2T(n/2) + n gibi bir eşitlikten Θ(n lg n) sonucuna ulaşıyoruz.</p>
+<div class="callout goals"><ul>
+<li>Yerine koyma yöntemiyle (tahmin et, tümevarımla kanıtla) sınır göstermek</li><li>Tümevarım tıkanınca varsayımı güçlendirmek</li><li>Özyineleme ağacı çizip düzeyleri toplamak</li><li>Değişken değiştirerek √n'li yinelemeleri çözmek</li>
+</ul></div>
+<div class="callout note" data-label="İki sessiz anlaşma">
+<p>Taban değerini yazmayız: küçük n için T(n) sabittir ve Θ sonucunu değiştirmez. ⌊n/2⌋ yerine n/2 yazarız: sonuç yine değişmez.</p>
+</div>
+<h2>Özyineleme ağacı</h2>
+<p>Her düğüm bir çağrının <em>kendi</em> işidir, alt çağrılar çocuklarıdır. Üç adım: bir düğümün işi, bir düzeyin toplamı, düzeylerin toplamı.</p>
+<div data-widget="rectree"></div>
+<div class="callout example" data-label="T(n) = 8T(n/2) + n">
+<details class="disclosure"><summary>Adım adım</summary><div class="disclosure-body"><ol>
+<li>i. düzeyde 8ⁱ düğüm, her birinin işi n/2ⁱ. Düzey toplamı: 8ⁱ · n/2ⁱ = 4ⁱn.</li>
+<li>Ağaç n/2ⁱ = 1 olunca, yani i = lg n'de biter.</li>
+<li>\( \displaystyle\sum_{i=0}^{\lg n}4^i n = n\cdot\frac{4^{\lg n+1}-1}{3}=n\cdot\frac{4n^2-1}{3}=\Theta(n^3) \)</li></ol>
+<p>4<sup>lg n</sup> = n<sup>lg 4</sup> = n². Toplama yapraklar egemen: 8<sup>lg n</sup> = n³ yaprak var.</p>
+</div></details></div>
+<div class="callout example" data-label="Eşit olmayan dallar: T(n) = T(n/4) + T(n/2) + n²">
+<figure class="draw">
+<svg viewBox="0 0 600 190" role="img" aria-label="T(n) = T(n/4) + T(n/2) + n² ağacı">
+<path d="M210 34L110 74M210 34L320 74M110 96L60 134M110 96L160 134M320 96L270 134M320 96L372 134" class="ln thin"/><g text-anchor="middle"><text x="210" y="28">n²</text><text x="110" y="90">(n/4)²</text><text x="320" y="90">(n/2)²</text><text x="58" y="150">(n/16)²</text><text x="162" y="150">(n/8)²</text><text x="268" y="150">(n/8)²</text><text x="374" y="150">(n/4)²</text><text x="210" y="178">⋮</text></g>
+<path d="M400 24H470M400 86H470M430 146H470" class="ln thin dash"/><text x="482" y="29">n²</text><text x="482" y="91">(5/16) n²</text><text x="482" y="151">(5/16)² n²</text>
+</svg>
+<figcaption>Satırların toplamı geometrik olarak küçülür; ilk satır sonucu belirler.</figcaption>
+</figure>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Bir düğümün işi m² ise çocuklarının toplamı (m/4)² + (m/2)² = (5/16)m². Demek ki her düzey öncekinin 5/16'sı:</p>
+\[ T(n)\le n^2\Bigl(1+\tfrac5{16}+\bigl(\tfrac5{16}\bigr)^2+\cdots\Bigr)=n^2\cdot\frac1{1-5/16}=\frac{16}{11}n^2 \]
+<p>Kök tek başına n² tuttuğundan T(n) = Θ(n²). Dallar farklı derinlikte biter, ama sonsuz toplam üst sınır verdiği için önemi yok.</p>
+</div></details></div>
+<div class="callout key" data-label="Üç davranış"><ul><li>Düzeyler <strong>küçülüyorsa</strong> kök kazanır: T(n) = Θ(f(n)).</li><li>Düzeyler <strong>eşitse</strong> düzey sayısıyla çarpılır: Θ(f(n) lg n).</li><li>Düzeyler <strong>büyüyorsa</strong> yapraklar kazanır: Θ(yaprak sayısı).</li></ul></div>
+
+<h2>Yerine koyma yöntemi</h2>
+<p>Ağaç iyi bir tahmin verir, kanıtı <a href="induction.html#strong">güçlü tümevarım</a> verir: (1) sonucun biçimini tahmin edin, (2) sabitlerle yazıp tümevarımla gösterin.</p>
+<div class="callout example" data-label="T(n) = 4T(n/2) + n için T(n) = O(n³)">
+<p>k &lt; n için T(k) ≤ ck³ olsun. Hedef T(n) ≤ cn³. İfadeyi <strong>istenen − artık</strong> biçiminde yazın:</p>
+\[ T(n)\le 4c\Bigl(\frac n2\Bigr)^3+n=\frac c2n^3+n=\underbrace{cn^3}_{\text{istenen}}-\underbrace{\Bigl(\frac c2n^3-n\Bigr)}_{\text{artık}}\le cn^3 \]
+<p>Artık, c ≥ 2 ve n ≥ 1 için negatif değildir. Taban için c'yi yeterince büyük seçeriz. Doğru, ama sıkı değil.</p>
+</div>
+<h3>Tıkanınca: daha güçlü varsayım</h3>
+<p>Aynı yineleme için O(n²) deneyelim, T(k) ≤ ck²: T(n) ≤ 4c(n/2)² + n = cn² + n. Buradan cn² + n ≤ cn² <strong>çıkmaz</strong>. “cn² + n = O(n²)” demek de olmaz: tümevarım, varsayımın <em>aynı c ile</em> geri gelmesini ister.</p>
+<p>Şaşırtıcı çare, <em>daha azını</em> iddia etmektir: T(k) ≤ c₁k² − c₂k.</p>
+\[ T(n)\le 4\Bigl(c_1\frac{n^2}4-c_2\frac n2\Bigr)+n=c_1n^2-2c_2n+n=c_1n^2-c_2n-(c_2-1)\,n\le c_1n^2-c_2n \]
+<p>c₂ ≥ 1 yeter. Daha güçlü iddia, tümevarımda daha güçlü bir varsayım da verdiği için kanıtı kolaylaştırır.</p>
+<div class="quiz" data-answer="4">
+<p>“T(n) = 2T(n/2) + n. T(k) ≤ ck varsayılsın. T(n) ≤ cn + n = O(n).” Hata nerede?</p>
+<ol>
+<li data-why="Taban eklense de sonuç yanlış kalır.">Taban durumu yok.</li>
+<li data-why="Doğru yanıt Θ(n lg n).">Hata yok.</li>
+<li data-why="O zaman kanıt döngüsel olurdu.">Varsayım n için de yapılmalıydı.</li>
+<li data-why="Her adımda c büyüyor.">cn + n ≤ cn gösterilmedi.</li>
+</ol>
+<div class="explain">Her düzeyde sabit 1 artar; lg n düzey sonunda c + lg n olur. O artık sabit değildir ve sonuç n lg n'dir.</div>
+</div>
+
+<h2>Değişken değiştirme</h2>
+<div class="callout example" data-label="T(n) = 2T(√n) + lg n">
+<p>Kök, kesir gibi değildir; ama üslü yazınca öyle olur. n = 2ᵐ, m = lg n alın:</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+\[ T(2^m)=2T(2^{m/2})+m \]
+<p>S(m) = T(2ᵐ) dersek S(m) = 2S(m/2) + m. Bu tanıdık: S(m) = Θ(m lg m). Geri dönünce T(n) = Θ(lg n · lg lg n).</p>
+</div></details></div>
+<div data-widget="drill" data-topic="recurrences"></div>
+<div class="callout key" data-label="Bu konudan aklınızda kalsın"><ul>
+<li>Önce ağaçla tahmin, sonra tümevarımla kanıt.</li><li>Tümevarımda O gizlemeyin: sabiti açıkça taşıyın.</li><li>Artık negatifse küçük bir terim çıkarın.</li><li>√n görünce n = 2ᵐ.</li>
+</ul></div>
+
+</div></main>
+</body>
+</html>

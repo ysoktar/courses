@@ -8,7 +8,7 @@ const SKIP = "a, h1, h2, h3, h4, button, input, select, label, svg, table, summa
 
 /**
  * The glossary of a course as { matchTerms, annotateGlossary }.
- * terms: [{ id, page, tr, en, d, e, m: [beginnings in Turkish], me: [in English] }]
+ * terms: [{ id, page, tr, en, d, e, m: [beginnings in Turkish], me: [in English], on?: [the only pages where the word means this] }]
  */
 export function glossaryOf(TERMS) {
   const BY_ID = new Map(TERMS.map((x) => [x.id, x]));
@@ -27,7 +27,7 @@ export function glossaryOf(TERMS) {
       const hits = [];
       for (const m of node.nodeValue.matchAll(RE)) {
         const id = source[m.findIndex((v, k) => k > 0 && v !== undefined) - 1][1];
-        if (seen.has(id)) continue;
+        if (seen.has(id) || (BY_ID.get(id).on && !BY_ID.get(id).on.includes(page))) continue;
         seen.add(id);
         hits.push([m.index, m[0].length, termSpan(m[0], { term: id })]);
       }

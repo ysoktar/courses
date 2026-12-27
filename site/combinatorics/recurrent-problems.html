@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yinelemeli problemler · Kombinatorik</title>
+<meta name="description" content="Hanoi kulesi, düzlemi bölen doğrular ve Josephus problemi.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="recurrent-problems">
+<main><div class="content">
+
+<h1>Yinelemeli problemler</h1>
+<p class="lead">Üç klasik problem, tek yol: küçük durumlara bak, büyüğü küçüğe bağlayan yinelemeyi bul, kapalı formu tahmin et, tümevarımla kanıtla.</p>
+<div class="callout goals"><ul>
+<li>Bir problemden yineleme çıkarmak ve iki yönünü de (≤ ve ≥) savunmak</li><li>Yinelemeyi açarak kapalı form bulmak</li><li>Josephus sayısını n = 2ᵐ + l yazarak hesaplamak</li>
+</ul></div>
+<h2>Hanoi kulesi</h2>
+<p>n disk, büyükten küçüğe bir çubukta dizili. Hepsi başka bir çubuğa taşınacak. Her hamlede tek disk taşınır, büyük disk küçüğün üstüne konamaz. En az kaç hamle?</p>
+<div data-widget="hanoi"></div>
+<p>T(n) en az hamle sayısı olsun. Küçük durumlar: T(0) = 0, T(1) = 1, T(2) = 3.</p>
+<ul><li><strong>Yeter:</strong> üstteki n − 1 diski ortaya taşı, en büyüğü yerine koy, n − 1 diski üstüne taşı. T(n) ≤ 2T(n−1) + 1.</li><li><strong>Gerekli:</strong> en büyük disk oynayabilmek için öteki n − 1 diskin hepsi tek bir çubukta olmalı (T(n−1) hamle), bir kez oynamalı (1), sonra hepsi üstüne gelmeli (T(n−1)). T(n) ≥ 2T(n−1) + 1.</li></ul>
+\[ T_0=0,\qquad T_n=2T_{n-1}+1 \]
+<div class="callout gotcha" data-label="İki yön de gerekli">
+<p>Bir yöntem bulmak yalnızca “≤” verir. Daha iyisinin olmadığını göstermeden “en az” denemez.</p>
+</div>
+<h3>Kapalı form</h3>
+<p>0, 1, 3, 7, 15, 31, … Tahmin: Tₙ = 2ⁿ − 1. Tümevarım: T₀ = 2⁰ − 1 = 0; Tₙ = 2(2ⁿ⁻¹ − 1) + 1 = 2ⁿ − 1. ∎</p>
+<div class="callout why" data-label="Tahmin etmeden">
+<p>İki yana 1 ekleyin: Tₙ + 1 = 2(Tₙ₋₁ + 1). Uₙ = Tₙ + 1 her adımda ikiye katlanır, Uₙ = 2ⁿ. Efsanedeki 64 disk, saniyede bir hamleyle 585 milyar yıl sürer.</p>
+</div>
+
+<h2>Düzlemdeki doğrular</h2>
+<p>n düz bıçak darbesiyle bir pizza en çok kaç parça olur? Yani n doğru düzlemi en çok kaç bölgeye ayırır?</p>
+<div data-widget="lines"></div>
+<p>1, 2, 4 sayıları 2ⁿ'yi düşündürür, ama L₃ = 7. Yeni doğru, öncekileri en çok n − 1 <em>farklı</em> noktada keser (paralel olmamalı, üçü bir noktadan geçmemeli) ve bu noktalar onu n parçaya ayırır. Her parça bir bölgeyi ikiye böler:</p>
+\[ L_0=1,\qquad L_n=L_{n-1}+n \]
+<p>Bu kez yinelemeyi <strong>açalım</strong>:</p>
+\[ L_n=L_{n-1}+n=L_{n-2}+(n-1)+n=\cdots=L_0+1+2+\cdots+n=\frac{n(n+1)}2+1 \]
+<div class="callout example" data-label="Kırık doğrular">
+<p>Her doğru yerine bir V, yani aynı noktadan çıkan iki ışın çizilse?</p>
+<figure class="draw">
+<svg viewBox="0 0 600 180" role="img" aria-label="Bir V ve onun uzantıları">
+<path d="M100 100L20 20M100 100L200 30" class="ln hot"/><path d="M100 100L160 160M100 100L20 156" class="ln dash thin"/><text x="106" y="60">1</text><text x="100" y="146">2</text><text x="100" y="174" text-anchor="middle" class="mut">bir V: 2 bölge</text><text x="40" y="92" class="mut">2</text><text x="160" y="98" class="mut">2</text>
+<path d="M330 90L560 20M330 90L560 130" class="ln hot"/><path d="M520 80L300 24M520 80L300 146" class="ln cold"/><g text-anchor="middle"><text x="440" y="82">1</text><text x="306" y="92">2</text><text x="552" y="82">3</text><text x="440" y="26">4</text><text x="440" y="146">5</text><text x="345" y="66">6</text><text x="345" y="118">7</text></g><text x="440" y="174" text-anchor="middle" class="mut">iki V: 7 bölge</text>
+</svg>
+<figcaption>Kesik çizgiler çizilseydi solda 4 bölge olurdu; eksik olunca alttaki üçü birleşir ve 2 kalır.</figcaption>
+</figure>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>V'nin kollarını uzatırsanız 2n doğru olur. Uzatılmayan kısımlar her V'de 2 bölge kaybettirir:</p>
+\[ Z_n=L_{2n}-2n=\frac{2n(2n+1)}2+1-2n=2n^2-n+1 \]
+<p>Z₁ = 2, Z₂ = 7, Z₃ = 16. Büyük n için Zₙ ≈ 4Lₙ: V'ler dört kat bölge verir.</p>
+</div></details></div>
+
+<h2>Josephus problemi</h2>
+<p>1'den n'ye numaralı kişiler çember olmuş. 1'den başlayarak her ikinci kişi çıkar. En son kim kalır? Bu sayıya J(n) diyelim.</p>
+<div data-widget="josephus"></div>
+<p>Önce tahmin: n = 10 için n/2 = 5 çıkar. Ama J(2) = 1, J(4) = 1. J(n) = n/2 iddiası ilk küçük durumda düşer. Yine de gözlem işe yarar: J(n) hep <strong>tektir</strong>, çünkü ilk turda bütün çiftler gider.</p>
+<ul><li><strong>2n kişi:</strong> bir turda çiftler gider, 1, 3, 5, …, 2n−1 kalır. Şimdi k. sıradakinin eski numarası 2k − 1. J(2n) = 2J(n) − 1.</li><li><strong>2n + 1 kişi:</strong> çiftlerden hemen sonra 1 gider, 3, 5, …, 2n+1 kalır. k. sıradakinin eski numarası 2k + 1. J(2n+1) = 2J(n) + 1.</li></ul>
+<table class="simple"><tbody><tr><th>n</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>…</td><td>15</td><td>16</td></tr><tr><th>J(n)</th><td>1</td><td>1</td><td>3</td><td>1</td><td>3</td><td>5</td><td>7</td><td>1</td><td>3</td><td>5</td><td>…</td><td>15</td><td>1</td></tr></tbody></table>
+<p>İkinin kuvvetlerinde 1'e döner, arada ikişer artar:</p>
+\[ J(2^m+l)=2l+1,\qquad 0\le l<2^m \]
+<div class="callout example" data-label="Tümevarımla kanıt">
+<p>m üzerinde. m = 0: l = 0, J(1) = 1. ✓ Adımda m &gt; 0.</p>
+<ul><li><strong>l çift:</strong> J(2ᵐ + l) = 2J(2ᵐ⁻¹ + l/2) − 1 = 2(2·l/2 + 1) − 1 = 2l + 1.</li><li><strong>l tek:</strong> J(2ᵐ + l) = 2J(2ᵐ⁻¹ + (l−1)/2) + 1 = 2((l − 1) + 1) + 1 = 2l + 1. ∎</li></ul>
+</div>
+<div class="quiz" data-answer="2">
+<p>J(100) = ?</p>
+<ol>
+<li data-why="100 ikinin kuvveti değil.">1</li>
+<li data-why="100 = 64 + 36, 2·36 + 1.">73</li>
+<li data-why="l + 1 değil 2l + 1.">37</li>
+<li data-why="J her zaman tektir.">50</li>
+</ol>
+<div class="explain">100 = 2⁶ + 36 → 2·36 + 1 = 73.</div>
+</div>
+<div data-widget="drill" data-topic="recurrent-problems"></div>
+<div class="callout key" data-label="Bu konudan aklınızda kalsın"><ul>
+<li>Küçük durumlar → yineleme → kapalı form → kanıt.</li><li>Tₙ = 2ⁿ − 1, Lₙ = n(n+1)/2 + 1, J(2ᵐ + l) = 2l + 1.</li><li>Üç örnekten kural çıkarmayın: 1, 2, 4, 7.</li>
+</ul></div>
+
+</div></main>
+</body>
+</html>

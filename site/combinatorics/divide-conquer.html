@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Böl ve yönet · Kombinatorik</title>
+<meta name="description" content="Birleştirmeli sıralama, ikili arama, üs alma, matris çarpımı ve ters ikilileri saymak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="divide-conquer">
+<main><div class="content">
+
+<h1>Böl ve yönet</h1>
+<p class="lead">Problemi aynı türden daha küçük parçalara böl, parçaları çöz, sonuçları birleştir. Bütün ustalık, az parçaya bölüp ucuza birleştirmektedir.</p>
+<div class="callout goals"><ul>
+<li>Birleştirmeli sıralamayı yürütmek ve çözümlemek</li><li>Bir algoritmadan yinelemesini yazmak</li><li>Ters ikilileri Θ(n lg n)'de saymak</li><li>Strassen'in fikrini açıklamak</li>
+</ul></div>
+<h2>Birleştirmeli sıralama</h2>
+<ol><li><strong>Böl:</strong> diziyi ortadan ikiye ayır.</li><li><strong>Yönet:</strong> iki yarıyı özyinelemeyle sırala.</li><li><strong>Birleştir:</strong> iki sıralı yarıyı tek geçişte birleştir.</li></ol>
+<div data-widget="mergetool"></div>
+<p>Birleştirme her adımda bir elemanı yerine koyar: Θ(n). Demek ki</p>
+\[ T(n)=2T(n/2)+\Theta(n)=\Theta(n\lg n) \]
+<p>n lg n, n²'den yavaş büyüdüğü için birleştirmeli sıralama büyük dizilerde <a href="insertion-sort.html">yerleştirmeli sıralamayı</a> geçer. Uygulamada n ≈ 30'un altında yerleştirmeli sıralama daha hızlıdır. Bedeli de vardır: birleştirme ek Θ(n) bellek ister, yani <strong>yerinde</strong> çalışmaz.</p>
+<div class="callout example" data-label="Birleştirme yerine yerleştirmeli sıralama kullanılsa?">
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Birleştirme adımı en kötü durumda Θ(n²) olur: soldaki n/2 elemanın hepsi sağdakilerden büyükse n²/4 kaydırma gerekir. T(n) = 2T(n/2) + Θ(n²). Master teoremi 3. durum (2(n/2)² = ½n²): Θ(n²). Bölmenin bütün kazancı gider. En iyi durumda, yani sıralı girdide, birleştirme Θ(n) ve toplam Θ(n lg n) olur: yerleştirmeli sıralamanın tek başına yapacağından bile kötü.</p>
+</div></details></div>
+
+<h2>İkili arama ve üs alma</h2>
+<div data-widget="bsearch"></div>
+<p>Tek bir alt problem, birleştirme yok: T(n) = T(n/2) + Θ(1) = Θ(lg n).</p>
+<div class="callout example" data-label="aⁿ'yi lg n çarpmayla">
+\[ a^n=\begin{cases}a^{n/2}\cdot a^{n/2} & n\ \text{çift}\\ a^{(n-1)/2}\cdot a^{(n-1)/2}\cdot a & n\ \text{tek}\end{cases} \]
+<p>a<sup>n/2</sup> bir kez hesaplanıp kendisiyle çarpılır, bu yüzden yine tek alt problem: Θ(lg n). a¹³ için: a → a³ → a⁶ → a¹³, 12 yerine 5 çarpma. Aynı yöntem matrislerle Fibonacci sayılarını Θ(lg n)'de verir:</p>
+\[ \begin{pmatrix}F_{n+1}&F_n\\F_n&F_{n-1}\end{pmatrix}=\begin{pmatrix}1&1\\1&0\end{pmatrix}^n \]
+</div>
+
+<h2>Ters ikilileri saymak</h2>
+<p>i &lt; j ama A[i] &gt; A[j] ise (i, j) bir <strong>ters ikilidir</strong>. Sayıları, dizinin sıralı olmaktan ne kadar uzak olduğunu ölçer: sıralı dizide 0, ters sıralı dizide n(n−1)/2.</p>
+<p>İkili ikili bakmak Θ(n²) sürer. Böl ve yönet ile: ters ikililer ya bütünüyle solda, ya bütünüyle sağda, ya da biri solda biri sağdadır. İlk ikisini özyineleme sayar. Üçüncüsü birleştirme sırasında bedavaya gelir: <strong>sağdan bir eleman alındığında, solda bekleyen her eleman ondan büyüktür</strong>.</p>
+<div class="callout why" data-label="Neden doğru?">
+<p>Sol yarı sıralı olduğu için bekleyenler, şu anki soldaki baştan küçük değildir; o da sağdan alınandan büyüktür. Solda daha önce alınmış olanlar ise ondan büyük değildir. Bir yarıyı sıralamak, iki yarı arasındaki ters ikilileri değiştirmez, çünkü kimin hangi yarıda olduğu değişmez. ∎</p>
+</div>
+<p>Süre birleştirmeli sıralamayla aynıdır: Θ(n lg n). Yukarıdaki araç bu sayımı da gösteriyor.</p>
+
+<h2>Matris çarpımı</h2>
+<p>İki n×n matrisi tanımdan çarpmak n³ çarpma ister. Matrisleri dörde bölersek 8 küçük çarpım ve toplamalar kalır:</p>
+\[ T(n)=8T(n/2)+\Theta(n^2)=\Theta(n^3) \]
+<p>Bölmek tek başına kazandırmadı. <strong>Strassen</strong> (1969) aynı işi daha çok toplamayla ama <strong>7</strong> çarpımla yaptı:</p>
+\[ T(n)=7T(n/2)+\Theta(n^2)=\Theta(n^{\lg 7})\approx\Theta(n^{2,81}) \]
+<p>Toplamalar Θ(n²) içinde kaybolur; belirleyici olan alt problem sayısıdır, çünkü üstte o durur.</p>
+<div class="quiz" data-answer="1">
+<p>Boyutu yarıya inen alt problem sayısı 8'den 4'e inseydi (birleştirme yine Θ(n²)) süre ne olurdu?</p>
+<ol>
+<li data-why="n<sup>lg 4</sup> = n², 2. durum.">Θ(n² lg n)</li>
+<li data-why="Düzeyler eşit; lg n düzey var.">Θ(n²)</li>
+<li data-why="Sabit değil üs değişir.">Θ(n³/2)</li>
+<li data-why="Çıktıyı yazmak bile n² ister.">Θ(n<sup>1.5</sup>)</li>
+</ol>
+<div class="explain">T(n) = 4T(n/2) + Θ(n²) = Θ(n² lg n).</div>
+</div>
+<div data-widget="drill" data-topic="divide-conquer"></div>
+<div class="callout key" data-label="Bu konudan aklınızda kalsın"><ul>
+<li>Yineleme = (alt problem sayısı) · T(alt boyut) + (bölme ve birleştirme).</li><li>Sıralama n lg n, arama ve üs lg n.</li><li>Aynı alt problemi iki kez çözmeyin.</li>
+</ul></div>
+
+</div></main>
+</body>
+</html>

@@ -10,12 +10,16 @@ export function rememberPlace(course, place) {
 }
 export const lastPlace = (course) => { const p = store.get(LAST, null)?.[course]; return typeof p?.page === "string" ? p : null; };
 
+/** "#section" of a remembered place; section addresses differ between languages, so none for a place read in the other one. */
+export const placeHash = (place, lang = document.documentElement.lang) => (place.hash && place.lang === lang ? `#${place.hash}` : "");
+
 /** Pages ticked with studied.js. */
 const ticks = (prefix) => { try { return Object.keys(localStorage).filter((k) => k.startsWith(prefix) && raw.get(k) === "true").length; } catch { return 0; } };
 const DONE = {
   "graph-theory": () => Object.values(store.get("gth-progress", {}) || {}).filter((r) => r?.n > 0 && r.d?.length >= r.n).length,
   "machine-learning": () => ticks("studied:"),
   chemistry: () => ticks("chem-studied:"),
+  combinatorics: () => ticks("comb-studied:"),
   spanish: () => (store.get("hola_completed", []) || []).length,
 };
 /** How many pages (lessons, in Spanish) are marked as finished; null when the course does not record it. */

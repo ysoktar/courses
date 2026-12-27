@@ -1,5 +1,5 @@
 // The practice generator and the mock exams of a lecture course.
-import { h, t, fmt, tool, select, field, button, stats, show } from "./ui.js";
+import { h, t, fmt, rich, tool, select, field, button, stats, show } from "./ui.js";
 import { tx } from "./i18n.js";
 import { store } from "./store.js";
 
@@ -14,7 +14,7 @@ export function randomFrom(next = Math.random) {
  * The two tools of a course: { drill, mock }.
  *   nav      the site map
  *   prefix   of the storage keys
- *   drills   [{ page, name, make(r) → { q, answer, unit, steps, tol?, tolAbs? } }]; q and steps are text or nodes
+ *   drills   [{ page, name, make(r) → { q, answer, unit, steps, tol?, tolAbs? } }]; q, steps and options are text (^(…) and log_b are typeset) or nodes
  *   exams    () => import of the module with EXAMS
  *   hint     (typed / right) → a remark on a typical slip, or undefined
  *   howto, allowed   a line under the generator's title; what may be used in the exam
@@ -36,7 +36,7 @@ export function practice({ nav: NAV, prefix, drills: DRILLS, exams, hint, howto 
       let tried = false, over = false;
       const count = (right) => { if (tried) return; tried = true; score.done++; if (right) { score.right++; score.streak++; } else score.streak = 0; store.set(SCORE, score); paintTally(); };
       const say = h("p", { class: "say", "aria-live": "polite" }), steps = h("div", {});
-      const solution = () => { over = true; show(steps, h("ol", { class: "steps-out" }, q.steps.map((s) => h("li", {}, s))), h("p", { class: "small" }, h("a", { href: link(last.page) }, t(`Konu: ${title(last.page)}`, `Topic: ${title(last.page)}`)))); };
+      const solution = () => { over = true; show(steps, h("ol", { class: "steps-out" }, q.steps.map((s) => h("li", {}, rich(s)))), h("p", { class: "small" }, h("a", { href: link(last.page) }, t(`Konu: ${title(last.page)}`, `Topic: ${title(last.page)}`)))); };
       const check = () => {
         const x = answer.value;
         if (Number.isNaN(x)) { say.className = "say no"; say.textContent = t("Bir sayı yazın: 0,082 ya da 1,8e-5", "Type a number: 0.082 or 1.8e-5"); return; }
@@ -52,13 +52,13 @@ export function practice({ nav: NAV, prefix, drills: DRILLS, exams, hint, howto 
         if (!over) count(ok);
         b.setAttribute("aria-pressed", "true"); b.classList.add(ok ? "right" : "wrong");
         say.className = `say ${ok ? "ok" : "no"}`;
-        say.textContent = `${ok ? t("✓ Doğru.", "✓ Right.") : t("✗ Değil.", "✗ No.")} ${q.why?.[i] ?? ""}`;
+        show(say, ok ? t("✓ Doğru. ", "✓ Right. ") : t("✗ Değil. ", "✗ No. "), rich(q.why?.[i] ?? ""));
         if (ok) solution();
       };
       const answer = q.options ? null : field({ label: q.unit ? t(`Cevap (${q.unit})`, `Answer (${q.unit})`) : t("Cevap", "Answer"), number: true, width: 9 });
       answer?.input.addEventListener("keydown", (e) => { if (e.key === "Enter") check(); });
-      show(out, h("p", { class: "small muted" }, last.name), h("div", { class: "dr-q" }, q.q),
-        q.options && h("div", { class: "dr-options" }, q.options.map((o, i) => { const b = button(o, () => press(i, b)); return b; })),
+      show(out, h("p", { class: "small muted" }, last.name), h("div", { class: "dr-q" }, rich(q.q)),
+        q.options && h("div", { class: "dr-options" }, q.options.map((o, i) => { const b = button(rich(o), () => press(i, b)); return b; })),
         h("div", { class: "dr-answer" }, answer?.el, answer && button(t("Denetle", "Check"), check, "primary"), button(t("Çözümü göster", "Show the solution"), () => { count(false); solution(); }), button(t("Yeni soru →", "New question →"), next)), say, steps, tally);
       paintTally();
     };
@@ -81,10 +81,10 @@ export function practice({ nav: NAV, prefix, drills: DRILLS, exams, hint, howto 
         const right = exam.questions.filter((q, i) => chosen[i] === q.answer).length, pct = Math.round((100 * right) / exam.questions.length), weak = [...new Set(exam.questions.filter((q, i) => chosen[i] !== q.answer).map((q) => q.page))];
         if (pct > (best() ?? -1)) store.set(key, pct);
         show(out, stats([[t("Puan", "Score"), `${pct}`, t(`${right} / ${exam.questions.length} doğru`, `${right} of ${exam.questions.length} right`), true], [t("En iyi", "Best"), String(best())]]), weak.length ? h("p", { class: "say" }, t("Yeniden bakın: ", "Look again at: "), weak.map((p, i) => [i ? " · " : "", h("a", { href: link(p) }, title(p))])) : h("p", { class: "say ok" }, t("Hepsi doğru.", "All correct.")),
-          exam.questions.map((q, i) => h("div", { class: "mock-q" }, h("p", {}, h("b", {}, `${i + 1}. `), tx(q, "q")), h("p", { class: `say ${chosen[i] === q.answer ? "ok" : "no"}` }, chosen[i] === q.answer ? "✓ " : `✗ ${chosen[i] == null ? t("boş", "blank") : q.options[chosen[i]][t(0, 1)]} → `, q.options[q.answer][t(0, 1)]), h("p", { class: "small" }, tx(q, "why")))), h("div", {}, button(t("Yeniden başla", "Start again"), start)));
+          exam.questions.map((q, i) => h("div", { class: "mock-q" }, h("p", {}, h("b", {}, `${i + 1}. `), rich(tx(q, "q"))), h("p", { class: `say ${chosen[i] === q.answer ? "ok" : "no"}` }, chosen[i] === q.answer ? "✓ " : `✗ ${chosen[i] == null ? t("boş", "blank") : ""}`, chosen[i] !== q.answer && [chosen[i] != null && rich(q.options[chosen[i]][t(0, 1)]), " → "], rich(q.options[q.answer][t(0, 1)])), h("p", { class: "small" }, rich(tx(q, "why"))))), h("div", {}, button(t("Yeniden başla", "Start again"), start)));
         host.scrollIntoView({ block: "start" });
       };
-      show(out, h("div", { class: "mock-bar" }, clock, left, button(t("Bitir ve puanla", "Finish and mark"), finish, "primary small")), exam.questions.map((q, i) => h("fieldset", { class: "mock-q", style: { border: 0, margin: 0, paddingInline: 0, borderBottom: "1px solid var(--border)" } }, h("legend", { style: { padding: 0 } }, h("b", {}, `${i + 1}. `), tx(q, "q")), q.options.map((o, k) => h("label", {}, h("input", { type: "radio", name: `${key}-${i}`, onchange: () => { chosen[i] = k; count(); } }), h("span", {}, o[t(0, 1)]))))), h("div", {}, button(t("Bitir ve puanla", "Finish and mark"), finish, "primary")));
+      show(out, h("div", { class: "mock-bar" }, clock, left, button(t("Bitir ve puanla", "Finish and mark"), finish, "primary small")), exam.questions.map((q, i) => h("fieldset", { class: "mock-q", style: { border: 0, margin: 0, paddingInline: 0, borderBottom: "1px solid var(--border)" } }, h("legend", { style: { padding: 0 } }, h("b", {}, `${i + 1}. `), rich(tx(q, "q"))), q.options.map((o, k) => h("label", {}, h("input", { type: "radio", name: `${key}-${i}`, onchange: () => { chosen[i] = k; count(); } }), h("span", {}, rich(o[t(0, 1)])))))), h("div", {}, button(t("Bitir ve puanla", "Finish and mark"), finish, "primary")));
       count(); tick(); clearInterval(timer); timer = setInterval(tick, 1000);
     };
     tool(host, { title: tx(exam, "title"), sub: t(`${exam.questions.length} soru, ${exam.minutes} dakika. ${allowed}`, `${exam.questions.length} questions, ${exam.minutes} minutes. ${allowed}`), body: [out] });

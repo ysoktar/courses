@@ -47,6 +47,7 @@ const TERMS = {
   },
   chemistry: (lang) => lectureTerms("chemistry", lang),
   combinatorics: (lang) => lectureTerms("combinatorics", lang),
+  java: (lang) => lectureTerms("java", lang),
   spanish: async () => {
     const { vocabulary, verbs } = await load("spanish/content.js");
     const seen = new Set(), out = [];

@@ -1,5 +1,5 @@
 // Java in the page: <div data-widget="java"><pre>…</pre></div> becomes an editor with a compiler, a console and a step-by-step view.
-//   data-open="step"   starts with the steps instead of the editor        data-strings   shows String objects as objects
+//   data-open="step"   starts with the steps instead of the editor; "run" runs it at once        data-strings   shows String objects as objects
 //   data-stdin="…"     the program's input, editable                      data-files="a.txt=line 1|line 2"   files on its disk
 //   data-predict       asks for the output before running it              data-seed="7"  a mixed-up thread schedule
 import { h, t, button, show } from "../../../shared/js/ui.js";
@@ -8,6 +8,7 @@ import { compile } from "../lib/java/index.js";
 import { explain } from "../lib/java/explain.js";
 import { highlight } from "../lib/java/highlight.js";
 import { Machine } from "../lib/java/run.js";
+import { windows } from "./window.js";
 import { trace } from "../lib/java/trace.js";
 
 /** Coloured lines of code. */
@@ -103,16 +104,29 @@ export function java(host) {
     const mine = ++run, program = build();
     if (!program) return null;
     editor.hidden = false;
+    if (program.lib.tops.has("JFrame")) return gui(program);
     show(out, h("p", { class: "small muted" }, t("Çalışıyor…", "Running…")));
     const m = await execute(program, options(), { alive: () => mine === run });
     if (mine !== run) return null;
     show(out, consoleBox(m.out), ENDS[m.status] && h("p", { class: "say no" }, t(...ENDS[m.status])), m.status === "exit" && m.exitCode !== 0 && h("p", { class: "small muted" }, `exit code ${m.exitCode}`), filesBox(m, files));
     return m;
   };
-  const doStep = () => { run++; const program = build(); if (!program) return; const v = stepView(program, area.value, { ...options(), strings: strings != null }); editor.hidden = true; edit.hidden = false; show(out, v.el); v.start(); };
-  const toEdit = () => { run++; editor.hidden = false; edit.hidden = true; show(out); paint(); };
+  let desk = null;
+  const gui = (program) => {
+    desk?.stop();
+    const m = new Machine(program, { ...options(), realtime: true }), text = h("div", {}), end = h("p", { class: "small muted", role: "status" }), w = desk = windows(m, {
+      changed: () => { show(text, m.out.length > 0 && consoleBox(m.out)); },
+      over: (s) => { show(text, m.out.length > 0 && consoleBox(m.out)); end.textContent = ENDS[s] ? t(...ENDS[s]) : s === "closed" ? "" : t("Program bitti.", "The program has ended."); },
+    });
+    show(out, w.el, text, end);
+    w.start();
+    return m;
+  };
+  const doStep = () => { run++; desk?.stop(); const program = build(); if (!program) return; const v = stepView(program, area.value, { ...options(), strings: strings != null }); editor.hidden = true; edit.hidden = false; show(out, v.el); v.start(); };
+  const toEdit = () => { run++; desk?.stop(); editor.hidden = false; edit.hidden = true; show(out); paint(); };
   const edit = button(t("Düzenle", "Edit"), toEdit, "small"), reset = button(t("İlk hâli", "Reset"), () => { area.value = source; toEdit(); }, "small"), runB = button(t("▶ Çalıştır", "▶ Run"), () => { edit.hidden = true; doRun(); }, "small primary"), stepB = button(t("Adım adım", "Step through"), doStep, "small");
   edit.hidden = true;
+  if (/^import (javax\.swing|java\.awt)/m.test(source)) stepB.hidden = true;
   area.value = source;
   area.addEventListener("input", () => { paint(); });
   area.addEventListener("keydown", (e) => {
@@ -136,4 +150,5 @@ export function java(host) {
   new ResizeObserver(() => { if (!editor.hidden) paint(); }).observe(host);
   paint();
   if (open === "step") doStep();
+  if (open === "run") doRun();
 }

@@ -20,6 +20,7 @@ const DONE = {
   "machine-learning": () => ticks("studied:"),
   chemistry: () => ticks("chem-studied:"),
   combinatorics: () => ticks("comb-studied:"),
+  java: () => ticks("java-studied:"),
   spanish: () => (store.get("hola_completed", []) || []).length,
 };
 /** How many pages (lessons, in Spanish) are marked as finished; null when the course does not record it. */

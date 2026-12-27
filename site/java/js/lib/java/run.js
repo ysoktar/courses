@@ -3,6 +3,7 @@
 import { P, isPrim } from "./types.js";
 import { arith, BOX, convert, text, UNBOX, zero } from "./values.js";
 import { NATIVE } from "./native.js";
+import { SWING_NATIVE } from "./swing.js";
 
 export class Obj { constructor(cls, id) { this.cls = cls; this.id = id; this.f = new Map(); this.env = null; this.mon = null; } }
 export class Str { constructor(s) { this.s = s; } }
@@ -327,13 +328,14 @@ export class Machine {
       }
     }
     if (m.native) {
-      const f = NATIVE[m.native];
+      const f = NATIVE[m.native] ?? SWING_NATIVE[m.native];
       if (!f) throw new Error(`native ${m.native}`);
       const r = f(this, self, args, m);
       return r && typeof r.next === "function" && !(r instanceof Obj) ? yield* r : r;
     }
     return yield { m, self, args };
   }
+  string2(s) { return new Str(s); }
   method(d, name, n = 0) { for (let c = d; c; c = c.ext?.d) { const m = c.methods.find((x) => x.name === name && x.params.length === n); if (m) return m; } return null; }
   *str(o) { // String.valueOf
     if (o === null) return "null";
@@ -611,14 +613,22 @@ export class Machine {
   // ---------------------------------------------------------------- threads and the main loop
   newThread(obj, name) { return { obj, name, n: this.threads.length, state: "NEW", frames: [], send: undefined, fail: null, wake: null, interrupted: false, joiners: [], used: 0 }; }
   ready(t) { t.state = "RUNNABLE"; this.threads.push(t); if (this.threads.length > 1) this.multi = true; }
+  /** Runs one more call after main has ended, as the event thread of a window does. */
+  fire(cls, name, self, args = []) {
+    const d = this.D(cls), m = this.method(d, name, args.length), t = this.newThread(null, "AWT-EventQueue-0"), impl = self ? this.lib.implementation.call(d.checker, this.classOf(self), m) : m;
+    t.n = this.threads.length; t.gen0 = () => this.start(impl, self, args); t.state = "RUNNABLE";
+    this.threads = this.threads.filter((x) => x.state !== "TERMINATED" || x === this.main); this.threads.push(t);
+    if (this.alive.length > 1) this.multi = true;
+    return this.run(this.count + (this.opts.limit ?? 3e6));
+  }
   threadOf(obj) { return this.threads.find((t) => t.obj === obj); }
   get alive() { return this.threads.filter((t) => t.state !== "TERMINATED"); }
   daemon(t) { return Boolean(t.obj?.f.get(this.field(this.D("Thread"), "daemon"))); }
 
-  /** Runs until the program ends or the limit is reached: "done", "exit", "deadlock" or "limit". */
+  /** Runs until the program ends or the limit is reached: "done", "exit", "deadlock" or "limit"; with the option realtime also "asleep" (until wakeAt). */
   run(limit = this.limit) {
     this.limit = limit;
-    this.status = "running";
+    this.status = "running"; this.wakeAt = null;
     try {
       for (;;) {
         const t = this.next();
@@ -627,16 +637,18 @@ export class Machine {
         if (this.slice(t) === "stop") { this.count--; this.status = "limit"; return this.status; }
       }
     } catch (x) { if (!(x instanceof Exit)) throw x; this.exitCode = x.code; this.status = "exit"; return this.status; }
-    this.status = this.alive.some((t) => !this.daemon(t)) ? "deadlock" : "done";
+    this.status = this.alive.some((t) => !this.daemon(t)) ? (this.wakeAt === null ? "deadlock" : "asleep") : "done";
     return this.status;
   }
   next() {
     const live = this.alive;
+    if (this.opts.realtime) for (const t of live) if (t.wake !== null && t.wake <= this.clock) { t.wake = null; t.state = "RUNNABLE"; t.used = ++this.turns; }
     if (!live.some((t) => !this.daemon(t))) return null;
     let can = live.filter((t) => t.state === "RUNNABLE");
     if (!can.length) {
       const asleep = live.filter((t) => t.wake !== null);
       if (!asleep.length) return null;
+      if (this.opts.realtime) { this.wakeAt = Math.min(...asleep.map((t) => t.wake)); return null; }
       this.clock = Math.max(this.clock, Math.min(...asleep.map((t) => t.wake)));
       for (const t of asleep) if (t.wake <= this.clock) { t.wake = null; t.state = "RUNNABLE"; t.used = ++this.turns; }
       can = live.filter((t) => t.state === "RUNNABLE");
@@ -687,7 +699,7 @@ export class Machine {
       try { frames.push(q.lam ? this.startLambda(q.lam, q.args) : q.inits ? this.startInits(q) : this.start(q.m, q.self, q.args)); } catch (x) { if (!(x instanceof Thrown)) throw x; t.fail = x; }
     }
   }
-  *report(t, o) { this.print(2, `Exception in thread "${t.obj ? t.obj.f.get(this.field(this.D("Thread"), "name")).s : "main"}" ${yield* this.traceText(o)}`); }
+  *report(t, o) { this.print(2, `Exception in thread "${t.obj ? t.obj.f.get(this.field(this.D("Thread"), "name")).s : t.name}" ${yield* this.traceText(o)}`); }
   finish(t) { t.state = "TERMINATED"; this.log(t, "end", null); for (const j of t.joiners) { j.state = "RUNNABLE"; j.wake = null; } if (t.obj?.mon?.waiting) for (const w of t.obj.mon.waiting.splice(0)) w.state = "RUNNABLE"; }
   print(fd, s) { if (this.outSize > 200000) return; this.outSize += s.length; const l = this.out.at(-1); if (l && l.fd === fd && l.t === this.cur?.name) l.s += s; else this.out.push({ fd, s, t: this.cur?.name }); }
   get stdout() { return this.out.filter((o) => o.fd === 1).map((o) => o.s).join(""); }

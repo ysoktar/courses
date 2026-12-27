@@ -182,7 +182,7 @@ export const NATIVE = {
   "Thread.isInterrupted": (m, s) => m.threadOf(s)?.interrupted ?? false, "Thread.interrupted": (m) => { const i = m.cur.interrupted; m.cur.interrupted = false; return i; },
   "Thread.isAlive": (m, s) => { const t = m.threadOf(s); return Boolean(t) && t.state !== "TERMINATED"; },
   "Thread.getState": (m, s) => { const d = m.D("Thread").inner.get("State"), n = m.threadOf(s)?.state ?? "NEW"; return (function* () { yield* m.init(d); return m.statics.get(d).values.find((o) => o.name === n); })(); },
-  "Thread.currentThread": (m) => { if (!m.cur.obj) { const o = m.alloc(m.D("Thread")); o.f.set(m.field(m.D("Thread"), "name"), S("main")); o.f.set(m.field(m.D("Thread"), "priority"), 5); m.cur.obj = o; } return m.cur.obj; },
+  "Thread.currentThread": (m) => { if (!m.cur.obj) { const o = m.alloc(m.D("Thread")); o.f.set(m.field(m.D("Thread"), "name"), S(m.cur.name)); o.f.set(m.field(m.D("Thread"), "priority"), 5); m.cur.obj = o; } return m.cur.obj; },
   *"Thread.yield"(m) { m.cur.yielding = true; yield WAIT; }, "Thread.sleep": (m, s, [ms]) => m.sleep(Number(ms)), "Thread.threadId": (m, s) => { const t = m.threadOf(s); return !t || t === m.main ? 1n : BigInt(t.n + 20); },
 
   "Disk.read": (m, s, [p]) => (m.files.has(p.s) ? S(m.files.get(p.s)) : null), "Disk.write": (m, s, [p, t]) => { m.files.set(p.s, t.s); }, "Disk.append": (m, s, [p, t]) => { m.files.set(p.s, (m.files.get(p.s) ?? "") + t.s); }, "Disk.delete": (m, s, [p]) => m.files.delete(p.s) || m.dirs.delete(p.s), "Disk.stdin": (m) => S(m.stdin), "Disk.out": (m, s, [fd, t]) => m.print(fd, t.s),

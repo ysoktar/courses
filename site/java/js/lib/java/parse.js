@@ -420,9 +420,9 @@ export function parse(src) {
       let n = 0;
       while (is("[")) { p++; if (eat("]")) n++; else { sizes.push(expr()); want("]"); n++; } }
       const full = { ...ty, dims: n };
-      if (is("{")) return { ...arrayInit(full), line };
+      if (is("{")) { if (sizes.length) fail(line, "array creation with both dimension expression and initialization is illegal"); return { ...arrayInit(full), line }; }
       if (!sizes.length) fail(line, "array dimension missing");
-      if (is("{")) fail(line, "array creation with both dimension expression and initialization is illegal"); return { k: "newarray", type: full, sizes, line };
+      return { k: "newarray", type: full, sizes, line };
     }
     const e = { k: "new", type: ty, outer, args: args(), body: null, line };
     if (is("{")) { e.body = { k: "class", kind: "class", name: "", mods: new Set(), line, tparams: [], ext: null, impl: [], members: [], constants: [] }; classBody(e.body); }

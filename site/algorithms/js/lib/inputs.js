@@ -13,7 +13,7 @@ const pairs = (text, f, sep, names) => {
 const KINDS = {
   list: {
     read(s, f) { const l = parts(s).map((x) => Number(x.replace("−", "-"))), lo = f.lo ?? 0, hi = f.hi ?? 999; if (l.some((x) => !Number.isInteger(x) || x < lo || x > hi)) return bad(`${lo} ile ${hi} arasında tam sayılar yazın.`, `Type whole numbers from ${lo} to ${hi}.`); return many(l, f) ?? { value: f.sorted ? [...l].sort((a, b) => a - b) : l }; },
-    write: (v) => v.join(" "), draw(f, r) { const n = Math.min(f.max, Math.max(f.min, f.value.length)), hi = Math.min(f.hi ?? 99, 99), lo = f.lo ?? 1, l = Array.from({ length: n }, () => rnd(lo, hi, r)); return f.sorted ? l.sort((a, b) => a - b) : l; },
+    write: (v) => v.join(" "), draw(f, r) { if (f.pool) { const out = new Set([f.pool[0]]); while (out.size < f.value.length) out.add(rnd(...f.pool, r)); return [...out].sort((a, b) => a - b); } const n = Math.min(f.max, Math.max(f.min, f.value.length)), hi = Math.min(f.hi ?? 99, 99), lo = f.lo ?? 1, l = Array.from({ length: n }, () => rnd(lo, hi, r)); return f.sorted ? l.sort((a, b) => a - b) : l; },
   },
   int: { read(s, f) { const v = Number(s.trim()); return s.trim() && Number.isInteger(v) && v >= f.min && v <= f.max ? { value: v } : bad(`${f.min} ile ${f.max} arasında bir tam sayı yazın.`, `Type a whole number from ${f.min} to ${f.max}.`); }, write: String, draw: (f, r) => rnd(Math.max(f.min, Math.ceil(f.max / 3)), f.max, r) },
   word: { read(s, f) { const v = s.trim().toLocaleUpperCase("en"); return v && v.length <= f.max && /^\S+$/.test(v) ? { value: v } : bad(`Boşluksuz, en çok ${f.max} harf.`, `No blanks, at most ${f.max} letters.`); }, write: String, draw: (f, r) => Array.from({ length: f.max - 1 }, () => "ABCD"[rnd(0, 3, r)]).join("") },

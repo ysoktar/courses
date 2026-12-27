@@ -115,7 +115,7 @@ MergeAndCount(A, p, m, r)
   B = new array [p..r]
   i = p;  j = m + 1;  count = 0               //@start
   for k = p to r
-    if j > r or (i ≤ m and A[i] < A[j])       //@look
+    if j > r or (i ≤ m and A[i] ≤ A[j])       //@look
       B[k] = A[i];  i = i + 1                 //@left
     else
       B[k] = A[j];  j = j + 1
@@ -124,7 +124,7 @@ MergeAndCount(A, p, m, r)
     A[k] = B[k]
   return count
 `,
-  input: { ...merge.input, L: { ...merge.input.L, value: [2, 5, 7, 9] }, R: { ...merge.input.R, value: [1, 3, 6, 8] } }, distinct: true,
+  input: { ...merge.input, L: { ...merge.input.L, value: [2, 5, 7, 9] }, R: { ...merge.input.R, value: [1, 3, 6, 8] } },
   view: (s, m) => { const v = merge.view(s, m); return { ...v, nodes: [...v.nodes, word("cnt", 60, 150, `count = ${s.count ?? 0}`)] }; },
   at: {
     start: merge.at.start, look: (e, s, rec) => merge.at.look(e, s, rec), left: (e, s, rec) => take(e, s, rec, s.i),

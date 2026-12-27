@@ -38,15 +38,15 @@ export function fill(host) {
   build(input);
 }
 
-/** A proof whose lines the reader puts in order: <div data-widget="proof"><p>claim</p><ol><li data-why="…">…</li>…</ol></div> */
+/** A proof whose lines the reader puts in order: <div data-widget="proof"><p>claim</p><ol><li>step<span class="why">reason</span></li>…</ol></div> */
 export function proof(host) {
-  const claim = [...host.querySelectorAll(":scope > p")], lines = [...host.querySelectorAll(":scope > ol > li")].map((li, i) => ({ i, why: li.dataset.why, nodes: [...li.childNodes] })), done = h("ol", { class: "al-proof" }), pool = h("div", { class: "al-pool" }), say = h("p", { class: "ds-note", role: "status" });
+  const claim = [...host.querySelectorAll(":scope > p")], lines = [...host.querySelectorAll(":scope > ol > li")].map((li, i) => { const why = li.querySelector(".why"); why?.remove(); return { i, why, nodes: [...li.childNodes] }; }), done = h("ol", { class: "al-proof" }), pool = h("div", { class: "al-pool" }), say = h("p", { class: "ds-note", role: "status" });
   host.replaceChildren();
   let next = 0, wrong = 0, seed = lines.length * 7 + 3;
   const order = lines.map((l) => [(seed = (seed * 48271) % 2147483647), l]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); if (order.every((l, i) => l.i === i)) order.reverse();
   const buttons = order.map((l) => { const b = h("button", { type: "button", class: "al-line" }, l.nodes.map((n) => n.cloneNode(true))); b.addEventListener("click", () => {
     if (l.i !== next) { wrong++; b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); say.textContent = l.i > next ? t("Henüz değil: bu adım, daha yazılmamış bir şeye dayanıyor.", "Not yet: this step rests on something that has not been written.") : ""; return; }
-    b.remove(); next++; done.append(h("li", {}, l.nodes, l.why && h("span", { class: "why" }, l.why))); say.textContent = next === lines.length ? t(`✓ İspat tamam. Yanlış deneme: ${wrong}. Şimdi sayfaya bakmadan bir kez kâğıda yazın.`, `✓ The proof is complete. Wrong tries: ${wrong}. Now write it on paper once without looking.`) : "";
+    b.remove(); next++; done.append(h("li", {}, l.nodes, l.why)); say.textContent = next === lines.length ? t(`✓ İspat tamam. Yanlış deneme: ${wrong}. Şimdi sayfaya bakmadan bir kez kâğıda yazın.`, `✓ The proof is complete. Wrong tries: ${wrong}. Now write it on paper once without looking.`) : "";
   }); return b; });
   pool.append(...buttons);
   tool(host, { title: host.dataset.title ?? t("İspatı kurun", "Build the proof"), sub: t("Adımlara doğru sırayla tıklayın.", "Click the steps in the right order."), body: [h("div", { class: "al-claim" }, claim), done, pool, say] });

@@ -27,7 +27,7 @@ MinCoins(d, k, n)  // ‹d[1] = 1¦d[1] = 1›
     print(C[p])                         //@fixed
   return C[n]
 `,
-  input: { d: { type: "list", label: ["Paralar", "Coins"], value: [1, 5, 8, 10], min: 1, max: 5, lo: 1, hi: 50, sorted: true }, n: { type: "int", label: ["n", "n"], value: 13, min: 1, max: 18 } },
+  input: { d: { type: "list", label: ["Paralar", "Coins"], value: [1, 5, 8, 10], min: 1, max: 5, lo: 1, hi: 50, sorted: true, pool: [1, 12] }, n: { type: "int", label: ["n", "n"], value: 13, min: 1, max: 18 } },
   check: ({ d }) => (d[0] !== 1 ? ["En küçük para 1 olmalı; yoksa her tutar ödenemez.", "The smallest coin must be 1, or some amounts cannot be paid."] : null),
   view: (s, m) => ({ nodes: [...cells(s.C ?? [], { from: 0, m, title: "C", w: 36 }), ...(s.last ? cells([undefined, ...range(1, s.in.n).map((p) => s.last.a[p - 1])], { from: 0, id: "l", y: 74, m, title: "last", w: 36, index: false }) : [])], edges: (s.from ?? []).map((p) => ({ a: `a${p}`, b: `a${s.p}`, arrow: true, bend: 16 + 5 * (s.p - p) ** 0.7, tone: p === s.best ? "hit" : "on" })) }),
   start: (s) => { s.C = Array(s.in.n + 1).fill(undefined); },

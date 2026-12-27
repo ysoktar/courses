@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temel SQL · Veritabanı Sistemleri</title>
+<meta name="description" content="Elmasri & Navathe Ch 6: SQL veri tanımlama (CREATE TABLE, veri tipleri, kısıtlar), SELECT-FROM-WHERE, belirsiz adlar ve takma adlar, DISTINCT, küme işlemleri, LIKE, BETWEEN, aritmetik, ORDER BY, INSERT/DELETE/UPDATE; kitaptaki sorguların hepsi çalıştırılabilir.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/pages/sql-decide.js"></script>
+</head>
+<body data-page="ch6-sql">
+<main><div class="content">
+
+<h1>Temel SQL</h1>
+<p class="lead">SQL (Structured Query Language) hem DDL hem DML'dir: şemayı tanımlar, veriyi sorgular ve günceller. Bu sayfadaki sorgular kitabın Ch 6 örnekleridir (Q0, Q1, …); hepsini değiştirip çalıştırabilirsiniz.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>COMPANY'nin bir tablosunu CREATE TABLE ile kısıtlarıyla (PRIMARY KEY, FOREIGN KEY, UNIQUE, NOT NULL, CHECK, DEFAULT) tanımlamak.</li>
+    <li>Türkçe bir soruyu SELECT-FROM-WHERE sorgusuna çevirmek: hangi tablolar, hangi join koşulları, hangi seçim koşulu, hangi sütunlar.</li>
+    <li>Join koşulunu unutmanın (kartezyen çarpım), DISTINCT'in ve küme işlemlerinin sonuca etkisini önceden söylemek.</li>
+    <li>LIKE, BETWEEN, ORDER BY, takma ad (alias) ve INSERT/UPDATE/DELETE kullanmak.</li>
+  </ul>
+</div>
+
+<div class="callout note">
+  <p><strong>Terim eşlemesi:</strong> SQL'de <em>table</em> = ilişki, <em>row</em> = tuple, <em>column</em> = öznitelik. Bir fark: SQL tabloları küme değil multiset'tir (<a href="#tablolar-multiset-tir-all-ve-distinct">aşağıda</a>).</p>
+</div>
+
+<h2>Terimler tek bakışta</h2>
+<p>Sayfadaki terimler, birer cümleyle. Bir terimin yanındaki bağlantı, anlatıldığı bölüme götürür.</p>
+<dl class="term-glance">
+  <dt data-sec="Veri tanımlama (DDL)">CREATE TABLE</dt><dd>Bir tabloyu sütunları, tipleri ve kısıtlarıyla tanımlar.</dd>
+  <dt data-sec="Veri tanımlama (DDL)">PRIMARY KEY / FOREIGN KEY</dt><dd>Anahtarı ve başka tabloya referansı tanımlayan kısıtlar.</dd>
+  <dt data-sec="SELECT-FROM-WHERE">SELECT … FROM … WHERE</dt><dd>FROM tabloları, WHERE satırları, SELECT sütunları seçer.</dd>
+  <dt data-sec="SELECT-FROM-WHERE">Join koşulu</dt><dd>İki tablonun satırlarını eşleyen WHERE koşulu; yazılmazsa kartezyen çarpım çıkar. <span class="ex">Örnek: Dno = Dnumber.</span></dd>
+  <dt data-sec="SELECT-FROM-WHERE">Takma ad (alias)</dt><dd>Bir tabloya sorgu içinde verilen kısa ad; aynı tablo iki kez kullanılınca gerekir. <span class="ex">Örnek: EMPLOYEE E, EMPLOYEE S.</span></dd>
+  <dt data-sec="SELECT-FROM-WHERE">DISTINCT</dt><dd>Sonuçtaki tekrar eden satırları siler; SQL varsayılan olarak tekrarları tutar.</dd>
+  <dt data-sec="SELECT-FROM-WHERE">LIKE / BETWEEN</dt><dd>Kalıba uyan metin (%: herhangi bir metin) ve iki sınır dahil aralık. <span class="ex">Örnek: Address LIKE '%Houston%'.</span></dd>
+  <dt data-sec="Güncelleme: INSERT, DELETE, UPDATE">INSERT / DELETE / UPDATE</dt><dd>Satır ekler, siler, değiştirir; WHERE'siz DELETE ve UPDATE bütün tabloya uygulanır.</dd>
+</dl>
+
+<div class="callout key" data-label="Sınavdan önce 20 saniyelik zihin haritası">
+  <p>SQL'i yazdığınız sırayla değil, DBMS'in <strong>çalıştırdığı sırayla</strong> okuyun: <code>FROM</code> (tabloları al) → <code>WHERE</code> (satırları ele) → <code>SELECT</code> (sütunları seç) → <code>ORDER BY</code> (sırala). En sık iki tuzak: <code>= NULL</code> her zaman <em>UNKNOWN</em> döner (hep <code>IS NULL</code> yazın) ve SQL varsayılan olarak <strong>tekrarlı satırları korur</strong> (küme isterseniz <code>DISTINCT</code> gerekir).</p>
+</div>
+
+<h2>Veri tanımlama (DDL)</h2>
+<ul>
+  <li><strong>Schema</strong>: bir uygulamaya ait tabloları, tipleri, kısıtları, view'ları gruplar: <code>CREATE SCHEMA COMPANY AUTHORIZATION 'Jsmith';</code></li>
+  <li><strong>Catalog</strong>: şemaların adlandırılmış bir topluluğu; her katalogda <code>INFORMATION_SCHEMA</code> adlı özel bir şema vardır. Bütünlük kısıtları yalnızca aynı katalogdaki ilişkiler arasında tanımlanabilir.</li>
+  <li><strong>Base table</strong> (<code>CREATE TABLE</code> ile, gerçekten saklanır) ve <strong>virtual relation</strong> (<code>CREATE VIEW</code>, Ch 7).</li>
+</ul>
+<h3>COMPANY'nin tanımı (Figure 6.1/6.2)</h3>
+<pre class="sql">
+CREATE TABLE EMPLOYEE
+( Fname           VARCHAR(15)     NOT NULL,
+  Minit           CHAR,
+  Lname           VARCHAR(15)     NOT NULL,
+  Ssn             CHAR(9)         NOT NULL,
+  Bdate           DATE,
+  Address         VARCHAR(30),
+  Sex             CHAR,
+  Salary          DECIMAL(10,2),
+  Super_ssn       CHAR(9),
+  Dno             INT             NOT NULL    DEFAULT 1,
+  CONSTRAINT EMPPK      PRIMARY KEY (Ssn),
+  CONSTRAINT EMPSUPERFK FOREIGN KEY (Super_ssn) REFERENCES EMPLOYEE(Ssn)
+                        ON DELETE SET NULL  ON UPDATE CASCADE,
+  CONSTRAINT EMPDEPTFK  FOREIGN KEY (Dno) REFERENCES DEPARTMENT(Dnumber)
+                        ON DELETE SET DEFAULT  ON UPDATE CASCADE );   -- (MySQL: see the note below)
+
+CREATE TABLE DEPARTMENT
+( Dname           VARCHAR(15)     NOT NULL,
+  Dnumber         INT             NOT NULL,
+  Mgr_ssn         CHAR(9)         NOT NULL    DEFAULT '888665555',
+  Mgr_start_date  DATE,
+  CONSTRAINT DEPTPK    PRIMARY KEY (Dnumber),
+  CONSTRAINT DEPTSK    UNIQUE (Dname),
+  CONSTRAINT DEPTMGRFK FOREIGN KEY (Mgr_ssn) REFERENCES EMPLOYEE(Ssn)
+                       ON DELETE SET DEFAULT  ON UPDATE CASCADE );
+
+CREATE TABLE DEPT_LOCATIONS
+( Dnumber    INT          NOT NULL,
+  Dlocation  VARCHAR(15)  NOT NULL,
+  PRIMARY KEY (Dnumber, Dlocation),
+  FOREIGN KEY (Dnumber) REFERENCES DEPARTMENT(Dnumber)
+              ON DELETE CASCADE  ON UPDATE CASCADE );
+</pre>
+<p class="small muted">Kitabın tanımı. Bu sitedeki COMPANY bunu MySQL'de iki küçük farkla kurar: MySQL'in depolama motoru InnoDB <code>ON DELETE SET DEFAULT</code>'u kabul etmediği için o eylem çıkarılmıştır (silme reddedilir), ve döngüsel foreign key'ler aşağıda anlatıldığı gibi sonradan eklenir. Kurulan tanımın tamamını <a href="lab.html">SQL laboratuvarında</a> <code>SHOW CREATE TABLE EMPLOYEE;</code> ile görebilirsiniz.</p>
+<div class="callout gotcha">
+  <p><strong>Döngüsel foreign key'ler.</strong> EMPLOYEE.Dno → DEPARTMENT ve DEPARTMENT.Mgr_ssn → EMPLOYEE birbirine referans verir. EMPLOYEE oluşturulurken DEPARTMENT henüz yoktur. Çözüm: önce tabloları FK'sız oluşturup FK'yı sonra <code>ALTER TABLE … ADD CONSTRAINT</code> ile eklemek. Veri yüklerken de aynı sorun çıkar: standart SQL'de kısıt geçici olarak ertelenir (<code>DEFERRABLE</code>, <code>SET CONSTRAINTS … DEFERRED</code>) ya da önce NULL yazılıp sonra güncellenir. MySQL'de ertelenebilir kısıt yoktur; bunun yerine yükleme sırasında foreign key kontrolü kapatılıp açılır: <code>SET FOREIGN_KEY_CHECKS = 0; … SET FOREIGN_KEY_CHECKS = 1;</code>. Bu sitedeki COMPANY böyle yüklenir.</p>
+</div>
+
+<h3>Veri tipleri ve domain'ler</h3>
+<table class="simple">
+  <thead><tr><th>Tip</th><th>Örnekler</th></tr></thead>
+  <tbody>
+    <tr><td>Sayısal</td><td><code>INTEGER</code>/<code>INT</code>, <code>SMALLINT</code>, <code>FLOAT</code>/<code>REAL</code>, <code>DOUBLE PRECISION</code>, <code>DECIMAL(i,j)</code> = <code>NUMERIC(i,j)</code>: i toplam basamak (precision), j ondalık basamak (scale)</td></tr>
+    <tr><td>Karakter</td><td><code>CHAR(n)</code> sabit uzunluk (sağdan boşlukla doldurulur), <code>VARCHAR(n)</code> değişken uzunluk; <code>CLOB</code> büyük metinler. Sabitler tek tırnakla: <code>'Smith'</code>. Standart SQL'de karşılaştırma büyük/küçük harfe duyarlıdır; MySQL'in varsayılan collation'ında (<code>utf8mb4_0900_ai_ci</code>, "ci" = case-insensitive) değildir: <code>'smith' = 'Smith'</code> TRUE'dur.</td></tr>
+    <tr><td>Bit</td><td><code>BIT(n)</code>, <code>BIT VARYING(n)</code>, <code>BLOB</code> (resim gibi büyük ikili değerler)</td></tr>
+    <tr><td>Boolean</td><td><code>TRUE</code>, <code>FALSE</code>, <code>UNKNOWN</code> (NULL yüzünden üç değerli)</td></tr>
+    <tr><td>Tarih/zaman</td><td><code>DATE</code> 'YYYY-MM-DD', <code>TIME</code> 'HH:MM:SS', <code>TIMESTAMP</code>, <code>INTERVAL</code></td></tr>
+  </tbody>
+</table>
+<p><strong>Domain</strong>: bir tipe ad verir, değiştirmeyi kolaylaştırır: <code>CREATE DOMAIN SSN_TYPE AS CHAR(9);</code> Kullanıcı tanımlı tipler <code>CREATE TYPE</code> ile. (Standart SQL; MySQL'de <code>CREATE DOMAIN</code> ve <code>CREATE TYPE</code> yoktur, tip her sütunda ayrıca yazılır.)</p>
+
+<h3>Kısıtlar</h3>
+<ul>
+  <li><strong>Öznitelik kısıtları</strong>: <code>NOT NULL</code>, <code>DEFAULT &lt;değer&gt;</code>, <code>CHECK</code>: <code>Dnumber INT NOT NULL CHECK (Dnumber &gt; 0 AND Dnumber &lt; 21)</code>. CHECK, <code>CREATE DOMAIN</code> içinde de kullanılabilir.</li>
+  <li><strong>Key kısıtları</strong>: <code>PRIMARY KEY</code> (tek sütunsa doğrudan sütun tanımına da yazılabilir), <code>UNIQUE</code> (alternate/candidate key).</li>
+  <li><strong>Referential integrity</strong>: <code>FOREIGN KEY … REFERENCES</code>. İhlalde varsayılan davranış işlemi reddetmektir (<code>NO ACTION</code>); bunun yerine <em>referential triggered action</em> tanımlanabilir: <code>ON DELETE</code> / <code>ON UPDATE</code> + <code>SET NULL</code>, <code>CASCADE</code>, <code>SET DEFAULT</code>.</li>
+  <li><strong>Kısıtlara ad verme</strong>: <code>CONSTRAINT EMPPK PRIMARY KEY (Ssn)</code>. Ad, kısıtı daha sonra <code>DROP</code> etmek ya da değiştirmek için kullanılır.</li>
+  <li><strong>Tuple tabanlı CHECK</strong>: tablo tanımının sonunda, bir satırın birden çok sütununa dair: <code>CHECK (Dept_create_date &lt;= Mgr_start_date)</code>. Her satır eklendiğinde ya da değiştiğinde kontrol edilir.</li>
+</ul>
+<p>Aşağıdaki kutu COMPANY'yi bozmamak için tabloyu <code>demo</code> adlı ayrı bir veritabanında oluşturur (<code>demo.DEPT_NEW</code> = demo veritabanındaki DEPT_NEW tablosu). Sırayla: tablo kısıtlarıyla tanımlanır, kısıtları sağlayan bir satır eklenir (Mgr_ssn verilmediği için DEFAULT değerini alır), sonra Dnumber = 25 ile CHECK'i ihlal eden bir satır denenir. Son komutun hata vermesi beklenir.</p>
+<pre class="sql run" data-expect-error data-title="CHECK, DEFAULT ve UNIQUE kısıtları iş başında">
+DROP TABLE IF EXISTS demo.DEPT_NEW;   -- so that the box can be run again
+CREATE TABLE demo.DEPT_NEW
+( Dname            VARCHAR(15)  NOT NULL UNIQUE,
+  Dnumber          INT          PRIMARY KEY CHECK (Dnumber > 0 AND Dnumber < 21),
+  Mgr_ssn          CHAR(9)      DEFAULT '888665555',
+  Dept_create_date DATE,
+  Mgr_start_date   DATE,
+  CHECK (Dept_create_date <= Mgr_start_date) );
+INSERT INTO demo.DEPT_NEW (Dname, Dnumber, Dept_create_date, Mgr_start_date)
+       VALUES ('Research', 5, '1980-01-01', '1988-05-22');
+SELECT * FROM demo.DEPT_NEW;            -- Mgr_ssn got its DEFAULT
+INSERT INTO demo.DEPT_NEW VALUES ('Sales', 25, NULL, NULL, NULL);   -- violates the CHECK on Dnumber
+</pre>
+
+<h2>SELECT-FROM-WHERE</h2>
+<pre class="sql">
+SELECT &lt;attribute list&gt;      -- projection attributes: which columns
+FROM   &lt;table list&gt;          -- which relations
+WHERE  &lt;condition&gt;;          -- selection and join conditions: which rows
+</pre>
+<p>Karşılaştırma operatörleri: <code>=</code> (eşit), <code>&lt;</code> (küçük), <code>&lt;=</code> (küçük ya da eşit), <code>&gt;</code> (büyük), <code>&gt;=</code> (büyük ya da eşit), <code>&lt;&gt;</code> (<strong>eşit değil</strong>, matematikteki ≠; MySQL <code>!=</code> yazımını da kabul eder). Örneğin <code>Dno &lt;&gt; 5</code>, departmanı 5 olmayan çalışanları seçer. Koşullar <code>AND</code>, <code>OR</code>, <code>NOT</code> ile birleşir.</p>
+<pre class="sql run" data-title="Q0 · John B. Smith'in doğum tarihi ve adresi">
+SELECT Bdate, Address
+FROM   EMPLOYEE
+WHERE  Fname = 'John' AND Minit = 'B' AND Lname = 'Smith';
+</pre>
+<p>Q0 tek tabloluk bir sorgudur: <code>WHERE</code> ilişkisel cebirdeki <em>seçim</em>e (σ), <code>SELECT</code> listesi <em>izdüşüm</em>e (π) karşılık gelir. Ancak SQL tekrarları kendiliğinden silmez.</p>
+<pre class="sql run" data-title="Q1 · Research departmanında çalışanların adı ve adresi (select-project-join)">
+SELECT Fname, Lname, Address
+FROM   EMPLOYEE, DEPARTMENT
+WHERE  Dname = 'Research' AND Dnumber = Dno;
+</pre>
+<p><code>Dname = 'Research'</code> bir <strong>selection condition</strong>, <code>Dnumber = Dno</code> bir <strong>join condition</strong>'dır. Böyle sorgulara <em>select-project-join</em> sorgusu denir.</p>
+<p>Join koşulunu bulmak için foreign key'i izleyin: EMPLOYEE.Dno, DEPARTMENT.Dnumber'a referans veriyor (Ch 5'teki şema), o hâlde iki tablo <code>Dno = Dnumber</code> ile bağlanır. Koşul olmasaydı her çalışan her departmanla eşleşirdi (aşağıdaki Q10).</p>
+
+<div class="callout example" data-label="Adım adım: bir soruyu SQL'e çevirmek">
+  <p>Soru (Q2): <em>"Stafford'daki her proje için proje numarasını, kontrol eden departmanın numarasını ve o departmanın yöneticisinin soyadını, adresini ve doğum tarihini listeleyin."</em></p>
+  <ol>
+    <li><strong>Ne isteniyor? → SELECT.</strong> Pnumber, Dnum (PROJECT'te), Lname, Address, Bdate (yöneticinin bilgileri, yani EMPLOYEE'de).</li>
+    <li><strong>Bu bilgiler hangi tablolarda? → FROM.</strong> PROJECT ve EMPLOYEE. Ama proje ile yöneticisi doğrudan bağlı değil: proje bir departmana (Dnum), departman bir yöneticiye (Mgr_ssn) bağlı. Aradaki DEPARTMENT da gerekir: <code>FROM PROJECT, DEPARTMENT, EMPLOYEE</code>.</li>
+    <li><strong>Tablolar nasıl bağlanıyor? → join koşulları.</strong> Her foreign key adımı bir koşul: <code>Dnum = Dnumber</code> (proje → departman), <code>Mgr_ssn = Ssn</code> (departman → yönetici). Üç tablo, iki koşul.</li>
+    <li><strong>Hangi satırlar? → seçim koşulu.</strong> <code>Plocation = 'Stafford'</code>.</li>
+  </ol>
+  <p>Çalıştırmadan önce tahmin edin: Stafford'da kaç proje var ve yöneticileri kim? (PROJECT ve DEPARTMENT tablolarına aşağıdaki kutunun üstünden bakabilirsiniz.)</p>
+</div>
+<pre class="sql run" data-title="Q2 · Stafford'daki her proje: numarası, kontrol eden departman, yöneticinin soyadı, adresi, doğum tarihi">
+SELECT Pnumber, Dnum, Lname, Address, Bdate
+FROM   PROJECT, DEPARTMENT, EMPLOYEE
+WHERE  Dnum = Dnumber AND Mgr_ssn = Ssn AND Plocation = 'Stafford';
+</pre>
+<p>Sonuç: Stafford'daki iki proje (10 Computerization, 30 Newbenefits) 4 numaralı departmana ait; yöneticisi Wallace. Bu dört adım sitedeki bütün SQL sorularında işe yarar; sınavda kâğıt üzerinde de aynı sırayla düşünün.</p>
+
+<h3>Belirsiz adlar, takma adlar (alias), tuple değişkenleri</h3>
+<p>Farklı tablolarda aynı adlı sütunlar olabilir. Belirsizliği gidermek için sütun adı tablo adıyla nitelenir (<em>qualify</em>): <code>EMPLOYEE.Dno</code>. Aynı tablo bir sorguda iki kez geçiyorsa <strong>alias</strong> (tuple variable) zorunludur.</p>
+<pre class="sql run" data-title="Q8 · Her çalışanın ve doğrudan amirinin soyadı (self-join)">
+SELECT E.Fname, E.Lname, S.Fname, S.Lname
+FROM   EMPLOYEE AS E, EMPLOYEE AS S
+WHERE  E.Super_ssn = S.Ssn;
+</pre>
+<p>E ve S, EMPLOYEE'nin iki ayrı kopyası gibi düşünülür: E çalışan, S amir rolünde. Bu, tek düzeyli bir <em>recursive query</em>'dir. Borg sonuçta yoktur: amiri NULL olduğu için join koşulu sağlanmaz. Alias'larla sütunlar da yeniden adlandırılabilir: <code>FROM EMPLOYEE AS E(Fn, Mi, Ln, Ssn, Bd, Addr, Sex, Sal, Sssn, Dno)</code> (standart SQL; MySQL bunu temel tablolar için kabul etmez, yalnızca <code>FROM (SELECT …) AS T(a, b)</code> gibi alt sorgularda).</p>
+
+<h3>WHERE yok, * ve kartezyen çarpım</h3>
+<p><strong>Tahmin edin:</strong> EMPLOYEE'de 8, DEPARTMENT'ta 3 satır var. İkinci sorgu kaç satır döndürür?</p>
+<pre class="sql run" data-title="Q9 ve Q10 · WHERE olmayınca: tüm satırlar; iki tablo varsa KARTEZYEN ÇARPIM">
+-- Q9: all Ssn values
+SELECT Ssn FROM EMPLOYEE;
+-- Q10: every combination of an employee Ssn and a department name: 8 x 3 = 24 rows
+SELECT Ssn, Dname FROM EMPLOYEE, DEPARTMENT;
+</pre>
+<div class="callout gotcha">
+  <p><strong>Join koşulunu unutmak</strong> sınavın en klasik hatasıdır: sonuç, tabloların kartezyen çarpımı olur (yanlış ve çok büyük). Kural: FROM'da n tablo varsa genellikle en az n − 1 join koşulu gerekir.</p>
+</div>
+<pre class="sql run" data-title="Q1C ve Q1D · * tüm sütunlar demektir">
+SELECT * FROM EMPLOYEE WHERE Dno = 5;
+SELECT * FROM EMPLOYEE, DEPARTMENT WHERE Dname = 'Research' AND Dno = Dnumber;
+</pre>
+
+<h3 id="tablolar-multiset-tir-all-ve-distinct">Tablolar multiset'tir: ALL ve DISTINCT</h3>
+<p>SQL tekrarları kendiliğinden silmez: tekrar silmek pahalıdır (sıralama gerekir), kullanıcı tekrarları görmek isteyebilir ve aggregate fonksiyonlarda (ör. ortalama) tekrarlar önemlidir.</p>
+<p><strong>Tahmin edin:</strong> sekiz çalışanın maaşları 30000, 40000, 25000, 43000, 38000, 25000, 25000, 55000. İki sorgu kaçar satır döndürür?</p>
+<pre class="sql run" data-title="Q11 ve Q11A · Maaşlar: tekrarlarla ve tekrarsız">
+SELECT ALL Salary FROM EMPLOYEE;        -- ALL is the default
+SELECT DISTINCT Salary FROM EMPLOYEE;   -- each value once
+</pre>
+
+<h3>Küme işlemleri: UNION, EXCEPT, INTERSECT</h3>
+<p>Sonuçlar <em>küme</em>dir (tekrarlar silinir). İki tarafın sütun sayısı ve tipleri uyumlu olmalıdır (<em>union-compatible</em>). Multiset sürümleri: <code>UNION ALL</code>, <code>EXCEPT ALL</code>, <code>INTERSECT ALL</code>.</p>
+<pre class="sql run" data-title="Q4A · Smith soyadlı birinin çalışan YA DA kontrol eden departmanın yöneticisi olarak dahil olduğu projeler">
+(SELECT DISTINCT Pnumber
+ FROM   PROJECT, DEPARTMENT, EMPLOYEE
+ WHERE  Dnum = Dnumber AND Mgr_ssn = Ssn AND Lname = 'Smith')
+UNION
+(SELECT DISTINCT Pnumber
+ FROM   PROJECT, WORKS_ON, EMPLOYEE
+ WHERE  Pnumber = Pno AND Essn = Ssn AND Lname = 'Smith');
+</pre>
+<p><strong>Tahmin edin:</strong> çalışanlar 1, 4 ve 5 numaralı departmanlarda; projeler 1, 4 ve 5 tarafından kontrol ediliyor. Her sorgunun sonucu ne olur? UNION ALL tekrarları tutar, INTERSECT ve EXCEPT tekrarları siler.</p>
+<pre class="sql run" data-title="UNION ALL, INTERSECT ve EXCEPT farkı">
+SELECT Dno FROM EMPLOYEE  UNION ALL  SELECT Dnumber FROM DEPARTMENT;   -- 8 + 3 = 11 rows
+SELECT Dno FROM EMPLOYEE  INTERSECT  SELECT Dnum FROM PROJECT;         -- departments with employees AND projects
+SELECT Dnumber FROM DEPARTMENT  EXCEPT  SELECT Dnum FROM PROJECT;      -- departments that control no project
+</pre>
+
+<h3>LIKE, aritmetik, BETWEEN</h3>
+<ul>
+  <li><code>LIKE</code>: <code>%</code> sıfır ya da daha çok karakter, <code>_</code> tam bir karakter. Bu karakterlerin kendisini aramak için kaçış karakteri: <code>'AB\_CD\%EF' ESCAPE '\'</code>. Tek tırnak, içeride iki kez yazılır: <code>'O''Brien'</code>.</li>
+  <li>Aritmetik: <code>+</code>, <code>−</code>, <code>*</code>, <code>/</code>; metin birleştirme standart SQL'de <code>||</code>, MySQL'de <code>CONCAT(a, b)</code> (MySQL'de <code>||</code> varsayılan olarak OR demektir); tarih/zaman ile <code>INTERVAL</code> toplama, çıkarma: <code>Bdate + INTERVAL 1 YEAR</code>.</li>
+  <li><code>BETWEEN a AND b</code> ≡ <code>&gt;= a AND &lt;= b</code> (iki sınır dahil).</li>
+</ul>
+<pre class="sql run" data-title="Q12 · Adresi Houston, Texas olan çalışanlar">
+SELECT Fname, Lname
+FROM   EMPLOYEE
+WHERE  Address LIKE '%Houston,%TX%';
+</pre>
+<pre class="sql run" data-title="Q12A · 1950'lerde doğanlar">
+-- a DATE compared with LIKE is read as its text 'YYYY-MM-DD': the third character is the decade
+SELECT Fname, Lname, Bdate
+FROM   EMPLOYEE
+WHERE  Bdate LIKE '__5_______';
+-- the same without relying on the text form
+SELECT Fname, Lname, Bdate
+FROM   EMPLOYEE
+WHERE  YEAR(Bdate) BETWEEN 1950 AND 1959;
+</pre>
+<p class="small muted">Desende 10 karakter var: <code>__5_______</code> = iki herhangi karakter, 5, yedi herhangi karakter. '1955-12-08' uyar (Wong); '1965-01-09' uymaz çünkü üçüncü karakteri 6.</p>
+<pre class="sql run" data-title="Q13 · ProductX'te çalışanlara %10 zam yapılsaydı maaşları">
+SELECT E.Fname, E.Lname, 1.1 * E.Salary AS Increased_sal
+FROM   EMPLOYEE AS E, WORKS_ON AS W, PROJECT AS P
+WHERE  E.Ssn = W.Essn AND W.Pno = P.Pnumber AND P.Pname = 'ProductX';
+</pre>
+<pre class="sql run" data-title="Q14 · 5 numaralı departmanda maaşı 30000 ile 40000 arasında olanlar">
+SELECT *
+FROM   EMPLOYEE
+WHERE  (Salary BETWEEN 30000 AND 40000) AND Dno = 5;
+</pre>
+
+<h3>ORDER BY</h3>
+<pre class="sql run" data-title="Q15 · Çalışanlar ve projeleri, departmana sonra soyada ve ada göre sıralı">
+SELECT   D.Dname, E.Lname, E.Fname, P.Pname
+FROM     DEPARTMENT D, EMPLOYEE E, WORKS_ON W, PROJECT P
+WHERE    D.Dnumber = E.Dno AND E.Ssn = W.Essn AND W.Pno = P.Pnumber
+ORDER BY D.Dname DESC, E.Lname ASC, E.Fname ASC;
+</pre>
+<p>Varsayılan sıra <code>ASC</code>'dir. Her sütunun kendi yönü vardır: <code>ORDER BY D.Dname DESC, E.Lname</code>'de DESC yalnızca Dname içindir.</p>
+
+<h3>Değerlendirme sırası</h3>
+<p>Kavramsal olarak önce <strong>FROM</strong>, sonra <strong>WHERE</strong>, sonra <strong>SELECT</strong>, en son <strong>ORDER BY</strong> değerlendirilir; DBMS'in gerçek yürütme planı farklı olabilir ama sonuç bu sıraya göre tanımlanır. GROUP BY ve HAVING eklenmiş tam sıra, adım adım gösterimle <a href="ch7-joins.html#kavramsal-degerlendirme-sirasi">Ch 7'de</a>.</p>
+
+<h2>Güncelleme: INSERT, DELETE, UPDATE</h2>
+<h3>INSERT</h3>
+<pre class="sql run" data-title="U1 ve U1A · Değerler şemadaki sırayla; ya da sütun adları belirtilerek">
+-- U1: one value per attribute, in CREATE TABLE order
+INSERT INTO EMPLOYEE
+VALUES ('Richard', 'K', 'Marini', '653298653', '1962-12-30', '98 Oak Forest, Katy, TX', 'M', 37000, '653298653', 4);
+-- U1A: only some attributes; the rest get NULL or their DEFAULT (Dno DEFAULT 1)
+INSERT INTO EMPLOYEE (Fname, Lname, Ssn)
+VALUES ('Richard', 'Marini', '653298654');
+SELECT Fname, Lname, Ssn, Super_ssn, Dno FROM EMPLOYEE WHERE Lname = 'Marini';
+</pre>
+<pre class="sql run" data-expect-error data-title="U2 · Reddedilir: NOT NULL Ssn eksik (U2A: 2 numaralı departman yok)">
+INSERT INTO EMPLOYEE (Fname, Lname, Dno)
+VALUES ('Robert', 'Hatcher', 2);
+</pre>
+<p>Bir sorgunun sonucu da eklenebilir (U3A/U3B): geçici bir tablo oluşturup doldurmak.</p>
+<pre class="sql run" data-title="U3A ve U3B · Sorgu sonucunu yeni bir tabloya eklemek">
+DROP TABLE IF EXISTS WORKS_ON_INFO;   -- so that the box can be run again
+CREATE TABLE WORKS_ON_INFO
+( Emp_name      VARCHAR(15),
+  Proj_name     VARCHAR(15),
+  Hours_per_week DECIMAL(3,1) );
+INSERT INTO WORKS_ON_INFO (Emp_name, Proj_name, Hours_per_week)
+  SELECT E.Lname, P.Pname, W.Hours
+  FROM   PROJECT P, WORKS_ON W, EMPLOYEE E
+  WHERE  P.Pnumber = W.Pno AND W.Essn = E.Ssn;
+SELECT * FROM WORKS_ON_INFO ORDER BY Emp_name;
+</pre>
+<p>WORKS_ON_INFO bir <em>kopyadır</em>: temel tablolar sonradan değişirse güncel kalmaz. Her zaman güncel bir görünüm için view kullanılır (Ch 7). Benzer şekilde <code>CREATE TABLE D5EMPS LIKE EMPLOYEE</code> (yalnızca yapı) ya da <code>CREATE TABLE … AS SELECT …</code> (yapı ve veri; standart SQL'de sona <code>WITH DATA</code> eklenir, MySQL'de eklenmez) ile kopya oluşturulabilir.</p>
+
+<h3>DELETE</h3>
+<p><code>WHERE</code> koşulunu sağlayan satırları siler; koşul yoksa <em>bütün satırları</em> siler (tablo tanımı kalır, bunun için <code>DROP TABLE</code> gerekir). Referential triggered action'lar silmeyi başka tablolara yayabilir.</p>
+<pre class="sql run" data-title="U4A–U4C · Silme örnekleri (U4D: DELETE FROM EMPLOYEE; tüm tabloyu boşaltır)">
+-- U4A: no employee is called Brown, so nothing is deleted
+DELETE FROM EMPLOYEE WHERE Lname = 'Brown';
+-- remove the rows that reference the employees we delete below (WORKS_ON, DEPENDENT have no CASCADE)
+DELETE FROM WORKS_ON WHERE Essn = '123456789';
+DELETE FROM DEPENDENT WHERE Essn = '123456789';
+-- U4B: nothing else references Smith now (he manages no department and supervises nobody)
+DELETE FROM EMPLOYEE WHERE Ssn = '123456789';
+SELECT COUNT(*) AS employees_left FROM EMPLOYEE;   -- COUNT(*): the number of rows (aggregates: Ch 7)
+</pre>
+
+<h3>UPDATE</h3>
+<pre class="sql run" data-title="U5 ve U6 · Tek satır ve çok satır güncelleme">
+-- U5: project 10 (Computerization) moves to Bellaire and is controlled by department 5
+UPDATE PROJECT
+SET    Plocation = 'Bellaire', Dnum = 5
+WHERE  Pnumber = 10;
+-- U6: a 10% raise for everyone in the Research department (5)
+UPDATE EMPLOYEE
+SET    Salary = Salary * 1.1
+WHERE  Dno = 5;
+SELECT Fname, Lname, Salary FROM EMPLOYEE WHERE Dno = 5;
+</pre>
+<p>Research'teki dört maaş 30000, 40000, 38000, 25000'den 33000, 44000, 41800, 27500'e çıkar. Atamanın sağ tarafındaki <code>Salary</code> eski değerdir, sol taraf yeni değeri alır. <code>SET</code> NULL ya da <code>DEFAULT</code> atayabilir. UPDATE bir seferde tek bir tabloyu değiştirir; PK değişirse FK'lar için <code>ON UPDATE</code> eylemleri tetiklenir.</p>
+
+<h2>Sen karar ver</h2>
+<p>Her soruda bir komutun ne yapacağını tahmin ediyorsunuz. Cevaptan sonra sorgu kavramsal değerlendirme sırasıyla adım adım çalışır (önceki adımın sonucu solda, bu adımınki sağda); veri değiştiren komutlar bir transaction içinde çalışıp geri alınır.</p>
+<div id="sql-decide"></div>
+
+<h2>Kendinizi sınayın</h2>
+<div class="quiz" data-answer="3" data-tables="EMPLOYEE WORKS_ON PROJECT">
+  <p>"ProductX'te çalışanların soyadları" için FROM'a <code>EMPLOYEE, WORKS_ON, PROJECT</code> yazdınız. WHERE'de en az kaç join koşulu gerekir?</p>
+  <ol>
+    <li data-why="Tek koşul yalnızca iki tabloyu bağlar; üçüncü tablo kartezyen çarpımla eklenir ve her satır gereksiz yere çoğalır.">1</li>
+    <li data-why="Üç tablo için üç koşul fazla değildir ama gerekmez: zincir iki halkayla kurulur (EMPLOYEE–WORKS_ON, WORKS_ON–PROJECT). 'En az' soruluyor.">3</li>
+    <li data-why="Doğru: n tablo için genellikle n − 1 join koşulu: Ssn = Essn ve Pno = Pnumber. Ayrıca bir seçim koşulu: Pname = 'ProductX'.">2</li>
+    <li data-why="Join koşulu olmadan FROM'daki üç tablonun kartezyen çarpımı alınır: 8 × 16 × 6 = 768 satır, çoğu anlamsız.">0; WHERE'de yalnızca Pname = 'ProductX' yeter</li>
+  </ol>
+  <div class="explain">FROM'daki tabloları foreign key'lerle bir zincir gibi bağlayın: EMPLOYEE.Ssn = WORKS_ON.Essn ve WORKS_ON.Pno = PROJECT.Pnumber. Üç tablo, iki halka. Sonra seçim koşulu: Pname = 'ProductX'. Sonuç Smith ve English.</div>
+  <pre class="sql run" data-title="Kontrol edin">SELECT Lname
+FROM   EMPLOYEE, WORKS_ON, PROJECT
+WHERE  Ssn = Essn AND Pno = Pnumber AND Pname = 'ProductX';</pre>
+</div>
+<div class="quiz" data-answer="2">
+  <p><code>ORDER BY Dno DESC, Salary</code> neyi ifade eder?</p>
+  <ol>
+    <li data-why="DESC yalnızca hemen önündeki sütuna aittir; Salary için yön yazılmadığı için varsayılan ASC kullanılır.">Önce Dno'ya, sonra Salary'ye göre, ikisi de büyükten küçüğe</li>
+    <li data-why="Doğru: DESC yalnızca Dno'ya aittir; aynı Dno içindekiler Salary'ye göre artan sıralanır.">Dno büyükten küçüğe; aynı Dno'dakiler Salary'ye göre küçükten büyüğe</li>
+    <li data-why="Sütunların sırası önemlidir: ilk sütun asıl sıralamayı, ikincisi yalnızca eşitlikleri belirler.">Önce Salary'ye, sonra Dno'ya göre</li>
+    <li data-why="ORDER BY birden çok sütun alabilir ve her biri kendi yönünü taşır; bu geçerli bir yazımdır.">Sözdizimi hatası; her sütuna yön yazılmalı</li>
+  </ol>
+  <div class="explain">Her sıralama sütununun kendi yönü vardır ve varsayılan ASC'dir. Önce Dno'ya göre azalan sıralanır; Dno'ları eşit olan satırlar Salary'ye göre artan sıralanır.</div>
+</div>
+<div class="quiz" data-answer="4" data-tables="EMPLOYEE DEPARTMENT">
+  <p><code>SELECT Dno FROM EMPLOYEE UNION SELECT Dnumber FROM DEPARTMENT;</code> kaç satır döndürür? (Çalışanların Dno değerleri: 5, 5, 4, 4, 5, 5, 4, 1; departmanlar: 5, 4, 1.)</p>
+  <ol>
+    <li data-why="11, UNION ALL'ın sonucu olurdu (8 + 3). UNION tekrarları siler.">11</li>
+    <li data-why="8 yalnızca ilk sorgunun satır sayısıdır; UNION iki sonucu birleştirir ve tekrarları atar.">8</li>
+    <li data-why="UNION birleşimdir: iki taraftan birinde olan her değer sonuçta bir kez yer alır. Sonuç ancak iki taraf da boşsa boş olur.">0</li>
+    <li data-why="Doğru: iki tarafta da yalnızca 1, 4 ve 5 var; UNION bunları birer kez bırakır.">3</li>
+  </ol>
+  <div class="explain">UNION küme birleşimidir: {5, 4, 1} ∪ {5, 4, 1} = {1, 4, 5}, üç satır. Tekrarları korumak için UNION ALL yazılır (11 satır).</div>
+  <pre class="sql run" data-title="Kontrol edin">-- UNION: each value once
+SELECT Dno FROM EMPLOYEE UNION SELECT Dnumber FROM DEPARTMENT;
+-- UNION ALL keeps the duplicates: 8 + 3 = 11 rows
+SELECT Dno FROM EMPLOYEE UNION ALL SELECT Dnumber FROM DEPARTMENT;</pre>
+</div>
+
+<div class="quiz" data-answer="2">
+  <p>COMPANY'nin ilk hâlinde (EMPLOYEE 8 satır, bunların 4'ü 5 numaralı departmanda; DEPARTMENT 3 satır) aşağıdaki sorgu kaç satır döndürür? Tabloların satırlarını görmek için aşağıdaki tablo adlarına tıklayabilirsiniz.</p>
+  <pre class="sql">SELECT Lname FROM EMPLOYEE, DEPARTMENT WHERE Dno = 5;</pre>
+  <ol>
+    <li data-why="4, Dno = 5 olan çalışan sayısı; bir join koşulu (Dno = Dnumber) olsaydı sonuç bu olurdu. Ama FROM'da iki tablo var ve onları bağlayan koşul yok: her çalışan her departmanla eşleşir.">4</li>
+    <li data-why="Doğru: 8 × 3 = 24 kombinasyondan Dno = 5 olanlar kalır, yani 4 çalışan × 3 departman.">12</li>
+    <li data-why="24, WHERE hiç olmasaydı çıkacak kartezyen çarpımın tamamı (8 × 3). WHERE Dno = 5 yine de çalışanları süzer.">24</li>
+    <li data-why="3, DEPARTMENT'taki satır sayısı. WHERE koşulu DEPARTMENT'a değil EMPLOYEE'nin Dno'suna bakıyor.">3</li>
+  </ol>
+  <div class="explain">Kavramsal sıra: önce FROM, sonra WHERE. FROM iki tablonun kartezyen çarpımını üretir: 8 × 3 = 24 satır. WHERE yalnızca Dno = 5 olanları bırakır: 5 numaralı departmandaki 4 çalışanın her biri 3 departmanla eşleştiği için 4 × 3 = 12 satır. Smith, Wong, Narayan ve English üçer kez görünür. Aşağıdaki kutuda deneyin; sonra <code>AND Dno = Dnumber</code> ekleyip sonucun 4'e indiğini görün.</div>
+  <pre class="sql run" data-title="Kontrol edin">SELECT Lname FROM EMPLOYEE, DEPARTMENT WHERE Dno = 5;</pre>
+</div>
+<div class="quiz" data-answer="3" data-tables="EMPLOYEE">
+  <p><code>SELECT Salary FROM EMPLOYEE</code> ile <code>SELECT DISTINCT Salary FROM EMPLOYEE</code> sırasıyla kaç satır döndürür? (Maaşlar: 30000, 40000, 25000, 43000, 38000, 25000, 25000, 55000)</p>
+  <ol>
+    <li data-why="İkinci sorgu DISTINCT kullanıyor: 25000 üç kez geçtiği için tekrarlar silinir, 8 kalmaz.">8 ve 8</li>
+    <li data-why="Sıra ters: DISTINCT'siz sorgu daha çok satır döndürür, çünkü SQL tekrarları kendiliğinden silmez.">6 ve 8</li>
+    <li data-why="Doğru: DISTINCT olmadan her çalışan için bir satır (8), DISTINCT ile farklı maaşlar (6).">8 ve 6</li>
+    <li data-why="SQL tabloları küme değil multiset'tir: DISTINCT yazılmadıkça tekrarlar kalır, ilk sorgu 8 satır döndürür.">6 ve 6</li>
+  </ol>
+  <div class="explain">SQL tabloları multiset'tir; DISTINCT olmadan 25000 üç kez gelir (8 satır). DISTINCT ile 6 farklı maaş kalır.</div>
+  <pre class="sql run" data-title="Kontrol edin">-- one row per employee: 25000 appears three times
+SELECT Salary FROM EMPLOYEE;
+-- DISTINCT: each salary once
+SELECT DISTINCT Salary FROM EMPLOYEE;</pre>
+</div>
+<div class="quiz" data-answer="1">
+  <p>"Adı A ile başlayan ve tam beş harfli olan çalışanlar" için doğru koşul hangisidir?</p>
+  <ol>
+    <li data-why="Doğru: A + dört _ = tam beş karakter."><code>Fname LIKE 'A____'</code></li>
+    <li data-why="% herhangi sayıda karakter demektir: Alicia (6 harf) da uyar; uzunluğu sınırlamaz."><code>Fname LIKE 'A%'</code></li>
+    <li data-why="= joker karakterleri yorumlamaz: yalnızca adı tam olarak 'A____' (A ve dört alt çizgi) olan birini bulur."><code>Fname = 'A____'</code></li>
+    <li data-why="Art arda dört %, tek bir % ile aynıdır (her biri sıfır karakter de olabilir): 'A%' gibi davranır."><code>Fname LIKE 'A%%%%'</code></li>
+  </ol>
+  <div class="explain">Her <code>_</code> tam bir karakter: A + dört <code>_</code> = beş harf (Alicia değil, Ahmad). <code>%</code> herhangi uzunlukta olduğu için uzunluğu sınırlamaz; <code>=</code> joker karakterleri yorumlamaz.</div>
+</div>
+<div class="quiz" data-answer="4">
+  <p><code>DELETE FROM DEPARTMENT;</code> için hangisi doğrudur?</p>
+  <ol>
+    <li data-why="Tablonun tanımını kaldıran komut <code>DROP TABLE DEPARTMENT;</code>'tır. DELETE yalnızca satırlarla ilgilenir.">DEPARTMENT tablosunu şemadan siler.</li>
+    <li data-why="WHERE isteğe bağlıdır; yazılmazsa koşul her satır için doğru sayılır.">Sözdizimi hatasıdır; WHERE zorunludur.</li>
+    <li data-why="Tablolarda 'ilk satır' diye bir şey yoktur (satırların sırası yoktur); DELETE koşulu sağlayan <em>bütün</em> satırları siler.">Yalnızca ilk satırı siler.</li>
+    <li data-why="Doğru: bütün satırlar hedeflenir, tablo tanımı kalır; referans veren satırlar varsa referential integrity silmeyi reddettirebilir.">Tüm satırları silmeye çalışır; tablo tanımı kalır. FK'lar (ör. PROJECT.Dnum) silmeyi engelleyebilir.</li>
+  </ol>
+  <div class="explain">WHERE'siz DELETE bütün satırları hedefler. Tabloyu kaldırmak için <code>DROP TABLE</code> gerekir. COMPANY'de EMPLOYEE.Dno ve PROJECT.Dnum departmanlara referans veriyor ve bu FK'ların silmeye izin veren bir ON DELETE eylemi yok; bu yüzden MySQL silmeyi reddeder (hata 1451) ve hiçbir satır silinmez. Kontrol kutusunda görebilirsiniz.</div>
+  <pre class="sql run" data-expect-error data-title="Kontrol edin">DELETE FROM DEPARTMENT;</pre>
+</div>
+
+
+
+<h3>Açık uçlu alıştırmalar</h3>
+<p>Kitabın bu bölümdeki alıştırmalarıyla aynı tipte, cevabı açık uçlu sorular. Önce kendiniz çözün, sonra cevabı açın; SQL cevapları sayfadaki MySQL'de çalışır.</p>
+<h4>Problem 1: COMPANY üzerinde sorgular</h4>
+<p>Her sorguyu önce kâğıtta yazın, sonra cevabı açıp çalıştırın.</p>
+<ol type="a">
+  <li>Houston'daki bir projede çalışan çalışanların adı ve soyadı (her çalışan bir kez).
+    <div class="hint" data-label="Cevabı göster"><pre class="sql run" data-title="Cevap">SELECT DISTINCT E.Fname, E.Lname
+FROM   EMPLOYEE E, WORKS_ON W, PROJECT P
+WHERE  W.Essn = E.Ssn AND P.Pnumber = W.Pno
+  AND  P.Plocation = 'Houston';</pre><p>Üç tablo iki join koşuluyla bağlanır; DISTINCT, birden çok Houston projesinde çalışan biri (Wong) iki kez çıkmasın diye.</p></div></li>
+  <li>Maaşı 30 000 ile 40 000 arasında olan ve 1960'tan önce doğmuş çalışanlar.
+    <div class="hint" data-label="Cevabı göster"><pre class="sql run" data-title="Cevap">SELECT Fname, Lname, Salary, Bdate
+FROM   EMPLOYEE
+WHERE  Salary BETWEEN 30000 AND 40000
+  AND  Bdate < '1960-01-01';</pre><p>BETWEEN uçları dahil eder (Wong'un 40 000'i sonuçta).</p></div></li>
+  <li>Her çalışanın adı ve yöneticisinin adı (yöneticisi olmayanlar hariç).
+    <div class="hint" data-label="Cevabı göster"><pre class="sql run" data-title="Cevap">SELECT E.Fname, E.Lname, S.Fname AS Sup_fname, S.Lname AS Sup_lname
+FROM   EMPLOYEE E, EMPLOYEE S
+WHERE  E.Super_ssn = S.Ssn;</pre><p>Aynı tablo iki takma adla iki kez kullanılır. Borg'un yöneticisi NULL olduğu için join koşulu onu dışarıda bırakır.</p></div></li>
+</ol>
+<h4>Problem 2: güncelleme</h4>
+<ol type="a">
+  <li>Research departmanındaki herkese %5 zam yapan komutu yazın. Departman numarasını sabit yazmayın.
+    <div class="hint" data-label="Cevabı göster"><pre class="sql run" data-title="Cevap (geri alınır)">START TRANSACTION;
+UPDATE EMPLOYEE
+SET    Salary = Salary * 1.05
+WHERE  Dno = (SELECT Dnumber FROM DEPARTMENT WHERE Dname = 'Research');
+SELECT Fname, Lname, Salary FROM EMPLOYEE WHERE Dno = 5;
+ROLLBACK;</pre><p>Alt sorgu numarayı adından bulur. Kutu değişikliği bir transaction içinde gösterir ve geri alır.</p></div></li>
+</ol>
+
+</div></main>
+</body>
+</html>

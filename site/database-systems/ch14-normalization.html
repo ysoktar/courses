@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fonksiyonel bağımlılık ve normalizasyon · Veritabanı Sistemleri</title>
+<meta name="description" content="Elmasri & Navathe Ch 14 (ders slaytları 1–55): iyi tasarım kuralları ve güncelleme anomalileri, fonksiyonel bağımlılıklar, anahtarlar ve asal öznitelikler, 1NF, 2NF, 3NF, BCNF, kayıpsız ayrıştırma (NJB testi); bir ilişkinin normal formunu bulan ve onu adım adım ayrıştıran etkileşimli bir araçla.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/pages/ch14-normalization.js"></script>
+</head>
+<body data-page="ch14-normalization">
+<main><div class="content">
+
+<h1>Fonksiyonel bağımlılık ve normalizasyon</h1>
+<p class="lead">Bir tablonun iyi tasarlanıp tasarlanmadığını nasıl anlarız? Bu sayfa önce gayriresmî kuralları ve kötü bir tasarımın yol açtığı anomalileri gösterir, sonra bunları biçimsel olarak ölçmeye yarayan fonksiyonel bağımlılıkları ve normal formları anlatır. Sayfadaki araç, bir ilişkinin hangi normal formda olduğunu bulur ve onu adım adım ayrıştırır.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Bir tabloda tekrar eden bilginin hangi ekleme, silme ve güncelleme anomalilerine yol açtığını örnekle açıklayabilmek.</li>
+    <li>Fonksiyonel bağımlılığı tanımlayabilmek; bir öznitelik kümesinin kapanışını hesaplayıp aday anahtarları ve asal öznitelikleri bulabilmek.</li>
+    <li>Bir ilişkinin 1NF, 2NF, 3NF ya da BCNF'te olup olmadığına karar verebilmek ve kuralı bozan bağımlılığı gösterebilmek.</li>
+    <li>Bir ilişkiyi bir sonraki normal forma ayrıştırabilmek ve ayrıştırmanın kayıpsız olduğunu NJB testiyle gösterebilmek.</li>
+  </ul>
+</div>
+
+<div class="callout note">
+  <p><strong>Kapsam.</strong> Bu sayfa Ch 14 slaytlarının 1–55 aralığını kapsar (BCNF'e kadar). Slaytların geri kalanı (56–60) çok değerli bağımlılıklar ve 4NF ile join bağımlılıkları ve 5NF konularıdır ve bu sitede anlatılmıyor; bu konular dersinizin kapsamındaysa kitabın aynı bölümünden çalışın.</p>
+</div>
+
+<h2>Terimler tek bakışta</h2>
+<p>Sayfadaki bütün terimler aynı tablo üzerinde: COMPANY'nin (çalışan, proje) tablosu EMP_PROJ. Bir terimin üstüne gelin ya da tıklayın; tablonun hangi sütunlarından söz ettiği renklenir ve bir örnek görünür.</p>
+<div id="nf-terms"></div>
+
+<h2>Sorun: tekrar ve anomaliler</h2>
+<p>Bir şirket, çalışanlarını ve projelerini tek bir tabloda tutuyor. Her satır şunu söylüyor: "bu çalışan, bu projede, haftada bu kadar saat çalışıyor."</p>
+<div class="split-tables story-t"><div class="split-t"><div class="split-h"><strong>EMP_PROJ</strong></div><table class="simple jt"><thead><tr><th><u>Ssn</u></th><th><u>Pnumber</u></th><th>Ename</th><th>Dnumber</th><th>Dname</th><th>Pname</th><th>Hours</th></tr></thead><tbody><tr><td>123</td><td>1</td><td>John Smith</td><td>5</td><td>Research</td><td>ProductX</td><td>32.5</td></tr><tr><td>123</td><td>2</td><td class="rep">John Smith</td><td class="rep">5</td><td class="rep">Research</td><td>ProductY</td><td>7.5</td></tr><tr><td>333</td><td>2</td><td>Franklin Wong</td><td>5</td><td class="rep">Research</td><td class="rep">ProductY</td><td>10</td></tr></tbody></table></div></div>
+<p>Sarı hücrelere bakın. "John Smith" iki kez, "Research" üç kez yazılmış. Aynı bilgi birden çok yerde duruyor ve bu üç soruna yol açıyor:</p>
+<ul>
+  <li><strong>Güncelleme anomalisi.</strong> Research'ün adı "R&amp;D" olsun. Üç satırı da değiştirmek gerekir. Biri unutulursa tablo kendisiyle çelişir.</li>
+  <li><strong>Ekleme anomalisi.</strong> Henüz kimsenin çalışmadığı yeni bir proje tabloya yazılamaz, çünkü her satır bir çalışan ister.</li>
+  <li><strong>Silme anomalisi.</strong> Bir projede çalışan tek kişinin satırı silinince projenin adı da kaybolur.</li>
+</ul>
+<div class="callout key"><p><strong>Normalizasyonun tek amacı:</strong> her bilgiyi yalnızca bir kez yazmak.</p></div>
+<h3>Anomalileri kendiniz tetikleyin</h3>
+<p>Laboratuvarda üç anomaliyi kendiniz tetikleyin: tablo işlemden önce üstte, sonra altta görünür ve sorunlu hücreler işaretlenir.</p>
+<div id="anomaly-lab"></div>
+<p>Aşağıdaki kutu, COMPANY'den EMP_DEPT(Ename, Ssn, Bdate, Address, Dnumber, Dname, Dmgr_ssn) tablosunu bir join ile oluşturur (kitaptaki Figure 14.4). Research departmanının adı ve yöneticisi dört satırda tekrar ediyor. Departmanın adını yalnızca bir satırda değiştirmek tutarsızlığa yol açar: aynı departman numarası iki farklı adla görünür.</p>
+<pre class="sql run" data-title="Güncelleme anomalisi: EMP_DEPT'te tekrar eden departman bilgisi">
+DROP TABLE IF EXISTS demo.EMP_DEPT;   -- so that the box can be run again
+CREATE TABLE demo.EMP_DEPT AS
+  SELECT E.Fname AS Ename, E.Ssn, E.Bdate, E.Address, D.Dnumber, D.Dname, D.Mgr_ssn AS Dmgr_ssn
+  FROM   EMPLOYEE E JOIN DEPARTMENT D ON E.Dno = D.Dnumber;
+-- the department's name is stored once per employee: four times for Research
+SELECT Ename, Dnumber, Dname FROM demo.EMP_DEPT WHERE Dnumber = 5;
+-- renaming it in one row only leaves the data inconsistent
+UPDATE demo.EMP_DEPT SET Dname = 'R&amp;D' WHERE Ssn = '123456789';
+SELECT DISTINCT Dnumber, Dname FROM demo.EMP_DEPT WHERE Dnumber = 5;   -- department 5 now has two names
+</pre>
+<h3>Kitabın dört tasarım kuralı</h3>
+<ol>
+  <li><strong>Anlamı açık tutun.</strong> Her satır tek bir varlığı ya da tek bir ilişki örneğini temsil etsin; çalışan, departman ve proje öznitelikleri aynı tabloda karışmasın, başka varlıklara foreign key ile referans verilsin.</li>
+  <li><strong>Tekrardan kaçının.</strong> Aynı bilgiyi birçok satırda saklamak yer israfıdır ve aşağıdaki üç anomaliye yol açar.</li>
+  <li><strong>NULL'ları azaltın.</strong> Çoğu satırda boş kalacak öznitelikler, primary key ile birlikte ayrı bir tabloya taşınır.</li>
+  <li><strong>Sahte satır üretmeyin.</strong> Tablolar natural join ile birleştirildiğinde orijinalde olmayan satırlar çıkmamalı (kayıpsız join). Bağımlılıkların korunmasından gerekirse vazgeçilir, kayıpsız join'den asla.</li>
+</ol>
+
+<h2>Fonksiyonel bağımlılıklar</h2>
+<p>Tekrarı bulmak için tek bir soru sorarız: hangi sütunu bilirsem, hangisini de bilirim?</p>
+<ul>
+  <li>Çalışanın numarasını biliyorsam adını da bilirim. Bunu <strong>Ssn → Ename</strong> diye yazarız.</li>
+  <li>Departmanın numarasını biliyorsam adını da bilirim: <strong>Dnumber → Dname</strong>.</li>
+  <li>Projenin numarasını biliyorsam adını da bilirim: <strong>Pnumber → Pname</strong>.</li>
+  <li>Saati bilmek için ikisi birden gerekir, çalışan ve proje: <strong>{Ssn, Pnumber} → Hours</strong>.</li>
+</ul>
+<p>Bu oklara <strong>fonksiyonel bağımlılık</strong> (FD) denir. Kesin anlamı şudur: X'i aynı olan iki satırın Y'si de aynı olmak zorundadır. FD'ler verinin kendisinden değil, sütunların gerçek dünyadaki anlamından çıkarılır.</p>
+<div class="callout key">
+  <p><strong>Veriden FD çıkarılamaz, ancak FD'ler elenebilir.</strong> Bir ilişkinin bir durumuna bakarak bir FD'nin <em>olabileceğini</em> söyleyebiliriz, ama var olduğunu kanıtlayamayız. Kesin olarak söyleyebileceğimiz şey, bir FD'yi bozan iki satır varsa o FD'nin <em>olmadığıdır</em>.</p>
+</div>
+<p>Araçta bir tablo ve bir X → Y seçin: X'i aynı, Y'si farklı iki satır bulunursa kırmızıyla işaretlenir ve FD elenir; bulunmazsa FD bu veride <em>olabilir</em>. Kitaptaki TEACH durumunda (Figure 14.7) Text → Course olabilir, Teacher → Course elenir.</p>
+<div id="fd-check"></div>
+
+<h2>Anahtarlar ve kapanış</h2>
+<p>Her satırı tek başına tanımlayan sütunlara <strong>anahtar</strong> denir. EMP_PROJ'da Ssn tek başına yetmez, çünkü John Smith iki satırda var. Pnumber da tek başına yetmez. İkisi birlikte yeter: bir çalışan bir projede yalnızca bir kez görünür. Yani anahtar {Ssn, Pnumber}'dır; tablolarda anahtar sütunların altı çizilidir.</p>
+<p>Anahtarın parçası olan sütunlara <strong>asal</strong> (prime) sütun denir: burada Ssn ve Pnumber. Geri kalanlar, yani tablodaki asıl bilgiler, <strong>asal olmayan</strong> (nonprime) sütunlardır. Buradaki "asal" kelimesinin asal sayılarla ilgisi yoktur; yalnızca "anahtarın bir parçası" demektir.</p>
+<ul>
+  <li><strong>Süper anahtar:</strong> değeri iki satırda asla aynı olmayan sütun kümesi. Fazladan sütun içerebilir: {Ssn, Pnumber, Hours} de bir süper anahtardır.</li>
+  <li><strong>Aday anahtar:</strong> fazlası olmayan, yani bir sütunu çıkarınca süper anahtar olmaktan çıkan küme. Bir tablonun birden çok aday anahtarı olabilir; biri primary key seçilir.</li>
+</ul>
+<p>Bir öznitelik kümesi X'in <strong>kapanışı</strong> X<sup>+</sup>, X'in bağımlılıklar aracılığıyla belirlediği bütün özniteliklerdir. Hesabı basittir: X ile başlayın, sol tarafı kümede olan her bağımlılığın sağ tarafını ekleyin ve yeni bir şey eklenmeyene kadar sürdürün. X<sup>+</sup> bütün öznitelikleri içeriyorsa X bir süper anahtardır. Aşağıda bir örnek ve bir X seçin; her adımda uygulanan bağımlılık ve kümenin önceki ve sonraki hâli görünür. Üstteki <strong>bağımlılık diyagramında</strong> her bağımlılık bir çizgidir: sol taraftan iner, oklarla sağ tarafa çıkar; anahtar altı çizilidir.</p>
+<div id="closure-steps"></div>
+
+<h2>Tek kural ve dört normal form</h2>
+<p>John Smith neden iki kez yazılmış? Çünkü Ssn = 123 iki satırda var ve Ssn → Ename. Ssn her tekrar ettiğinde adı da onunla birlikte tekrar ediyor.</p>
+<div class="callout key"><p><strong>Kural:</strong> bir okun solundaki sütun anahtar değilse, sağındaki bilgi tekrar eder.</p></div>
+<p>Çözüm hep aynıdır: o oku kendi tablosuna taşırız. Ssn → Ename için (Ssn, Ename) tablosunu açarız; her çalışan orada bir kez yazılır. Büyük tablodan Ename'i sileriz. Ssn iki tabloda da kaldığı için gerektiğinde ikisini yeniden birleştirebiliriz.</p>
+<p>Normal formlar bu kuralı adım adım sıkılaştırır. Her biri bir öncekinin bütün koşullarını içerir ve bir tür tekrarı daha yasaklar:</p>
+<div class="nf-nest"><span class="nf-nest-l"><strong>1NF</strong> her hücrede tek değer</span><div class="nf-nest"><span class="nf-nest-l"><strong>2NF</strong> + anahtarın parçasına bağımlılık yok</span><div class="nf-nest"><span class="nf-nest-l"><strong>3NF</strong> + anahtar olmayana bağımlılık yok</span><div class="nf-nest"><span class="nf-nest-l"><strong>BCNF</strong> + istisnasız: her sol taraf süper anahtar</span></div></div></div></div>
+<table>
+  <thead><tr><th>Normal form</th><th>Neyi yasaklar?</th><th>COMPANY'den örnek</th></tr></thead>
+  <tbody>
+    <tr><td>1NF</td><td>Bir hücrede birden çok değer</td><td>Dlocations = "Bellaire, Houston, Sugarland"</td></tr>
+    <tr><td>2NF</td><td>Anahtarın bir <em>parçası</em> → asal olmayan öznitelik</td><td>Ssn → Ename, anahtar {Ssn, Pnumber} iken</td></tr>
+    <tr><td>3NF</td><td>Anahtar <em>olmayan</em> → asal olmayan öznitelik</td><td>Dnumber → Dname, anahtar Ssn iken</td></tr>
+    <tr><td>BCNF</td><td>Anahtar olmayan → <em>herhangi</em> bir öznitelik (asal olan da)</td><td>Instructor → Course (TEACH)</td></tr>
+  </tbody>
+</table>
+<div class="callout key" data-label="5 saniyede normal form testi">
+  <ol>
+    <li>Bir hücrede birden çok değer / liste var mı? → <strong>1NF değil</strong>.</li>
+    <li>Önce <em>bütün</em> aday anahtarları bul; anahtarın bir parçası → asal olmayan var mı? → <strong>1NF (2NF değil)</strong>.</li>
+    <li>Anahtar olmayan → asal olmayan var mı? → <strong>2NF (3NF değil)</strong>.</li>
+    <li>Süper anahtar olmayan → asal olan var mı? → <strong>3NF (BCNF değil)</strong>. Hiçbiri yoksa → <strong>BCNF</strong>.</li>
+  </ol>
+</div>
+<h3>Kuralı deneyin: tekrarı kendiniz giderin</h3>
+<p>Aşağıdaki tablo COMPANY'nin gerçek verisi: her satır bir (çalışan, proje) çifti. Renkli hücreler, aynı tabloda zaten yazılı olan bilgilerin tekrarıdır. Bir bağımlılığa tıklayın: o bilgi kendi tablosuna taşınır, tekrar sayacı düşer ve parçaların join'inin orijinal satırları geri verip vermediği kontrol edilir. Sırayı siz seçin: hangi sırayla bölerseniz bölün, sonunda aynı dört tabloya varırsınız.</p>
+<div id="nf-split"></div>
+<p>Bir bağımlılığın hangi normal formu bozduğunu üç soru söyler:</p>
+<ol>
+  <li><strong>Sol taraf X bir süper anahtar mı?</strong> Evetse sorun yok; bu bağımlılık hiçbir normal formu bozmaz.</li>
+  <li><strong>Sağ taraf A asal mı?</strong> Evetse yalnızca BCNF bozulur; 3NF buna izin verir.</li>
+  <li><strong>X bir aday anahtarın parçası mı?</strong> Evetse kısmi bağımlılıktır ve 2NF bozulur; hayırsa geçişli bağımlılıktır ve 3NF bozulur.</li>
+</ol>
+<h3>Bir bağımlılığı sınıflandırın</h3>
+<p>Bir tablo ve bir bağımlılık seçin. Araç yukarıdaki üç soruyu sırayla cevaplar ve bağımlılığın hangi normal formu bozduğunu, tablonun nasıl bölüneceğini gösterir. Sonraki bölümler her normal formu aynı kalıpla anlatır: tek cümle, çözdüğü sorun, test, düzeltme ve bir örnek.</p>
+<div id="fd-ladder"></div>
+
+<h2>Birinci normal form (1NF)</h2>
+<div class="nf-card">
+  <div class="nf-row"><div class="nf-k">Tek cümleyle</div><div class="nf-v">Her hücrede tek, bölünmez (atomik) bir değer bulunur.</div></div>
+  <div class="nf-row"><div class="nf-k">Hangi sorunu çözer?</div><div class="nf-v">Bir hücrede liste olunca (Dlocations = "Bellaire, Houston, Sugarland") o değere göre arama, güncelleme ve foreign key tanımlama ancak metin parçalayarak yapılabilir.</div></div>
+  <div class="nf-row"><div class="nf-k">Nasıl test edilir?</div><div class="nf-v">Herhangi bir hücrede birden çok değer, bileşik bir değer ya da iç içe bir tablo var mı?</div></div>
+  <div class="nf-row"><div class="nf-k">Nasıl düzeltilir?</div><div class="nf-v">Çok değerli özniteliği, satırın anahtarıyla birlikte ayrı bir tabloya taşıyın: DEPARTMENT ve DEPT_LOCATIONS(Dnumber, Dlocation). Her yer için departman satırını tekrarlamak ya da Dlocation1, Dlocation2 gibi sütunlar açmak tekrar ve NULL üretir.</div></div>
+</div>
+<p>Önce: şehirler tek hücrede. "Houston'da hangi departmanlar var?" sorusu için metni parçalamak gerekir.</p>
+<div class="split-tables story-t"><div class="split-t"><div class="split-h"><strong>DEPARTMENT</strong></div><table class="simple jt"><thead><tr><th><u>Dnumber</u></th><th>Dlocations</th></tr></thead><tbody><tr><td>5</td><td>Bellaire, Houston, Sugarland</td></tr></tbody></table></div></div>
+<p>Sonra: her şehir kendi satırında.</p>
+<div class="split-tables story-t"><div class="split-t"><div class="split-h"><strong>DEPT_LOCATIONS</strong></div><table class="simple jt"><thead><tr><th><u>Dnumber</u></th><th><u>Dlocation</u></th></tr></thead><tbody><tr><td>5</td><td>Bellaire</td></tr><tr><td>5</td><td>Houston</td></tr><tr><td>5</td><td>Sugarland</td></tr></tbody></table></div></div>
+<p>Kitaptaki iki örnek: Figure 14.9'da DEPARTMENT'ın Dlocations'ı yukarıdaki gibi DEPT_LOCATIONS'a taşınır. Figure 14.10'da her çalışan satırının içinde iç içe bir proje tablosu vardır; o da anahtarıyla birlikte ayrılır: EMP_PROJ1(Ssn, Ename) ve EMP_PROJ2(Ssn, Pnumber, Hours). 1NF ilişki tanımının parçası sayılır; ilişkisel DBMS'ler zaten yalnızca 1NF tablolara izin verir.</p>
+<pre class="sql run" data-title="1NF: Dlocations'ı tek bir sütunda değil, ayrı satırlarda tutmak">
+-- not in 1NF: one value holding a set of locations
+SELECT Dnumber, GROUP_CONCAT(Dlocation ORDER BY Dlocation SEPARATOR ', ') AS Dlocations
+FROM   DEPT_LOCATIONS GROUP BY Dnumber;
+-- 1NF: DEPT_LOCATIONS(Dnumber, Dlocation), one atomic value per row
+SELECT Dnumber, Dlocation FROM DEPT_LOCATIONS ORDER BY Dnumber, Dlocation;
+</pre>
+
+<h2>İkinci normal form (2NF)</h2>
+<div class="nf-card">
+  <div class="nf-row"><div class="nf-k">Tek cümleyle</div><div class="nf-v">Asal olmayan her öznitelik anahtarın <em>tamamına</em> bağlıdır, bir parçasına değil.</div></div>
+  <div class="nf-row"><div class="nf-k">Hangi sorunu çözer?</div><div class="nf-v">Anahtar {Ssn, Pnumber} iken Ssn → Ename: çalışanın adı, çalıştığı her proje için bir kez daha yazılır. Pnumber → Pname: projenin adı, her çalışanı için tekrar eder.</div></div>
+  <div class="nf-row"><div class="nf-k">Nasıl test edilir?</div><div class="nf-v">Anahtarın bir parçası tek başına asal olmayan bir özniteliği belirliyor mu? Belirliyorsa bu bir <strong>kısmi bağımlılıktır</strong>. Anahtar tek öznitelikliyse parçası olmadığından 1NF tablo zaten 2NF'tedir.</div></div>
+  <div class="nf-row"><div class="nf-k">Nasıl düzeltilir?</div><div class="nf-v">Her kısmi bağımlılık X → A için (X, A) ayrı tablo olur ve A asıl tablodan çıkar. Asıl tabloda yalnızca anahtarın tamamına bağlı olanlar kalır.</div></div>
+</div>
+<p>EMP_PROJ'a uygulayınca tek tablo üçe ayrılır. John Smith ve ProductY artık bir kez yazılı; "Research" hâlâ iki kez görünüyor, o 3NF'in işi:</p>
+<div class="split-tables story-t"><div class="split-t"><div class="split-h"><strong>EMP</strong></div><table class="simple jt"><thead><tr><th><u>Ssn</u></th><th>Ename</th><th>Dnumber</th><th>Dname</th></tr></thead><tbody><tr><td>123</td><td>John Smith</td><td>5</td><td>Research</td></tr><tr><td>333</td><td>Franklin Wong</td><td>5</td><td class="rep">Research</td></tr></tbody></table></div><div class="split-t"><div class="split-h"><strong>PROJ</strong></div><table class="simple jt"><thead><tr><th><u>Pnumber</u></th><th>Pname</th></tr></thead><tbody><tr><td>1</td><td>ProductX</td></tr><tr><td>2</td><td>ProductY</td></tr></tbody></table></div><div class="split-t"><div class="split-h"><strong>WORKS_ON</strong></div><table class="simple jt"><thead><tr><th><u>Ssn</u></th><th><u>Pnumber</u></th><th>Hours</th></tr></thead><tbody><tr><td>123</td><td>1</td><td>32.5</td></tr><tr><td>123</td><td>2</td><td>7.5</td></tr><tr><td>333</td><td>2</td><td>10</td></tr></tbody></table></div></div>
+<p>Sol tarafından bir öznitelik çıkarınca bozulan bağımlılık <strong>tamdır</strong>: {Ssn, Pnumber} → Hours tamdır, çünkü saat için hem çalışan hem proje gerekir. {Ssn, Pnumber} → Ename ise tam değildir, çünkü Ssn tek başına yeter. Aşağıda kitaptaki EMP_PROJ adım adım 2NF'e götürülür; her adımda önceki ilişki solda, ondan çıkan iki ilişki sağdadır. Sonuç Figure 14.11a ile aynıdır: EP1(Ssn, Pnumber, Hours), EP2(Ssn, Ename), EP3(Pnumber, Pname, Plocation).</p>
+<div id="nf-emp-proj"></div>
+
+<h2>Üçüncü normal form (3NF)</h2>
+<div class="nf-card">
+  <div class="nf-row"><div class="nf-k">Tek cümleyle</div><div class="nf-v">Asal olmayan hiçbir öznitelik başka bir asal olmayan özniteliğe bağlı değildir; her biri yalnızca anahtara bağlıdır.</div></div>
+  <div class="nf-row"><div class="nf-k">Hangi sorunu çözer?</div><div class="nf-v">EMP_DEPT'te Ssn → Dnumber → Dname: departmanın adı, o departmandaki her çalışan için tekrar yazılır. Research dört kez.</div></div>
+  <div class="nf-row"><div class="nf-k">Nasıl test edilir?</div><div class="nf-v">Anahtar olmayan bir X, asal olmayan bir A'yı belirliyor mu? Belirliyorsa anahtar → X → A zinciri vardır: <strong>geçişli bağımlılık</strong>.</div></div>
+  <div class="nf-row"><div class="nf-k">Nasıl düzeltilir?</div><div class="nf-v">(X, A) ayrı tablo olur, A asıl tablodan çıkar; X asıl tabloda foreign key olarak kalır: ED1(Ename, Ssn, Bdate, Address, Dnumber) ve ED2(Dnumber, Dname, Dmgr_ssn).</div></div>
+</div>
+<p>Dnumber → Dname kendi tablosuna gidince hiçbir bilgi iki kez yazılmaz. Research'ün adını değiştirmek için tek bir hücre yeter:</p>
+<div class="split-tables story-t"><div class="split-t"><div class="split-h"><strong>EMP</strong></div><table class="simple jt"><thead><tr><th><u>Ssn</u></th><th>Ename</th><th>Dnumber</th></tr></thead><tbody><tr><td>123</td><td>John Smith</td><td>5</td></tr><tr><td>333</td><td>Franklin Wong</td><td>5</td></tr></tbody></table></div><div class="split-t"><div class="split-h"><strong>DEPT</strong></div><table class="simple jt"><thead><tr><th><u>Dnumber</u></th><th>Dname</th></tr></thead><tbody><tr><td>5</td><td>Research</td></tr></tbody></table></div><div class="split-t"><div class="split-h"><strong>PROJ</strong></div><table class="simple jt"><thead><tr><th><u>Pnumber</u></th><th>Pname</th></tr></thead><tbody><tr><td>1</td><td>ProductX</td></tr><tr><td>2</td><td>ProductY</td></tr></tbody></table></div><div class="split-t"><div class="split-h"><strong>WORKS_ON</strong></div><table class="simple jt"><thead><tr><th><u>Ssn</u></th><th><u>Pnumber</u></th><th>Hours</th></tr></thead><tbody><tr><td>123</td><td>1</td><td>32.5</td></tr><tr><td>123</td><td>2</td><td>7.5</td></tr><tr><td>333</td><td>2</td><td>10</td></tr></tbody></table></div></div>
+<p>Bir istisna: zincirin ortasındaki X bir aday anahtarsa sorun yoktur. EMP(Ssn, Emp#, Salary)'de Ssn → Emp# → Salary geçişli görünür, ama Emp# de satırı tek başına belirlediği için Salary tekrar etmez. Aşağıda EMP_DEPT 3NF'e götürülür (Figure 14.11b). Üç normal formun hafızada kalan özeti: her öznitelik <em>anahtara</em> (1NF), <em>anahtarın tamamına</em> (2NF) ve <em>anahtardan başka hiçbir şeye</em> (3NF) bağlıdır.</p>
+<div id="nf-emp-dept"></div>
+
+<h2>Birden çok aday anahtar için genel tanımlar</h2>
+<p>Buraya kadar yalnızca primary key'e baktık. Bir tablonun birden çok aday anahtarı olabilir; genel tanımlar hepsini hesaba katar ve herhangi bir aday anahtarda geçen her öznitelik asaldır.</p>
+<ul>
+  <li><strong>Genel 2NF:</strong> asal olmayan her öznitelik R'nin <em>her</em> anahtarına tam fonksiyonel bağımlıysa R 2NF'tedir.</li>
+  <li><strong>Genel 3NF:</strong> R'de sağlanan her X → A bağımlılığı için ya (a) X, R'nin bir süper anahtarıdır, ya da (b) A, R'nin asal bir özniteliğidir. Koşul (a), iki tür ihlali yakalar: asal bir özniteliğin (anahtarın bir parçasının) asal olmayan bir özniteliği belirlemesi (2NF ihlali) ve asal olmayan bir özniteliğin asal olmayan bir özniteliği belirlemesi (geçişli bağımlılık). Koşul (b) ise 3NF'in izin verdiği, ama BCNF'in yakaladığı bağımlılıklardır.</li>
+</ul>
+<p>Kitaptaki LOTS(Property_id, County_name, Lot, Area, Price, Tax_rate) ilişkisinin iki aday anahtarı vardır: Property_id ve {County_name, Lot}. Dört bağımlılığı vardır: FD1 ve FD2 iki anahtardan gelir, FD3 County_name → Tax_rate, FD4 Area → Price. County_name → Tax_rate 2NF'i bozar, çünkü County_name bir anahtarın (County_name, Lot) parçasıdır. Area → Price ise 3NF'i bozar, çünkü Area bir süper anahtar değildir ve Price asal değildir. Aşağıdaki seçenekle LOTS'u önce 2NF'e (LOTS1 ve LOTS2), sonra 3NF'e (LOTS1A, LOTS1B ve LOTS2) ayrıştırabilirsiniz; bu, kitaptaki Figure 14.12'nin aşamalarıdır.</p>
+<div id="nf-lots"></div>
+
+<h2>Boyce-Codd normal formu (BCNF)</h2>
+<div class="nf-card">
+  <div class="nf-row"><div class="nf-k">Tek cümleyle</div><div class="nf-v">Her okun solu bir süper anahtardır. İstisna yoktur.</div></div>
+  <div class="nf-row"><div class="nf-k">3NF'ten farkı</div><div class="nf-v">Solu anahtar olmayan bir X → A'ya 3NF, A asalsa izin verir. BCNF hiç izin vermez.</div></div>
+  <div class="nf-row"><div class="nf-k">Nasıl test edilir?</div><div class="nf-v">Solu süper anahtar olmayan bir ok var mı? Sağ tarafa bakılmaz.</div></div>
+  <div class="nf-row"><div class="nf-k">Nasıl düzeltilir?</div><div class="nf-v">Bozan X → A için R'yi (R − A) ve (X ∪ A) olarak böl: TEACH → (Student, Instructor) ve (Instructor, Course). Bedeli: {Student, Course} → Instructor kaybolur.</div></div>
+</div>
+<table class="simple nf-cmp"><thead><tr><th>Solu anahtar olmayan bir ok: X → A</th><th>3NF</th><th>BCNF</th></tr></thead><tbody><tr><td>A asal değil (Dnumber → Dname)</td><td class="no">yasak</td><td class="no">yasak</td></tr><tr><td>A asal (Instructor → Course)</td><td class="yes">izin verir</td><td class="no">yasak</td></tr></tbody></table>
+<p>Tek fark bu: <strong>A asalsa 3NF göz yumar, BCNF yummaz.</strong> Örnek: bir okulda her hoca tek bir ders veriyor.</p>
+<div class="split-tables story-t"><div class="split-t"><div class="split-h"><strong>TEACH</strong></div><table class="simple jt"><thead><tr><th><u>Student</u></th><th><u>Course</u></th><th>Instructor</th></tr></thead><tbody><tr><td>Narayan</td><td>Database</td><td>Mark</td></tr><tr><td>Wallace</td><td class="rep">Database</td><td>Mark</td></tr><tr><td>Smith</td><td>Database</td><td>Navathe</td></tr></tbody></table></div></div>
+<p>Instructor → Course okunda Instructor anahtar değil. Course asal, çünkü anahtar {Student, Course}'un parçası. Bu yüzden TEACH 3NF'tedir ama BCNF'te değildir. Göz yumulan tekrar da görünüyor: "Database", Mark'ın her öğrencisi için yeniden yazılıyor. Ok kendi tablosuna taşınınca tekrar kalkar:</p>
+<div class="split-tables story-t"><div class="split-t"><table class="simple jt"><thead><tr><th><u>Instructor</u></th><th>Course</th></tr></thead><tbody><tr><td>Mark</td><td>Database</td></tr><tr><td>Navathe</td><td>Database</td></tr></tbody></table></div><div class="split-t"><table class="simple jt"><thead><tr><th><u>Student</u></th><th><u>Instructor</u></th></tr></thead><tbody><tr><td>Narayan</td><td>Mark</td></tr><tr><td>Wallace</td><td>Mark</td></tr><tr><td>Smith</td><td>Navathe</td></tr></tbody></table></div></div>
+<p>Bedeli: {Student, Course} → Instructor artık tek bir tabloda değildir, yani veritabanı onu bir anahtarla denetleyemez. TEACH'i ikiye bölmenin üç yolu vardır ve üçü de bu bağımlılığı kaybeder:</p>
+<ul>
+  <li>D1: {Student, Instructor} ve {Student, Course}</li>
+  <li>D2: {Course, Instructor} ve {Course, Student}</li>
+  <li>D3: {Instructor, Course} ve {Instructor, Student}</li>
+</ul>
+<p>Bağımlılığın korunmasından vazgeçilebilir, kayıpsız join'den vazgeçilemez. <strong>NJB testi:</strong> {R1, R2} ancak ve ancak ortak öznitelikler (R1 ∩ R2) parçalardan birinin geri kalanını belirliyorsa kayıpsızdır. Aşağıda üçünü test edin: yalnızca D3'te ortak öznitelik Instructor, Course'u belirler.</p>
+<div id="njb-teach"></div>
+<p><strong>Genel yöntem:</strong> R BCNF'te değilse ve X → A bozuyorsa R'yi (R − A) ve (X ∪ A) olarak bölün; parçalardan biri BCNF'te değilse tekrarlayın. TEACH'te bu D3'ü verir. LOTS1A'ya Area → County_name eklenince aynı yöntem Figure 14.13a'yı verir.</p>
+<div id="nf-teach"></div>
+
+<h2>Hepsi bir arada: aynı tablo 1NF'ten BCNF'e</h2>
+<p>Şimdi dört normal formu tek bir tabloda art arda uygulayın. Tablo COMPANY'nin gerçek verisinden kuruldu. Her adımda tekrar eden hücreler sarı, bir sonraki adımın çözeceği bağımlılık kırmızıdır; üç anomali testi ve parçaların join'inin orijinali geri verip vermediği her adımda kontrol edilir.</p>
+<div id="nf-journey"></div>
+
+<h2>Bölmenin iki şartı: kayıpsız join ve bağımlılıkların korunması</h2>
+<p>Her bölmede iki şeye bakılır. Birincisinden asla vazgeçilmez: <strong>kayıpsız join</strong>. Parçalar yeniden birleştirilince orijinal tablo tam olarak, eksiksiz ve fazlasız geri gelmelidir. Yanlış bölünen parçalar birleşince orijinalde olmayan <strong>sahte satırlar</strong> çıkar. Kontrolü kolaydır (NJB testi): iki parçanın ortak sütunu, parçalardan birinin anahtarı olmalıdır. EMP ile DEPT'in ortak sütunu Dnumber, DEPT'in anahtarıdır; bölme güvenlidir.</p>
+<p>İkincisi gerekirse bırakılır: <strong>bağımlılıkların korunması</strong>. Her ok bölmeden sonra tek bir tablonun içinde kalmalıdır ki DBMS onu bir anahtarla zorlayabilsin. BCNF'teki TEACH örneğinde bu sağlanamaz.</p>
+<p>Kayıpsız join'i kendiniz deneyin: bir tablo seçip özniteliklerini iki parçaya dağıtın. Laboratuvar parçaların join'ini, orijinalde olmayan <strong>sahte satırları</strong> (kırmızı), NJB kararını, parçaların normal formlarını ve kaybolan bağımlılıkları gösterir. Hazır düğmelerle iyi ve kötü bir bölmeyi karşılaştırarak başlayın.</p>
+<div id="decomp-lab"></div>
+
+<h2>Adım adım normalizasyon</h2>
+<p>Oynatıcı bir ilişkiyi seçtiğiniz normal forma adım adım götürür: her adımda bozan bağımlılık kırmızı, ilişkilerin önceki ve sonraki hâli yan yana ve altında NJB testi. Tahmin modunda bozan bağımlılığı önce siz seçersiniz.</p>
+<div id="nf-player"></div>
+
+<h2>Normalizasyon aracı</h2>
+<p>Kendi ilişkinizi ve bağımlılıklarınızı yazın (ya da bir örnek seçin): araç aday anahtarları, normal formu ve bir sonrakini bozan bağımlılığı cümleyle söyler, sonra seçtiğiniz normal forma kadar adım adım ayrıştırır.</p>
+<p class="small muted">Yazım: öznitelikleri boşluk ya da virgülle ayırın; her bağımlılığı ayrı bir satıra <code>A, B -&gt; C, D</code> biçiminde yazın. En fazla 12 öznitelik kullanılabilir.</p>
+<div id="nf-tool"></div>
+
+<h2>Sen karar ver</h2>
+<p>Normal formu ve anahtarı siz belirleyin; her cevaptan sonra her seçeneğin gerekçesi ve adım adım çözüm görünür. "Cevabı sıfırla" ile yeniden deneyebilirsiniz.</p>
+<div id="nf-decide"></div>
+
+<h2>Kendinizi sınayın</h2>
+<div class="quiz" data-answer="3">
+  <p>EMP_PROJ(Ssn, Pnumber, Hours, Ename, Pname, Plocation) ilişkisinde bir projenin adı değiştirilirken, o projede çalışan çalışanlardan birinin satırı unutuluyor. Bu hangi anomalidir?</p>
+  <ol>
+    <li data-why="Ekleme anomalisi, bir bilgiyi başka bir bilgi olmadan ekleyememektir (ör. çalışanı olmayan bir proje).">Ekleme anomalisi</li>
+    <li data-why="Silme anomalisi, bir satırı silerken başka bir bilginin de kaybolmasıdır.">Silme anomalisi</li>
+    <li data-why="Doğru: aynı bilgi (projenin adı) birden çok satırda tekrar edildiği için hepsini birden değiştirmek gerekir; biri unutulursa veri tutarsız olur.">Güncelleme (değiştirme) anomalisi</li>
+    <li data-why="Sahte satırlar, kötü bir ayrıştırmanın natural join'inde ortaya çıkar; bu bir güncelleme sorunu değildir.">Sahte satır üretimi</li>
+  </ol>
+  <div class="explain">Projenin adı, projede çalışan her çalışanın satırında tekrar ediyor. Ad değiştiğinde bütün bu satırların değiştirilmesi gerekir; biri unutulursa aynı proje iki farklı adla görünür. Çözüm, proje bilgisini kendi ilişkisine (EP3) taşımaktır.</div>
+</div>
+<div class="quiz" data-answer="2">
+  <p>R(A, B, C, D) ilişkisinde F = {A → B, B → C, C → D}. A'nın kapanışı A<sup>+</sup> nedir ve R'nin aday anahtarı hangisidir?</p>
+  <ol>
+    <li data-why="Kapanış yalnızca doğrudan bağımlılıkları değil, zincirleme olarak belirlenen bütün öznitelikleri içerir: A → B → C → D.">A<sup>+</sup> = {A, B}; anahtar {A, B}</li>
+    <li data-why="Doğru: A → B, B → C, C → D zinciri A'dan bütün özniteliklere ulaşır; A tek başına süper anahtardır ve tek öznitelikli olduğu için minimaldir.">A<sup>+</sup> = {A, B, C, D}; anahtar {A}</li>
+    <li data-why="D hiçbir şeyi belirlemez; D<sup>+</sup> = {D} olduğu için D süper anahtar değildir.">A<sup>+</sup> = {A, B, C, D}; anahtar {D}</li>
+    <li data-why="{A, B}, A'yı içerdiği için bir süper anahtardır ama minimal değildir: B çıkarılınca kalan {A} hâlâ süper anahtardır.">A<sup>+</sup> = {A, B, C, D}; anahtar {A, B}</li>
+  </ol>
+  <div class="explain">Kapanış hesabı: A'dan başlanır; A → B ile B, B → C ile C, C → D ile D eklenir. A<sup>+</sup> bütün öznitelikleri içerdiği için A bir süper anahtardır; tek öznitelikli olduğu için de minimaldir, yani aday anahtardır. Aracı bu örnekle deneyebilirsiniz.</div>
+</div>
+<div class="quiz" data-answer="1">
+  <p>R(Ssn, Pnumber, Hours, Ename) ilişkisinde F = {Ssn, Pnumber → Hours; Ssn → Ename}. R en yüksek hangi normal formdadır?</p>
+  <ol>
+    <li data-why="Doğru: anahtar {Ssn, Pnumber}; Ename asal değildir ve anahtarın yalnızca bir parçasına (Ssn) bağlıdır. Bu kısmi bağımlılık 2NF'i bozar.">1NF</li>
+    <li data-why="2NF için asal olmayan her öznitelik anahtarın tamamına bağlı olmalıdır; Ename yalnızca Ssn'e bağlı.">2NF</li>
+    <li data-why="3NF, 2NF'i gerektirir; R 2NF'te bile değildir.">3NF</li>
+    <li data-why="BCNF'te her bağımlılığın sol tarafı süper anahtar olmalıdır; Ssn süper anahtar değildir.">BCNF</li>
+  </ol>
+  <div class="explain">Aday anahtar {Ssn, Pnumber}'dır. Ssn → Ename bir kısmi bağımlılıktır: asal olmayan Ename, anahtarın yalnızca Ssn parçasına bağlıdır. Bu yüzden R 2NF'te değildir. 2NF'e getirmek için (Ssn, Ename) ayrı bir ilişkiye taşınır.</div>
+</div>
+<div class="quiz" data-answer="4">
+  <p>Hangi ifade doğrudur?</p>
+  <ol>
+    <li data-why="3NF'te olup BCNF'te olmayan ilişkiler vardır (ör. TEACH); BCNF daha güçlüdür.">Her 3NF ilişkisi BCNF'tedir.</li>
+    <li data-why="BCNF'e ayrıştırma bazı bağımlılıkları kaybedebilir (TEACH'teki {Student, Course} → Instructor gibi); bağımlılıkların korunması garanti değildir.">BCNF ayrıştırması her zaman bütün fonksiyonel bağımlılıkları korur.</li>
+    <li data-why="Kayıpsız join'den asla vazgeçilemez; vazgeçilebilecek olan bağımlılıkların korunmasıdır.">Bir ayrıştırmada kayıpsız join'den, bağımlılıkları korumak için vazgeçilebilir.</li>
+    <li data-why="Doğru: BCNF, 3NF'in tanımından 'A asal bir özniteliktir' koşulunun çıkarılmış hâlidir; bu yüzden daha katıdır.">Her BCNF ilişkisi 3NF'tedir, ama tersi her zaman doğru değildir.</li>
+  </ol>
+  <div class="explain">Normal formlar giderek katılaşır: BCNF ⇒ 3NF ⇒ 2NF ⇒ 1NF. 3NF bir X → A bağımlılığına, A asal bir öznitelikse izin verir; BCNF vermez. Bir ayrıştırmada kayıpsız join şarttır; bağımlılıkların korunmasından ise gerekirse vazgeçilir.</div>
+</div>
+<div class="quiz" data-answer="3">
+  <p>TEACH(Student, Course, Instructor) için F = {Student, Course → Instructor; Instructor → Course}. Hangi ayrıştırma NJB testine göre kayıpsızdır?</p>
+  <ol>
+    <li data-why="Ortak öznitelik Student'tır ve Student ne Instructor'ı ne de Course'u belirler; join sahte satırlar üretir.">{Student, Instructor} ve {Student, Course}</li>
+    <li data-why="Ortak öznitelik Course'tur ve Course ne Instructor'ı ne de Student'ı belirler (bir dersi birden çok öğretim üyesi verebilir).">{Course, Instructor} ve {Course, Student}</li>
+    <li data-why="Doğru: ortak öznitelik Instructor'dır ve Instructor → Course sağlanır; yani ortak kısım bir parçanın geri kalanını belirler.">{Instructor, Course} ve {Instructor, Student}</li>
+    <li data-why="NJB testi D3'te sağlanır; üç ayrıştırmanın hepsi kayıplı değildir.">Hiçbiri</li>
+  </ol>
+  <div class="explain">NJB testi: R1 ∩ R2, R1 − R2'yi ya da R2 − R1'i belirlemelidir. D3'te ortak öznitelik Instructor'dır ve Instructor → Course sağlandığı için {Instructor, Course} parçasının geri kalanını belirler. D1'de ortak kısım Student, D2'de Course'tur ve ikisi de bir şey belirlemez.</div>
+</div>
+
+
+<h3>Açık uçlu alıştırmalar</h3>
+<p>Kitabın bu bölümdeki alıştırmalarıyla aynı tipte, cevabı açık uçlu sorular. Önce kâğıtta çözün, sonra cevabı açın.</p>
+<h4>Problem 1: anahtar, normal form ve ayrıştırma</h4>
+<p>COURSE_SECTION(Course_no, Section, Instructor, Office, Room, Time) ilişkisinde F = { {Course_no, Section} → {Instructor, Room, Time}; Instructor → Office; {Room, Time} → {Course_no, Section} }.</p>
+<ol type="a">
+  <li>Aday anahtarları bulun. Hangi öznitelikler asaldır?
+    <div class="hint" data-label="Cevabı göster"><p>{Course_no, Section}⁺ = bütün öznitelikler (önce Instructor, Room, Time, sonra Office). {Room, Time}⁺ de bütün öznitelikler (önce Course_no, Section). İki aday anahtar var: <strong>{Course_no, Section}</strong> ve <strong>{Room, Time}</strong>. Asal öznitelikler Course_no, Section, Room, Time; asal olmayanlar Instructor ve Office.</p></div></li>
+  <li>İlişki en yüksek hangi normal formdadır?
+    <div class="hint" data-label="Cevabı göster"><p><strong>2NF</strong>. Kısmi bağımlılık yok (asal olmayan hiçbir öznitelik bir anahtarın parçasına bağlı değil). Ama Instructor → Office geçişlidir: Instructor anahtar değil, Office asal değil. Bu 3NF'i (ve BCNF'i) bozar.</p></div></li>
+  <li>İlişkiyi BCNF'e ayrıştırın. Ayrıştırma kayıpsız mı, bağımlılıklar korunuyor mu?
+    <div class="hint" data-label="Cevabı göster"><p>Bozan Instructor → Office için: R1(Instructor, Office) ve R2(Course_no, Section, Instructor, Room, Time). Ortak öznitelik Instructor, R1'in anahtarı; NJB testine göre <strong>kayıpsız</strong>. R2'de iki aday anahtar da var ve her okun solu bir anahtar, yani R2 de BCNF'te. Üç bağımlılık da R1 ya da R2'nin içinde kalıyor: <strong>hepsi korunur</strong>.</p><button type="button" class="btn small" data-nf-name="COURSE_SECTION" data-nf-attrs="Course_no, Section, Instructor, Office, Room, Time" data-nf-fds="Course_no, Section -> Instructor, Room, Time; Instructor -> Office; Room, Time -> Course_no, Section" data-nf-target="BCNF">Normalizasyon aracında aç</button></div></li>
+</ol>
+<h4>Problem 2: kapanış ve aday anahtarlar</h4>
+<p>R(A, B, C, D, E, F) ve F = { A → BC, CD → E, B → D, E → A }.</p>
+<ol type="a">
+  <li>A⁺, B⁺, (CD)⁺ ve E⁺'yı hesaplayın.
+    <div class="hint" data-label="Cevabı göster"><p>A⁺ = ABCDE (A → BC, sonra B → D, sonra CD → E). B⁺ = BD. (CD)⁺ = ABCDE (CD → E, E → A, A → BC). E⁺ = ABCDE (E → A, sonra A'nın kapanışı).</p></div></li>
+  <li>Aday anahtarları bulun.
+    <div class="hint" data-label="Cevabı göster"><p>F hiçbir okun sağında yok, bu yüzden her anahtarda olmalı. F'ye eklenince bütün öznitelikleri veren minimal kümeler: <strong>AF, EF, BCF ve CDF</strong>. (B⁺ = BD olduğu için BF yetmez; BC gerekir.)</p></div></li>
+  <li>İlişki 3NF'te midir? BCNF'te midir?
+    <div class="hint" data-label="Cevabı göster"><p>Bütün öznitelikler bir anahtarın parçası, yani hepsi asal: 3NF'in istisnası her oka uyar, ilişki <strong>3NF'tedir</strong>. Ama A → BC gibi okların solu süper anahtar değil (F yok), bu yüzden <strong>BCNF'te değildir</strong>.</p><button type="button" class="btn small" data-nf-name="R" data-nf-attrs="A, B, C, D, E, F" data-nf-fds="A -> B, C; C, D -> E; B -> D; E -> A" data-nf-target="BCNF">Normalizasyon aracında aç</button></div></li>
+</ol>
+<h4>Problem 3: 2NF ihlali</h4>
+<p>SHIPMENT(Supplier, Part, City, Qty): her tedarikçi tek bir şehirdedir; bir tedarikçinin bir parçadan gönderdiği miktar tektir.</p>
+<ol type="a">
+  <li>FD'leri ve anahtarı yazın; hangi normal form bozuluyor?
+    <div class="hint" data-label="Cevabı göster"><p>Supplier → City ve {Supplier, Part} → Qty. Anahtar {Supplier, Part}. City, anahtarın bir parçasına (Supplier) bağlı: <strong>kısmi bağımlılık</strong>, 2NF bozulur. Sonuç: bir tedarikçinin şehri her gönderide tekrar yazılır; şehri değişince bütün satırları güncellemek gerekir.</p></div></li>
+  <li>2NF'i sağlayacak biçimde ayrıştırın.
+    <div class="hint" data-label="Cevabı göster"><p>SUPPLIER(Supplier, City) ve SHIPMENT(Supplier, Part, Qty). Ortak öznitelik Supplier, ilk tablonun anahtarı: kayıpsız. İki tablo da BCNF'te.</p><button type="button" class="btn small" data-nf-name="SHIPMENT" data-nf-attrs="Supplier, Part, City, Qty" data-nf-fds="Supplier -> City; Supplier, Part -> Qty" data-nf-target="2NF">Normalizasyon aracında aç</button></div></li>
+</ol>
+<h4>Problem 4: kayıpsız mı?</h4>
+<p>R(A, B, C) ve F = { A → B }.</p>
+<ol type="a">
+  <li>R1(A, B) ve R2(A, C) ayrıştırması kayıpsız mı?
+    <div class="hint" data-label="Cevabı göster"><p>Evet. Ortak öznitelik A ve A → B, yani ortak kısım R1'in bütün özniteliklerini belirler (NJB testi). Join sahte satır üretmez.</p></div></li>
+  <li>R1(A, B) ve R2(B, C) ayrıştırması kayıpsız mı?
+    <div class="hint" data-label="Cevabı göster"><p>Hayır. Ortak öznitelik B ve B ne A'yı ne C'yi belirler. Örnek: R = {(1, x, p), (2, x, q)}. Ayrıştırıp B üzerinden birleştirince (1, x, q) ve (2, x, p) sahte satırları da çıkar.</p></div></li>
+</ol>
+<h4>Problem 5: tek tablodan 1NF → 2NF → 3NF → BCNF (Lab 7 tipi)</h4>
+<p>SİPARİŞ(<u>Sipariş_no</u>, <u>Ürün_no</u>, Seri_no, İndirim_kodları, Sipariş_tarihi, Müşteri_no, Müşteri_adı, Şehir, Ürün_adı, Kategori_no, Kategori_adı). Bir satırda birden çok indirim kodu olabiliyor (ör. <code>{YAZ10, KARGO0}</code>). FD'ler: {Sipariş_no, Ürün_no} → Seri_no; Sipariş_no → Sipariş_tarihi, Müşteri_no; Müşteri_no → Müşteri_adı, Şehir; Ürün_no → Ürün_adı, Kategori_no; Kategori_no → Kategori_adı.</p>
+<ol type="a">
+  <li>1NF, 2NF, 3NF ve BCNF'ye adım adım dönüştürün.
+    <div class="hint" data-label="Cevabı göster"><p><strong>1NF:</strong> Çok değerli İndirim_kodları ayrı tabloya çıkar: SİPARİŞ_İNDİRİM(<u>Sipariş_no</u>, <u>Ürün_no</u>, <u>İndirim_kodu</u>); ana tablodan bu sütun silinir.</p>
+    <p><strong>2NF (kısmi bağımlılıklar ayrılır):</strong> SİPARİŞ_KALEM(<u>Sipariş_no</u>, <u>Ürün_no</u>, Seri_no), SİPARİŞ(<u>Sipariş_no</u>, Sipariş_tarihi, Müşteri_no, Müşteri_adı, Şehir), ÜRÜN(<u>Ürün_no</u>, Ürün_adı, Kategori_no, Kategori_adı).</p>
+    <p><strong>3NF (geçişli bağımlılıklar ayrılır):</strong> Müşteri_no → Müşteri_adı, Şehir ile MÜŞTERİ(<u>Müşteri_no</u>, Müşteri_adı, Şehir) ve SİPARİŞ(<u>Sipariş_no</u>, Sipariş_tarihi, Müşteri_no); Kategori_no → Kategori_adı ile KATEGORİ(<u>Kategori_no</u>, Kategori_adı) ve ÜRÜN(<u>Ürün_no</u>, Ürün_adı, Kategori_no).</p>
+    <p><strong>BCNF:</strong> Ortaya çıkan altı tablonun hepsinde her bağımlılığın sol tarafı süper anahtardır; hepsi zaten BCNF'tedir.</p>
+    <button type="button" class="btn small" data-nf-name="SIPARIS" data-nf-attrs="Siparis_no, Urun_no, Seri_no, Tarih, Musteri_no, Musteri_adi, Sehir, Urun_adi, Kat_no, Kat_adi" data-nf-fds="Siparis_no, Urun_no -> Seri_no; Siparis_no -> Tarih, Musteri_no; Musteri_no -> Musteri_adi, Sehir; Urun_no -> Urun_adi, Kat_no; Kat_no -> Kat_adi" data-nf-target="BCNF">2NF–BCNF adımlarını araçta aç</button></div></li>
+</ol>
+
+</div></main>
+</body>
+</html>

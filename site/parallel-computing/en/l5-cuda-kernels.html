@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From loop to kernel: data parallelism and host code · Lecture 5 · CUDA programming · Parallel Computing</title>
+<meta name="description" content="Lecture 5: vector/matrix addition, matrix multiplication, cudaMalloc/cudaMemcpy/cudaFree, kernels and function qualifiers, blockIdx/threadIdx, __syncthreads, warps and latency hiding, CGMA, memory types, tiled matmul.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+<script type="module" src="../js/widgets.js"></script>
+<script type="module" src="../js/learning-widgets.js"></script>
+</head>
+<body data-page="l5-cuda-kernels">
+<main><div class="content">
+
+<h1>From loop to kernel: data parallelism and host code</h1>
+<p class="lead">Where do nested <code>for</code> loops go on a GPU? How does each thread find its own data? And why does reading the same data from global memory over and over doom a kernel to about 6% of the GPU's peak speed? (The calculation is on <a href="l5-tiling.html">5.3</a>.)</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Turn a CPU loop into a kernel with one thread per element.</li>
+    <li>Write the five host-side steps in order (allocate, copy, launch, copy back, free).</li>
+    <li>Tell apart the <code>__global__</code>, <code>__device__</code> and <code>__host__</code> qualifiers.</li>
+  </ul>
+</div>
+
+<div class="callout why" data-label="The big picture">
+  <p><strong>The library analogy.</strong> 256 students (a block's threads) need different pages of the same books. The books are in a distant library (global memory: reading one value takes hundreds of clock cycles). If everyone goes there for every page, the roads jam. Smarter: split the work and copy the pages <strong>once</strong> to a shared desk (shared memory: small but right beside you). Waiting until "has everyone copied?" is <code>__syncthreads()</code>.</p>
+  <p>The lecture moves in three steps: (1) on this page, turning a CPU loop into a kernel and the five host-side steps; (2) on <a href="l5-indexing.html">5.2</a>, each thread finding its own data with <code>blockIdx</code>, <code>blockDim</code>, <code>threadIdx</code>; (3) on <a href="l5-tiling.html">5.3</a>, why the simple kernel is slow (CGMA = 1) and how tiling with shared memory fixes it.</p>
+</div>
+
+<h2>Data parallelism: one thread per element</h2>
+<p>Data parallelism: the same operation performed on independent data elements simultaneously (vector addition, convolution, matrix-vector and matrix-matrix multiplication). Rule of thumb: <strong>when you see nested <code>for</code> loops with regular indexing, there is a good chance of parallelisation.</strong></p>
+<div class="two-col">
+<pre class="code" data-run="vecadd_cpu.cpp" data-title="C">
+for (int i = 0; i < N; i++)
+    C[i] = A[i] + B[i];
+</pre>
+<pre class="code" data-run="simple_add.cu" data-title="CUDA: the loop is gone, i = thread number">
+// Host: the code that launches the kernel
+dim3 numBlocks(1);        // gridDim  = (1, 1, 1): 1 block
+dim3 threadsPerBlock(N);  // blockDim = (N, 1, 1): N threads
+VecAdd&lt;&lt;&lt;numBlocks, threadsPerBlock&gt;&gt;&gt;(A, B, C);
+
+// Kernel (device):
+__global__ void VecAdd(float* A, float* B, float* C) {
+    int i = threadIdx.x;
+    C[i] = A[i] + B[i];
+}
+</pre>
+</div>
+<div class="two-col">
+<pre class="code" data-run="matadd_cpu.cpp" data-title="C: matrix addition">
+for (int i = 0; i < N; i++)
+    for (int j = 0; j < N; j++)
+        C[i*N + j] = A[i*N + j] + B[i*N + j];
+</pre>
+<pre class="code" data-run="simple_add.cu" data-title="CUDA: 2D block, linear index">
+// Host: the code that launches the kernel
+dim3 numBlocks(1);           // gridDim  = (1, 1, 1): 1 block
+dim3 threadsPerBlock(N, N);  // blockDim = (N, N, 1): N·N threads
+MatAdd&lt;&lt;&lt;numBlocks, threadsPerBlock&gt;&gt;&gt;(A, B, C);
+
+// Kernel (device):
+__global__ void MatAdd(float* A, float* B, float* C) {
+    const int i = threadIdx.y * blockDim.x + threadIdx.x;
+    C[i] = A[i] + B[i];
+}
+</pre>
+</div>
+
+<h3>Matrix multiplication: the CPU version</h3>
+<pre class="code" data-run="matmul_cpu.cpp">
+void MatrixMultiplication(float* M, float* N, float* P, int width) {
+    for (int i = 0; i < width; ++i)
+        for (int j = 0; j < width; ++j) {
+            float sum = 0;
+            for (int k = 0; k < width; ++k)
+                sum += M[i*width + k] * N[k*width + j];
+            P[i*width + j] = sum;
+        }
+}
+</pre>
+<p>Start from the output: <strong>one output element = one dot product = one <code>for</code> loop</strong>, and neighbouring output elements are independent. So each thread can compute one <code>P[i][j]</code>; the two outer loops become threads, the inner <code>k</code> loop stays inside the thread.</p>
+
+<h2>The host side: allocate, copy, launch</h2>
+<p>The GPU is a <strong>coprocessor</strong>: we offload parallel work to it, copy the result back and continue. The kernel is the actual GPU code; the rest is set-up, executed by the host (CPU).</p>
+<pre class="code" data-run="five_steps.cu" data-title="Five steps">
+void cuMatrixMultiplication(float* M, float* N, float* P, int width)
+{
+    int size = width * width * sizeof(float);
+    float *Md;
+    float *Nd;
+    float *Pd;
+    // 1. allocate device memory
+    cudaMalloc((void**)&amp;Md, size);
+    cudaMalloc((void**)&amp;Nd, size);
+    cudaMalloc((void**)&amp;Pd, size);
+    // 2. copy the inputs to the device
+    cudaMemcpy(Md, M, size, cudaMemcpyHostToDevice);
+    cudaMemcpy(Nd, N, size, cudaMemcpyHostToDevice);
+    // 3. launch the kernel
+    dim3 dimBlock(TILE_WIDTH, TILE_WIDTH);
+    dim3 dimGrid(width / TILE_WIDTH, width / TILE_WIDTH);
+    MatMulKernel&lt;&lt;&lt;dimGrid, dimBlock&gt;&gt;&gt;(Md, Nd, Pd, width);
+    // 4. copy the result back to the host
+    cudaMemcpy(P, Pd, size, cudaMemcpyDeviceToHost);
+    // 5. free device memory
+    cudaFree(Md);
+    cudaFree(Nd);
+    cudaFree(Pd);
+}
+</pre>
+<ul>
+  <li><code>cudaMalloc(void** devPtr, size_t size)</code>: the first parameter is <strong>the address of the pointer variable</strong> (the function writes the allocated address there), cast to <code>(void**)</code> because the function is type-agnostic. The second parameter is the size in <strong>bytes</strong> (like C's <code>malloc</code>).</li>
+  <li><code>cudaFree(void* devPtr)</code>: frees what <code>cudaMalloc</code> allocated.</li>
+  <li><code>cudaMemcpy(dst, src, bytes, kind)</code>: kind is <code>cudaMemcpyHostToHost / HostToDevice / DeviceToDevice / DeviceToHost</code>. It is <strong>synchronous</strong> (blocking, does not return until done); asynchronous versions exist.</li>
+  <li>A kernel launch, in contrast, is <strong>asynchronous</strong>: when timing, wait for it with <code>cudaDeviceSynchronize()</code> (<a href="l6-cuda-memory.html">6.1</a>).</li>
+</ul>
+<div class="callout gotcha">
+  <p>The slide's <code>float* Md, Nd, Pd;</code> line makes only <code>Md</code> a pointer in C (<code>Nd</code>, <code>Pd</code> become plain <code>float</code>s). The correct form is <code>float *Md, *Nd, *Pd;</code>. Watch out when writing code in the exam.</p>
+</div>
+
+<figure class="memmap" role="img" aria-label="Diagram of the five steps between host and device">
+<p class="fig-label"><span>Diagram</span> Data and command flow between the host and the GPU</p>
+<p class="fig-how">Left to right: the CPU side, the PCIe link, the GPU side. Top to bottom: the program's 5 steps in order.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 320" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrhd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<rect class="oc-grid" x="10.0" y="32.0" width="230.0" height="26.0" rx="6"/>
+<text class="oc-t" x="125" y="50" text-anchor="middle">Host (CPU + RAM)</text>
+<rect class="oc-sm" x="520.0" y="32.0" width="230.0" height="26.0" rx="6"/>
+<text class="oc-t" x="635" y="50" text-anchor="middle">Device (GPU + global memory)</text>
+<text class="oc-t" x="380" y="50" text-anchor="middle">PCIe</text>
+<circle cx="262" cy="78" r="10" style="fill:var(--accent)"/><text class="oc-t" x="262" y="82" text-anchor="middle" style="fill:var(--surface)">1</text>
+<text class="oc-t" x="380" y="82" text-anchor="middle">cudaMalloc(&amp;dA, n·4)</text>
+<line class="oc-ln" x1="250.0" y1="92.0" x2="510.0" y2="92.0" marker-end="url(#oc-arrhd)" style="stroke-dasharray:5 4"/>
+<text class="oc-s" x="236" y="96" text-anchor="end">hA, hB ready</text>
+<text class="oc-s" x="524" y="96">dA, dB, dC allocated (empty)</text>
+<circle cx="262" cy="126" r="10" style="fill:var(--accent)"/><text class="oc-t" x="262" y="130" text-anchor="middle" style="fill:var(--surface)">2</text>
+<text class="oc-t" x="380" y="130" text-anchor="middle">cudaMemcpy(…, HostToDevice)</text>
+<line class="oc-ln" x1="250.0" y1="140.0" x2="510.0" y2="140.0" marker-end="url(#oc-arrhd)" style="stroke-width:4"/>
+<text class="oc-s" x="236" y="144" text-anchor="end">hA, hB are sent</text>
+<text class="oc-s" x="524" y="144">dA, dB filled</text>
+<circle cx="262" cy="174" r="10" style="fill:var(--accent)"/><text class="oc-t" x="262" y="178" text-anchor="middle" style="fill:var(--surface)">3</text>
+<text class="oc-t" x="380" y="178" text-anchor="middle">add&lt;&lt;&lt;4, 256&gt;&gt;&gt;(…)</text>
+<line class="oc-ln" x1="250.0" y1="188.0" x2="510.0" y2="188.0" marker-end="url(#oc-arrhd)" style="stroke-dasharray:5 4"/>
+<text class="oc-s" x="236" y="192" text-anchor="end">host continues at once (async)</text>
+<text class="oc-s" x="524" y="192">1024 threads: dC[i] = dA[i] + dB[i]</text>
+<circle cx="262" cy="222" r="10" style="fill:var(--accent)"/><text class="oc-t" x="262" y="226" text-anchor="middle" style="fill:var(--surface)">4</text>
+<text class="oc-t" x="380" y="226" text-anchor="middle">cudaMemcpy(…, DeviceToHost)</text>
+<line class="oc-ln" x1="510.0" y1="236.0" x2="250.0" y2="236.0" marker-end="url(#oc-arrhd)" style="stroke-width:4"/>
+<text class="oc-s" x="236" y="240" text-anchor="end">hC = result (after the kernel)</text>
+<text class="oc-s" x="524" y="240">dC is sent</text>
+<circle cx="262" cy="270" r="10" style="fill:var(--accent)"/><text class="oc-t" x="262" y="274" text-anchor="middle" style="fill:var(--surface)">5</text>
+<text class="oc-t" x="380" y="274" text-anchor="middle">cudaFree(dA) …</text>
+<line class="oc-ln" x1="250.0" y1="284.0" x2="510.0" y2="284.0" marker-end="url(#oc-arrhd)" style="stroke-dasharray:5 4"/>
+<text class="oc-s" x="236" y="288" text-anchor="end"></text>
+<text class="oc-s" x="524" y="288">memory released</text>
+<line class="oc-ln" x1="290" y1="332" x2="330" y2="332" style="stroke-width:4"/><text class="oc-s" x="338" y="336">data copy (the slow path: PCIe)</text>
+<line class="oc-ln" x1="560" y1="332" x2="600" y2="332" style="stroke-dasharray:5 4"/><text class="oc-s" x="608" y="336">command only</text>
+</svg></div>
+<figcaption>Thick arrows are data copies and cross PCIe (expensive); dashed arrows are commands only. The kernel launch (3) is asynchronous: the host carries on without waiting, but the <code>cudaMemcpy</code> in step 4 waits for the kernel in the same stream to finish.</figcaption>
+</figure>
+
+<h2>Kernels and function qualifiers</h2>
+<p>A kernel specifies the code executed by all threads. <strong>SIMT</strong> (Single Instruction Multiple Threads): threads see the same instruction, but its parameters come from each thread's own registers, so different threads can do different work. <code>threadIdx</code> lets a thread distinguish itself and direct itself to its part of the data (predefined variables read from hardware registers).</p>
+<table class="simple">
+  <thead><tr><th>Qualifier</th><th>Executed on</th><th>Callable from</th></tr></thead>
+  <tbody>
+    <tr><td><code>__device__ float DeviceFunc()</code></td><td>Device</td><td>Device</td></tr>
+    <tr><td><code>__global__ void Kernel()</code></td><td>Device</td><td>Host</td></tr>
+    <tr><td><code>__host__ float HostFunc()</code></td><td>Host</td><td>Host</td></tr>
+  </tbody>
+</table>
+<p>Without a qualifier the function defaults to <code>__host__</code>. <code>__global__</code> means a kernel, returning <code>void</code>.</p>
+<div class="two-col">
+<pre class="code" data-run="matmul_single.cu" data-title="The first, single-block version (slide 23)">
+// Host: the code that launches the kernel
+dim3 blockDim(width, width);  // one block of width × width threads
+dim3 gridDim(1, 1);
+MatMulKernel&lt;&lt;&lt;gridDim, blockDim&gt;&gt;&gt;(Md, Nd, Pd, width);
+
+// Kernel (device):
+__global__ void MatMulKernel(float* Md, float* Nd, float* Pd, int width)
+{
+    int tx = threadIdx.x;
+    int ty = threadIdx.y;
+    float sum = 0;
+    for (int i = 0; i &lt; width; i++)
+        sum += Md[ty * width + i] * Nd[i * width + tx];
+    Pd[ty * width + tx] = sum;
+}
+// dim3 blockDim(width, width); dim3 gridDim(1, 1);
+</pre>
+<div>
+  <p><strong>Where are the loops?</strong> The outer <code>i</code> and <code>j</code> loops are gone: <code>ty</code> (row) and <code>tx</code> (column) replaced them. The dot-product loop remains.</p>
+  <p><strong>The problem with this simple kernel:</strong> it uses only one block, so the matrix can have at most as many elements as the threads-per-block limit (512 on old GPUs → 16×16; 1024 on newer ones → 32×32). Even with more blocks, threads in different blocks with the same <code>threadIdx</code> would compute the <strong>same</strong> <code>Pd</code> element, because <code>blockIdx</code> is not used.</p>
+</div>
+</div>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="1">
+  <p>Which qualifier declares a function called from the host that runs on the device?</p>
+  <ol>
+    <li data-why="Correct: __global__ is a kernel; launched from the host with &lt;&lt;&lt;…&gt;&gt;&gt;, it runs on the device and returns void.">__global__</li>
+    <li data-why="__device__ runs on the device but is called only from the device.">__device__</li>
+    <li data-why="__host__ is an ordinary CPU function.">__host__</li>
+    <li data-why="__shared__ is a variable qualifier, not a function qualifier.">__shared__</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="2">
+  <p>What does <code>cudaMemcpy(d_A, h_A, bytes, cudaMemcpyHostToDevice)</code> do?</p>
+  <ol>
+    <li data-why="That is the other direction: DeviceToHost.">Copies d_A on the GPU to h_A on the CPU</li>
+    <li data-why="Correct: copies h_A in CPU memory to d_A in GPU memory (the first argument is the destination).">Copies h_A on the CPU to d_A on the GPU</li>
+    <li data-why="Allocating memory is cudaMalloc&#x27;s job.">Allocates GPU memory for d_A</li>
+    <li data-why="A kernel is launched with &lt;&lt;&lt;…&gt;&gt;&gt;.">Launches the kernel</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

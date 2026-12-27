@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binomial → Poisson degrees · From Graphs to Hubs</title>
+<meta name="description" content="The degree distribution of a random network: binomial, Poisson in the sparse limit, and independent of the network size.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="From Graphs to Hubs">
+<meta property="og:title" content="Binomial → Poisson degrees · From Graphs to Hubs">
+<meta property="og:description" content="The degree distribution of a random network: binomial, Poisson in the sparse limit, and independent of the network size.">
+<meta property="og:url" content="https://ysoktar.github.io/courses/graph-theory/ch3-degree.html">
+<meta property="og:image" content="https://ysoktar.github.io/courses/graph-theory/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../shared/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js" data-lang="runtime"></script>
+<script defer src="../shared/vendor/d3.min.js"></script>
+<script defer src="../shared/vendor/katex/katex.min.js"></script>
+<script defer src="../shared/vendor/katex/auto-render.min.js"></script>
+<script type="module" src="js/pages/ch3-degree.js"></script>
+</head>
+<body data-page="ch3-degree">
+<main><div class="content">
+
+<h1>Degree distribution: binomial → Poisson</h1>
+<p class="lead">In a random network, how different can two nodes be? Every pair of nodes is treated alike, so the whole degree distribution can be computed exactly. It is the yardstick against which the book measures every real degree distribution.</p>
+
+<div class="callout why">
+  <ul>
+    <li>It predicts the full degree distribution $p_k$ (<a href="ch2-degree.html">Part I</a>), not just the average degree $\langle k\rangle$.</li>
+    <li>It tells us how improbable a real hub would be if links were placed by chance (<a href="ch3-real-degrees.html">next page</a>).</li>
+  </ul>
+</div>
+
+<h2>The exact answer: a binomial distribution</h2>
+<ol>
+  <li>A node has $N-1$ possible partners, and each is linked to it with probability $p$.</li>
+  <li>The probability that one particular set of $k$ partners is linked, and no other, is $p^k(1-p)^{N-1-k}$.</li>
+  <li>There are $\binom{N-1}{k}$ such sets, so:</li>
+</ol>
+<div class="eq">$$p_k = \binom{N-1}{k}\, p^k (1-p)^{N-1-k}.$$</div>
+<dl class="symbols">
+  <dt>$p_k$</dt><dd>the probability that a node has degree $k$</dd>
+  <dt>$N-1$</dt><dd>the number of possible partners of a node</dd>
+  <dt>$\binom{N-1}{k}$</dt><dd>the number of ways to choose $k$ neighbours among them</dd>
+  <dt>$p$</dt><dd>the probability that a given pair is linked</dd>
+</dl>
+<p>Its mean is $\langle k\rangle = p(N-1)$ and its variance is $\sigma_k^2 = p(1-p)(N-1)$.</p>
+<div class="callout example">
+  <p>For $N = 1{,}000$ and $p = 0.01$: $p_{10} = \binom{999}{10}\,0.01^{10}\,0.99^{989} \approx 0.1257$.</p>
+</div>
+
+<h2>The sparse limit: a Poisson distribution (Advanced Topic 3.A)</h2>
+<p>Real networks are <a href="ch2-sparsity.html">sparse</a>: $\langle k\rangle \ll N$. Keep $\langle k\rangle$ fixed and let $N \to \infty$, so that $p = \langle k\rangle/(N-1) \to 0$:</p>
+<ol data-beyond="Book Advanced Topic 3.A (derivation)">
+  <li>For $k \ll N$, $\binom{N-1}{k} \approx (N-1)^k/k!$, where $k! = 1\cdot2\cdots k$.</li>
+  <li>$p^k = \langle k\rangle^k/(N-1)^k$, so the factor $(N-1)^k$ cancels.</li>
+  <li>$(1-p)^{N-1-k} \approx (1 - \langle k\rangle/(N-1))^{N-1} \to e^{-\langle k\rangle}$, because $(1-x/n)^n \to e^{-x}$ (with $e \approx 2.718$).</li>
+  <li>Multiplying the three factors gives:</li>
+</ol>
+<div class="eq">$$p_k = e^{-\langle k\rangle}\,\frac{\langle k\rangle^k}{k!}, \qquad \sigma_k = \sqrt{\langle k\rangle}.$$</div>
+<dl class="symbols">
+  <dt>$p_k$</dt><dd>the <strong>Poisson distribution</strong>, which counts rare independent events</dd>
+  <dt>$\langle k\rangle$</dt><dd>its only parameter: $N$ and $p$ have dropped out</dd>
+  <dt>$e^{-\langle k\rangle}$</dt><dd>$p_0$, the fraction of isolated nodes</dd>
+  <dt>$\langle k\rangle^k/k!$</dt><dd>first rises with $k$, then falls faster than any exponential</dd>
+  <dt>$\sigma_k$</dt><dd>the standard deviation of $k$; the variance equals the mean</dd>
+</dl>
+<div class="callout example">
+  <p>With $\langle k\rangle = 9.99$, Poisson gives $p_{10} \approx 0.1251$ (the exact binomial value is 0.1257). With $\langle k\rangle = 10$, $\sigma_k \approx 3.16$, 73% of the nodes have 7 to 13 links, and $p_0 = e^{-10} \approx 4.5\times10^{-5}$.</p>
+</div>
+<p>The consequence: random networks with the same $\langle k\rangle$ have the same $p_k$, whatever their size.</p>
+
+<h2>Simulated random networks</h2>
+<p>A <strong>logarithmic axis</strong> spaces 1, 0.1, 0.01, … equally, which makes tiny probabilities visible.</p>
+<div data-fig id="fig-sim"></div>
+<div class="callout look">
+  <ul>
+    <li>Networks with $N = 500$, $5{,}000$ and $50{,}000$ nodes all fall on one Poisson curve.</li>
+    <li>On the log axis with $\langle k\rangle = 10$: $P(k \ge 20) = 0.35\%$, and $P(k \ge 100) \approx 5\times10^{-63}$.</li>
+  </ul>
+</div>
+
+<h2>When is Poisson a good approximation?</h2>
+<div data-fig id="fig-binpoi"></div>
+<div class="callout look">
+  <p>For small $N$ the binomial variance $\langle k\rangle(1-p)$ is below $\langle k\rangle$, because no degree can exceed $N-1$. With $N = 20$ and $\langle k\rangle = 10$ the variances are 4.7 and 10. Once $N$ is a few dozen times $\langle k\rangle$, the two distributions coincide. All the book's networks have $N > 100\langle k\rangle$ (the closest is E. coli metabolism, with 114).</p>
+</div>
+
+<div class="callout why">
+  <ul>
+    <li><strong>The null model predicts</strong> that degrees lie within about $\pm 3\sqrt{\langle k\rangle}$ of the mean: there is a typical degree, a characteristic scale.</li>
+    <li><strong>A deviation means</strong> that degrees spanning orders of magnitude cannot come from chance wiring.</li>
+  </ul>
+</div>
+
+<div class="callout connect">
+  <ul>
+    <li><strong>Predicts</strong> the Part I <a href="ch2-degree.html">$p_k$</a>, and is <strong>tested</strong> on <a href="ch3-real-degrees.html">real data</a>, where it fails.</li>
+    <li><strong>Is replaced by</strong> the <a href="ch4-power-laws.html">power law</a> $p_k \sim k^{-\gamma}$ (Ch 4), whose tail falls like a power of $k$ instead of like $1/k!$, so hubs become possible.</li>
+    <li data-beyond="Book Ch 8 (Molloy–Reed)"><strong>Its second moment</strong> is $\langle k^2\rangle = \langle k\rangle(1+\langle k\rangle)$. So the Molloy–Reed condition $\kappa = \langle k^2\rangle/\langle k\rangle = 1 + \langle k\rangle > 2$ (<a href="robustness.html">Robustness</a>) is the same as $\langle k\rangle > 1$, the <a href="ch3-evolution.html">giant-component threshold</a>. For power laws with $\gamma \le 3$ the second moment diverges (at $\gamma = 3$ only logarithmically) (<a href="ch4-moments.html">Moments</a>).</li>
+  </ul>
+</div>
+
+<div class="quiz" data-answer="2">
+  <p>A random network has $\langle k\rangle = 100$. Between which values do almost all degrees (within $\pm 3\sigma_k$) lie?</p>
+  <ol>
+    <li data-why="That is ±100; σₖ = √100 = 10.">0 and 200</li>
+    <li>70 and 130</li>
+    <li data-why="σₖ = √⟨k⟩ = 10, not 1.">97 and 103</li>
+    <li data-why="That is ±1σₖ, which covers only about two thirds of the nodes.">90 and 110</li>
+  </ol>
+  <div class="explain">$\sigma_k = \sqrt{100} = 10$, so almost all degrees lie in $100 \pm 30$.</div>
+</div>
+
+<div class="quiz" data-answer="2">
+  <p>A large random network has $\langle k\rangle = 3$. What fraction of its nodes is isolated?</p>
+  <ol>
+    <li data-why="Each pair is a separate coin toss, and some nodes lose all of them.">None.</li>
+    <li>About 5%.</li>
+    <li data-why="That would need p₀ = 1/3, but Poisson gives e^{−3}.">About a third.</li>
+    <li data-why="e^{−3} ≈ 0.05 is 5%, not 0.05%.">About 0.05%.</li>
+  </ol>
+  <div class="explain">$p_0 = e^{-3} \approx 0.050$. These isolated nodes keep the network from being <a href="ch3-evolution.html">connected</a>.</div>
+</div>
+
+<div class="quiz" data-answer="3">
+  <p>Two random networks have $\langle k\rangle = 5$, one with $N = 10^3$ and one with $N = 10^6$ nodes. How do their degree distributions compare?</p>
+  <ol>
+    <li data-why="σₖ = √⟨k⟩ does not involve N.">The larger network's is much wider.</li>
+    <li data-why="p₀ = e^{−⟨k⟩} depends only on ⟨k⟩.">The larger network has a larger share of isolated nodes.</li>
+    <li>They are practically identical.</li>
+    <li data-why="The numbers of nodes scale with N, but the fractions pₖ do not.">The larger network's pₖ is 1,000 times higher.</li>
+  </ol>
+  <div class="explain">$p_k$ depends only on $\langle k\rangle$. Only the largest degree $k_{\max}$ grows, and slowly: from 13 to 19.</div>
+</div>
+
+<div class="quiz" data-answer="1">
+  <p>For $N = 20$ and $\langle k\rangle = 10$, why is the binomial distribution much narrower than the Poisson?</p>
+  <ol>
+    <li>No degree can exceed 19, and the variance is $\langle k\rangle(1-p) \approx 4.7$, not 10.</li>
+    <li data-why="The binomial is exact for any N; the Poisson is the approximation.">The binomial needs a large N.</li>
+    <li data-why="The links stay independent at any size.">The links of small networks are correlated.</li>
+    <li data-why="Both have the same mean, p(N − 1).">The binomial has a smaller mean.</li>
+  </ol>
+  <div class="explain">Here $p = 10/19 \approx 0.53$, while the Poisson approximation assumes $p \to 0$, that is, $N \gg \langle k\rangle$.</div>
+</div>
+
+<div class="quiz" data-answer="3" data-beyond="Book Ch 8 (Molloy–Reed)">
+  <p>A random network has $\langle k\rangle = 4$. What is its $\langle k^2\rangle$, and is $\kappa = \langle k^2\rangle/\langle k\rangle > 2$?</p>
+  <ol>
+    <li data-why="⟨k⟩² leaves out the variance: ⟨k²⟩ = σₖ² + ⟨k⟩².">16, so κ = 4.</li>
+    <li data-why="4 is the variance alone.">4, so κ = 1.</li>
+    <li>20, so κ = 5: a giant component exists.</li>
+    <li data-why="For Poisson, ⟨k²⟩ = ⟨k⟩(1 + ⟨k⟩), not 2⟨k⟩.">8, so κ = 2.</li>
+  </ol>
+  <div class="explain">$\langle k^2\rangle = \sigma_k^2 + \langle k\rangle^2 = 4 + 16 = 20$, so $\kappa = 1 + \langle k\rangle = 5$.</div>
+</div>
+
+<div class="quiz" data-answer="4">
+  <p>For a Poisson distribution with $\langle k\rangle = 2$, which is larger, $p_1$ or $p_2$?</p>
+  <ol>
+    <li data-why="p₂/p₁ = ⟨k⟩/2 = 1.">$p_1$, by a factor 2.</li>
+    <li data-why="p₂/p₁ = ⟨k⟩/2, which is 1 here.">$p_2$, by a factor 2.</li>
+    <li data-why="p₀ = e^{−2} = 0.135, half of p₁.">$p_0$ is larger than both.</li>
+    <li>They are equal: both are $2e^{-2} \approx 0.27$.</li>
+  </ol>
+  <div class="explain">$p_k/p_{k-1} = \langle k\rangle/k$, so $p_1 = p_2$ when $\langle k\rangle = 2$.</div>
+</div>
+
+<div class="quiz" data-answer="1">
+  <p>Why can a power-law distribution (Ch 4) have hubs while a Poisson distribution cannot?</p>
+  <ol>
+    <li>Its tail decays like a power of $k$, not like $1/k!$.</li>
+    <li data-why="Both can have the same ⟨k⟩; the shape of the tail is what differs.">It has a larger mean.</li>
+    <li data-why="Both are distributions over k for any N.">It is defined only for large N.</li>
+    <li data-why="Isolated nodes say nothing about the tail.">It has no isolated nodes.</li>
+  </ol>
+  <div class="explain">$1/k!$ falls faster than any exponential, while $k^{-\gamma}$ falls slowly, so very large $k$ stays plausible.</div>
+</div>
+
+</div></main>
+</body>
+</html>

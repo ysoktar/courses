@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join, gruplama, WITH · Veritabanı Sistemleri</title>
+<meta name="description" content="Elmasri & Navathe Ch 7.1: joined tables (INNER, NATURAL, OUTER), aggregate fonksiyonlar ve NULL, GROUP BY ve HAVING, WHERE ile HAVING farkı, WITH, CASE, WITH RECURSIVE ve bir SQL sorgusunun kavramsal değerlendirme sırası.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/pages/ch7-joins.js"></script>
+</head>
+<body data-page="ch7-joins">
+<main><div class="content">
+
+<h1>Join, gruplama, WITH</h1>
+<p class="lead">FROM'da açık join'ler (iç ve dış), aggregate fonksiyonlar, gruplama ve grup koşulları, ara sonuçlar için WITH, koşullu değerler için CASE ve özyinelemeli sorgular.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Inner, left/right/full outer, natural ve cross join'in sonuçlarını önceden söylemek.</li>
+    <li>COUNT, SUM, AVG, MIN, MAX'i kullanmak ve NULL'ları nasıl işlediklerini bilmek.</li>
+    <li>GROUP BY ve HAVING ile grup sorguları yazmak; WHERE ile HAVING'i doğru yere koymak ve kavramsal değerlendirme sırasını izlemek.</li>
+    <li>WITH, CASE ve WITH RECURSIVE'i okumak ve basit örneklerini yazmak.</li>
+  </ul>
+</div>
+
+<h2>Terimler tek bakışta</h2>
+<p>Sayfadaki terimler, birer cümleyle. Bir terimin yanındaki bağlantı, anlatıldığı bölüme götürür.</p>
+<dl class="term-glance">
+  <dt data-sec="Joined tables (açık join)">INNER JOIN</dt><dd>Yalnızca eşleşen satır çiftlerini verir.</dd>
+  <dt data-sec="Joined tables (açık join)">LEFT / RIGHT / FULL OUTER JOIN</dt><dd>Eşleşmeyen satırları da tutar; karşı tarafın sütunları NULL olur. <span class="ex">Örnek: amiri olmayan Borg da listelenir.</span></dd>
+  <dt data-sec="Joined tables (açık join)">NATURAL JOIN</dt><dd>Aynı adlı bütün sütunlarda eşler.</dd>
+  <dt data-sec="Aggregate fonksiyonlar">Aggregate</dt><dd>Bir sütunu tek değere indirir: COUNT, SUM, AVG, MIN, MAX; NULL'ları atlar. <span class="ex">Örnek: COUNT(*) satırları, COUNT(Super_ssn) NULL olmayanları sayar.</span></dd>
+  <dt data-sec="GROUP BY ve HAVING">GROUP BY</dt><dd>Satırları gruplara ayırır; aggregate her grup için ayrı hesaplanır. <span class="ex">Örnek: GROUP BY Dno.</span></dd>
+  <dt data-sec="GROUP BY ve HAVING">HAVING</dt><dd>Grupları süzer; WHERE ise gruplamadan önce satırları süzer. <span class="ex">Örnek: HAVING COUNT(*) > 2.</span></dd>
+  <dt data-sec="WITH ve CASE">WITH / CASE</dt><dd>WITH bir ara sonuca ad verir; CASE koşula göre değer seçer.</dd>
+  <dt data-sec="Recursive sorgular">Recursive sorgu</dt><dd>Kendi sonucunu tekrar kullanan WITH RECURSIVE; hiyerarşileri gezer. <span class="ex">Örnek: bir amirin bütün astları.</span></dd>
+</dl>
+
+<h2>Joined tables (açık join)</h2>
+<p>Join koşulunu <code>WHERE</code>'e karıştırmak yerine FROM'da yazmak sorguyu okunur kılar ve dış join'leri mümkün kılar.</p>
+<pre class="sql run" data-title="Q1A · Research'te çalışanlar, JOIN … ON ile">
+SELECT Fname, Lname, Address
+FROM   (EMPLOYEE JOIN DEPARTMENT ON Dno = Dnumber)
+WHERE  Dname = 'Research';
+</pre>
+<h3>NATURAL JOIN</h3>
+<p>Koşul yazılmaz: iki tabloda <strong>aynı adlı</strong> her sütun çifti için eşitlik koşulu kendiliğinden eklenir ve bu sütunlar sonuçta bir kez görünür. EMPLOYEE'de departman numarası <code>Dno</code>, DEPARTMENT'ta <code>Dnumber</code> adını taşır; ortak ad olmadığı için önce DEPARTMENT'ın sütunları yeniden adlandırılır. Kitap bunu <code>(EMPLOYEE NATURAL JOIN (DEPARTMENT AS DEPT (Dname, Dno, Mssn, Msdate)))</code> diye yazar. MySQL temel tablolarda sütun listesiyle yeniden adlandırmayı kabul etmediği için aynı şey bir alt sorguyla yapılır:</p>
+<pre class="sql run" data-title="Q1B · NATURAL JOIN: DEPARTMENT'ın sütunları, EMPLOYEE.Dno ile eşleşecek şekilde yeniden adlandırılıyor">
+SELECT Fname, Lname, Address
+FROM   EMPLOYEE NATURAL JOIN
+       (SELECT Dname, Dnumber AS Dno, Mgr_ssn AS Mssn, Mgr_start_date AS Msdate
+        FROM   DEPARTMENT) AS DEPT          -- now the only common column is Dno
+WHERE  Dname = 'Research';
+</pre>
+<div class="callout gotcha">
+  <p>NATURAL JOIN, <em>istemediğiniz</em> aynı adlı sütunları da eşitler. EMPLOYEE NATURAL JOIN DEPENDENT, hem kimlik sütunlarını (yok: Ssn ≠ Essn) hem de <code>Sex</code> ve <code>Bdate</code>'i eşitlemeye çalışır; sonuç anlamsız olur. Sınavda NATURAL JOIN görürseniz ortak sütun adlarını tek tek kontrol edin.</p>
+</div>
+<h3>Join türlerini karşılaştırın</h3>
+<div id="joins"></div>
+<ul>
+  <li><strong>INNER JOIN</strong> (varsayılan <code>JOIN</code>): yalnız eşleşen çiftler.</li>
+  <li><strong>LEFT / RIGHT / FULL OUTER JOIN</strong>: eşleşmeyen satırlar da kalır, karşı tarafı NULL ile doldurulur. (Eski Oracle sözdizimi: <code>+=</code>, <code>=+</code>, <code>+=+</code>.) MySQL'de <code>FULL OUTER JOIN</code> yoktur; aynı sonuç LEFT ve RIGHT join'in <code>UNION</code>'ı ile elde edilir (yukarıdaki karşılaştırmanın FULL sekmesi).</li>
+  <li><strong>CROSS JOIN</strong>: kartezyen çarpım. <strong>NATURAL LEFT OUTER JOIN</strong> gibi birleşimler de geçerlidir.</li>
+  <li>Join'ler iç içe yazılabilir (<em>multiway join</em>):</li>
+</ul>
+<pre class="sql run" data-title="Q8B ve Q2A · Amiri olmayanlar da dahil (LEFT OUTER) ve üç tablolu iç içe join">
+-- Q8B: every employee with the supervisor's name; Borg appears with NULL
+SELECT E.Lname AS Employee_name, S.Lname AS Supervisor_name
+FROM   (EMPLOYEE AS E LEFT OUTER JOIN EMPLOYEE AS S ON E.Super_ssn = S.Ssn);
+-- Q2A: projects in Stafford, controlling department, manager
+SELECT Pnumber, Dnum, Lname, Address, Bdate
+FROM   ((PROJECT JOIN DEPARTMENT ON Dnum = Dnumber)
+          JOIN EMPLOYEE ON Mgr_ssn = Ssn)
+WHERE  Plocation = 'Stafford';
+</pre>
+
+<h2>Aggregate fonksiyonlar</h2>
+<p><code>COUNT</code>, <code>SUM</code>, <code>MAX</code>, <code>MIN</code>, <code>AVG</code>: bir satır kümesini tek bir değere özetler. SELECT listesinde ya da HAVING'de kullanılır; <strong>WHERE'de kullanılamaz</strong>.</p>
+<pre class="sql run" data-title="Q19 ve Q20 · Tüm çalışanların / Research'tekilerin maaş toplamı, en büyüğü, en küçüğü, ortalaması">
+SELECT SUM(Salary), MAX(Salary), MIN(Salary), AVG(Salary)
+FROM   EMPLOYEE;
+SELECT SUM(Salary) AS Total_sal, MAX(Salary) AS Highest_sal, MIN(Salary) AS Lowest_sal, AVG(Salary) AS Average_sal
+FROM   (EMPLOYEE JOIN DEPARTMENT ON Dno = Dnumber)
+WHERE  Dname = 'Research';
+</pre>
+<pre class="sql run" data-title="Q21–Q23 · Sayma: satırlar, bir departmandakiler, farklı maaş değerleri">
+SELECT COUNT(*) FROM EMPLOYEE;                                       -- Q21
+SELECT COUNT(*) FROM EMPLOYEE, DEPARTMENT
+WHERE  Dno = Dnumber AND Dname = 'Research';                          -- Q22
+SELECT COUNT(DISTINCT Salary) FROM EMPLOYEE;                          -- Q23
+</pre>
+<div class="callout key">
+  <p><strong>Aggregate'ler ve NULL:</strong> <code>COUNT(*)</code> satırları sayar (NULL'lar dahil). <code>COUNT(A)</code>, <code>SUM(A)</code>, <code>AVG(A)</code>, <code>MAX(A)</code>, <code>MIN(A)</code> A'nın NULL olmayan değerleri üzerinden hesaplanır. Boş bir kümede <code>COUNT</code> 0, diğerleri NULL döndürür. <code>COUNT(DISTINCT A)</code> tekrarları atar.</p>
+</div>
+<pre class="sql run" data-title="NULL'un aggregate'lere etkisi (WORKS_ON'da bir saat NULL)">
+SELECT COUNT(*) AS all_rows, COUNT(Hours) AS non_null_hours,
+       SUM(Hours) AS total, AVG(Hours) AS avg_non_null,
+       SUM(Hours) / COUNT(*) AS avg_if_null_were_0
+FROM   WORKS_ON;
+</pre>
+<pre class="sql run" data-title="Q5 · En az iki bağımlısı olan çalışanlar (correlated sorguda aggregate)">
+SELECT Lname, Fname
+FROM   EMPLOYEE
+WHERE  (SELECT COUNT(*) FROM DEPENDENT WHERE Ssn = Essn) >= 2;
+</pre>
+
+<h2>GROUP BY ve HAVING</h2>
+<p><code>GROUP BY</code> satırları gruplama sütunlarının değerlerine göre gruplara ayırır; aggregate'ler her gruba ayrı uygulanır. <strong>Kural:</strong> SELECT listesinde yalnızca <em>gruplama sütunları</em> ve <em>aggregate'ler</em> olabilir.</p>
+<p>Gruplamayı görmek için önce gruplamadan, satırları Dno'ya göre sıralı listeleyin. Aynı Dno'lu satırlar bir grup olacak; her grup sonuçta <em>tek bir satıra</em> iner. <strong>Tahmin edin:</strong> ikinci sorgu kaç satır döndürür, 5 numaralı departmanın ortalama maaşı ne olur?</p>
+<pre class="sql run" data-title="Q24 · Her departman için çalışan sayısı ve ortalama maaş (önce gruplamadan)">
+-- the rows before grouping: three groups by Dno (1, 4, 5)
+SELECT   Dno, Lname, Salary
+FROM     EMPLOYEE
+ORDER BY Dno;
+-- Q24: one row per group
+SELECT   Dno, COUNT(*), AVG(Salary)
+FROM     EMPLOYEE
+GROUP BY Dno;
+</pre>
+<p>5 numaralı grupta dört satır var (Smith 30000, Wong 40000, Narayan 38000, English 25000): COUNT(*) = 4, AVG = 133000 / 4 = 33250. Lname SELECT'te olamaz, çünkü grubun dört farklı Lname'inden hangisinin yazılacağı belirsizdir.</p>
+<pre class="sql run" data-title="Q25 · Her proje için numarası, adı ve çalışan sayısı (join + GROUP BY)">
+SELECT   Pnumber, Pname, COUNT(*)
+FROM     PROJECT, WORKS_ON
+WHERE    Pnumber = Pno
+GROUP BY Pnumber, Pname;
+</pre>
+<p>Gruplama sütununda NULL değerler varsa, NULL'lar <em>kendi aralarında tek bir grup</em> oluşturur (ör. Dno'su NULL olan çalışanlar).</p>
+<p><code>HAVING</code> gruplara uygulanan koşuldur: koşulu sağlamayan gruplar sonuçtan çıkar.</p>
+<pre class="sql run" data-title="Q26 · İkiden fazla çalışanı olan projeler">
+SELECT   Pnumber, Pname, COUNT(*)
+FROM     PROJECT, WORKS_ON
+WHERE    Pnumber = Pno
+GROUP BY Pnumber, Pname
+HAVING   COUNT(*) > 2;
+</pre>
+<pre class="sql run" data-title="Q27 · Her proje için yalnızca 5 numaralı departmandaki çalışanların sayısı (WHERE + GROUP BY)">
+SELECT   Pnumber, Pname, COUNT(*)
+FROM     PROJECT, WORKS_ON, EMPLOYEE
+WHERE    Pnumber = Pno AND Ssn = Essn AND Dno = 5
+GROUP BY Pnumber, Pname;
+</pre>
+
+<h3 id="kavramsal-degerlendirme-sirasi">Kavramsal değerlendirme sırası</h3>
+<pre class="sql">
+SELECT   &lt;attribute and function list&gt;     -- 5
+FROM     &lt;table list&gt;                      -- 1
+[ WHERE  &lt;condition&gt; ]                    -- 2  rows
+[ GROUP BY &lt;grouping attribute(s)&gt; ]      -- 3
+[ HAVING &lt;group condition&gt; ]              -- 4  groups
+[ ORDER BY &lt;attribute list&gt; ];            -- 6
+</pre>
+<div id="order"></div>
+
+<div class="callout gotcha">
+  <p><strong>Q28 tuzağı: WHERE mi, HAVING mi?</strong> Soru: "Beşten fazla çalışanı olan her departman için, o departmanda maaşı 40000'den fazla olan çalışanların sayısı." Aşağıdaki ilk sorgu <em>yanlıştır</em>: WHERE, HAVING'den <em>önce</em> çalışır. Önce 40000 altı maaşlar atılır, sonra HAVING "40000 üstü kazananı beşten fazla olan departmanları" seçer. Doğrusu, "beşten fazla çalışanı olan departmanları" ayrı bir iç sorguda bulmaktır.</p>
+</div>
+<pre class="sql run" data-title="Q28 · Yanlış ve doğru (COMPANY küçük olduğu için eşikler: 5 yerine 2, 40000 yerine 30000)">
+-- WRONG: counts only employees with Salary > 30000 when testing the department size
+SELECT   Dno, COUNT(*)
+FROM     EMPLOYEE
+WHERE    Salary > 30000
+GROUP BY Dno
+HAVING   COUNT(*) > 2;
+-- RIGHT: departments with more than 2 employees (in total), then count their high earners
+SELECT   Dno, COUNT(*)
+FROM     EMPLOYEE
+WHERE    Salary > 30000
+  AND    Dno IN (SELECT   Dno
+                 FROM     EMPLOYEE
+                 GROUP BY Dno
+                 HAVING   COUNT(*) > 2)
+GROUP BY Dno;
+</pre>
+<p class="small muted">COMPANY küçük olduğu için kitaptaki eşikler küçültüldü: 5 çalışan yerine 2, 40000 yerine 30000; iki sorguda da aynı eşikler var, fark yalnızca koşulun nerede olduğu. Yanlış sorguda WHERE önce 30000 ve altını atar; geriye Research'te 2 (Wong, Narayan), Administration'da 1 (Wallace), Headquarters'ta 1 (Borg) kişi kalır ve HAVING COUNT(*) &gt; 2 hiçbir departmanı geçirmez: sonuç boş. Doğru sorgu departman büyüklüğünü bütün çalışanlarla sayar (Research 4, Administration 3) ve onların yüksek maaşlılarını sayar: Research (5) için 2, Administration (4) için 1.</p>
+
+<div class="callout gotcha">
+  <p><strong>Gruplanmamış sütun hatası.</strong> <code>SELECT Dno, Lname, COUNT(*) FROM EMPLOYEE GROUP BY Dno</code> geçersizdir: her grupta birçok Lname var, hangisinin gösterileceği belirsiz. MySQL 8 bunu 1055 numaralı hatayla reddeder ("nonaggregated column … is not functionally dependent on columns in GROUP BY clause"; bu kural <code>ONLY_FULL_GROUP_BY</code> ayarıdır). Eski MySQL sürümleri ya da bu ayar kapatılmışsa sorgu çalışır ama her grup için <em>rastgele</em> bir Lname gösterir; sınavda bu sorgu yanlış kabul edilir. Bir istisna: MySQL 8 <em>fonksiyonel bağımlılığı</em> tanır. Bir tablonun primary key'ine göre gruplandığında her grupta o tablodan tek satır vardır, bu yüzden tablonun diğer sütunları da seçilebilir: <code>SELECT Pnumber, Pname, COUNT(*) … GROUP BY Pnumber</code> kabul edilir. Kitap ve sınav için kural basit tutulur: SELECT'teki gruplanmamış her sütunu GROUP BY'a da yazın (<code>GROUP BY Pnumber, Pname</code>, Q25'teki gibi).</p>
+</div>
+<pre class="sql run" data-expect-error data-title="Deneyin: gruplanmamış sütun">
+SELECT Dno, Lname, COUNT(*) FROM EMPLOYEE GROUP BY Dno;
+</pre>
+
+<h2>WITH ve CASE</h2>
+<p><code>WITH</code>, yalnızca o sorgu boyunca var olan geçici bir tablo (ara sonuç) tanımlar: bir tür "tek kullanımlık view".</p>
+<pre class="sql run" data-title="Q28' · WITH ile: önce büyük departmanlar, sonra onların yüksek maaşlıları">
+WITH BIGDEPTS (Dno) AS
+     ( SELECT   Dno
+       FROM     EMPLOYEE
+       GROUP BY Dno
+       HAVING   COUNT(*) > 2 )
+SELECT   Dno, COUNT(*)
+FROM     EMPLOYEE
+WHERE    Salary > 30000 AND Dno IN (SELECT Dno FROM BIGDEPTS)
+GROUP BY Dno;
+</pre>
+<p><code>CASE</code>, bir değeri koşullara göre seçer: SELECT, WHERE, UPDATE'in SET'i gibi bir değerin beklendiği her yerde kullanılabilir.</p>
+<pre class="sql run" data-title="U6' · Departmana göre farklı zam (CASE)">
+UPDATE EMPLOYEE
+SET    Salary = CASE WHEN Dno = 5 THEN Salary + 2000
+                     WHEN Dno = 4 THEN Salary + 1500
+                     WHEN Dno = 1 THEN Salary + 3000
+                     ELSE Salary + 0
+                END;
+SELECT Fname, Lname, Dno, Salary,
+       CASE WHEN Salary >= 40000 THEN 'high' WHEN Salary >= 30000 THEN 'mid' ELSE 'low' END AS band
+FROM   EMPLOYEE ORDER BY Dno, Salary DESC;
+</pre>
+
+<h2>Recursive sorgular</h2>
+<p><code>WITH RECURSIVE</code>: bir başlangıç (base) sorgusu ile kendini kullanan bir sorgunun <code>UNION</code>'ı. Yeni satır üretmeyene kadar tekrar eder (<em>fixed point</em>). Supervisor/supervisee gibi recursive ilişkilerde, derinliği bilinmeyen zincirler için kullanılır.</p>
+<pre class="sql run" data-title="Q29 · Her (amir, doğrudan ya da dolaylı ast) çifti">
+WITH RECURSIVE SUP_EMP (SupSsn, EmpSsn) AS
+     ( SELECT Super_ssn, Ssn
+       FROM   EMPLOYEE
+       WHERE  Super_ssn IS NOT NULL     -- base: direct supervision
+       UNION
+       SELECT E.Super_ssn, S.EmpSsn
+       FROM   EMPLOYEE AS E, SUP_EMP AS S
+       WHERE  E.Ssn = S.SupSsn          -- one level higher
+         AND  E.Super_ssn IS NOT NULL )
+SELECT * FROM SUP_EMP ORDER BY SupSsn, EmpSsn;
+</pre>
+<p class="small muted">Kitaptaki Q29'da base sorguda <code>IS NOT NULL</code> yoktur; Borg'un NULL amiri sonuçta bir (NULL, Borg) satırı üretir. Seviye bilgisini de tutan bir sürüm için <a href="notebook.html#ex10">notebook Alıştırma 10</a>.</p>
+
+<div class="callout gotcha" data-label="Sınavda en sık yapılan 2 gruplama tuzağı">
+  <ul>
+    <li><strong>WHERE vs. HAVING:</strong> <code>WHERE</code> satırları gruplamadan <em>önce</em> eler (aggregate alamaz); <code>HAVING</code> grupları gruplamadan <em>sonra</em> eler (<code>COUNT</code>, <code>AVG</code>, <code>SUM</code> burada yazılır).</li>
+    <li><strong>LEFT JOIN + COUNT(*):</strong> eşleşmeyen satırlar NULL'lu tek satır olarak kaldığı için <code>COUNT(*)</code> 0 yerine <strong>1</strong> verir; 0 görmek için her zaman <code>COUNT(sağ_tablo_sütunu)</code> yazın.</li>
+  </ul>
+</div>
+
+<h2>Sen karar ver</h2>
+<p>Join türü, COUNT ve gruplama üzerine dört karar. Her cevaptan sonra sorgu adım adım çalışır: hangi satırın neden kaldığını ya da düştüğünü önce ve sonra tablolarında görürsünüz.</p>
+<div id="join-decide"></div>
+
+<h2>Kendinizi sınayın</h2>
+<div class="quiz" data-answer="2" data-tables="EMPLOYEE">
+  <p><code>SELECT Dno, COUNT(*) FROM EMPLOYEE WHERE Salary &gt;= 30000 GROUP BY Dno HAVING COUNT(*) &gt;= 2;</code> kaç satır döndürür? (Maaşlar: dept 5'te 30000, 40000, 38000, 25000; dept 4'te 25000, 43000, 25000; dept 1'de 55000.)</p>
+  <ol>
+    <li data-why="3, gruplamadan önceki departman sayısıdır. Ama WHERE bazı satırları atıyor ve HAVING bazı grupları atıyor.">3</li>
+    <li data-why="Doğru: WHERE'den sonra dept 5'te 3, dept 4'te 1, dept 1'de 1 satır kalır; HAVING COUNT(*) &gt;= 2 yalnızca dept 5'i bırakır.">1</li>
+    <li data-why="2 olması için iki departmanda en az ikişer çalışanın 30000 ve üstü kazanması gerekirdi; dept 4'te yalnızca Wallace (43000) kalıyor.">2</li>
+    <li data-why="Dept 5'te 30000 ve üstü kazanan üç kişi (Smith, Wong, Narayan) var; boş değil.">0</li>
+  </ol>
+  <div class="explain">Sırayla uygulayın: WHERE önce satırları süzer (English, Zelaya, Jabbar atılır), sonra GROUP BY kalanları gruplar (5: 3 kişi, 4: 1 kişi, 1: 1 kişi), sonra HAVING grupları süzer. Sonuç tek satır: (5, 3).</div>
+  <pre class="sql run" data-title="Kontrol edin">SELECT Dno, COUNT(*) FROM EMPLOYEE WHERE Salary >= 30000 GROUP BY Dno HAVING COUNT(*) >= 2;</pre>
+</div>
+<div class="quiz" data-answer="4" data-tables="EMPLOYEE DEPENDENT">
+  <p>"Her çalışan ve bağımlı sayısı (bağımlısı olmayanlar 0 ile)" için <code>FROM EMPLOYEE E LEFT JOIN DEPENDENT D ON E.Ssn = D.Essn GROUP BY E.Ssn</code> yazdınız. SELECT'te ne saymalısınız?</p>
+  <ol>
+    <li data-why="COUNT(*) satırları sayar: bağımlısı olmayan bir çalışan da LEFT JOIN'den NULL'lu bir satırla gelir ve 1 sayılır, 0 değil.">COUNT(*)</li>
+    <li data-why="E.Ssn her satırda doludur (sol tablo); bağımlısı olmayan çalışan için de 1 sayılır.">COUNT(E.Ssn)</li>
+    <li data-why="SUM bir sayıyı toplar; bağımlı sayısını değil. Ayrıca Essn metin bir sütun.">SUM(D.Essn)</li>
+    <li data-why="Doğru: COUNT(sütun) NULL'ları saymaz; bağımlısı olmayan çalışanın tek satırında D.Essn NULL olduğu için sonuç 0 olur.">COUNT(D.Essn)</li>
+  </ol>
+  <div class="explain">Outer join eşleşmeyen satırı NULL'larla tutar. COUNT(*) o satırı sayar (1); COUNT(D.Essn) NULL'u atlar (0). Notebook'un 6. alıştırması tam olarak budur.</div>
+  <pre class="sql run" data-title="Kontrol edin">-- employees with no dependents get one row with NULLs from the LEFT JOIN:
+-- COUNT(*) counts that row (1), COUNT(D.Essn) skips the NULL (0)
+SELECT   E.Lname, COUNT(*) AS count_star, COUNT(D.Essn) AS count_essn
+FROM     EMPLOYEE E LEFT JOIN DEPENDENT D ON E.Ssn = D.Essn
+GROUP BY E.Ssn, E.Lname
+ORDER BY E.Lname;</pre>
+</div>
+
+<div class="quiz" data-answer="2" data-tables="EMPLOYEE DEPENDENT">
+  <p>EMPLOYEE'de 8 satır var; DEPENDENT'ta yalnızca 3 farklı çalışanın bağımlıları var (Wong 3, Wallace 1, Smith 3: toplam 7 satır). <code>SELECT COUNT(*) FROM EMPLOYEE E LEFT OUTER JOIN DEPENDENT D ON E.Ssn = D.Essn</code> kaç döndürür?</p>
+  <ol>
+    <li data-why="7, iç join'in (INNER JOIN) sonucudur: yalnızca bağımlısı olan çalışanların satırları. LEFT OUTER JOIN bağımlısı olmayan çalışanları da tutar.">7</li>
+    <li data-why="Doğru: bağımlılı 3 çalışandan 7 satır + bağımlısı olmayan 5 çalışandan NULL'lu birer satır.">12</li>
+    <li data-why="Her çalışan bir kez sayılsaydı 8 olurdu; ama birden çok bağımlısı olan çalışan, her bağımlısı için ayrı bir satır üretir (Wong 3 satır).">8</li>
+    <li data-why="56 = 8 × 7, join koşulu olmayan kartezyen çarpımdır (CROSS JOIN). ON koşulu satırları eşleştirir.">56</li>
+  </ol>
+  <div class="explain">Bağımlısı olan 3 çalışan 7 satır üretir (her bağımlı için bir). Bağımlısı olmayan 5 çalışan NULL'larla birer satır: 7 + 5 = 12.</div>
+  <pre class="sql run" data-title="Kontrol edin">SELECT COUNT(*) FROM EMPLOYEE E LEFT OUTER JOIN DEPENDENT D ON E.Ssn = D.Essn;
+-- the rows themselves: one per dependent, and one with NULL for each employee with none
+SELECT   E.Lname, D.Dependent_name
+FROM     EMPLOYEE E LEFT OUTER JOIN DEPENDENT D ON E.Ssn = D.Essn
+ORDER BY E.Lname;</pre>
+</div>
+<div class="quiz" data-answer="4">
+  <p>Hangi sorgu geçersizdir?</p>
+  <ol>
+    <li data-why="Geçerli: SELECT'te yalnızca gruplama sütunu (Dno) ve bir aggregate var."><code>SELECT Dno, MAX(Salary) FROM EMPLOYEE GROUP BY Dno</code></li>
+    <li data-why="Geçerli: HAVING'de, SELECT listesinde olmayan bir aggregate de kullanılabilir."><code>SELECT Dno FROM EMPLOYEE GROUP BY Dno HAVING AVG(Salary) &gt; 30000</code></li>
+    <li data-why="Geçerli: GROUP BY olmadan aggregate, WHERE'den kalan satırların tamamını tek bir grup olarak özetler."><code>SELECT COUNT(*) FROM EMPLOYEE WHERE Salary &gt; 30000</code></li>
+    <li data-why="Geçersiz olan bu: WHERE gruplar oluşmadan önce satır satır çalışır, aggregate kullanamaz."><code>SELECT Dno, COUNT(*) FROM EMPLOYEE WHERE COUNT(*) &gt; 2 GROUP BY Dno</code></li>
+  </ol>
+  <div class="explain">Aggregate'ler WHERE'de kullanılamaz: WHERE gruplar oluşmadan önce, satır satır değerlendirilir. Doğrusu <code>HAVING COUNT(*) &gt; 2</code>.</div>
+  <pre class="sql run" data-title="Kontrol edin">-- a condition on groups goes in HAVING: the departments with more than 2 employees
+SELECT Dno, COUNT(*) FROM EMPLOYEE GROUP BY Dno HAVING COUNT(*) &gt; 2;
+-- WHERE COUNT(*) &gt; 2 is rejected: WHERE works row by row, before the groups exist
+-- (MySQL: ERROR 1111 (HY000): Invalid use of group function)</pre>
+</div>
+<div class="quiz" data-answer="1" data-tables="WORKS_ON">
+  <p><code>SELECT AVG(Hours) FROM WORKS_ON</code>, WORKS_ON'da 16 satır, bir tanesinin Hours'u NULL ve toplam 275 ise ne döndürür?</p>
+  <ol>
+    <li data-why="Doğru: AVG NULL olmayan 15 değerin ortalamasını alır.">275 / 15 ≈ 18.33</li>
+    <li data-why="Bu, NULL'u 0 saymak olurdu (SUM(Hours) / COUNT(*)). AVG NULL'ları hesaba katmaz.">275 / 16 ≈ 17.19</li>
+    <li data-why="Aggregate'ler NULL'ları atlar; sonuç ancak bütün değerler NULL ise (ya da tablo boşsa) NULL olur.">NULL</li>
+    <li data-why="NULL içeren bir sütunun ortalamasını almak hata değildir.">Hata</li>
+  </ol>
+  <div class="explain">AVG NULL'ları atar: NULL olmayan 15 değerin ortalaması. NULL'u 0 saymak isteseydik <code>SUM(Hours)/COUNT(*)</code> ya da <code>AVG(COALESCE(Hours, 0))</code> yazmalıydık.</div>
+  <pre class="sql run" data-title="Kontrol edin">SELECT COUNT(*)              AS all_rows,
+       COUNT(Hours)          AS non_null,
+       SUM(Hours)            AS total,
+       AVG(Hours)            AS avg_hours,        -- 275 / 15
+       SUM(Hours) / COUNT(*) AS null_counted_as_0  -- 275 / 16
+FROM   WORKS_ON;</pre>
+</div>
+<div class="quiz" data-answer="3">
+  <p>WHERE ile HAVING arasındaki fark nedir?</p>
+  <ol>
+    <li data-why="Fark sonucu değiştirir: WHERE'de atılan satır hiçbir grubun COUNT/SUM'una katılmaz (Q28 tuzağı).">Fark yok; HAVING, WHERE'in GROUP BY ile kullanılan eş anlamlısıdır.</li>
+    <li data-why="Tam tersi: WHERE satırlara (gruplamadan önce), HAVING gruplara (gruplamadan sonra) uygulanır.">HAVING satırlara, WHERE gruplara uygulanır.</li>
+    <li data-why="Doğru: FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY.">WHERE gruplamadan önce satırlara, HAVING gruplamadan sonra gruplara uygulanır.</li>
+    <li data-why="HAVING, GROUP BY ile (ya da tek grup olarak tüm sonuçla) kullanılır; ORDER BY ile ilgisi yoktur.">HAVING yalnızca ORDER BY ile birlikte kullanılabilir.</li>
+
+  </ol>
+  <div class="explain">Sıra: FROM → WHERE (satırlar) → GROUP BY → HAVING (gruplar) → SELECT → ORDER BY. Bir satır WHERE'de atılırsa hiçbir grubun aggregate'ine katılmaz (Q28 tuzağı).</div>
+</div>
+
+
+<h3>Açık uçlu alıştırmalar</h3>
+<p>Kitabın bu bölümdeki alıştırmalarıyla aynı tipte, cevabı açık uçlu sorular. Önce kendiniz çözün, sonra cevabı açın; SQL cevapları sayfadaki MySQL'de çalışır.</p>
+<h4>Problem 1: gruplama</h4>
+<ol type="a">
+  <li>Her proje için çalışan sayısı ve toplam saat; yalnızca toplam saati 40'tan fazla olan projeler.
+    <div class="hint" data-label="Cevabı göster"><pre class="sql run" data-title="Cevap">SELECT P.Pname, COUNT(*) AS Emp_count, SUM(W.Hours) AS Total_hours
+FROM   PROJECT P JOIN WORKS_ON W ON W.Pno = P.Pnumber
+GROUP BY P.Pname
+HAVING SUM(W.Hours) > 40;</pre><p>Grup üzerindeki koşul HAVING'e yazılır; WHERE gruplamadan önce tek tek satırlara uygulanır.</p></div></li>
+  <li>Her departmanın adı, çalışan sayısı ve ortalama maaşı; çalışanı olmayan bir departman da 0 ile görünsün.
+    <div class="hint" data-label="Cevabı göster"><pre class="sql run" data-title="Cevap">SELECT D.Dname, COUNT(E.Ssn) AS Emp_count, AVG(E.Salary) AS Avg_salary
+FROM   DEPARTMENT D LEFT JOIN EMPLOYEE E ON E.Dno = D.Dnumber
+GROUP BY D.Dname;</pre><p>LEFT JOIN çalışansız departmanı NULL'larla tutar; COUNT(E.Ssn) NULL'ları saymadığı için 0 verir. COUNT(*) yazılsaydı 1 olurdu.</p></div></li>
+</ol>
+<h4>Problem 2: grubun ortalamasıyla karşılaştırma</h4>
+<ol type="a">
+  <li>Kendi departmanının ortalama maaşından fazla kazanan çalışanlar.
+    <div class="hint" data-label="Cevabı göster"><pre class="sql run" data-title="Cevap">SELECT E.Fname, E.Lname, E.Salary, E.Dno
+FROM   EMPLOYEE E
+WHERE  E.Salary > (SELECT AVG(X.Salary) FROM EMPLOYEE X WHERE X.Dno = E.Dno);</pre><p>Correlated alt sorgu her çalışanın kendi departmanının ortalamasını hesaplar. Aynı sorgu WITH ile önce departman ortalamaları bir tabloya alınarak da yazılabilir.</p></div></li>
+</ol>
+
+</div></main>
+</body>
+</html>

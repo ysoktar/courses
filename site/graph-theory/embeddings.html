@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Node embeddings · From Graphs to Hubs</title>
+<meta name="description" content="Learning node vectors: the encoder–decoder framework, Laplacian eigenmaps, DeepWalk and node2vec with negative sampling, and graph neural networks.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="From Graphs to Hubs">
+<meta property="og:title" content="Node embeddings · From Graphs to Hubs">
+<meta property="og:description" content="Learning node vectors: the encoder–decoder framework, Laplacian eigenmaps, DeepWalk and node2vec with negative sampling, and graph neural networks.">
+<meta property="og:url" content="https://ysoktar.github.io/courses/graph-theory/embeddings.html">
+<meta property="og:image" content="https://ysoktar.github.io/courses/graph-theory/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../shared/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js" data-lang="runtime"></script>
+<script defer src="../shared/vendor/d3.min.js"></script>
+<script defer src="../shared/vendor/katex/katex.min.js"></script>
+<script defer src="../shared/vendor/katex/auto-render.min.js"></script>
+<script type="module" src="js/pages/embeddings.js"></script>
+</head>
+<body data-page="embeddings">
+<main><div class="content">
+
+<h1>Node embeddings and graph neural networks</h1>
+<p class="lead">Hand-made features must be designed for every task. A node embedding learns a vector for every node instead, so that nodes similar in the network are close in space; graph neural networks learn it for the task at hand.</p>
+
+<div class="callout why">
+  <ul>
+    <li>One framework covers every method: an encoder, a decoder and a choice of what "similar" means.</li>
+    <li>Random-walk embeddings are word2vec on walks; spectral embeddings are eigenvectors of the Laplacian.</li>
+    <li>Graph neural networks fix the limits of shallow embeddings: they share weights, use node attributes and handle new nodes.</li>
+  </ul>
+</div>
+
+<h2>Node embeddings: learning the features</h2>
+<p>Hand-made features must be designed for each task. A <strong>node embedding</strong> learns a vector $\mathbf z_v \in \mathbb R^d$ for every node, with $d$ small (2 to a few hundred), so that similar nodes get similar vectors. Every method has the same three parts:</p>
+<ol>
+  <li><strong>Encoder</strong> $\text{ENC}(v) = \mathbf z_v$. For "shallow" embeddings it is a lookup in a learned table: $\mathbf z_v = Z\mathbf e_v$, with one column of $Z$ per node.</li>
+  <li><strong>Decoder</strong> $\text{DEC}(\mathbf z_u, \mathbf z_v)$, usually the dot product $\mathbf z_u^{T}\mathbf z_v$.</li>
+  <li><strong>A notion of similarity in the network</strong>, which the decoder should reproduce: $\mathbf z_u^{T}\mathbf z_v \approx \text{similarity}(u, v)$. The choice of similarity is what distinguishes the methods.</li>
+</ol>
+
+<div data-beyond="not in the graph learning slides">
+<h3>Spectral embedding: similarity = being linked</h3>
+<p>Place linked nodes close: minimise $\sum_{(u,v)} \lVert\mathbf z_u - \mathbf z_v\rVert^2$ over the links, with a constraint that stops all vectors collapsing to one point. The solution is given by eigenvectors of the normalised Laplacian with the smallest eigenvalues (<em>Laplacian eigenmaps</em>):</p>
+<div class="eq">$$\mathcal L = I - D^{-1/2} A D^{-1/2}.$$</div>
+<dl class="symbols">
+  <dt>$A$</dt><dd>adjacency matrix (<a href="ch2-adjacency.html">Ch 2</a>)</dd>
+  <dt>$D$</dt><dd>diagonal matrix of degrees</dd>
+  <dt>$I$</dt><dd>identity matrix</dd>
+</dl>
+<p>The first eigenvector is trivial (constant after rescaling). The second, the <em>Fiedler vector</em>, is the best two-group cut relaxed to real values: its sign splits the network (<a href="communities.html">spectral bisection</a>). Further eigenvectors add coordinates.</p>
+</div>
+<h3>Random-walk embeddings: similarity = appearing on the same walks</h3>
+<p>DeepWalk (Perozzi, Al-Rfou and Skiena 2014) and node2vec (Grover and Leskovec 2016) run short random walks from every node and call $v$ a <em>context</em> of $u$ if it appears within a window of $u$ on a walk. Then they maximise the probability of the observed contexts:</p>
+<div class="eq">$$\max_Z \sum_u \sum_{v \in N_R(u)} \log P(v \mid \mathbf z_u), \qquad P(v \mid \mathbf z_u) = \frac{e^{\mathbf z_u^{T}\mathbf z_v}}{\sum_{n} e^{\mathbf z_u^{T}\mathbf z_n}}.$$</div>
+<dl class="symbols">
+  <dt>$N_R(u)$</dt><dd>the contexts of $u$ collected from the walks (with repetitions)</dd>
+  <dt>softmax</dt><dd>turns dot products into probabilities; its denominator sums over all $N$ nodes</dd>
+</dl>
+<p>The denominator costs $O(N)$ for every pair, too slow. <strong>Negative sampling</strong> replaces it: reward the true context and penalise $k$ random nodes (typically 5 to 20, drawn more often for high degree):</p>
+<div class="eq">$$\log \sigma(\mathbf z_u^{T}\mathbf z_v) + \sum_{i=1}^{k}\log \sigma(-\mathbf z_u^{T}\mathbf z_{n_i}), \qquad \sigma(x) = \frac{1}{1 + e^{-x}}.$$</div>
+<p>This is word2vec with walks as sentences and nodes as words.</p>
+<div data-fig id="fig-embed"></div>
+<div class="callout look">
+  <p>The club split between Mr. Hi (node 0) and the officer (node 33). Both embeddings recover it from the links alone: one coordinate's sign places nearly everyone; the exceptions sit between the groups in the network too.</p>
+</div>
+<div data-fig id="fig-walk"></div>
+<p><strong>node2vec's biased walk.</strong> A walk that just moved from $t$ to $v$ picks the next node $x$ with weight</p>
+<div class="eq">$$\alpha_{pq}(t, x) = \begin{cases} 1/p & d_{tx} = 0 \ (\text{back to } t) \\ 1 & d_{tx} = 1 \ (\text{a common neighbour of } t \text{ and } v) \\ 1/q & d_{tx} = 2 \ (\text{further away}) \end{cases}$$</div>
+<p>Small $q$ pushes the walk outward (depth-first): embeddings capture communities. Large $q$ keeps it local (breadth-first): embeddings capture structural roles, such as "a hub" or "a bridge", wherever they are. Small $p$ makes it backtrack. $p = q = 1$ is DeepWalk.</p>
+<div class="callout example">
+  <p><strong>Worked example 5: one node2vec step.</strong> The walk came from $t$ to $v$. $v$'s neighbours are $t$, $x_1$ (also linked to $t$) and $x_2$, $x_3$ (not linked to $t$). Take $p = 2$, $q = 0.5$.</p>
+  <ol>
+    <li>Weights: $t$: $1/p = 0.5$; $x_1$: 1; $x_2$, $x_3$: $1/q = 2$ each. Total 5.5.</li>
+    <li>Probabilities: back to $t$ 9%, to $x_1$ 18%, to $x_2$ or $x_3$ 36% each. The walk heads away from where it came: depth-first.</li>
+  </ol>
+</div>
+
+<h3>Using embeddings, and their limits</h3>
+<ul>
+  <li><strong>Node classification:</strong> train a classifier on $\mathbf z_v$ for the labelled nodes, predict the rest.</li>
+  <li><strong>Link prediction:</strong> score a pair by $\mathbf z_u^{T}\mathbf z_v$, or train a classifier on $\mathbf z_u \odot \mathbf z_v$ (element-wise product) or on the two vectors concatenated.</li>
+  <li><strong>Graph classification:</strong> sum or average the node vectors.</li>
+</ul>
+<p>Shallow embeddings have three limits: one learned vector per node ($O(Nd)$ parameters, nothing shared between nodes); they are <em>transductive</em> (a new node has no vector until everything is retrained); and they ignore node attributes. Graph neural networks fix all three.</p>
+
+<h2>Graph neural networks</h2>
+<p>A GNN layer passes <em>messages</em>: each node combines its vector with its neighbours' (graph convolutional network, Kipf and Welling 2017):</p>
+<div class="eq">$$h_v^{(l+1)} = \sigma\Big(W^{(l)} \cdot \operatorname{mean}\{h_u^{(l)} : u \in \{v\} \cup N(v)\}\Big).$$</div>
+<dl class="symbols">
+  <dt>$h_v^{(l)}$</dt><dd>vector of node $v$ after layer $l$; $h_v^{(0)}$ are the node's attributes</dd>
+  <dt>$N(v)$</dt><dd>neighbours of $v$</dd>
+  <dt>$W^{(l)}$</dt><dd>learned weight matrix, shared by all nodes</dd>
+  <dt>$\sigma$</dt><dd>non-linearity (e.g. ReLU)</dd>
+</dl>
+<ul>
+  <li><strong>Shared weights:</strong> the same $W^{(l)}$ for every node, so the model is <em>inductive</em>: it computes a vector for a node it never saw.</li>
+  <li><strong>Depth = reach:</strong> after $l$ layers a node sees nodes up to distance $l$. With the small-world distances of Ch 3, a few layers already cover most of the network.</li>
+  <li><strong>Over-smoothing:</strong> many layers average everything into the same vector (the figure below).</li>
+  <li><strong>Expressiveness:</strong> a message-passing GNN cannot distinguish two graphs that the WL test cannot; the GIN architecture matches WL exactly (Xu et al. 2019).</li>
+</ul>
+<p>This is the simplest variant, with the node averaged together with its neighbours. The course's GCN layer keeps a separate weight for the node itself; it, its matrix form, training and inductive use are on <a href="gnn.html">Graph neural networks</a>. The figure drops $W$ and $\sigma$ to show the averaging alone.</p>
+<div data-fig id="fig-gnn"></div>
+
+<h2>Summary</h2>
+<table class="simple">
+  <thead><tr><th>Method</th><th>Similarity it captures</th><th>Uses node attributes</th><th>New nodes</th></tr></thead>
+  <tbody>
+    <tr><td>centralities, CN, Katz, WL</td><td>designed by hand</td><td>possible, by hand</td><td>yes</td></tr>
+    <tr><td>spectral (Laplacian eigenmaps)</td><td>linked nodes</td><td>no</td><td>no</td></tr>
+    <tr><td>DeepWalk, node2vec</td><td>co-occurrence on random walks</td><td>no</td><td>no</td></tr>
+    <tr><td>graph neural networks</td><td>learned for the task</td><td>yes</td><td>yes</td></tr>
+  </tbody>
+</table>
+
+<div class="callout connect">
+  <ul>
+    <li><strong>Generalizes</strong> <a href="communities.html">spectral bisection</a>: one eigenvector splits, several embed.</li>
+    <li><strong>Common neighbours rely on</strong> <a href="ch2-clustering.html">clustering</a>: they work only where triangles close.</li>
+    <li><strong>Preferential attachment score</strong> applies the <a href="ch5-preview.html">BA rule</a> to prediction; <strong>PageRank</strong> is a random walk, like DeepWalk's.</li>
+    <li><strong>Over-smoothing is</strong> a random walk reaching equilibrium, the same walk DeepWalk samples.</li>
+  </ul>
+</div>
+
+<div class="callout discuss" data-beyond="Not in the book: Kovács et al. 2019">
+  <p>Common-neighbour scores assume friends of friends become friends. Where should that fail?</p>
+  <div class="hint">It suits clustered social networks (collaboration, phone calls). Proteins sharing a partner often compete for the same binding site and do not bind each other; Kovács et al. (Nat. Commun. 2019) count paths of length three instead. The power grid has almost no triangles.</div>
+</div>
+
+<div class="quiz" data-answer="2">
+  <p>Each layer of a simple graph neural network averages a node's value with its neighbours'. After many layers every node has almost the same value. What is this effect called?</p>
+  <ol>
+    <li data-why="Overfitting is about training data, not depth of averaging.">Overfitting</li>
+    <li>Over-smoothing</li>
+    <li data-why="Percolation concerns connectivity under removal.">Percolation</li>
+    <li data-why="Assortativity is a degree correlation.">Assortativity</li>
+  </ol>
+  <div class="explain">Repeated averaging converges to a constant; the starting labels are lost. Residual connections and attention counter it.</div>
+</div>
+<div class="quiz" data-answer="1">
+  <p>In a two-layer graph neural network, which nodes can affect node $v$'s output?</p>
+  <ol>
+    <li>Nodes within distance 2</li>
+    <li data-why="Each layer reaches one step further.">Only neighbours</li>
+    <li data-why="Two layers reach two steps.">All nodes</li>
+    <li data-why="Each layer mixes in neighbours.">Only $v$</li>
+  </ol>
+  <div class="explain">Each layer adds one hop of neighbourhood.</div>
+</div>
+<div class="quiz" data-answer="4">
+  <p>You want node2vec embeddings in which two hubs in different parts of the network get similar vectors (structural roles), not nodes of the same community. How do you set the return and in-out parameters?</p>
+  <ol>
+    <li data-why="Small q sends the walk outward (depth-first), which captures communities.">Small $q$</li>
+    <li data-why="p controls backtracking, not whether the walk stays local; and p = q = 1 is plain DeepWalk.">$p = q = 1$</li>
+    <li data-why="Large p only discourages going back; the outward pull is set by q.">Large $p$ and small $q$</li>
+    <li>Large $q$, so walks stay close to where they started (breadth-first) and describe each node's local structure</li>
+  </ol>
+  <div class="explain">Breadth-first walks sample a node's immediate neighbourhood, so nodes with similar local structure get similar contexts, wherever they are. Depth-first walks sample a region, which captures communities.</div>
+</div>
+</div></main>
+</body>
+</html>

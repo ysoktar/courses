@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deadlock, atomics, monitors · Lecture 3 · Threads · Parallel Computing</title>
+<meta name="description" content="Lecture 3: what a thread is, C++11 threads, data races and race conditions, locks/mutexes/semaphores, consistency models, deadlock/livelock/starvation, producer-consumer, atomics, CAS and LL/SC, memory ordering, monitors and condition variables, futures/packaged_task, thread pools, fibers.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+<script type="module" src="../js/learning-widgets.js"></script>
+</head>
+<body data-page="l3-coordination">
+<main><div class="content">
+
+<h1>Deadlock, atomics, monitors</h1>
+<p class="lead">The tools of 3.1 prevent races; this page covers what happens when you combine them: in what order memory becomes visible, how locks deadlock, and how threads wait for each other.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Define deadlock, livelock and starvation, and give the practical way to prevent deadlock.</li>
+    <li>Solve producer-consumer with semaphores and a mutex in the right order.</li>
+    <li>Explain atomic operations, CAS and the use of monitors/condition variables.</li>
+  </ul>
+</div>
+
+<h2>Memory consistency models</h2>
+<ul>
+  <li>Design concerns: cache <strong>coherence</strong> (the same address) and the memory <strong>consistency model</strong> (the order in which operations on different addresses become visible).</li>
+  <li><strong>Sequential consistency:</strong> events on shared objects should appear to happen one at a time and take effect in program order for each thread. In other words the operations of different threads may interleave, but the overall order must be one that could also arise if the same operations ran one after another in a single thread.</li>
+  <li>In high-level languages compiler optimisations can make the generated code very different from a sequential translation (instruction reordering), but the result preserves sequential consistency (from a single thread's point of view).</li>
+</ul>
+
+<h2>What can go wrong: deadlock, livelock, starvation</h2>
+<table class="simple">
+  <thead><tr><th>Situation</th><th>Definition</th><th>CPU usage</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Deadlock</strong></td><td>Two or more threads wait forever for each other's resources while holding their own (P1 holds R2, P2 holds R1; each wants the other). Nobody progresses.</td><td>Low (sleeping)</td></tr>
+    <tr><td><strong>Livelock</strong></td><td>Threads are not blocked but too busy responding to each other; no progress (two people in a narrow corridor dodging the same way).</td><td>High (spent on the lock mechanism)</td></tr>
+    <tr><td><strong>Starvation</strong></td><td>A thread able to continue is postponed indefinitely; priorities or unfair scheduling (P1 and P3 alternate, P2 never gets in). No deadlock.</td><td>Normal</td></tr>
+  </tbody>
+</table>
+
+<div class="callout key">
+  <p><strong>How to prevent deadlock?</strong> <span class="badge-class">extra</span> Four conditions are needed together: mutual exclusion, hold and wait, no preemption, <strong>circular wait</strong>. The most practical fix breaks the cycle: everyone takes the locks <strong>in the same order</strong> (R1, then R2). C++17: <code>std::scoped_lock lk(m1, m2);</code> takes several mutexes without deadlock.</p>
+</div>
+<figure class="memmap" role="img" aria-label="Diagram of a deadlock graph">
+<p class="fig-label"><span>Diagram</span> Deadlock: a cycle in the resource wait graph</p>
+<p class="fig-how">Circle = thread (P), square = lock/resource (R). Arrow from a resource to a thread: "holds"; from a thread to a resource: "wants".</p>
+<div class="oc-scroll"><svg viewBox="0 12 760 268" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrdl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="20" y="30">Locking in different orders</text>
+<line x1="70.0" y1="178.0" x2="70.0" y2="124.0" marker-end="url(#oc-arrdl)" style="stroke:var(--s8);stroke-width:2.5"/>
+<text class="oc-s" x="80.0" y="151.0" text-anchor="start" style="fill:var(--text)">holds</text>
+<line x1="102.0" y1="90.0" x2="256.0" y2="90.0" marker-end="url(#oc-arrdl)" style="stroke:var(--s8);stroke-width:2.5"/>
+<text class="oc-s" x="179.0" y="82.0" text-anchor="middle" style="fill:var(--text)">wants</text>
+<line x1="290.0" y1="122.0" x2="290.0" y2="176.0" marker-end="url(#oc-arrdl)" style="stroke:var(--s8);stroke-width:2.5"/>
+<text class="oc-s" x="300.0" y="149.0" text-anchor="start" style="fill:var(--text)">holds</text>
+<line x1="258.0" y1="210.0" x2="104.0" y2="210.0" marker-end="url(#oc-arrdl)" style="stroke:var(--s8);stroke-width:2.5"/>
+<text class="oc-s" x="181.0" y="202.0" text-anchor="middle" style="fill:var(--text)">wants</text>
+<circle cx="70" cy="90" r="28" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1);stroke-width:1.5"/>
+<text class="oc-t" x="70" y="95" text-anchor="middle">P1</text>
+<circle cx="290" cy="210" r="28" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1);stroke-width:1.5"/>
+<text class="oc-t" x="290" y="215" text-anchor="middle">P2</text>
+<rect class="oc-blk" x="262.0" y="68.0" width="56.0" height="44.0" rx="4" style="fill:color-mix(in srgb,var(--s7) 25%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-t" x="290" y="95" text-anchor="middle">R1</text>
+<rect class="oc-blk" x="42.0" y="188.0" width="56.0" height="44.0" rx="4" style="fill:color-mix(in srgb,var(--s7) 25%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-t" x="70" y="215" text-anchor="middle">R2</text>
+<text class="oc-r" x="20" y="268">a cycle ⇒ deadlock: nobody can proceed</text>
+<text class="oc-t" x="420" y="30">Both take R1 first</text>
+<line x1="658.0" y1="90.0" x2="504.0" y2="90.0" marker-end="url(#oc-arrdl)" style="stroke:var(--text-2);stroke-width:1.5"/>
+<text class="oc-s" x="581.0" y="82.0" text-anchor="middle" style="fill:var(--text)">holds</text>
+<line x1="470.0" y1="178.0" x2="470.0" y2="124.0" marker-end="url(#oc-arrdl)" style="stroke:var(--text-2);stroke-width:1.5"/>
+<text class="oc-s" x="480.0" y="151.0" text-anchor="start" style="fill:var(--text)">holds</text>
+<line x1="690.0" y1="178.0" x2="690.0" y2="124.0" marker-end="url(#oc-arrdl)" style="stroke:var(--text-2);stroke-width:1.5"/>
+<text class="oc-s" x="700.0" y="151.0" text-anchor="start" style="fill:var(--text)">waits</text>
+<circle cx="470" cy="90" r="28" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1);stroke-width:1.5"/>
+<text class="oc-t" x="470" y="95" text-anchor="middle">P1</text>
+<circle cx="690" cy="210" r="28" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1);stroke-width:1.5"/>
+<text class="oc-t" x="690" y="215" text-anchor="middle">P2</text>
+<rect class="oc-blk" x="662.0" y="68.0" width="56.0" height="44.0" rx="4" style="fill:color-mix(in srgb,var(--s7) 25%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-t" x="690" y="95" text-anchor="middle">R1</text>
+<rect class="oc-blk" x="442.0" y="188.0" width="56.0" height="44.0" rx="4" style="fill:color-mix(in srgb,var(--s7) 25%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-t" x="470" y="215" text-anchor="middle">R2</text>
+<text class="oc-ok" x="420" y="268">no cycle: when P1 finishes, P2 continues</text>
+</svg></div>
+<figcaption>On the left P1 holds R2 and wants R1, P2 holds R1 and wants R2: the arrows close a cycle and all four conditions (mutual exclusion, hold and wait, no preemption, circular wait) hold together. On the right everyone takes the locks in the same order, so no cycle can form.</figcaption>
+</figure>
+
+<h2>The producer-consumer problem</h2>
+<p>Producers put items into a shared buffer (e.g. <code>BUFFSIZE = 100</code>), consumers take them. Two semaphores and a mutex: <code>slotsAvail</code> counts the free slots (initially BUFFSIZE), <code>resAvail</code> counts the filled slots (initially 0), and the mutex (<code>l</code>) protects the buffer indices.</p>
+<pre class="code" data-run="prodcons.cpp" data-run-note="Pseudocode; the runnable version has 2 producers, 3 consumers, BUFFSIZE = 100." data-title="Pseudocode with synchronisation">
+// producer
+slotsAvail.acquire();
+l.acquire();
+buffer[in] = item;
+in = (in + 1) % BUFFSIZE;
+l.release();
+resAvail.release();
+
+// consumer
+resAvail.acquire();
+l.acquire();
+item = buffer[out];
+out = (out + 1) % BUFFSIZE;
+l.release();
+slotsAvail.release();
+</pre>
+<p>Without synchronisation: writing into a full buffer (old data lost), reading from an empty one, two threads using the same <code>in</code>/<code>out</code> index (the next slot to write/read). Termination: with a shared data item (e.g. the total number to produce) or by sending consumers a special "done" message (poison pill).</p>
+
+<figure class="memmap" role="img" aria-label="Diagram of the producer-consumer buffer">
+<p class="fig-label"><span>Diagram</span> Producer-consumer: a circular buffer and two semaphores</p>
+<p class="fig-how">The ring is a 12-slot buffer; green slots are full (waiting to be read), grey ones empty. The arrows mark the next write and read positions.</p>
+<div class="oc-scroll"><svg viewBox="0 20 760 288" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrpq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<path d="M380.0 45.0 A105 105 0 0 1 432.5 59.1 L410.0 98.0 A60 60 0 0 0 380.0 90.0Z" style="fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1.2"/>
+<text class="oc-s" x="401.4" y="74.3" text-anchor="middle">0</text>
+<path d="M432.5 59.1 A105 105 0 0 1 470.9 97.5 L432.0 120.0 A60 60 0 0 0 410.0 98.0Z" style="fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1.2"/>
+<text class="oc-s" x="438.3" y="95.7" text-anchor="middle">1</text>
+<path d="M470.9 97.5 A105 105 0 0 1 485.0 150.0 L440.0 150.0 A60 60 0 0 0 432.0 120.0Z" style="fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1.2"/>
+<text class="oc-s" x="459.7" y="132.6" text-anchor="middle">2</text>
+<path d="M485.0 150.0 A105 105 0 0 1 470.9 202.5 L432.0 180.0 A60 60 0 0 0 440.0 150.0Z" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3);stroke-width:1.2"/>
+<text class="oc-s" x="459.7" y="175.4" text-anchor="middle" style="fill:var(--text)">3</text>
+<path d="M470.9 202.5 A105 105 0 0 1 432.5 240.9 L410.0 202.0 A60 60 0 0 0 432.0 180.0Z" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3);stroke-width:1.2"/>
+<text class="oc-s" x="438.3" y="212.3" text-anchor="middle" style="fill:var(--text)">4</text>
+<path d="M432.5 240.9 A105 105 0 0 1 380.0 255.0 L380.0 210.0 A60 60 0 0 0 410.0 202.0Z" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3);stroke-width:1.2"/>
+<text class="oc-s" x="401.4" y="233.7" text-anchor="middle" style="fill:var(--text)">5</text>
+<path d="M380.0 255.0 A105 105 0 0 1 327.5 240.9 L350.0 202.0 A60 60 0 0 0 380.0 210.0Z" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3);stroke-width:1.2"/>
+<text class="oc-s" x="358.6" y="233.7" text-anchor="middle" style="fill:var(--text)">6</text>
+<path d="M327.5 240.9 A105 105 0 0 1 289.1 202.5 L328.0 180.0 A60 60 0 0 0 350.0 202.0Z" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3);stroke-width:1.2"/>
+<text class="oc-s" x="321.7" y="212.3" text-anchor="middle" style="fill:var(--text)">7</text>
+<path d="M289.1 202.5 A105 105 0 0 1 275.0 150.0 L320.0 150.0 A60 60 0 0 0 328.0 180.0Z" style="fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1.2"/>
+<text class="oc-s" x="300.3" y="175.4" text-anchor="middle">8</text>
+<path d="M275.0 150.0 A105 105 0 0 1 289.1 97.5 L328.0 120.0 A60 60 0 0 0 320.0 150.0Z" style="fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1.2"/>
+<text class="oc-s" x="300.3" y="132.6" text-anchor="middle">9</text>
+<path d="M289.1 97.5 A105 105 0 0 1 327.5 59.1 L350.0 98.0 A60 60 0 0 0 328.0 120.0Z" style="fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1.2"/>
+<text class="oc-s" x="321.7" y="95.7" text-anchor="middle">10</text>
+<path d="M327.5 59.1 A105 105 0 0 1 380.0 45.0 L380.0 90.0 A60 60 0 0 0 350.0 98.0Z" style="fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1.2"/>
+<text class="oc-s" x="358.6" y="74.3" text-anchor="middle">11</text>
+<line class="oc-ln" x1="239.9" y1="187.5" x2="274.7" y2="178.2" marker-end="url(#oc-arrpq)" style="stroke-width:2"/>
+<text class="oc-t" x="231.9" y="191.5" text-anchor="end">in = 8 (next write)</text>
+<line class="oc-ln" x1="520.1" y1="187.5" x2="485.3" y2="178.2" marker-end="url(#oc-arrpq)" style="stroke-width:2"/>
+<text class="oc-t" x="528.1" y="191.5" text-anchor="start">out = 3 (next read)</text>
+<text class="oc-s" x="380" y="146" text-anchor="middle">BUFFSIZE</text>
+<text class="oc-s" x="380" y="164" text-anchor="middle">= 12</text>
+<rect class="oc-box" x="20.0" y="36.0" width="170.0" height="120.0" rx="6"/>
+<text class="oc-t" x="32" y="58">Producer</text>
+<text class="oc-s" x="32" y="76" style="font-family:var(--mono,monospace);font-size:10.5px">slotsAvail.acquire()</text>
+<text class="oc-s" x="32" y="89" style="font-family:var(--mono,monospace);font-size:10.5px">l.acquire()</text>
+<text class="oc-s" x="32" y="102" style="font-family:var(--mono,monospace);font-size:10.5px">buffer[in] = item</text>
+<text class="oc-s" x="32" y="115" style="font-family:var(--mono,monospace);font-size:10.5px">in = (in+1) % 12</text>
+<text class="oc-s" x="32" y="128" style="font-family:var(--mono,monospace);font-size:10.5px">l.release()</text>
+<text class="oc-s" x="32" y="141" style="font-family:var(--mono,monospace);font-size:10.5px">resAvail.release()</text>
+<rect class="oc-box" x="570.0" y="36.0" width="170.0" height="120.0" rx="6"/>
+<text class="oc-t" x="582" y="58">Consumer</text>
+<text class="oc-s" x="582" y="76" style="font-family:var(--mono,monospace);font-size:10.5px">resAvail.acquire()</text>
+<text class="oc-s" x="582" y="89" style="font-family:var(--mono,monospace);font-size:10.5px">l.acquire()</text>
+<text class="oc-s" x="582" y="102" style="font-family:var(--mono,monospace);font-size:10.5px">item = buffer[out]</text>
+<text class="oc-s" x="582" y="115" style="font-family:var(--mono,monospace);font-size:10.5px">out = (out+1) % 12</text>
+<text class="oc-s" x="582" y="128" style="font-family:var(--mono,monospace);font-size:10.5px">l.release()</text>
+<text class="oc-s" x="582" y="141" style="font-family:var(--mono,monospace);font-size:10.5px">slotsAvail.release()</text>
+<text class="oc-ok" x="20" y="280">resAvail = 5 (full, green)</text>
+<text class="oc-s" x="20" y="298" style="fill:var(--text)">slotsAvail = 7 (empty, grey)</text>
+<text class="oc-s" x="740" y="280" text-anchor="end">the producer writes at in, moving clockwise</text>
+<text class="oc-s" x="740" y="298" text-anchor="end">the consumer reads at out, following it</text>
+</svg></div>
+<figcaption>The two semaphores count the full and empty slots: resAvail + slotsAvail = BUFFSIZE. When the buffer is full (slotsAvail = 0) the producer waits in <code>acquire</code>; when it is empty (resAvail = 0) the consumer waits. The mutex <code>l</code> stops two threads changing the in/out indices at the same time.</figcaption>
+</figure>
+
+<h2>Atomic operations</h2>
+<ul>
+  <li><code>std::atomic&lt;T&gt;</code>: operations are indivisible; it also tells the compiler that the variable is shared between threads and its accesses must not be reordered. An atomic read has <strong>acquire</strong> semantics, an atomic write <strong>release</strong> semantics (default <code>seq_cst</code>; the meanings are below, in "Memory ordering of atomics").</li>
+  <li>Hardware support: <strong>CAS</strong> (compare-and-swap/exchange): compares a memory location with a value, stores the new value if they match, returns the value read in any case (x86: <code>CMPXCHG</code>). <strong>LL/SC</strong> (load-link / store-conditional): LL reads the value; SC writes only if nobody wrote the location in between (ARM, PowerPC).</li>
+  <li>Atomic operations can build locks, replace them or complement them (lock-free data structures; <code>is_lock_free()</code> asks whether the hardware supports a type without locks). Example: <code>atomic&lt;bool&gt;</code> as a lock (spin lock). Floating-point atomics in C++20.</li>
+  <li>On GPUs atomic operations can be very slow (the histogram example: many writes to the same bin).</li>
+</ul>
+<pre class="code" data-run="spinlock.cpp" data-title="A spin lock with atomic&lt;bool&gt;">
+std::atomic&lt;bool&gt; locked{false};
+
+void lock() {
+    bool expected = false;
+    // CAS: if locked == false, set it to true and stop; otherwise someone holds the lock → try again
+    while (!locked.compare_exchange_weak(expected, true))
+        expected = false;   // a failed CAS writes the current value (true) into expected: reset it
+}
+
+void unlock() {
+    locked.store(false);
+}
+</pre>
+<h3>Memory ordering of atomics</h3>
+<ul>
+  <li><code>memory_order_relaxed</code>: changes are not forcibly propagated to other cores; threads may see different value sequences. Do not use unless you are very sure.</li>
+  <li><code>memory_order_acquire</code> / <code>release</code> (+ <code>acq_rel</code>, <code>consume</code>): changes propagate between pairs of threads; the writer uses release, the reader acquire. It makes a difference on processors with weak memory ordering (ARM, PowerPC).</li>
+  <li><code>memory_order_seq_cst</code> (default): all threads see a variable's values in the same order.</li>
+</ul>
+
+<h2>Monitors and condition variables</h2>
+<ul>
+  <li>Semaphores are flexible but hard to use correctly (the logic is spread over threads); atomics are even riskier. <strong>Monitor:</strong> an object designed to be accessed safely by multiple threads: its methods run under mutual exclusion (one thread inside at a time).</li>
+  <li><strong>Condition variable:</strong> for waiting on a condition inside a monitor: <code>wait()</code> releases the lock and sleeps, <code>notify_one()/notify_all()</code> wakes. If the signalling thread continues, the woken thread must recheck the condition (a <code>while</code> loop).</li>
+  <li>C++11: <code>std::mutex</code> + <code>std::unique_lock</code> + <code>std::condition_variable</code>.</li>
+</ul>
+<pre class="code" data-run="monitor.cpp" data-title="The C++11 monitor pattern">
+class Monitor {
+    std::mutex m;
+    std::condition_variable cv;
+    int count = 0;
+
+public:
+    void put() {
+        std::unique_lock&lt;std::mutex&gt; l(m);
+        count++;
+        cv.notify_one();                          // wake one waiting take()
+    }
+    void take() {
+        std::unique_lock&lt;std::mutex&gt; l(m);
+        cv.wait(l, [&amp;] { return count &gt; 0; });    // releases the lock while waiting, rechecks the condition on waking
+        count--;
+    }
+};
+</pre>
+
+<h2>Asynchronous threads and thread management</h2>
+<ul>
+  <li><code>std::async</code> + <code>std::future</code>: run a function asynchronously and get its result later with <code>get()</code>. <code>std::packaged_task</code>: wraps a callable whose result is reached through a future (for task queues/thread pools).</li>
+  <li><strong>Dynamic</strong> (a new thread per task) vs <strong>static</strong> thread management (a <strong>thread pool</strong>). Pool pros: no per-task start-up cost; the thread count can match the workload (more for I/O-bound, one per core for CPU-bound); thousands of tasks for good load balancing; fewer system resources. Cons: complexity, deadlock risk with dependencies between tasks.</li>
+  <li><strong>Fibers / user-level threads</strong> (<code>boost::fibers</code>): scheduled by a library rather than the OS; tiny creation/switch overhead ("lightweight/green threads"), thousands easily, custom schedulers, portable. Con: if one makes a blocking system call, all block; no direct multi-core benefit.</li>
+</ul>
+<div class="callout key">
+  <p><strong>The CPU ↔ GPU bridge:</strong> <code>std::thread</code> + <code>join</code> ≈ kernel launch + <code>cudaDeviceSynchronize()</code>; a barrier ≈ <code>__syncthreads()</code> (but within a block only); <code>std::atomic</code> ≈ <code>atomicAdd</code>; the histogram exercise shows the same race problem in both worlds.</p>
+</div>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="4">
+  <p>Thread A locks m1 then m2, thread B locks m2 then m1. What is the simplest fix?</p>
+  <ol>
+    <li data-why="Removing the locks brings the race back.">Remove the locks</li>
+    <li data-why="A delay makes deadlock rarer but does not prevent it.">Put a sleep between the locks</li>
+    <li data-why="More threads make the problem bigger.">Use more threads</li>
+    <li data-why="Correct: if everyone takes the locks in the same order, circular wait cannot happen (or use std::scoped_lock(m1, m2)).">Both threads take the locks in the same order</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="1">
+  <p>Why is the condition checked in a <code>while</code> loop when waiting on a condition variable?</p>
+  <ol>
+    <li data-why="Correct: a thread can wake spuriously, or another thread may have made the condition false again.">Spurious wakeups, and the condition may have been broken again</li>
+    <li data-why="It is for correctness, not speed.">Because a loop is faster</li>
+    <li data-why="wait() releases the mutex and reacquires it on wake-up; the loop does not do that.">To release the mutex</li>
+    <li data-why="It is not a compiler requirement.">Because the compiler does not allow if</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

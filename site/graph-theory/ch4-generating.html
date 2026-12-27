@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generating networks · From Graphs to Hubs</title>
+<meta name="description" content="The configuration model stub by stub, degree-preserving randomization, what a degree sequence explains in the book's networks, and how to draw power-law degrees correctly.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="From Graphs to Hubs">
+<meta property="og:title" content="Generating networks · From Graphs to Hubs">
+<meta property="og:description" content="The configuration model stub by stub, degree-preserving randomization, what a degree sequence explains in the book's networks, and how to draw power-law degrees correctly.">
+<meta property="og:url" content="https://ysoktar.github.io/courses/graph-theory/ch4-generating.html">
+<meta property="og:image" content="https://ysoktar.github.io/courses/graph-theory/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../shared/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js" data-lang="runtime"></script>
+<script defer src="../shared/vendor/d3.min.js"></script>
+<script defer src="../shared/vendor/katex/katex.min.js"></script>
+<script defer src="../shared/vendor/katex/auto-render.min.js"></script>
+<script type="module" src="js/pages/ch4-generating.js"></script>
+</head>
+<body data-page="ch4-generating">
+<main><div class="content">
+
+<h1>Generating networks with a given degree distribution</h1>
+<p class="lead">To ask which properties of a real network follow from its degrees alone, we need random networks that share those degrees and nothing else: a <strong>null model</strong>. Section 4.8 gives two ways to build them.</p>
+<div class="callout why">
+  <ul>
+    <li>A null model tells whether a property is surprising given the degrees.</li>
+    <li>$G(N, L)$ is the wrong baseline for heavy-tailed networks: it destroys the hubs.</li>
+    <li>Lets us generate scale-free networks of any size to test the predictions of this chapter.</li>
+  </ul>
+</div>
+
+<h2>The configuration model</h2>
+<p>Give node $i$ exactly $k_i$ <em>stubs</em> (half-links), then pair all stubs uniformly at random. Every network with the given degree sequence is then equally likely, but self-loops and repeated links can appear. The probability that $i$ and $j$ are linked is approximately</p>
+<div class="eq">$$p_{ij} \approx \frac{k_i k_j}{2L}.$$</div>
+<dl class="symbols">
+  <dt>$p_{ij}$</dt><dd>probability of a link between nodes $i$ and $j$</dd>
+  <dt>$k_i, k_j$</dt><dd>degrees of $i$ and $j$</dd>
+  <dt>$L$</dt><dd>number of links; $2L$ = number of stubs</dd>
+</dl>
+<ol>
+  <li>A stub of $i$ picks a partner among the other $\approx 2L$ stubs.</li>
+  <li>$k_j$ of them belong to $j$: chance $k_j/2L$.</li>
+  <li>$i$ has $k_i$ stubs: $p_{ij} \approx k_i k_j / 2L$.</li>
+</ol>
+<div class="callout example">
+  <p>$k_i = 100$, $k_j = 50$, $L = 10^4$: $p_{ij} = 5{,}000/20{,}000 = 0.25$. Two degree-2 nodes: $4/20{,}000 = 0.0002$.</p>
+</div>
+<div data-fig id="fig-stubs"></div>
+
+<h2>Degree-preserving randomization</h2>
+<p>Start from the real network and repeatedly swap the ends of two random links ($A$–$B$, $C$–$D$ → $A$–$D$, $C$–$B$). Every swap keeps all degrees exactly; after enough swaps all other structure is scrambled. Unlike the configuration model, no link is ever lost.</p>
+<div data-fig id="fig-swap"></div>
+
+<h2>The hidden parameter model</h2>
+<p>The configuration model creates self-loops and multi-links. The <strong>hidden parameter model</strong> avoids them. Start from $N$ isolated nodes, give each node $i$ a hidden parameter $\eta_i$, and link every pair $i, j$ independently with probability</p>
+<div class="eq">$$p_{ij} = \frac{\eta_i\,\eta_j}{\langle\eta\rangle N}.$$</div>
+<dl class="symbols">
+  <dt>$\eta_i$</dt><dd>hidden parameter of node $i$, drawn from a distribution $\rho(\eta)$ or given as a sequence; it is node $i$'s expected degree</dd>
+  <dt>$\langle\eta\rangle$</dt><dd>average hidden parameter; the network gets $\langle k\rangle = \langle\eta\rangle$ and about $L = \langle\eta\rangle N/2$ links</dd>
+</dl>
+<p>For a scale-free network take the deterministic sequence $\eta_i = c/i^{\alpha}$ ($i = 1, \dots, N$): the degree distribution becomes $p_k \sim k^{-(1 + 1/\alpha)}$ for large $k$, so $\alpha$ tunes $\gamma = 1 + 1/\alpha$ and $c$ tunes $\langle k\rangle$. Without multi-links the model shows structural disassortativity for $\gamma &lt; 3$ (<a href="correlations-cutoffs.html">Ch 7</a>).</p>
+<div class="callout example">
+  <p><strong>Worked example: choosing α.</strong> For $\gamma = 2.5$ we need $1 + 1/\alpha = 2.5$, so $\alpha = 2/3$; for $\gamma = 3$, $\alpha = 1/2$. Node 1 gets the largest $\eta_1 = c$, node 100 gets $c/100^{2/3} \approx c/21.5$: a few early nodes become the hubs.</p>
+</div>
+<h3>Which algorithm to use?</h3>
+<table class="simple">
+  <thead><tr><th>You start from</th><th>Self-loops and multi-links acceptable</th><th>Simple network required</th></tr></thead>
+  <tbody>
+    <tr><td>a real network, or its degree sequence $k_1, \dots, k_N$</td><td>configuration model</td><td>degree-preserving randomization</td></tr>
+    <tr><td>a degree distribution $p_k$</td><td>configuration model on a sequence drawn from $p_k$</td><td>hidden parameter model</td></tr>
+  </tbody>
+</table>
+<p>None of the three says <em>why</em> a network has its degrees, and all three erase the structure beyond them (clustering, correlations). That is exactly what makes them useful as null models.</p>
+
+<h2>What the degree sequence explains</h2>
+<div data-fig id="fig-real"></div>
+<div class="callout look">
+  <ul>
+    <li>The degree sequence fixes $k_{\max}$ and $\langle k^2\rangle$, which $G(N, L)$ gets badly wrong.</li>
+    <li>Randomized networks usually have <em>shorter</em> distances than both the real network and $G(N, L)$: their hubs act as shortcuts, while real networks spend many links inside tightly knit groups.</li>
+    <li>Collaboration: $\langle C\rangle$ falls from 0.63 to 0.002 and the assortativity from 0.13 to 0. Triangles and degree correlations come from other mechanisms: teams, communities (Ch 9), homophily (Ch 7).</li>
+  </ul>
+</div>
+<p data-beyond="Not in the book or notebook: clustering of the configuration model for all eight networks">The notebook concludes from the collaboration network that degrees alone create few triangles. The configuration-model counterparts of all eight networks are more varied:</p>
+<div id="tbl-cfg"></div>
+<div class="callout fix" data-errata="N19"></div>
+<div class="callout look">
+  <p>For metabolism (45%) and email (42%) random wiring recovers much of the real clustering (highlighted): with a large $\langle k^2\rangle$, hubs share many neighbours by chance. The formula $(\langle k^2\rangle - \langle k\rangle)^2/(\langle k\rangle^3 N)$, the expected $\langle C\rangle$ of a configuration model, follows the trend but overestimates where the hubs are large; for metabolism it even exceeds 1 (shown capped at 1), which a clustering coefficient cannot. It assumes no hub is too large, $k_{\max} \ll \sqrt{\langle k\rangle N}$, which metabolism, email and the WWW violate.</p>
+</div>
+
+<h2>Drawing power-law degree sequences</h2>
+<p>A configuration model with a power-law degree distribution first needs power-law degrees. The notebook's helper uses a quick rounding formula; the site uses an exact sampler.</p>
+<div data-fig id="fig-sampler"></div>
+<div class="callout fix" data-errata="N3"></div>
+
+<div class="callout key">
+  <p>Compare a network with its degree-preserving randomization: whatever survives is explained by the degrees; whatever disappears needs another explanation.</p>
+</div>
+
+<div class="callout connect">
+  <ul>
+    <li><strong>Generalises</strong> the <a href="ch3-model.html">random network</a>: $G(N, L)$ fixes only $L$, the configuration model every $k_i$.</li>
+    <li><strong>Null model for</strong> <a href="ch4-ultra-small.html">distances</a>, clustering and <a href="correlations.html">degree correlations</a>.</li>
+    <li><strong>Does not explain</strong> where the degrees come from: that is the job of <a href="ch5-preview.html">growth models</a>.</li>
+  </ul>
+</div>
+
+<div class="quiz" data-answer="3">
+  <p>After degree-preserving randomization, the collaboration network's assortativity drops from 0.13 to about 0. What does that show?</p>
+  <ol>
+    <li data-why="Every swap keeps all degrees exactly.">The swaps changed the degree sequence</li>
+    <li data-why="Assortativity is well defined in any network; here it is simply ≈ 0.">Assortativity cannot be measured in random networks</li>
+    <li>The correlation between linked scientists' degrees is not implied by the degree sequence</li>
+    <li data-why="Connectivity is unrelated to the drop in assortativity.">The real network is not connected</li>
+  </ol>
+  <div class="explain">Anything the swaps destroy was not implied by the degrees. Hubs collaborating with hubs is a property of the wiring.</div>
+</div>
+<div class="quiz" data-answer="1">
+  <p>In a configuration model with $L = 10^4$, what is $p_{ij}$ for $k_i = 100$, $k_j = 50$?</p>
+  <ol>
+    <li>0.25</li>
+    <li data-why="That divides by L instead of 2L.">0.5</li>
+    <li data-why="That uses k_i + k_j instead of k_i k_j.">0.0075</li>
+    <li data-why="That is the G(N, L) value, which ignores degrees.">The same as for any other pair</li>
+  </ol>
+  <div class="explain">$p_{ij} \approx k_i k_j/2L = 5{,}000/20{,}000 = 0.25$.</div>
+</div>
+<div class="quiz" data-answer="2">
+  <p>What does degree-preserving randomization guarantee that the configuration model does not?</p>
+  <ol>
+    <li data-why="Both keep the degree sequence (stub matching does so by construction).">The same degree sequence</li>
+    <li>No self-loops or repeated links, so no link is lost</li>
+    <li data-why="Both scramble clustering.">The same clustering</li>
+    <li data-why="Neither keeps the real wiring; that is the point of a null model.">The same communities</li>
+  </ol>
+  <div class="explain">Stub matching can pair a node with itself or a neighbour twice; discarding those loses links. Swaps that would create them can simply be rejected.</div>
+</div>
+<div class="quiz" data-answer="4">
+  <p>Random wiring of the metabolic network's degrees recovers 45% of its clustering. What follows?</p>
+  <ol>
+    <li data-why="45% is far from zero; a large share comes from the degrees.">Clustering in metabolism has nothing to do with degrees</li>
+    <li data-why="The remaining 55% still needs another explanation.">Degrees explain all of its clustering</li>
+    <li data-why="The configuration model keeps exactly the real degrees.">The configuration model changed the degrees</li>
+    <li>Much of it comes from hubs sharing neighbours by chance, the rest from other structure</li>
+  </ol>
+  <div class="explain">With a large $\langle k^2\rangle$ hubs overlap often even when wired at random; collaboration, by contrast, keeps 0.3%.</div>
+</div>
+
+<div class="quiz" data-answer="3">
+  <p>A network has $L = 5{,}000$ links. How many stubs does the configuration model pair?</p>
+  <ol>
+    <li data-why="Each link has two ends.">5,000</li>
+    <li data-why="That halves instead of doubling.">2,500</li>
+    <li>10,000</li>
+    <li data-why="Stubs are counted, not pairs of stubs.">25 million</li>
+  </ol>
+  <div class="explain">Each link is two stubs: $2L = 10{,}000$.</div>
+</div>
+<div class="quiz" data-answer="1">
+  <p>$L = 10^4$ and two hubs each have $k = 300$. What does $k_i k_j/2L = 4.5$ mean?</p>
+  <ol>
+    <li>They are expected to share several links: multi-links are inevitable</li>
+    <li data-why="p_ij is k_i k_j/2L itself, not a percentage.">They are linked with probability 4.5%</li>
+    <li data-why="A large value means many links, not none.">They cannot be linked</li>
+    <li data-why="4.5 exceeds 1, so it is an expected number of links.">The formula gives a probability of 1</li>
+  </ol>
+  <div class="explain">For hubs $k_i k_j &gt; 2L$, so $p_{ij} \approx k_i k_j/2L$ stops being a probability: it counts expected links, so stub matching creates repeats.</div>
+</div>
+<div class="quiz" data-answer="4">
+  <p>Which quantity does the configuration model keep fixed that $G(N, L)$ does not?</p>
+  <ol>
+    <li data-why="G(N, L) fixes L too.">The number of links $L$</li>
+    <li data-why="Both destroy clustering.">The clustering coefficient</li>
+    <li data-why="Neither keeps communities.">The community structure</li>
+    <li>Every node's degree</li>
+  </ol>
+  <div class="explain">$G(N, L)$ fixes only $N$ and $L$; the configuration model fixes every $k_i$, and with them $\langle k^2\rangle$ and $k_{\max}$.</div>
+</div>
+
+</div></main>
+</body>
+</html>

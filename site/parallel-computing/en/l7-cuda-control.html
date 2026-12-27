@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Error checking in CUDA · Lecture 7 · Errors and branching · Parallel Computing</title>
+<meta name="description" content="Lecture 7: CUDA error checking (cudaGetLastError, cudaPeekAtLastError, asynchronous errors), branching and divergence, branch predication vs prediction, pipelining, loop unrolling, signed vs unsigned loop counters.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+</head>
+<body data-page="l7-cuda-control">
+<main><div class="content">
+
+<h1>Error checking in CUDA</h1>
+<p class="lead">If your kernel silently did nothing, how do you catch the error? Why does an <code>if</code> slow a warp down, and why does a GPU "mask" (predication) instead of "guess" (prediction)? How do loops get faster? Error checking is on this page; branching and loops on <a href="l7-branching.html">7.2</a>.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Tell synchronous errors (at launch) from asynchronous errors (while the kernel runs).</li>
+    <li>Check a kernel launch with <code>cudaGetLastError()</code> and <code>cudaDeviceSynchronize()</code> in the right order.</li>
+    <li>State the difference between <code>cudaPeekAtLastError()</code> and <code>cudaGetLastError()</code>.</li>
+  </ul>
+</div>
+
+<div class="callout why" data-label="The big picture">
+  <p><strong>A GPU is a kitchen that takes the order and says "OK" at once.</strong> A kernel launch does not make the CPU wait (asynchronous); you learn about an error inside the kernel only later, when you ask "is it done?" (<code>cudaDeviceSynchronize()</code>). The first half of this lecture (this page) is catching errors in the right place. The second half (<a href="l7-branching.html">7.2</a>) is performance: a warp's 32 threads share one program counter, so branches need care; loops get faster with unrolling and the right counter type.</p>
+</div>
+
+<h2>Where and when errors are caught</h2>
+<ul>
+  <li>All runtime functions return an error code (<code>cudaError_t</code>).</li>
+  <li>But an <strong>asynchronous</strong> function returns before the device has finished, so its error code cannot report errors that happen on the device <em>later</em>. It only reports errors on the host before the task starts (typically parameter validation).</li>
+  <li>If an asynchronous error occurs, it is reported by <strong>some subsequent, unrelated runtime call</strong>. (The error shows up "on the wrong line"!)</li>
+  <li>The only way to check for asynchronous errors right after an asynchronous call is to call <code>cudaDeviceSynchronize()</code> right after it and check <strong>its</strong> return value.</li>
+</ul>
+<h3>The error variable: Peek and Get</h3>
+<ul>
+  <li>The runtime keeps an error variable per host thread: initially <code>cudaSuccess</code>, overwritten every time an error occurs (a parameter error or an asynchronous error).</li>
+  <li><code>cudaPeekAtLastError()</code>: <strong>returns</strong> this variable (does not reset it).</li>
+  <li><code>cudaGetLastError()</code>: returns the variable and <strong>resets it to <code>cudaSuccess</code></strong>.</li>
+  <li><strong>Kernel launches do not return an error code.</strong> To get pre-launch errors (such as an invalid configuration), call Peek/Get right after the launch.</li>
+  <li>To make sure the returned error does not come from calls <em>before</em> the launch, the variable must be <code>cudaSuccess</code> right before the launch: e.g. a <code>cudaGetLastError()</code> just before the launch.</li>
+  <li>Since launches are asynchronous, an application that wants to see asynchronous errors must synchronise between the launch and Peek/Get.</li>
+</ul>
+<pre class="code" data-run="errors.cu" data-title="The recommended pattern">
+cudaGetLastError();                               // clear earlier errors: the error variable must be cudaSuccess before the launch
+k&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;(d, n);
+cudaError_t launchErr = cudaGetLastError();       // launch / configuration errors
+cudaError_t runErr = cudaDeviceSynchronize();     // errors during execution
+</pre>
+<table class="simple">
+  <thead><tr><th>Error type</th><th>Example</th><th>Where is it caught?</th></tr></thead>
+  <tbody>
+    <tr><td>Parameter / configuration (synchronous)</td><td>2048 threads per block, an invalid pointer argument, too much shared memory</td><td><code>cudaGetLastError()</code> right after the launch</td></tr>
+    <tr><td>Execution (asynchronous)</td><td>an out-of-bounds/null pointer access inside the kernel</td><td>the return value of <code>cudaDeviceSynchronize()</code> (or a later unrelated call)</td></tr>
+  </tbody>
+</table>
+<div class="callout gotcha">
+  <p>In a program without error checks, even a crashed kernel looks "successful" and the results are garbage; the error is only reported at the next <code>cudaMemcpy</code>, on an unrelated line. What the exam wants: <code>cudaGetLastError()</code> after the launch, then <code>cudaDeviceSynchronize()</code>, checking the return value of both.</p>
+</div>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="1">
+  <p>A kernel is launched with 2048 threads per block. When and how is the error caught?</p>
+  <ol>
+    <li data-why="Correct: an invalid launch configuration is a synchronous error; cudaGetLastError() right after the launch returns it.">Right away, with cudaGetLastError() after the launch</li>
+    <li data-why="The kernel never runs; no error happens during execution.">Only after cudaDeviceSynchronize()</li>
+    <li data-why="CUDA does not fix this silently.">Never; CUDA lowers the block size automatically</li>
+    <li data-why="The block size is a run-time parameter; the compiler does not catch it.">At compile time</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="3">
+  <p>What is the difference between <code>cudaPeekAtLastError()</code> and <code>cudaGetLastError()</code>?</p>
+  <ol>
+    <li data-why="Both return the last error.">Peek sees only synchronous errors</li>
+    <li data-why="Both are called from the host.">Get can only be called inside a kernel</li>
+    <li data-why="Correct: Get resets the error variable to cudaSuccess, Peek does not.">Get resets the error, Peek does not</li>
+    <li data-why="Synchronising is cudaDeviceSynchronize&#x27;s job.">Peek waits for the GPU, Get does not</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

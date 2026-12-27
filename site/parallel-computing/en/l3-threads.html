@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threads, data races, locks · Lecture 3 · Threads · Parallel Computing</title>
+<meta name="description" content="Lecture 3: what a thread is, C++11 threads, data races and race conditions, locks/mutexes/semaphores, consistency models, deadlock/livelock/starvation, producer-consumer, atomics, CAS and LL/SC, memory ordering, monitors and condition variables, futures/packaged_task, thread pools, fibers.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+<script type="module" src="../js/learning-widgets.js"></script>
+</head>
+<body data-page="l3-threads">
+<main><div class="content">
+
+<h1>Threads, data races, locks</h1>
+<p class="lead">Shared-memory parallel programming on the CPU: C++11 threads, data races and the tools that prevent them. The CPU counterparts of <code>__syncthreads()</code> and atomic operations on the GPU.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>State the difference between a process and a thread, and what threads share.</li>
+    <li>Tell a data race from a race condition; show step by step why <code>counter++</code> breaks.</li>
+    <li>Choose when to use a lock, a mutex or a semaphore.</li>
+  </ul>
+</div>
+
+<div class="callout why" data-label="The big picture">
+  <p><strong>Think of a shared notebook.</strong> Several people update the same number: read it, add one, write it back. If two read at once, both see the old number and one overwrites the other's update. Threads are fast because they see the same memory; for exactly that reason the result breaks if the <strong>order</strong> is not controlled.</p>
+  <p>This lecture first shows the problem (data races, race conditions), then the tools: a <strong>mutex</strong> (one person at the notebook at a time), a <strong>semaphore</strong> (at most N people), an <strong>atomic</strong> (a single indivisible hardware operation), a <strong>monitor / condition variable</strong> (sleep until a condition holds). Finally, what goes wrong when these tools are misused: deadlock, livelock, starvation. Mutexes and semaphores are on this page; atomics, monitors and deadlock on <a href="l3-coordination.html">3.2</a>.</p>
+</div>
+
+<h2>What is a thread?</h2>
+<ul>
+  <li><strong>Process:</strong> a running program with its own address space, open files and PID (<code>fork()</code> copies a process: expensive). <strong>Thread:</strong> a separate flow of execution inside a process; it has its own program counter, stack, registers and state, but <strong>shares</strong> the address space with the other threads of the process. A "lightweight process": cheaper to create and switch.</li>
+  <li>What they are good for: (1) performance (multi-core), (2) background tasks, (3) asynchronous processing (non-blocking calls: e.g. <code>cudaMemcpyAsync</code> returns immediately), (4) improving program structure.</li>
+  <li>Before C++11, pThreads (POSIX); since C++11, the standard <code>std::thread</code>.</li>
+</ul>
+<pre class="code" data-run="threads_basic.cpp" data-title="C++11 threads">
+#include &lt;thread&gt;
+#include &lt;vector&gt;
+
+void work(int id, int* out) {
+    out[id] = id * id;   // every thread writes a different element: no sharing, no race
+}
+
+int main() {
+    int out[8];
+    std::vector&lt;std::thread&gt; threads;
+    for (int i = 0; i &lt; 8; i++)
+        threads.emplace_back(work, i, out);   // fork: start a thread running work(i, out)
+    for (auto&amp; t : threads)
+        t.join();                             // join: wait until it has finished
+}
+</pre>
+
+<figure class="memmap" role="img" aria-label="Diagram of process and thread memory">
+<p class="fig-label"><span>Diagram</span> What a process and its threads share in memory</p>
+<p class="fig-how">Blue parts belong to the process and are common to all its threads; green parts are each thread's own.</p>
+<div class="oc-scroll"><svg viewBox="0 20 760 270" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrpt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<rect class="oc-box" x="20.0" y="30.0" width="330.0" height="250.0" rx="6"/>
+<text class="oc-t" x="32" y="52">Single-threaded process</text>
+<rect class="oc-blk" x="32.0" y="64.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="185.0" y="80.0" text-anchor="middle" style="fill:var(--text)">code</text>
+<rect class="oc-blk" x="32.0" y="94.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="185.0" y="110.0" text-anchor="middle" style="fill:var(--text)">global data</text>
+<rect class="oc-blk" x="32.0" y="124.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="185.0" y="140.0" text-anchor="middle" style="fill:var(--text)">heap</text>
+<rect class="oc-blk" x="32.0" y="154.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="185.0" y="170.0" text-anchor="middle" style="fill:var(--text)">open files</text>
+<text class="oc-s" x="338" y="52" text-anchor="end"></text>
+<rect class="oc-box" x="32.0" y="190.0" width="306.0" height="80.0" rx="4" style="fill:color-mix(in srgb,var(--s3) 8%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="185.0" y="205" text-anchor="middle" style="fill:var(--text)">thread 0</text>
+<rect class="oc-blk" x="37.0" y="212.0" width="296.0" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="185.0" y="224.0" text-anchor="middle" style="fill:var(--text)">stack</text>
+<rect class="oc-blk" x="37.0" y="231.0" width="296.0" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="185.0" y="243.0" text-anchor="middle" style="fill:var(--text)">register</text>
+<rect class="oc-blk" x="37.0" y="250.0" width="296.0" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="185.0" y="262.0" text-anchor="middle" style="fill:var(--text)">PC</text>
+<rect class="oc-box" x="400.0" y="30.0" width="330.0" height="250.0" rx="6"/>
+<text class="oc-t" x="412" y="52">Multithreaded process</text>
+<rect class="oc-blk" x="412.0" y="64.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="565.0" y="80.0" text-anchor="middle" style="fill:var(--text)">code</text>
+<rect class="oc-blk" x="412.0" y="94.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="565.0" y="110.0" text-anchor="middle" style="fill:var(--text)">global data</text>
+<rect class="oc-blk" x="412.0" y="124.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="565.0" y="140.0" text-anchor="middle" style="fill:var(--text)">heap</text>
+<rect class="oc-blk" x="412.0" y="154.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="565.0" y="170.0" text-anchor="middle" style="fill:var(--text)">open files</text>
+<text class="oc-s" x="718" y="52" text-anchor="end">shared by all threads ↓</text>
+<rect class="oc-box" x="412.0" y="190.0" width="96.7" height="80.0" rx="4" style="fill:color-mix(in srgb,var(--s3) 8%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="460.3333333333333" y="205" text-anchor="middle" style="fill:var(--text)">thread 0</text>
+<rect class="oc-blk" x="417.0" y="212.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="460.3333333333333" y="224.0" text-anchor="middle" style="fill:var(--text)">stack</text>
+<rect class="oc-blk" x="417.0" y="231.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="460.3333333333333" y="243.0" text-anchor="middle" style="fill:var(--text)">register</text>
+<rect class="oc-blk" x="417.0" y="250.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="460.3333333333333" y="262.0" text-anchor="middle" style="fill:var(--text)">PC</text>
+<rect class="oc-box" x="516.7" y="190.0" width="96.7" height="80.0" rx="4" style="fill:color-mix(in srgb,var(--s3) 8%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="565.0" y="205" text-anchor="middle" style="fill:var(--text)">thread 1</text>
+<rect class="oc-blk" x="521.7" y="212.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="565.0" y="224.0" text-anchor="middle" style="fill:var(--text)">stack</text>
+<rect class="oc-blk" x="521.7" y="231.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="565.0" y="243.0" text-anchor="middle" style="fill:var(--text)">register</text>
+<rect class="oc-blk" x="521.7" y="250.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="565.0" y="262.0" text-anchor="middle" style="fill:var(--text)">PC</text>
+<rect class="oc-box" x="621.3" y="190.0" width="96.7" height="80.0" rx="4" style="fill:color-mix(in srgb,var(--s3) 8%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="669.6666666666667" y="205" text-anchor="middle" style="fill:var(--text)">thread 2</text>
+<rect class="oc-blk" x="626.3" y="212.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="669.6666666666667" y="224.0" text-anchor="middle" style="fill:var(--text)">stack</text>
+<rect class="oc-blk" x="626.3" y="231.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="669.6666666666667" y="243.0" text-anchor="middle" style="fill:var(--text)">register</text>
+<rect class="oc-blk" x="626.3" y="250.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="669.6666666666667" y="262.0" text-anchor="middle" style="fill:var(--text)">PC</text>
+</svg></div>
+<figcaption>Creating a thread is cheap because code, data and heap are not copied; it only needs a new stack and register set. That is also the price: since global data and the heap are shared, two threads writing the same variable cause a race condition.</figcaption>
+</figure>
+
+<h2>Sharing data and races</h2>
+<ul>
+  <li>Reads only: no problem. If at least one writes: problems.</li>
+  <li><strong>Data race:</strong> multiple threads access the same variable concurrently and <strong>at least one writes</strong>. Undefined behaviour in C/C++; the compiler may assume it does not happen.</li>
+  <li><strong>Race condition:</strong> an error where the ordering of events compromises correctness. Not every data race causes a race condition (you may get the right output by luck); not every race condition comes from a data race (remove the data race with atomics and the order of operations can still give varying output).</li>
+  <li>Aligned 8-byte loads/stores are atomic on x86, but never code relying on it: larger types exist, compilers and hardware can reorder memory operations or split one read/write in two. And <strong>never assume</strong> 8-byte alignment.</li>
+  <li>GPU note: thousands of threads writing the same variable concurrently is a far worse bottleneck on a GPU than on a CPU. How slow it is depends on which GPU memory (global, shared…) holds the variable; the memory types are in Lecture 6.</li>
+</ul>
+
+<h3>Apply: the lost update</h3>
+<div data-learning="race"></div>
+<h3>Step by step: why does <code>counter++</code> break?</h3>
+<p><code>counter++</code> is one line, but for the processor it is three steps: <strong>read</strong> (load), <strong>add one</strong>, <strong>write</strong> (store). If two threads run it at the same time while counter = 5, one possible order is:</p>
+<table class="simple">
+  <thead><tr><th>Time</th><th>Thread 1</th><th>Thread 2</th><th>counter (memory)</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>read → 5</td><td></td><td>5</td></tr>
+    <tr><td>2</td><td></td><td>read → 5</td><td>5</td></tr>
+    <tr><td>3</td><td>5 + 1 = 6</td><td></td><td>5</td></tr>
+    <tr><td>4</td><td></td><td>5 + 1 = 6</td><td>5</td></tr>
+    <tr><td>5</td><td>write 6</td><td></td><td>6</td></tr>
+    <tr><td>6</td><td></td><td>write 6</td><td><strong>6</strong> (should be 7)</td></tr>
+  </tbody>
+</table>
+<p>One update was lost (a <em>lost update</em>). The essence of the fix: make the read-modify-write triple <strong>indivisible</strong>. Either put a lock around it (a mutex: only one thread enters that line at a time) or use the hardware's single-instruction atomic operation (<code>++</code> on a <code>std::atomic&lt;int&gt;</code>, <code>atomicAdd</code> on a GPU).</p>
+<h2>Locks, mutexes, semaphores</h2>
+<table class="simple">
+  <thead><tr><th>Tool</th><th>Property</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Lock</strong></td><td>One thread at a time in the protected code section (<strong>critical section</strong>). Not shared between processes; the acquiring thread must release it. Some can be acquired repeatedly by the same thread (recursive), released the same number of times.</td></tr>
+    <tr><td><strong>Mutex</strong></td><td>Like a lock but can be system-wide (across processes). "Lock" usually means mutex. Mutual exclusion; like a binary semaphore that admits one thread at a time + <strong>ownership</strong>.</td></tr>
+    <tr><td><strong>Semaphore</strong></td><td>Like a mutex but admits <strong>N threads</strong>: limits the number of threads using critical resources (CPU, I/O, RAM). Binary (0/1) or counting. Usable as a resource counter, a lock, a signalling mechanism.</td></tr>
+  </tbody>
+</table>
+<pre class="code" data-run="semaphore.cpp" data-run-note="Pseudocode; the runnable version is the same semaphore written with std::atomic (at most 3 threads inside)." data-title="Semaphore (logical) implementation">
+acquire() {
+    while (1) {
+        atomic {
+            if (count &gt; 0) {
+                count--;
+                return;
+            }
+        }
+    }
+}
+
+release() {
+    atomic {
+        count++;
+        return;
+    }
+}
+</pre>
+<ul>
+  <li>All these tools are built on the hardware's atomic instructions: without atomic support in hardware, true parallel programming is impossible.</li>
+  <li>If waiters are kept in a FIFO queue the semaphore is <strong>strong</strong>, otherwise <strong>weak</strong> (starvation possible).</li>
+  <li>A binary semaphore can be used for the "wait on an event" case (one thread releases, another acquires).</li>
+  <li>C++: <code>std::mutex</code>, <code>std::timed_mutex</code>, <code>std::recursive_mutex</code>; RAII wrappers <code>std::lock_guard</code> (releases at end of scope) and <code>std::unique_lock</code> (deferred locking, used with condition variables). Sample code shared in class: <code>semaphore_single_sync.cpp</code>, <code>semaphore_double_sync.cpp</code>.</li>
+  <li><strong>Lazy init / call once:</strong> initialise a resource exactly once on first use (<code>std::call_once</code>); e.g. setting up a video decoder once, only when the first frame arrives.</li>
+  <li><strong>Recursive locks:</strong> a normal mutex acquired twice by the same thread deadlocks; a recursive mutex allows it.</li>
+</ul>
+
+<h3>Which tool when?</h3>
+<table class="simple">
+  <thead><tr><th>Need</th><th>Tool</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td>Only one thread at a time may modify a data structure</td><td>mutex (+ <code>lock_guard</code>)</td><td>inserting into a shared <code>std::map</code></td></tr>
+    <tr><td>A single number/flag must be updated indivisibly</td><td><code>std::atomic</code></td><td>a counter, a "done" flag, a histogram bin</td></tr>
+    <tr><td>At most N threads may use a resource at once</td><td>counting semaphore</td><td>at most 4 concurrent file downloads</td></tr>
+    <tr><td>Wait until a condition holds (without busy waiting)</td><td>condition variable (monitor)</td><td>a consumer wakes when the queue is not empty</td></tr>
+    <tr><td>Signal an event once</td><td>binary semaphore / future</td><td>a "data ready" signal</td></tr>
+    <tr><td>Nobody continues until everyone reaches a point</td><td>barrier</td><td>each step of an iterative simulation; <code>__syncthreads()</code> on a GPU</td></tr>
+  </tbody>
+</table>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="3">
+  <p>What do two threads of the same process share?</p>
+  <ol>
+    <li data-why="Each thread has its own stack.">The stack</li>
+    <li data-why="The program counter is per thread; each thread can be at a different place.">The program counter</li>
+    <li data-why="Correct: the address space (globals, heap) is shared; that is why races can occur.">The address space (heap, globals)</li>
+    <li data-why="Registers are per thread; they are saved on a context switch.">Registers</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="2">
+  <p>You want at most 3 threads to use a resource at the same time. Which tool fits?</p>
+  <ol>
+    <li data-why="A mutex lets in one thread at a time.">A mutex</li>
+    <li data-why="Correct: a counting semaphore initialised to 3; each thread entering decrements it, each leaving increments it.">A semaphore initialised to 3</li>
+    <li data-why="An atomic updates one variable indivisibly; it does not guard a door.">std::atomic&lt;int&gt;</li>
+    <li data-why="A spin lock is also a one-thread lock.">A spin lock</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

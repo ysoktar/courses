@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indexing structures · Database Systems</title>
+<meta name="description" content="Elmasri &amp; Navathe Ch 17: primary, clustering and secondary indexes, dense and sparse indexes, multilevel indexes, B-trees and B+-trees, multiple-key indexes, hash and bitmap indexes, physical database design; with an index types figure, a cost calculator and a step-by-step B+-tree insertion player.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/pages/ch17-indexing.js"></script>
+</head>
+<body data-page="ch17-indexing">
+<main><div class="content">
+
+<h1>Indexing structures</h1>
+<p class="lead">On the previous page we saw how many block reads it takes to find a record: b/2 on average in an unordered file, log₂ b in a sorted file. Indexes are additional access paths that, like the index at the back of a book, tell which block holds the wanted value with far fewer reads. This page explains the index types, their costs, and the B+-tree that almost every database uses today.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Show primary, clustering and secondary indexes, and the difference between dense and sparse indexes, on a sample file.</li>
+    <li>Compute the number of blocks of an index and the block reads of a search from the record, block, key and pointer sizes.</li>
+    <li>Explain why a multilevel index works with log<sub>fo</sub>; compare B-trees and B+-trees.</li>
+    <li>Follow inserting into and searching a B+-tree step by step; explain node splits.</li>
+    <li>Say when hash, bitmap and function-based indexes fit, and how indexes are chosen in physical design.</li>
+  </ul>
+</div>
+
+<div class="callout note">
+  <p><strong>Scope.</strong> All Ch 17 slides (1–41); in addition <strong>B-tree deletion</strong> and the <strong>Bloom filter</strong>, which is not in the slides, are included because they may be taught in class. For the calculations and the B+-tree algorithms the examples and definitions of the same chapter of the book are used.</p>
+</div>
+
+<h2>The terms at a glance</h2>
+<p>The terms on this page, one sentence each. The link next to a term takes you to the section that explains it.</p>
+<dl class="term-glance">
+  <dt data-sec="Single-level ordered indexes">Index</dt><dd>An extra file that speeds up search on a field: (key, block address) pairs.</dd>
+  <dt data-sec="Single-level ordered indexes">Ordering / clustering / nonordering field</dt><dd>The field the file is sorted on / the field it is sorted on that is not a key / a field it is not sorted on.</dd>
+  <dt data-sec="Single-level ordered indexes">Primary / clustering / secondary</dt><dd>An index on the ordering key field, on the clustering field, and on a nonordering field.</dd>
+  <dt data-sec="Single-level ordered indexes">Dense / sparse</dt><dd>One entry per record, or one entry per block.</dd>
+  <dt data-sec="Multilevel indexes">Multilevel index</dt><dd>An index on the index; each level narrows the search by the fan-out.</dd>
+  <dt data-sec="Multilevel indexes">Fan-out (fo)</dt><dd>The number of entries that fit in one index block.</dd>
+  <dt data-sec="Search trees and B-trees">B-tree</dt><dd>A balanced search tree; data pointers in every node.</dd>
+  <dt data-sec="B+-trees">B+-tree</dt><dd>Data pointers only in the leaves; the leaves are linked, so range search is easy.</dd>
+  <dt data-sec="Other types of indexes">Hash / bitmap index</dt><dd>Hash: equality search; bitmap: bit arrays for columns with few distinct values.</dd>
+  <dt data-sec="Other types of indexes">Bloom filter</dt><dd>Membership test with m bits and k hashes: any 0 means definitely absent, all 1s means probably present (no false negatives).</dd>
+</dl>
+
+<h2>Single-level ordered indexes</h2>
+<p>An <strong>index</strong> is an additional access structure used to reach records faster for certain search conditions; it does not change where the records of the data file are on disk, it provides a <strong>secondary access path</strong> to them. An index can be built on any field, and a file can have several indexes. The field the index is built on is the <strong>indexing field</strong>. An ordered index stores each value (or some values) of the indexing field with pointers to the disk blocks that contain that value, sorted by value. Because the index file is much smaller than the data file, a binary search on it reads far fewer blocks.</p>
+<p>Which index you can build depends on the field's role in the file. The field the file is physically sorted on is the <strong>ordering field</strong> (<a href="ch16-files.html">Ch 16</a>); if it is a key it is the <strong>ordering key field</strong>, if not it is the <strong>clustering field</strong>. Every field the file is not sorted on is a <strong>nonordering field</strong>. The three kinds of single-level ordered indexes match these three roles:</p>
+<ul>
+  <li><strong>Primary index</strong>: built on the <strong>ordering key field</strong>: the file is sorted on it and it is a key (for example Ssn). The index has an entry for <em>each block</em> of the data file: the key of the block's first record (the block anchor) and the block's address. So a primary index is <strong>sparse</strong>.</li>
+  <li><strong>Clustering index</strong>: built on the <strong>clustering field</strong>: the file is sorted on it but it is not a key, so a value repeats in many records (Dept_number of EMPLOYEE in Figure 17.2). The index has an entry for <em>each distinct value</em> of the field, pointing to the first block where the value appears. Since a file can be sorted on only one field, a file has at most one primary or one clustering index.</li>
+  <li><strong>Secondary index</strong>: built on any <strong>nonordering field</strong>, a field the file is not sorted on, and a file can have many secondary indexes. The records are scattered with respect to that field, so the index needs an entry for <em>each record</em>; a secondary index is therefore <strong>dense</strong>. It takes more space than a primary index and the search is longer, but without the index the same search would scan the whole file.</li>
+</ul>
+<p>A <strong>dense index</strong> has an entry for every search value in the data file; a <strong>sparse index</strong> has entries for only some values. The big problem of a primary index is insertion and deletion: keeping the order moves records and changes block anchors. An unordered overflow file or a linked list of overflow records per block is used for this.</p>
+<p>In the figure below the eight employees of COMPANY are placed in a file with three records per block. Choose an index type and search for a value: the index entry used and the data block read are highlighted, and below it says how many blocks were read. Hovering over an index entry also highlights the block it points to.</p>
+<div id="index-types"></div>
+<p>The book's Tables 17.1 and 17.2 summarize the index types by the properties of the indexing field:</p>
+<table class="simple">
+  <thead><tr><th></th><th>File sorted on this field (ordering field)</th><th>File not sorted on this field (nonordering field)</th></tr></thead>
+  <tbody>
+    <tr><td>Indexing field is a key</td><td>Primary index · field: ordering key field</td><td>Secondary index (on a key)</td></tr>
+    <tr><td>Indexing field is not a key</td><td>Clustering index · field: clustering field</td><td>Secondary index (on a non-key)</td></tr>
+  </tbody>
+</table>
+<table class="simple">
+  <thead><tr><th>Index type</th><th>Number of entries</th><th>Dense or sparse?</th><th>Uses block anchors?</th></tr></thead>
+  <tbody>
+    <tr><td>Primary</td><td>Number of blocks in the data file</td><td>Sparse</td><td>Yes</td></tr>
+    <tr><td>Clustering</td><td>Number of distinct values of the indexing field</td><td>Sparse</td><td>Yes, for distinct values only</td></tr>
+    <tr><td>Secondary (key)</td><td>Number of records in the data file</td><td>Dense</td><td>No</td></tr>
+    <tr><td>Secondary (non-key)</td><td>Number of records or of distinct values</td><td>Dense or sparse</td><td>No</td></tr>
+  </tbody>
+</table>
+
+<h2>Computing index costs</h2>
+<p>An index entry consists of a key value (V bytes) and a pointer (P bytes), so the blocking factor of the index is bfr_i = ⌊B / (V + P)⌋. The index takes b_i = ⌈r_i / bfr_i⌉ blocks, where r<sub>i</sub> is the number of index entries: the number of data blocks for a primary index, the number of records for a dense secondary index. A binary search on the index reads ⌈log_2 b_i⌉ blocks, and one more block is needed to read the record itself.</p>
+<p>The book's example: r = 300,000 records, R = 100 bytes, B = 4096 bytes. The data file has bfr = 40 and b = 7500 blocks; if the file is sorted, binary search reads ⌈log_2 7500⌉ = 13 blocks. With a key of V = 9 bytes and a pointer of P = 6 bytes an index entry is 15 bytes and 273 entries fit in a block. The 7500 entries of the primary index take ⌈7500 / 273⌉ = 28 blocks, and a search reads ⌈log_2 28⌉ + 1 = 6 blocks. If the same file is not sorted on this field, the 300,000 entries of a dense secondary index take 1099 blocks and a search reads ⌈log_2 1099⌉ + 1 = 12 blocks; without the index, b/2 = 3750 blocks would be read on average.</p>
+<p>The calculator below does these computations with your numbers. The results include the multilevel index of the next section.</p>
+<div id="index-calc"></div>
+
+<h2>Multilevel indexes</h2>
+<p>Binary search halves the search space at each step. A multilevel index shrinks it by the <strong>fan-out</strong> (fo) at each step; fo is the number of entries that fit in an index block (bfr<sub>i</sub>). The idea: the index file is itself a sorted file, so a primary index can be built on it too. The first index is the <strong>first level</strong> (base level); the second level is a primary index holding the anchors of the first level's blocks; the third level is the index of the second. This continues until the top level fits in a single block. If the first level has r<sub>1</sub> entries, the number of levels is t = ⌈log_fo r_1⌉, and a search reads t + 1 blocks.</p>
+<p>In the book's example the first level of the dense secondary index is 1099 blocks. With fo = 273 the second level is ⌈1099 / 273⌉ = 5 blocks and the third level 1 block; so t = 3 and a search reads 4 blocks. The same search read 12 blocks with the single-level index. The book's Figure 17.6 shows a two-level primary index resembling the ISAM (indexed sequential access method) organization.</p>
+<p><strong>A second or third level is not always needed.</strong> Levels are added until the top level fits in a single block: t = ⌈log_fo(r_1)⌉, where r<sub>1</sub> is the number of first-level entries. If the first level already fits in one block, the index stays single-level. Change fo in the figure above to see it: the primary index's 3 entries fit in one block with fo = 4 but need two levels with fo = 2; the secondary index's 8 entries need three levels with fo = 2.</p>
+<div class="callout key">
+  <p>The problem of a multilevel index is again insertion and deletion: every level is a sorted file. B-trees and B+-trees solve this by leaving some free space in each node; they are called <strong>dynamic multilevel indexes</strong>.</p>
+</div>
+
+<h2>Search trees and B-trees</h2>
+<p>A <strong>tree</strong> is made of nodes. Every node except the root has one parent and zero or more children. A node with no children is a <strong>leaf</strong>, a non-leaf node an <strong>internal node</strong>. The subtree of a node is the node and all its descendants. If leaves are at different levels, the tree is <strong>unbalanced</strong>.</p>
+<p>In a <strong>search tree of order p</strong> each node holds at most p − 1 search values and p pointers: &lt;P<sub>1</sub>, K<sub>1</sub>, P<sub>2</sub>, K<sub>2</sub>, …, K<sub>q−1</sub>, P<sub>q</sub>&gt;. The values in a node are sorted, and every value X in the subtree under P<sub>i</sub> satisfies K<sub>i−1</sub> &lt; X &lt; K<sub>i</sub>. A search starts at the root and in each node follows a pointer according to the range the wanted value falls in. But if the insertion and deletion algorithms do not keep the tree balanced, it becomes unbalanced and search slows down.</p>
+<p class="small"><strong>Try it:</strong> in the B+-tree player below, set the tree type to <em>Unbalanced search tree</em> and insert 1, 2, …, 8 in order: the tree turns into a four-level chain and searches end on different levels. In a B-tree the same values stay balanced on two levels.</p>
+<p>A <strong>B-tree</strong> is a search tree that solves this problem. A B-tree is <strong>always balanced</strong>: all leaves are at the same level. Space wasted by deletion never becomes excessive, because every node except the root is <strong>at least half full</strong>. In a B-tree of order p each node holds at most p − 1 search values, and in a B-tree each value comes with a data pointer to its record. When a value is inserted into a full node, the node splits in two and the middle value moves up to the parent; if the root splits, the tree grows by one level. The book's Figure 17.10 shows a B-tree of order 3 with the values 8, 5, 1, 7, 3, 12, 9, 6 inserted in this order; in the player below you can build the same tree step by step with the B-tree option.</p>
+
+<h2>B+-trees</h2>
+<p>Most databases use a variant of the B-tree, the <strong>B+-tree</strong>. In a B+-tree data pointers are stored <strong>only in the leaves</strong>. The leaves have an entry for every value of the search field; if the search field is a key the entry points straight to the record, otherwise to a block holding the pointers of the records with that value. Internal nodes only guide the search: some values from the leaves are <em>repeated</em> in internal nodes. The leaves are also linked by a pointer to the next leaf, so all values in a range can be read in order along the leaves.</p>
+<p>Compare the four node structures side by side. A search tree node and a B+-tree internal node have the same shape; a B-tree adds a data pointer next to every value; a B+-tree leaf carries data pointers instead of tree pointers, plus a pointer to the next leaf. Hover over a cell to see what it is.</p>
+<div id="node-structs"></div>
+<h3>B-tree vs B+-tree: the differences</h3>
+<table class="simple bcmp"><thead><tr><th></th><th>B-tree</th><th>B+-tree</th></tr></thead><tbody>
+<tr><td>Data pointer (Pr)</td><td>In every node, next to every value</td><td>Only in the leaves</td></tr>
+<tr><td>How often does a value appear?</td><td>Once</td><td>All of them in the leaves; some repeat in internal nodes to guide the search</td></tr>
+<tr><td>Fan-out of an internal node</td><td>Smaller: the Pr's take space (p = 23 in the book's example)</td><td>Larger: only K and P (p = 34 with the same B = 512); the tree is flatter</td></tr>
+<tr><td>Where does a search end?</td><td>Early, at an internal node if the value is found there</td><td>Always at a leaf; every search has the same length</td></tr>
+<tr><td>Range search (e.g. 5 to 9)</td><td>Has to walk up and down the tree</td><td>Find the first leaf, then read along the P<sub>next</sub> chain</td></tr>
+<tr><td>Value going up in a split</td><td>Moved to the parent</td><td>Copied from a leaf, moved from an internal node</td></tr>
+</tbody></table>
+<p class="small">See it in the player: insert the same values first as a B-tree, then as a B+-tree. In the B-tree each value sits in one node and the orange Pr dot is in every node; in the B+-tree 3, 5, 7 and 8 appear both in an internal node and in a leaf, and the Pr's are only in the leaves.</p>
+<p>Since internal nodes have no data pointers, more values fit in an internal node, so the fan-out is larger and the tree is flatter. In the book's example B = 512 bytes, V = 9 bytes, the tree pointer P = 6 bytes and the data pointer P<sub>r</sub> = 7 bytes. The order of an internal node comes from <span class="math">(<var>p</var> − 1) · <var>V</var> + <var>p</var> · <var>P</var> ≤ <var>B</var></span>, giving p = 34; the order of a leaf from <span class="math"><var>p</var><sub>leaf</sub>(<var>V</var> + <var>P</var><sub>r</sub>) + <var>P</var> ≤ <var>B</var></span>, giving p<sub>leaf</sub> = 31. If nodes are 69% full on average, a three-level B+-tree (root, two internal levels and the leaves) can point to about 255,507 records.</p>
+<p>To search for a value, start at the root. In an internal node, with the wanted value K, follow the first pointer if K ≤ K<sub>1</sub>, the i-th pointer if K<sub>i−1</sub> &lt; K ≤ K<sub>i</sub>, and the last pointer if K &gt; K<sub>q−1</sub> (the book's Algorithm 17.2). On reaching a leaf, look for the value there. Insertion follows the same path: the value is added to the right leaf. If the leaf overflows it splits: the first ⌈(p_leaf + 1)/2⌉ values stay, the rest move to a new leaf, and the last value of the left leaf is <em>copied</em> up to the parent. If an internal node overflows it also splits, but this time the middle value is <em>moved</em> up to the parent (not copied). If the root splits, a new root is created and the tree grows by one level.</p>
+<p>The player builds the tree of Figure 17.12 (p = 3, p<sub>leaf</sub> = 2; 8, 5, 1, 7, 3, 12, 9, 6) step by step: at each insertion the tree before and after, with the node the value entered and the split nodes highlighted. You can enter your own values and orders, and search for a value to follow the path from the root to a leaf.</p>
+<div id="bptree"></div>
+<h3>Deletion in a B+-tree (underflow, redistribution and merging)</h3>
+<p>To delete a value, start at the root, reach the leaf, and remove the value from the leaf. If the leaf still meets the minimum half-full bound (<strong>⌈p_leaf / 2⌉</strong> values; for internal nodes at least <strong>⌈p / 2⌉</strong> pointers, i.e. <strong>⌈p / 2⌉ − 1</strong> keys), deletion stops—even if a routing copy of that key remains in an internal node, search still works correctly.</p>
+<p>If the node falls below half full (<strong>underflow</strong>), two steps are tried in order:</p>
+<ol>
+  <li><strong>Redistribution (borrowing):</strong> if an adjacent sibling has more than the minimum number of entries, borrow one entry from that sibling and update the separator key in the parent. The tree height stays the same.</li>
+  <li><strong>Merging (coalescing):</strong> if neither adjacent sibling can spare an entry, merge the node with a sibling into one node and remove their separator key from the parent. If that causes underflow in the parent, repeat upward; if the root loses its last key, delete the root and the tree shrinks by one level.</li>
+</ol>
+<div class="callout key" data-label="What can be asked on exams about B-trees &amp; B+-trees?">
+  <ol>
+    <li><strong>Order calculations:</strong> given B, V, P and P<sub>r</sub>, solve <span class="math">(<var>p</var> − 1)(<var>V</var> + <var>P</var><sub>r</sub>) + <var>p</var> · <var>P</var> ≤ <var>B</var></span> for a B-tree, or internal <span class="math">(<var>p</var> − 1) · <var>V</var> + <var>p</var> · <var>P</var> ≤ <var>B</var></span> and leaf <span class="math"><var>p</var><sub>leaf</sub>(<var>V</var> + <var>P</var><sub>r</sub>) + <var>P</var> ≤ <var>B</var></span> for a B+-tree.</li>
+    <li><strong>Capacity and block reads:</strong> how many records fit at a given height (full or 69% full) and how many block reads a lookup takes (levels + 1).</li>
+    <li><strong>Search trace:</strong> which nodes are visited from root to target (a B-tree can stop at an internal node; a B+-tree always ends at a leaf).</li>
+    <li><strong>Insertion:</strong> insert a sequence of keys step by step and show every split (leaf split <em>copies</em> up; internal split <em>moves</em> up).</li>
+    <li><strong>Deletion:</strong> remove a key and handle underflow by redistribution from a sibling or merging with a sibling.</li>
+  </ol>
+</div>
+
+<h2>Indexes on multiple keys</h2>
+<p>Many queries have conditions on several attributes, for example "employees in department 4 who are 59 years old". There are three methods for this:</p>
+<ul>
+  <li><strong>An index on a composite key</strong>: a pair of values such as &lt;Dno, Age&gt; is used as a single search key, and pairs are sorted first on Dno and, if equal, on Age. It also helps conditions on only the first attribute, but not conditions on only the second.</li>
+  <li><strong>Partitioned hashing</strong>: each attribute is turned into a few bits by its own hash function, and the bits are concatenated into the bucket address. It suits equality comparisons only; it does not support range queries.</li>
+  <li><strong>Grid file</strong>: an array with one dimension per search attribute is built; for example one dimension is divided by Dno values and the other by age ranges. Each cell of the array points to the bucket holding the records with that pair of values (the book's Figure 17.14).</li>
+</ul>
+
+<h2>Other types of indexes</h2>
+<p>A <strong>hash index</strong> is a secondary access structure that uses hashing on a search key other than the one used for the organization of the data file. Its entries are of the form (K, P<sub>r</sub>) or (K, P): P<sub>r</sub> points to the record containing the key, P to the block containing that record. It is very fast for equality searches but does not help range queries.</p>
+<p>A <strong>bitmap index</strong> suits columns with many rows and few distinct values. For each value of the column an array of as many bits as there are rows is kept: bit i is 1 if row i has that value, 0 otherwise. Several conditions are combined very quickly with AND, OR and NOT on the bitmaps. An <strong>existence bitmap</strong> is used to tell deleted rows apart; bitmaps can also be used in the leaves of a B+-tree. Below you can see the bitmaps of the Sex and Dno columns for the COMPANY employees and, by choosing a condition, follow how the bitmaps are ANDed.</p>
+<div id="bitmap"></div>
+<p>In a <strong>function-based index</strong> a function is applied to one or more fields and the result becomes the index key. It was introduced in Oracle. For example an index created with <code>CREATE INDEX upper_ix ON Employee (UPPER(Lname));</code> can be used in a query with the condition <code>WHERE UPPER(Lname) = 'SMITH'</code>; an ordinary index on Lname could not be used for this condition.</p>
+
+<h3>Bloom filter <span class="badge offslides">Not in the slides</span></h3>
+<p>A <strong>Bloom filter</strong> estimates whether a value is in a set without going to disk, using very little space. It uses an array of m bits and k hash functions. Inserting a value sets the k bits the functions point to. A query looks at the same k bits: if even one is 0 the value is <strong>definitely not there</strong>; if all are 1 it is <strong>probably there</strong>, because other values may have set those bits (a false positive). There are never false negatives. After n values the false positive rate is about <span class="math">(1 − <var>e</var><sup>−<span class="frac"><span><var>k</var><var>n</var></span><span><var>m</var></span></span></sup>)<sup><var>k</var></sup></span>. DBMSs use it before reading the disk for a lookup, in LSM trees and in distributed joins, to skip needless reads. Insert values and query; in particular, catch a value you never inserted coming out as "probably there" (for example, insert Wallace and query Narayan).</p>
+<div id="bloom"></div>
+
+<h2>General issues concerning indexing</h2>
+<p>In a <strong>physical index</strong> the pointer gives the physical address of the record; if the record moves, the pointer must change too. When record addresses are expected to change often, a <strong>logical index</strong> is used: its entries are of the form (K, K<sub>p</sub>), where K<sub>p</sub> is a key value used to find the record in the primary organization.</p>
+<p>The general form of the command that creates an index is: <code>CREATE [UNIQUE] INDEX &lt;name&gt; ON &lt;table&gt; (&lt;column&gt; [ASC | DESC], …) [CLUSTER];</code>. UNIQUE and CLUSTER are optional. A UNIQUE index is also used to enforce a key constraint: an insertion is rejected if the new record's key value already exists. On an index over a non-key field values may repeat. In the boxes below you can list the indexes of COMPANY, create a UNIQUE index and see how it rejects a duplicate.</p>
+<pre class="sql run" data-title="Listing the indexes: B-tree indexes created for the primary key and the foreign keys">
+SHOW INDEX FROM EMPLOYEE;
+</pre>
+<pre class="sql run" data-expect-error data-title="A UNIQUE index enforces a key constraint">
+DROP TABLE IF EXISTS demo.EMP_IDX;
+CREATE TABLE demo.EMP_IDX AS SELECT Ssn, Fname, Lname, Dno FROM EMPLOYEE;
+CREATE UNIQUE INDEX idx_lname ON demo.EMP_IDX (Lname);
+CREATE INDEX idx_dno ON demo.EMP_IDX (Dno);
+SHOW INDEX FROM demo.EMP_IDX;
+INSERT INTO demo.EMP_IDX VALUES ('999999999', 'Ann', 'Smith', 5);
+</pre>
+<p>The last INSERT is rejected because of the UNIQUE index on Lname (MySQL error code 1062), since the table already has an employee with the last name Smith. The index on Dno is not UNIQUE, so the same department number can appear in many rows.</p>
+<p>Other issues are these. Long, variable-length <strong>strings</strong> lower the fan-out; <strong>prefix compression</strong> is used against this: internal nodes store only as much of a key's prefix as is needed to separate the subtrees, instead of the whole key. <strong>Index tuning</strong> means reorganizing indexes to fit the requirements; the initial choice is revised for these reasons: some queries take too long because an index is missing, some indexes are never used, some indexes are updated too often because they are on a frequently changing attribute. A file with a secondary index on every field is a <strong>fully inverted file</strong>. Some systems allow <strong>indexing hints</strong> in queries. Finally, relations can be stored <strong>column by column</strong> instead of row by row (column-based storage); it gives advantages for read-only queries and extra freedom in choosing indexes.</p>
+
+<h2>Physical database design in relational databases</h2>
+<p>The goal of physical design is to create an appropriate storage structure for the data and to guarantee good performance. For this one must know the <strong>job mix</strong> of the applications: which queries and updates run, how often, and with what time constraints. For each query the files accessed and the attributes in selection and join conditions are analyzed; for each update the kind of operation (insert, delete, modify) and the attributes updated.</p>
+<ul>
+  <li><strong>Frequency of queries and transactions:</strong> how often each attribute is used as a selection or join attribute is examined. By the 80-20 rule, 80 percent of the processing is accounted for by only 20 percent of the queries and transactions; the design targets this 20%.</li>
+  <li><strong>Time constraints:</strong> the selection attributes of queries with time constraints are candidates for the primary access structure.</li>
+  <li><strong>Frequency of updates:</strong> a frequently updated file should have few access paths, because every index must itself be updated and slows down updates.</li>
+  <li><strong>Uniqueness constraints:</strong> there should be an access path on every candidate key attribute that is a primary key or UNIQUE.</li>
+</ul>
+<p>The design decisions about indexing are: whether to index an attribute (yes if it is a key or a query uses it); which attribute or attributes to index on (single or multiple); whether to set up a clustered index (there can be only one per table); whether to use a hash index instead of a tree index (hash indexes do not support range queries); whether to use dynamic hashing (it suits very volatile files).</p>
+
+<div class="callout key" data-label="Quick decision guide: which structure when?">
+  <ul>
+    <li><strong>Range queries (<code>BETWEEN</code>, <code>&gt;</code>, <code>ORDER BY</code>) + frequent updates:</strong> <strong>B+-tree</strong> (linked leaves scan sequentially).</li>
+    <li><strong>Equality lookups only (<code>=</code>):</strong> <strong>Hash index</strong> (1–2 blocks on average, useless for ranges).</li>
+    <li><strong>Millions of rows, very few distinct values (e.g. Sex, Status):</strong> <strong>Bitmap index</strong> (combines via fast bitwise AND/OR).</li>
+    <li><strong>Skip disk reads when a key is definitely absent:</strong> <strong>Bloom filter</strong> (zero false negatives, tiny memory footprint).</li>
+    <li><strong>File is already physically sorted on the field:</strong> key ⇒ <strong>primary index</strong> (sparse, b entries); non-key ⇒ <strong>clustering index</strong> (1 entry per distinct value).</li>
+  </ul>
+</div>
+
+<h2>You decide</h2>
+<p>In these questions you decide the index type, the index cost and B+-tree insertion. After each answer the explanations of the options and a worked solution appear; for the B+-tree questions the tree before and after the insertion is drawn. Use "Reset answer" to try a question again.</p>
+<div id="index-decide"></div>
+
+<h2>Test yourself</h2>
+<div class="quiz" data-answer="2">
+  <p>The data file is sorted on Ssn and Ssn is a key. What type is the index built on Ssn, and how many entries does it have?</p>
+  <ol>
+    <li data-why="A clustering index is used when the file is sorted on a non-key field; Ssn is a key.">A clustering index; one entry per distinct Ssn</li>
+    <li data-why="Right: the file is sorted on a key field, so it is a primary index with one entry (a block anchor) per data block; that makes it sparse.">A primary index; one entry per data block</li>
+    <li data-why="A secondary index is built on a field the file is not sorted on. The file is sorted on Ssn.">A secondary index; one entry per record</li>
+    <li data-why="A primary index is sparse: it has one entry per block, not per record.">A primary index; one entry per record</li>
+  </ol>
+  <div class="explain">If the field the file is sorted on is a key, the index on it is a primary index. Since the records are sorted, knowing the first record of each block is enough; so the index is sparse and has as many entries as the data file has blocks.</div>
+</div>
+<div class="quiz" data-answer="3">
+  <p>r = 300,000 records, B = 4096 bytes, V = 9 bytes, P = 6 bytes. The file is not sorted on the field and there is a dense secondary index on it. How many block reads does finding a record with the single-level index take?</p>
+  <ol>
+    <li data-why="6 is the search with the primary index of the same file (28 blocks); a secondary index is dense and much larger.">6</li>
+    <li data-why="3750 is the average of a linear search without an index (b/2).">3750</li>
+    <li data-why="Right: bfr_i = ⌊4096/15⌋ = 273, b_i = ⌈300,000/273⌉ = 1099, ⌈log2 1099⌉ = 11, plus 1 block for the record: 12.">12</li>
+    <li data-why="4 is the search with the multilevel version of the same index (t = 3 levels + 1).">4</li>
+  </ol>
+  <div class="explain">A dense secondary index has one entry per record: 300,000 entries, with 273 per block, take 1099 blocks. Binary search reads ⌈log_2 1099⌉ = 11 blocks, plus 1 block for the record itself. You can try the same numbers in the calculator.</div>
+</div>
+<div class="quiz" data-answer="1">
+  <p>What is the most important difference between a B+-tree and a B-tree?</p>
+  <ol>
+    <li data-why="Right: in a B+-tree data pointers are only in the leaves and the leaves are linked; internal nodes only guide the search, so the fan-out is larger.">Data pointers are only in the leaves, and the leaves are linked.</li>
+    <li data-why="Both are always balanced; all leaves are at the same level.">A B+-tree is balanced, a B-tree is not.</li>
+    <li data-why="In both trees every node except the root is at least half full.">In a B+-tree nodes need not be half full.</li>
+    <li data-why="Both can be used for equality and range searches; the linked leaves of a B+-tree make range searches easier.">A B+-tree can be used only for equality searches.</li>
+  </ol>
+  <div class="explain">In a B-tree each value sits in its node with its own data pointer. In a B+-tree all values are in the leaves with their data pointers; values in internal nodes are repeated only to show the way. Since internal nodes have no data pointers, more values fit and the tree is flatter.</div>
+</div>
+<div class="quiz" data-answer="4">
+  <p>A B+-tree with p = 3 and p<sub>leaf</sub> = 2 has a single leaf [5, 8]. What happens when 1 is inserted?</p>
+  <ol>
+    <li data-why="A leaf holds at most p_leaf = 2 values; [1, 5, 8] is an overflow.">The leaf becomes [1, 5, 8] and the tree does not change.</li>
+    <li data-why="In a B+-tree the value of a split leaf is copied to the parent, but the new root holds 5, not 1: the left leaf is [1, 5].">The leaf splits and 1 goes up to the root.</li>
+    <li data-why="In a leaf split the value is not moved up but copied; 5 stays in the left leaf too.">The leaf splits, 5 moves to the root and is removed from the leaves.</li>
+    <li data-why="Right: ⌈(2+1)/2⌉ = 2 values ([1, 5]) stay left, 8 moves to a new leaf, and the last value of the left leaf, 5, is copied to a new root.">The leaf splits into [1, 5] and [8], and 5 is copied to a new root.</li>
+  </ol>
+  <div class="explain">The overflowing leaf splits: the first ⌈(p_leaf + 1)/2⌉ = 2 values stay, the rest move to a new leaf. The last value of the left leaf (5) is copied to the parent; since there is no parent, a new root is created. This is exactly the third step of the book's insertion order in the player.</div>
+</div>
+<div class="quiz" data-answer="2">
+  <p>A column has only two distinct values (M and F) and the table has millions of rows. Which index fits this column best?</p>
+  <ol>
+    <li data-why="A hash index uses a bucket per value; with two values millions of records fall into two buckets and the overflow chains get very long.">A hash index</li>
+    <li data-why="Right: for columns with few distinct values a bitmap index saves a lot of space and combines quickly with other conditions through AND/OR.">A bitmap index</li>
+    <li data-why="A clustering index needs the file to be sorted on this field and there can be only one per table; on its own it gives no selective access path either.">A clustering index</li>
+    <li data-why="A function-based index is used when the query puts a condition on a function of the column, not on the column itself.">A function-based index</li>
+  </ol>
+  <div class="explain">A bitmap index keeps as many bits as rows for each distinct value; two values need only two bit arrays. Conditions such as "Sex = 'F' AND Dno = 5" are found directly by ANDing two bitmaps. You can try this in the bitmap example on the page.</div>
+</div>
+
+
+<div class="quiz" data-answer="3">
+  <p>A value x is queried in a Bloom filter and all k bits pointed to by the k hash functions are 1. What can be concluded?</p>
+  <ol>
+    <li data-why="Other inserted values may have set those same k bits to 1, so presence is not guaranteed.">x is definitely in the set.</li>
+    <li data-why="With all bits equal to 1, x cannot be ruled out; at least one 0 bit is needed to say definitely absent.">x is definitely not in the set.</li>
+    <li data-why="Right: all 1s means x is probably in the set, or it is a false positive; the disk must be checked to be sure.">x is probably in the set, though it could be a false positive.</li>
+    <li data-why="A Bloom filter never produces false negatives (an inserted value always has all its k bits set to 1).">A false negative has occurred.</li>
+  </ol>
+  <div class="explain">Inserting a value sets its k bits to 1 and never clears them, so false negatives are impossible. If any bit is 0, the value is definitely absent (skipping a disk read); if all k bits are 1, other keys may have set them (a false positive).</div>
+</div>
+
+<h3>Open-ended exercises</h3>
+<p>The question types are those of the book's Ch 17 exercises; the numbers are ours. Solve on paper first, then open the answer; the button next to a question loads its numbers into the tool on this page.</p>
+<h4>Problem 1: every index type on one file</h4>
+<p>A STUDENT file has r = 40 000 records. Fields: Ssn (9 bytes, key), Name (30), Address (40), Phone (10), Birth_date (8), Sex (1), Major_code (4), Dept_code (4), Class (4). Block B = 1024 bytes, block pointer P = 6 bytes, record pointer P<sub>r</sub> = 7 bytes; unspanned organization.</p>
+<ol type="a">
+  <li>What are the record size R, bfr and the number of blocks b? If the file is sorted on Ssn, how many blocks does a binary search read?
+    <div class="hint" data-label="Show the answer"><p>R = 9 + 30 + 40 + 10 + 8 + 1 + 4 + 4 + 4 = 110 bytes. bfr = ⌊1024 / 110⌋ = 9, b = ⌈40 000 / 9⌉ = 4445 blocks. A binary search reads ⌈log_2 4445⌉ = 13 blocks.</p></div></li>
+  <li>The file is sorted on Ssn (Ssn is the ordering key field). What are the fan-out, the number of entries and the number of blocks of the primary index on Ssn? How many blocks does a search read with the single-level and the multilevel index?
+    <div class="hint" data-label="Show the answer"><p>An entry is V + P = 9 + 6 = 15 bytes, fo = ⌊1024 / 15⌋ = 68. A primary index has one entry per data block: 4445 entries, ⌈4445 / 68⌉ = 66 blocks. Single-level: ⌈log_2 66⌉ + 1 = 7 + 1 = 8 blocks. Multilevel: levels 66 → ⌈66 / 68⌉ = 1 block, t = 2, 67 blocks in total; a search reads t + 1 = 3 blocks.</p>
+    <button type="button" class="btn small" data-calc="40000 110 1024 9 6 7">Check in the calculator</button></div></li>
+  <li>If the file is not sorted on Ssn (Ssn is a nonordering field), answer the same questions for a dense secondary index on Ssn.
+    <div class="hint" data-label="Show the answer"><p>One entry per record: 40 000 entries, ⌈40 000 / 68⌉ = 589 blocks. Single-level: ⌈log_2 589⌉ + 1 = 10 + 1 = 11 blocks. Multilevel: 589 → ⌈589 / 68⌉ = 9 → 1 block, t = 3, 599 blocks in total; a search reads 4 blocks. Without the index a search would read b / 2 ≈ 2223 blocks on average.</p></div></li>
+  <li>Now let the file be sorted on Major_code. Major_code has 500 distinct values, 80 records each, and each value's records start in a new block. What is Major_code's role in this file and which index goes on it? How many blocks does the index take, and how many block reads bring all records with "Major_code = X" (with a multilevel index)?
+    <div class="hint" data-label="Show the answer"><p>The file is sorted on Major_code and Major_code is not a key: it is this file's <strong>clustering field</strong>, and a <strong>clustering index</strong> goes on it. One entry per distinct value: 500 entries, an entry is 4 + 6 = 10 bytes, fo = ⌊1024 / 10⌋ = 102, ⌈500 / 102⌉ = 5 blocks. Multilevel: 5 → 1, t = 2. The 80 records of a value take ⌈80 / 9⌉ = 9 blocks. In total 2 + 9 = 11 blocks are read.</p></div></li>
+  <li>If a B+-tree is built on Ssn, what are the internal node order p and the leaf order p<sub>leaf</sub>?
+    <div class="hint" data-label="Show the answer"><p>Internal node: <span class="math"><var>p</var> · <var>P</var> + (<var>p</var> − 1) · <var>V</var> ≤ <var>B</var> &nbsp;⇒&nbsp; 6<var>p</var> + 9(<var>p</var> − 1) ≤ 1024 &nbsp;⇒&nbsp; 15<var>p</var> ≤ 1033 &nbsp;⇒&nbsp; <var>p</var> = 68</span>. Leaf: <span class="math"><var>p</var><sub>leaf</sub> · (<var>V</var> + <var>P</var><sub>r</sub>) + <var>P</var> ≤ <var>B</var> &nbsp;⇒&nbsp; 16<var>p</var><sub>leaf</sub> + 6 ≤ 1024 &nbsp;⇒&nbsp; <var>p</var><sub>leaf</sub> = 63</span>.</p></div></li>
+  <li>If nodes are 69% full on average, how many levels does this B+-tree have, how many blocks does it take, and how many blocks does finding a record read?
+    <div class="hint" data-label="Show the answer"><p>A leaf holds ⌊0.69 · 63⌋ = 43 entries on average, an internal node ⌊0.69 · 68⌋ = 46 pointers. Leaves: ⌈40 000 / 43⌉ = 931; the level above ⌈931 / 46⌉ = 21; the root ⌈21 / 46⌉ = 1. Three levels (root, one internal level, leaves), 931 + 21 + 1 = 953 blocks in total. A search reads one node per level and the record's block: 3 + 1 = 4 blocks.</p></div></li>
+</ol>
+<h4>Problem 2: the capacity of a B+-tree</h4>
+<p>For the tree of Problem 1 (p = 68, p<sub>leaf</sub> = 63), how many records can a tree with a root, one internal level and leaves point to at most? How many if the nodes are 69% full?</p>
+<div class="hint" data-label="Show the answer"><p>Full: the root points to 68 internal nodes, each pointing to 68 leaves; 68 · 68 = 4624 leaves of 63 records: 68 · 68 · 63 = 291 312 records. 69% full: 46 · 46 = 2116 leaves of 43 records: 90 988 records. That is why the 40 000 records of Problem 1 fit in three levels.</p></div>
+<h4>Problem 3: inserting into a B+-tree</h4>
+<p>Insert 40, 15, 72, 33, 58, 9, 81, 27, 64, 50 in this order into an empty B+-tree with p = 3 and p<sub>leaf</sub> = 2. At each split, write which value is copied or moved up.</p>
+<div class="hint" data-label="Show the answer"><p>Final tree: root [33, 64]; internal nodes [15], [40, 58], [72]; leaves [9, 15] → [27, 33] → [40] → [50, 58] → [64] → [72] → [81]. The tree is balanced: all leaves are on the same level. The last insertion (50) overflows the leaf [50, 58, 64]; 58 is copied up and the internal node [40] becomes [40, 58].</p>
+<button type="button" class="btn small" data-bptree="40 15 72 33 58 9 81 27 64 50" data-p="3" data-pl="2">See it step by step in the player</button></div>
+<h4>Problem 4: which field, which index?</h4>
+<ol>
+  <li>An EMPLOYEE file is sorted on Dno. What roles do Ssn, Dno and Lname have in this file, and which index can go on each?
+    <div class="hint" data-label="Show the answer"><p>Dno: clustering field (the ordering field, but not a key) → clustering index. Ssn: a key the file is not sorted on, a nonordering key field → secondary index (dense). Lname: nonordering field → secondary index. Because the file is sorted on Dno, no primary index can be built on Ssn.</p></div></li>
+  <li>Can a file have both a primary and a clustering index at the same time?
+    <div class="hint" data-label="Show the answer"><p>No. Both are built on the field the file is sorted on, and a file can be sorted on only one field. If that field is a key the index is primary, otherwise clustering. A file can have as many secondary indexes as needed.</p></div></li>
+  <li>Why is the number of entries of a primary index the number of blocks and not the number of records?
+    <div class="hint" data-label="Show the answer"><p>The file is sorted on the ordering key field, so knowing the key of each block's first record (the block anchor) is enough to tell which block a value falls in. That is why a primary index is sparse.</p></div></li>
+</ol>
+<h4>Problem 5: deletion from a B+-tree</h4>
+<p>Consider a B+-tree with p = 3 and p<sub>leaf</sub> = 2 (minimum ⌈2/2⌉ = 1 value per leaf, minimum ⌈3/2⌉ = 2 pointers per internal node): root [20, 40], leaves [10, 20] → [30, 40] → [50].</p>
+<ol type="a">
+  <li>What happens when <strong>50</strong> is deleted?
+    <div class="hint" data-label="Show the answer"><p>Leaf [50] becomes empty (underflow: 0 &lt; 1). Its left sibling [30, 40] has 2 values and can spare one: <strong>40</strong> is borrowed into the right leaf. The leaves become [10, 20] → [30] → [40], and the separator key in the root is updated from 40 to the new last key of the left leaf, <strong>30</strong>: root [20, 30].</p></div></li>
+  <li>What happens if <strong>40</strong> is deleted next?
+    <div class="hint" data-label="Show the answer"><p>Leaf [40] becomes empty (underflow). Its left sibling [30] has only 1 value and cannot lend: the two leaves merge into [30] and separator 30 is removed from the root. The root becomes [20] (2 pointers, valid), with leaves [10, 20] → [30].</p></div></li>
+</ol>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thread'ler, veri yarışları, kilitler · Lecture 3 · Thread'ler · Paralel Hesaplama</title>
+<meta name="description" content="Lecture 3: thread nedir, C++11 thread, data race ve race condition, lock/mutex/semafor, tutarlılık modelleri, deadlock/livelock/starvation, producer-consumer, atomikler, CAS ve LL/SC, bellek sıralaması, monitör ve condition variable, future/packaged_task, thread havuzu, fiber.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+<script type="module" src="js/learning-widgets.js"></script>
+</head>
+<body data-page="l3-threads">
+<main><div class="content">
+
+<h1>Thread'ler, veri yarışları, kilitler</h1>
+<p class="lead">CPU tarafında paylaşımlı bellekle paralel programlama: C++11 thread'leri, veri yarışları ve onları önleyen araçlar. GPU'daki <code>__syncthreads()</code> ve atomik işlemlerin CPU'daki karşılıkları.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Process ile thread farkını ve thread'lerin neyi paylaştığını söylemek.</li>
+    <li>Data race ile race condition'ı ayırt etmek; <code>counter++</code>'ın neden bozulduğunu adım adım göstermek.</li>
+    <li>Lock, mutex ve semaforun ne zaman kullanılacağını seçmek.</li>
+  </ul>
+</div>
+
+<div class="callout why" data-label="Büyük resim">
+  <p><strong>Ortak bir defter düşünün.</strong> Birkaç kişi aynı sayıyı güncelliyor: okuyor, bir ekliyor, yazıyor. İkisi aynı anda okursa ikisi de eski sayıyı görür ve biri diğerinin güncellemesini ezer. Thread'ler aynı belleği gördükleri için hızlıdır; tam da bu yüzden <strong>sıra</strong> kontrol edilmezse sonuç bozulur.</p>
+  <p>Bu derste önce sorunu (data race, race condition) sonra araçları görüyoruz: <strong>mutex</strong> (deftere bir anda tek kişi), <strong>semafor</strong> (en fazla N kişi), <strong>atomik</strong> (donanımın bölünmez tek işlem), <strong>monitör / condition variable</strong> (bir koşul gerçekleşene kadar uyu). Son olarak bu araçlar yanlış kullanılınca çıkanlar: deadlock, livelock, starvation. Mutex ve semafor bu sayfada; atomikler, monitörler ve deadlock <a href="l3-coordination.html">3.2</a>'de.</p>
+</div>
+
+<h2>Thread nedir?</h2>
+<ul>
+  <li><strong>Process:</strong> kendi adres uzayı, açık dosyaları, PID'si olan çalışan program (<code>fork()</code> process'i kopyalar: pahalı). <strong>Thread:</strong> process içinde ayrı bir yürütme akışı; kendi program sayacı, stack'i, register'ları ve durumu var, ama adres uzayını process'teki diğer thread'lerle <strong>paylaşır</strong>. "Hafif process": oluşturma ve geçiş maliyeti daha az.</li>
+  <li>Ne işe yarar: (1) performans (çok çekirdek), (2) arka plan görevleri, (3) asenkron işlem (bloklamayan çağrılar: ör. <code>cudaMemcpyAsync</code> hemen döner), (4) program yapısını iyileştirmek.</li>
+  <li>C++11 öncesi pThreads (POSIX); C++11'den beri standart <code>std::thread</code>.</li>
+</ul>
+<pre class="code" data-run="threads_basic.cpp" data-title="C++11 thread">
+#include &lt;thread&gt;
+#include &lt;vector&gt;
+
+void work(int id, int* out) {
+    out[id] = id * id;   // her thread farklı bir elemana yazar: paylaşım yok, yarış yok
+}
+
+int main() {
+    int out[8];
+    std::vector&lt;std::thread&gt; threads;
+    for (int i = 0; i &lt; 8; i++)
+        threads.emplace_back(work, i, out);   // fork: work(i, out)'u çalıştıran bir thread başlat
+    for (auto&amp; t : threads)
+        t.join();                             // join: bitmesini bekle
+}
+</pre>
+
+<figure class="memmap" role="img" aria-label="Process ve thread bellek şeması">
+<p class="fig-label"><span>Şema</span> Process ve thread'lerin bellekte paylaştıkları</p>
+<p class="fig-how">Mavi bölümler process'e ait ve thread'ler arasında ortaktır; yeşil bölümler her thread'in kendisine aittir.</p>
+<div class="oc-scroll"><svg viewBox="0 20 760 270" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrpt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<rect class="oc-box" x="20.0" y="30.0" width="330.0" height="250.0" rx="6"/>
+<text class="oc-t" x="32" y="52">Tek thread'li process</text>
+<rect class="oc-blk" x="32.0" y="64.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="185.0" y="80.0" text-anchor="middle" style="fill:var(--text)">kod</text>
+<rect class="oc-blk" x="32.0" y="94.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="185.0" y="110.0" text-anchor="middle" style="fill:var(--text)">global veri</text>
+<rect class="oc-blk" x="32.0" y="124.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="185.0" y="140.0" text-anchor="middle" style="fill:var(--text)">heap</text>
+<rect class="oc-blk" x="32.0" y="154.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="185.0" y="170.0" text-anchor="middle" style="fill:var(--text)">açık dosyalar</text>
+<text class="oc-s" x="338" y="52" text-anchor="end"></text>
+<rect class="oc-box" x="32.0" y="190.0" width="306.0" height="80.0" rx="4" style="fill:color-mix(in srgb,var(--s3) 8%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="185.0" y="205" text-anchor="middle" style="fill:var(--text)">thread 0</text>
+<rect class="oc-blk" x="37.0" y="212.0" width="296.0" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="185.0" y="224.0" text-anchor="middle" style="fill:var(--text)">stack</text>
+<rect class="oc-blk" x="37.0" y="231.0" width="296.0" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="185.0" y="243.0" text-anchor="middle" style="fill:var(--text)">register</text>
+<rect class="oc-blk" x="37.0" y="250.0" width="296.0" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="185.0" y="262.0" text-anchor="middle" style="fill:var(--text)">PC</text>
+<rect class="oc-box" x="400.0" y="30.0" width="330.0" height="250.0" rx="6"/>
+<text class="oc-t" x="412" y="52">Çok thread'li process</text>
+<rect class="oc-blk" x="412.0" y="64.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="565.0" y="80.0" text-anchor="middle" style="fill:var(--text)">kod</text>
+<rect class="oc-blk" x="412.0" y="94.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="565.0" y="110.0" text-anchor="middle" style="fill:var(--text)">global veri</text>
+<rect class="oc-blk" x="412.0" y="124.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="565.0" y="140.0" text-anchor="middle" style="fill:var(--text)">heap</text>
+<rect class="oc-blk" x="412.0" y="154.0" width="306.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="565.0" y="170.0" text-anchor="middle" style="fill:var(--text)">açık dosyalar</text>
+<text class="oc-s" x="718" y="52" text-anchor="end">tüm thread'ler paylaşır ↓</text>
+<rect class="oc-box" x="412.0" y="190.0" width="96.7" height="80.0" rx="4" style="fill:color-mix(in srgb,var(--s3) 8%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="460.3333333333333" y="205" text-anchor="middle" style="fill:var(--text)">thread 0</text>
+<rect class="oc-blk" x="417.0" y="212.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="460.3333333333333" y="224.0" text-anchor="middle" style="fill:var(--text)">stack</text>
+<rect class="oc-blk" x="417.0" y="231.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="460.3333333333333" y="243.0" text-anchor="middle" style="fill:var(--text)">register</text>
+<rect class="oc-blk" x="417.0" y="250.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="460.3333333333333" y="262.0" text-anchor="middle" style="fill:var(--text)">PC</text>
+<rect class="oc-box" x="516.7" y="190.0" width="96.7" height="80.0" rx="4" style="fill:color-mix(in srgb,var(--s3) 8%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="565.0" y="205" text-anchor="middle" style="fill:var(--text)">thread 1</text>
+<rect class="oc-blk" x="521.7" y="212.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="565.0" y="224.0" text-anchor="middle" style="fill:var(--text)">stack</text>
+<rect class="oc-blk" x="521.7" y="231.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="565.0" y="243.0" text-anchor="middle" style="fill:var(--text)">register</text>
+<rect class="oc-blk" x="521.7" y="250.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="565.0" y="262.0" text-anchor="middle" style="fill:var(--text)">PC</text>
+<rect class="oc-box" x="621.3" y="190.0" width="96.7" height="80.0" rx="4" style="fill:color-mix(in srgb,var(--s3) 8%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="669.6666666666667" y="205" text-anchor="middle" style="fill:var(--text)">thread 2</text>
+<rect class="oc-blk" x="626.3" y="212.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="669.6666666666667" y="224.0" text-anchor="middle" style="fill:var(--text)">stack</text>
+<rect class="oc-blk" x="626.3" y="231.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="669.6666666666667" y="243.0" text-anchor="middle" style="fill:var(--text)">register</text>
+<rect class="oc-blk" x="626.3" y="250.0" width="86.7" height="16.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 35%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="669.6666666666667" y="262.0" text-anchor="middle" style="fill:var(--text)">PC</text>
+</svg></div>
+<figcaption>Thread oluşturmak ucuzdur çünkü kod, veri ve heap kopyalanmaz; sadece yeni bir stack ve register takımı gerekir. Bedeli de buradan gelir: global veri ve heap ortak olduğu için iki thread aynı değişkene yazınca yarış (race condition) çıkar.</figcaption>
+</figure>
+
+<h2>Veri paylaşımı ve yarışlar</h2>
+<ul>
+  <li>Sadece okuma varsa sorun yok. En az biri yazıyorsa sorun.</li>
+  <li><strong>Data race:</strong> birden çok thread aynı değişkene eş zamanlı erişir ve <strong>en az biri yazar</strong>. C/C++'ta tanımsız davranıştır; derleyici olmadığını varsayabilir.</li>
+  <li><strong>Race condition:</strong> olayların sırası yüzünden programın doğruluğunun bozulması. Her data race race condition'a yol açmaz (şans eseri doğru çıkabilir); her race condition data race'ten kaynaklanmaz (atomiklerle data race'i kaldırsanız da işlem sırası farklı sonuçlar verebilir).</li>
+  <li>x86'da hizalı 8 baytlık load/store atomiktir ama buna güvenerek kod yazmayın: daha büyük tipler var, derleyici ve donanım bellek işlemlerini yeniden sıralayabilir ya da tek okuma/yazmayı ikiye bölebilir. 8 bayt hizalamasını da <strong>asla varsaymayın</strong>.</li>
+  <li>GPU notu: binlerce thread'in aynı değişkene eş zamanlı yazması GPU'da CPU'dakinden çok daha ciddi bir darboğazdır. Ne kadar yavaş olduğu, değişkenin hangi GPU belleğinde (global, shared…) durduğuna bağlıdır; bellek türleri Lecture 6'da.</li>
+</ul>
+
+<h3>Uygula: kaybolan güncelleme</h3>
+<div data-learning="race"></div>
+<h3>Adım adım: <code>counter++</code> neden bozulur?</h3>
+<p><code>counter++</code> tek satır ama işlemci için üç adımdır: <strong>oku</strong> (load), <strong>bir ekle</strong>, <strong>yaz</strong> (store). İki thread, counter = 5 iken aynı anda çalışırsa olası bir sıra:</p>
+<table class="simple">
+  <thead><tr><th>Zaman</th><th>Thread 1</th><th>Thread 2</th><th>counter (bellek)</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>oku → 5</td><td></td><td>5</td></tr>
+    <tr><td>2</td><td></td><td>oku → 5</td><td>5</td></tr>
+    <tr><td>3</td><td>5 + 1 = 6</td><td></td><td>5</td></tr>
+    <tr><td>4</td><td></td><td>5 + 1 = 6</td><td>5</td></tr>
+    <tr><td>5</td><td>yaz 6</td><td></td><td>6</td></tr>
+    <tr><td>6</td><td></td><td>yaz 6</td><td><strong>6</strong> (7 olmalıydı)</td></tr>
+  </tbody>
+</table>
+<p>Bir güncelleme kayboldu (<em>lost update</em>). Çözümün özü: oku-değiştir-yaz üçlüsünü <strong>bölünmez</strong> yapmak. Ya üçlünün etrafına kilit konur (mutex: aynı anda tek thread bu satıra girer) ya da donanımın tek komutluk atomik işlemi kullanılır (<code>std::atomic&lt;int&gt;</code>'in <code>++</code>'sı, GPU'da <code>atomicAdd</code>).</p>
+<h2>Lock, mutex, semafor</h2>
+<table class="simple">
+  <thead><tr><th>Araç</th><th>Özellik</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Lock</strong></td><td>Korunan kod bölgesine (<strong>critical section</strong>) aynı anda tek thread. Process'ler arası paylaşılmaz; alan thread bırakmalı. Bazıları aynı thread tarafından tekrar alınabilir (recursive), aynı sayıda bırakılmalı.</td></tr>
+    <tr><td><strong>Mutex</strong></td><td>Lock ile aynı ama sistem genelinde (process'ler arası) olabilir. "Lock" denince mutex kastedilir. Mutual exclusion; tek seferde tek thread'e izin veren binary semafor gibi + <strong>sahiplik</strong>.</td></tr>
+    <tr><td><strong>Semafor</strong></td><td>Mutex gibi ama <strong>N thread</strong>'in girmesine izin verir: kritik kaynakları (CPU, G/Ç, RAM) kullanan thread sayısını sınırlar. Binary (0/1) ya da counting. Kaynak sayacı, kilit, sinyal mekanizması olarak kullanılabilir.</td></tr>
+  </tbody>
+</table>
+<pre class="code" data-run="semaphore.cpp" data-run-note="Sözde kod; çalışan hâli std::atomic ile yazılmış aynı semafor (en fazla 3 thread içeride)." data-title="Semafor (mantıksal) uygulaması">
+acquire() {
+    while (1) {
+        atomic {
+            if (count &gt; 0) {
+                count--;
+                return;
+            }
+        }
+    }
+}
+
+release() {
+    atomic {
+        count++;
+        return;
+    }
+}
+</pre>
+<ul>
+  <li>Bu araçların hepsi donanımın atomik komutları üzerine kurulur: donanımda atomik destek olmadan gerçek paralel programlama imkânsızdır.</li>
+  <li>Bekleyenler FIFO kuyrukta tutulursa <strong>strong</strong> semafor, değilse <strong>weak</strong> (starvation olabilir).</li>
+  <li>Binary semafor "bir olayı bekle" durumu için kullanılabilir (bir thread release, diğeri acquire).</li>
+  <li>C++: <code>std::mutex</code>, <code>std::timed_mutex</code>, <code>std::recursive_mutex</code>; RAII sarmalayıcılar <code>std::lock_guard</code> (kapsam bitince bırakır) ve <code>std::unique_lock</code> (ertelenmiş kilitleme, condition variable ile). Dersle paylaşılan örnek kodlar: <code>semaphore_single_sync.cpp</code>, <code>semaphore_double_sync.cpp</code>.</li>
+  <li><strong>Lazy init / call once:</strong> bir kaynağı ilk kullanımda tek bir kez başlatmak (<code>std::call_once</code>); ör. bir video çözücüyü ancak ilk kare geldiğinde, bir kez kurmak.</li>
+  <li><strong>Recursive lock:</strong> normal mutex'i aynı thread iki kez alırsa deadlock; recursive mutex buna izin verir.</li>
+</ul>
+
+<h3>Hangi araç ne zaman?</h3>
+<table class="simple">
+  <thead><tr><th>İhtiyaç</th><th>Araç</th><th>Örnek</th></tr></thead>
+  <tbody>
+    <tr><td>Bir veri yapısını aynı anda tek thread değiştirsin</td><td>mutex (+ <code>lock_guard</code>)</td><td>paylaşılan bir <code>std::map</code>'e ekleme</td></tr>
+    <tr><td>Tek bir sayı/bayrak bölünmez güncellensin</td><td><code>std::atomic</code></td><td>sayaç, "bitti" bayrağı, histogram kutusu</td></tr>
+    <tr><td>Aynı anda en fazla N thread bir kaynağı kullansın</td><td>counting semafor</td><td>en fazla 4 eş zamanlı dosya indirme</td></tr>
+    <tr><td>Bir koşul gerçekleşene kadar beklensin (meşgul bekleme olmadan)</td><td>condition variable (monitör)</td><td>tüketici, kuyruk boş değilken uyansın</td></tr>
+    <tr><td>Bir olay bir kez sinyallensin</td><td>binary semafor / future</td><td>"veri hazır" sinyali</td></tr>
+    <tr><td>Herkes bir noktaya gelmeden kimse devam etmesin</td><td>bariyer</td><td>iteratif simülasyonun her adımı; GPU'da <code>__syncthreads()</code></td></tr>
+  </tbody>
+</table>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="3">
+  <p>Aynı process içindeki iki thread neyi paylaşır?</p>
+  <ol>
+    <li data-why="Her thread&#x27;in kendi stack&#x27;i vardır.">Stack</li>
+    <li data-why="Program sayacı thread&#x27;e özeldir; her thread ayrı yerde olabilir.">Program sayacı</li>
+    <li data-why="Doğru: adres uzayı (global değişkenler, heap) ortaktır; bu yüzden yarış çıkabilir.">Adres uzayı (heap, global değişkenler)</li>
+    <li data-why="Register&#x27;lar thread&#x27;e özeldir; bağlam değişiminde saklanır.">Register'lar</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="2">
+  <p>Aynı anda en fazla 3 thread'in bir kaynağı kullanmasına izin vermek istiyorsunuz. Hangi araç uygun?</p>
+  <ol>
+    <li data-why="Mutex aynı anda tek thread&#x27;e izin verir.">Mutex</li>
+    <li data-why="Doğru: 3 ile başlatılan sayan semafor; her giren azaltır, çıkan artırır.">3 ile başlatılmış semafor</li>
+    <li data-why="Atomik tek bir değişkeni bölünmez günceller; kapı kontrolü yapmaz.">std::atomic&lt;int&gt;</li>
+    <li data-why="Spin lock da tek thread&#x27;lik bir kilittir.">Spin lock</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

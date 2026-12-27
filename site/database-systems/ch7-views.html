@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kısıtlar, trigger, view, ALTER · Veritabanı Sistemleri</title>
+<meta name="description" content="Elmasri & Navathe Ch 7.2–7.4: CREATE ASSERTION, trigger'lar (ECA kuralları), view'lar ve güncellenebilirlik, WITH CHECK OPTION, view'ların gerçekleştirilmesi, DROP ve ALTER ile şema değişikliği; MySQL üzerinde çalıştırılabilir örneklerle.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/pages/concept-decide.js"></script>
+</head>
+<body data-page="ch7-views">
+<main><div class="content">
+
+<h1>Kısıtlar, trigger, view, ALTER</h1>
+<p class="lead">Ch 7'nin ikinci yarısı: tabloların ötesine geçen genel kısıtlar (assertion), olaylara tepki veren kurallar (trigger), sanal tablolar (view) ve var olan bir şemayı değiştirmek (DROP, ALTER).</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Assertion'ın ne zaman gerektiğini ve CHECK'ten farkını açıklamak.</li>
+    <li>Bir trigger'ı olay, koşul ve eylem (ECA) olarak okumak ve yazmak.</li>
+    <li>View tanımlamak, query modification ile materialization'ı ayırmak; bir view'un güncellenebilir olup olmadığına karar vermek.</li>
+    <li>DROP (CASCADE/RESTRICT) ve ALTER TABLE'ın şemaya etkisini söylemek.</li>
+  </ul>
+</div>
+
+<h2>Terimler tek bakışta</h2>
+<p>Sayfadaki terimler, birer cümleyle. Bir terimin yanındaki bağlantı, anlatıldığı bölüme götürür.</p>
+<dl class="term-glance">
+  <dt data-sec="Assertion: genel kısıtlar (7.2.1)">Assertion</dt><dd>Birden çok satır ve tabloya bakan genel kısıt; ihlal eden satır yoksa sağlanır. <span class="ex">Örnek: maaş yöneticininkinden fazla olamaz.</span></dd>
+  <dt data-sec="Trigger&#x27;lar (7.2.2)">Trigger</dt><dd>Bir olay olunca (INSERT, UPDATE, DELETE) kendiliğinden çalışan kural: olay, koşul, eylem.</dd>
+  <dt data-sec="Trigger&#x27;lar (7.2.2)">BEFORE / AFTER</dt><dd>Trigger'ın satır yazılmadan önce mi sonra mı çalıştığı; reddetmek için BEFORE.</dd>
+  <dt data-sec="View&#x27;lar (7.3)">View</dt><dd>Adı olan, saklanan bir sorgu; sanal tablo gibi kullanılır ve her zaman günceldir. <span class="ex">Örnek: DEPT_INFO.</span></dd>
+  <dt data-sec="View&#x27;lar (7.3)">Materialized view</dt><dd>Sonucu fiziksel olarak saklanan view; DBMS onu güncel tutar.</dd>
+  <dt data-sec="View&#x27;lar (7.3)">Güncellenebilir view</dt><dd>Tek tablodan, aggregate'siz, anahtarı içeren view; temel tabloya tek anlamlı çevrilir.</dd>
+  <dt data-sec="Şema değişikliği (7.4)">ALTER / DROP</dt><dd>Bir tabloyu değiştirir ya da siler; DROP … RESTRICT ona dayanan nesne varsa reddeder.</dd>
+</dl>
+
+<div class="callout key" data-label="Hızlı karşılaştırma: CHECK, ASSERTION, TRIGGER, VIEW">
+  <ul>
+    <li><strong>CHECK:</strong> tek satırdaki değerleri kısıtlar (ör. <code>Salary &gt; 0</code>).</li>
+    <li><strong>ASSERTION:</strong> birden çok tabloya bakan genel kural (<code>CHECK (NOT EXISTS (…))</code>); MySQL desteklemez, sınavda standart SQL ile sorulur.</li>
+    <li><strong>TRIGGER (ECA):</strong> bir <em>olay</em> (INSERT/UPDATE/DELETE) olunca <em>koşul</em> sağlanıyorsa <em>eylem</em> çalıştırır (hesaplama, loglama ya da işlemi engelleme).</li>
+    <li><strong>VIEW:</strong> kaydedilmiş bir <code>SELECT</code> sorgusu (sanal tablo); tek tablodan ve anahtarı koruyarak türetilmişse güncellenebilir, <code>GROUP BY</code> / <code>DISTINCT</code> / çoklu join içeriyorsa güncellenemez.</li>
+  </ul>
+</div>
+
+<h2>Assertion: genel kısıtlar (7.2.1)</h2>
+<p><code>CREATE ASSERTION</code>, tek bir tabloya bağlı olmayan, deklaratif bir kısıttır. Bir ad ve bir <code>CHECK</code> koşulu alır; koşul, veritabanının <em>her</em> durumunda TRUE olmalıdır. Kalıp: "ihlal eden satırları bulan bir sorgu yaz, başına <code>NOT EXISTS</code> koy."</p>
+<pre class="sql">
+-- "An employee's salary must not be greater than the salary of the manager of the department
+--  that the employee works for."
+CREATE ASSERTION SALARY_CONSTRAINT
+CHECK ( NOT EXISTS ( SELECT *
+                     FROM   EMPLOYEE E, EMPLOYEE M, DEPARTMENT D
+                     WHERE  E.Salary > M.Salary
+                       AND  E.Dno = D.Dnumber
+                       AND  D.Mgr_ssn = M.Ssn ) );
+</pre>
+<ul>
+  <li>DBMS, veritabanını bu koşulu ihlal edecek şekilde değiştiren her işlemi reddeder.</li>
+  <li><strong>CHECK (öznitelik / tuple / domain)</strong> ile farkı: CHECK yalnızca ilgili satır eklendiğinde ya da değiştiğinde kontrol edilir. Bu yüzden başka tablolara bakan koşullar için güvenilir değildir. Assertion ise her zaman geçerli olmalıdır. Mümkünse CHECK tercih edilir, çünkü daha verimli uygulanır.</li>
+  <li>Assertion'ı pek az DBMS destekler; MySQL de desteklemez. Aynı kural uygulamada trigger ile zorlanır (aşağıda). Ama assertion'ın içindeki sorgu her DBMS'te çalışır: boş dönmesi kuralın sağlandığı anlamına gelir.</li>
+</ul>
+<p>Aşağıdaki kutu assertion'ın koşulundaki sorguyu çalıştırır: önce ihlal eden satır yoktur; sonra Narayan'ın maaşı yöneticisi Wong'unkinden (40000) yükseğe çıkarılır ve aynı sorgu artık bir satır döndürür. Assertion olsaydı DBMS bu UPDATE'i reddederdi.</p>
+<pre class="sql run" data-title="Assertion'ın koşulu: ihlal eden satır var mı?">
+-- violating rows before the update (none)
+SELECT E.Lname AS employee, E.Salary, M.Lname AS manager, M.Salary AS mgr_salary
+FROM   EMPLOYEE E, EMPLOYEE M, DEPARTMENT D
+WHERE  E.Salary > M.Salary AND E.Dno = D.Dnumber AND D.Mgr_ssn = M.Ssn;
+-- now break the rule and look again
+UPDATE EMPLOYEE SET Salary = 45000 WHERE Lname = 'Narayan';
+-- violating rows after the update
+SELECT E.Lname AS employee, E.Salary, M.Lname AS manager, M.Salary AS mgr_salary
+FROM   EMPLOYEE E, EMPLOYEE M, DEPARTMENT D
+WHERE  E.Salary > M.Salary AND E.Dno = D.Dnumber AND D.Mgr_ssn = M.Ssn;
+</pre>
+
+<h2>Trigger'lar (7.2.2)</h2>
+<p>Bir trigger, belirli olaylar gerçekleşince ve belirli koşullar sağlanınca yapılacak bir eylemi tanımlar: <strong>ECA kuralı</strong> (Event–Condition–Action).</p>
+<ol>
+  <li><strong>Event</strong> (olay): genellikle bir güncelleme işlemi: <code>INSERT</code>, <code>DELETE</code>, <code>UPDATE</code> (ya da belirli sütunlarda <code>UPDATE OF Salary, Super_ssn</code>). Zamanlama: <code>BEFORE</code>, <code>AFTER</code> (ya da <code>INSTEAD OF</code>).</li>
+  <li><strong>Condition</strong> (koşul): <code>WHEN</code> ile; isteğe bağlı. Koşul yoksa olay gerçekleşince eylem çalışır; varsa yalnızca koşul TRUE ise.</li>
+  <li><strong>Action</strong> (eylem): genellikle bir SQL komut dizisi ya da bir stored procedure çağrısı.</li>
+</ol>
+<p><code>FOR EACH ROW</code> (<em>row-level</em>): etkilenen her satır için bir kez; <code>NEW</code> ve <code>OLD</code> o satırın yeni ve eski hâli. <code>FOR EACH STATEMENT</code>: komut başına bir kez. Kitaptaki örnek (Oracle sözdizimine yakın):</p>
+<pre class="sql">
+-- R5: inform the supervisor whenever an employee's salary becomes greater than the supervisor's
+CREATE TRIGGER SALARY_VIOLATION
+BEFORE INSERT OR UPDATE OF Salary, Super_ssn ON EMPLOYEE
+FOR EACH ROW
+WHEN ( NEW.Salary > ( SELECT Salary FROM EMPLOYEE WHERE Ssn = NEW.Super_ssn ) )
+  INFORM_SUPERVISOR(NEW.Super_ssn, NEW.Ssn);
+</pre>
+<p><strong>MySQL'de</strong> aynı trigger biraz farklı yazılır: bir trigger tek bir olaya bağlanır (<code>INSERT OR UPDATE</code> yerine her olay için ayrı trigger), <code>UPDATE OF sütunlar</code> ve <code>WHEN</code> yoktur; koşul, eylemin içinde <code>IF … THEN … END IF</code> ile yazılır. Eylem birden çok komut içerdiği için <code>BEGIN … END</code> bloğundadır. Bloğun içindeki <code>;</code>'ler komutu bitirmesin diye ayırıcı geçici olarak <code>DELIMITER //</code> ile değiştirilir (mysql istemcisindeki gibi; bu sitenin kutuları da anlar).</p>
+<p>Aşağıdaki sürüm amirine haber vermek yerine olayı bir tabloya (<code>demo.SALARY_LOG</code>) kaydediyor. Smith'in amiri Wong 40000 kazanıyor. Smith'in maaşı 42000 yapılınca koşul TRUE olur ve trigger bir satır yazar; Narayan'ınki 31000 yapılınca koşul FALSE olur, bir şey yazılmaz.</p>
+<pre class="sql run" data-title="SALARY_VIOLATION, MySQL'de">
+DROP TRIGGER IF EXISTS SALARY_VIOLATION;   -- so that the box can be run again
+DROP TABLE IF EXISTS demo.SALARY_LOG;
+CREATE TABLE demo.SALARY_LOG (Super_ssn CHAR(9), Ssn CHAR(9), New_salary DECIMAL(10,2), At DATETIME);
+
+DELIMITER //
+CREATE TRIGGER SALARY_VIOLATION
+BEFORE UPDATE ON EMPLOYEE                 -- event (a second trigger would cover BEFORE INSERT)
+FOR EACH ROW
+BEGIN
+  IF NEW.Salary > (SELECT Salary FROM EMPLOYEE WHERE Ssn = NEW.Super_ssn) THEN    -- condition
+    INSERT INTO demo.SALARY_LOG VALUES (NEW.Super_ssn, NEW.Ssn, NEW.Salary, NOW()); -- action
+  END IF;
+END//
+DELIMITER ;
+
+-- Smith (supervisor Wong, 40000) gets a raise to 42000: the trigger fires
+UPDATE EMPLOYEE SET Salary = 42000 WHERE Ssn = '123456789';
+-- Narayan (supervisor Wong) gets 31000: the condition is FALSE, nothing is logged
+UPDATE EMPLOYEE SET Salary = 31000 WHERE Ssn = '666884444';
+SELECT * FROM demo.SALARY_LOG;
+</pre>
+<p>Trigger bir kısıtı <em>zorlamak</em> için de kullanılabilir: eylem, işlemi bir hatayla durdurur. MySQL'de bunun yolu <code>SIGNAL SQLSTATE '45000'</code>'dır (kullanıcı tanımlı hata). Assertion'ı desteklemeyen DBMS'lerde "maaş amirininkini geçemez" kuralı böyle uygulanır:</p>
+<pre class="sql run" data-expect-error data-title="Trigger ile kısıt: kuralı bozan UPDATE reddedilir">
+DROP TRIGGER IF EXISTS SALARY_VIOLATION;
+DROP TRIGGER IF EXISTS SALARY_CONSTRAINT;
+DELIMITER //
+CREATE TRIGGER SALARY_CONSTRAINT
+BEFORE UPDATE ON EMPLOYEE
+FOR EACH ROW
+BEGIN
+  IF NEW.Salary > (SELECT Salary FROM EMPLOYEE WHERE Ssn = NEW.Super_ssn) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'A salary cannot exceed the supervisor''s salary';
+  END IF;
+END//
+DELIMITER ;
+UPDATE EMPLOYEE SET Salary = 35000 WHERE Ssn = '453453453';   -- English, supervisor Wong (40000): fine
+UPDATE EMPLOYEE SET Salary = 50000 WHERE Ssn = '453453453';   -- rejected by the trigger
+</pre>
+<p class="small muted">Bu trigger yalnızca astın satırı değişince çalışır. Amirin maaşı düşürülünce ihlal yine oluşabilir; tam bir çözüm için EMPLOYEE'nin amir tarafındaki değişiklikleri de kontrol eden ikinci bir koşul gerekir. Assertion'ın "her durumda TRUE" anlamını trigger'larla vermek bu yüzden daha zahmetlidir. Trigger'ı kaldırmak için <code>DROP TRIGGER SALARY_CONSTRAINT;</code> ya da <em>Veritabanını sıfırla</em>.</p>
+<div class="callout key">
+  <p><strong>Trigger'ların kullanım alanları:</strong> kısıtları zorlamak (assertion'ların yerine), türetilmiş verileri güncel tutmak (ör. DEPARTMENT'a eklenmiş bir <code>Total_sal</code> sütunu: kitaptaki R1–R4 kuralları), kullanıcıları bir durumdan haberdar etmek, materialized view'ları güncel tutmak, denetim kaydı (audit log).</p>
+</div>
+
+<h2>View'lar (7.3)</h2>
+<p>Bir <strong>view</strong>, başka tablolardan türetilen tek bir tablodur: <em>virtual table</em>. Genellikle fiziksel olarak saklanmaz. Sık sorulan karmaşık sorguları basitleştirmek, güvenlik (kullanıcıya yalnızca bazı sütunları göstermek) ve mantıksal veri bağımsızlığı için kullanılır.</p>
+<pre class="sql run" id="v1v2" data-title="V1 ve V2 · İki view tanımı ve QV1 sorgusu">
+-- the book writes CREATE VIEW; OR REPLACE lets the box run again
+CREATE OR REPLACE VIEW WORKS_ON1 AS
+  SELECT Fname, Lname, Pname, Hours
+  FROM   EMPLOYEE, PROJECT, WORKS_ON
+  WHERE  Ssn = Essn AND Pno = Pnumber;
+
+CREATE OR REPLACE VIEW DEPT_INFO (Dept_name, No_of_emps, Total_sal) AS
+  SELECT   Dname, COUNT(*), SUM(Salary)
+  FROM     DEPARTMENT, EMPLOYEE
+  WHERE    Dnumber = Dno
+  GROUP BY Dname;
+
+-- QV1: a view is queried like a table
+SELECT Fname, Lname FROM WORKS_ON1 WHERE Pname = 'ProductX';
+SELECT * FROM DEPT_INFO;
+</pre>
+<p>View <strong>her zaman günceldir</strong>: temel tablolar değişince view'un sonucu da değişir. View tanımlanırken değil, sorgulanırken hesaplanır. (Ch 6'daki WORKS_ON_INFO kopyasıyla karşılaştırın.)</p>
+<pre class="sql run" data-setup="v1v2" data-title="View güncel kalır">
+SELECT * FROM DEPT_INFO;          -- before
+UPDATE EMPLOYEE SET Dno = 1 WHERE Lname = 'English';
+SELECT * FROM DEPT_INFO;          -- after: Research lost one employee, Headquarters gained one
+</pre>
+
+<h3>View'lar nasıl gerçekleştirilir?</h3>
+<ul>
+  <li><strong>Query modification</strong>: view'a yapılan sorgu, temel tablolar üzerinde bir sorguya çevrilir (QV1 → WORKS_ON1'in tanımıyla birleştirilmiş bir sorgu). Dezavantajı: karmaşık view'lar sık sorgulanırsa her seferinde yeniden hesaplanır.</li>
+  <li><strong>View materialization</strong>: view ilk sorgulandığında fiziksel olarak saklanır (<em>materialized view</em>) ve temel tablolar değiştikçe güncellenir. Güncelleme stratejileri: <em>immediate</em> (temel tablo değişir değişmez), <em>lazy</em> (view sorgulanınca), <em>periodic</em> (belli aralıklarla, kısa süreli güncel olmama kabul edilir). Verimli güncellemeye <em>incremental update</em> denir.</li>
+</ul>
+
+<h3>View'lar üzerinden güncelleme</h3>
+<p>Bir view'a INSERT/UPDATE/DELETE, temel tablolarda karşılığı olan güncellemelere çevrilebiliyorsa mümkündür. Genel kurallar:</p>
+<ul>
+  <li><strong>Tek tablolu, aggregate'siz</strong> ve temel tablonun primary key'ini (ve NOT NULL/DEFAULT'suz sütunlarını) içeren view <strong>güncellenebilir</strong>: her view satırı tam bir temel tablo satırına karşılık gelir.</li>
+  <li><strong>Birden çok tablo üzerinde join</strong> içeren view'larda güncelleme genellikle <strong>belirsizdir</strong>: aynı view güncellemesi birden çok farklı temel tablo güncellemesiyle yapılabilir.</li>
+  <li><strong>Gruplama ve aggregate</strong> içeren view'lar güncellenemez: <code>DEPT_INFO.Total_sal</code>'ı değiştirmenin temel tablolarda tek bir anlamı yoktur.</li>
+  <li>SQL'de güncellenebilir olması amaçlanan bir view'a <code>WITH CHECK OPTION</code> eklenir: view üzerinden yapılan ekleme ve güncellemeler view'un koşulunu sağlamak zorundadır, yoksa reddedilir.</li>
+</ul>
+<div class="callout example" data-label="Adım adım: bu view güncellenebilir mi?">
+  <ol>
+    <li><strong>Kaç temel tablo var?</strong> Birden çoksa (join), güncelleme genellikle belirsizdir: standart SQL'de güncellenemez.</li>
+    <li><strong>Gruplama, aggregate ya da DISTINCT var mı?</strong> Varsa bir view satırı birçok temel satırdan hesaplanmıştır: güncellenemez.</li>
+    <li><strong>Temel tablonun primary key'i ve NOT NULL (DEFAULT'suz) sütunları view'da mı?</strong> Değilse view'a INSERT yapılamaz (eksik sütunlara değer verilemez); UPDATE ve DELETE yine de mümkün olabilir.</li>
+  </ol>
+  <p>Uygulayın: WORKS_ON1 üç tablo üzerinde join (1. soruda takılır). DEPT_INFO <code>GROUP BY</code> ve <code>COUNT</code>/<code>SUM</code> içerir (2. soruda takılır). Aşağıdaki DEPT5_EMPS tek tablo, aggregate yok, Ssn içinde: güncellenebilir.</p>
+</div>
+<pre class="sql">
+-- UV1: Smith moves from ProductX to ProductY? or ProductX is renamed? Ambiguous:
+UPDATE WORKS_ON1 SET Pname = 'ProductY'
+WHERE  Lname = 'Smith' AND Fname = 'John' AND Pname = 'ProductX';
+</pre>
+<p>Kitap bu güncellemenin iki olası çevirisini verir: (a) WORKS_ON'da Smith'in ProductX satırını ProductY'ye taşımak (amaçlanan), (b) PROJECT'te ProductX'in adını ProductY yapmak (projenin diğer çalışanları için de görünen bir değişiklik; yanlış). Standart SQL join'li view'ları bu yüzden güncellenebilir saymaz. <strong>MySQL</strong> ise, değişen bütün sütunlar tek bir temel tabloya aitse join'li view'u günceller: Pname PROJECT'in sütunu olduğu için (b)'yi yapar ve ProductX'in adı herkes için değişir. Belirsizliğin pratikteki sonucu budur.</p>
+<p>Bu sitedeki motor view üzerinden güncellemeyi desteklemez (<code>UPDATE</code> bir view'a yazılırsa hata verir). İki çeviriyi temel tablolarda yapıp view'un nasıl değiştiğine bakabilirsiniz:</p>
+<pre class="sql run" data-setup="v1v2" data-title="UV1'in iki çevirisi, temel tablolarda">
+-- (a) the intended one: Smith's WORKS_ON row for ProductX (1) moves to ProductY (2)?
+--     Smith already works on ProductY, so (Essn, Pno) would repeat the key; move his hours instead:
+UPDATE WORKS_ON SET Hours = Hours + 32.5 WHERE Essn = '123456789' AND Pno = 2;
+DELETE FROM WORKS_ON WHERE Essn = '123456789' AND Pno = 1;
+SELECT * FROM WORKS_ON1 WHERE Lname = 'Smith';
+-- (b) the other one (what MySQL does): rename the project for everybody
+UPDATE PROJECT SET Pname = 'ProductY2' WHERE Pname = 'ProductX';   -- Pname is UNIQUE, so 'ProductY2'
+SELECT * FROM WORKS_ON1 WHERE Pname LIKE 'ProductY%' ORDER BY Pname, Lname;
+</pre>
+<p>Tek tablolu, aggregate'siz bir view ise güncellenebilir. <code>WITH CHECK OPTION</code>, view üzerinden yapılan bir güncellemenin satırı view'un dışına çıkarmasını engeller:</p>
+<pre class="sql">
+CREATE VIEW DEPT5_EMPS AS
+  SELECT Ssn, Fname, Lname, Salary, Dno
+  FROM   EMPLOYEE
+  WHERE  Dno = 5
+  WITH CHECK OPTION;
+UPDATE DEPT5_EMPS SET Salary = Salary + 1000 WHERE Lname = 'Wong';   -- fine: changes one EMPLOYEE row
+UPDATE DEPT5_EMPS SET Dno = 4 WHERE Lname = 'Wong';                 -- Wong would leave the view: rejected
+-- MySQL: ERROR 1369 (HY000): CHECK OPTION failed 'company.DEPT5_EMPS'
+</pre>
+<p class="small muted">Bu kutu çalıştırılamaz (sitedeki motor view üzerinden güncellemeyi desteklemez); gerçek MySQL'de ilk UPDATE Wong'un EMPLOYEE satırını değiştirir, ikincisi yorumdaki hatayla reddedilir. CHECK OPTION olmasaydı ikinci UPDATE kabul edilir ve Wong view'dan "kaybolurdu".</p>
+<p>View'ların başka kullanımları: <strong>yetkilendirme</strong> (kullanıcıya yalnızca view üzerinde izin vermek: bir departmanın çalışanları ya da maaşsız bir EMPLOYEE görünümü) ve inline view'lar (FROM içinde tanımlanan view'lar). View'u kaldırmak için <code>DROP VIEW WORKS_ON1;</code></p>
+
+<h2>Şema değişikliği (7.4)</h2>
+<h3>DROP</h3>
+<ul>
+  <li><code>DROP SCHEMA COMPANY CASCADE;</code> şemayı ve içindeki her şeyi siler. <code>RESTRICT</code>: yalnızca şema boşsa siler.</li>
+  <li><code>DROP TABLE DEPENDENT CASCADE;</code> tabloyu ve ona referans veren bütün kısıtları ve view'ları siler. <code>RESTRICT</code>: tabloya bir FK ya da view referans veriyorsa silmeyi reddeder.</li>
+  <li><code>DROP TABLE</code> tablonun tanımını da siler; yalnızca satırları silmek için <code>DELETE</code>.</li>
+</ul>
+<p><strong>MySQL'de</strong> bu kurallar farklı işler; sınavda kitabın (standart SQL'in) anlamını yazın. MySQL <code>RESTRICT</code> ve <code>CASCADE</code> sözcüklerini kabul eder ama <em>yok sayar</em>: başka bir tablonun foreign key'i referans veriyorsa <code>DROP TABLE</code> her zaman reddedilir (hata 3730), view'lar ise hiç kontrol edilmez: tablo silinir ve ona dayanan view geçersiz kalır. MySQL'de <code>DROP SCHEMA</code> ile <code>DROP DATABASE</code> aynıdır.</p>
+<pre class="sql run" data-expect-error data-title="DEPARTMENT'a foreign key'ler referans veriyor: DROP reddedilir">
+DROP TABLE DEPARTMENT;   -- EMPLOYEE.Dno, PROJECT.Dnum, DEPT_LOCATIONS.Dnumber reference it
+</pre>
+<pre class="sql run" data-expect-error data-title="View'a dayanan bir tabloyu silmek (MySQL: RESTRICT yok sayılır)">
+CREATE OR REPLACE VIEW DEP_VIEW AS SELECT Essn, Dependent_name FROM DEPENDENT;
+-- the book: RESTRICT refuses the drop, because the view depends on DEPENDENT.
+-- MySQL ignores RESTRICT: DEPENDENT is dropped (no foreign key references it) ...
+DROP TABLE DEPENDENT RESTRICT;
+-- ... and the view is left behind, invalid:
+SELECT * FROM DEP_VIEW;
+</pre>
+
+<h3>ALTER</h3>
+<p>Bir tablonun tanımını değiştirir: sütun ekleme/çıkarma, sütun tanımını değiştirme, kısıt ekleme/çıkarma.</p>
+<pre class="sql run" data-title="ALTER TABLE örnekleri">
+-- add a column: existing rows get NULL (or the DEFAULT); NOT NULL is only allowed with a DEFAULT
+ALTER TABLE COMPANY.EMPLOYEE ADD COLUMN Job VARCHAR(12);
+UPDATE EMPLOYEE SET Job = 'Engineer' WHERE Dno = 5;
+SELECT Lname, Dno, Job FROM EMPLOYEE ORDER BY Dno;
+-- change a default, drop a default
+ALTER TABLE COMPANY.DEPARTMENT ALTER COLUMN Mgr_ssn DROP DEFAULT;
+ALTER TABLE COMPANY.DEPARTMENT ALTER COLUMN Mgr_ssn SET DEFAULT '333445555';
+-- drop a named constraint (the book: DROP CONSTRAINT EMPSUPERFK CASCADE), then a column
+ALTER TABLE COMPANY.EMPLOYEE DROP FOREIGN KEY EMPSUPERFK;
+ALTER TABLE COMPANY.EMPLOYEE DROP COLUMN Address;
+SELECT COLUMN_NAME FROM information_schema.COLUMNS
+WHERE  TABLE_SCHEMA = 'company' AND TABLE_NAME = 'EMPLOYEE' ORDER BY ORDINAL_POSITION;
+</pre>
+<p>Kitapta <code>DROP COLUMN</code> için <code>CASCADE</code> (sütuna referans veren kısıt ve view'lar da silinir) ya da <code>RESTRICT</code> (referans veren yoksa silinir) seçilmelidir; MySQL bu sözcükleri kullanmaz. Kısıtı kaldırabilmek için <em>adı olmalıdır</em>: Ch 6'da kısıtlara ad vermenin nedeni budur. (MySQL foreign key için <code>DROP FOREIGN KEY ad</code>, diğer kısıtlar için <code>DROP CONSTRAINT ad</code> ya da <code>DROP CHECK ad</code> yazar.)</p>
+
+<h2>Sen karar ver</h2>
+<p>View'ın güncelliği, güncellenebilirliği, assertion ve trigger üzerine dört karar. Cevaptan sonra değişiklik bir transaction içinde gerçekten çalışır: view'ın sorgusunun önceki ve sonraki sonucu yan yana görünür, sonra transaction geri alınır.</p>
+<div id="views-decide"></div>
+
+<h2>Kendinizi sınayın</h2>
+<div class="quiz" data-answer="3">
+  <p><code>CREATE VIEW V AS SELECT Ssn, Lname, Salary FROM EMPLOYEE WHERE Salary &gt; 30000 WITH CHECK OPTION;</code> Bu view üzerinden hangi güncelleme <em>reddedilir</em>?</p>
+  <ol>
+    <li data-why="Wong 40000 kazanıyor; 45000 yine 30000'den büyük: satır view'da kalır, kabul edilir."><code>UPDATE V SET Salary = 45000 WHERE Lname = 'Wong'</code></li>
+    <li data-why="Soyadı değişikliği view'un koşulunu (Salary &gt; 30000) etkilemez; kabul edilir."><code>UPDATE V SET Lname = 'Wang' WHERE Lname = 'Wong'</code></li>
+    <li data-why="Doğru: yeni maaş 30000'den büyük değil; satır view'dan çıkacağı için CHECK OPTION reddeder."><code>UPDATE V SET Salary = 28000 WHERE Lname = 'Wong'</code></li>
+    <li data-why="View'dan satır silmek koşulu bozmaz; DELETE CHECK OPTION'a takılmaz (ama EMPLOYEE'nin foreign key'lerine takılabilir)."><code>DELETE FROM V WHERE Lname = 'Wong'</code></li>
+  </ol>
+  <div class="explain">WITH CHECK OPTION, view üzerinden yapılan INSERT ve UPDATE'in sonucunda satırın hâlâ view'un koşulunu sağlamasını ister. Maaşı 28000'e indirilen Wong view'dan "kaybolacağı" için güncelleme reddedilir.</div>
+</div>
+<div class="quiz" data-answer="1">
+  <p>Bir trigger'ı "bir çalışan eklendiğinde ya da maaşı değiştiğinde, maaş amirininkini geçiyorsa amiri bilgilendir" diye okuyorsanız, ECA bileşenleri hangileridir?</p>
+  <ol>
+    <li data-why="Doğru: olay = INSERT ya da UPDATE OF Salary; koşul = NEW.Salary &gt; amirin maaşı; eylem = amiri bilgilendirmek.">Olay: INSERT ya da Salary güncellemesi · Koşul: yeni maaş &gt; amirin maaşı · Eylem: amiri bilgilendirmek</li>
+    <li data-why="'Maaş amirininkini geçiyor' bir koşuldur, olay değil: veritabanında bir değişikliğin kendisi değil, o değişiklikten sonra sınanan bir şey.">Olay: maaşın amirininkini geçmesi · Koşul: INSERT · Eylem: amiri bilgilendirmek</li>
+    <li data-why="Bilgilendirmek yapılacak iştir (eylem), koşul değil; ayrıca bu cümlede bir koşul var.">Olay: INSERT ya da Salary güncellemesi · Koşul: amiri bilgilendirmek · Eylem: yok</li>
+    <li data-why="Trigger'ın eylemi çalışmayı reddetmek değil, burada amiri bilgilendirmek; kısıt zorlayan trigger'lar ise ihlalde işlemi reddeder.">Olay: maaş güncellemesi · Koşul: yok · Eylem: güncellemeyi reddetmek</li>
+  </ol>
+  <div class="explain">Önce "ne olunca?" (olay: bir INSERT/UPDATE/DELETE), sonra "hangi durumda?" (koşul, isteğe bağlı), sonra "ne yapılsın?" (eylem). Kitaptaki SALARY_VIOLATION trigger'ı bu cümlenin SQL'idir.</div>
+</div>
+
+<div class="quiz" data-answer="2">
+  <p><code>CREATE VIEW V AS SELECT Dno, AVG(Salary) AS Avg_sal FROM EMPLOYEE GROUP BY Dno;</code> view'u için hangisi doğrudur?</p>
+  <ol>
+    <li data-why="Bir ortalamayı 40000 yapmanın sonsuz yolu var (kimin maaşı ne kadar değişecek?); DBMS böyle bir çeviri yapmaz."><code>UPDATE V SET Avg_sal = 40000 WHERE Dno = 5</code> geçerlidir; DBMS maaşları orantılı artırır.</li>
+    <li data-why="Doğru: aggregate'li view güncellenemez; sorgulandığında yeniden hesaplandığı için her zaman günceldir.">V güncellenemez, çünkü aggregate içeriyor; ama sorgulanabilir ve her zaman günceldir.</li>
+    <li data-why="Bu, CREATE TABLE … AS SELECT ile yapılan bir kopyadır (WORKS_ON_INFO gibi). View sorgulandığı anda hesaplanır.">V tanımlandığı anın verisini saklar; sonraki değişiklikleri göstermez.</li>
+    <li data-why="WITH CHECK OPTION yalnızca zaten güncellenebilir olan bir view'da, güncellemenin view'un koşulunu sağlamasını zorlar.">V'ye <code>WITH CHECK OPTION</code> eklenirse güncellenebilir olur.</li>
+  </ol>
+  <div class="explain">Bir ortalamayı değiştirmenin temel tablolarda tek bir karşılığı yoktur. View sorgulandığında yeniden hesaplanır (query modification), bu yüzden hep günceldir. WITH CHECK OPTION, güncellenebilir view'larda koşulu zorlar; güncellenemezi güncellenebilir yapmaz.</div>
+</div>
+<div class="quiz" data-answer="3">
+  <p>"Bir çalışanın maaşı amirininkini geçemez" kuralı neden bir <em>tuple CHECK</em> ile güvenilir biçimde zorlanamaz?</p>
+  <ol>
+    <li data-why="CHECK sayısal karşılaştırma yapabilir: <code>CHECK (Salary &gt; 0)</code>. Sorun karşılaştırma değil, başka bir satıra bakmak.">CHECK, sayısal karşılaştırma yapamaz.</li>
+    <li data-why="CHECK her sütuna ya da satıra yazılabilir; primary key ile ilgisi yoktur.">CHECK yalnızca primary key'lerde kullanılabilir.</li>
+    <li data-why="Doğru: kural iki satıra bağlı; amir satırı değişince astın CHECK'i çalışmaz.">CHECK yalnızca o satır eklenince ya da değişince kontrol edilir; amirin maaşı düşürülünce astın satırı kontrol edilmez.</li>
+    <li data-why="CHECK koşulu NULL yüzünden UNKNOWN olursa kısıt ihlal edilmiş sayılmaz (yalnızca FALSE reddedilir); hata vermez.">CHECK, NULL değerlerde hata verir.</li>
+  </ol>
+  <div class="explain">Kural iki farklı satıra bağlı. Amir satırı değişince ihlal oluşabilir ama ast satırındaki CHECK tetiklenmez. Böyle kurallar assertion ya da trigger ile zorlanır.</div>
+</div>
+<div class="quiz" data-answer="1">
+  <p>Bir trigger'ın üç bileşeni ve sırası hangisidir?</p>
+  <ol>
+    <li data-why="Doğru: ECA. Önce olay olur, sonra koşula bakılır, koşul TRUE ise eylem çalışır.">Event, Condition, Action</li>
+    <li data-why="Koşul ancak bir olay olunca değerlendirilir; olaysız bir koşul hiçbir zaman sınanmaz.">Condition, Event, Action</li>
+    <li data-why="Eylem en sondadır: olay gerçekleşip koşul sağlandıktan sonra çalışır.">Action, Event, Condition</li>
+    <li data-why="Commit bir transaction kavramıdır, trigger'ın bileşeni değil; ayrıca koşul (Condition) eksik.">Event, Action, Commit</li>
+  </ol>
+  <div class="explain">ECA: bir olay (INSERT/UPDATE/DELETE) gerçekleşir; koşul (WHEN) TRUE ise eylem çalışır. Koşul isteğe bağlıdır.</div>
+</div>
+<div class="quiz" data-answer="4">
+  <p><code>DROP TABLE DEPARTMENT RESTRICT;</code> COMPANY'de ne olur?</p>
+  <ol>
+    <li data-why="Bu, CASCADE'in davranışıdır. RESTRICT tam tersine, referans veren varsa hiçbir şey silmez.">DEPARTMENT ve ona referans veren bütün FK'lar silinir.</li>
+    <li data-why="Bu, <code>DELETE FROM DEPARTMENT</code>'ın hedefidir; DROP TABLE tablonun tanımını kaldırır.">Yalnızca satırlar silinir, tablo tanımı kalır.</li>
+    <li data-why="DROP, referans veren tablolardaki değerleri değiştirmez (ON DELETE SET NULL satır silmeyle ilgilidir, tablo silmeyle değil).">DEPARTMENT silinir, EMPLOYEE.Dno değerleri NULL olur.</li>
+    <li data-why="Doğru: RESTRICT, referans veren bir kısıt varsa silmeyi reddeder.">Reddedilir: EMPLOYEE, PROJECT ve DEPT_LOCATIONS DEPARTMENT'a referans veriyor.</li>
+  </ol>
+  <div class="explain">RESTRICT, referans veren bir kısıt ya da view varsa silmeyi reddeder. CASCADE olsaydı tablo ve referans veren kısıtlar (FK'lar) silinirdi; referans veren tabloların kendisi silinmez. (MySQL'de foreign key ile referans verilen tablo, RESTRICT yazılsın yazılmasın silinemez; yukarıdaki kutuda gördünüz.)</div>
+  <pre class="sql run" data-expect-error data-title="Kontrol edin">-- MySQL: a table that a foreign key refers to cannot be dropped (RESTRICT or not)
+DROP TABLE DEPARTMENT RESTRICT;</pre>
+
+</div>
+
+
+<h3>Açık uçlu alıştırmalar</h3>
+<p>Kitabın bu bölümdeki alıştırmalarıyla aynı tipte, cevabı açık uçlu sorular. Önce kendiniz çözün, sonra cevabı açın; SQL cevapları sayfadaki MySQL'de çalışır.</p>
+<h4>Problem 1: view ve güncellenebilirlik</h4>
+<ol type="a">
+  <li>Her departmanın adını, çalışan sayısını ve toplam maaşını gösteren DEPT_SUMMARY view'ını tanımlayın.
+    <div class="hint" data-label="Cevabı göster"><pre class="sql run" data-title="Cevap">CREATE VIEW DEPT_SUMMARY (Dname, Emp_count, Total_salary) AS
+  SELECT D.Dname, COUNT(*), SUM(E.Salary)
+  FROM   DEPARTMENT D, EMPLOYEE E
+  WHERE  D.Dnumber = E.Dno
+  GROUP BY D.Dname;
+SELECT * FROM DEPT_SUMMARY;
+DROP VIEW DEPT_SUMMARY;</pre><p>Kutu view'ı oluşturur, sorgular ve siler.</p></div></li>
+  <li><code>UPDATE DEPT_SUMMARY SET Total_salary = 100000 WHERE Dname = 'Research'</code> çalışabilir mi?
+    <div class="hint" data-label="Cevabı göster"><p>Hayır. Total_salary bir aggregate'in sonucudur; bu değeri verecek tek bir taban satır güncellemesi yoktur (hangi çalışanın maaşı ne kadar değişecek?). Aggregate ya da GROUP BY içeren view'lar güncellenemez.</p></div></li>
+</ol>
+<h4>Problem 2: trigger ve assertion</h4>
+<ol type="a">
+  <li>Bir çalışanın maaşı, yöneticisininkinden yüksek olacak biçimde eklenir ya da güncellenirse yöneticiyi bilgilendiren bir trigger'ın üç parçasını (olay, koşul, eylem) yazın.
+    <div class="hint" data-label="Cevabı göster"><p><strong>Olay</strong>: EMPLOYEE'de INSERT ya da Salary/Super_ssn üzerinde UPDATE. <strong>Koşul</strong>: NEW.Salary &gt; (SELECT Salary FROM EMPLOYEE WHERE Ssn = NEW.Super_ssn). <strong>Eylem</strong>: yöneticiyi bilgilendiren bir prosedürü çağırmak (kitaptaki INFORM_SUPERVISOR). Bu, kitaptaki Figure 7.5'in yapısıdır.</p></div></li>
+  <li>"Hiçbir departmanın toplam maaşı 200 000'i geçemez" kuralını bir assertion olarak yazın.
+    <div class="hint" data-label="Cevabı göster"><pre class="sql">CREATE ASSERTION DEPT_BUDGET CHECK (
+  NOT EXISTS (SELECT Dno FROM EMPLOYEE
+              GROUP BY Dno
+              HAVING SUM(Salary) > 200000));</pre><p>Assertion kalıbı: kuralı bozan satırları bulan bir sorgu yaz ve NOT EXISTS içine koy. MySQL assertion desteklemez; aynı kural orada trigger'larla uygulanır.</p></div></li>
+</ol>
+
+</div></main>
+</body>
+</html>

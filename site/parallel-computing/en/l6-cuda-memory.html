@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compiling with nvcc and CUDA initialisation · Lecture 6 · Compilation and memory · Parallel Computing</title>
+<meta name="description" content="Lecture 6: runtime and driver API, compiling with nvcc (PTX, cubin, JIT, -arch/-code/-gencode, __CUDA_ARCH__), initialisation and timing, register/shared limits, local, shared, constant and texture memory.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+<script type="module" src="../js/learning-widgets.js"></script>
+<script type="module" src="../js/widgets.js"></script>
+</head>
+<body data-page="l6-cuda-memory">
+<main><div class="content">
+
+<h1>Compiling with nvcc and CUDA initialisation</h1>
+<p class="lead">How does a <code>.cu</code> file become code that runs on the GPU, and on which GPUs does it run? And when and how is each memory type (register, local, shared, global, constant, texture) used? Compilation is on this page; the memory types on <a href="l6-memory-map.html">6.2–6.4</a>, coalescing on <a href="coalescing.html">6.6–6.8</a>.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Tell the runtime API from the driver API.</li>
+    <li>Explain the compilation chain (.cu → PTX → SASS/cubin) and when JIT compilation kicks in.</li>
+    <li>Read a <code>-gencode</code> line and say which code is loaded on which GPU; time a kernel correctly.</li>
+  </ul>
+</div>
+
+<div class="callout why" data-label="The big picture">
+  <p><strong>The memory hierarchy is a workshop.</strong> The tool in your hand (a register) is instant but you hold few. The workbench (shared memory) is a few steps away, shared by the team, small. The shelf (L2) is further. The warehouse (global memory) holds everything but a round trip takes hundreds of clock cycles. Fast code keeps what it uses most in hand and on the bench, and makes bulk (coalesced) trips to the warehouse.</p>
+  <p>The lecture has two halves: first (on this page) how code is compiled and which GPUs it runs on (nvcc, PTX, cubin, compute capability), then each memory type: limits (registers, shared), global (coalescing, pitch), local, shared (banks), constant and texture (from 6.2 on).</p>
+</div>
+
+<h2>Programming interface: runtime and driver API</h2>
+<ul>
+  <li>CUDA C++ = a minimal set of extensions to C++ + a runtime library. Any source file containing these extensions must be compiled with <strong>nvcc</strong> (NVIDIA CUDA Compiler).</li>
+  <li><strong>Runtime API</strong> (starts with <code>cuda</code>, e.g. <code>cudaMalloc()</code>): host functions to allocate/free device memory, copy between host and device, manage multiple devices. Built on top of the lower-level <strong>driver API</strong> (starts with <code>cu</code>, e.g. <code>cuMemAlloc()</code>).</li>
+  <li>The driver API gives extra control: <strong>CUDA contexts</strong> (the analogue of host processes for the device) and <strong>CUDA modules</strong> (the analogue of dynamically loaded libraries). Kernel launches are more laborious (configuration and parameters via explicit calls), but modules can be loaded and unloaded as needed; it is language-independent (deals only with cubin objects).</li>
+  <li>The runtime API does initialisation, context and module management implicitly → shorter code, less control. Most applications use the runtime API; the two can be mixed when needed.</li>
+  <li><strong>Primary context:</strong> the runtime creates one per device per process (reference-counted), shared by all runtime users in the process. Synchronised with <code>cudaDeviceSynchronize()</code>, destroyed with <code>cudaDeviceReset()</code>. Trap: if one of the libraries (plug-ins) using CUDA in the same process calls <code>cudaDeviceReset()</code>, the others' context is destroyed without their knowledge.</li>
+  <li>A context has its own address space: the same pointer value in different contexts refers to different memory locations.</li>
+</ul>
+
+<h2>Compiling with nvcc</h2>
+<ul>
+  <li>Kernels can also be written in the CUDA instruction set architecture <strong>PTX</strong> (Parallel Thread Execution), analogous to assembly; C++ is usually more effective. Either way kernels must be compiled to binary code by nvcc.</li>
+  <li><strong>Offline compilation:</strong> nvcc separates host and device code; compiles device code to PTX and/or binary <strong>cubin</strong>; replaces the <code>&lt;&lt;&lt;…&gt;&gt;&gt;</code> syntax in host code with runtime calls that load and launch the kernel. The modified host code is output as C++ or, by invoking the host compiler, as object code.</li>
+  <li><strong>JIT (just-in-time) compilation:</strong> PTX loaded by an application at run time is compiled to binary by the driver. It increases load time but benefits from compiler improvements in new drivers, and is <strong>the only way to run on devices that did not exist</strong> when the application was compiled. The result is kept in the <strong>compute cache</strong>, invalidated when the driver is upgraded. Alternative: NVRTC (C++ → PTX at run time).</li>
+</ul>
+<div class="callout class">
+  <p><strong>The compilation chain</strong> (on the board): <code>.cu</code> (C/C++) → nvcc front end → <strong>PTX</strong> (virtual ISA, text) → <strong>ptxas</strong> → <strong>SASS</strong> (real machine code for a specific <code>sm_XY</code>; inside the cubin). PTX is the portable intermediate language, SASS is architecture-specific. To see the intermediate files: <code>nvcc -keep</code> or <code>-ptx</code>; to see SASS: <code>cuobjdump -sass</code>; register count: <code>--ptxas-options=-v</code>.</p>
+</div>
+
+<figure class="memmap" role="img" aria-label="Diagram of the nvcc compilation chain">
+<p class="fig-label"><span>Diagram</span> The nvcc compilation chain</p>
+<p class="fig-how">Compilation steps run left to right. The top path is device code, the bottom path host code; they end up in one executable.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 264" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrnv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<rect class="oc-blk" x="10.0" y="120.0" width="110.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-t" x="65.0" y="140" text-anchor="middle">app.cu</text>
+<text class="oc-s" x="65.0" y="157" text-anchor="middle">host + device</text>
+<rect class="oc-blk" x="160.0" y="120.0" width="100.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--text-2) 22%,var(--surface));stroke:var(--text-2)"/>
+<text class="oc-t" x="210.0" y="140" text-anchor="middle">nvcc</text>
+<text class="oc-s" x="210.0" y="157" text-anchor="middle">splits</text>
+<line class="oc-ln" x1="122.0" y1="143.0" x2="158.0" y2="143.0" marker-end="url(#oc-arrnv)"/>
+<rect class="oc-blk" x="300.0" y="40.0" width="120.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--s3) 22%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-t" x="360.0" y="60" text-anchor="middle">PTX</text>
+<text class="oc-s" x="360.0" y="77" text-anchor="middle">virtual ISA, text</text>
+<rect class="oc-blk" x="460.0" y="40.0" width="110.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--text-2) 22%,var(--surface));stroke:var(--text-2)"/>
+<text class="oc-t" x="515.0" y="60" text-anchor="middle">ptxas</text>
+<rect class="oc-blk" x="610.0" y="40.0" width="140.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--s3) 22%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-t" x="680.0" y="60" text-anchor="middle">SASS (cubin)</text>
+<text class="oc-s" x="680.0" y="77" text-anchor="middle">sm_XY</text>
+<line class="oc-ln" x1="262.0" y1="132.0" x2="298.0" y2="70.0" marker-end="url(#oc-arrnv)"/>
+<line class="oc-ln" x1="422.0" y1="63.0" x2="458.0" y2="63.0" marker-end="url(#oc-arrnv)"/>
+<line class="oc-ln" x1="572.0" y1="63.0" x2="608.0" y2="63.0" marker-end="url(#oc-arrnv)"/>
+<rect class="oc-blk" x="300.0" y="200.0" width="270.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-t" x="435.0" y="220" text-anchor="middle">host code: <<<…>>> → runtime calls</text>
+<text class="oc-s" x="435.0" y="237" text-anchor="middle">C++ compiler (gcc, MSVC)</text>
+<line class="oc-ln" x1="262.0" y1="154.0" x2="298.0" y2="220.0" marker-end="url(#oc-arrnv)"/>
+<rect class="oc-blk" x="610.0" y="200.0" width="140.0" height="46.0" rx="5" style="fill:color-mix(in srgb,var(--s7) 22%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-t" x="680.0" y="220" text-anchor="middle">executable</text>
+<text class="oc-s" x="680.0" y="237" text-anchor="middle">fatbinary</text>
+<line class="oc-ln" x1="572.0" y1="223.0" x2="608.0" y2="223.0" marker-end="url(#oc-arrnv)"/>
+<line class="oc-ln" x1="680.0" y1="88.0" x2="680.0" y2="198.0" marker-end="url(#oc-arrnv)"/>
+<text class="oc-s" x="688" y="140" style="fill:var(--text)">embedded</text>
+<path d="M360 88 C 360 150, 620 150, 640 198" marker-end="url(#oc-arrnv)" style="fill:none;stroke:var(--text-2);stroke-width:1.5;stroke-dasharray:4 3"/>
+<text class="oc-s" x="500" y="160" text-anchor="middle" style="fill:var(--text)">PTX can be embedded too → JIT</text>
+<text class="oc-s" x="10" y="280" style="fill:var(--text)">At run time: if there is SASS for the GPU it is loaded directly; otherwise the driver compiles the embedded PTX for that GPU (JIT).</text>
+</svg></div>
+<figcaption>PTX is an intermediate language not tied to one GPU; SASS is real machine code for one architecture (<code>sm_XY</code>). Because the fatbinary can carry both, the program loads fast on today's GPU and can still run, through JIT, on a GPU that did not exist when it was compiled.</figcaption>
+</figure>
+
+<h3>PTX and binary compatibility</h3>
+<ul>
+  <li><strong>Binary (cubin) compatibility:</strong> a cubin is architecture-specific; <code>-code=sm_80</code> produces code for compute capability 8.0. A cubin for X.y runs only on X.z devices with z ≥ y: <strong>forward within the same major</strong>; not backward or across majors. (This rule is for desktop and server GPUs; it does not hold on NVIDIA's embedded Tegra chips.)</li>
+  <li><strong>PTX compatibility:</strong> some PTX instructions exist only on higher compute capabilities (e.g. warp shuffle 5.0+).<ul><li><code>-arch</code>: the compute capability assumed when compiling C++ → PTX (always give it for performance).</li><li>PTX for X compiles to binary for any capability <strong>equal or greater</strong> than X; but a binary from older PTX cannot use newer hardware features (a Volta 7.0 binary from Pascal 6.0 PTX does not use Tensor Cores).</li></ul></li>
+  <li><strong>Application compatibility:</strong> to run on future architectures (for which no binary can be generated yet), an application must contain <strong>PTX</strong> to be JIT-compiled.</li>
+</ul>
+<pre class="code" data-run="arch_info.cu" data-run-note="A command line; the program prints your GPU's compute capability and the loaded code's __CUDA_ARCH__. Try the -gencode flags with ✎." data-title="-gencode example (slides 19–20)">
+nvcc x.cu -gencode arch=compute_50,code=sm_50
+          -gencode arch=compute_60,code=sm_60
+          -gencode arch=compute_70,code=\"compute_70,sm_70\"
+</pre>
+<table class="simple">
+  <thead><tr><th>Device</th><th>Code that runs</th></tr></thead>
+  <tbody>
+    <tr><td>5.0, 5.2</td><td>5.0 binary</td></tr>
+    <tr><td>6.0, 6.1</td><td>6.0 binary</td></tr>
+    <tr><td>7.0, 7.5</td><td>7.0 binary</td></tr>
+    <tr><td>8.0, 8.6</td><td>7.0 PTX, JIT-compiled at run time</td></tr>
+  </tbody>
+</table>
+<p>For architecture-specific code paths, the <code>__CUDA_ARCH__</code> macro: defined only in device code; equal to 800 with <code>-arch=compute_80</code>.</p>
+
+<h2>Initialisation and timing</h2>
+<ul>
+  <li>Since CUDA 12.0, <code>cudaInitDevice()</code> and <code>cudaSetDevice()</code> initialise the runtime and the device's primary context. Without them the runtime uses device 0 and initialises itself on the first API call (that call is slow, and its error code comes from there). Before 12.0: <code>cudaFree(0)</code> to isolate initialisation.</li>
+  <li>When the context is created, device code is JIT-compiled if necessary and loaded into device memory.</li>
+  <li><strong>The GPU is a coprocessor;</strong> the CPU boots the OS, "the CPU runs the show".</li>
+  <li>When timing: (1) the GPU must already be initialised (no cold runs), (2) the code must have finished. <strong>Kernel launches are asynchronous</strong>: call <code>cudaDeviceSynchronize()</code> after the kernel and before taking the time. (Otherwise you measure "miraculously short" times.) Example: <code>texRotate.cu</code>, the texture-based image rotation shared in class, times kernel + <code>cudaDeviceSynchronize()</code> in each of 100 repetitions and averages.</li>
+</ul>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="3">
+  <p>What lets the code run on a new GPU that did not exist when the application was compiled?</p>
+  <ol>
+    <li data-why="SASS is specific to an architecture; it does not run on a new one.">Embedding SASS for sm_XY only</li>
+    <li data-why="-O3 is an optimisation level; it does not give compatibility.">Compiling with -O3</li>
+    <li data-why="Correct: if PTX is embedded in the binary, the driver JIT-compiles it for the new GPU.">Embedding PTX in the binary (JIT compilation)</li>
+    <li data-why="The driver API also needs PTX or a cubin; it is not a fix on its own.">Using the driver API</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="2">
+  <p>When timing a kernel, why call <code>cudaDeviceSynchronize()</code> before taking the end time?</p>
+  <ol>
+    <li data-why="Launching a kernel does not trigger compilation.">To wait for the kernel to compile</li>
+    <li data-why="Correct: kernel launches are asynchronous; without synchronising you only measure the launch.">Because launches are asynchronous; otherwise a tiny time is measured</li>
+    <li data-why="The GPU is initialised on the first call; that is a separate warm-up issue.">To initialise the GPU</li>
+    <li data-why="Synchronising does not clear memory.">To clear stale data in memory</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

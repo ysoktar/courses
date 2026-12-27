@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CGMA, memory types, tiling with shared memory · Lecture 5 · CUDA programming · Parallel Computing</title>
+<meta name="description" content="Lecture 5: vector/matrix addition, matrix multiplication, cudaMalloc/cudaMemcpy/cudaFree, kernels and function qualifiers, blockIdx/threadIdx, __syncthreads, warps and latency hiding, CGMA, memory types, tiled matmul.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+<script type="module" src="../js/widgets.js"></script>
+<script type="module" src="../js/learning-widgets.js"></script>
+</head>
+<body data-page="l5-tiling">
+<main><div class="content">
+
+<h1>CGMA, memory types, tiling with shared memory</h1>
+<p class="lead">The kernel of 5.2 is correct but slow: two global reads for every multiply-add. This page measures that with one number (CGMA) and fixes it with shared-memory tiles.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Compute the CGMA ratio and show why the simple matmul kernel is memory bound.</li>
+    <li>State the scope and lifetime of the CUDA memory types.</li>
+    <li>Trace which elements a tiled-matmul phase loads; explain why global traffic drops T times.</li>
+  </ul>
+</div>
+
+<h2>Memory access efficiency: CGMA</h2>
+<ul>
+  <li>The simple matmul kernel of 5.2 reaches only a small fraction of the hardware's potential: threads repeatedly load <strong>overlapping input data</strong> from global memory.</li>
+  <li>Global memory = DRAM: hundreds of clock cycles of latency, limited bandwidth. Latency hiding helps, but not if everyone accesses global memory all the time.</li>
+  <li><strong>CGMA</strong> (compute to global memory access): the number of FP operations per global memory access in a region. The matmul inner loop does 2 global reads and 1 multiply + 1 add per iteration → <strong>CGMA = 1</strong>.</li>
+</ul>
+<div class="formula-box">G80: 86.4 GB/s global bandwidth
+  86.4 / 4 B = 21.6 billion floats/s can be loaded
+  CGMA = 1  →  at most 21.6 GFLOPS
+  Peak 367 GFLOPS  →  21.6 / 367 ≈ 6%
+CGMA must be raised for higher performance.</div>
+<p>The same ratio in bytes is the <strong>arithmetic intensity</strong> (FLOP/byte = CGMA / 4); attainable speed = min(peak, intensity × bandwidth) (the roofline). Pick a CGMA and see where naive and tiled matmul land; the other ratios: <a href="calculations.html#tiling">calculation questions</a>.</p>
+<div class="wgt-mount" data-widget="roofline" data-preset="g80naive"></div>
+
+<h2>CUDA memory types</h2>
+<p>All memory types together in one diagram, one table and one example kernel: <a href="l6-memory-map.html">6.2 (GPU memory: one picture and its limits)</a>. Here we give only the basic table.</p>
+<table class="simple">
+  <thead><tr><th>Declaration</th><th>Memory</th><th>Scope</th><th>Lifetime</th><th>Speed / note</th></tr></thead>
+  <tbody>
+    <tr><td>Automatic scalar variable (<code>int i;</code>)</td><td>Register</td><td>Thread</td><td>Kernel/thread</td><td>Very fast, on-chip. Limited: spills if exceeded.</td></tr>
+    <tr><td>Automatic array (<code>float a[N];</code>)</td><td>Local (in global)</td><td>Thread</td><td>Kernel/thread</td><td>As slow as global (may go to registers if indexed with constants).</td></tr>
+    <tr><td><code>__shared__ float s[N];</code></td><td>Shared</td><td>Block</td><td>Kernel/block</td><td>Very fast, on-chip, cooperation within a block.</td></tr>
+    <tr><td><code>__device__ float g;</code> / <code>cudaMalloc</code></td><td>Global</td><td>Grid (+host API)</td><td>Application</td><td>Large, slow: one read from DRAM takes ≈ 400–600 clock cycles.</td></tr>
+    <tr><td><code>__constant__ float c[N];</code> (outside functions)</td><td>Constant</td><td>All grids</td><td>Application</td><td>In global memory but cached; very fast when all read the same address. ~64 KB total. Read-only from kernels.</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>Global, local and constant memory can be written and read by the host via API calls. Registers and shared memory are on-chip.</li>
+  <li>The total registers are divided among the running threads. If the compiled code's registers per thread exceed the limit: <strong>register spill</strong>, the excess goes to local memory, i.e. per-thread global memory access; very slow.</li>
+  <li>The scope of a <code>__shared__</code> variable is the block: all threads of the block see the same version; its contents vanish when the kernel ends. For holding the portion of global data heavily used in an execution phase. Algorithms may need adjusting to create phases that focus on small portions of global memory.</li>
+  <li>A <code>__constant__</code> declaration must be outside any function body; its scope is all grids, its lifetime the whole application. Often used for input values to kernels.</li>
+</ul>
+
+<h2>Tiling with shared memory</h2>
+<p>The basic trade-off: global memory is large but slow, shared memory small but fast. Strategy: partition the data into <strong>tiles</strong> that each fit in shared memory; the computations on tiles must be doable independently. (Not every data structure can be tiled for every kernel.)</p>
+
+<figure class="memmap" role="img" aria-label="Tiled matrix multiplication diagram">
+<p class="fig-label"><span>Diagram</span> The tiles one block uses in tiled matrix multiplication</p>
+<p class="fig-how">P = M × N, the matrices split into 4×4 tiles. Red: the P tile this block computes; light blue: the strips it needs; green: the tiles loaded into shared in the current phase.</p>
+<div class="oc-scroll"><svg viewBox="0 14 760 336" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrti" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<rect class="oc-box" x="250.0" y="52.0" width="144.0" height="144.0" rx="2"/>
+<rect class="oc-seg2" x="322.0" y="52.0" width="36.0" height="36.0" rx="0"/>
+<rect class="oc-run" x="322.0" y="88.0" width="36.0" height="36.0" rx="0"/>
+<rect class="oc-seg2" x="322.0" y="124.0" width="36.0" height="36.0" rx="0"/>
+<rect class="oc-seg2" x="322.0" y="160.0" width="36.0" height="36.0" rx="0"/>
+<line x1="286" y1="52" x2="286" y2="196" style="stroke:var(--border)"/><line x1="250" y1="88" x2="394" y2="88" style="stroke:var(--border)"/>
+<line x1="322" y1="52" x2="322" y2="196" style="stroke:var(--border)"/><line x1="250" y1="124" x2="394" y2="124" style="stroke:var(--border)"/>
+<line x1="358" y1="52" x2="358" y2="196" style="stroke:var(--border)"/><line x1="250" y1="160" x2="394" y2="160" style="stroke:var(--border)"/>
+<text class="oc-t" x="322" y="46" text-anchor="middle">N</text>
+<rect class="oc-box" x="90.0" y="200.0" width="144.0" height="144.0" rx="2"/>
+<rect class="oc-seg2" x="90.0" y="236.0" width="36.0" height="36.0" rx="0"/>
+<rect class="oc-run" x="126.0" y="236.0" width="36.0" height="36.0" rx="0"/>
+<rect class="oc-seg2" x="162.0" y="236.0" width="36.0" height="36.0" rx="0"/>
+<rect class="oc-seg2" x="198.0" y="236.0" width="36.0" height="36.0" rx="0"/>
+<line x1="126" y1="200" x2="126" y2="344" style="stroke:var(--border)"/><line x1="90" y1="236" x2="234" y2="236" style="stroke:var(--border)"/>
+<line x1="162" y1="200" x2="162" y2="344" style="stroke:var(--border)"/><line x1="90" y1="272" x2="234" y2="272" style="stroke:var(--border)"/>
+<line x1="198" y1="200" x2="198" y2="344" style="stroke:var(--border)"/><line x1="90" y1="308" x2="234" y2="308" style="stroke:var(--border)"/>
+<text class="oc-t" x="162" y="194" text-anchor="middle">M</text>
+<rect class="oc-box" x="250.0" y="200.0" width="144.0" height="144.0" rx="2"/>
+<rect class="oc-hot" x="322.0" y="236.0" width="36.0" height="36.0" rx="0" style="stroke-width:2.5"/>
+<line x1="286" y1="200" x2="286" y2="344" style="stroke:var(--border)"/><line x1="250" y1="236" x2="394" y2="236" style="stroke:var(--border)"/>
+<line x1="322" y1="200" x2="322" y2="344" style="stroke:var(--border)"/><line x1="250" y1="272" x2="394" y2="272" style="stroke:var(--border)"/>
+<line x1="358" y1="200" x2="358" y2="344" style="stroke:var(--border)"/><line x1="250" y1="308" x2="394" y2="308" style="stroke:var(--border)"/>
+<text class="oc-t" x="322" y="194" text-anchor="middle">P</text>
+<text class="oc-r" x="340.0" y="258.0" text-anchor="middle">P</text>
+<text class="oc-t" x="144.0" y="258.0" text-anchor="middle">M₁</text>
+<text class="oc-t" x="340.0" y="110.0" text-anchor="middle">N₁</text>
+<rect class="oc-sm" x="460.0" y="40.0" width="290.0" height="300.0" rx="10"/>
+<text class="oc-t" x="470" y="60">The block's shared memory</text>
+<rect class="oc-run" x="470.0" y="72.0" width="57.6" height="57.6" rx="3"/>
+<text class="oc-t" x="498.8" y="104.8" text-anchor="middle">Ns</text>
+<rect class="oc-run" x="550.0" y="72.0" width="57.6" height="57.6" rx="3"/>
+<text class="oc-t" x="578.8" y="104.8" text-anchor="middle">Ms</text>
+<path class="oc-ln" d="M144.0 236 C 144.0 0, 530 -10, 578.8 70" marker-end="url(#oc-arrti)"/>
+<line class="oc-ln" x1="358.0" y1="106.0" x2="468.0" y2="100.0" marker-end="url(#oc-arrti)"/>
+<text class="oc-t" x="470" y="160">phase m = 1 (one of 4):</text>
+<text class="oc-s" x="470" y="186" style="fill:var(--text)">1) each thread loads 1 M + 1 N element</text>
+<text class="oc-s" x="470" y="212" style="fill:var(--text)">2) __syncthreads()  (tiles are full)</text>
+<text class="oc-s" x="470" y="238" style="fill:var(--text)">3) T multiply-adds, all from shared</text>
+<text class="oc-s" x="470" y="264" style="fill:var(--text)">4) __syncthreads()  (everyone is done)</text>
+<text class="oc-s" x="470" y="290" style="fill:var(--text)">then m = 2: tiles slide right / down</text>
+<text class="oc-s" x="470" y="328">P tile = M row strip × N column strip</text>
+</svg></div>
+<figcaption>Block (bx, by) = (2, 1) computes the red-framed P tile. For that it needs row strip 1 of M and column strip 2 of N (light blue). In each phase one tile of each strip (green) is loaded into shared and used between two barriers. Each global element is read once per block and used T times: global reads drop T-fold.</figcaption>
+</figure>
+
+<h3>Overlapping global reads by threads</h3>
+<p>The small example in the slides: P computed by four 2×2 blocks. The four threads of block (0,0) compute Pd<sub>0,0</sub>, Pd<sub>1,0</sub>, Pd<sub>0,1</sub>, Pd<sub>1,1</sub>. Each thread reads 4 elements of Md and 4 of Nd, and thread(0,0) and thread(1,0) <strong>both</strong> read all of row 0 of Md. During block (0,0) every Md and Nd element is read exactly twice: if the threads cooperate to load each element once, global traffic halves.</p>
+<p>In general, in an N×N block each element is read by N threads; if the threads cooperate, the possible reduction is <strong>N times</strong>. 16×16 → global traffic 1/16.</p>
+<div class="formula-box">16×16 block, NO shared memory:  16·16 threads × (width + width) reads = 16·16·2·width
+16×16 block, WITH shared memory: each element read once          = 16·width·2
+Ratio: (16·16·2·width) / (16·width·2) = 16</div>
+<div class="callout discuss">
+  <p><strong>Slides 86 and 88: "What about 16×8?", "1024×1024 matrices, 32×8 blocks?"</strong> A BX×BY block computes a BY-row × BX-column tile of P.</p><ul><li>Without shared memory: <code>BX·BY·2·width</code> reads.</li><li>With tiles: <code>BY·width</code> from M + <code>BX·width</code> from N.</li><li>Reduction = <code>2·BX·BY / (BX + BY)</code>: 16×8 → 256/24 ≈ <strong>10.7×</strong>; 32×8 → 512/40 = <strong>12.8×</strong> (independent of the matrix size). For a square T×T it is T.</li></ul>
+</div>
+
+<h3>Intuition: tracing one phase with numbers</h3>
+<p>A small example: <code>width = 4</code>, <code>TILE_WIDTH = 2</code>, so 4 blocks of 2×2 and 4 threads per block. Block <code>(0,0)</code> computes the top-left 2×2 tile of P (P<sub>00</sub>, P<sub>01</sub>, P<sub>10</sub>, P<sub>11</sub>). The dot product has length 4, so there are <code>width/T = 2</code> phases:</p>
+<table class="simple">
+  <thead><tr><th>Phase</th><th>Into Mds (from M)</th><th>Into Nds (from N)</th><th>Added to each thread's Pvalue</th></tr></thead>
+  <tbody>
+    <tr><td>m = 0</td><td>M rows 0–1, columns 0–1</td><td>N rows 0–1, columns 0–1</td><td>terms k = 0, 1: M[r][0]·N[0][c] + M[r][1]·N[1][c]</td></tr>
+    <tr><td>m = 1</td><td>M rows 0–1, columns 2–3</td><td>N rows 2–3, columns 0–1</td><td>terms k = 2, 3: M[r][2]·N[2][c] + M[r][3]·N[3][c]</td></tr>
+  </tbody>
+</table>
+<p>After the two phases each thread has summed all 4 terms (as in the CPU version). The difference: the two elements of row 0 of M are read from global memory <strong>once</strong> per phase, and both threads of that row use them from shared memory. In a T×T tile each element is used by T threads, so global traffic drops T times.</p>
+<h3>The tiled matmul kernel</h3>
+<p>Threads <strong>cooperatively</strong> load Md and Nd elements into shared memory, then use them in their dot products. Since shared memory is small, Md and Nd are divided into tiles that fit, and the dot product is split into <strong>phases</strong>: in phase <code>m</code> each thread loads one element from the M tile and one from the N tile.</p>
+<pre class="code" data-run="matmul_gpu.cu" data-title="Slide 90">
+// Host: the code that launches the kernel
+dim3 dimBlock(TILE_WIDTH, TILE_WIDTH);                 // blockDim = (16, 16, 1): 256 threads
+dim3 dimGrid(width / TILE_WIDTH, width / TILE_WIDTH);  // gridDim  = (width/16, width/16, 1)
+MatrixMulKernel&lt;&lt;&lt;dimGrid, dimBlock&gt;&gt;&gt;(Md, Nd, Pd, width);
+
+// Kernel (device):
+__global__ void MatrixMulKernel(float* Md, float* Nd, float* Pd, int width)
+{
+    __shared__ float Mds[TILE_WIDTH][TILE_WIDTH];
+    __shared__ float Nds[TILE_WIDTH][TILE_WIDTH];
+    int bx = blockIdx.x;
+    int by = blockIdx.y;
+    int tx = threadIdx.x;
+    int ty = threadIdx.y;
+    int Row = by * TILE_WIDTH + ty;     // this thread's row of P
+    int Col = bx * TILE_WIDTH + tx;     // this thread's column of P
+    float Pvalue = 0;
+    for (int m = 0; m &lt; width / TILE_WIDTH; ++m) {           // phase loop
+        Mds[ty][tx] = Md[Row * width + (m * TILE_WIDTH + tx)];   // M[Row][m*T + tx]
+        Nds[ty][tx] = Nd[(m * TILE_WIDTH + ty) * width + Col];   // N[m*T + ty][Col]
+        __syncthreads();                                      // (1) tiles filled
+        for (int k = 0; k &lt; TILE_WIDTH; ++k)
+            Pvalue += Mds[ty][k] * Nds[k][tx];
+        __syncthreads();                                      // (2) everyone done using them
+    }
+    Pd[Row * width + Col] = Pvalue;
+}
+</pre>
+<ul>
+  <li><strong>Loading M:</strong> row <code>Row</code> fixed (the thread's row), column <code>m*T + tx</code>: column <code>tx</code> of the tile in phase m. <code>tx</code> is consecutive within a warp → coalesced.</li>
+  <li><strong>Loading N:</strong> row <code>m*T + ty</code>, column <code>Col</code>: row <code>ty</code> of the tile in phase m. Again <code>tx</code> (inside Col) is on the right → coalesced.</li>
+  <li><strong>Computing:</strong> <code>Mds[ty][k]</code> = element k of the P row, <code>Nds[k][tx]</code> = element k of the P column. In total <code>width/T</code> phases × <code>T</code> terms = <code>width</code> terms, as in the CPU version.</li>
+  <li><strong>Why two barriers?</strong> (1) After the writes: <code>Mds[ty][k]</code>, <code>Nds[k][tx]</code> loaded by other threads will be read; not before the tile is full. (2) After the computation: the next phase overwrites <code>Mds/Nds</code>; a fast thread must not write while others are still reading.</li>
+  <li>Global reads per thread: naive <code>2·width</code>, tiled <code>2·width/T</code> → T times fewer. This code assumes <code>width</code> is a multiple of <code>TILE_WIDTH</code>.</li>
+</ul>
+<div class="wgt-mount" data-widget="tiling"></div>
+<h3>Apply: M, N and P tile loads beside the code</h3>
+<div data-learning="tile"></div>
+<h3>A non-square block: tiled matmul with an 8×32 block</h3>
+<p>A past midterm 2 question gave the configuration <code>&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;</code> and asked for the shared-memory version of the same kernel.</p>
+<p>The tiled kernel in the slides assumes a square <code>TILE_WIDTH × TILE_WIDTH</code> block (<code>Mds[ty][tx]</code>, <code>Nds[ty][tx]</code>, each thread loads one element of each matrix). With 8×32 blocks this does not work directly; the P tile is <strong>32 rows × 8 columns</strong>. Choosing a phase width (along k) of <code>TK = 8</code>:</p>
+<pre class="code" data-run="matmul_rect.cu" data-title="Tiled matmul for 8×32 blocks (P: 96×24, M: 96×K, N: K×24)">
+#define BX 8    // blockDim.x  = number of columns of the P tile
+#define BY 32   // blockDim.y  = number of rows of the P tile
+#define TK 8    // width taken along k in each phase
+
+__global__ void MatMulTiled(const float* M, const float* N, float* P, int K, int Pcols)
+{
+    __shared__ float Mds[BY][TK];   // 32×8 = 256 elements: every thread loads one
+    __shared__ float Nds[TK][BX];   //  8×8 =  64 elements: only threads with ty &lt; 8 load
+    int tx = threadIdx.x;
+    int ty = threadIdx.y;
+    int row = blockIdx.y * BY + ty;
+    int col = blockIdx.x * BX + tx;
+    float sum = 0;
+    for (int m = 0; m &lt; K / TK; ++m) {
+        Mds[ty][tx] = M[row * K + (m * TK + tx)];
+        if (ty &lt; TK)
+            Nds[ty][tx] = N[(m * TK + ty) * Pcols + col];
+        __syncthreads();                  // tiles completely filled (OUTSIDE the if!)
+        for (int k = 0; k &lt; TK; ++k)
+            sum += Mds[ty][k] * Nds[k][tx];
+        __syncthreads();                  // nobody overwrites for the next phase before all are done
+    }
+    P[row * Pcols + col] = sum;
+}
+
+dim3 grid(3, 3);       // 3×3 blocks of 8×32 threads
+dim3 block(BX, BY);
+MatMulTiled&lt;&lt;&lt;grid, block&gt;&gt;&gt;(M, N, P, K, C);   // C = 24 columns
+</pre>
+<ul>
+  <li>Shared memory per block: (32·8 + 8·8)·4 B = 1280 B.</li>
+  <li>Global reads: one block reads 32×K elements of M and K×8 of N = 40K; the naive version reads 256 threads × 2K = 512K. Reduction 512/40 = <strong>12.8×</strong>. General formula (BX×BY block): <code>2·BX·BY / (BX + BY)</code>; for a square T×T this reduces to <code>T</code> (the slides' "16×16 → 16 times").</li>
+  <li>Alternative: <code>TK = 32</code> with <code>Mds[32][32]</code> (each thread loads 4 elements) and <code>Nds[32][8]</code> (each thread 1). Fewer phases, more shared memory. Whichever you choose in the exam, write clearly <strong>who loads what</strong> and the <strong>two <code>__syncthreads()</code></strong>.</li>
+</ul>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="2">
+  <p>The inner loop of the simple matmul kernel reads one element of Md and one of Nd per step and does one multiply and one add. What is the CGMA?</p>
+  <ol>
+    <li data-why="Two operations per two reads.">0.5</li>
+    <li data-why="Correct: 2 floating-point operations / 2 global reads = 1.">1</li>
+    <li data-why="There are 2 reads, not 1.">2</li>
+    <li data-why="T is the improvement after tiling.">16</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="1">
+  <p>In tiled matmul, why is <code>__syncthreads()</code> needed after loading a tile and before using it?</p>
+  <ol>
+    <li data-why="Correct: each thread will read tile elements other threads loaded; reading before all are loaded sees stale data.">So that elements loaded by other threads are not read before they are ready</li>
+    <li data-why="Global writes become visible at the end of the kernel; the barrier is not for that.">To order the writes to global memory</li>
+    <li data-why="The barrier is per block; it does not synchronise blocks.">To synchronise all blocks</li>
+    <li data-why="Registers are private to a thread; they are not shared.">To share registers</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

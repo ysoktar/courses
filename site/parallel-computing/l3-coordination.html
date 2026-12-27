@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deadlock, atomikler, monitörler · Lecture 3 · Thread'ler · Paralel Hesaplama</title>
+<meta name="description" content="Lecture 3: thread nedir, C++11 thread, data race ve race condition, lock/mutex/semafor, tutarlılık modelleri, deadlock/livelock/starvation, producer-consumer, atomikler, CAS ve LL/SC, bellek sıralaması, monitör ve condition variable, future/packaged_task, thread havuzu, fiber.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+<script type="module" src="js/learning-widgets.js"></script>
+</head>
+<body data-page="l3-coordination">
+<main><div class="content">
+
+<h1>Deadlock, atomikler, monitörler</h1>
+<p class="lead">3.1'deki araçlar yarışları önler; bu sayfa onları birlikte kullanınca çıkan soruları ele alıyor: bellek hangi sırayla görünür, kilitler nasıl kilitlenir, thread'ler birbirini nasıl bekler?</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Deadlock, livelock ve starvation'ı tanımlayıp deadlock'u önlemenin pratik yolunu söylemek.</li>
+    <li>Producer-consumer problemini semafor ve mutex ile doğru sırada çözmek.</li>
+    <li>Atomik işlemleri, CAS'ı ve monitör/condition variable kullanımını açıklamak.</li>
+  </ul>
+</div>
+
+<h2>Bellek tutarlılık modelleri</h2>
+<ul>
+  <li>Tasarım kaygıları: önbellek <strong>tutarlılığı</strong> (coherence, aynı adres) ve bellek <strong>tutarlılık modeli</strong> (consistency, farklı adreslere işlemlerin görünme sırası).</li>
+  <li><strong>Sequential consistency:</strong> paylaşılan nesnelere olaylar tek tek bir sırada oluyormuş gibi görünmeli ve her thread için program sırasında etki etmeli. Yani farklı thread'lerin işlemleri iç içe geçebilir, ama ortaya çıkan genel sıra, aynı işlemler tek bir thread'de sırayla yapılsaydı da oluşabilecek bir sıra olmalıdır.</li>
+  <li>Yüksek seviyeli dillerde derleyici optimizasyonları üretilen kodu seri çeviriden çok farklı yapabilir (komut yeniden sıralama), ama sonuç sequential consistency'yi korur (tek thread açısından).</li>
+</ul>
+
+<h2>Ters gidebilecekler: deadlock, livelock, starvation</h2>
+<table class="simple">
+  <thead><tr><th>Durum</th><th>Tanım</th><th>CPU kullanımı</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Deadlock</strong></td><td>İki veya daha fazla thread, ellerindeki kaynakları bırakmadan diğerinin kaynağını sonsuza kadar bekler (P1 R2'yi, P2 R1'i tutar; ikisi de diğerini ister). Kimse ilerlemez.</td><td>Düşük (uyuyorlar)</td></tr>
+    <tr><td><strong>Livelock</strong></td><td>Thread'ler bloklu değil ama birbirine tepki vermekle meşgul; ilerleme yok (dar koridorda iki kişinin aynı yöne kaçması).</td><td>Yüksek (kilit mekanizmasına harcanır)</td></tr>
+    <tr><td><strong>Starvation</strong></td><td>Devam edebilecek bir thread'in yürütmesi süresiz ertelenir; öncelikler ya da adaletsiz zamanlama (P1 ve P3 sırayla alır, P2 hiç alamaz). Deadlock yok.</td><td>Normal</td></tr>
+  </tbody>
+</table>
+
+<div class="callout key">
+  <p><strong>Deadlock nasıl önlenir?</strong> <span class="badge-class">ek bilgi</span> Dört koşul birlikte gerekir: karşılıklı dışlama, tut ve bekle, elden alınamama, <strong>döngüsel bekleme</strong>. En pratik önlem döngüyü kırmak: herkes kilitleri <strong>aynı sırada</strong> alsın (önce R1, sonra R2). C++17: <code>std::scoped_lock lk(m1, m2);</code> birden çok mutex'i deadlock'suz alır.</p>
+</div>
+<figure class="memmap" role="img" aria-label="Deadlock grafı şeması">
+<p class="fig-label"><span>Şema</span> Deadlock: kaynak bekleme grafında döngü</p>
+<p class="fig-how">Daire = thread (P), kare = kilit/kaynak (R). Kaynaktan thread'e ok: "tutuyor"; thread'den kaynağa ok: "istiyor".</p>
+<div class="oc-scroll"><svg viewBox="0 12 760 268" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrdl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="20" y="30">Farklı sırada kilitleme</text>
+<line x1="70.0" y1="178.0" x2="70.0" y2="124.0" marker-end="url(#oc-arrdl)" style="stroke:var(--s8);stroke-width:2.5"/>
+<text class="oc-s" x="80.0" y="151.0" text-anchor="start" style="fill:var(--text)">tutuyor</text>
+<line x1="102.0" y1="90.0" x2="256.0" y2="90.0" marker-end="url(#oc-arrdl)" style="stroke:var(--s8);stroke-width:2.5"/>
+<text class="oc-s" x="179.0" y="82.0" text-anchor="middle" style="fill:var(--text)">istiyor</text>
+<line x1="290.0" y1="122.0" x2="290.0" y2="176.0" marker-end="url(#oc-arrdl)" style="stroke:var(--s8);stroke-width:2.5"/>
+<text class="oc-s" x="300.0" y="149.0" text-anchor="start" style="fill:var(--text)">tutuyor</text>
+<line x1="258.0" y1="210.0" x2="104.0" y2="210.0" marker-end="url(#oc-arrdl)" style="stroke:var(--s8);stroke-width:2.5"/>
+<text class="oc-s" x="181.0" y="202.0" text-anchor="middle" style="fill:var(--text)">istiyor</text>
+<circle cx="70" cy="90" r="28" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1);stroke-width:1.5"/>
+<text class="oc-t" x="70" y="95" text-anchor="middle">P1</text>
+<circle cx="290" cy="210" r="28" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1);stroke-width:1.5"/>
+<text class="oc-t" x="290" y="215" text-anchor="middle">P2</text>
+<rect class="oc-blk" x="262.0" y="68.0" width="56.0" height="44.0" rx="4" style="fill:color-mix(in srgb,var(--s7) 25%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-t" x="290" y="95" text-anchor="middle">R1</text>
+<rect class="oc-blk" x="42.0" y="188.0" width="56.0" height="44.0" rx="4" style="fill:color-mix(in srgb,var(--s7) 25%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-t" x="70" y="215" text-anchor="middle">R2</text>
+<text class="oc-r" x="20" y="268">döngü var ⇒ deadlock: kimse ilerleyemez</text>
+<text class="oc-t" x="420" y="30">İkisi de önce R1'i alır</text>
+<line x1="658.0" y1="90.0" x2="504.0" y2="90.0" marker-end="url(#oc-arrdl)" style="stroke:var(--text-2);stroke-width:1.5"/>
+<text class="oc-s" x="581.0" y="82.0" text-anchor="middle" style="fill:var(--text)">tutuyor</text>
+<line x1="470.0" y1="178.0" x2="470.0" y2="124.0" marker-end="url(#oc-arrdl)" style="stroke:var(--text-2);stroke-width:1.5"/>
+<text class="oc-s" x="480.0" y="151.0" text-anchor="start" style="fill:var(--text)">tutuyor</text>
+<line x1="690.0" y1="178.0" x2="690.0" y2="124.0" marker-end="url(#oc-arrdl)" style="stroke:var(--text-2);stroke-width:1.5"/>
+<text class="oc-s" x="700.0" y="151.0" text-anchor="start" style="fill:var(--text)">bekliyor</text>
+<circle cx="470" cy="90" r="28" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1);stroke-width:1.5"/>
+<text class="oc-t" x="470" y="95" text-anchor="middle">P1</text>
+<circle cx="690" cy="210" r="28" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1);stroke-width:1.5"/>
+<text class="oc-t" x="690" y="215" text-anchor="middle">P2</text>
+<rect class="oc-blk" x="662.0" y="68.0" width="56.0" height="44.0" rx="4" style="fill:color-mix(in srgb,var(--s7) 25%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-t" x="690" y="95" text-anchor="middle">R1</text>
+<rect class="oc-blk" x="442.0" y="188.0" width="56.0" height="44.0" rx="4" style="fill:color-mix(in srgb,var(--s7) 25%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-t" x="470" y="215" text-anchor="middle">R2</text>
+<text class="oc-ok" x="420" y="268">döngü yok: P1 bitirince P2 devam eder</text>
+</svg></div>
+<figcaption>Solda P1 R2'yi tutup R1'i, P2 R1'i tutup R2'yi istiyor: oklar bir döngü kapatıyor ve dört koşul (karşılıklı dışlama, tut ve bekle, elden alınamama, döngüsel bekleme) birlikte sağlanıyor. Sağda herkes kilitleri aynı sırada alıyor; döngü oluşamaz.</figcaption>
+</figure>
+
+<h2>Producer-consumer problemi</h2>
+<p>Üreticiler ortak bir tampona (ör. <code>BUFFSIZE = 100</code>) öğe koyar, tüketiciler alır. İki semafor ve bir mutex: <code>slotsAvail</code> boş yerleri sayar (başta BUFFSIZE), <code>resAvail</code> dolu yerleri sayar (başta 0), mutex (<code>l</code>) tampon indekslerini korur.</p>
+<pre class="code" data-run="prodcons.cpp" data-run-note="Sözde kod; çalışan hâli 2 üretici, 3 tüketici, BUFFSIZE = 100." data-title="Senkronizasyonlu sözde kod">
+// producer
+slotsAvail.acquire();
+l.acquire();
+buffer[in] = item;
+in = (in + 1) % BUFFSIZE;
+l.release();
+resAvail.release();
+
+// consumer
+resAvail.acquire();
+l.acquire();
+item = buffer[out];
+out = (out + 1) % BUFFSIZE;
+l.release();
+slotsAvail.release();
+</pre>
+<p>Senkronizasyon olmazsa: dolu tampona yazma (eski veri kaybolur), boş tampondan okuma, iki thread'in aynı <code>in</code>/<code>out</code> indeksini (sıradaki yazma/okuma yeri) kullanması. Sonlandırma: paylaşılan bir değişkenle (ör. üretilecek toplam sayı) ya da tüketicilere özel "bitti" mesajı (poison pill) göndererek.</p>
+
+<figure class="memmap" role="img" aria-label="Producer-consumer tampon şeması">
+<p class="fig-label"><span>Şema</span> Producer-consumer: döngüsel tampon ve iki semafor</p>
+<p class="fig-how">Halka 12 yerlik tampon; yeşil yuvalar dolu (okunmayı bekliyor), gri yuvalar boş. Oklar sıradaki yazma ve okuma yeri.</p>
+<div class="oc-scroll"><svg viewBox="0 20 760 288" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrpq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<path d="M380.0 45.0 A105 105 0 0 1 432.5 59.1 L410.0 98.0 A60 60 0 0 0 380.0 90.0Z" style="fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1.2"/>
+<text class="oc-s" x="401.4" y="74.3" text-anchor="middle">0</text>
+<path d="M432.5 59.1 A105 105 0 0 1 470.9 97.5 L432.0 120.0 A60 60 0 0 0 410.0 98.0Z" style="fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1.2"/>
+<text class="oc-s" x="438.3" y="95.7" text-anchor="middle">1</text>
+<path d="M470.9 97.5 A105 105 0 0 1 485.0 150.0 L440.0 150.0 A60 60 0 0 0 432.0 120.0Z" style="fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1.2"/>
+<text class="oc-s" x="459.7" y="132.6" text-anchor="middle">2</text>
+<path d="M485.0 150.0 A105 105 0 0 1 470.9 202.5 L432.0 180.0 A60 60 0 0 0 440.0 150.0Z" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3);stroke-width:1.2"/>
+<text class="oc-s" x="459.7" y="175.4" text-anchor="middle" style="fill:var(--text)">3</text>
+<path d="M470.9 202.5 A105 105 0 0 1 432.5 240.9 L410.0 202.0 A60 60 0 0 0 432.0 180.0Z" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3);stroke-width:1.2"/>
+<text class="oc-s" x="438.3" y="212.3" text-anchor="middle" style="fill:var(--text)">4</text>
+<path d="M432.5 240.9 A105 105 0 0 1 380.0 255.0 L380.0 210.0 A60 60 0 0 0 410.0 202.0Z" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3);stroke-width:1.2"/>
+<text class="oc-s" x="401.4" y="233.7" text-anchor="middle" style="fill:var(--text)">5</text>
+<path d="M380.0 255.0 A105 105 0 0 1 327.5 240.9 L350.0 202.0 A60 60 0 0 0 380.0 210.0Z" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3);stroke-width:1.2"/>
+<text class="oc-s" x="358.6" y="233.7" text-anchor="middle" style="fill:var(--text)">6</text>
+<path d="M327.5 240.9 A105 105 0 0 1 289.1 202.5 L328.0 180.0 A60 60 0 0 0 350.0 202.0Z" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3);stroke-width:1.2"/>
+<text class="oc-s" x="321.7" y="212.3" text-anchor="middle" style="fill:var(--text)">7</text>
+<path d="M289.1 202.5 A105 105 0 0 1 275.0 150.0 L320.0 150.0 A60 60 0 0 0 328.0 180.0Z" style="fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1.2"/>
+<text class="oc-s" x="300.3" y="175.4" text-anchor="middle">8</text>
+<path d="M275.0 150.0 A105 105 0 0 1 289.1 97.5 L328.0 120.0 A60 60 0 0 0 320.0 150.0Z" style="fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1.2"/>
+<text class="oc-s" x="300.3" y="132.6" text-anchor="middle">9</text>
+<path d="M289.1 97.5 A105 105 0 0 1 327.5 59.1 L350.0 98.0 A60 60 0 0 0 328.0 120.0Z" style="fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1.2"/>
+<text class="oc-s" x="321.7" y="95.7" text-anchor="middle">10</text>
+<path d="M327.5 59.1 A105 105 0 0 1 380.0 45.0 L380.0 90.0 A60 60 0 0 0 350.0 98.0Z" style="fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1.2"/>
+<text class="oc-s" x="358.6" y="74.3" text-anchor="middle">11</text>
+<line class="oc-ln" x1="239.9" y1="187.5" x2="274.7" y2="178.2" marker-end="url(#oc-arrpq)" style="stroke-width:2"/>
+<text class="oc-t" x="231.9" y="191.5" text-anchor="end">in = 8 (sıradaki yazma)</text>
+<line class="oc-ln" x1="520.1" y1="187.5" x2="485.3" y2="178.2" marker-end="url(#oc-arrpq)" style="stroke-width:2"/>
+<text class="oc-t" x="528.1" y="191.5" text-anchor="start">out = 3 (sıradaki okuma)</text>
+<text class="oc-s" x="380" y="146" text-anchor="middle">BUFFSIZE</text>
+<text class="oc-s" x="380" y="164" text-anchor="middle">= 12</text>
+<rect class="oc-box" x="20.0" y="36.0" width="170.0" height="120.0" rx="6"/>
+<text class="oc-t" x="32" y="58">Üretici</text>
+<text class="oc-s" x="32" y="76" style="font-family:var(--mono,monospace);font-size:10.5px">slotsAvail.acquire()</text>
+<text class="oc-s" x="32" y="89" style="font-family:var(--mono,monospace);font-size:10.5px">l.acquire()</text>
+<text class="oc-s" x="32" y="102" style="font-family:var(--mono,monospace);font-size:10.5px">buffer[in] = item</text>
+<text class="oc-s" x="32" y="115" style="font-family:var(--mono,monospace);font-size:10.5px">in = (in+1) % 12</text>
+<text class="oc-s" x="32" y="128" style="font-family:var(--mono,monospace);font-size:10.5px">l.release()</text>
+<text class="oc-s" x="32" y="141" style="font-family:var(--mono,monospace);font-size:10.5px">resAvail.release()</text>
+<rect class="oc-box" x="570.0" y="36.0" width="170.0" height="120.0" rx="6"/>
+<text class="oc-t" x="582" y="58">Tüketici</text>
+<text class="oc-s" x="582" y="76" style="font-family:var(--mono,monospace);font-size:10.5px">resAvail.acquire()</text>
+<text class="oc-s" x="582" y="89" style="font-family:var(--mono,monospace);font-size:10.5px">l.acquire()</text>
+<text class="oc-s" x="582" y="102" style="font-family:var(--mono,monospace);font-size:10.5px">item = buffer[out]</text>
+<text class="oc-s" x="582" y="115" style="font-family:var(--mono,monospace);font-size:10.5px">out = (out+1) % 12</text>
+<text class="oc-s" x="582" y="128" style="font-family:var(--mono,monospace);font-size:10.5px">l.release()</text>
+<text class="oc-s" x="582" y="141" style="font-family:var(--mono,monospace);font-size:10.5px">slotsAvail.release()</text>
+<text class="oc-ok" x="20" y="280">resAvail = 5 (dolu yeşil)</text>
+<text class="oc-s" x="20" y="298" style="fill:var(--text)">slotsAvail = 7 (boş gri)</text>
+<text class="oc-s" x="740" y="280" text-anchor="end">üretici in'e yazar, saat yönünde ilerler</text>
+<text class="oc-s" x="740" y="298" text-anchor="end">tüketici out'tan okur, onu takip eder</text>
+</svg></div>
+<figcaption>İki semafor, tamponun dolu ve boş yuvalarını sayar: resAvail + slotsAvail = BUFFSIZE. Tampon doluysa (slotsAvail = 0) üretici <code>acquire</code>'da bekler, boşsa (resAvail = 0) tüketici bekler. Mutex <code>l</code> ise in/out indekslerini aynı anda iki thread'in değiştirmesini önler.</figcaption>
+</figure>
+
+<h2>Atomik işlemler</h2>
+<ul>
+  <li><code>std::atomic&lt;T&gt;</code>: işlemler bölünmez; ayrıca derleyiciye bu değişkenin thread'ler arasında paylaşıldığını, erişimlerini yeniden sıralamaması gerektiğini bildirir. Atomik okuma <strong>acquire</strong>, atomik yazma <strong>release</strong> semantiğindedir (varsayılan <code>seq_cst</code>; anlamları aşağıda, "Atomiklerde bellek sıralaması"nda).</li>
+  <li>Donanım desteği: <strong>CAS</strong> (compare-and-swap/exchange): bir bellek konumunu bir değerle karşılaştırır, eşitse yeni değeri yazar, her durumda okunan değeri döndürür (x86: <code>CMPXCHG</code>). <strong>LL/SC</strong> (load-link / store-conditional): LL değeri okur; SC, o arada konuma kimse yazmadıysa yazar (ARM, PowerPC).</li>
+  <li>Atomik işlemlerle kilit oluşturmak, kilitlerin yerini almak ya da tamamlamak mümkün (lock-free veri yapıları; bir tipin donanımca kilitsiz desteklenip desteklenmediği <code>is_lock_free()</code> ile sorulur). Örnek: <code>atomic&lt;bool&gt;</code> kilit olarak (spin lock). Floating-point atomikler C++20'de.</li>
+  <li>GPU'da atomik işlemler çok yavaş olabilir (histogram örneği: aynı kutuya çok yazma).</li>
+</ul>
+<pre class="code" data-run="spinlock.cpp" data-title="atomic&lt;bool&gt; ile spin lock">
+std::atomic&lt;bool&gt; locked{false};
+
+void lock() {
+    bool expected = false;
+    // CAS: locked false ise true yap ve çık; değilse kilit başkasında → tekrar dene
+    while (!locked.compare_exchange_weak(expected, true))
+        expected = false;   // başarısız CAS, expected'a mevcut değeri (true) yazar: sıfırla
+}
+
+void unlock() {
+    locked.store(false);
+}
+</pre>
+<h3>Atomiklerde bellek sıralaması</h3>
+<ul>
+  <li><code>memory_order_relaxed</code>: değişiklikler diğer çekirdeklere zorla yayılmaz; thread'ler farklı değer dizileri görebilir. Çok emin değilseniz kullanmayın.</li>
+  <li><code>memory_order_acquire</code> / <code>release</code> (+ <code>acq_rel</code>, <code>consume</code>): değişiklikler thread çiftleri arasında yayılır; yazan release, okuyan acquire kullanır. Bellek sıralamasını zayıf tutan işlemcilerde (ARM, PowerPC) fark yaratır.</li>
+  <li><code>memory_order_seq_cst</code> (varsayılan): tüm thread'ler bir değişkenin değerlerini aynı sırada görür.</li>
+</ul>
+
+<h2>Monitör ve condition variable</h2>
+<ul>
+  <li>Semaforlar esnek ama doğru kullanmak zor (mantık thread'lere dağılır); atomikler daha da tehlikeli. <strong>Monitör:</strong> birden çok thread'in güvenle erişebileceği şekilde tasarlanmış nesne: metotları karşılıklı dışlamayla çalışır (bir anda tek thread içeride).</li>
+  <li><strong>Condition variable:</strong> monitör içinde bir koşulu beklemek için: <code>wait()</code> kilidi bırakıp uyur, <code>notify_one()/notify_all()</code> uyandırır. Sinyal veren thread devam ederse uyanan koşulu yeniden kontrol etmeli (<code>while</code> döngüsü).</li>
+  <li>C++11: <code>std::mutex</code> + <code>std::unique_lock</code> + <code>std::condition_variable</code>.</li>
+</ul>
+<pre class="code" data-run="monitor.cpp" data-title="C++11 monitör deseni">
+class Monitor {
+    std::mutex m;
+    std::condition_variable cv;
+    int count = 0;
+
+public:
+    void put() {
+        std::unique_lock&lt;std::mutex&gt; l(m);
+        count++;
+        cv.notify_one();                          // bekleyen bir take()'i uyandır
+    }
+    void take() {
+        std::unique_lock&lt;std::mutex&gt; l(m);
+        cv.wait(l, [&amp;] { return count &gt; 0; });    // beklerken kilidi bırakır, uyanınca koşulu yeniden kontrol eder
+        count--;
+    }
+};
+</pre>
+
+<h2>Asenkron thread'ler ve thread yönetimi</h2>
+<ul>
+  <li><code>std::async</code> + <code>std::future</code>: bir fonksiyonu asenkron çalıştırıp sonucunu sonra <code>get()</code> ile al. <code>std::packaged_task</code>: çağrılabilir bir nesneyi sarar, sonucuna future ile erişilir (görev kuyrukları/thread havuzları için).</li>
+  <li><strong>Dinamik</strong> (her görev için yeni thread) vs <strong>statik</strong> thread yönetimi (<strong>thread havuzu</strong>). Havuzun artıları: görev başına başlatma maliyeti yok; thread sayısı işe göre ayarlanabilir (G/Ç ağırlıklı daha çok, CPU ağırlıklı çekirdek başına bir); binlerce görev ile iyi yük dengesi; sistem kaynağı tasarrufu. Eksileri: karmaşıklık, görevler arası bağımlılıkta deadlock riski.</li>
+  <li><strong>Fiber / kullanıcı seviyesi thread'ler</strong> (<code>boost::fibers</code>): işletim sistemi yerine kütüphane zamanlar; oluşturma/geçiş maliyeti küçük ("lightweight/green threads"), binlercesi kolayca, özel zamanlayıcı, taşınabilir. Eksi: biri bloklayan bir sistem çağrısı yaparsa hepsi bloklanır; çok çekirdekten doğrudan faydalanmaz.</li>
+</ul>
+<div class="callout key">
+  <p><strong>CPU ↔ GPU köprüsü:</strong> <code>std::thread</code> + <code>join</code> ≈ kernel başlatma + <code>cudaDeviceSynchronize()</code>; bariyer ≈ <code>__syncthreads()</code> (ama sadece blok içi); <code>std::atomic</code> ≈ <code>atomicAdd</code>; histogram alıştırması iki dünyada da aynı yarış problemini gösterir.</p>
+</div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="4">
+  <p>Thread A önce m1 sonra m2'yi, thread B önce m2 sonra m1'i kilitliyor. En basit düzeltme nedir?</p>
+  <ol>
+    <li data-why="Kilitleri kaldırmak yarışı geri getirir.">Kilitleri kaldırmak</li>
+    <li data-why="Bekleme süresi eklemek deadlock&#x27;u nadirleştirir ama önlemez.">Kilitler arasına sleep koymak</li>
+    <li data-why="Daha çok thread sorunu büyütür.">Thread sayısını artırmak</li>
+    <li data-why="Doğru: herkes kilitleri aynı sırada alırsa döngüsel bekleme oluşamaz (ya da std::scoped_lock(m1, m2)).">İki thread'in de kilitleri aynı sırada alması</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="1">
+  <p>Condition variable ile beklerken koşul neden <code>while</code> döngüsünde kontrol edilir?</p>
+  <ol>
+    <li data-why="Doğru: thread sahte uyanabilir (spurious wakeup) ya da başka thread koşulu yeniden bozmuş olabilir.">Sahte uyanma ve koşulun yeniden bozulmuş olabilmesi</li>
+    <li data-why="Performans için değil, doğruluk için.">Döngü daha hızlı olduğu için</li>
+    <li data-why="wait() mutex&#x27;i bırakır ve uyanınca yeniden alır; bunu döngü yapmaz.">Mutex'i bırakmak için</li>
+    <li data-why="Derleyicinin isteği değildir.">Derleyici if'e izin vermediği için</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evolving networks: fitness · From Graphs to Hubs</title>
+<meta name="description" content="What the BA model gets wrong, and the Bianconi–Barabási fitness model: how late but fit nodes overtake old hubs.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="From Graphs to Hubs">
+<meta property="og:title" content="Evolving networks: fitness · From Graphs to Hubs">
+<meta property="og:description" content="What the BA model gets wrong, and the Bianconi–Barabási fitness model: how late but fit nodes overtake old hubs.">
+<meta property="og:url" content="https://ysoktar.github.io/courses/graph-theory/evolving.html">
+<meta property="og:image" content="https://ysoktar.github.io/courses/graph-theory/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../shared/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js" data-lang="runtime"></script>
+<script defer src="../shared/vendor/d3.min.js"></script>
+<script defer src="../shared/vendor/katex/katex.min.js"></script>
+<script defer src="../shared/vendor/katex/auto-render.min.js"></script>
+<script type="module" src="js/pages/evolving.js"></script>
+</head>
+<body data-page="evolving">
+<main><div class="content">
+
+<h1>Evolving networks: fitness</h1>
+<p class="lead">In the BA model the oldest node is always the richest, every network has $\gamma = 3$, and nothing ever disappears. Real networks break all three rules. Chapter 6 adds the missing processes one at a time and shows what each one does to $p_k$.</p>
+
+<div class="callout why">
+  <ul>
+    <li>BA ties success to age alone. It predicts that the oldest web pages are the most linked and that $\gamma = 3$ always. Both are false.</li>
+    <li>Each extension adds one elementary process to growth and preferential attachment: fitness, initial attractiveness, internal links, node deletion, accelerated growth, aging.</li>
+    <li>The method is the same every time: write how one node's degree changes, solve for $k_i(t)$, read off $\gamma$. Get the dynamics right and the topology follows.</li>
+  </ul>
+</div>
+
+<h2>What the BA model gets wrong (Section 6.1)</h2>
+<table class="simple">
+  <thead><tr><th>Question</th><th>BA model</th><th>Real networks</th></tr></thead>
+  <tbody>
+    <tr><td>Who is the largest hub?</td><td>the oldest node</td><td>often a latecomer: Google, the third search engine, was the Web's biggest hub by 2000; Facebook took over in 2011</td></tr>
+    <tr><td>Degree exponent</td><td>always 3</td><td>differs from network to network, from 2 to about 5 (<a href="ch4-universality.html">Table 4.1</a>)</td></tr>
+    <tr><td>Shape of $p_k$</td><td>a pure power law</td><td>flattened at small $k$, cut off at large $k$</td></tr>
+    <tr><td>Where new links go</td><td>only from new nodes</td><td>many join two old nodes; nodes and links also disappear</td></tr>
+  </tbody>
+</table>
+
+<h2>The Bianconi–Barabási model (Section 6.2)</h2>
+<p>Each node gets a fixed <strong>fitness</strong> $\eta_i$ at birth, drawn from $\rho(\eta)$. A new link attaches to node $i$ with probability</p>
+<div class="eq">$$\Pi_i = \frac{\eta_i k_i}{\sum_j \eta_j k_j}. \qquad (6.1)$$</div>
+<dl class="symbols">
+  <dt>$\eta_i$</dt><dd>fitness ("eta") of node $i$: intrinsic attractiveness, here in [0, 1]</dd>
+  <dt>$k_i$</dt><dd>degree of node $i$</dd>
+  <dt>$\sum_j \eta_j k_j$</dt><dd>total attractiveness (normalisation)</dd>
+  <dt>$\rho(\eta)$</dt><dd>fitness distribution</dd>
+</dl>
+<p>Equal fitnesses cancel and give back the BA model. Unequal ones let a fit newcomer outgrow an old hub.</p>
+
+<h3>Each node grows at its own speed</h3>
+<p>The same continuum calculation as for BA (<a href="ch5-preview.html">previous page</a>), in five steps:</p>
+<ol>
+  <li><strong>Rate equation.</strong> Each new node brings $m$ links: $\dfrac{dk_i}{dt} = m\,\dfrac{\eta_i k_i}{\sum_j \eta_j k_j}$.</li>
+  <li><strong>Guess.</strong> Try $k_i(t) = m\,(t/t_i)^{\beta(\eta_i)}$ and assume the denominator grows linearly, $\sum_j \eta_j k_j = C m t$.</li>
+  <li><strong>Exponent.</strong> Then $\dfrac{dk_i}{dt} = \dfrac{\eta_i k_i}{C t}$, so $\beta(\eta) = \eta / C$ (6.4).</li>
+  <li><strong>Self-consistency.</strong> Summing the guess over all nodes, $\sum_j \eta_j k_j \approx m t \int \rho(\eta)\,\frac{\eta}{1 - \eta/C}\,d\eta$. Setting this equal to $C m t$ fixes $C$ (6.5):
+  <div class="eq">$$\int \rho(\eta)\,\frac{\eta}{C - \eta}\,d\eta = 1, \qquad C > \eta_{\max}.$$</div></li>
+  <li><strong>Degree distribution.</strong> A node of fitness $\eta$ has degree above $k$ if it arrived before $t\,(m/k)^{C/\eta}$. Averaging over fitness gives a mixture of power laws (6.6):
+  <div class="eq">$$p_k \approx C \int \frac{\rho(\eta)}{\eta}\left(\frac{m}{k}\right)^{C/\eta + 1} d\eta .$$</div>
+  Fitness $\eta$ contributes $k^{-(1 + C/\eta)}$, so the fittest nodes dominate the tail: $\gamma \approx 1 + C/\eta_{\max}$.</li>
+</ol>
+<dl class="symbols">
+  <dt>$t_i$</dt><dd>arrival time of node $i$</dd>
+  <dt>$\beta(\eta)$</dt><dd>dynamical exponent of fitness $\eta$ (BA: ½)</dd>
+  <dt>$C$</dt><dd>constant set by $\rho(\eta)$ alone</dd>
+</dl>
+
+<div class="callout example">
+  <p><strong>Worked example 1: equal fitness.</strong> $\rho(\eta) = \delta(\eta - 1)$: every node has $\eta = 1$.</p>
+  <ol>
+    <li>The integral has one term: $\frac{1}{C - 1} = 1$, so $C = 2$.</li>
+    <li>$\beta = 1/2$ and $\gamma = 1 + C = 3$: the BA model, as it must be.</li>
+  </ol>
+</div>
+<div class="callout example">
+  <p><strong>Worked example 2: uniform fitness</strong> on [0, 1].</p>
+  <ol>
+    <li>$\int_0^1 \frac{\eta}{C - \eta}\,d\eta = -1 + C \ln\frac{C}{C-1}$. Set it to 1: $C \ln\frac{C}{C-1} = 2$.</li>
+    <li>Solve numerically: $C = 1.255$ (check: $1.255 \times \ln(1.255/0.255) = 1.255 \times 1.594 = 2.00$).</li>
+    <li>Growth exponents run from $\beta(0) = 0$ to $\beta(1) = 1/1.255 = 0.797$, faster than any BA node.</li>
+    <li>The tail is $p_k \sim k^{-(1+C)}/\ln k$ (6.8): $\gamma = 2.255$, with a slow $1/\ln k$ correction that makes fitted exponents come out higher.</li>
+  </ol>
+</div>
+<div class="callout example">
+  <p><strong>Worked example 3: two classes.</strong> Half the nodes have $\eta = 0.5$, half $\eta = 1$.</p>
+  <ol>
+    <li>$\frac12 \cdot \frac{0.5}{C - 0.5} + \frac12 \cdot \frac{1}{C - 1} = 1$.</li>
+    <li>Solve: $C = 1.640$. Then $\beta(1) = 0.610$ and $\beta(0.5) = 0.305$.</li>
+    <li>The fit class sets the tail: $\gamma = 1 + 1.640 = 2.64$, between BA (3) and uniform fitness (2.255).</li>
+  </ol>
+</div>
+<div class="callout example">
+  <p><strong>Worked example 4: the race.</strong> Uniform fitness, $C = 1.255$. Node A arrives at $t_A = 10$ with $\eta = 0.3$; node B arrives at $t_B = 1{,}000$ with $\eta = 1$.</p>
+  <ol>
+    <li>Exponents: $\beta_A = 0.3/1.255 = 0.239$, $\beta_B = 1/1.255 = 0.797$.</li>
+    <li>Equal degrees: $m(t/10)^{0.239} = m(t/1000)^{0.797}$. Take logs: $0.239(\ln t - 2.303) = 0.797(\ln t - 6.908)$.</li>
+    <li>$\ln t = (5.505 - 0.550)/0.558 = 8.88$, so $t \approx 7{,}200$.</li>
+    <li>Meaning: B starts with $m$ links when A already has $m \cdot 100^{0.239} \approx 3m$, yet B passes A after about 6,000 more nodes and stays ahead.</li>
+  </ol>
+</div>
+
+<div data-fig id="fig-race"></div>
+
+<div class="callout key">
+  <p>A hub is either early (BA) or fit. The fitness distribution $\rho(\eta)$ alone fixes $C$, the growth exponents and $\gamma$.</p>
+</div>
+
+<div class="quiz" data-answer="1">
+  <p>Fitness is uniform on [0, 1], so $C = 1.255$. A node with $\eta = 1$ arrives at $t = 1{,}000$. How does its degree grow?</p>
+  <ol>
+    <li>Like $(t/1000)^{0.8}$</li>
+    <li data-why="½ holds only when all fitnesses are equal.">Like $(t/1000)^{0.5}$</li>
+    <li data-why="β = η/C &lt; 1 for every node.">Linearly</li>
+    <li data-why="Every node keeps receiving links.">Not at all</li>
+  </ol>
+  <div class="explain">$\beta = \eta/C = 1/1.255 \approx 0.8$: faster than any node in the BA model.</div>
+</div>
+<div class="quiz" data-answer="2">
+  <p>What does the fitness model predict when all nodes have the same fitness?</p>
+  <ol>
+    <li data-why="C = 1.255 is for uniform fitness.">$\gamma = 2.255$</li>
+    <li>The BA model: $\beta = \frac12$, $\gamma = 3$</li>
+    <li data-why="Attachment still favours high degree, so the tail stays a power law.">Exponential $p_k$</li>
+    <li data-why="Nothing but age distinguishes nodes.">Winner-takes-all</li>
+  </ol>
+  <div class="explain">Equal $\eta$ cancel from $\Pi_i$; $C = 2$, so $\beta = \frac12$ and $\gamma = 1 + 1/\beta = 3$.</div>
+</div>
+<div class="quiz" data-answer="3">
+  <p>Node A arrives at $t = 10$ with $\eta = 0.3$; node B arrives at $t = 1{,}000$ with $\eta = 1$ (uniform fitness, $C = 1.255$). What happens?</p>
+  <ol>
+    <li data-why="True in BA only; here B grows faster.">A stays ahead</li>
+    <li data-why="B starts with only m links.">B leads at once</li>
+    <li>B overtakes A near $t \approx 7{,}000$</li>
+    <li data-why="Their growth exponents differ, so their degrees cross once and then separate.">They converge to the same degree</li>
+  </ol>
+  <div class="explain">Both start with $m$ links. $(t/10)^{0.239} = (t/1000)^{0.797}$ at $t \approx 7{,}200$; after that B's faster growth keeps it ahead.</div>
+</div>
+<div class="quiz" data-answer="4">
+  <p>Fitness is uniform ($C = 1.255$). What is the growth exponent $\beta$ of a node with $\eta = 0.5$?</p>
+  <ol>
+    <li data-why="That is BA, where all fitnesses are equal.">0.5</li>
+    <li data-why="That multiplies η by C instead of dividing.">0.63</li>
+    <li data-why="That uses C = 2, the equal-fitness value.">0.25</li>
+    <li>0.40</li>
+  </ol>
+  <div class="explain">$\beta = \eta/C = 0.5/1.255 = 0.40$.</div>
+</div>
+<div class="quiz" data-answer="1">
+  <p>Uniform fitness gives $\gamma \approx 1 + C = 2.26$. Compared with the BA model, how does $\langle k^2\rangle$ behave as the network grows?</p>
+  <ol>
+    <li>It diverges as a power of $N$, since $\gamma &lt; 3$</li>
+    <li data-why="Finite ⟨k²⟩ needs γ &gt; 3.">It stays finite</li>
+    <li data-why="That is the γ = 3 case.">It grows like $\ln N$, as in BA</li>
+    <li data-why="⟨k²⟩ ≥ ⟨k⟩² &gt; 0 always.">It vanishes</li>
+  </ol>
+  <div class="explain">$\gamma &lt; 3$ puts it in the scale-free regime: more robust to random failures (<a href="robustness.html">Ch 8</a>) and a lower epidemic threshold (<a href="epidemics.html">Ch 10</a>).</div>
+</div>
+<div class="quiz" data-answer="3">
+  <p>In the fitness model, what decides which node becomes the largest hub?</p>
+  <ol>
+    <li data-why="That is the BA model.">Arrival time only</li>
+    <li data-why="A fit node that arrives very late may not catch up in time.">Fitness only</li>
+    <li>Arrival time and fitness together</li>
+    <li data-why="Every node arrives with m links.">Its degree on arrival</li>
+  </ol>
+  <div class="explain">$k_i = m(t/t_i)^{\eta_i/C}$ depends on both $t_i$ and $\eta_i$.</div>
+</div>
+</div></main>
+</body>
+</html>

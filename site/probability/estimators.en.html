@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estimators · Probability and Statistics</title>
+<meta name="description" content="Bias, variance, mean squared error, consistency; why n − 1?">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="estimators">
+<main><div class="content">
+
+<h1>Estimators</h1>
+<p class="lead">There are endless ways to estimate the same unknown from the same data: the mean, the median, only the first value… Which is good? “Is it right on average?” and “how much does it wobble?” must be answered together.</p>
+<div class="callout goals"><ul>
+<li>compute the bias and mean squared error of an estimator</li>
+<li>use the split MSE = variance + bias²</li>
+<li>show consistency</li>
+<li>explain why the sample variance divides by n − 1</li>
+</ul></div>
+<h2 id="estimator">Estimator and estimate</h2>
+<p>\(\theta\): an unknown fixed number. An <strong>estimator</strong> \(\hat\Theta = g(X_1, \dots, X_n)\) is a <em>rule</em>, and so a random variable. The <strong>estimate</strong> \(\hat\theta = g(x_1, \dots, x_n)\) is the number the rule gives on the data at hand. It is the rule that is good or bad, not the number.</p>
+<h2 id="bias">Bias and mean squared error</h2>
+\[b(\hat\Theta) = E[\hat\Theta] - \theta, \qquad \operatorname{MSE}(\hat\Theta) = E\big[(\hat\Theta - \theta)^2\big] = \operatorname{Var}(\hat\Theta) + b(\hat\Theta)^2\]
+<details class="disclosure"><summary>Why does the MSE split in two?</summary><div class="disclosure-body">
+<p>Write \(W = \hat\Theta - \theta\). \(E[W^2] = \operatorname{Var}(W) + E[W]^2\) holds for every random variable. Since \(\theta\) is fixed, \(\operatorname{Var}(W) = \operatorname{Var}(\hat\Theta)\) and \(E[W] = b(\hat\Theta)\).</p>
+</div></details>
+<p>Think of an archer: bias is how far the centre of the hits is from the target, variance is their scatter. Both should be small.</p>
+<div class="callout example" data-label="Three rules, one μ">
+<p>The \(X_i\) are independent with mean \(\mu\) and variance \(\sigma^2\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Rule</th><th>Bias</th><th>Variance</th><th>MSE</th></tr></thead><tbody><tr><td>\(X_1\)</td><td>\(0\)</td><td>\(\sigma^2\)</td><td>\(\sigma^2\)</td></tr><tr><td>\(\bar X\)</td><td>\(0\)</td><td>\(\sigma^2/n\)</td><td>\(\sigma^2/n\)</td></tr><tr><td>\(\frac12\bar X\)</td><td>\(-\mu/2\)</td><td>\(\sigma^2/4n\)</td><td>\(\sigma^2/4n + \mu^2/4\)</td></tr></tbody></table></div>
+<p>The first two are unbiased, yet \(\bar X\) is \(n\) times better. The third wobbles least but is useless when \(\mu\) is far from 0; when \(\mu\) is near 0 it <em>may win</em>. Unbiased alone does not mean good, nor biased alone bad.</p>
+</div>
+<div data-widget="rivals" data-goal="mean"></div>
+<h2 id="consistent">Consistency</h2>
+<p>If \(\hat\Theta_n \to \theta\) (<a href="large-numbers.en.html#convergence">in probability</a>) as \(n \to \infty\), the estimator is <strong>consistent</strong>. In practice \(\operatorname{MSE}(\hat\Theta_n) \to 0\) is enough (Markov: \(P(|\hat\Theta_n - \theta| \ge \varepsilon) \le \operatorname{MSE}/\varepsilon^2\)). \(\bar X\) is consistent; \(X_1\) is unbiased but not consistent, as more data never help it.</p>
+<h2 id="variance">Why n − 1?</h2>
+\[E\Big[\sum_{i=1}^n (X_i - \bar X)^2\Big] = \sum_i E[X_i^2] - nE[\bar X^2] = n(\sigma^2 + \mu^2) - n\Big(\frac{\sigma^2}{n} + \mu^2\Big) = (n - 1)\sigma^2\]
+<p>Since \(\bar X\) sits right in the middle of the data, the deviations come out smaller than from the true \(\mu\); dividing by \(n\) underestimates \(\sigma^2\) by the factor \(\frac{n - 1}{n}\). With \(n - 1\), \(E[S^2] = \sigma^2\). For large \(n\) the difference hardly matters. In the tool look at the MSE for small \(n\) too: there is a small surprise.</p>
+<div data-widget="rivals" data-goal="var"></div>
+<div class="callout example" data-label="Serial numbers">
+<p>\(X_1, \dots, X_n \sim U(0, \theta)\); what is \(\theta\)? The first idea is the largest value \(M\). Since \(M \le \theta\), it always falls short: \(E[M] = \frac{n}{n+1}\theta\). Correct it: \(\frac{n+1}{n}M\) is unbiased with variance \(\frac{\theta^2}{n(n+2)}\). Its rival \(2\bar X\) is unbiased too, but with variance \(\frac{\theta^2}{3n}\): four times as large at \(n = 10\).</p>
+</div>
+<div data-widget="rivals" data-goal="top"></div>
+<div class="quiz" data-answer="3">
+<p>\(\hat\Theta = \frac{X_1 + 2X_2}{3}\), \(X_i\) independent with mean \(\mu\), variance \(\sigma^2\). Which is true?</p>
+<ol>
+<li data-why="The weights add up to 1.">It is biased</li>
+<li data-why="Compare the variances.">Unbiased and as good as \(\bar X\)</li>
+<li>Unbiased, but \(\bar X\) is better</li>
+</ol>
+<div class="explain">\(E = \mu\); \(\operatorname{Var} = \frac{1 + 4}{9}\sigma^2 = \frac59\sigma^2 > \frac12\sigma^2\). For equally reliable independent observations equal weights are best.</div>
+</div>
+<div data-widget="drill" data-topic="estimators"></div>
+
+</div></main>
+</body>
+</html>

@@ -80,6 +80,13 @@ export const COURSES = [
     logo: '<path d="M14 6v4.500M14 10.500 6.500 17M14 10.500 21.500 17" stroke="var(--text-2)" stroke-width="1.800" fill="none"/><rect x="8" y="2.500" width="12" height="7" rx="2" fill="var(--accent)"/><rect x="2" y="17" width="9.500" height="7" rx="2" fill="var(--accent)"/><rect x="16.500" y="17" width="9.500" height="7" rx="2" fill="none" stroke="var(--accent)" stroke-width="2"/>',
   },
   {
+    id: "probability", code: "BİL 345", layout: "suffix", accent: ["#0f7d77", "#5cc8bf"],
+    title: "Olasılık ve İstatistik", title_en: "Probability and Statistics", brand: "Olasılık", brand_en: "Probability",
+    desc: "Olaylardan hipotez testlerine otuz bir konu; deneyi binlerce kez yineleyen, tabloyu ve integrali gözünüzün önünde kuran araçlarla.",
+    desc_en: "Thirty-one topics from events to hypothesis tests, with tools that repeat an experiment thousands of times and build tables and integrals before your eyes.",
+    logo: '<path d="M3.500 22c5.500 0 6-16 10.500-16s5 16 10.500 16" stroke="var(--text-2)" stroke-width="1.800" fill="none" stroke-linecap="round"/><path d="M14 6c4.500 0 5 16 10.500 16H14z" fill="var(--accent)"/>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

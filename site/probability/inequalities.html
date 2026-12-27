@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Olasılık eşitsizlikleri · Olasılık ve İstatistik</title>
+<meta name="description" content="Markov, Chebyshev, Chernoff ve Hoeffding: az bilgiyle güvenli sınır.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="inequalities">
+<main><div class="content">
+
+<h1>Olasılık eşitsizlikleri</h1>
+<p class="lead">Dağılımı bilmiyorsunuz, yalnız ortalamasını; belki bir de varyansını. Yine de “şu eşiği aşma olasılığı en çok şudur” diyebilir misiniz? Evet; ne kadar çok bilirseniz söz o kadar keskinleşir.</p>
+<div class="callout goals"><ul>
+<li>Eldeki bilgiye göre doğru eşitsizliği seçmek</li>
+<li>Markov, Chebyshev, Chernoff ve Hoeffding sınırlarını hesaplamak</li>
+<li>Bir sınırın ne söylediğini ve ne söylemediğini açıklamak</li>
+</ul></div>
+<h2 id="markov">Markov</h2>
+\[X \ge 0,\; a > 0: \qquad P(X \ge a) \le \frac{E[X]}{a}\]
+<p>Neden: \(X \ge a\) olduğunda katkı en az \(a\)'dır, yani \(E[X] \ge a \cdot P(X \ge a)\). Ortalama gelir 40 bin lirayken herkesin yarısından çoğu 80 binden fazla kazanamaz. Negatif değer varsa <strong>kullanılamaz</strong>.</p>
+<h2 id="chebyshev">Chebyshev</h2>
+\[P(|X - \mu| \ge c) \le \frac{\sigma^2}{c^2}, \qquad P(|X - \mu| \ge k\sigma) \le \frac{1}{k^2}\]
+<p>\((X - \mu)^2\)'ye Markov uygulayın; hepsi bu. Hiçbir dağılımda değerlerin \(\frac14\)'ünden çoğu 2 standart sapmanın dışında kalamaz. İki kuyruğu birden sınırladığına dikkat edin.</p>
+<div class="callout example" data-label="Üç bilgi, üç yanıt">
+<p>Bir sunucuya dakikada ortalama 100 istek geliyor. 150 ya da daha çok gelme olasılığı? (a) Yalnız ortalama: Markov, \(\le \frac{100}{150} = 0,667\). (b) Varyansın 100 olduğu da biliniyor: \(P(X \ge 150) \le P(|X - 100| \ge 50) \le \frac{100}{2500} = 0,04\). (c) Poisson olduğu biliniyor: gerçek değer yaklaşık \(2 \cdot 10^{-6}\).</p>
+</div>
+<h2 id="chernoff">Chernoff</h2>
+<p>\(s > 0\) için \(X \ge a \iff e^{sX} \ge e^{sa}\). Markov'u \(e^{sX}\)'e uygulayıp en iyi \(s\)'yi seçin:</p>
+\[P(X \ge a) \le \min_{s > 0}\; e^{-sa}\, E\big[e^{sX}\big]\]
+<p>\(M(s) = E[e^{sX}]\), \(X\)'in <strong>moment üreten fonksiyonudur</strong>. Bağımsız toplamlarda çarpıma dönüşür, bu yüzden sınır \(n\) ile üstel hızla küçülür.</p>
+<div class="callout example" data-label="Poisson için">
+<p>\(M(s) = e^{\lambda(e^s - 1)}\). \(\lambda(e^s - 1) - sa\)'nın türevi: \(e^s = a/\lambda\). Yerine koyunca \(P(X \ge a) \le e^{a - \lambda}\left(\frac\lambda a\right)^a\), \(a > \lambda\). \(\lambda = 5\), \(a = 15\): \(\approx 0,0015\); gerçek değer \(0,0002\).</p>
+</div>
+<div data-widget="tails" data-x="poisson"></div>
+<h2 id="hoeffding">Hoeffding</h2>
+<p>\(X_1, \dots, X_n\) bağımsız, aynı dağılımlı ve hep \([a, b]\) içindeyse ortalamaları \(\bar X\) için varyansı bilmeye bile gerek kalmadan:</p>
+\[P\big(|\bar X - \mu| \ge \varepsilon\big) \le 2\,e^{-2n\varepsilon^2/(b - a)^2}\]
+<div class="callout example" data-label="A/B testi kaç kullanıcı ister?">
+<p>Tıklama oranını \(\pm 0,05\) hatayla ve en az \(\%95\) güvenle ölçmek istiyoruz (tıklama 0 ya da 1). Hoeffding: \(2e^{-2n \cdot 0,0025} \le 0,05 \Rightarrow n \ge \frac{\ln 40}{0,005} = 737,8\), yani 738. Chebyshev (\(\sigma^2 \le \frac14\)): \(\frac{1}{4n \cdot 0,0025} \le 0,05 \Rightarrow n \ge 2000\).</p>
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Eşitsizlik</th><th>Gereken bilgi</th><th>Kuyrukta küçülme</th></tr></thead><tbody><tr><td>Markov</td><td>\(X \ge 0\), \(E[X]\)</td><td>\(1/a\)</td></tr><tr><td>Chebyshev</td><td>\(\mu\), \(\sigma^2\)</td><td>\(1/c^2\)</td></tr><tr><td>Chernoff</td><td>\(E[e^{sX}]\), yani dağılım</td><td>üstel</td></tr><tr><td>Hoeffding</td><td>bağımsız, sınırlı terimler</td><td>\(n\)'de üstel</td></tr></tbody></table></div>
+<div class="quiz" data-answer="2">
+<p>Chebyshev \(P(\lvert X - \mu\rvert \ge \sigma) \le 1\) veriyor. Ne öğrendik?</p>
+<ol>
+<li data-why="Üst sınır, değerin kendisi değildir.">Bu olasılık 1'dir</li>
+<li>Hiçbir şey</li>
+<li data-why="Sınır her dağılım için aynıdır.">Dağılım normal değildir</li>
+</ol>
+<div class="explain">Her olasılık zaten en çok 1'dir. Chebyshev ancak \(c > \sigma\) iken bilgi verir.</div>
+</div>
+<div data-widget="drill" data-topic="inequalities"></div>
+
+</div></main>
+</body>
+</html>

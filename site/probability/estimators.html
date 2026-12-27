@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tahmin ediciler · Olasılık ve İstatistik</title>
+<meta name="description" content="Yanlılık, varyans, ortalama karesel hata, tutarlılık; neden n − 1?">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="estimators">
+<main><div class="content">
+
+<h1>Tahmin ediciler</h1>
+<p class="lead">Aynı veriden aynı bilinmeyeni tahmin etmenin sonsuz yolu var: ortalama, ortanca, yalnız ilk gözlem… Hangisi iyi? “Ortalamada doğru mu?” ve “ne kadar oynuyor?” soruları birlikte yanıtlanmalı.</p>
+<div class="callout goals"><ul>
+<li>Bir tahmin edicinin yanlılığını ve ortalama kare hatasını hesaplamak</li>
+<li>MSE = varyans + yanlılık² ayrışmasını kullanmak</li>
+<li>Tutarlılığı göstermek</li>
+<li>Örneklem varyansında neden n − 1'e bölündüğünü açıklamak</li>
+</ul></div>
+<h2 id="estimator">Tahmin edici ve tahmin</h2>
+<p>\(\theta\): bilinmeyen sabit sayı. <strong>Tahmin edici</strong> \(\hat\Theta = g(X_1, \dots, X_n)\) bir <em>kuraldır</em>, dolayısıyla rasgele değişkendir. <strong>Tahmin</strong> \(\hat\theta = g(x_1, \dots, x_n)\), kuralın eldeki veriye uygulanmasıyla çıkan sayıdır. İyi ya da kötü olan sayı değil, kuraldır.</p>
+<h2 id="bias">Yanlılık ve ortalama kare hatası</h2>
+\[b(\hat\Theta) = E[\hat\Theta] - \theta, \qquad \operatorname{MSE}(\hat\Theta) = E\big[(\hat\Theta - \theta)^2\big] = \operatorname{Var}(\hat\Theta) + b(\hat\Theta)^2\]
+<details class="disclosure"><summary>MSE neden ikiye ayrılır?</summary><div class="disclosure-body">
+<p>\(W = \hat\Theta - \theta\) yazın. \(E[W^2] = \operatorname{Var}(W) + E[W]^2\) her rasgele değişken için doğrudur. \(\theta\) sabit olduğundan \(\operatorname{Var}(W) = \operatorname{Var}(\hat\Theta)\), \(E[W] = b(\hat\Theta)\).</p>
+</div></details>
+<p>Okçuya benzetin: yanlılık, atışların ortasının hedeften uzaklığı; varyans, dağınıklık. İkisi de küçük olmalı.</p>
+<div class="callout example" data-label="Üç kural, bir μ">
+<p>\(X_i\)'ler bağımsız, ortalama \(\mu\), varyans \(\sigma^2\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kural</th><th>Yanlılık</th><th>Varyans</th><th>MSE</th></tr></thead><tbody><tr><td>\(X_1\)</td><td>\(0\)</td><td>\(\sigma^2\)</td><td>\(\sigma^2\)</td></tr><tr><td>\(\bar X\)</td><td>\(0\)</td><td>\(\sigma^2/n\)</td><td>\(\sigma^2/n\)</td></tr><tr><td>\(\frac12\bar X\)</td><td>\(-\mu/2\)</td><td>\(\sigma^2/4n\)</td><td>\(\sigma^2/4n + \mu^2/4\)</td></tr></tbody></table></div>
+<p>İlk ikisi yansızdır, yine de \(\bar X\) \(n\) kat iyidir. Üçüncü en az oynayandır ama \(\mu\) 0'dan uzaksa işe yaramaz; \(\mu\) 0'a yakınsa <em>kazanabilir</em>. Yansızlık tek başına iyi demek değildir, yanlılık da tek başına kötü.</p>
+</div>
+<div data-widget="rivals" data-goal="mean"></div>
+<h2 id="consistent">Tutarlılık</h2>
+<p>\(n \to \infty\) iken \(\hat\Theta_n \to \theta\) (<a href="large-numbers.html#convergence">olasılıkta</a>) ise tahmin edici <strong>tutarlıdır</strong>. Pratik ölçüt: \(\operatorname{MSE}(\hat\Theta_n) \to 0\) yeter (Markov: \(P(|\hat\Theta_n - \theta| \ge \varepsilon) \le \operatorname{MSE}/\varepsilon^2\)). \(\bar X\) tutarlıdır; \(X_1\) yansızdır ama tutarlı değildir, veri arttıkça hiç iyileşmez.</p>
+<h2 id="variance">Neden n − 1?</h2>
+\[E\Big[\sum_{i=1}^n (X_i - \bar X)^2\Big] = \sum_i E[X_i^2] - nE[\bar X^2] = n(\sigma^2 + \mu^2) - n\Big(\frac{\sigma^2}{n} + \mu^2\Big) = (n - 1)\sigma^2\]
+<p>\(\bar X\) verinin tam ortasında durduğu için sapmalar gerçek \(\mu\)'ye göre olandan küçük çıkar; \(n\)'ye bölmek \(\sigma^2\)'yi \(\frac{n - 1}{n}\) kat küçük tahmin eder. \(n - 1\)'e bölünce \(E[S^2] = \sigma^2\). \(n\) büyükken fark önemsizdir. Araçta küçük \(n\)'de MSE'ye de bakın: orada küçük bir sürpriz var.</p>
+<div data-widget="rivals" data-goal="var"></div>
+<div class="callout example" data-label="Seri numaraları">
+<p>\(X_1, \dots, X_n \sim U(0, \theta)\); \(\theta\) ne? İlk fikir en büyük değer \(M\). \(M \le \theta\) olduğundan hep eksik kalır: \(E[M] = \frac{n}{n+1}\theta\). Düzeltin: \(\frac{n+1}{n}M\) yansızdır, varyansı \(\frac{\theta^2}{n(n+2)}\). Rakibi \(2\bar X\) da yansızdır ama varyansı \(\frac{\theta^2}{3n}\): \(n = 10\)'da dört kat büyük.</p>
+</div>
+<div data-widget="rivals" data-goal="top"></div>
+<div class="quiz" data-answer="3">
+<p>\(\hat\Theta = \frac{X_1 + 2X_2}{3}\), \(X_i\) bağımsız, ortalama \(\mu\), varyans \(\sigma^2\). Hangisi doğru?</p>
+<ol>
+<li data-why="Ağırlıkların toplamı 1.">Yanlıdır</li>
+<li data-why="Varyanslarını karşılaştırın.">Yansızdır ve \(\bar X\) kadar iyidir</li>
+<li>Yansızdır ama \(\bar X\) daha iyidir</li>
+</ol>
+<div class="explain">\(E = \mu\); \(\operatorname{Var} = \frac{1 + 4}{9}\sigma^2 = \frac59\sigma^2 > \frac12\sigma^2\). Bağımsız ve eşit güvenilir gözlemlerde eşit ağırlık en iyisidir.</div>
+</div>
+<div data-widget="drill" data-topic="estimators"></div>
+
+</div></main>
+</body>
+</html>

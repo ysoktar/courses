@@ -2,10 +2,10 @@
 import { h, t, button, choice, field, show, stats, tool } from "../../../shared/js/ui.js";
 import { MERGE_JAVA, SCAN_JAVA, SORT_JAVA, TRACE_JAVA, TRACES, WALK_JAVA, mergeFrames, parseTree, scanFrames, sortFrames, traceFrames, walk, walkFrames } from "../lib/algos.js";
 import { HUFFMAN_JAVA, buildTrie, followTrie, huffman as code, trieScene, trieSize } from "../lib/text.js";
-import { method } from "../lib/record.js";
+import { method } from "../lib/method.js";
 import { treeScene } from "../lib/trees.js";
-import { player } from "./structure.js";
-import { stage } from "./stage.js";
+import { player } from "./player.js";
+import { stage } from "../../../shared/stage/stage.js";
 
 const go = () => t("Çalıştır", "Run");
 const numbers = (s, max = 12) => { const l = s.split(/[\s,;]+/).filter(Boolean).map(Number); return l.length > 0 && l.length <= max && l.every((x) => Number.isInteger(x) && x >= 0 && x < 1000) ? l : null; };

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bellman–Ford · Analysis of Algorithms</title>
+<meta name="description" content="Relaxing edges round by round, and catching a negative cycle.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="bellman-ford">
+<main><div class="content">
+
+<h1>Bellman–Ford</h1>
+<p class="lead">With negative weights we can never say “settled”. So let us not hurry: relax all edges, then again, and again. \(n - 1\) rounds are enough for every shortest path; if one more round still changes something, there is a <strong>negative cycle</strong>.</p>
+<div class="callout goals"><ul>
+<li>say what is certain after i rounds</li>
+<li>prove why a negative cycle is caught</li>
+<li>turn difference constraints into a graph</li>
+</ul></div>
+<h2 id="why">Why n - 1 rounds?</h2>
+<div class="callout key" data-label="The invariant">
+<p>After \(i\) rounds \(d[v]\) is no longer than the shortest path with <strong>at most \(i\) edges</strong>. Let the shortest path be \(s \to v_1 \to v_2 \to \dots\): round 1 makes \(v_1\) right, round 2 makes \(v_2\) right, whatever other edges come in between. Without negative cycles some shortest path repeats no vertex, so it has at most \(n - 1\) edges.</p>
+</div>
+<div data-widget="algo" data-name="bellman"></div>
+<p>\(n - 1\) rounds × \(m\) edges: \(O(nm)\). Slower than Dijkstra, but it copes with negative weights. If nothing changes in a round, you can stop early.</p>
+<h2 id="negative-cycle">Negative cycles</h2>
+<p>On a cycle with a negative sum every trip round makes the path shorter, and there is no shortest path any more. The final check catches exactly this:</p>
+<div data-widget="proof" data-title="Build the proof: no negative cycle escapes">
+<p>The cycle \(v_0 \to v_1 \to \dots \to v_k = v_0\), reachable from \(s\), has a negative sum. Claim: some edge can still be relaxed.</p>
+<ol>
+<li>Suppose none can: \(d[v_i] \le d[v_{i-1}] + w(v_{i-1}, v_i)\) for every \(i\).<span class="why">We look for a contradiction.</span></li>
+<li>Add these \(k\) inequalities around the cycle.<span class="why">The d values are finite: the cycle is reachable.</span></li>
+<li>Both sides contain the sum of the same \(d\) values; they cancel.<span class="why">Each vertex of the cycle is once on the left and once on the right.</span></li>
+<li>What remains is \(0 \le \sum w\), which contradicts the negative sum.<span class="why">So the check must find an edge.</span></li>
+</ol>
+</div>
+<h2 id="constraints">An application: difference constraints</h2>
+<p>“\(x_2\) may exceed \(x_1\) by at most 3”, “\(x_3\) must be at least 2 less than \(x_2\)”… If each constraint has the form \(x_j - x_i \le b\), draw an edge \(i \to j\) of weight \(b\) and add an \(s\) with edges of weight 0 to everybody. Since \(\delta(s, j) \le \delta(s, i) + b\), the distances <strong>are a solution</strong>; if there is a negative cycle, the constraints contradict each other.</p>
+<div class="quiz" data-answer="1">
+<p>The graph has negative edges but no cycles at all (a DAG). What is fastest?</p>
+<ol>
+<li>Relax every edge once in topological order, \(O(n+m)\)</li>
+<li data-why="Right but needlessly slow.">Bellman–Ford, \(O(nm)\)</li>
+<li data-why="May be wrong with negative edges.">Dijkstra, \(O((n + m) \log n)\)</li>
+</ol>
+<div class="explain">When we come to a vertex, all edges into it have been relaxed, so \(d\) is final. One round is enough.</div>
+</div>
+<div data-widget="pseudo" data-name="bellman"><pre class="start">NegativeCycle(E, m, n)  // E[k] = [u, v, w]; is there any negative cycle?
+  return false</pre><pre class="tests">NegativeCycle([[1, 2, 3], [2, 3, -4], [3, 1, 2] ], 3, 3) == false
+NegativeCycle([[1, 2, 3], [2, 3, -4], [3, 1, 0] ], 3, 3) == true
+NegativeCycle([[1, 2, -5] ], 1, 2) == false
+NegativeCycle([[1, 2, 1], [3, 4, -2], [4, 3, 1] ], 3, 4) == true</pre><pre class="solution">NegativeCycle(E, m, n)
+  d = new array [1..n]
+  for v = 1 to n: d[v] = 0       // as if some s had an edge of weight 0 to everybody
+  for i = 1 to n
+    changed = false
+    for k = 1 to m
+      u = E[k, 1];  v = E[k, 2];  w = E[k, 3]
+      if d[u] + w &lt; d[v]
+        d[v] = d[u] + w;  changed = true
+  return changed</pre></div>
+<div data-widget="drill" data-topic="bellman-ford"></div>
+
+</div></main>
+</body>
+</html>

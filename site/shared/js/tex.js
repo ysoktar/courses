@@ -15,18 +15,21 @@ const decode = (s) => s.replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&
 // 0,082 in TeX sets the comma as a list separator with a gap; {,} is a decimal comma
 const decimalComma = (tex) => tex.replace(/(\d),(?=\d)/g, "$1{,}");
 
+/** No new line between a formula and the bracket, the comma or the Turkish ending beside it. A long formula must be able to break, so there U+2060 has to do. */
+const beside = (before, math, sign, short) => (!before && !sign ? math : short ? `<span class="nb">${before}${math}${sign}</span>` : `${before && "(\u2060"}${math}${sign && `\u2060${sign}`}`);
+
 /**
  * Typeset every \( … \) and \[ … \] in html; returns [html, count]. Throws on a TeX error.
  * @param {{comma?: boolean}} opts  comma: a comma between two digits is a decimal comma (Turkish numbers)
  */
 export function typeset(html, katex, where = "", { comma = false } = {}) {
   let count = 0;
-  const out = html.replace(/\\\[([\s\S]*?)\\\]|(\(?)\\\(([\s\S]*?)\\\)(?=([.,;:!?)]?))/g, (_, display, before, inline, sign) => {
+  const out = html.replace(/\\\[([\s\S]*?)\\\]|(\(?)\\\(([\s\S]*?)\\\)([.,;:!?)]|['’]\p{L}+[.,;:!?)]?)?/gu, (_, display, before, inline, sign) => {
     count++;
     const tex = (comma ? decimalComma : String)(decode(display ?? inline));
     const opts = { displayMode: false, throwOnError: true, strict: "ignore", output: "htmlAndMathml" };
     try {
-      return display != null ? `<span class="kd">${katex.renderToString(precompose(`\\displaystyle ${breakable(tex)}`), opts)}</span>` : (before ? "(\u2060" : "") + katex.renderToString(precompose(tex), opts) + (sign ? "\u2060" : ""); // U+2060: no new line between a formula and the sign beside it
+      return display != null ? `<span class="kd">${katex.renderToString(precompose(`\\displaystyle ${breakable(tex)}`), opts)}</span>` : beside(before, katex.renderToString(precompose(tex), opts), sign ?? "", tex.length < 32);
     } catch (e) {
       throw new Error(`${where}: TeX error in "${tex}": ${e.message}`);
     }

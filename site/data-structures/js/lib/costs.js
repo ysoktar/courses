@@ -1,5 +1,5 @@
 // Numbers behind the analysis tools: growth, the growing array, load factors, tree heights, block transfers.
-import { Recorder } from "./record.js";
+import { Recorder } from "../../../shared/stage/record.js";
 import { STRUCTURES } from "./structures.js";
 import { height } from "./trees.js";
 

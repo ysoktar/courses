@@ -2,7 +2,7 @@
 import * as linear from "./linear.js";
 import * as trees from "./trees.js";
 import * as maps from "./maps.js";
-import { method } from "./record.js";
+import { method } from "./method.js";
 
 const { heap, bst, avl, redblack } = trees;
 export const STRUCTURES = { ...linear, heap, ...maps, bst, avl, redblack };

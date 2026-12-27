@@ -1,9 +1,9 @@
 // A graph to edit: the same graph as edge list, adjacency lists and matrix, and DFS and BFS on it.
 import { h, t, button, choice, select, show, stats, tool } from "../../../shared/js/ui.js";
 import { GRAPHS, GRAPH_JAVA, Graph, graphScene, searchFrames } from "../lib/graphs.js";
-import { method } from "../lib/record.js";
-import { player } from "./structure.js";
-import { stage } from "./stage.js";
+import { method } from "../lib/method.js";
+import { player } from "./player.js";
+import { stage } from "../../../shared/stage/stage.js";
 
 export function graph(host) {
   let g = new Graph(GRAPHS[host.dataset.graph ?? "city"]), picked = null, look = null;

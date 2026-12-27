@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Algorithms and correctness · Analysis of Algorithms</title>
+<meta name="description" content="The four parts of presenting an algorithm, loop invariants, the worst case.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="algorithms">
+<main><div class="content">
+
+<h1>Algorithms and correctness</h1>
+<p class="lead">Knowing an algorithm does not mean being able to run it. It means being able to say, without running it, why it is right on <em>every</em> input and how long it takes. All through this course we ask the same two questions: is it right, and how fast is it?</p>
+<div class="callout goals"><ul>
+<li>present an algorithm in four parts</li>
+<li>write a loop invariant and prove it</li>
+<li>say what the worst case is and find an input that gives it</li>
+<li>count the steps of insertion sort</li>
+</ul></div>
+<h2 id="problem">Problem, instance, algorithm</h2>
+<p>A <strong>problem</strong> says what the input is and which condition the output must meet: “given \(n\) numbers, return the same numbers arranged so that \(b_1 \le b_2 \le \dots \le b_n\)”. One concrete input is an <strong>instance</strong>: 5, 2, 8. An <strong>algorithm</strong> is a sequence of steps that ends on every instance and meets the condition on every instance. A method that works on thousands of instances and fails on one does not solve the problem.</p>
+<h2 id="parts">Four parts</h2>
+<p>A complete answer to “give an algorithm” has four parts. In an exam the points are spread over them; the code is only one of the four.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Part</th><th>What do you write?</th><th>Often missing</th></tr></thead><tbody><tr><td><strong>1. The idea</strong></td><td>two or three sentences: what is kept, how it moves on</td><td>left out, so the reader has to work it out from the code</td></tr><tr><td><strong>2. Pseudocode</strong></td><td>input, output and steps</td><td>initial values, the <code>return</code></td></tr><tr><td><strong>3. Correctness</strong></td><td>an invariant, an induction or an exchange argument</td><td>“it worked on the example” is not a proof</td></tr><tr><td><strong>4. Running time</strong></td><td>\(O(\dots)\) in the worst case, and why</td><td>the why</td></tr></tbody></table></div>
+<h2 id="insertion">Insertion sort</h2>
+<p>Like arranging the cards in your hand: the cards on the left are always in order; you take the next card, move the larger ones one place to the right and put it into the gap.</p>
+<div data-widget="algo" data-name="insertion"></div>
+<h2 id="invariant">Loop invariants</h2>
+<p>We do not know how many elements there are, so we cannot check the steps one by one. Instead we find <strong>one sentence</strong> that is true at the start of every round. For insertion sort:</p>
+<div class="callout key" data-label="The invariant">
+<p>At the start of each round of the <code>for</code> loop, \(A[1..j-1]\) holds the elements that were in these places at the beginning, in order.</p>
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>To show</th><th>For insertion sort</th></tr></thead><tbody><tr><td><strong>Initialisation:</strong> true before the first round</td><td>\(j = 2\): \(A[1..1]\) has one element and is in order</td></tr><tr><td><strong>Maintenance:</strong> true at the start of a round, so true at the start of the next</td><td>the elements larger than <code>key</code> move one place without changing their order; <code>key</code> goes right between them</td></tr><tr><td><strong>Termination:</strong> useful when the loop ends</td><td>\(j = n+1\): \(A[1..n]\) is in order, which is what we wanted</td></tr></tbody></table></div>
+<p>This is induction; the only difference is that it stops where the loop stops.</p>
+<div data-widget="proof" data-title="Build the proof: finding the maximum">
+<p><code>m = A[1]</code>, then <code>for i = 2 to n: if A[i] > m  m = A[i]</code>. Claim: when the loop ends, \(m\) is the largest of \(A[1..n]\).</p>
+<ol>
+<li>Invariant: at the start of round \(i\), \(m\) is the largest of \(A[1..i-1]\).<span class="why">First you write what is to be proved.</span></li>
+<li>Initialisation: for \(i = 2\), \(m = A[1]\) is the largest of one element.<span class="why">The base of the induction.</span></li>
+<li>Suppose the invariant holds at the start of round \(i\).<span class="why">The induction hypothesis.</span></li>
+<li>In the round \(m\) becomes the larger of the old \(m\) and \(A[i]\), that is, the largest of \(A[1..i]\).<span class="why">Here the hypothesis is used.</span></li>
+<li>So the invariant holds at the start of round \(i+1\) too.<span class="why">Maintenance is done.</span></li>
+<li>The loop ends with \(i = n+1\), and the invariant says that \(m\) is the largest of \(A[1..n]\).<span class="why">Termination: this is the claim.</span></li>
+</ol>
+</div>
+<div class="quiz" data-answer="3">
+<p>Which one is <em>not a useful</em> invariant for insertion sort?</p>
+<ol>
+<li data-why="This is the sentence that carries the proof.">\(A[1..j-1]\) is in order and holds the first \(j-1\) elements</li>
+<li data-why="True, and sometimes needed as extra information.">\(A[j..n]\) has not been touched yet</li>
+<li>\(j \ge 2\)</li>
+<li data-why="Useful: it says that the output is an arrangement of the input.">\(A\) always holds the same elements</li>
+</ol>
+<div class="explain">\(j \ge 2\) is always true, but at the end it says nothing about the array. A good invariant must give the result you want at termination.</div>
+</div>
+<h2 id="time">Time: counting steps</h2>
+<p>Seconds depend on the machine. Instead we count in the <strong>RAM model</strong>: every simple operation (an addition, a comparison, an assignment, an access to <code>A[i]</code>) is one step. <code>Sort(A)</code> or “find the maximum of the array” is <strong>not</strong> one step.</p>
+<div data-widget="count" data-call="InsertionSort(Decreasing(n), n)" data-n="6" data-max="20" data-title="Insertion sort on a reversed array"><pre>InsertionSort(A, n)
+  for j = 2 to n
+    key = A[j]
+    i = j - 1
+    while i &gt; 0 and A[i] &gt; key
+      A[i+1] = A[i]
+      i = i - 1
+    A[i+1] = key</pre></div>
+<p>For the same \(n\) the time depends on how the array arrives:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Input</th><th>Shifts for \(j\)</th><th>In all</th></tr></thead><tbody><tr><td>sorted (best case)</td><td>\(0\)</td><td>\(\Theta(n)\)</td></tr><tr><td>reversed (worst case)</td><td>\(j-1\)</td><td>\(\sum_{j=2}^{n}(j-1) = \frac{n(n-1)}{2} = \Theta(n^2)\)</td></tr><tr><td>random (average)</td><td>\(\approx (j-1)/2\)</td><td>\(\approx \frac{n(n-1)}{4} = \Theta(n^2)\)</td></tr></tbody></table></div>
+<p>In this course “running time” means the <strong>worst case</strong>: \(T(n)\) is the longest time over all inputs of size \(n\). It is a guarantee: no input can do worse.</p>
+<div class="callout warning" data-label="The best case is not “n is small”">
+<p>The best and the worst case compare the shapes of inputs of the <strong>same size \(n\)</strong>. “The best case is \(n = 1\)” is a wrong sentence.</p>
+</div>
+<div data-widget="pseudo" data-name="selection-sort"><pre class="start">SelectionSort(A, n)
+  // for each i: find the smallest of A[i..n], swap it with A[i]
+  return A</pre><pre class="tests">SelectionSort([5, 2, 8, 1], 4) == [1, 2, 5, 8]
+SelectionSort([3], 1) == [3]
+SelectionSort([2, 2, 1, 2], 4) == [1, 2, 2, 2]
+[60000] SelectionSort(Shuffled(100), 100) == Increasing(100)</pre><pre class="solution">SelectionSort(A, n)
+  for i = 1 to n - 1
+    m = i
+    for j = i + 1 to n
+      if A[j] &lt; A[m]  m = j
+    swap A[i], A[m]
+  return A</pre></div>
+<p>The invariant of this algorithm is stronger than that of insertion sort: at the start of a round \(A[1..i-1]\) is in order <em>and</em> holds the \(i-1\) smallest elements of the whole array. The number of comparisons is always \(\frac{n(n-1)}2\), whatever the input; the best case is \(\Theta(n^2)\) too.</p>
+<div data-widget="drill" data-topic="algorithms"></div>
+
+</div></main>
+</body>
+</html>

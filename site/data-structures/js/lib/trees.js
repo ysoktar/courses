@@ -1,5 +1,5 @@
 // Heap, binary search tree, AVL tree and red-black tree: operations as steps, next to the Java methods they follow.
-import { placeBinary, toneOf } from "./record.js";
+import { placeBinary, toneOf } from "../../../shared/stage/record.js";
 
 let uid = 0;
 const LIST = `

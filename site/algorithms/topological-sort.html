@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topolojik sıralama · Algoritma Analizi</title>
+<meta name="description" content="DAG'ler, biten sırayla sıralama ve DAG üzerinde sayma.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="topological-sort">
+<main><div class="content">
+
+<h1>Topolojik sıralama</h1>
+<p class="lead">Gömlekten önce ceket, temelden önce çatı olmaz. “Şu, bundan önce gelmeli” diyen oklardan herkese uyan tek bir sıra çıkarmak istiyoruz. DFS bunu neredeyse bedavaya verir: köşeleri kapanış sırasının tersine dizmek yeter.</p>
+<div class="callout goals"><ul>
+<li>Bir sıranın topolojik olduğunu denetlemek</li>
+<li>Kapanış sırasının tersinin neden doğru olduğunu ispatlamak</li>
+<li>DAG üzerinde topolojik sırayla sayma ve en uzun yol yapmak</li>
+</ul></div>
+<h2 id="definition">Tanım ve sınır</h2>
+<p>Yönlü bir çizgenin <strong>topolojik sırası</strong>, her \(u \to v\) kenarında \(u\)'nun \(v\)'den önce geldiği bir dizilimdir. Çevrim varsa böyle bir sıra yoktur: herkes ötekinden önce gelemez. Çevrimsiz yönlü çizgeye <strong>DAG</strong> denir; her DAG'ın en az bir, çoğu zaman birçok topolojik sırası vardır.</p>
+<div data-widget="algo" data-name="topological"></div>
+<div data-widget="proof" data-title="İspatı kurun: ters kapanış sırası doğrudur">
+<p>\(G\) bir DAG ve \(u \to v\) bir kenar olsun. İddia: \(f[u] > f[v]\).</p>
+<ol>
+<li>\(u \to v\) kenarına bakıldığı anı düşünelim; \(u\) gridir.<span class="why">Komşular u açıkken gezilir.</span></li>
+<li>\(v\) gri olamaz.<span class="why">Olsaydı geri kenar, yani çevrim olurdu.</span></li>
+<li>\(v\) beyazsa \(u\)'nun içinde açılıp kapanır: \(f[v] < f[u]\).<span class="why">Parantez kuralı.</span></li>
+<li>\(v\) siyahsa zaten kapanmıştır, \(u\) ise hâlâ açık: \(f[v] < f[u]\).<span class="why">Üç renk de incelendi.</span></li>
+</ol>
+</div>
+<p>Her köşe kapandığında listenin <em>başına</em> konur: ayrıca sıralama gerekmez, süre DFS'inki gibi \(O(n + m)\). (Kapanış zamanlarını \(O(n \log n)\) ile sıralamak sık görülen gereksiz bir adımdır.)</p>
+<div class="callout note" data-label="Öteki yol: giriş derecesi">
+<p>Giren kenarı olmayan bir köşe al, listeye yaz, çıkan kenarlarıyla birlikte sil, yinele. Bir DAG'da böyle bir köşe her zaman vardır (yoksa kenarları geriye izleyerek bir çevrime gireriz). Köşe bitmeden aday kalmazsa çizgede çevrim vardır. Dereceleri sayaçta tutarsak bu da \(O(n+m)\)'dir.</p>
+</div>
+<h2 id="dp">DAG üzerinde dinamik programlama</h2>
+<p>Topolojik sıra, “her hücre okuduklarından sonra” kuralının ta kendisidir. \(s\)'den \(t\)'ye kaç farklı yol var? \(P[t] = 1\) ve öteki köşeler için \(P[u] = \sum_{u \to v} P[v]\):</p>
+<div data-widget="algo" data-name="paths"></div>
+<p>Yolların <em>sayısı</em> üstel olabilir; onları saymak doğrusaldır. Aynı kalıpla DAG'da <strong>en uzun yol</strong> da \(O(n+m)\)'dir; genel çizgede ise bilinen polinom bir yol yoktur.</p>
+<div class="quiz" data-answer="2">
+<p>Kenarlar: \(a \to b\), \(a \to c\), \(b \to d\), \(c \to d\). Kaç topolojik sıra var?</p>
+<ol>
+<li data-why="b ile c arasında kenar yok.">1</li>
+<li>2</li>
+<li data-why="a başta, d sonda olmak zorunda.">4</li>
+</ol>
+<div class="explain">\(a\) ilk, \(d\) son; ortada \(b, c\) iki türlü dizilir.</div>
+</div>
+<div data-widget="pseudo" data-name="longest-path"><pre class="start">L = NIL  // her yerden görülen değişkenler
+
+Semesters(Adj, n)  // Adj[u]: önkoşulu u olan dersler. En az kaç dönem?
+  return n</pre><pre class="tests">Semesters([[2], [3], [] ], 3) == 3
+Semesters([[], [], [] ], 3) == 1
+Semesters([[3], [3], [4], [] ], 4) == 3
+Semesters([[2, 3], [5], [4], [5], [] ], 5) == 4</pre><pre class="solution">L = NIL  // her yerden görülen değişkenler
+
+Semesters(Adj, n)  // en uzun önkoşul zinciri
+  L = new array [1..n]
+  for u = 1 to n: L[u] = 0
+  best = 0
+  for u = 1 to n: best = max(best, Longest(Adj, u))
+  return best
+
+Longest(Adj, u)
+  if L[u] == 0
+    L[u] = 1
+    for each v in Adj[u]
+      L[u] = max(L[u], 1 + Longest(Adj, v))
+  return L[u]</pre></div>
+<div data-widget="drill" data-topic="topological-sort"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zor problemler: NP · Algoritma Analizi</title>
+<meta name="description" content="Hızlı denetlenen ama hızlı çözülemeyenler; indirgeme ve NP-tamlık.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="hard-problems">
+<main><div class="content">
+
+<h1>Zor problemler: NP</h1>
+<p class="lead">Bütün dönem hızlı algoritma bulduk. Bazı problemlerde ise elli yıldır kimse bulamadı ve bulamayacağımızdan da emin değiliz. Bu son konu, “iyi bir algoritma bulamadım” ile “bunu kimse bulamadı ve işte kanıtı” arasındaki farkı anlatır.</p>
+<div class="callout goals"><ul>
+<li>P, NP, NP-zor ve NP-tam kavramlarını ayırmak</li>
+<li>Bir problemin NP'de olduğunu göstermek</li>
+<li>İndirgemenin yönünü doğru kurmak</li>
+<li>Zor bir problemle karşılaşınca ne yapılacağını bilmek</li>
+</ul></div>
+<h2 id="pairs">Benzer görünen çiftler</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kolay (polinom)</th><th>Zor (bilinen polinom algoritma yok)</th></tr></thead><tbody><tr><td>en kısa yol</td><td>en uzun basit yol</td></tr><tr><td>her <em>kenardan</em> bir kez geçen tur (Euler)</td><td>her <em>köşeden</em> bir kez geçen tur (Hamilton)</td></tr><tr><td>2 renkle boyama</td><td>3 renkle boyama</td></tr><tr><td>2-SAT</td><td>3-SAT</td></tr><tr><td>en küçük yayılan ağaç</td><td>gezgin satıcı</td></tr><tr><td>kesirli sırt çantası</td><td>0-1 sırt çantası</td></tr></tbody></table></div>
+<h2 id="classes">P ve NP</h2>
+<p>Kolaylık için <strong>karar problemlerine</strong> bakarız: yanıtı evet ya da hayır olanlara. “En kısa tur?” yerine “uzunluğu en çok \(k\) olan tur var mı?”</p>
+<ul><li><strong>P</strong>: polinom sürede <em>çözülebilenler</em>.</li><li><strong>NP</strong>: yanıt “evet”se, bunu polinom sürede <em>denetlenebilen</em> bir <strong>belge</strong> ile gösterebildiklerimiz.</li></ul>
+<p>NP, “polinom değil” demek <em>değildir</em> (belirlenimci olmayan polinom süre demektir). \(P \subseteq NP\): çözebiliyorsanız belgeye bakmadan da denetlersiniz. \(P = NP\) mi, bilinmiyor.</p>
+<div class="callout example" data-label="Belge ve denetleyici: Hamilton çevrimi">
+<p>Belge: köşelerin bir dizilişi. Denetleyici: her köşe tam bir kez geçiyor mu, ardışık köşeler (ve son–ilk) arasında kenar var mı? \(O(n^2)\). Diziliş <em>bulmak</em> için bilinen her yöntem üstel, <em>denetlemek</em> kolay.</p>
+</div>
+<div data-widget="pseudo" data-name="verify"><pre class="start">IsHamilton(A, n, c)  // A[i, j]: kenar (0/1); c: belge, uzunluğu n
+  return true</pre><pre class="tests">IsHamilton([[0, 1, 1], [1, 0, 1], [1, 1, 0] ], 3, [1, 2, 3]) == true
+IsHamilton([[0, 1, 1], [1, 0, 1], [1, 1, 0] ], 3, [1, 2, 1]) == false
+IsHamilton([[0, 1, 0], [1, 0, 1], [0, 1, 0] ], 3, [1, 2, 3]) == false
+IsHamilton([[0, 1, 0, 1], [1, 0, 1, 0], [0, 1, 0, 1], [1, 0, 1, 0] ], 4, [1, 2, 3, 4]) == true</pre><pre class="solution">IsHamilton(A, n, c)
+  seen = new array [1..n]
+  for i = 1 to n: seen[i] = false
+  for i = 1 to n
+    if seen[c[i]]  return false
+    seen[c[i]] = true
+    if A[c[i], c[i mod n + 1]] == 0  return false
+  return true</pre></div>
+<h2 id="reductions">İndirgeme</h2>
+<p>\(A \le_P B\): \(A\)'nın her girdisi, polinom sürede, <strong>yanıtı aynı olan</strong> bir \(B\) girdisine çevrilebilir. O hâlde \(B\)'yi çözen, \(A\)'yı da çözer: <strong>\(B\) en az \(A\) kadar zordur</strong>.</p>
+<div class="callout example" data-label="Bağımsız küme ≤ köşe örtüsü">
+<p><strong>Bağımsız küme:</strong> aralarında hiç kenar olmayan \(k\) köşe var mı? <strong>Köşe örtüsü:</strong> her kenarın en az bir ucunu içeren \(k'\) köşe var mı? \(S\) bağımsızdır \(\iff\) hiçbir kenarın iki ucu birden \(S\)'de değildir \(\iff\) her kenarın bir ucu \(V \setminus S\)'dedir \(\iff\) \(V \setminus S\) bir örtüdür. Çeviri: çizge aynı, \(k' = n - k\).</p>
+</div>
+<div class="callout warning" data-label="En sık yapılan hata: yön">
+<p>\(X\)'in zor olduğunu göstermek için <strong>bilinen zor bir problemi \(X\)'e</strong> indirgersiniz (\(3\text{-SAT} \le_P X\)). \(X\)'i 3-SAT'a indirgemek hiçbir şey göstermez: kolay problemler de zor problemlere indirgenebilir.</p>
+</div>
+<h2 id="np-complete">NP-tam</h2>
+<figure class="draw">
+<svg viewBox="0 0 560 250" role="img" aria-label="P, NP ve NP-tam">
+<ellipse cx="280" cy="125" rx="250" ry="110" fill="var(--surface-2)" stroke="var(--text-2)"/>
+<ellipse cx="160" cy="140" rx="105" ry="66" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="2"/>
+<ellipse cx="410" cy="130" rx="100" ry="70" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 5"/>
+<g font-size="17" font-weight="700" text-anchor="middle" fill="var(--text)"><text x="280" y="42">NP</text><text x="160" y="108">P</text><text x="410" y="92">NP-tam</text></g>
+<g font-size="13" text-anchor="middle" fill="var(--text)"><text x="160" y="134">en kısa yol</text><text x="160" y="154">yayılan ağaç</text><text x="160" y="174">iki renkle boyama</text><text x="410" y="118">3-SAT, Hamilton çevrimi</text><text x="410" y="138">0-1 sırt çantası</text><text x="410" y="158">üç renkle boyama</text></g>
+</svg>
+<figcaption>Bugünkü resim, \(P \ne NP\) ise. Kesik elipsteki tek bir problem için polinom algoritma bulunursa bütün elipsler üst üste gelir.</figcaption>
+</figure>
+<ul><li><strong>NP-zor</strong>: NP'deki <em>her</em> problem ona indirgenir (kendisi NP'de olmayabilir).</li><li><strong>NP-tam</strong>: NP-zor <em>ve</em> NP'de.</li></ul>
+<p>Böyle bir problemin var olduğunu Cook ile Levin 1971–73'te SAT için gösterdi. Ondan sonrası kolaylaştı: indirgemeler zincirlenebildiği için yeni bir \(X\)'in NP-tam olduğunu göstermeye iki adım yeter.</p>
+<ol><li>\(X \in NP\): belgeyi ve denetleyiciyi yazın.</li><li>Bilinen NP-tam bir \(Y\) için \(Y \le_P X\): çeviriyi tanımlayın, polinom olduğunu ve “evet \(\iff\) evet” olduğunu <strong>iki yönde</strong> gösterin.</li></ol>
+<div class="quiz" data-answer="3">
+<p>Köşe örtüsü NP-tamdır. Bir arkadaşınız onun için \(O(n^5)\) bir algoritma ispatladı. Sonuç?</p>
+<ol>
+<li data-why="NP'deki her problem ona indirgeniyor.">Yalnız köşe örtüsü P'dedir</li>
+<li data-why="Yavaş ama polinom; kuramsal sonuç kesin.">Hiçbir şey, \(n^5\) yavaş</li>
+<li>\(P = NP\)</li>
+<li data-why="NP-tamlık ispatlanmış; algoritma onu geçersiz kılmaz.">Köşe örtüsü NP-tam değilmiş</li>
+</ol>
+<div class="explain">NP'deki her problem polinom sürede köşe örtüsüne çevrilip orada çözülebilir. Elli yıldır böyle bir algoritma bulunamaması, insanların \(P \ne NP\)'ye inanmasının nedenidir.</div>
+</div>
+<h2 id="then">Zor çıktı, peki şimdi?</h2>
+<ul><li><strong>Özel durum:</strong> ağaçta bağımsız küme \(O(n)\), küçük \(W\) ile sırt çantası \(O(nW)\).</li><li><strong>Yaklaşık çözüm:</strong> örtülmemiş bir kenar seçip <em>iki ucunu da</em> almak, en iyinin en çok 2 katı büyüklükte bir köşe örtüsü verir: seçilen kenarların ortak ucu yoktur, her birinden en az bir uç zaten gereklidir.</li><li><strong>Akıllı arama:</strong> budamalı deneme, tam sayı programlama, SAT çözücüler; gerçek girdilerin çoğunda şaşırtıcı derecede iyidirler.</li></ul>
+<div data-widget="pseudo" data-name="cover"><pre class="start">Cover(E, m, n)
+  // kenarları verilen sırada işleyin; örtünün büyüklüğü
+  return m</pre><pre class="tests">Cover([[1, 2], [1, 3], [1, 4], [1, 5] ], 4, 5) == 2
+Cover([[1, 2], [3, 4] ], 2, 4) == 4
+Cover([[1, 2], [2, 3], [3, 4] ], 3, 4) == 4
+Cover([[1, 2], [2, 3], [1, 3] ], 3, 3) == 2</pre><pre class="solution">Cover(E, m, n)
+  chosen = new array [1..n];  size = 0
+  for v = 1 to n: chosen[v] = false
+  for k = 1 to m
+    u = E[k, 1];  v = E[k, 2]
+    if not chosen[u] and not chosen[v]
+      chosen[u] = true;  chosen[v] = true
+      size = size + 2
+  return size</pre></div>
+<div data-widget="drill" data-topic="hard-problems"></div>
+
+</div></main>
+</body>
+</html>

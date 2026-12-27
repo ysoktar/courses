@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0-1 sırt çantası · Algoritma Analizi</title>
+<meta name="description" content="Neden ikinci bir değişken gerekir; O(nW) neden polinom değildir.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="knapsack">
+<main><div class="content">
+
+<h1>0-1 sırt çantası</h1>
+<p class="lead">Her eşyayı ya bütünüyle alırsınız ya hiç almazsınız. “İlk \(k\) eşya” alt problemi bu kez yetmez; çantada ne kadar yer kaldığını da bilmek gerekir. Bu konu, <strong>ikinci bir değişken eklemenin</strong> ne zaman gerektiğini öğretir.</p>
+<div class="callout goals"><ul>
+<li>Alt problemin neden iki değişkeni olduğunu açıklamak</li>
+<li>Tabloyu elle doldurmak ve eşyaları geri çıkarmak</li>
+<li>O(nW)'nin neden polinom süre olmadığını söylemek</li>
+</ul></div>
+<h2 id="why-two">Neden iki değişken?</h2>
+<p>\(V[k]\) = “ilk \(k\) eşyayla en iyi değer” deneyelim. \(k\) alınırsa geriye \(W - w_k\) yer kalır; ama \(V[k-1]\) bütün \(W\) kapasitesi içindi. Gereken soru tabloda yok. Alt problem, <strong>bir seçimden sonra ortaya çıkan her soruyu</strong> kapsamalıdır:</p>
+<div class="formula"><div class="formula-name">\(V[k,c]\): ilk \(k\) eşya, kapasite \(c\)</div>
+\[V[k,c] = \begin{cases} 0 & k = 0 \\ V[k-1,c] & w_k > c \\ \max(V[k-1,c],\; v_k + V[k-1,\,c-w_k]) & w_k \le c \end{cases}\]
+</div>
+<div data-widget="algo" data-name="knapsack"></div>
+<p>Her hücre yalnız <strong>bir üst satıra</strong> bakar: tam üstüne ve \(w_k\) kadar soluna. \((n+1)(W+1)\) hücre: \(\Theta(nW)\).</p>
+<div data-widget="fill" data-name="knapsack" data-i="1:2 3:7 2:5 4:8" data-w="6"></div>
+<div class="callout key" data-label="Eşyaları geri çıkarmak">
+<p>\((n, W)\)'den başlayın. \(V[k,c] \ne V[k-1,c]\) ise \(k\) alınmıştır: \(c\)'den \(w_k\) düşün. Her durumda bir satır yukarı çıkın.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>Tek satırlık bir \(V[c]\) dizisi kullanıp \(c\)'yi <em>küçükten büyüğe</em> tararsak ne olur?</p>
+<ol>
+<li data-why="V[c - wₖ] o anda hangi satıra ait?">Hiçbir şey, yalnız bellek azalır</li>
+<li>Aynı eşya birden çok kez alınabilir</li>
+<li data-why="Her eşya için bütün satır geziliyor.">Bazı eşyalar atlanır</li>
+</ol>
+<div class="explain">\(V[c - w_k]\) bu turda güncellenmiştir, yani içinde \(k\) zaten olabilir. Bu, <em>her eşyadan sınırsız</em> olan problemin doğru çözümüdür. 0-1 için \(c\) <strong>büyükten küçüğe</strong> taranır.</div>
+</div>
+<h2 id="pseudo">Θ(nW) polinom mu?</h2>
+<p>Girdinin boyu, yazmak için gereken bit sayısıdır. \(W\)'yi yazmak yalnız \(\log_2 W\) bit ister; \(W = 2^{50}\) girdiye 51 bit ekler ama tabloya \(10^{15}\) sütun. Süre, girdideki sayının <em>değerine</em> göre polinom, <em>uzunluğuna</em> göre üsteldir: <strong>sözde polinom</strong>. \(W\) küçükse harika, büyükse işe yaramaz. Problemin kendisi NP-zordur; gerçekten polinom bir algoritma bilinmiyor.</p>
+<h2 id="subset">Alt küme toplamı</h2>
+<p>“Bu sayılardan bazılarının toplamı tam \(S\) olur mu?” Aynı tablo, değer yerine doğru/yanlış: \(B[k,s] = B[k-1,s] \text{ veya } B[k-1,s-a_k]\). Bir mirası eşit ikiye bölmek de budur: \(S\) = toplamın yarısı.</p>
+<div data-widget="pseudo" data-name="subset-sum"><pre class="start">SubsetSum(a, n, S)
+  if S == 0  return true
+  if n == 0  return false
+  if SubsetSum(a, n - 1, S)  return true
+  return a[n] ≤ S and SubsetSum(a, n - 1, S - a[n])</pre><pre class="tests">SubsetSum([3, 34, 4, 12, 5, 2], 6, 9) == true
+SubsetSum([3, 34, 4, 12, 5, 2], 6, 30) == false
+SubsetSum([2, 4, 6], 3, 5) == false
+SubsetSum([7], 1, 0) == true
+[6000] SubsetSum([2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2], 18, 35) == false</pre><pre class="solution">SubsetSum(a, n, S)
+  B = new array [0..n, 0..S]
+  for s = 0 to S: B[0, s] = false
+  B[0, 0] = true
+  for k = 1 to n
+    for s = 0 to S
+      B[k, s] = B[k-1, s]
+      if a[k] ≤ s and B[k-1, s - a[k]]  B[k, s] = true
+  return B[n, S]</pre></div>
+<p>Başlangıçtaki özyineleme doğrudur; son girdide 18 eşyayla bile yüz binlerce çağrı yapar.</p>
+<div data-widget="drill" data-topic="knapsack"></div>
+
+</div></main>
+</body>
+</html>

@@ -2,7 +2,7 @@
 // model (lib/), or the program in the question is run; the steps of the solution are the model's own explanations.
 import { t } from "../../shared/js/ui.js";
 import { G, shuffle, some, exact, choose, two, prints, number, program } from "../../shared/java/questions.js";
-import { Recorder } from "./lib/record.js";
+import { Recorder } from "../../shared/stage/record.js";
 import { STRUCTURES } from "./lib/structures.js";
 import { TRACES, traceFrames, walk, scanFrames, mergeFrames, leaf } from "./lib/algos.js";
 import { height } from "./lib/trees.js";

@@ -1,5 +1,5 @@
 // Hash tables, skip list, B-tree and trie: operations as steps, next to the Java methods they follow.
-import { placeTree, row, toneOf } from "./record.js";
+import { placeTree, row, toneOf } from "../../../shared/stage/record.js";
 
 let uid = 0;
 const id = (p) => `${p}${++uid}`;

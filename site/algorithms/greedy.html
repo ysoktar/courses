@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aralık seçimi · Algoritma Analizi</title>
+<meta name="description" content="Açgözlü düşünmek, karşı örnek bulmak, en erken bitenin neden doğru olduğu.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="greedy">
+<main><div class="content">
+
+<h1>Aralık seçimi</h1>
+<p class="lead">Açgözlü algoritma her adımda o an en iyi görüneni alır ve asla geri dönmez. Yazması beş dakika, doğru olduğuna inanmak bir saniye sürer; işte tehlike oradadır. Akla gelen kuralların çoğu yanlıştır ve bunu gösteren küçük bir örnek vardır.</p>
+<div class="callout goals"><ul>
+<li>Açgözlü bir kuralı karşı örnekle çürütmek</li>
+<li>En erken bitenin neden doğru olduğunu ispatlamak</li>
+<li>“Önde kalır” ispat kalıbını kullanmak</li>
+</ul></div>
+<h2 id="problem">Tek salon, çok istek</h2>
+<p>\(n\) istek var; \(i\) numaralı istek salonu \(s_i\)'den \(f_i\)'ye kadar istiyor. Çakışmayan <strong>en çok sayıda</strong> isteği seçin. (Biri biterken öteki başlayabilir.) Uzunlukların önemi yok; sayıları önemli. Bir kural seçmeden önce adayları deneyin:</p>
+<div data-widget="counter" data-kinds="start,short,clash"></div>
+<p>Üçü de çürütülebilir. Kalan aday: <strong>en erken biteni al</strong>. Sezgisi şu: salonu en çabuk geri veren istek, sonrakilere en çok yer bırakır.</p>
+<div data-widget="algo" data-name="schedule"></div>
+<p>Süre: bitişe göre sıralama \(O(n \log n)\), tarama \(O(n)\); yeni istek yalnızca son seçilenle karşılaştırılır. Toplam \(O(n \log n)\).</p>
+<h2 id="proof">Neden doğru: önde kalır</h2>
+<p>Açgözlünün seçtikleri bitiş sırasıyla \(i_1, i_2, \dots, i_k\), en iyi bir çözümünkiler \(j_1, j_2, \dots, j_m\) olsun. İki çözümün aynı olması gerekmez; \(k = m\) olduğunu göstereceğiz.</p>
+<div data-widget="proof" data-title="İspatı kurun: en erken biten en iyidir">
+<p>İddia: her \(r \le k\) için \(f(i_r) \le f(j_r)\); ve bu yüzden \(k = m\).</p>
+<ol>
+<li>\(r = 1\): açgözlü, bütün istekler içinde en erken biteni aldı; \(f(i_1) \le f(j_1)\).<span class="why">Taban.</span></li>
+<li>\(f(i_{r-1}) \le f(j_{r-1})\) olduğunu varsayalım.<span class="why">Açgözlü r − 1 seçimden sonra geride değil.</span></li>
+<li>\(j_r\), \(j_{r-1}\) bittikten sonra başlar; demek ki \(i_{r-1}\) bittikten sonra da başlar.<span class="why">\(s(j_r) \ge f(j_{r-1}) \ge f(i_{r-1})\).</span></li>
+<li>Yani açgözlü \(r\)'inci seçimini yaparken \(j_r\) de adaydı; en erken biteni aldığına göre \(f(i_r) \le f(j_r)\).<span class="why">Tümevarım adımı tamam.</span></li>
+<li>\(m > k\) olsaydı \(j_{k+1}\), \(i_k\) bittikten sonra başlardı ve açgözlü durmazdı: çelişki.<span class="why">Demek ki \(k = m\).</span></li>
+</ol>
+</div>
+<div class="callout key" data-label="Kalıp">
+<p><strong>Bir ölçü bulun</strong> (burada son bitiş anı) ve açgözlünün her adımda bu ölçüde en iyi çözümden geri olmadığını tümevarımla gösterin. Sonra “öyleyse en iyi çözüm fazladan bir adım atamaz” deyin.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>Hangi kural da en iyiyi verir?</p>
+<ol>
+<li data-why="Çok uzun ve geç biten tek bir istek her şeyi kapatabilir.">En geç biteni al</li>
+<li data-why="Sayı önemli; uzun olan yer kaplar.">En uzununu al</li>
+<li>En geç başlayanı al</li>
+</ol>
+<div class="explain">Zamanı ters çevirin: “en geç başlayan”, tersten bakınca “en erken biten”dir. Aynı ispat sağdan sola yürür.</div>
+</div>
+<h2 id="when">Ne zaman açgözlü?</h2>
+<ol><li>Bir kural yazın ve <strong>önce onu yıkmaya çalışın</strong>: iki üç öğeli, uç değerli girdiler.</li><li>Beş dakikada yıkamadıysanız ispatlamayı deneyin; ispatın takıldığı yer çoğu kez karşı örneği verir.</li><li>İstekler ağırlıklıysa (her birinin bir kârı varsa) hiçbir basit kural çalışmaz; <a href="weighted-intervals.html">dinamik programlama</a> gerekir.</li></ol>
+<div data-widget="pseudo" data-name="schedule"><pre class="start">Schedule(s, f, n)  // f artan sırada; seçilebilen en çok istek sayısı
+  return 1</pre><pre class="tests">Schedule([1, 3, 0, 5, 3, 6, 8], [4, 5, 6, 7, 9, 10, 11], 7) == 3
+Schedule([0], [2], 1) == 1
+Schedule([0, 1, 2], [1, 2, 3], 3) == 3
+Schedule([0, 0, 0], [5, 6, 7], 3) == 1</pre><pre class="solution">Schedule(s, f, n)
+  count = 1;  last = f[1]
+  for i = 2 to n
+    if s[i] ≥ last
+      count = count + 1
+      last = f[i]
+  return count</pre></div>
+<div data-widget="pseudo" data-name="stations"><pre class="start">Stations(x, n, R)  // kıyıda x[1] &lt; … &lt; x[n] evleri; her direk iki yanına R kadar çeker; en az direk
+  return n</pre><pre class="tests">Stations([1, 2, 3], 3, 1) == 1
+Stations([1, 2, 6, 7, 20], 5, 2) == 3
+Stations([0, 4, 8, 12], 4, 2) == 2
+Stations([5], 1, 3) == 1
+Stations([0, 5, 10], 3, 2) == 3</pre><pre class="solution">Stations(x, n, R)
+  count = 0;  reach = -1
+  for i = 1 to n
+    if x[i] &gt; reach  // bu ev açıkta: direği olabildiğince sağa, x[i] + R'ye dik
+      count = count + 1
+      reach = x[i] + 2·R
+  return count</pre></div>
+<div data-widget="drill" data-topic="greedy"></div>
+
+</div></main>
+</body>
+</html>

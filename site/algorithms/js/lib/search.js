@@ -1,0 +1,14 @@
+// Plain, well-tested answers to the problems of the course; the tools compare rules with them and the tests compare the pseudocode with them.
+/** Intervals [s, f] → indices of a largest set without conflicts (earliest finish first). */
+export function interval(R) { let end = -Infinity; const out = []; for (const [i, [s, f]] of [...R.entries()].sort((a, b) => a[1][1] - b[1][1] || a[1][0] - b[1][0])) if (s >= end) { out.push(i); end = f; } return out; }
+/** The largest number of intervals open at one moment. */
+export const depth = (R) => Math.max(0, ...R.map(([s]) => R.filter(([a, b]) => a <= s && s < b).length));
+export function coinBest(d, n) { const C = [[]]; for (let p = 1; p <= n; p++) { let b = null; for (const c of d) if (c <= p && C[p - c] && (!b || C[p - c].length + 1 < b.length)) b = [...C[p - c], c]; C[p] = b; } return C[n]; }
+export function knapBest(I, W) { let best = [], val = 0; for (let m = 0; m < 1 << I.length; m++) { const l = I.map((_, i) => i).filter((i) => m & (1 << i)), w = l.reduce((s, i) => s + I[i][0], 0), v = l.reduce((s, i) => s + I[i][1], 0); if (w <= W && v > val) { val = v; best = l; } } return best; }
+export function chainBest(p) { const n = p.length - 1, m = Array.from({ length: n }, () => Array(n).fill(0)); for (let L = 2; L <= n; L++) for (let i = 0; i + L <= n; i++) { const j = i + L - 1; m[i][j] = Infinity; for (let k = i; k < j; k++) m[i][j] = Math.min(m[i][j], m[i][k] + m[k + 1][j] + p[i] * p[k + 1] * p[j + 1]); } return m[0][n - 1]; }
+export function latest(J, order) { let now = 0, L = 0; for (const i of order) { now += J[i][0]; L = Math.max(L, now - J[i][1]); } return L; }
+export function lcsLength(X, Y) { const C = Array.from({ length: X.length + 1 }, () => Array(Y.length + 1).fill(0)); for (let i = 1; i <= X.length; i++) for (let j = 1; j <= Y.length; j++) C[i][j] = X[i - 1] === Y[j - 1] ? C[i - 1][j - 1] + 1 : Math.max(C[i - 1][j], C[i][j - 1]); return C[X.length][Y.length]; }
+/** Dijkstra's algorithm as it is, whatever the weights are: a finished vertex is never looked at again. */
+export function dijkstraOf(g, s) { const d = Object.fromEntries(g.vertices.map((v) => [v, v === s ? 0 : Infinity])), Q = new Set(g.vertices); while (Q.size) { const u = [...Q].reduce((a, b) => (d[b] < d[a] ? b : a)); Q.delete(u); for (const v of g.neighbours(u)) if (Q.has(v) && d[u] + g.w(u, v) < d[v]) d[v] = d[u] + g.w(u, v); } return d; }
+/** The true distances, or null if a negative cycle can be reached. */
+export function bellmanOf(g, s) { const d = Object.fromEntries(g.vertices.map((v) => [v, v === s ? 0 : Infinity])), E = g.edges.flatMap(([a, b, w = 1]) => (g.directed ? [[a, b, w]] : [[a, b, w], [b, a, w]])); for (let i = 0; i < g.vertices.length; i++) { let ch = false; for (const [a, b, w] of E) if (d[a] + w < d[b]) { d[b] = d[a] + w; ch = true; } if (!ch) return d; } return null; }

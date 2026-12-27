@@ -1,8 +1,9 @@
-// What an operation on a structure looks like, step by step. Pure data: the tools draw it, the tests check it.
-import { t } from "../../../shared/js/i18n.js";
+// What an operation on a structure or an algorithm looks like, step by step. Pure data: the tools draw it, the tests check it.
+import { t } from "../js/i18n.js";
 
 /**
- * A scene: { nodes: [{ id, x, y, w?, h?, shape, text, sub?, top?, tone? }], edges: [{ a, b, tone?, arrow?, bend?, side?, dx?, label? }] }.
+ * A scene: { nodes: [{ id, x, y, w?, h?, shape, text, sub?, top?, tone? }], edges: [{ a, b, tone?, arrow?, bend?, side?, dx?, label?, mark? }] }.
+ *   mark   the label is a weight, written on the edge itself
  *   shape  "circle" | "cell" | "node" (with a pointer field) | "text" | "nil"
  *   tone   on (looked at) · hit (found, done) · new · gone · dim · red · black
  * A frame: { scene, note, line, focus, counts }: focus is the id of the node the operation looks at now.
@@ -48,14 +49,3 @@ export function placeTree(root, kids, { dy = 62, gap = 14, width = () => 34 } = 
 }
 /** A row of array cells. */
 export const row = (values, { y = 0, x = 0, w = 46, id = "c", marks = {}, index = true, empty = "" } = {}) => values.map((v, i) => ({ id: `${id}${i}`, x: x + i * w, y, w, h: 38, shape: "cell", text: v ?? empty, sub: index ? String(i) : null, tone: toneOf(`${id}${i}`, marks) ?? (v == null ? "dim" : undefined) }));
-
-/** The part of a Java class that is one method, without the labels of the steps: { text, lines: Map label → line }. */
-export function method(source, name) {
-  const all = source.split("\n"), start = all.findIndex((l) => new RegExp(`^  (?! )(?:[\\w<>[\\].,]+ )+${name}\\(`).test(l));
-  if (start < 0) throw new Error(`no method ${name}`);
-  let end = start;
-  if (!/\}\s*(\/\/.*)?$/.test(all[start]) || (all[start].match(/\{/g) ?? []).length > (all[start].match(/\}/g) ?? []).length) while (!/^  \}/.test(all[++end]));
-  const lines = new Map(), text = all.slice(start, end + 1).map((l, i) => { for (const m of l.matchAll(/\/\/@([\w,]+)/g)) for (const k of m[1].split(",")) lines.set(k, i + 1); return l.replace(/\s*\/\/@[\w,]+/g, "").replace(/(\S) {2,}\/\//, "$1  //").replace(/^ {2}/, "").replace(/java\.util\./g, ""); }).join("\n");
-  return { text, lines };
-}
-export const plain = (source) => source.replace(/[ \t]*\/\/@[\w,]+/g, "");

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exchange arguments · Analysis of Algorithms</title>
+<meta name="description" content="Minimising lateness, and the pattern shared by greedy proofs.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="exchange-arguments">
+<main><div class="content">
+
+<h1>Exchange arguments</h1>
+<p class="lead">The greedy solution and an optimal one may differ; that does not make greedy wrong. If we can turn the optimal solution into the greedy one by small exchanges <em>without ever making it worse</em>, both are equally good. This is the most useful proof pattern of the course.</p>
+<div class="callout goals"><ul>
+<li>find the order that minimises the largest lateness</li>
+<li>show by calculation that exchanging two neighbours does no harm</li>
+<li>apply the same pattern to a new problem</li>
+</ul></div>
+<h2 id="problem">Minimising lateness</h2>
+<p>One machine, \(n\) jobs. Job \(i\) takes \(t_i\) and has the deadline \(d_i\). The jobs are done one after the other; a job that ends at \(f_i\) is late by \(\ell_i = \max(0, f_i - d_i)\). Find the order that makes the <strong>largest</strong> lateness as small as possible.</p>
+<div data-widget="counter" data-kinds="quick,slack"></div>
+<p>The rule that is left seems almost too simple: <strong>earliest deadline first</strong>. It never looks at the lengths.</p>
+<div data-widget="algo" data-name="lateness"></div>
+<h2 id="exchange">The harmless exchange</h2>
+<p>If in some order a job with a later deadline stands before one with an earlier deadline, call them a <strong>pair in the wrong order</strong>. The order by deadline has none. Below, put <em>neighbours</em> in the wrong order right and see that the lateness never grows:</p>
+<div data-widget="exchange"></div>
+<div data-widget="proof" data-title="Build the proof: putting neighbours right does no harm">
+<p>\(i\) comes directly before \(j\) and \(d_i > d_j\). Exchange them. Claim: the largest lateness does not grow.</p>
+<ol>
+<li>All other jobs end at the same moments; their lateness does not change.<span class="why">The two together take the same time.</span></li>
+<li>\(j\) moved forward and ends earlier; its lateness does not grow.<span class="why">Only i can cause trouble.</span></li>
+<li>\(i\) now ends at \(f_j\), the old finishing time of \(j\); its new lateness is at most \(f_j - d_i\).<span class="why">The common end of the two.</span></li>
+<li>Since \(d_i > d_j\), \(f_j - d_i < f_j - d_j\).<span class="why">This uses that the pair was in the wrong order.</span></li>
+<li>The number on the right is the <em>old</em> lateness of \(j\); so the largest lateness did not grow.<span class="why">The new worst is no worse than the old one.</span></li>
+</ol>
+</div>
+<h2 id="whole">The whole proof</h2>
+<ol><li>Take an optimal order \(O\) (without idle time).</li><li>If \(O\) has a pair in the wrong order, it also has <strong>two neighbours</strong> in the wrong order. (Walking from one job of a distant pair to the other, the deadline must drop somewhere for the first time.)</li><li>Exchange them: the lateness does not grow and the number of wrong pairs drops by exactly one.</li><li>After at most \(\binom n2\) steps none is left: this is the greedy order, and it is still optimal. ∎</li></ol>
+<div class="callout key" data-label="The pattern: show three things">
+<p>(1) If an optimal solution differs from the greedy one, there is a <strong>local difference</strong>. (2) Putting it right does <strong>not make the solution worse</strong> and keeps it valid. (3) Every correction brings it <strong>closer</strong> to greedy, so the process ends.</p>
+</div>
+<h2 id="two-patterns">Which pattern when?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Pattern</th><th>Idea</th><th>Example</th></tr></thead><tbody><tr><td>stays ahead</td><td>never behind in some measure at any step</td><td>interval scheduling, Dijkstra</td></tr><tr><td>reaches a lower bound</td><td>equals a number nobody can beat</td><td>rooms</td></tr><tr><td>exchange</td><td>an optimal solution is turned into greedy without harm</td><td>lateness, fractional knapsack, Huffman, spanning trees</td></tr></tbody></table></div>
+<div class="callout example" data-label="With the same pattern: average waiting">
+<p>There are \(n\) people at a counter; person \(i\) needs \(t_i\). Which order minimises the <em>total</em> waiting time? Let \(i, j\) be neighbours with \(t_i > t_j\). After exchanging them nobody behind them is affected; \(j\) waits \(t_i\) less and \(i\) waits \(t_j\) more; the net change is \(t_j - t_i < 0\). So <strong>shortest job first</strong>. The same rule was wrong for lateness: when the measure changes, the rule changes.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>Every job has a weight \(w_i\); minimise \(\sum w_i f_i\). Which order?</p>
+<ol>
+<li>\(t_i / w_i\) increasing</li>
+<li data-why="A heavy but very long job makes everybody wait.">\(w_i\) decreasing</li>
+<li data-why="Right for equal weights; not enough otherwise.">\(t_i\) increasing</li>
+</ol>
+<div class="explain">Exchanging neighbours \(i, j\) changes the sum by \(w_i t_j - w_j t_i\). If that is negative, that is \(t_j/w_j < t_i/w_i\), the exchange pays.</div>
+</div>
+<div data-widget="pseudo" data-name="lateness"><pre class="start">MaxLateness(t, d, n)  // the jobs are done in the given order
+  return 0</pre><pre class="tests">MaxLateness([3, 2, 1, 4], [6, 8, 9, 9], 4) == 1
+MaxLateness([5], [3], 1) == 2
+MaxLateness([1, 1], [9, 9], 2) == 0
+MaxLateness([4, 1], [9, 2], 2) == 3</pre><pre class="solution">MaxLateness(t, d, n)
+  now = 0;  L = 0
+  for i = 1 to n
+    now = now + t[i]
+    L = max(L, now - d[i])
+  return L</pre></div>
+<div data-widget="drill" data-topic="exchange-arguments"></div>
+
+</div></main>
+</body>
+</html>

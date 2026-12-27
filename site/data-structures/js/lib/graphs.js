@@ -1,5 +1,5 @@
 // A small graph with places for its vertices, its representations, and depth-first and breadth-first search as frames.
-import { Recorder, toneOf } from "./record.js";
+import { Recorder, toneOf } from "../../../shared/stage/record.js";
 
 export const GRAPHS = {
   city: { directed: false, at: { A: [0, 60], B: [110, 0], C: [110, 120], D: [230, 0], E: [230, 120], F: [340, 60], G: [440, 0], H: [440, 120] }, edges: "AB AC BC BD CE DE DF EF GH" },

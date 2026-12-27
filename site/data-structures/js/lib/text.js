@@ -1,5 +1,5 @@
 // Compressed and suffix tries, and Huffman's code.
-import { Recorder, placeTree, toneOf } from "./record.js";
+import { Recorder, placeTree, toneOf } from "../../../shared/stage/record.js";
 
 /** Words → a standard trie { c, kids, word }, or with compress: chains of single children joined into one node. */
 export function buildTrie(words, compress = false) {

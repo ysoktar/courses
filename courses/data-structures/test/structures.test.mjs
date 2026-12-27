@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compile, run } from "../../../site/shared/java/index.js";
-import { Recorder, method, plain } from "../../../site/data-structures/js/lib/record.js";
+import { Recorder } from "../../../site/shared/stage/record.js";
+import { method, plain } from "../../../site/data-structures/js/lib/method.js";
 import { STRUCTURES } from "../../../site/data-structures/js/lib/structures.js";
 import { MERGE_JAVA, SCAN_JAVA, SORT_JAVA, TRACE_JAVA, WALK_JAVA, mergeFrames, parseTree, scanFrames, sortFrames, traceFrames, walk } from "../../../site/data-structures/js/lib/algos.js";
 import { GRAPHS, GRAPH_JAVA, Graph, searchFrames } from "../../../site/data-structures/js/lib/graphs.js";

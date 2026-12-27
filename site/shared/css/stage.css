@@ -1,0 +1,65 @@
+/* The stage on which structures and algorithms move, and the player around it. */
+.ds { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.ds .say:empty { display: none; }
+.ds-ops { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.ds-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ds-group.end { margin-left: auto; }
+.ds-in { width: 4.6em; min-height: 34px; padding: 4px 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.95rem; }
+.ds-player { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; align-items: start; }
+.ds-left { display: grid; gap: 8px; min-width: 0; }
+.ds-stage { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 6px; }
+.ds-svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+.ds-note { margin: 0; min-height: 3em; font-size: 0.98rem; }
+.ds-counts { margin: 0; min-height: 1.4em; }
+.ds-bar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.ds-bar .stepper { flex: 1 1 260px; margin: 0; }
+.ds-bar .stepper[hidden] { display: none; }
+.ds-self { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.ds-self input { width: 17px; height: 17px; accent-color: var(--accent); }
+.tool .ds-code { position: relative; max-height: 25rem; overflow: auto; font-size: 0.76rem; }
+.ds-code code { width: auto; }
+.ds-code .jl { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ds-body circle, .ds-body rect { fill: var(--surface); stroke: var(--text-2); stroke-width: 1.4; transition: fill 0.2s, stroke 0.2s; }
+.ds-text { fill: var(--text); font: 600 14px var(--font); font-variant-numeric: tabular-nums; }
+.ds-n.long .ds-text { font-size: 11px; }
+.ds-sub { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; fill: var(--muted); font: 11.5px var(--font); }
+.ds-n .ds-field { stroke: var(--border-strong); fill: none; }
+.ds-n .ds-dot { fill: var(--text-2) !important; stroke: none !important; }
+.ds-n.text .ds-text { font: 600 13px var(--mono); fill: var(--link); }
+.ds-n.text.dim .ds-text { fill: var(--muted); font-weight: 400; }
+.ds-n.slot rect { fill: var(--surface-2); stroke: var(--border-strong); }
+.ds-n.box rect { fill: var(--surface-2); }
+.ds-n.chip rect { fill: var(--surface); stroke: var(--axis); rx: 6px; }
+.ds-n.dim .ds-text { fill: var(--muted); font-weight: 400; }
+.ds-n.dim rect, .ds-n.dim circle { stroke: var(--border-strong); }
+.ds-n.word circle { stroke-width: 3.2; }
+.ds-n.on .ds-body :is(circle, rect) { fill: color-mix(in srgb, var(--s4) 24%, var(--surface)); stroke: var(--s4); stroke-width: 2.4; }
+.ds-n.new .ds-body :is(circle, rect) { fill: color-mix(in srgb, var(--accent) 18%, var(--surface)); stroke: var(--accent); stroke-width: 2.4; }
+.ds-n.hit .ds-body :is(circle, rect) { fill: color-mix(in srgb, var(--good) 20%, var(--surface)); stroke: var(--good); stroke-width: 2.4; }
+.ds-n.gone .ds-body :is(circle, rect) { fill: color-mix(in srgb, var(--critical) 14%, var(--surface)); stroke: var(--critical); stroke-width: 2.2; stroke-dasharray: 4 3; }
+/* red and black nodes keep their colour whatever they are doing; the ring says the rest */
+.ds-n.red .ds-body circle { fill: #c62828; stroke: #c62828; } .ds-n.black .ds-body circle { fill: #26262a; stroke: #6b6b72; }
+.ds-n.red .ds-text, .ds-n.black .ds-text { fill: #fff; }
+.ds-n:is(.red, .black).on .ds-body circle { stroke: var(--s4); stroke-width: 4; } .ds-n:is(.red, .black).new .ds-body circle { stroke: var(--accent); stroke-width: 4; }
+.ds-n:is(.red, .black).hit .ds-body circle { stroke: var(--good); stroke-width: 4; } .ds-n:is(.red, .black).gone .ds-body circle { stroke: var(--text); stroke-width: 3; }
+.ds-e { fill: none; stroke: var(--text-2); stroke-width: 1.4; }
+.ds-e.on { stroke: var(--s4); stroke-width: 2.6; } .ds-e.new { stroke: var(--accent); stroke-width: 2.4; } .ds-e.gone { stroke: var(--critical); stroke-dasharray: 4 3; } .ds-e.hit { stroke: var(--good); stroke-width: 2.6; }
+.ds-w { fill: var(--text); font: 600 12.5px var(--font); paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; } .ds-w.dim { fill: var(--muted); }
+.ds-e.dim { stroke: var(--border-strong); }
+.ds-tip path { fill: var(--text-2); } .ds-tip.on path { fill: var(--s4); } .ds-tip.new path { fill: var(--accent); } .ds-tip.gone path { fill: var(--critical); } .ds-tip.hit path { fill: var(--good); }
+.asks .ds-n { cursor: pointer; } .asks .ds-n:hover .ds-body :is(circle, rect) { stroke: var(--accent); stroke-width: 3; }
+@media (prefers-reduced-motion: no-preference) {
+  .born { animation: ds-born 0.35s ease-out; }
+  @keyframes ds-born { from { opacity: 0; } }
+  .shake { animation: ds-shake 0.3s; }
+  @keyframes ds-shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+}
+.ds-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 14px; align-items: start; }
+.ds-rep { font-size: 0.92rem; margin: 0; } .ds-rep .on { background: color-mix(in srgb, var(--s4) 24%, transparent); } .ds-rep .near { background: color-mix(in srgb, var(--good) 14%, transparent); }
+.ds-matrix td, .ds-matrix th { text-align: center; padding: 4px 8px; } .ds-matrix td { color: var(--muted); } .ds-matrix .one { color: var(--text); font-weight: 700; }
+.ds-hide { display: inline; } .ds-hide summary { display: inline; cursor: pointer; color: var(--link); }
+.ds-bars { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; }
+.ds-bars > div { background: var(--surface-2); border-radius: 0 4px 4px 0; } .ds-bars i { display: block; height: 18px; border-radius: 0 4px 4px 0; background: var(--s1); transition: width 0.25s; }
+.btn.mono, .mono { font-family: var(--mono); }
+.ds-n.word rect { stroke-width: 3.4; }
+.ds .btn-row { align-items: flex-end; }

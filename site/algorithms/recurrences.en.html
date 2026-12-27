@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recurrences · Analysis of Algorithms</title>
+<meta name="description" content="Substitution, the recursion tree, induction and the master theorem.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="recurrences">
+<main><div class="content">
+
+<h1>Recurrences</h1>
+<p class="lead">The running time of a recursive algorithm is written in terms of itself: \(T(n) = 2T(n/2) + n\). There are four ways to turn this into \(T(n) = \Theta(n \log n)\), and all of them rest on one picture: add up the work of each level and see which level dominates.</p>
+<div class="callout goals"><ul>
+<li>write a recurrence from code</li>
+<li>solve it by substitution and by drawing the tree</li>
+<li>prove a guess by induction</li>
+<li>use the three cases of the master theorem and know where it does not apply</li>
+</ul></div>
+<h2 id="write">From code to a recurrence</h2>
+<p>Ask three things: <strong>how many</strong> recursive calls are made (\(a\)), each with <strong>how small</strong> an input (\(n/b\) or \(n-1\)), and how much work is done <strong>outside</strong> the calls (\(f(n)\))?</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Algorithm</th><th>Recurrence</th><th>Solution</th></tr></thead><tbody><tr><td>binary search</td><td>\(T(n) = T(n/2) + 1\)</td><td>\(\Theta(\log n)\)</td></tr><tr><td>merge sort</td><td>\(T(n) = 2T(n/2) + n\)</td><td>\(\Theta(n \log n)\)</td></tr><tr><td>counting the nodes of a tree</td><td>\(T(n) = 2T(n/2) + 1\)</td><td>\(\Theta(n)\)</td></tr><tr><td>insertion sort, recursive</td><td>\(T(n) = T(n-1) + n\)</td><td>\(\Theta(n^2)\)</td></tr><tr><td>the towers of Hanoi</td><td>\(T(n) = 2T(n-1) + 1\)</td><td>\(\Theta(2^n)\)</td></tr></tbody></table></div>
+<p>If <em>both</em> calls are <em>always</em> made, then \(a = 2\); if an <code>if … else</code> lets only one happen, then \(a = 1\). That is exactly the difference between binary search and walking over a tree.</p>
+<h2 id="substitution">Substitution</h2>
+<p>Put the recurrence into itself a few times, see the pattern, then find where it stops. For \(T(n) = 2T(n/2) + n\), \(T(1) = 1\):</p>
+\[\begin{aligned} T(n) &= 2T(n/2) + n \\ &= 2\left(2T(n/4) + n/2\right) + n = 4T(n/4) + 2n \\ &= 8T(n/8) + 3n \\ &= 2^k\,T(n/2^k) + kn \end{aligned}\]
+<p>It stops when \(n/2^k = 1\), that is \(k = \log_2 n\): \(T(n) = n \cdot T(1) + n \log_2 n = n \log_2 n + n\). The most frequent mistake is <strong>forgetting to multiply the \(n/2\) in the brackets by \(a\)</strong>; the second line has \(+\,2n\), not \(+\,n + \frac n2\).</p>
+<h2 id="tree">The recursion tree</h2>
+<p>For \(T(n) = aT(n/b) + n^k\) level \(i\) has \(a^i\) nodes, each with an input of size \(n/b^i\). The work of that level is \(a^i (n/b^i)^k = n^k \left(\frac{a}{b^k}\right)^i\). This is a <strong>geometric sum</strong>; everything depends on whether the ratio \(\frac{a}{b^k}\) is larger than 1, equal to 1 or smaller. Change \(a\), \(b\) and the work, and look at the bars:</p>
+<div data-widget="recurrence"></div>
+<h2 id="master">The master theorem</h2>
+<div class="formula"><div class="formula-name">\(T(n) = a\,T(n/b) + f(n)\), \(a \ge 1\), \(b > 1\)</div>
+\[T(n) = \begin{cases} \Theta(n^{\log_b a}) & f(n) = O(n^{\log_b a - \varepsilon}) \\ \Theta(n^{\log_b a} \log n) & f(n) = \Theta(n^{\log_b a}) \\ \Theta(f(n)) & f(n) = \Omega(n^{\log_b a + \varepsilon}) \end{cases}\]
+</div>
+<p>\(n^{\log_b a}\) is the <strong>number of leaves</strong> of the tree. The theorem compares the work in the leaves with the work at the root: whichever is larger by a polynomial factor wins; if they are equal, a factor \(\log n\) appears. (The third case also needs \(a f(n/b) \le c f(n)\) with \(c < 1\); for \(f(n) = n^k\) this holds by itself.)</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Recurrence</th><th>\(n^{\log_b a}\)</th><th>\(f(n)\)</th><th>Result</th></tr></thead><tbody><tr><td>\(T(n) = 9T(n/3) + n\)</td><td>\(n^2\)</td><td>\(n\)</td><td>case 1: \(\Theta(n^2)\)</td></tr><tr><td>\(T(n) = 4T(n/2) + n^2\)</td><td>\(n^2\)</td><td>\(n^2\)</td><td>case 2: \(\Theta(n^2 \log n)\)</td></tr><tr><td>\(T(n) = 3T(n/4) + n\)</td><td>\(n^{0.79}\)</td><td>\(n\)</td><td>case 3: \(\Theta(n)\)</td></tr><tr><td>\(T(n) = 2T(n/2) + n \log n\)</td><td>\(n\)</td><td>\(n \log n\)</td><td><strong>does not apply:</strong> the gap is not polynomial; the tree gives \(\Theta(n \log^2 n)\)</td></tr><tr><td>\(T(n) = 2T(n-1) + 1\)</td><td>–</td><td>–</td><td><strong>does not apply:</strong> not of the form \(n/b\)</td></tr></tbody></table></div>
+<div class="callout example" data-label="Faster multiplication: Karatsuba">
+<p>Split two \(n\)-digit numbers in half: \(x = x_1 B + x_0\), \(y = y_1 B + y_0\). Their product \(x_1y_1B^2 + (x_1y_0 + x_0y_1)B + x_0y_0\) needs four small products: \(T(n) = 4T(n/2) + n = \Theta(n^2)\), no better than the school method. But \(x_1y_0 + x_0y_1 = (x_1+x_0)(y_1+y_0) - x_1y_1 - x_0y_0\), so <strong>three</strong> products are enough: \(T(n) = 3T(n/2) + n = \Theta(n^{\log_2 3}) \approx \Theta(n^{1.585})\). Where the leaves win, lowering \(a\) by one makes the exponent smaller.</p>
+</div>
+<h2 id="induction">Guess and prove</h2>
+<p>If the parts are not equal, the master theorem does not help; we guess and prove by induction. For example \(T(n) \le T(n/5) + T(7n/10) + n\). The work on the levels of the tree shrinks like \(n, \frac{9}{10}n, \frac{81}{100}n, \dots\); at most \(10n\) in all. The guess: \(T(n) \le 10n\).</p>
+<div data-widget="proof" data-title="Build the proof: T(n) ≤ 10n">
+<p>Let \(T(1) = 1\) and \(T(n) \le T(n/5) + T(7n/10) + n\). (We ignore rounding.)</p>
+<ol>
+<li>Base: \(T(1) = 1 \le 10\).<span class="why">The smallest input.</span></li>
+<li>Suppose \(T(m) \le 10m\) for every \(m\) smaller than \(n\).<span class="why">The hypothesis is written down with its constant.</span></li>
+<li>\(T(n) \le 10 \cdot \frac n5 + 10 \cdot \frac{7n}{10} + n\).<span class="why">The hypothesis is applied to both terms.</span></li>
+<li>\(= 2n + 7n + n = 10n\).<span class="why">Exactly the bound we want, not one n more.</span></li>
+</ol>
+</div>
+<div class="callout warning" data-label="The constant must not grow from step to step">
+<p>“Assume \(T(m) \le cm\); then \(T(n) \le 2 \cdot c\frac n2 + n = (c+1)n = O(n)\)” is <strong>wrong</strong>. We had to prove \(\le cn\), not \(\le (c+1)n\); if \(c\) grows a little on every level, it has grown by \(\log n\) in the end. Do not use \(O\) inside an induction step; write the constant.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>\(T(n) = 8T(n/2) + n^2\)?</p>
+<ol>
+<li data-why="log₂ 8 = 3 > 2: the leaves win, not the root.">\(\Theta(n^2)\)</li>
+<li data-why="That would be the case of equality: 4T(n/2) + n².">\(\Theta(n^2 \log n)\)</li>
+<li>\(\Theta(n^3)\)</li>
+<li data-why="The log factor only comes with equality.">\(\Theta(n^3 \log n)\)</li>
+</ol>
+<div class="explain">\(n^{\log_2 8} = n^3\) is larger than \(f(n) = n^2\) by a polynomial factor: case 1. With 7 in place of 8 (Strassen's matrix product) it gives \(\Theta(n^{2.81})\).</div>
+</div>
+<h2 id="calls">See the tree yourself</h2>
+<div data-widget="calls" data-call="Hanoi(4)" data-title="Hanoi: twice as many calls on each level" data-open><pre>Hanoi(n)  // the number of moves
+  if n == 0  return 0
+  return Hanoi(n-1) + 1 + Hanoi(n-1)</pre></div>
+<div data-widget="drill" data-topic="recurrences"></div>
+
+</div></main>
+</body>
+</html>

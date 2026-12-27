@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merge sort · Analysis of Algorithms</title>
+<meta name="description" content="Divide, conquer, combine; merging and counting inversions.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="merge-sort">
+<main><div class="content">
+
+<h1>Merge sort</h1>
+<p class="lead">Turning two sorted decks into one is easy: you keep taking the smaller of the two top cards. Merge sort puts all its work into this easy step. It is the plainest example of the first great pattern of the course, <strong>divide and conquer</strong>.</p>
+<div class="callout goals"><ul>
+<li>tell the three steps of divide and conquer apart</li>
+<li>merge two arrays by hand and count the comparisons</li>
+<li>prove merge sort correct by induction</li>
+<li>count inversions in O(n log n)</li>
+</ul></div>
+<h2 id="pattern">Three steps</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Step</th><th>In merge sort</th><th>Time</th></tr></thead><tbody><tr><td><strong>Divide</strong> into smaller problems of the same kind</td><td>find the middle</td><td>\(\Theta(1)\)</td></tr><tr><td><strong>Conquer:</strong> solve each recursively</td><td>sort the two halves</td><td>\(2T(n/2)\)</td></tr><tr><td><strong>Combine</strong> the answers into the answer of the whole</td><td>merge the sorted halves</td><td>\(\Theta(n)\)</td></tr></tbody></table></div>
+<h2 id="merge">Merging</h2>
+<div data-widget="algo" data-name="merge"></div>
+<p><strong>Why is it right?</strong> At each step the smallest remaining element is at the front of one of the two arrays, because both are sorted. The smaller one is written; at every moment \(B\) holds the smallest elements of \(L\) and \(R\) in order. <strong>Time:</strong> every comparison writes one element to \(B\), so there are at most \(n - 1\) comparisons. When one array is used up, the rest of the other is copied without comparing.</p>
+<div class="callout tip" data-label="≤ or <?">
+<p>Taking the left one on a tie (<code>≤</code>) makes the sort <strong>stable</strong>: equal keys keep their original order. With <code>&lt;</code> the result would still be sorted, but equal elements would change places.</p>
+</div>
+<h2 id="sort">The whole algorithm</h2>
+<div data-widget="algo" data-name="mergeSort"></div>
+<div data-widget="proof" data-title="Build the proof: merge sort is correct">
+<p>Claim: <code>MergeSort(A, p, r)</code> sorts every piece of \(n = r - p + 1\) elements.</p>
+<ol>
+<li>We use induction on \(n\).<span class="why">The natural proof for a recursive algorithm goes by the size of the input.</span></li>
+<li>Base: if \(n \le 1\), then \(p \ge r\) and the algorithm does nothing; one element is already sorted.<span class="why">This is where the recursion stops.</span></li>
+<li>Let \(n \ge 2\) and suppose that every piece shorter than \(n\) is sorted correctly.<span class="why">Strong induction: for all smaller sizes.</span></li>
+<li>Both halves are shorter than \(n\); by the hypothesis both are sorted after the two calls.<span class="why">You must say that the halves really are shorter.</span></li>
+<li>Merge makes one sorted array of all elements out of two sorted pieces; so \(A[p..r]\) is sorted.<span class="why">The correctness of merge was shown above.</span></li>
+</ol>
+</div>
+<h2 id="cost">Its running time</h2>
+<p>\(T(n) = 2T(n/2) + n\), \(T(1) = 1\). Add up the tree level by level: \(n\) work at the root, \(2 \cdot \frac n2 = n\) below it, \(4 \cdot \frac n4 = n\) below that. Each of the \(\log_2 n + 1\) levels costs \(n\), so</p>
+\[T(n) = n \log_2 n + n = \Theta(n \log n).\]
+<p>This does not depend on the order of the input; it is \(\Theta(n \log n)\) for a sorted array too. The price is memory: merging needs \(\Theta(n)\) extra space, so merge sort does not work <em>in place</em>. Solving recurrences in general is the <a href="recurrences.en.html">next topic</a>.</p>
+<h2 id="inversions">Counting inversions</h2>
+<p>A pair with \(i < j\) but \(A[i] > A[j]\) is an <strong>inversion</strong>. It measures how far an array is from being sorted: 0 for a sorted one, \(\binom n2\) for a reversed one. It also measures how differently two people rank the same films. Looking at all pairs is \(\Theta(n^2)\).</p>
+<p>Divide and conquer sees three kinds of pairs: both on the left, both on the right, one on each side. The recursion counts the first two. For the third one observation is enough: at the moment \(R[j]\) is written, <strong>all</strong> elements still waiting on the left are larger.</p>
+<div data-widget="algo" data-name="inversions"></div>
+<p>Merging got only one more addition; the time is still \(T(n) = 2T(n/2) + \Theta(n) = \Theta(n \log n)\). Note that the crossing pairs can be counted in \(O(n)\) only <em>because the halves are sorted</em>. That is why the algorithm sorts while it counts.</p>
+<div class="quiz" data-answer="2">
+<p>How many crossing inversions are counted while merging \(L = 3, 8, 10\) and \(R = 2, 5, 9\)?</p>
+<ol>
+<li data-why="When 5 is written, 8 and 10 are waiting on the left.">5</li>
+<li>6</li>
+<li data-why="Not all of them: (3, 5), for example, is in order.">9</li>
+</ol>
+<div class="explain">When 2 is written 3 elements wait (3, 8, 10), for 5 there are 2 (8, 10), for 9 there is 1 (10): 3 + 2 + 1 = 6.</div>
+</div>
+<div data-widget="pseudo" data-name="count-inversions"><pre class="start">CountInversions(A, n)
+  c = 0
+  for i = 1 to n
+    for j = i + 1 to n
+      if A[i] &gt; A[j]  c = c + 1
+  return c</pre><pre class="tests">CountInversions([3, 1, 2], 3) == 2
+CountInversions([1, 2, 3, 4], 4) == 0
+CountInversions([4, 3, 2, 1], 4) == 6
+CountInversions([2, 2, 1], 3) == 2
+[20000] CountInversions(Decreasing(300), 300) == 44850</pre><pre class="solution">CountInversions(A, n)
+  return Count(A, 1, n)
+
+Count(A, p, r)
+  if p ≥ r  return 0
+  m = ⌊(p + r)/2⌋
+  c = Count(A, p, m) + Count(A, m + 1, r)
+  B = new array [p..r];  i = p;  j = m + 1
+  for k = p to r
+    if j &gt; r or (i ≤ m and A[i] ≤ A[j])
+      B[k] = A[i];  i = i + 1
+    else
+      B[k] = A[j];  j = j + 1
+      c = c + (m - i + 1)
+  for k = p to r
+    A[k] = B[k]
+  return c</pre></div>
+<div data-widget="drill" data-topic="merge-sort"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hard problems: NP · Analysis of Algorithms</title>
+<meta name="description" content="Quick to check but not to solve; reductions and NP-completeness.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="hard-problems">
+<main><div class="content">
+
+<h1>Hard problems: NP</h1>
+<p class="lead">All term long we found fast algorithms. For some problems nobody has found one in fifty years, and we cannot even be sure that there is none. This last topic is about the difference between “I found no good algorithm” and “nobody has, and here is the evidence”.</p>
+<div class="callout goals"><ul>
+<li>tell P, NP, NP-hard and NP-complete apart</li>
+<li>show that a problem is in NP</li>
+<li>get the direction of a reduction right</li>
+<li>know what to do when a problem is hard</li>
+</ul></div>
+<h2 id="pairs">Pairs that look alike</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Easy (polynomial)</th><th>Hard (no polynomial algorithm known)</th></tr></thead><tbody><tr><td>shortest path</td><td>longest simple path</td></tr><tr><td>a tour over every <em>edge</em> once (Euler)</td><td>a tour through every <em>vertex</em> once (Hamilton)</td></tr><tr><td>colouring with 2 colours</td><td>colouring with 3 colours</td></tr><tr><td>2-SAT</td><td>3-SAT</td></tr><tr><td>minimum spanning tree</td><td>travelling salesperson</td></tr><tr><td>fractional knapsack</td><td>0-1 knapsack</td></tr></tbody></table></div>
+<h2 id="classes">P and NP</h2>
+<p>For simplicity we look at <strong>decision problems</strong>, whose answer is yes or no: not “the shortest tour?” but “is there a tour of length at most \(k\)?”</p>
+<ul><li><strong>P</strong>: those that can be <em>solved</em> in polynomial time.</li><li><strong>NP</strong>: those for which a “yes” can be shown by a <strong>certificate</strong> that can be <em>checked</em> in polynomial time.</li></ul>
+<p>NP does <em>not</em> mean “not polynomial” (it stands for non-deterministic polynomial time). \(P \subseteq NP\): if you can solve it, you can check without looking at the certificate. Whether \(P = NP\) is not known.</p>
+<div class="callout example" data-label="Certificate and verifier: Hamilton cycle">
+<p>Certificate: an order of the vertices. Verifier: does each vertex occur exactly once, and is there an edge between neighbours in the order (and from last to first)? \(O(n^2)\). Every known way to <em>find</em> such an order is exponential; <em>checking</em> one is easy.</p>
+</div>
+<div data-widget="pseudo" data-name="verify"><pre class="start">IsHamilton(A, n, c)  // A[i, j]: edge (0/1); c: the certificate, of length n
+  return true</pre><pre class="tests">IsHamilton([[0, 1, 1], [1, 0, 1], [1, 1, 0] ], 3, [1, 2, 3]) == true
+IsHamilton([[0, 1, 1], [1, 0, 1], [1, 1, 0] ], 3, [1, 2, 1]) == false
+IsHamilton([[0, 1, 0], [1, 0, 1], [0, 1, 0] ], 3, [1, 2, 3]) == false
+IsHamilton([[0, 1, 0, 1], [1, 0, 1, 0], [0, 1, 0, 1], [1, 0, 1, 0] ], 4, [1, 2, 3, 4]) == true</pre><pre class="solution">IsHamilton(A, n, c)
+  seen = new array [1..n]
+  for i = 1 to n: seen[i] = false
+  for i = 1 to n
+    if seen[c[i]]  return false
+    seen[c[i]] = true
+    if A[c[i], c[i mod n + 1]] == 0  return false
+  return true</pre></div>
+<h2 id="reductions">Reductions</h2>
+<p>\(A \le_P B\): every input of \(A\) can be turned in polynomial time into an input of \(B\) <strong>with the same answer</strong>. So whoever solves \(B\) also solves \(A\): <strong>\(B\) is at least as hard as \(A\)</strong>.</p>
+<div class="callout example" data-label="Independent set ≤ vertex cover">
+<p><strong>Independent set:</strong> are there \(k\) vertices with no edge between them? <strong>Vertex cover:</strong> are there \(k'\) vertices that contain at least one end of every edge? \(S\) is independent \(\iff\) no edge has both ends in \(S\) \(\iff\) every edge has an end in \(V \setminus S\) \(\iff\) \(V \setminus S\) is a cover. The translation: the same graph, \(k' = n - k\).</p>
+</div>
+<div class="callout warning" data-label="The most common mistake: the direction">
+<p>To show that \(X\) is hard, you reduce <strong>a known hard problem to \(X\)</strong> (\(3\text{-SAT} \le_P X\)). Reducing \(X\) to 3-SAT shows nothing: easy problems can be reduced to hard ones, too.</p>
+</div>
+<h2 id="np-complete">NP-complete</h2>
+<figure class="draw">
+<svg viewBox="0 0 560 250" role="img" aria-label="P, NP and NP-complete">
+<ellipse cx="280" cy="125" rx="250" ry="110" fill="var(--surface-2)" stroke="var(--text-2)"/>
+<ellipse cx="160" cy="140" rx="105" ry="66" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="2"/>
+<ellipse cx="410" cy="130" rx="100" ry="70" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 5"/>
+<g font-size="17" font-weight="700" text-anchor="middle" fill="var(--text)"><text x="280" y="42">NP</text><text x="160" y="108">P</text><text x="410" y="92">NP-complete</text></g>
+<g font-size="13" text-anchor="middle" fill="var(--text)"><text x="160" y="134">shortest path</text><text x="160" y="154">spanning tree</text><text x="160" y="174">colouring with 2</text><text x="410" y="118">3-SAT, Hamilton cycle</text><text x="410" y="138">0-1 knapsack</text><text x="410" y="158">colouring with 3</text></g>
+</svg>
+<figcaption>Today's picture, if \(P \ne NP\). A polynomial algorithm for a single problem in the dashed ellipse would make all the ellipses collapse into one.</figcaption>
+</figure>
+<ul><li><strong>NP-hard</strong>: <em>every</em> problem in NP reduces to it (it need not be in NP itself).</li><li><strong>NP-complete</strong>: NP-hard <em>and</em> in NP.</li></ul>
+<p>That such a problem exists was shown by Cook and Levin for SAT in 1971–73. After that it became easier: since reductions can be chained, two steps are enough to show that a new \(X\) is NP-complete.</p>
+<ol><li>\(X \in NP\): write down the certificate and the verifier.</li><li>\(Y \le_P X\) for some known NP-complete \(Y\): define the translation, show that it is polynomial and that “yes \(\iff\) yes” holds <strong>in both directions</strong>.</li></ol>
+<div class="quiz" data-answer="3">
+<p>Vertex cover is NP-complete. A friend proves an \(O(n^5)\) algorithm for it. What follows?</p>
+<ol>
+<li data-why="Every problem in NP reduces to it.">Only vertex cover is in P</li>
+<li data-why="Slow but polynomial; the theoretical result is clear.">Nothing, \(n^5\) is slow</li>
+<li>\(P = NP\)</li>
+<li data-why="Its NP-completeness is proved; the algorithm does not undo that.">Vertex cover was not NP-complete after all</li>
+</ol>
+<div class="explain">Every problem in NP could be translated into vertex cover in polynomial time and solved there. That no such algorithm has been found in fifty years is why people believe \(P \ne NP\).</div>
+</div>
+<h2 id="then">It is hard, so what now?</h2>
+<ul><li><strong>Special cases:</strong> independent set on a tree is \(O(n)\), knapsack with a small \(W\) is \(O(nW)\).</li><li><strong>Approximation:</strong> repeatedly picking an uncovered edge and taking <em>both</em> ends gives a vertex cover at most twice as large as the best: the picked edges share no ends, and at least one end of each is needed anyway.</li><li><strong>Clever search:</strong> trying with pruning, integer programming, SAT solvers; they are surprisingly good on most real inputs.</li></ul>
+<div data-widget="pseudo" data-name="cover"><pre class="start">Cover(E, m, n)
+  // take the edges in the given order; return the size of the cover
+  return m</pre><pre class="tests">Cover([[1, 2], [1, 3], [1, 4], [1, 5] ], 4, 5) == 2
+Cover([[1, 2], [3, 4] ], 2, 4) == 4
+Cover([[1, 2], [2, 3], [3, 4] ], 3, 4) == 4
+Cover([[1, 2], [2, 3], [1, 3] ], 3, 3) == 2</pre><pre class="solution">Cover(E, m, n)
+  chosen = new array [1..n];  size = 0
+  for v = 1 to n: chosen[v] = false
+  for k = 1 to m
+    u = E[k, 1];  v = E[k, 2]
+    if not chosen[u] and not chosen[v]
+      chosen[u] = true;  chosen[v] = true
+      size = size + 2
+  return size</pre></div>
+<div data-widget="drill" data-topic="hard-problems"></div>
+
+</div></main>
+</body>
+</html>

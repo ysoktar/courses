@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The idea of dynamic programming · Analysis of Algorithms</title>
+<meta name="description" content="Repeated subproblems, recursion with a memory, making change.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="dynamic-programming">
+<main><div class="content">
+
+<h1>The idea of dynamic programming</h1>
+<p class="lead">Recursion sometimes asks the same question millions of times. The whole secret of dynamic programming is to find the answer once and <strong>write it down</strong>. The hard part is not the writing but finding out which questions to ask; this topic and the next five practise nothing else.</p>
+<div class="callout goals"><ul>
+<li>see repeated subproblems in a tree of calls</li>
+<li>turn memoised recursion into filling a table and back</li>
+<li>write the recurrence for making change and fill it in</li>
+<li>recover the solution itself from the table</li>
+</ul></div>
+<h2 id="repeat">The same question again and again</h2>
+<div data-widget="calls" data-call="Fib(6)" data-title="Fibonacci" data-open><pre>Fib(n)
+  if n ≤ 1  return n
+  return Fib(n-1) + Fib(n-2)</pre></div>
+<p>Set \(n\) to 10: 177 calls but only 11 <strong>different</strong> questions. The number of calls grows exponentially (\(\approx 1.6^n\)), the number of different subproblems is \(n + 1\). Dynamic programming lives off this gap.</p>
+<h2 id="two-ways">Two ways</h2>
+<div data-widget="calls" data-memo="F" data-call="Fib(7)" data-title="Top down: recursion with a memory" data-open><pre>Fib(n)  // the cells of F are NIL at first
+  if F[n] ≠ NIL  return F[n]
+  if n ≤ 1  F[n] = n
+  else  F[n] = Fib(n-1) + Fib(n-2)
+  return F[n]</pre></div>
+<div data-widget="count" data-call="Fib(n)" data-n="7" data-max="30" data-title="Bottom up: fill the table in order"><pre>Fib(n)
+  F = new array [0..max(n,1)]
+  F[0] = 0;  F[1] = 1
+  for i = 2 to n
+    F[i] = F[i-1] + F[i-2]
+  return F[n]</pre></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Memoised recursion</th><th>Filling a table</th></tr></thead><tbody><tr><td>Which subproblems?</td><td>only the ones needed</td><td>all of them</td></tr><tr><td>Order</td><td>right by itself</td><td>you choose: a cell comes after those it depends on</td></tr><tr><td>Extra cost</td><td>the call stack</td><td>none; sometimes memory can be saved</td></tr></tbody></table></div>
+<h2 id="coins">Making change</h2>
+<p>Your coins are \(d_1 = 1 < d_2 < \dots < d_k\), as many of each as you like. Pay the amount \(n\) with <strong>as few coins as possible</strong>. With real coins giving the largest one works, but in general it does not:</p>
+<div data-widget="counter" data-kinds="coins"></div>
+<p>Look at the <strong>last coin</strong> of an optimal solution. If it is \(d_i\), the other coins must pay \(n - d_i\) with as few coins as possible, too; otherwise we would replace them by something better and improve the whole (<strong>optimal substructure</strong>). We do not know which \(i\) it is, so we try them all:</p>
+<div class="formula"><div class="formula-name">\(C[p]\): the fewest coins for the amount \(p\)</div>
+\[C[p] = \begin{cases} 0 & p = 0 \\ \min\limits_{i:\, d_i \le p} \{\, C[p - d_i] + 1 \,\} & p > 0 \end{cases}\]
+</div>
+<div data-widget="algo" data-name="coins"></div>
+<p>\(n + 1\) cells with \(k\) tries each: \(\Theta(nk)\). The coins themselves come from <code>last</code>: start at \(n\), write down <code>last[n]</code>, go to \(n - \text{last}[n]\), and so on down to 0.</p>
+<div data-widget="fill" data-name="coins" data-d="1 4 6" data-n="14"></div>
+<h2 id="rod">The same pattern: cutting a rod</h2>
+<p>A rod of length \(n\); a piece of length \(i\) sells for \(p_i\). How should we cut it to earn the most? Look at the length of the first piece: \(R[j] = \max_{1 \le i \le j}\{p_i + R[j-i]\}\), \(R[0] = 0\). The same recurrence as for change, with \(\max\) instead of \(\min\) and a price instead of 1.</p>
+<div data-widget="pseudo" data-name="rod"><pre class="start">CutRod(p, n)  // p[i]: the price of a piece of length i
+  if n == 0  return 0
+  best = 0
+  for i = 1 to n
+    best = max(best, p[i] + CutRod(p, n - i))
+  return best</pre><pre class="tests">CutRod([1, 5, 8, 9], 4) == 10
+CutRod([3, 5, 6], 3) == 9
+CutRod([1, 5, 8, 9, 10, 17, 17, 20, 24, 30], 7) == 18
+[5000] CutRod(Increasing(40), 40) == 40</pre><pre class="solution">CutRod(p, n)
+  R = new array [0..n];  R[0] = 0
+  for j = 1 to n
+    R[j] = 0
+    for i = 1 to j
+      R[j] = max(R[j], p[i] + R[j - i])
+  return R[n]</pre></div>
+<div class="quiz" data-answer="3">
+<p>Merge sort divides into subproblems, too. Why is it not dynamic programming?</p>
+<ol>
+<li data-why="Memoised recursion is dynamic programming, too.">Because it is recursive</li>
+<li data-why="The running time is not the criterion.">Because it is \(O(n \log n)\)</li>
+<li>Its subproblems never repeat</li>
+<li data-why="Dynamic programming is also used for counting.">Because it does not optimise anything</li>
+</ol>
+<div class="explain">Each piece is sorted exactly once; a stored answer would never be asked for again. Without repetition a memory is useless.</div>
+</div>
+<div class="callout warning" data-label="Optimal substructure is not a law of nature">
+<p>The parts of a <em>shortest</em> path are shortest. The parts of a <em>longest</em> simple path are not longest: lengthened separately, they may use the same vertex twice. Before writing a recurrence ask “could a part be replaced by a better one?”.</p>
+</div>
+<div data-widget="drill" data-topic="dynamic-programming"></div>
+
+</div></main>
+</body>
+</html>

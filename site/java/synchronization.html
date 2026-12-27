@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eşzamanlama · Nesne Yönelimli Programlama</title>
+<meta name="description" content="synchronized, kilitler, wait ve notifyAll, üretici–tüketici ve kilitlenme.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="synchronization">
+<main><div class="content">
+
+<h1>Eşzamanlama</h1>
+<p class="lead">Paylaşılan bir sayaç, tek kişilik bir oda gibidir. Kapıya bir kilit takarız: içeride biri varken ötekiler bekler. Kilitler yarışı bitirir; dikkatsiz kullanılırsa programı da durdurur.</p>
+<div class="callout goals"><ul>
+<li>synchronized metot ve blok yazmak, kilidin hangi nesneye ait olduğunu söylemek</li><li>wait ve notifyAll ile koşul beklemek</li><li>Kilitlenmeyi (deadlock) göstermek ve önlemek</li><li>Üretici–tüketici problemini çözmek</li>
+</ul></div>
+<h2>synchronized</h2>
+<p>Java'da <strong>her nesnenin</strong> bir kilidi vardır. <code>synchronized (x) { … }</code> bloğuna girmek için <code>x</code>'in kilidi alınır, çıkarken bırakılır; özel durumla çıkılsa bile. Aynı anda tek bir iş parçacığı kilide sahip olabilir.</p>
+<div data-widget="vary" data-title="Hangisi 400 verir?"><pre>public class Main {
+  static class Counter {
+    private int n = 0;
+    ⟪synchronized ¦⟫void inc() { ⟪n++;¦synchronized (this) { n++; }¦synchronized (new Object()) { n++; }⟫ }
+    int get() { return n; }
+  }
+
+  public static void main(String[] args) throws InterruptedException {
+    Counter c = new Counter();
+    Runnable job = () -&gt; { for (int i = 0; i &lt; 200; i++) c.inc(); };
+    Thread a = new Thread(job), b = new Thread(job);
+    a.start();
+    b.start();
+    a.join();
+    b.join();
+    System.out.println(c.get()⟪ == 400¦⟫);
+  }
+}</pre></div>
+<table class="simple"><tbody><tr><td><code>synchronized void f()</code></td><td><code>this</code>'in kilidi</td></tr><tr><td><code>static synchronized void f()</code></td><td>sınıfın kilidi (<code>Counter.class</code>)</td></tr><tr><td><code>synchronized (x) { … }</code></td><td><code>x</code>'in kilidi; yalnızca gereken satırlar için</td></tr></tbody></table>
+<div class="callout gotcha" data-label="Aynı veri, aynı kilit">
+<p>Kilit, herkes <strong>aynısını</strong> kullanırsa işe yarar. Her seferinde <code>new Object()</code> üzerinde kilitlenmek kimseyi bekletmez. Bir metot <code>synchronized</code> iken aynı alana dokunan başka bir metot değilse yarış sürer.</p>
+</div>
+<h3>Denetle ve yap, tek parça olmalı</h3>
+<div data-widget="timeline" data-title="Hesaptan iki kez çekmek" data-seed="3"><pre>public class Main {
+  static int money = 100;
+
+  static ⟪¦synchronized ⟫void withdraw(int x) {
+    if (money &gt;= x) {
+      System.out.println("ok");
+      money = money - x;
+    } else {
+      System.out.println("refused");
+    }
+  }
+
+  public static void main(String[] args) throws InterruptedException {
+    Thread a = new Thread(() -&gt; withdraw(80)), b = new Thread(() -&gt; withdraw(80));
+    a.start();
+    b.start();
+    a.join();
+    b.join();
+    System.out.println("left " + money);
+  }
+}</pre></div>
+<p>Bazı zamanlamalarda ikisi de denetimi geçer ve bakiye −60 olur. <code>money</code>'nin tek tek okunup yazılması değil, <strong>denetim ile değişikliğin arasına girilmesi</strong> sorundur. Yukarıda <code>synchronized</code> seçin: her zamanlamada biri reddedilir.</p>
+
+<h2 id="wait">wait ve notifyAll</h2>
+<p>Bazen kilidi aldınız ama koşul uygun değil: kuyruk boş, alınacak bir şey yok. Döngüde sürekli denetlemek işlemciyi boşuna yorar. <code>wait()</code> <strong>kilidi bırakır ve uyur</strong>; başka biri aynı nesnede <code>notifyAll()</code> çağırınca uyanır, kilidi yeniden alır ve devam eder.</p>
+<div data-widget="timeline" data-title="Üretici ve tüketici: iki yerlik tampon" data-seed="2"><pre>import java.util.*;
+
+public class Main {
+  static class Buffer {
+    private final Queue&lt;Integer&gt; q = new LinkedList&lt;&gt;();
+
+    synchronized void put(int x) throws InterruptedException {
+      while (q.size() == 2) wait();      // dolu: yer açılmasını bekle
+      q.add(x);
+      notifyAll();
+    }
+    synchronized int take() throws InterruptedException {
+      while (q.isEmpty()) wait();        // boş: öğe bekle
+      int x = q.remove();
+      notifyAll();
+      return x;
+    }
+  }
+
+  public static void main(String[] args) {
+    Buffer b = new Buffer();
+    new Thread(() -&gt; {
+      try { for (int i = 1; i &lt;= 4; i++) { b.put(i); System.out.println("put " + i); } } catch (InterruptedException e) { }
+    }).start();
+    new Thread(() -&gt; {
+      try { for (int i = 1; i &lt;= 4; i++) System.out.println("took " + b.take()); } catch (InterruptedException e) { }
+    }).start();
+  }
+}</pre></div>
+<div class="callout key" data-label="Üç kural"><ol>
+<li><code>wait</code> ve <code>notify</code> yalnızca o nesnenin kilidine sahipken çağrılır; yoksa <code>IllegalMonitorStateException</code>.</li>
+<li><code>if</code> değil <strong><code>while</code></strong>: uyanana kadar koşul yeniden bozulmuş olabilir.</li>
+<li>Farklı şeyler bekleyenler varsa <code>notify</code> yanlış olanı uyandırabilir; <code>notifyAll</code> kullanın.</li></ol></div>
+<div class="quiz" data-answer="3">
+<p><code>sleep(1000)</code> ile <code>wait(1000)</code> arasındaki en önemli fark nedir?</p>
+<ol>
+<li data-why="İkisi de yaklaşık bir saniyedir.">sleep daha kısa sürer.</li>
+<li data-why="Her iş parçacığında çalışır.">sleep yalnızca main'de çalışır.</li>
+<li data-why="İkisi de kullanmaz.">wait işlemciyi kullanmaya devam eder.</li>
+<li data-why="Doğru: kilitliyken uyumak herkesi bekletir.">wait kilidi bırakır, sleep bırakmaz.</li>
+</ol>
+<div class="explain">Ayrıca wait, Object'in metodudur ve notifyAll ile erken uyanabilir.</div>
+</div>
+
+<h2 id="deadlock">Kilitlenme</h2>
+<p>A birinci kilidi alıp ikinciyi, B ikinciyi alıp birinciyi beklerse ikisi de sonsuza dek bekler. Hiçbir hata iletisi çıkmaz; program yalnızca durur. Birkaç zamanlama deneyin: bazen olur, bazen olmaz.</p>
+<div data-widget="timeline" data-title="İki çatal" data-stuck><pre>public class Main {
+  static final Object left = new Object(), right = new Object();
+
+  static void eat(String who, Object first, Object second) {
+    synchronized (first) {
+      System.out.println(who + " has one");
+      synchronized (second) {
+        System.out.println(who + " eats");
+      }
+    }
+  }
+
+  public static void main(String[] args) {
+    new Thread(() -&gt; eat("A", left, right)).start();
+    new Thread(() -&gt; eat("B", ⟪right, left¦left, right⟫)).start();
+  }
+}</pre></div>
+<div class="callout fix" data-label="En basit önlem: herkes aynı sırada alsın">
+<p>Kilitleri numaralayın ve herkes küçükten büyüğe alsın. Yukarıda ikinci iş parçacığı için <code>left, right</code> seçin: halka oluşamaz, kilitlenme olanaksızdır. Bir başka yol: aynı anda tek kilit kullanmak ya da <code>tryLock</code> ile “alamazsam vazgeçerim” demek.</p>
+</div>
+<table class="simple"><tbody><tr><td>Kilitlenme</td><td>herkes birbirini bekler, kimse ilerlemez</td></tr><tr><td>Canlı kilitlenme</td><td>herkes hareket eder ama iş ilerlemez: koridorda karşılaşıp aynı yana çekilen iki kişi</td></tr><tr><td>Açlık</td><td>biri hiç sıra bulamaz</td></tr></tbody></table>
+
+<h2 id="tools">Hazır araçlar</h2>
+<div data-widget="java" data-title="Lock ve AtomicInteger"><pre>import java.util.concurrent.atomic.*;
+import java.util.concurrent.locks.*;
+
+public class Main {
+  static int a = 0;
+  static final Lock lock = new ReentrantLock();
+  static final AtomicInteger b = new AtomicInteger();
+
+  static void work() {
+    for (int i = 0; i &lt; 100; i++) {
+      lock.lock();
+      try { a++; } finally { lock.unlock(); }   // hata olsa da bırak
+      b.incrementAndGet();                      // oku-artır-yaz tek adımda
+    }
+  }
+
+  public static void main(String[] args) throws InterruptedException {
+    Thread x = new Thread(Main::work), y = new Thread(Main::work);
+    x.start();
+    y.start();
+    x.join();
+    y.join();
+    System.out.println(a + " " + b.get());
+  }
+}</pre></div>
+<p>Gerçek projelerde üretici–tüketici için <code>ArrayBlockingQueue</code>, iş dağıtmak için <code>ExecutorService</code> kullanılır; yukarıdaki <code>Buffer</code>'ı sizin yerinize yazmışlardır.</p>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> <code>n</code> yerlik bir otopark. Doluysa <code>enter</code> bekler, <code>leave</code> bekleyenleri uyandırır. <code>most</code>, aynı anda en çok kaç araç olduğunu tutar.</p>
+<div data-widget="exercise" data-name="carpark"><pre class="start">class CarPark {
+  private final int places;
+  private int cars = 0, most = 0;
+  CarPark(int places) { this.places = places; }
+
+  void enter() throws InterruptedException {
+    cars++;
+    most = Math.max(most, cars);
+  }
+  void leave() {
+    cars--;
+  }
+  int most() { return most; }
+  int cars() { return cars; }
+}
+class Driver extends Thread {
+  private final CarPark p;
+  Driver(CarPark p) { this.p = p; }
+  @Override public void run() {
+    try { for (int i = 0; i &lt; 20; i++) { p.enter(); Thread.sleep(1); p.leave(); } } catch (InterruptedException e) { }
+  }
+}</pre><pre class="tests">    CarPark p = new CarPark(2);
+    Driver[] d = new Driver[5];
+    for (int i = 0; i &lt; d.length; i++) { d[i] = new Driver(p); d[i].start(); }
+    for (Driver x : d) x.join();
+    check("aynı anda en çok", 2, () -&gt; p.most());
+    check("sonunda boş", 0, () -&gt; p.cars());
+    check("yer varsa beklemez", 1, () -&gt; { CarPark q = new CarPark(1); q.enter(); return q.cars(); });</pre><pre class="solution">class CarPark {
+  private final int places;
+  private int cars = 0, most = 0;
+  CarPark(int places) { this.places = places; }
+
+  synchronized void enter() throws InterruptedException {
+    while (cars == places) wait();
+    cars++;
+    most = Math.max(most, cars);
+  }
+  synchronized void leave() {
+    cars--;
+    notifyAll();
+  }
+  synchronized int most() { return most; }
+  synchronized int cars() { return cars; }
+}
+class Driver extends Thread {
+  private final CarPark p;
+  Driver(CarPark p) { this.p = p; }
+  @Override public void run() {
+    try { for (int i = 0; i &lt; 20; i++) { p.enter(); Thread.sleep(1); p.leave(); } } catch (InterruptedException e) { }
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="synchronization"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hash tables · Object-Oriented Programming</title>
+<meta name="description" content="hashCode, buckets, collisions, chaining, load factor and growth.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="hashing">
+<main><div class="content">
+
+<h1>Hash tables</h1>
+<p class="lead">How many of a million records do you look at to find “Ada”? With a hash table, usually one. The secret: compute from the key itself where it must be.</p>
+<div class="callout goals"><ul>
+<li>work out by hand the way from key to bucket</li><li>explain collisions and chaining</li><li>relate the load factor to rehashing</li><li>show what breaks when a class breaks the equals/hashCode rule</li>
+</ul></div>
+<h2>From key to bucket</h2>
+<p>The table is an array whose places are called <strong>buckets</strong>. <code>hashCode()</code> turns the key into an <code>int</code>, and taking the remainder fits it into the array. If two different keys land in one bucket, that is a <strong>collision</strong>; the entries of a bucket form a small linked list.</p>
+<div data-widget="hashtable"></div>
+<div class="formula"><div class="formula-name">The hashCode of a string</div><div class="formula-body">$$h = 31 \cdot h + c \quad\text{(for each character c, starting from h = 0)}$$</div></div>
+<div data-widget="java" data-title="Compute the bucket yourself"><pre>public class Main {
+  static int hash(String s) {
+    int h = 0;
+    for (char c : s.toCharArray()) h = 31 * h + c;
+    return h;
+  }
+
+  public static void main(String[] args) {
+    for (String s : new String[] {"Ada", "Bora", "Can", "Aa", "BB"}) {
+      int h = hash(s);
+      System.out.println(s + " " + h + " " + (h == s.hashCode()) + " -&gt; " + Math.floorMod(h, 8));
+    }
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="floorMod, not %">
+<p>For long strings the <code>int</code> overflows and the hash may be negative. In Java <code>-7 % 8</code> is <code>-7</code>, and no array has such a place. <code>Math.floorMod(-7, 8)</code> gives 1.</p>
+</div>
+<h2 id="load">The load factor</h2>
+<div class="formula"><div class="formula-name">Load factor</div><div class="formula-body">$$\alpha = \frac{\text{entries}}{\text{buckets}}$$</div></div>
+<p>α is the <strong>average</strong> number of entries in a bucket. As it grows, the chains get longer. A <code>HashMap</code> starts with 16 buckets; when α passes 0.75 it doubles them and <strong>redistributes everybody</strong>, since the divisor has changed. This expensive step is rare, so adding is still $O(1)$ on average.</p>
+<div class="quiz" data-answer="1">
+<p>At which insertion does a <code>HashMap</code> with 16 buckets grow?</p>
+<ol>
+<li data-why="12 / 16 = 0.75 does not exceed the limit.">12</li>
+<li data-why="Right: 13 / 16 &amp;gt; 0.75.">13</li>
+<li data-why="It does not wait that long.">16</li>
+<li data-why="Chaining would hold 17 entries, but searches would slow down.">17</li>
+</ol>
+<div class="explain">If you know how many entries will come, <code>new HashMap&lt;&gt;(capacity)</code> avoids the growing.</div>
+</div>
+
+<h2 id="contract">The equals and hashCode rule</h2>
+<p>A lookup has two steps: <code>hashCode</code> finds the <strong>bucket</strong>, then <code>equals</code> finds the <strong>entry</strong> in it. If two equal objects have different hashes, you search in the wrong bucket:</p>
+<div data-widget="vary" data-title="Which hashCode works?"><pre>import java.util.*;
+
+public class Main {
+  static class Point {
+    final int x, y;
+    Point(int x, int y) { this.x = x; this.y = y; }
+    ⟪@Override public boolean equals(Object o) { return o instanceof Point p &amp;&amp; p.x == x &amp;&amp; p.y == y; }¦public boolean equals(Point p) { return p.x == x &amp;&amp; p.y == y; }⟫
+    ⟪@Override public int hashCode() { return Objects.hash(x, y); }¦@Override public int hashCode() { return 1; }¦@Override public int hashCode() { return x; }⟫
+  }
+
+  public static void main(String[] args) {
+    Set&lt;Point&gt; s = new HashSet&lt;&gt;();
+    s.add(new Point(1, 2));
+    s.add(new Point(1, 2));
+    s.add(new Point(2, 1));
+    System.out.println(s.size() + " " + s.contains(new Point(1, 2)));
+  }
+}</pre></div>
+<ul><li><code>return 1;</code> is <strong>correct but slow</strong>: everyone lands in one bucket, and the table becomes a list.</li><li>Two objects with the same hash need <strong>not</strong> be equal: <code>"Aa"</code> and <code>"BB"</code> are an example.</li></ul>
+<div data-widget="java" data-title="A key that changes inside the set" data-predict="3"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Set&lt;List&lt;Integer&gt;&gt; s = new HashSet&lt;&gt;();
+    List&lt;Integer&gt; key = new ArrayList&lt;&gt;(List.of(1, 2));
+    s.add(key);
+    System.out.println(s.contains(key));
+    key.add(3);                              // the hash changed, the bucket did not
+    System.out.println(s.contains(key));
+    System.out.println(s);
+  }
+}</pre></div>
+<p>The object is in the set, yet it cannot be found. That is why you should use <strong>immutable</strong> keys: <code>String</code>, <code>Integer</code>, a <code>record</code>.</p>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> your own hash table. Putting the same key again replaces the value. Growing is optional; the tests pass without it.</p>
+<div data-widget="exercise" data-name="hashmap"><pre class="start">class Table&lt;K, V&gt; {
+  private static class Entry&lt;K, V&gt; {
+    final K key;
+    V value;
+    Entry&lt;K, V&gt; next;
+    Entry(K key, V value, Entry&lt;K, V&gt; next) { this.key = key; this.value = value; this.next = next; }
+  }
+  @SuppressWarnings("unchecked")
+  private final Entry&lt;K, V&gt;[] buckets = new Entry[8];
+  private int size;
+
+  private int index(K key) { return 0; }            // mind negative hashes
+  V get(K key) { return null; }                     // null if missing
+  void put(K key, V value) { }
+  boolean remove(K key) { return false; }
+  int size() { return size; }
+}</pre><pre class="tests">    check("put, get", "1 2 null", () -&gt; { Table&lt;String, Integer&gt; t = new Table&lt;&gt;(); t.put("a", 1); t.put("b", 2); return t.get("a") + " " + t.get("b") + " " + t.get("c"); });
+    check("same key", "9 1", () -&gt; { Table&lt;String, Integer&gt; t = new Table&lt;&gt;(); t.put("a", 1); t.put(new String("a"), 9); return t.get("a") + " " + t.size(); });
+    check("\"Aa\" and \"BB\" collide", "1 2", () -&gt; { Table&lt;String, Integer&gt; t = new Table&lt;&gt;(); t.put("Aa", 1); t.put("BB", 2); return t.get("Aa") + " " + t.get("BB"); });
+    check("negative key", "x", () -&gt; { Table&lt;Integer, String&gt; t = new Table&lt;&gt;(); t.put(-3, "x"); return t.get(-3); });
+    check("100 entries", "100 49", () -&gt; { Table&lt;Integer, Integer&gt; t = new Table&lt;&gt;(); for (int i = 0; i &lt; 100; i++) t.put(i, i * 7); return t.size() + " " + t.get(7); });
+    check("remove", "true false null 2", () -&gt; { Table&lt;String, Integer&gt; t = new Table&lt;&gt;(); t.put("Aa", 1); t.put("BB", 2); return t.remove("Aa") + " " + t.remove("Aa") + " " + t.get("Aa") + " " + t.get("BB"); });</pre><pre class="solution">class Table&lt;K, V&gt; {
+  private static class Entry&lt;K, V&gt; {
+    final K key;
+    V value;
+    Entry&lt;K, V&gt; next;
+    Entry(K key, V value, Entry&lt;K, V&gt; next) { this.key = key; this.value = value; this.next = next; }
+  }
+  @SuppressWarnings("unchecked")
+  private final Entry&lt;K, V&gt;[] buckets = new Entry[8];
+  private int size;
+
+  private int index(K key) { return Math.floorMod(key.hashCode(), buckets.length); }
+  private Entry&lt;K, V&gt; find(K key) {
+    for (Entry&lt;K, V&gt; e = buckets[index(key)]; e != null; e = e.next) if (e.key.equals(key)) return e;
+    return null;
+  }
+  V get(K key) { Entry&lt;K, V&gt; e = find(key); return e == null ? null : e.value; }
+  void put(K key, V value) {
+    Entry&lt;K, V&gt; e = find(key);
+    if (e != null) { e.value = value; return; }
+    int i = index(key);
+    buckets[i] = new Entry&lt;&gt;(key, value, buckets[i]);
+    size++;
+  }
+  boolean remove(K key) {
+    int i = index(key);
+    Entry&lt;K, V&gt; before = null;
+    for (Entry&lt;K, V&gt; e = buckets[i]; e != null; before = e, e = e.next) {
+      if (!e.key.equals(key)) continue;
+      if (before == null) buckets[i] = e.next; else before.next = e.next;
+      size--;
+      return true;
+    }
+    return false;
+  }
+  int size() { return size; }
+}</pre></div>
+<div data-widget="drill" data-topic="hashing"></div>
+
+</div></main>
+</body>
+</html>

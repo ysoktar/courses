@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exceptions · Object-Oriented Programming</title>
+<meta name="description" content="try, catch, finally; checked and unchecked; your own exceptions; closing resources.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="exceptions">
+<main><div class="content">
+
+<h1>Exceptions</h1>
+<p class="lead">What should a method do when it cannot do its job? If it returns −1, the caller may not notice. In Java it <em>throws</em>: the normal course stops and the problem travels upwards until it reaches someone who knows what to do.</p>
+<div class="callout goals"><ul>
+<li>trace the order of try, catch and finally</li><li>tell checked from unchecked exceptions</li><li>write an exception class of your own</li><li>read a stack trace and find the bug</li>
+</ul></div>
+<h2>Three kinds of errors</h2>
+<table class="simple"><tbody><tr><td>Compile error</td><td>The compiler finds it. The cheapest kind.</td></tr><tr><td>Run-time error</td><td>An exception is thrown while the program runs; you know where.</td></tr><tr><td>Logic error</td><td>The program quietly gives a wrong answer. The hardest kind, and the reason for tests.</td></tr></tbody></table>
+
+<h2>Throw and catch</h2>
+<p>Step through it: when <code>throw</code> runs, the frames go away one by one. The rest of their lines is skipped until a matching <code>catch</code> is found.</p>
+<div data-widget="java" data-open="step" data-title="The stack unwinding"><pre>public class Main {
+  static int age(String s) {
+    int n = Integer.parseInt(s);
+    if (n &lt; 0) throw new IllegalArgumentException("age: " + n);
+    return n;
+  }
+  static int twice(String s) {
+    int a = age(s);
+    System.out.println("got " + a);
+    return 2 * a;
+  }
+
+  public static void main(String[] args) {
+    try {
+      System.out.println(twice("20"));
+      System.out.println(twice("-5"));
+      System.out.println(twice("30"));     // never runs
+    } catch (IllegalArgumentException e) {
+      System.out.println("bad: " + e.getMessage());
+    }
+    System.out.println("end");
+  }
+}</pre></div>
+<div class="callout key" data-label="The rule"><ol>
+<li>If a line in <code>try</code> throws, the rest of the block is skipped for good.</li>
+<li>The catches are tried <strong>from top to bottom</strong>; the first that matches <code>instanceof</code> runs, and only that one.</li>
+<li>If none matches, the exception passes to the caller. If it leaves main too, the program ends with a stack trace.</li></ol></div>
+<div data-widget="vary" data-title="Who catches it?"><pre>public class Main {
+  static void work() {
+    ⟪int x = 5 / 0;¦Object o = "a"; Integer i = (Integer) o;¦String s = null; s.length();¦int[] a = new int[2]; a[2] = 1;¦Integer.parseInt("12a");⟫
+  }
+
+  public static void main(String[] args) {
+    try {
+      work();
+      System.out.println("done");
+    } catch (⟪ArithmeticException¦IndexOutOfBoundsException¦IllegalArgumentException¦NullPointerException¦Exception⟫ e) {
+      System.out.println("caught " + e.getClass().getSimpleName());
+    } ⟪¦catch (RuntimeException e) { System.out.println("second"); }⟫
+    System.out.println("after");
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="The broad one first">
+<p>After <code>catch (Exception e)</code> a <code>catch (IOException e)</code> can never run, so it does not compile: <em>“exception … has already been caught”</em>. Go from special to general. To treat two classes alike write <code>catch (IOException | SQLException e)</code>.</p>
+</div>
+
+<h2>The family tree</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">Throwable</i></span><span class="jl">├── <i class="j-t">Error</i>                     <i class="j-c">// serious: do not catch. StackOverflowError, OutOfMemoryError</i></span><span class="jl">└── <i class="j-t">Exception</i>                 <i class="j-c">// checked: IOException, FileNotFoundException, InterruptedException</i></span><span class="jl">    └── <i class="j-t">RuntimeException</i>      <i class="j-c">// unchecked: NullPointer…, IllegalArgument…, IndexOutOfBounds…</i></span></code></pre>
+<p>A <strong>checked</strong> exception is something that can happen even if your program is right: a file is missing, a connection breaks. The compiler makes you decide: either <code>catch</code> it or declare it with <code>throws</code>. An <strong>unchecked</strong> one is mostly a programmer's mistake: you fix it rather than catch it.</p>
+<div data-widget="vary" data-title="Catch or declare"><pre>import java.io.*;
+
+public class Main {
+  static class Low extends ⟪Exception¦RuntimeException¦IOException⟫ {
+    Low(String m) { super(m); }
+  }
+  static void check(int x) ⟪throws Low ¦⟫{
+    if (x &lt; 10) throw new Low("low: " + x);
+  }
+
+  public static void main(String[] args) ⟪¦throws IOException ⟫{
+    ⟪check(50);¦try { check(5); } catch (Low e) { System.out.println(e.getMessage()); }⟫
+    System.out.println("end");
+  }
+}</pre></div>
+
+<h2 id="finally">finally</h2>
+<p><code>finally</code> runs in every case: with or without an exception, caught or not, even if there is a <code>return</code> in the <code>try</code>. It is there to release resources. Write the output on paper first.</p>
+<div data-widget="java" data-title="try / catch / finally" data-predict="9"><pre>public class Main {
+  static int f(int x) {
+    try {
+      System.out.print("A");
+      int y = 10 / x;
+      System.out.print("B");
+      return y;
+    } catch (ArithmeticException e) {
+      System.out.print("C");
+      return -1;
+    } finally {
+      System.out.println("D");
+    }
+  }
+
+  public static void main(String[] args) {
+    System.out.println(f(5));
+    System.out.println(f(0));
+    try {
+      try {
+        throw new IllegalStateException("inner");
+      } finally {
+        System.out.println("inner finally");
+      }
+    } catch (RuntimeException e) {
+      System.out.println("outer " + e.getMessage());
+    }
+  }
+}</pre></div>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p><code>f(5)</code>: A B, the value of <code>return</code> is computed as 2, and D is printed <strong>before returning</strong>. <code>f(0)</code>: A, then the division throws; C, D and −1. In the last part the inner <code>try</code> has no catch: its finally runs first, then the exception moves on to the outer one.</p>
+</div></details>
+<div class="quiz" data-answer="0">
+<p>What does <code>int f() { int x = 1; try { return x; } finally { x = 2; } }</code> return?</p>
+<ol>
+<li data-why="Right: the return value is computed and stored before finally.">1</li>
+<li data-why="It would be 2 if finally had <code>return x;</code>. That is why you should not put a return there.">2</li>
+<li data-why="It does.">It does not compile</li>
+</ol>
+<div class="explain">A return in finally even swallows a pending exception, a famous way for errors to vanish silently.</div>
+</div>
+
+<h2>try-with-resources</h2>
+<p>Open objects that must be closed, such as files, inside the parentheses. Java closes them itself, <strong>in reverse order and before the catch</strong>. Any class that implements <code>AutoCloseable</code> can do this:</p>
+<div data-widget="java" data-title="The order of closing" data-predict="5"><pre>public class Main {
+  static class Door implements AutoCloseable {
+    private final String name;
+    Door(String name) { this.name = name; System.out.println("open " + name); }
+    @Override public void close() { System.out.println("close " + name); }
+  }
+
+  public static void main(String[] args) {
+    try (Door a = new Door("a"); Door b = new Door("b")) {
+      throw new RuntimeException("oops");
+    } catch (RuntimeException e) {
+      System.out.println("caught " + e.getMessage());
+    }
+  }
+}</pre></div>
+
+<h2 id="own">Your own exception</h2>
+<p>A good exception class carries <strong>information the catcher can use</strong>. Derive it from <code>Exception</code> if the caller can recover, from <code>RuntimeException</code> if it means a programmer's mistake.</p>
+<div data-widget="java" data-title="NotEnoughException"><pre>public class Main {
+  static class NotEnoughException extends Exception {
+    private final int missing;
+    NotEnoughException(int missing) {
+      super("missing " + missing);          // getMessage() returns this
+      this.missing = missing;
+    }
+    int getMissing() { return missing; }
+  }
+  static class Wallet {
+    private int money = 50;
+    void pay(int x) throws NotEnoughException {
+      if (x &gt; money) throw new NotEnoughException(x - money);   // check first, then change
+      money -= x;
+    }
+  }
+
+  public static void main(String[] args) {
+    Wallet w = new Wallet();
+    for (int price : new int[] {30, 45, 20}) {
+      try {
+        w.pay(price);
+        System.out.println("paid " + price);
+      } catch (NotEnoughException e) {
+        System.out.println("bring " + e.getMissing() + " more");
+      }
+    }
+  }
+}</pre></div>
+<h3>throws when overriding</h3>
+<p>An overriding method may not declare a checked exception that is <strong>broader or new</strong>. The same, a subclass, or none at all is fine. Why? Whoever writes <code>Animal a = …; a.eat();</code> has prepared only for what <code>Animal.eat</code> promised.</p>
+<div data-widget="vary" data-title="Which throws may override?"><pre>import java.io.*;
+
+public class Main {
+  static class Source { void open() throws IOException { System.out.println("source"); } }
+  static class FileSource extends Source {
+    @Override void open() ⟪throws IOException ¦throws FileNotFoundException ¦¦throws Exception ¦throws IllegalStateException ¦throws InterruptedException ⟫{ System.out.println("file"); }
+  }
+
+  public static void main(String[] args) ⟪throws IOException ¦⟫{
+    ⟪Source¦FileSource⟫ s = new FileSource();
+    s.open();
+  }
+}</pre></div>
+
+<h2>Reading a stack trace</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">Exception</i> in thread <i class="j-s">"main"</i> java.lang.<i class="j-t">NullPointerException</i>: <i class="j-t">Cannot</i> invoke <i class="j-s">"String.length()"</i> because <i class="j-s">"s"</i> is <i class="j-k">null</i></span><span class="jl">	at <i class="j-t">Main</i>.<i class="j-m">size</i>(<i class="j-t">Main</i>.java:<i class="j-n">4</i>)          <i class="j-c">// it happened here</i></span><span class="jl">	at <i class="j-t">Main</i>.<i class="j-m">total</i>(<i class="j-t">Main</i>.java:<i class="j-n">9</i>)         <i class="j-c">// called from here</i></span><span class="jl">	at <i class="j-t">Main</i>.<i class="j-m">main</i>(<i class="j-t">Main</i>.java:<i class="j-n">14</i>)</span></code></pre>
+<p>The first line says <strong>what</strong> happened, the second <strong>where</strong>. Go down until you find <strong>the first line you wrote yourself</strong>. Often the cause is not there but where the <code>null</code> was made; ask “where did this value come from?”.</p>
+<div class="callout fix" data-label="Bad habits"><ul><li><code>catch (Exception e) {}</code> swallows the error, and you search for hours. At the very least call <code>e.printStackTrace()</code>.</li><li>Using them for control flow: check <code>length</code> instead of finding the end of an array by an <code>IndexOutOfBoundsException</code>.</li><li>If you can do nothing where you catch it, do not catch it; declare it.</li></ul></div>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> <code>Stock</code> refuses operations that break the rules. A refused operation must <strong>not change</strong> the stock.</p>
+<div data-widget="exercise" data-name="stock"><pre class="start">import java.util.*;
+
+class UnknownItemException extends Exception {
+  UnknownItemException(String name) { super("unknown: " + name); }
+}
+class NegativeStockException extends Exception {
+  NegativeStockException(int n) { super("negative: " + n); }
+}
+class Stock {
+  private final Map&lt;String, Integer&gt; items = new TreeMap&lt;&gt;();
+  void add(String name, int n) { items.put(name, n); }
+  int get(String name) { return items.get(name); }
+
+  // UnknownItemException if there is no such item, NegativeStockException if the result is negative
+  void change(String name, int by) throws UnknownItemException, NegativeStockException {
+    items.put(name, items.get(name) + by);
+  }
+  // tries change; returns "ok" or the message of the problem
+  String tryChange(String name, int by) {
+    return "";
+  }
+}</pre><pre class="tests">    check("change(\"pen\", -3)", 7, () -&gt; { Stock s = new Stock(); s.add("pen", 10); s.change("pen", -3); return s.get("pen"); });
+    fails("unknown item", UnknownItemException.class, () -&gt; new Stock().change("pen", 1));
+    fails("negative stock", NegativeStockException.class, () -&gt; { Stock s = new Stock(); s.add("pen", 2); s.change("pen", -3); });
+    check("unchanged when refused", 2, () -&gt; { Stock s = new Stock(); s.add("pen", 2); try { s.change("pen", -3); } catch (NegativeStockException e) { } return s.get("pen"); });
+    check("tryChange", "ok, negative: -4, unknown: cup", () -&gt; { Stock s = new Stock(); s.add("pen", 2); return s.tryChange("pen", 1) + ", " + s.tryChange("pen", -7) + ", " + s.tryChange("cup", 1); });</pre><pre class="solution">import java.util.*;
+
+class UnknownItemException extends Exception {
+  UnknownItemException(String name) { super("unknown: " + name); }
+}
+class NegativeStockException extends Exception {
+  NegativeStockException(int n) { super("negative: " + n); }
+}
+class Stock {
+  private final Map&lt;String, Integer&gt; items = new TreeMap&lt;&gt;();
+  void add(String name, int n) { items.put(name, n); }
+  int get(String name) { return items.get(name); }
+
+  void change(String name, int by) throws UnknownItemException, NegativeStockException {
+    Integer old = items.get(name);
+    if (old == null) throw new UnknownItemException(name);
+    if (old + by &lt; 0) throw new NegativeStockException(old + by);
+    items.put(name, old + by);
+  }
+  String tryChange(String name, int by) {
+    try {
+      change(name, by);
+      return "ok";
+    } catch (UnknownItemException | NegativeStockException e) {
+      return e.getMessage();
+    }
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="exceptions"></div>
+
+</div></main>
+</body>
+</html>

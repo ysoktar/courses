@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abstract classes · Object-Oriented Programming</title>
+<meta name="description" content="Classes left half open, abstract methods and the template-method pattern.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="abstract">
+<main><div class="content">
+
+<h1>Abstract classes</h1>
+<p class="lead">“Every shape has an area” is a fair claim, but how do you compute the area of “a shape”? We do not know. An abstract method says just that: <em>it exists, and the subclass will say how</em>.</p>
+<div class="callout goals"><ul>
+<li>state the rules for abstract classes and methods</li><li>decide when a class should be abstract</li><li>build a template method</li>
+</ul></div>
+<h2>The problem</h2>
+<p>In the <a href="polymorphism.en.html">previous topic</a> <code>Shape.area()</code> returned <code>0</code>. That was a lie with two consequences: you could write <code>new Shape()</code>, and a subclass that forgot to override <code>area</code> silently gave 0. With <code>abstract</code> the compiler catches both.</p>
+<div data-widget="vary" data-title="Which change breaks it?"><pre>public class Main {
+  static ⟪abstract ¦⟫class Shape {
+    private final String color;
+    Shape(String color) { this.color = color; }
+    ⟪abstract double area();¦double area() { return 0; }¦private abstract double area();¦static abstract double area();⟫
+    String info() { return color + " " + area(); }
+  }
+  static class Square extends Shape {
+    private final double a;
+    Square(double a) { super("red"); this.a = a; }
+    ⟪@Override double area() { return a * a; }¦⟫
+  }
+
+  public static void main(String[] args) {
+    Shape s = new ⟪Square(3)¦Shape("blue")⟫;
+    System.out.println(s.info());
+  }
+}</pre></div>
+<div class="callout key" data-label="The rules"><ul>
+<li>A class with even one abstract method must be <code>abstract</code>. A class <em>without</em> any may be abstract too.</li>
+<li>You cannot create objects of an abstract class, but you can use it <strong>as a type</strong>: <code>Shape s</code>, <code>Shape[]</code>.</li>
+<li>It may have fields, concrete methods, static methods and a <strong>constructor</strong>, which subclasses call with <code>super(…)</code>.</li>
+<li>A concrete subclass implements every abstract method, or else is <code>abstract</code> itself.</li></ul></div>
+<div class="quiz" data-answer="3">
+<p>Why can an abstract method not be <code>private</code>, <code>static</code> or <code>final</code>?</p>
+<ol>
+<li data-why="In classes they can be protected or package-private.">Because abstract methods are always public.</li>
+<li data-why="On the contrary, all three have one.">Because those three have no body.</li>
+<li data-why="Right.">Because those three cannot be overridden, and an abstract method exists to be overridden.</li>
+</ol>
+<div class="explain">abstract says “the subclass will write this”; private, static and final say “the subclass cannot change this”. The two contradict each other.</div>
+</div>
+
+<h2 id="template">The template method</h2>
+<p>The finest use of an abstract class: the superclass writes the <strong>course of the work</strong> once and leaves the <strong>steps that differ</strong> to the subclasses. A method of the superclass calls methods that are not written yet.</p>
+<div data-widget="java" data-title="A drinks machine" data-predict="7"><pre>public class Main {
+  static abstract class Drink {
+    final void prepare() {              // final so that the course stays the same
+      System.out.println("boil water");
+      brew();
+      if (wantsExtra()) addExtra();
+      System.out.println("serve");
+    }
+    protected abstract void brew();
+    protected abstract void addExtra();
+    protected boolean wantsExtra() { return true; }   // a hook: overriding is optional
+  }
+  static class Tea extends Drink {
+    @Override protected void brew() { System.out.println("steep tea"); }
+    @Override protected void addExtra() { System.out.println("add lemon"); }
+  }
+  static class Espresso extends Drink {
+    @Override protected void brew() { System.out.println("press coffee"); }
+    @Override protected void addExtra() { System.out.println("add sugar"); }
+    @Override protected boolean wantsExtra() { return false; }
+  }
+
+  public static void main(String[] args) {
+    Drink[] order = {new Tea(), new Espresso()};
+    for (Drink d : order) d.prepare();
+  }
+}</pre></div>
+<div class="callout connect" data-label="Where you will meet it">
+<p>Swing's <code>JPanel</code> works like this: the code that draws the window is there, you only write <code>paintComponent</code> (<a href="drawing.en.html">topic 19</a>). <code>Thread.run()</code> is the same idea.</p>
+</div>
+<h2>What is its constructor for?</h2>
+<p>It is never called with <code>new</code> directly, but it builds <em>a part</em> of every subclass object. The order is again from the top down. Write the output.</p>
+<div data-widget="java" data-title="Trap: an abstract method called in the constructor" data-predict="3"><pre>public class Main {
+  static abstract class Base {
+    Base() { System.out.println("Base: " + size()); }
+    abstract int size();
+  }
+  static class Box extends Base {
+    private int n = 7;
+    Box() { System.out.println("Box: " + size()); }
+    @Override int size() { return n; }
+  }
+
+  public static void main(String[] args) {
+    Base b = new Box();
+    System.out.println(b.size());
+  }
+}</pre></div>
+<details class="disclosure"><summary>Why 0?</summary><div class="disclosure-body">
+<p>While <code>Base()</code> runs, <code>int n = 7;</code> has not happened yet (<a href="classes.en.html#order">the order: topic 2</a>). Late binding finds <code>Box.size()</code>, which reads the default 0.</p>
+</div></details>
+<h2>Practice</h2>
+<p>To build a family of robots from scratch, go to the <a href="projects.en.html#abstract">programming exercises</a>.</p>
+<p><strong>Write it:</strong> the course of <code>Report.print()</code> is fixed. In the subclasses <code>Csv</code> and <code>Markdown</code> write only the steps that differ.</p>
+<div data-widget="exercise" data-name="report"><pre class="start">abstract class Report {
+  final String print(String title, String[] cells) {
+    StringBuilder b = new StringBuilder(header(title));
+    for (int i = 0; i &lt; cells.length; i++) {
+      if (i &gt; 0) b.append(separator());
+      b.append(cell(cells[i]));
+    }
+    return b.toString();
+  }
+  protected String header(String title) { return ""; }   // optional
+  protected abstract String separator();
+  protected String cell(String s) { return s; }
+}
+// Csv:       a,b,c            (no title)
+// Markdown:  # T: *a* *b*     (title "# T: ", cells in stars, a space between)
+class Csv extends Report {
+}
+class Markdown extends Report {
+}</pre><pre class="tests">    check("Csv", "a,b,c", () -&gt; new Csv().print("T", new String[] {"a", "b", "c"}));
+    check("Csv, one cell", "a", () -&gt; new Csv().print("T", new String[] {"a"}));
+    check("Markdown", "# T: *a* *b*", () -&gt; new Markdown().print("T", new String[] {"a", "b"}));
+    check("Markdown, no cells", "# T: ", () -&gt; new Markdown().print("T", new String[0]));</pre><pre class="solution">abstract class Report {
+  final String print(String title, String[] cells) {
+    StringBuilder b = new StringBuilder(header(title));
+    for (int i = 0; i &lt; cells.length; i++) {
+      if (i &gt; 0) b.append(separator());
+      b.append(cell(cells[i]));
+    }
+    return b.toString();
+  }
+  protected String header(String title) { return ""; }   // optional
+  protected abstract String separator();
+  protected String cell(String s) { return s; }
+}
+class Csv extends Report {
+  @Override protected String separator() { return ","; }
+}
+class Markdown extends Report {
+  @Override protected String header(String title) { return "# " + title + ": "; }
+  @Override protected String separator() { return " "; }
+  @Override protected String cell(String s) { return "*" + s + "*"; }
+}</pre></div>
+<div data-widget="drill" data-topic="abstract"></div>
+
+</div></main>
+</body>
+</html>

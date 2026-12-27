@@ -52,6 +52,13 @@ export const COURSES = [
     logo: '<path d="M18.5 5H6.500l6.800 9-6.800 9h12" fill="none" stroke="var(--accent)" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21.500" cy="14" r="2.300" fill="var(--text-2)"/>',
   },
   {
+    id: "java", code: "BİL 211", layout: "suffix", accent: ["#be185d", "#f472b6"],
+    title: "Nesne Yönelimli Programlama", title_en: "Object-Oriented Programming", brand: "Java", brand_en: "Java",
+    desc: "Özyinelemeden iş parçacıklarına Java; sayfada derlenen, satır satır izlenen ve pencere açan programlarla.",
+    desc_en: "Java from recursion to threads, with programs that compile, step line by line and open windows right in the page.",
+    logo: '<path d="M11 5C8.500 5 7.800 6.100 7.800 8.200v2.900c0 1.800-.9 2.900-2.800 2.900 1.900 0 2.800 1.100 2.800 2.900v2.900C7.800 21.900 8.500 23 11 23M17 5c2.500 0 3.200 1.100 3.200 3.200v2.900c0 1.800.9 2.900 2.800 2.900-1.900 0-2.800 1.100-2.800 2.900v2.900c0 2.100-.7 3.200-3.200 3.200" fill="none" stroke="var(--accent)" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="14" r="2.200" fill="var(--text-2)"/>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

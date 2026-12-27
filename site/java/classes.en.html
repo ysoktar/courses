@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classes and objects · Object-Oriented Programming</title>
+<meta name="description" content="Fields, constructors, this, static, references and encapsulation; the order in which an object is built.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="classes">
+<main><div class="content">
+
+<h1>Classes and objects</h1>
+<p class="lead">A class is a plan, an object is what you build from it. This topic shows exactly what happens in memory when you write <code>new</code>. Many surprises in the rest of the course are explained here.</p>
+<div class="callout goals"><ul>
+<li>tell fields, local variables and static fields apart</li><li>draw references: what = copies and what == compares</li><li>use this for fields and constructors</li><li>write down the order in which an object is set up</li>
+</ul></div>
+<h2>The parts of a class</h2>
+<pre class="jcode numbered" tabindex="0"><code><span class="jl"><i class="j-k">public</i> <i class="j-k">class</i> <i class="j-t">Account</i> {</span><span class="jl">  <i class="j-k">private</i> <i class="j-k">static</i> <i class="j-k">int</i> count = <i class="j-n">0</i>;        <i class="j-c">// static field: one for the whole class</i></span><span class="jl">  <i class="j-k">private</i> <i class="j-k">final</i> <i class="j-t">String</i> owner;          <i class="j-c">// instance field: every object has its own</i></span><span class="jl">  <i class="j-k">private</i> <i class="j-k">double</i> balance;</span><span class="jl">​</span><span class="jl">  <i class="j-k">public</i> <i class="j-t">Account</i>(<i class="j-t">String</i> owner) {       <i class="j-c">// constructor: no return type, named like the class</i></span><span class="jl">    <i class="j-k">this</i>.owner = owner;                <i class="j-c">// this.owner is the field, owner the parameter</i></span><span class="jl">    count++;</span><span class="jl">  }</span><span class="jl">  <i class="j-k">public</i> <i class="j-k">void</i> <i class="j-m">deposit</i>(<i class="j-k">double</i> x) {      <i class="j-c">// instance method: called on an object</i></span><span class="jl">    <i class="j-k">if</i> (x &lt;= <i class="j-n">0</i>) <i class="j-k">throw</i> <i class="j-k">new</i> <i class="j-t">IllegalArgumentException</i>(<i class="j-s">"amount: "</i> + x);</span><span class="jl">    balance += x;</span><span class="jl">  }</span><span class="jl">  <i class="j-k">public</i> <i class="j-k">double</i> <i class="j-m">getBalance</i>() { <i class="j-k">return</i> balance; }</span><span class="jl">  <i class="j-k">public</i> <i class="j-k">static</i> <i class="j-k">int</i> <i class="j-m">getCount</i>() { <i class="j-k">return</i> count; }   <i class="j-c">// static method: needs no object</i></span><span class="jl">}</span></code></pre>
+<table class="simple"><thead><tr><th></th><th>Where it lives</th><th>How long</th><th>First value</th></tr></thead><tbody><tr><td>instance field</td><td>inside the object</td><td>as long as the object</td><td>0, false, null</td></tr><tr><td>static field</td><td>in the class, one copy</td><td>the whole program</td><td>0, false, null</td></tr><tr><td>local variable</td><td>in the frame of the call</td><td>until the block ends</td><td>none; must be assigned first</td></tr></tbody></table>
+
+<h2>A variable holds a reference, not the object</h2>
+<p>Primitive types (<code>int</code>, <code>double</code>, <code>boolean</code>, <code>char</code>…) hold the value itself. Every other type holds a <strong>reference</strong> that points to an object. Step through: how many objects are there, and how many variables?</p>
+<div data-widget="java" data-open="step" data-title="How many objects?"><pre>public class Main {
+  static class Point {
+    int x, y;
+    Point(int x, int y) { this.x = x; this.y = y; }
+  }
+
+  static void move(Point p, int d) {
+    p.x += d;                 // changes the same object
+    d = 0;                    // changes only the copy
+    p = new Point(0, 0);      // only turns the local p elsewhere
+  }
+
+  public static void main(String[] args) {
+    Point a = new Point(1, 2);
+    Point b = a;
+    Point c = new Point(1, 2);
+    int step = 5;
+    move(b, step);
+    System.out.println(a.x + " " + step);
+    System.out.println((a == b) + " " + (a == c));
+  }
+}</pre></div>
+<div class="callout key" data-label="Java passes by value">
+<p>A method always receives a <strong>copy of what is in the variable</strong>. If that is a number, the number is copied. If it is a reference, the reference is copied, not the object. So a method can change the <em>inside</em> of an object, but it cannot make the caller's variable point somewhere else.</p>
+</div>
+<div class="quiz" data-answer="4">
+<p>After calling <code>static void swap(int[] a, int[] b) { int[] t = a; a = b; b = t; }</code>, how are the caller's arrays?</p>
+<ol>
+<li data-why="Only the parameters a and b were swapped.">Swapped, because arrays are objects.</li>
+<li data-why="No element was copied.">Both have the contents of b.</li>
+<li data-why="It compiles but has no effect.">It does not compile.</li>
+<li data-why="Right: copies of the references were swapped, not the originals.">Unchanged.</li>
+</ol>
+<div class="explain">Changing elements (a[0] = …) would be visible outside; assigning to the parameter itself is not.</div>
+</div>
+
+<h2>this</h2>
+<p><code>this</code> is the object the method was called on. It has two uses:</p>
+<ul><li><code>this.x = x;</code> means the field when a parameter hides it.</li><li><code>this(…);</code> calls another constructor of the same class. It must be the first line, and keeps shared work in one place.</li></ul>
+<div data-widget="java" data-title="Constructors that call each other" data-predict="3"><pre>public class Main {
+  static class Time {
+    private final int h, m;
+    Time() { this(0); }
+    Time(int h) { this(h, 0); }
+    Time(int h, int m) {
+      if (h &lt; 0 || h &gt; 23 || m &lt; 0 || m &gt; 59) throw new IllegalArgumentException(h + ":" + m);
+      this.h = h;
+      this.m = m;
+    }
+    Time plus(int minutes) {
+      int t = h * 60 + m + minutes;
+      return new Time(t / 60 % 24, t % 60);
+    }
+    @Override public String toString() { return String.format("%02d:%02d", h, m); }
+  }
+
+  public static void main(String[] args) {
+    Time t = new Time(23, 50);
+    t.plus(15);
+    System.out.println(t);
+    System.out.println(t.plus(15));
+    System.out.println(new Time());
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="The parameterless constructor disappears">
+<p>If you write no constructor, Java adds an empty one without parameters. <strong>Write even one, and it does not.</strong> With only <code>Time(int, int)</code>, <code>new Time()</code> fails with “constructor Time in class Time cannot be applied to given types”.</p>
+</div>
+
+<h2>Encapsulation</h2>
+<p>Fields are <code>private</code>, operations are <code>public</code>. The point is not secrecy but <strong>being able to promise something</strong>: because nobody outside can change <code>h</code> and <code>m</code> in <code>Time</code>, the sentence “the hour is always 0–23” is true, and one check in the constructor is enough. A sentence that always holds like this is called a <strong>class invariant</strong>.</p>
+<div class="callout gotcha" data-label="A leaking reference">
+<p>If <code>getNames()</code> hands out the field <code>private List&lt;String&gt; names</code> itself, the caller can change your list. Return a copy: <code>return new ArrayList&lt;&gt;(names);</code></p>
+</div>
+
+<h2>Overloading</h2>
+<p>A class may have several methods with one name as long as their <strong>signatures</strong> (name + parameter types) differ. The return type is not part of the signature: two methods that differ only in it do not compile. The compiler chooses which one to call from the <em>declared</em> types of the arguments.</p>
+
+<h2 id="order">In which order is an object set up?</h2>
+<p>There are three ways to give fields a value: where they are declared (<code>int x = 5;</code>), in an <strong>initializer block</strong> (<code>{ … }</code>) and in the constructor. Static fields also have a <code>static { … }</code> block. The order is fixed:</p>
+<ol><li><strong>Once, when the class is first used:</strong> static fields and static blocks, in the order they are written.</li><li><strong>At every new:</strong> all fields become 0 / false / null.</li><li>Field initializers and <code>{ }</code> blocks, in the order they are written.</li><li>The body of the constructor comes last.</li></ol>
+<div data-widget="java" data-title="Write the output, then check" data-predict="8"><pre>public class Main {
+  static class Robot {
+    static int made = 0;
+    static { System.out.println("static block"); }
+
+    int power = 5;
+    { power += 6; System.out.println("block: power " + power + ", id " + id()); }
+    int id = 7;
+
+    Robot() { this(1); System.out.println("Robot()"); }
+    Robot(int extra) { made++; power += extra; System.out.println("Robot(int): " + power); }
+
+    int id() { return id; }
+  }
+
+  public static void main(String[] args) {
+    System.out.println("main");
+    new Robot();
+    new Robot(100);
+    System.out.println(Robot.made);
+  }
+}</pre></div>
+<div class="callout why" data-label="Why did id show up as 0?">
+<p>When the block ran, the line <code>int id = 7;</code> had not been reached; the field still had its default from step 2. Had you written <code>id</code> directly, the compiler would have said “illegal forward reference”. Behind a method call it cannot see that.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>How often do the field initializers and the block run for one <code>new Robot()</code>?</p>
+<ol>
+<li data-why="A constructor that starts with this(…) leaves that step to the one it calls.">Twice: two constructors run.</li>
+<li data-why="Right.">Once.</li>
+<li data-why="A constructor does not remove that step, it comes after it.">Never: there is a constructor.</li>
+</ol>
+<div class="explain">There is one object, and its fields are initialized once.</div>
+</div>
+<h2>Testing a class</h2>
+<p>Start a class by writing down <strong>how you want to use it</strong>: a small <code>main</code>, the output you expect, the edge cases. Every job in the <a href="projects.en.html#classes">programming exercises</a> comes with tests of this kind.</p>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> <code>Ticket</code> gives every object an increasing number that starts at 1, and <code>Ticket.count()</code> tells how many were made. The owner of a ticket without a name is <code>"?"</code>; that constructor calls the other one.</p>
+<div data-widget="exercise" data-name="ticket"><pre class="start">class Ticket {
+  String owner;
+  int number;
+  Ticket(String owner) { }
+  Ticket() { }
+  static int count() { return 0; }
+  @Override public String toString() { return number + ":" + owner; }
+}</pre><pre class="tests">    check("count() = 0", 0, () -&gt; Ticket.count());
+    check("new Ticket(\"Ada\")", "1:Ada", () -&gt; new Ticket("Ada"));
+    check("new Ticket()", "2:?", () -&gt; new Ticket());
+    check("count() = 2", 2, () -&gt; Ticket.count());
+    check("old numbers stay", "3 4 3", () -&gt; { Ticket a = new Ticket(), b = new Ticket(); return a.number + " " + b.number + " " + a.number; });</pre><pre class="solution">class Ticket {
+  private static int made = 0;
+  final String owner;
+  final int number;
+  Ticket(String owner) { this.owner = owner; number = ++made; }
+  Ticket() { this("?"); }
+  static int count() { return made; }
+  @Override public String toString() { return number + ":" + owner; }
+}</pre></div>
+<div data-widget="drill" data-topic="classes"></div>
+
+</div></main>
+</body>
+</html>

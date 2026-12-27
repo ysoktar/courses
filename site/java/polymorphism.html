@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Çok biçimlilik · Nesne Yönelimli Programlama</title>
+<meta name="description" content="Bildirilen tür ve gerçek tür, geç bağlama, aşırı yükleme, dönüşüm, instanceof ve clone.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="polymorphism">
+<main><div class="content">
+
+<h1>Çok biçimlilik</h1>
+<p class="lead">Tek bir satır, <code>shape.area()</code>, bir daire için başka, bir kare için başka kod çalıştırır. Hangi kodun çalışacağını kim, ne zaman ve neye bakarak seçer? Sınav sorularının çoğu bu soruya dayanır.</p>
+<div class="callout goals"><ul>
+<li>Bildirilen tür ile gerçek türü ayırmak ve iki aşamalı kuralı uygulamak</li><li>Aşırı yükleme ile ezmeyi birlikte içeren soruları çözmek</li><li>Yukarı ve aşağı dönüşümü, ClassCastException'ı öngörmek</li><li>Sığ ve derin kopyayı ayırt etmek</li>
+</ul></div>
+<h2>İki tür</h2>
+<p><code>Animal a = new Dog();</code> satırında iki tür var. <strong>Bildirilen (statik) tür</strong> <code>Animal</code>: derleyicinin bildiği. <strong>Gerçek (dinamik) tür</strong> <code>Dog</code>: çalışırken nesnenin taşıdığı. Bir metot çağrısı iki aşamada çözülür:</p>
+<div class="callout key" data-label="İki aşamalı kural"><ol>
+<li><strong>Derlerken:</strong> bildirilen türde bu ada sahip metotlara bakılır, argümanların bildirilen türlerine en uygun <em>imza</em> seçilir. Hiçbiri uymuyorsa derlenmez.</li>
+<li><strong>Çalışırken:</strong> seçilen imza için gerçek türden başlanıp yukarı doğru gidilir, bulunan ilk gövde çalışır.</li></ol></div>
+<div data-widget="vary" data-title="Hangi tür neyi belirler?"><pre>public class Main {
+  static class Animal {
+    String name = "animal";
+    String speak() { return "..."; }
+    static String kind() { return "Animal"; }
+  }
+  static class Dog extends Animal {
+    String name = "dog";
+    @Override String speak() { return "woof"; }
+    static String kind() { return "Dog"; }
+    String fetch() { return "ball"; }
+  }
+
+  public static void main(String[] args) {
+    ⟪Animal¦Dog¦Object⟫ a = new ⟪Dog¦Animal⟫();
+    System.out.println(⟪a.speak()¦a.name¦a.kind()¦a.fetch()¦a.toString().length() &gt; 0⟫);
+  }
+}</pre></div>
+<p>Üç sonucu özellikle deneyin: <code>a.fetch()</code> nesne <code>Dog</code> olsa bile <code>Animal</code> değişkeniyle derlenmez. <code>a.name</code> ve <code>a.kind()</code> bildirilen türe bakar. Yalnızca <strong>örnek metotları</strong> geç bağlanır.</p>
+<table class="simple"><thead><tr><th></th><th>Ne zaman seçilir?</th><th>Neye bakılır?</th></tr></thead><tbody><tr><td>örnek metodu (ezme)</td><td>çalışırken: geç bağlama</td><td>gerçek tür</td></tr><tr><td>aşırı yükleme (hangi imza)</td><td>derlerken: erken bağlama</td><td>bildirilen türler</td></tr><tr><td><code>static</code>, <code>private</code>, <code>final</code>, alanlar</td><td>derlerken</td><td>bildirilen tür</td></tr></tbody></table>
+
+<h2>Ne işe yarar?</h2>
+<div data-widget="java" data-title="Yeni şekil, eski döngü"><pre>public class Main {
+  static class Shape {
+    double area() { return 0; }
+    @Override public String toString() { return String.format("%s %.2f", getClass().getSimpleName(), area()); }
+  }
+  static class Circle extends Shape {
+    double r; Circle(double r) { this.r = r; }
+    @Override double area() { return Math.PI * r * r; }
+  }
+  static class Rect extends Shape {
+    double w, h; Rect(double w, double h) { this.w = w; this.h = h; }
+    @Override double area() { return w * h; }
+  }
+
+  static double total(Shape[] all) {          // yeni bir şekil eklense de değişmez
+    double t = 0;
+    for (Shape s : all) t += s.area();
+    return t;
+  }
+
+  public static void main(String[] args) {
+    Shape[] all = {new Circle(1), new Rect(2, 3)};
+    for (Shape s : all) System.out.println(s);
+    System.out.printf("%.2f%n", total(all));
+  }
+}</pre></div>
+<div class="callout why" data-label="Neden türü sorgulamıyoruz?">
+<p><code>if (s instanceof Circle) … else if (s instanceof Rect) …</code> de çalışır, ama her yeni şekilde programdaki bütün bu if'leri bulup değiştirmeniz gerekir. Çok biçimlilikte yeni sınıfı yazarsınız, <code>total</code> aynı kalır.</p>
+</div>
+
+<h2>Aşırı yükleme ve ezme bir arada</h2>
+<p>Şimdi iki aşamalı kuralı gerçekten sınayan soru. Her satır için önce “hangi imza?”, sonra “kimin gövdesi?” diye sorun.</p>
+<div data-widget="java" data-title="Beş satır" data-predict="5"><pre>public class Main {
+  static class A {
+    void f(Object o) { System.out.println("A.f(Object)"); }
+    void f(String s) { System.out.println("A.f(String)"); }
+  }
+  static class B extends A {
+    @Override void f(Object o) { System.out.println("B.f(Object)"); }
+    void f(Integer i) { System.out.println("B.f(Integer)"); }
+  }
+
+  public static void main(String[] args) {
+    A x = new B();
+    B y = new B();
+    Object o = "text";
+    x.f(o);
+    x.f("text");
+    x.f(5);
+    y.f(5);
+    y.f((Object) 5);
+  }
+}</pre></div>
+<details class="disclosure"><summary>Satır satır açıklama</summary><div class="disclosure-body"><ol>
+<li><code>x.f(o)</code>: o'nun bildirilen türü Object → f(Object). Gerçek tür B ezmiş → <strong>B.f(Object)</strong>. İçinde String olması önemsiz.</li>
+<li><code>x.f("text")</code>: en özel uyan f(String). B ezmemiş → <strong>A.f(String)</strong>.</li>
+<li><code>x.f(5)</code>: bildirilen tür A; A'da f(Integer) <em>yok</em>. 5 kutulanıp Object olur → f(Object) → <strong>B.f(Object)</strong>.</li>
+<li><code>y.f(5)</code>: B'de f(Integer) var → <strong>B.f(Integer)</strong>.</li>
+<li>Dönüşüm bildirilen türü Object yapar → <strong>B.f(Object)</strong>.</li></ol></div></details>
+<div class="callout gotcha" data-label="Yapıcıdan çağrılan ezilmiş metot">
+<p>Geç bağlama yapıcının içinde de geçerlidir. Üst sınıfın yapıcısı <code>init()</code> çağırırsa alt sınıfın <code>init()</code>'i çalışır, ama alt sınıfın alanları <strong>henüz 0 / null'dır</strong>. Yapıcıdan yalnızca <code>private</code> ya da <code>final</code> metot çağırın.</p>
+</div>
+
+<h2>Dönüşümler</h2>
+<p><strong>Yukarı dönüşüm</strong> (Dog → Animal) kendiliğinden olur ve her zaman güvenlidir. <strong>Aşağı dönüşüm</strong> (Animal → Dog) açıkça yazılır: derleyiciye “bana güven” dersiniz, JVM çalışırken denetler. Dönüşüm nesneyi değiştirmez; yalnızca ona hangi türden baktığınız değişir.</p>
+<div data-widget="vary" data-title="Derleme hatası mı, çalışma hatası mı, sorunsuz mu?"><pre>public class Main {
+  interface Pet {}
+  static class Animal {}
+  static class Dog extends Animal implements Pet {}
+  static class Cat extends Animal {}
+  static final class Rock {}
+
+  public static void main(String[] args) {
+    Animal a = new ⟪Dog¦Cat¦Animal⟫();
+    if (⟪true¦a instanceof Dog⟫) {
+      ⟪Dog¦Cat¦Pet¦Rock¦Object⟫ x = (⟪3⟫) a;
+      System.out.println("ok: " + (x != null));
+    }
+  }
+}</pre></div>
+<p>Kısa yol: <code>if (a instanceof Dog d) d.fetch();</code> hem sorar hem dönüştürür. <code>null instanceof T</code> her zaman <code>false</code>'tur.</p>
+<div class="quiz" data-answer="2">
+<p><code>(Rock) a</code> neden derlenmiyor da <code>(Pet) a</code> derleniyor?</p>
+<ol>
+<li data-why="Çalışırken denetlenir: Cat için ClassCastException olur.">Pet bir arayüzdür, arayüze dönüşüm hiç denetlenmez.</li>
+<li data-why="Doğru: Dog böyle bir nesnedir.">Hiçbir nesne hem Animal hem Rock olamaz, ama hem Animal hem Pet olabilir.</li>
+<li data-why="final olmasa da sınıflar akraba değilse derlenmezdi.">Rock final olduğu için dönüştürülemez.</li>
+</ol>
+<div class="explain">Derleyici yalnızca <em>imkânsız</em> dönüşümü reddeder; olası olanı çalışma anına bırakır.</div>
+</div>
+
+<h2 id="clone">Kopyalamak: clone</h2>
+<p><code>b = a</code> kopya üretmez, ikinci bir başvuru üretir. Kopya yapıcısı (<code>new Dog(eski)</code>) işe yarar, ama gerçek türü bilmenizi ister: elinizdeki <code>Animal</code>'ın aslında ne olduğunu bilmiyorsanız onunla kopya çıkaramazsınız. <code>clone()</code> ise geç bağlanır.</p>
+<div data-widget="java" data-open="step" data-title="Sığ kopya mı, derin kopya mı?"><pre>public class Main {
+  static class Team implements Cloneable {
+    String name;
+    int[] points = {3, 1};
+    Team(String name) { this.name = name; }
+    @Override public Team clone() {
+      try {
+        Team t = (Team) super.clone();      // alanları olduğu gibi kopyalar
+        // t.points = points.clone();       // derin kopya için bu satırı açın
+        return t;
+      } catch (CloneNotSupportedException e) {
+        throw new AssertionError(e);
+      }
+    }
+  }
+
+  public static void main(String[] args) {
+    Team a = new Team("A");
+    Team b = a.clone();
+    b.name = "B";
+    b.points[0] = 99;
+    System.out.println(a.name + " " + a.points[0]);
+  }
+}</pre></div>
+<p><code>Object.clone()</code> <strong>sığ</strong> kopyalar: dizinin kendisi değil, başvurusu kopyalanır ve iki takım aynı puanları paylaşır. <strong>Derin</strong> kopya için değişebilen alanları da kopyalayın. <code>Cloneable</code> uygulanmamışsa <code>CloneNotSupportedException</code> atılır.</p>
+<h2>Alıştırma</h2>
+<p>Üreteç her seferinde yeni bir sınıf ailesi ve yeni çağrılar kurar. Kâğıda iki sütun açın: bildirilen tür, gerçek tür.</p>
+<p><strong>Yazın:</strong> <code>Player</code> ailesi. <code>Mage</code> her vuruşta 10 mana harcar; manası yetmiyorsa düz vuruş yapar. <code>totalDamage</code> içinde <code>instanceof</code> kullanmayın.</p>
+<div data-widget="exercise" data-name="players"><pre class="start">class Player {
+  protected final int power;
+  Player(int power) { this.power = power; }
+  int hit() { return power; }
+}
+class Archer extends Player {        // iki ok atar: iki kat hasar
+  Archer(int power) { super(power); }
+}
+class Mage extends Player {          // manası yettikçe üç kat hasar
+  private int mana;
+  Mage(int power, int mana) { super(power); this.mana = mana; }
+}
+class Battle {
+  static int totalDamage(Player[] team, int rounds) {
+    return 0;
+  }
+}</pre><pre class="tests">    check("Player(5).hit()", 5, () -&gt; new Player(5).hit());
+    check("Archer(5).hit()", 10, () -&gt; new Archer(5).hit());
+    check("Mage(4, 25): 12 12 4", "12 12 4", () -&gt; { Player p = new Mage(4, 25); return p.hit() + " " + p.hit() + " " + p.hit(); });
+    check("takım, 1 tur", 27, () -&gt; Battle.totalDamage(new Player[] {new Player(5), new Archer(5), new Mage(4, 25)}, 1));
+    check("takım, 3 tur", 73, () -&gt; Battle.totalDamage(new Player[] {new Player(5), new Archer(5), new Mage(4, 25)}, 3));
+    check("boş takım", 0, () -&gt; Battle.totalDamage(new Player[0], 5));</pre><pre class="solution">class Player {
+  protected final int power;
+  Player(int power) { this.power = power; }
+  int hit() { return power; }
+}
+class Archer extends Player {
+  Archer(int power) { super(power); }
+  @Override int hit() { return 2 * super.hit(); }
+}
+class Mage extends Player {
+  private int mana;
+  Mage(int power, int mana) { super(power); this.mana = mana; }
+  @Override int hit() {
+    if (mana &lt; 10) return super.hit();
+    mana -= 10;
+    return 3 * power;
+  }
+}
+class Battle {
+  static int totalDamage(Player[] team, int rounds) {
+    int sum = 0;
+    for (int r = 0; r &lt; rounds; r++) for (Player p : team) sum += p.hit();
+    return sum;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="polymorphism"></div>
+
+</div></main>
+</body>
+</html>

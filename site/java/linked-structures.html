@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bağlı yapılar · Nesne Yönelimli Programlama</title>
+<meta name="description" content="Bağlı liste, düğüm ekleme ve silme, yığın, kuyruk ve ikili arama ağacı.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="linked-structures">
+<main><div class="content">
+
+<h1>Bağlı listeler ve ağaçlar</h1>
+<p class="lead">Dizi yan yana duran kutulardır; araya bir şey sokmak için herkesi kaydırırsınız. Bağlı yapıda ise her düğüm yalnızca bir sonrakini bilir. Araya girmek iki oku değiştirmek demektir.</p>
+<div class="callout goals"><ul>
+<li>Düğüm sınıfı ve bağlı liste yazmak</li><li>Ekleme ve silmede okları doğru sırayla değiştirmek</li><li>Boş liste, tek öğe, baş ve son durumlarını denetlemek</li><li>İkili arama ağacını kurmak ve sıralı dolaşmak</li>
+</ul></div>
+<h2>Kendini gösteren sınıf</h2>
+<div data-widget="java" data-open="step" data-title="Üç düğüm"><pre>public class Main {
+  static class Node {
+    int data;
+    Node next;                    // aynı sınıftan bir nesneye başvuru
+    Node(int data, Node next) { this.data = data; this.next = next; }
+  }
+
+  public static void main(String[] args) {
+    Node head = null;
+    head = new Node(30, head);    // başa ekle
+    head = new Node(20, head);
+    head = new Node(10, head);
+
+    int sum = 0;
+    for (Node n = head; n != null; n = n.next) {
+      sum += n.data;
+    }
+    System.out.println(sum);
+  }
+}</pre></div>
+<p>Listenin tamamına ulaşmanın tek yolu <code>head</code>'dir. Onu kaybederseniz liste de kaybolur; bu yüzden dolaşırken <code>head</code>'i değil, <strong>ikinci bir değişkeni</strong> ilerletin.</p>
+
+<h2>Ekleme ve silme</h2>
+<p>Araya eklerken sıra önemlidir. Önce yeni düğüm sonrakini tutar, sonra önceki yeniyi. Ters yaparsanız listenin kalanını elinizden kaçırırsınız:</p>
+<div data-widget="vary" data-title="İki satırın sırası"><pre>public class Main {
+  static class Node {
+    int data;
+    Node next;
+    Node(int data) { this.data = data; }
+  }
+
+  public static void main(String[] args) {
+    Node a = new Node(1), b = new Node(3), x = new Node(2);
+    a.next = b;
+    ⟪x.next = a.next;¦a.next = x;¦x.next = b;⟫
+    ⟪a.next = x;¦x.next = a.next;¦x.next = b;⟫
+    int steps = 0;
+    for (Node n = a; n != null &amp;&amp; steps &lt; 6; n = n.next, steps++) System.out.print(n.data + " ");
+    System.out.println();
+  }
+}</pre></div>
+<p>Silmek için silinecek düğümün <strong>öncekinde</strong> durmanız gerekir: <code>p.next = p.next.next;</code>. Baş düğümün öncesi yoktur; o ayrı ele alınır.</p>
+<div data-widget="java" data-open="step" data-title="20'yi sil"><pre>public class Main {
+  static class Node {
+    int data; Node next;
+    Node(int data, Node next) { this.data = data; this.next = next; }
+  }
+  static Node remove(Node head, int x) {
+    if (head == null) return null;               // boş
+    if (head.data == x) return head.next;        // baştaki
+    Node p = head;
+    while (p.next != null &amp;&amp; p.next.data != x) p = p.next;
+    if (p.next != null) p.next = p.next.next;    // üzerinden atla
+    return head;
+  }
+
+  public static void main(String[] args) {
+    Node head = new Node(10, new Node(20, new Node(30, null)));
+    head = remove(head, 20);
+    head = remove(head, 10);
+    System.out.println(head.data);
+  }
+}</pre></div>
+<div class="callout fix" data-label="Dört durumu her zaman deneyin">
+<p>Boş liste, tek öğeli liste, <strong>ilk</strong> öğe, <strong>son</strong> öğe. Bağlı liste hatalarının neredeyse tamamı bu dördünden birinde <code>NullPointerException</code> olarak çıkar.</p>
+</div>
+
+<h2>Genel ve dolaşılabilir liste</h2>
+<p>Şimdi öğrendiklerimizi birleştirelim: tür parametresi (<a href="generics.html">12</a>), <code>private static</code> düğüm ve yineleyici iç sınıf (<a href="inner-classes.html">8</a>). <code>tail</code> alanı sona eklemeyi hızlandırır.</p>
+<div data-widget="java" data-title="Chain&lt;T&gt;"><pre>import java.util.*;
+
+public class Main {
+  static class Chain&lt;T&gt; implements Iterable&lt;T&gt; {
+    private static class Node&lt;T&gt; {
+      final T data;
+      Node&lt;T&gt; next;
+      Node(T data) { this.data = data; }
+    }
+    private Node&lt;T&gt; head, tail;
+    private int size;
+
+    void add(T x) {
+      Node&lt;T&gt; n = new Node&lt;&gt;(x);
+      if (head == null) head = n; else tail.next = n;
+      tail = n;
+      size++;
+    }
+    @Override public Iterator&lt;T&gt; iterator() {
+      return new Iterator&lt;T&gt;() {
+        private Node&lt;T&gt; at = head;
+        @Override public boolean hasNext() { return at != null; }
+        @Override public T next() { T x = at.data; at = at.next; return x; }
+      };
+    }
+  }
+
+  public static void main(String[] args) {
+    Chain&lt;String&gt; c = new Chain&lt;&gt;();
+    for (String s : "to be or not".split(" ")) c.add(s);
+    for (String s : c) System.out.print(s + ".");
+    System.out.println(c.size);
+  }
+}</pre></div>
+<table class="simple"><thead><tr><th>İşlem</th><th>Dizi listesi</th><th>Bağlı liste</th></tr></thead><tbody><tr><td><code>get(i)</code></td><td>$O(1)$</td><td>$O(n)$ – baştan yürür</td></tr><tr><td>başa ekle</td><td>$O(n)$ – hepsi kayar</td><td>$O(1)$</td></tr><tr><td>sona ekle</td><td>$O(1)$ (ortalama)</td><td>$O(1)$ (<code>tail</code>)</td></tr><tr><td>ara</td><td>$O(n)$</td><td>$O(n)$</td></tr></tbody></table>
+<div class="callout note" data-label="Çift yönlü liste">
+<p>Her düğüm <code>prev</code> okunu da tutarsa geriye yürünebilir ve elinizdeki düğüm $O(1)$'de silinir; karşılığında her değişiklikte iki kat ok düzeltilir. <code>java.util.LinkedList</code> böyledir. Son düğüm başa bağlanırsa liste <em>dairesel</em> olur.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>Tek yönlü bir listede <code>tail</code> bilinse bile son öğeyi silmek neden $O(n)$'dir?</p>
+<ol>
+<li data-why="Çöp toplayıcı ilgilenir; sorun o değil.">Son düğümü serbest bırakmak yavaştır.</li>
+<li data-why="Doğru.">Yeni tail bir önceki düğümdür ve ona ancak baştan yürüyerek ulaşılır.</li>
+<li data-why="Bir azaltmak yeter.">size alanı yeniden hesaplanır.</li>
+</ol>
+<div class="explain">Çift yönlü listede tail.prev vardır ve iş O(1)'dir.</div>
+</div>
+
+<h2 id="tree">İkili arama ağacı</h2>
+<p>Düğüme <strong>iki</strong> ok verin ve bir kural koyun: soldakilerin hepsi daha küçük, sağdakilerin hepsi daha büyük. Artık aramada her adımda dallardan birini tamamen bırakırsınız.</p>
+<div data-widget="tree"></div>
+<div data-widget="java" data-title="Ekle ve sırayla dolaş" data-predict="2"><pre>public class Main {
+  static class Node {
+    int key;
+    Node left, right;
+    Node(int key) { this.key = key; }
+  }
+  static Node insert(Node n, int key) {
+    if (n == null) return new Node(key);
+    if (key &lt; n.key) n.left = insert(n.left, key);
+    else if (key &gt; n.key) n.right = insert(n.right, key);
+    return n;                                   // eşitse hiçbir şey yapma
+  }
+  static void walk(Node n) {
+    if (n == null) return;
+    walk(n.left);
+    System.out.print(n.key + " ");
+    walk(n.right);
+  }
+  static int height(Node n) { return n == null ? 0 : 1 + Math.max(height(n.left), height(n.right)); }
+
+  public static void main(String[] args) {
+    Node root = null;
+    for (int k : new int[] {50, 30, 70, 20, 40, 30, 60}) root = insert(root, k);
+    walk(root);
+    System.out.println();
+    System.out.println(height(root));
+  }
+}</pre></div>
+<p>Arama ağacın <strong>yüksekliği</strong> kadar sürer. Karışık sırada eklenirse yaklaşık $\log_2 n$, ama sıralı eklenirse ağaç bir listeye döner ve $n$ olur. <code>TreeMap</code> ve <code>TreeSet</code> ağacı ekledikçe dengeler (kırmızı-siyah ağaç).</p>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> listeyi yeni düğüm oluşturmadan ters çevirin ve sıralı bir listeye yerini bularak ekleyin.</p>
+<div data-widget="exercise" data-name="linked"><pre class="start">class Node {
+  int data;
+  Node next;
+  Node(int data, Node next) { this.data = data; this.next = next; }
+  @Override public String toString() { return data + (next == null ? "" : " " + next); }
+}
+class Links {
+  static Node reverse(Node head) {
+    return head;
+  }
+  static Node insertSorted(Node head, int x) {
+    return head;
+  }
+}</pre><pre class="tests">    check("reverse(1 2 3)", "3 2 1", () -&gt; Links.reverse(new Node(1, new Node(2, new Node(3, null)))));
+    check("reverse(1)", "1", () -&gt; Links.reverse(new Node(1, null)));
+    check("reverse(null)", null, () -&gt; Links.reverse(null));
+    check("ortaya", "1 4 9", () -&gt; Links.insertSorted(new Node(1, new Node(9, null)), 4));
+    check("başa", "0 1 9", () -&gt; Links.insertSorted(new Node(1, new Node(9, null)), 0));
+    check("sona", "1 9 12", () -&gt; Links.insertSorted(new Node(1, new Node(9, null)), 12));
+    check("boş listeye", "5", () -&gt; Links.insertSorted(null, 5));</pre><pre class="solution">class Node {
+  int data;
+  Node next;
+  Node(int data, Node next) { this.data = data; this.next = next; }
+  @Override public String toString() { return data + (next == null ? "" : " " + next); }
+}
+class Links {
+  static Node reverse(Node head) {
+    Node done = null;
+    while (head != null) {
+      Node rest = head.next;      // kaybetmeden önce sakla
+      head.next = done;
+      done = head;
+      head = rest;
+    }
+    return done;
+  }
+  static Node insertSorted(Node head, int x) {
+    if (head == null || x &lt;= head.data) return new Node(x, head);
+    head.next = insertSorted(head.next, x);
+    return head;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="linked-structures"></div>
+
+</div></main>
+</body>
+</html>

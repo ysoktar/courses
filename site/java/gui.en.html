@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows and events · Object-Oriented Programming</title>
+<meta name="description" content="JFrame, components, listeners and layout managers.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="gui">
+<main><div class="content">
+
+<h1>Windows and events</h1>
+<p class="lead">Once a window is open, your program no longer decides what happens next: it waits. The user clicks, and the system calls the method you wrote. This change is called <em>event-driven programming</em>.</p>
+<div class="callout goals"><ul>
+<li>open a window, add components and choose a layout</li><li>tell source, event and listener apart</li><li>write a listener in four different ways</li><li>design a screen with nested panels</li>
+</ul></div>
+<h2>The first window</h2>
+<div data-widget="java" data-title="Run it and press the button"><pre>import java.awt.*;
+import java.awt.event.*;
+import javax.swing.*;
+
+public class Main {
+  public static void main(String[] args) {
+    JFrame f = new JFrame("Counter");
+    f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);   // otherwise the window closes but the program goes on
+    f.setLayout(new FlowLayout());
+
+    JLabel label = new JLabel("0");
+    JButton plus = new JButton("+1");
+    f.add(label);
+    f.add(plus);
+
+    plus.addActionListener(new ActionListener() {       // register the listener
+      private int n = 0;
+      @Override public void actionPerformed(ActionEvent e) {
+        n++;
+        label.setText(String.valueOf(n));
+      }
+    });
+
+    f.setSize(260, 110);
+    f.setVisible(true);                                 // last of all
+    System.out.println("main ends");
+  }
+}</pre></div>
+<p>Look at the console: <code>main</code> is long over, but the window lives. You never called <code>actionPerformed</code>; Swing's <strong>event thread</strong> called it, once per click.</p>
+<div class="callout note" data-label="The windows on this page">
+<p>Here the Swing windows are drawn inside your browser. The same code runs unchanged on your own computer, with slightly different fonts and borders.</p>
+</div>
+<div class="callout key" data-label="Three roles"><ul>
+<li><strong>Source:</strong> the component the user touches (<code>JButton</code>).</li>
+<li><strong>Event:</strong> the object that says what happened (<code>ActionEvent</code>; <code>e.getSource()</code>, <code>e.getActionCommand()</code>).</li>
+<li><strong>Listener:</strong> the object to be told (<code>ActionListener</code>). It must first be registered with <code>addActionListener</code>.</li></ul></div>
+<h2 id="listeners">Four ways to write a listener</h2>
+<div data-widget="java" data-title="Four buttons, four styles"><pre>import java.awt.*;
+import java.awt.event.*;
+import javax.swing.*;
+
+public class Main extends JFrame implements ActionListener {
+  private final JTextField out = new JTextField(18);
+
+  private class Inner implements ActionListener {          // 1. member inner class: can reach out
+    @Override public void actionPerformed(ActionEvent e) { out.setText("inner class"); }
+  }
+
+  Main() {
+    super("Listeners");
+    setLayout(new FlowLayout());
+    JButton a = new JButton("1"), b = new JButton("2"), c = new JButton("3"), d = new JButton("4");
+    a.addActionListener(new Inner());
+    b.addActionListener(new ActionListener() {             // 2. anonymous class
+      @Override public void actionPerformed(ActionEvent e) { out.setText("anonymous class"); }
+    });
+    c.addActionListener(e -&gt; out.setText("lambda"));       // 3. lambda
+    d.addActionListener(this);                             // 4. the window itself
+    for (JButton x : new JButton[] {a, b, c, d}) add(x);
+    add(out);
+    setSize(300, 130);
+    setVisible(true);
+  }
+  @Override public void actionPerformed(ActionEvent e) {
+    out.setText("this: " + e.getActionCommand());          // with several buttons: which one?
+  }
+
+  public static void main(String[] args) { new Main(); }
+}</pre></div>
+<p>For one-line jobs a lambda is the shortest. If one listener serves many buttons (like the digits of a calculator), tell them apart with <code>getActionCommand()</code>.</p>
+
+<h2 id="layout">Layout</h2>
+<p>You do not place components pixel by pixel: that would break as soon as the window grows or the font changes. You leave the rule to a <strong>layout manager</strong>.</p>
+<div data-widget="vary" data-title="Change the layout"><pre>import java.awt.*;
+import javax.swing.*;
+
+public class Main {
+  public static void main(String[] args) {
+    JFrame f = new JFrame("Layout");
+    f.setLayout(new ⟪FlowLayout()¦BorderLayout()¦GridLayout(2, 3)¦GridLayout(0, 2, 8, 8)⟫);
+    String[] at = {BorderLayout.NORTH, BorderLayout.SOUTH, BorderLayout.WEST, BorderLayout.EAST, BorderLayout.CENTER};
+    for (int i = 0; i &lt; 5; i++) f.add(new JButton("Button " + i)⟪¦, at[i]⟫);
+    f.setSize(⟪330, 190¦240, 230⟫);
+    f.setVisible(true);
+  }
+}</pre></div>
+<table class="simple"><tbody><tr><td><code>FlowLayout</code></td><td>left to right, wrapping like words; everyone keeps their own size. The default of <code>JPanel</code></td></tr><tr><td><code>BorderLayout</code></td><td>five regions with one component each; the centre takes what is left. The default of <code>JFrame</code></td></tr><tr><td><code>GridLayout(r, c)</code></td><td>equal cells filled row by row; components stretch to fill them</td></tr></tbody></table>
+<div class="callout gotcha" data-label="Buttons that vanish in a BorderLayout">
+<p>If you say <code>add(x)</code> without a region, everything goes to the <strong>centre</strong> and only the last one shows. Try it above: choose <code>BorderLayout()</code> with “(empty)”.</p>
+</div>
+<h3>Panels inside panels</h3>
+<p>Real screens are not built with a single layout. Divide the screen into regions, put a <code>JPanel</code> into each and give every panel its own layout. Do not start before you have drawn it on paper.</p>
+<div data-widget="java" data-title="A calculator"><pre>import java.awt.*;
+import javax.swing.*;
+
+public class Main extends JFrame {
+  private final JTextField display = new JTextField("0");
+  private int left = 0;
+  private String op = "";
+  private boolean fresh = true;                 // the next digit starts a new number
+
+  Main() {
+    super("Calculator");
+    setDefaultCloseOperation(EXIT_ON_CLOSE);
+    display.setEditable(false);
+    display.setHorizontalAlignment(JTextField.RIGHT);
+
+    JPanel keys = new JPanel(new GridLayout(4, 4, 4, 4));
+    for (String k : "7 8 9 / 4 5 6 * 1 2 3 - C 0 = +".split(" ")) {
+      JButton b = new JButton(k);
+      b.addActionListener(e -&gt; press(e.getActionCommand()));
+      keys.add(b);
+    }
+    add(display, BorderLayout.NORTH);
+    add(keys, BorderLayout.CENTER);
+    setSize(240, 240);
+    setVisible(true);
+  }
+
+  private void press(String k) {
+    if (Character.isDigit(k.charAt(0))) {
+      display.setText(fresh || display.getText().equals("0") ? k : display.getText() + k);
+      fresh = false;
+      return;
+    }
+    if (k.equals("C")) { left = 0; op = ""; display.setText("0"); return; }
+    int right = Integer.parseInt(display.getText());
+    try {
+      left = switch (op) { case "+" -&gt; left + right; case "-" -&gt; left - right; case "*" -&gt; left * right; case "/" -&gt; left / right; default -&gt; right; };
+      display.setText(String.valueOf(left));
+      op = k.equals("=") ? "" : k;
+    } catch (ArithmeticException e) {
+      display.setText("0");
+      op = "";
+      JOptionPane.showMessageDialog(this, "Division by zero");
+    }
+    fresh = true;
+  }
+
+  public static void main(String[] args) { new Main(); }
+}</pre></div>
+<div class="callout why" data-label="If the arithmetic were separate">
+<p><code>press</code> is tied to the screen, so it is hard to test. If <code>left</code>, <code>op</code> and the arithmetic were in a <code>Calculator</code> class that knows no screen, we could test it without opening a window. In larger projects <strong>separate the model from the view</strong>.</p>
+</div>
+
+<h2>Other components</h2>
+<div data-widget="java" data-title="A sign-up form"><pre>import java.awt.*;
+import javax.swing.*;
+
+public class Main {
+  public static void main(String[] args) {
+    JFrame f = new JFrame("Sign up");
+    JTextField name = new JTextField(12);
+    JComboBox&lt;String&gt; city = new JComboBox&lt;&gt;(new String[] {"Ankara", "Bursa", "Van"});
+    JCheckBox news = new JCheckBox("newsletter", true);
+    JRadioButton yes = new JRadioButton("student", true), no = new JRadioButton("other");
+    ButtonGroup group = new ButtonGroup();       // only one of them at a time
+    group.add(yes);
+    group.add(no);
+
+    JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
+    form.add(new JLabel("Name"));
+    form.add(name);
+    form.add(new JLabel("City"));
+    form.add(city);
+    form.add(yes);
+    form.add(no);
+
+    JTextArea out = new JTextArea(4, 20);
+    out.setEditable(false);
+    JButton ok = new JButton("Save");
+    ok.addActionListener(e -&gt; {
+      if (name.getText().isBlank()) {
+        JOptionPane.showMessageDialog(f, "Please enter a name", "Error", JOptionPane.ERROR_MESSAGE);
+        return;
+      }
+      out.append(name.getText() + ", " + city.getSelectedItem() + (yes.isSelected() ? ", student" : "") + (news.isSelected() ? " +news" : "") + "\n");
+      name.setText("");
+      name.requestFocus();
+    });
+    JPanel south = new JPanel();
+    south.add(news);
+    south.add(ok);
+
+    f.add(form, BorderLayout.NORTH);
+    f.add(new JScrollPane(out), BorderLayout.CENTER);
+    f.add(south, BorderLayout.SOUTH);
+    f.setSize(330, 270);
+    f.setVisible(true);
+  }
+}</pre></div>
+<div class="quiz" data-answer="1">
+<p>What happens if the listener of a button computes for 10 seconds?</p>
+<ol>
+<li data-why="A listener runs on the event thread, not in the background.">The computation runs in the background and the window stays usable.</li>
+<li data-why="Right.">The window freezes for 10 seconds: drawing and other events wait.</li>
+<li data-why="There is no such limit.">A TimeoutException is thrown.</li>
+</ol>
+<div class="explain">A single thread handles all events in turn. Hand long jobs to another <a href="threads.en.html">thread</a>.</div>
+</div>
+<h2>Practice</h2>
+<p>Design a window of your own: the temperature converter in the <a href="projects.en.html#gui">programming exercises</a> is a good start.</p>
+<div data-widget="drill" data-topic="gui"></div>
+
+</div></main>
+</body>
+</html>

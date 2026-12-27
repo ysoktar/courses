@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Koleksiyonlar · Nesne Yönelimli Programlama</title>
+<meta name="description" content="List, Set, Map ve Queue; yineleyiciler; doğru yapıyı seçmek ve maliyetler.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="collections">
+<main><div class="content">
+
+<h1>Koleksiyonlar</h1>
+<p class="lead">Java'nın kitaplığında liste, küme, sözlük ve kuyruk hazırdır. Ustalık onları yazmakta değil, doğru olanı seçmektedir. Soru hep aynıdır: verilere <em>ne yapacaksınız</em>?</p>
+<div class="callout goals"><ul>
+<li>İhtiyaca göre koleksiyon seçmek ve gerekçesini söylemek</li><li>Map ile saymak ve gruplamak</li><li>Yineleyiciyle dolaşırken güvenle silmek</li><li>Stack, Queue, Deque ve PriorityQueue'nun çıkış sırasını öngörmek</li>
+</ul></div>
+<h2>Aile</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">Iterable</i></span><span class="jl">└── <i class="j-t">Collection</i>                    <i class="j-c">// add, remove, contains, size, iterator</i></span><span class="jl">    ├── <i class="j-t">List</i>                      <i class="j-c">// sıralı, konumla ulaşılır, tekrar olabilir</i></span><span class="jl">    │     <i class="j-t">ArrayList</i>  <i class="j-t">LinkedList</i></span><span class="jl">    ├── <i class="j-t">Set</i>                       <i class="j-c">// tekrar yok</i></span><span class="jl">    │     <i class="j-t">HashSet</i>  <i class="j-t">LinkedHashSet</i>  <i class="j-t">TreeSet</i></span><span class="jl">    └── <i class="j-t">Queue</i>                     <i class="j-c">// uçlardan girilir çıkılır</i></span><span class="jl">          <i class="j-t">PriorityQueue</i>  <i class="j-t">Deque</i>: <i class="j-t">ArrayDeque</i>, <i class="j-t">LinkedList</i></span><span class="jl"><i class="j-t">Map</i>                               <i class="j-c">// anahtar → değer; Collection değildir</i></span><span class="jl">      <i class="j-t">HashMap</i>  <i class="j-t">LinkedHashMap</i>  <i class="j-t">TreeMap</i></span></code></pre>
+<p>Değişkeni <strong>arayüz</strong> türünde bildirin: <code>List&lt;String&gt; a = new ArrayList&lt;&gt;();</code>. Yarın <code>LinkedList</code> gerekirse tek bir satır değişir.</p>
+<h2 id="choose">Hangisini seçmeli?</h2>
+<table class="simple"><thead><tr><th>İhtiyaç</th><th>Seçim</th><th>Neden?</th></tr></thead><tbody>
+<tr><td>Sıra önemli, konumla ulaşacağım</td><td><code>ArrayList</code></td><td>$O(1)$ <code>get</code></td></tr>
+<tr><td>Baştan ve sondan ekleyip çıkaracağım</td><td><code>ArrayDeque</code></td><td>$O(1)$ iki uçta</td></tr>
+<tr><td>“Bunu gördüm mü?”</td><td><code>HashSet</code></td><td>$O(1)$ <code>contains</code></td></tr>
+<tr><td>Tekrarsız ve sıralı</td><td><code>TreeSet</code></td><td>$O(\log n)$</td></tr>
+<tr><td>Adla arama, sayma, gruplama</td><td><code>HashMap</code></td><td>$O(1)$ <code>get</code>, <code>put</code></td></tr>
+<tr><td>Anahtarlar sırayla gezilsin</td><td><code>TreeMap</code></td><td>$O(\log n)$</td></tr>
+<tr><td>Eklenme sırası korunsun</td><td><code>LinkedHashSet</code>, <code>LinkedHashMap</code></td><td>hash + bağlı liste</td></tr>
+<tr><td>Hep en küçüğü (en acili) alacağım</td><td><code>PriorityQueue</code></td><td>$O(\log n)$</td></tr></tbody></table>
+<div data-widget="vary" data-title="Aynı veri, farklı koleksiyon"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Collection&lt;String&gt; c = new ⟪ArrayList¦HashSet¦LinkedHashSet¦TreeSet¦PriorityQueue⟫&lt;&gt;();
+    for (String s : "pear fig apple fig kiwi".split(" ")) c.add(s);
+    c.remove("fig");
+    System.out.println(c.size() + " " + c.contains("fig"));
+    System.out.println(⟪c¦new TreeSet&lt;&gt;(c)¦Collections.max(c)⟫);
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="HashSet'in sırası">
+<p><code>HashSet</code> ve <code>HashMap</code> sırayla ilgili <strong>hiçbir söz vermez</strong>. Denemede sıralı çıkması rastlantıdır (küçük <code>Integer</code>'larda sık görülür). <code>PriorityQueue</code>'yu yazdırmak da sıralı liste vermez; sıra yalnızca <code>poll()</code> ile alırken vardır.</p>
+</div>
+
+<h2 id="map">Map</h2>
+<div data-widget="java" data-title="Say ve grupla"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    String[] words = "to be or not to be that is it".split(" ");
+
+    Map&lt;String, Integer&gt; count = new TreeMap&lt;&gt;();
+    for (String w : words) count.put(w, count.getOrDefault(w, 0) + 1);
+    System.out.println(count);
+
+    Map&lt;Integer, List&lt;String&gt;&gt; byLength = new TreeMap&lt;&gt;();
+    for (String w : count.keySet()) {
+      byLength.computeIfAbsent(w.length(), k -&gt; new ArrayList&lt;&gt;()).add(w);
+    }
+    for (Map.Entry&lt;Integer, List&lt;String&gt;&gt; e : byLength.entrySet()) {
+      System.out.println(e.getKey() + ": " + e.getValue());
+    }
+  }
+}</pre></div>
+<ul><li><code>put</code> aynı anahtara yeni değer yazar ve <strong>eskisini döndürür</strong>.</li><li><code>get</code> bulamazsa <code>null</code> verir; <code>int x = m.get(k)</code> o zaman NPE fırlatır.</li><li>Dolaşmak için: <code>keySet()</code>, <code>values()</code>, <code>entrySet()</code>.</li></ul>
+
+<h2 id="iterator">Yineleyiciler ve silme</h2>
+<p>for-each döngüsü arka planda bir <code>Iterator</code> kullanır. Siz döngü sürerken listeyi başka bir yoldan değiştirirseniz yineleyici bunu fark eder ve <code>ConcurrentModificationException</code> fırlatır.</p>
+<div data-widget="vary" data-title="Çift sayıları silin"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    List&lt;Integer&gt; a = new ArrayList&lt;&gt;(List.of(⟪2, 4, 5, 6, 7¦1, 2, 3, 5¦1, 3, 4, 5⟫));
+    ⟪for (Integer x : a) if (x % 2 == 0) a.remove(x);¦for (int i = 0; i &lt; a.size(); i++) if (a.get(i) % 2 == 0) a.remove(i);¦for (int i = a.size() - 1; i &gt;= 0; i--) if (a.get(i) % 2 == 0) a.remove(i);¦Iterator&lt;Integer&gt; it = a.iterator(); while (it.hasNext()) if (it.next() % 2 == 0) it.remove();¦a.removeIf(x -&gt; x % 2 == 0);⟫
+    System.out.println(a);
+  }
+}</pre></div>
+<p>İkinci seçenek hata vermez, ama yan yana iki çift sayıdan ikincisini <strong>atlar</strong>: silince öğeler sola kayar, <code>i</code> yine artar. Üçüncü seçenekteki ilk denemede (sondan bir önceki öğe) for-each'in hata bile vermediğine dikkat edin; bu yüzden “bende çalıştı” kanıt değildir.</p>
+<div data-widget="java" data-title="Iterator.remove" data-predict="2"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    List&lt;String&gt; a = new LinkedList&lt;&gt;(List.of("a", "b", "c", "d"));
+    ListIterator&lt;String&gt; it = a.listIterator();
+    while (it.hasNext()) {
+      String s = it.next();
+      if (s.equals("b")) it.remove();        // en son verileni siler
+      else if (s.equals("c")) it.add("X");   // imlecin olduğu yere ekler
+      else it.set(s.toUpperCase());
+    }
+    System.out.println(a);
+    System.out.println(it.previous());
+  }
+}</pre></div>
+<p>Yineleyicinin imleci öğelerin <strong>arasında</strong> durur. <code>remove()</code>'dan önce mutlaka bir <code>next()</code> gerekir; art arda iki <code>remove()</code> <code>IllegalStateException</code> fırlatır.</p>
+
+<h2 id="queues">Yığın, kuyruk, öncelik kuyruğu</h2>
+<div data-widget="java" data-title="Aynı öğeler, üç çıkış sırası" data-predict="3"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Deque&lt;Integer&gt; stack = new ArrayDeque&lt;&gt;();
+    Queue&lt;Integer&gt; queue = new LinkedList&lt;&gt;();
+    Queue&lt;Integer&gt; urgent = new PriorityQueue&lt;&gt;(Comparator.reverseOrder());
+    for (int x : new int[] {5, 9, 2, 7}) {
+      stack.push(x);
+      queue.offer(x);
+      urgent.offer(x);
+    }
+    String a = "", b = "", c = "";
+    while (!stack.isEmpty()) {
+      a += stack.pop() + " ";
+      b += queue.poll() + " ";
+      c += urgent.poll() + " ";
+    }
+    System.out.println(a);
+    System.out.println(b);
+    System.out.println(c);
+  }
+}</pre></div>
+<p><strong>Yığın</strong> son gireni önce verir (geri alma, ayraç denetimi), <strong>kuyruk</strong> ilk gireni (yazıcı sırası), <strong>öncelik kuyruğu</strong> en küçüğü. Eski <code>Stack</code> ve <code>Vector</code> sınıfları her işlemde kilitlenir; yeni kodda <code>ArrayDeque</code> ve <code>ArrayList</code> kullanın.</p>
+<table class="simple"><thead><tr><th></th><th>Boşken fırlatır</th><th>Boşken null verir</th></tr></thead><tbody><tr><td>al ve çıkar</td><td><code>remove()</code>, <code>pop()</code></td><td><code>poll()</code></td></tr><tr><td>yalnızca bak</td><td><code>element()</code></td><td><code>peek()</code></td></tr></tbody></table>
+<div class="quiz" data-answer="3">
+<p><code>TreeSet&lt;City&gt;</code>'e bir <code>City</code> ekliyorsunuz; sınıf <code>equals</code> ve <code>hashCode</code>'u doğru eziyor, başka bir şey yapmıyor. Ne olur?</p>
+<ol>
+<li data-why="TreeSet'in sıralayabilmesi gerekir.">Çalışır.</li>
+<li data-why="Derleyici bunu denetlemez.">Derlenmez.</li>
+<li data-why="O LinkedHashSet'tir.">Eklenme sırasını kullanır.</li>
+<li data-why="Doğru.">ClassCastException: City, Comparable'a dönüştürülemez.</li>
+</ol>
+<div class="explain">Ya City Comparable olsun ya da yapıcıya bir Comparator verin. TreeSet eşitliğe de compareTo ile karar verir: 0 dönerse “zaten var” der.</div>
+</div>
+<div class="callout note" data-label="Yardımcı sınıf: Collections">
+<p><code>Collections.sort</code>, <code>reverse</code>, <code>shuffle</code>, <code>max</code>, <code>min</code>, <code>frequency</code>, <code>unmodifiableList</code>. <code>List.of(…)</code> değiştirilemez bir liste verir: <code>add</code> <code>UnsupportedOperationException</code> fırlatır.</p>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> her metotta tek bir uygun koleksiyon seçin; iç içe döngüye gerek yok.</p>
+<div data-widget="exercise" data-name="pick"><pre class="start">import java.util.*;
+
+class Pick {
+  // ilk tekrar eden sayı; yoksa null
+  static Integer firstRepeat(int[] a) { return null; }
+  // tekrarları at, ilk görülme sırasını koru
+  static List&lt;String&gt; unique(List&lt;String&gt; a) { return a; }
+  // en sık geçen sözcük; eşitse sözlükte önce gelen
+  static String mostFrequent(String text) { return ""; }
+  // en büyük k sayı, büyükten küçüğe
+  static List&lt;Integer&gt; top(int[] a, int k) { return List.of(); }
+}</pre><pre class="tests">    check("firstRepeat(5 3 7 3 5)", 3, () -&gt; Pick.firstRepeat(new int[] {5, 3, 7, 3, 5}));
+    check("firstRepeat(1 2)", null, () -&gt; Pick.firstRepeat(new int[] {1, 2}));
+    check("unique(b a b c a)", "[b, a, c]", () -&gt; Pick.unique(List.of("b", "a", "b", "c", "a")));
+    check("mostFrequent", "be", () -&gt; Pick.mostFrequent("to be or not to be"));
+    check("top 3", "[9, 7, 7]", () -&gt; Pick.top(new int[] {4, 7, 9, 1, 7}, 3));</pre><pre class="solution">import java.util.*;
+
+class Pick {
+  static Integer firstRepeat(int[] a) {
+    Set&lt;Integer&gt; seen = new HashSet&lt;&gt;();
+    for (int x : a) if (!seen.add(x)) return x;      // add, zaten varsa false döner
+    return null;
+  }
+  static List&lt;String&gt; unique(List&lt;String&gt; a) { return new ArrayList&lt;&gt;(new LinkedHashSet&lt;&gt;(a)); }
+
+  static String mostFrequent(String text) {
+    Map&lt;String, Integer&gt; n = new TreeMap&lt;&gt;();
+    for (String w : text.split(" ")) n.merge(w, 1, Integer::sum);
+    String best = null;
+    for (String w : n.keySet()) if (best == null || n.get(w) &gt; n.get(best)) best = w;
+    return best;
+  }
+  static List&lt;Integer&gt; top(int[] a, int k) {
+    Queue&lt;Integer&gt; q = new PriorityQueue&lt;&gt;(Comparator.reverseOrder());
+    for (int x : a) q.add(x);
+    List&lt;Integer&gt; r = new ArrayList&lt;&gt;();
+    while (r.size() &lt; k &amp;&amp; !q.isEmpty()) r.add(q.poll());
+    return r;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="collections"></div>
+
+</div></main>
+</body>
+</html>

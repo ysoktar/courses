@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Üreysel türler · Nesne Yönelimli Programlama</title>
+<meta name="description" content="Tür parametresi, üreysel sınıf ve metot, tür silinmesi ve getirdiği yasaklar.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="generics">
+<main><div class="content">
+
+<h1>Genelleştirme</h1>
+<p class="lead">Bir kutu, içine ne koyduğunuzu bilmek zorunda değildir; ama siz ne aldığınızı bilmek istersiniz. Tür parametresi ikisini birden sağlar: tek bir sınıf yazarsınız, denetimi derleyici yapar.</p>
+<div class="callout goals"><ul>
+<li>Tür parametreli sınıf, arayüz ve metot yazmak</li><li>ArrayList'i ve sarmalayıcı türleri kullanmak</li><li>Tür silmenin neleri yasakladığını açıklamak</li>
+</ul></div>
+<h2>Object ile neden olmaz?</h2>
+<div class="jpair">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> <i class="j-t">Box</i> {                       <i class="j-c">// eski yol</i></span><span class="jl">  <i class="j-k">private</i> <i class="j-t">Object</i> x;</span><span class="jl">  <i class="j-k">void</i> <i class="j-m">set</i>(<i class="j-t">Object</i> x) { <i class="j-k">this</i>.x = x; }</span><span class="jl">  <i class="j-t">Object</i> <i class="j-m">get</i>() { <i class="j-k">return</i> x; }</span><span class="jl">}</span><span class="jl"><i class="j-t">Box</i> b = <i class="j-k">new</i> <i class="j-t">Box</i>();</span><span class="jl">b.<i class="j-m">set</i>(<i class="j-s">"hi"</i>);</span><span class="jl"><i class="j-t">Integer</i> n = (<i class="j-t">Integer</i>) b.<i class="j-m">get</i>();    <i class="j-c">// derlenir, çalışırken patlar</i></span></code></pre>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> <i class="j-t">Box</i>&lt;<i class="j-t">T</i>&gt; {                    <i class="j-c">// T: sonra belli olacak tür</i></span><span class="jl">  <i class="j-k">private</i> <i class="j-t">T</i> x;</span><span class="jl">  <i class="j-k">void</i> <i class="j-m">set</i>(<i class="j-t">T</i> x) { <i class="j-k">this</i>.x = x; }</span><span class="jl">  <i class="j-t">T</i> <i class="j-m">get</i>() { <i class="j-k">return</i> x; }</span><span class="jl">}</span><span class="jl"><i class="j-t">Box</i>&lt;<i class="j-t">String</i>&gt; b = <i class="j-k">new</i> <i class="j-t">Box</i>&lt;&gt;();</span><span class="jl">b.<i class="j-m">set</i>(<i class="j-s">"hi"</i>);</span><span class="jl"><i class="j-t">Integer</i> n = b.<i class="j-m">get</i>();              <i class="j-c">// derlenmez: hata hemen görünür</i></span></code></pre>
+</div>
+<p>Genelleştirmenin kazancı budur: dönüşüm yazmazsınız ve hata çalışma anından derleme anına taşınır.</p>
+<div data-widget="vary" data-title="Kutuya ne girer?"><pre>public class Main {
+  static class Box&lt;T&gt; {
+    private T x;
+    Box(T x) { this.x = x; }            // yapıcıda &lt;T&gt; yazılmaz
+    T get() { return x; }
+    void set(T x) { this.x = x; }
+  }
+
+  public static void main(String[] args) {
+    Box&lt;⟪String¦Integer¦int¦Object⟫&gt; b = new Box&lt;&gt;(⟪"5"¦5⟫);
+    b.set(⟪"a"¦7¦'c'⟫);
+    System.out.println(b.get());
+  }
+}</pre></div>
+<div class="callout key" data-label="İlkel türler giremez">
+<p>Tür parametresi yalnızca başvuru türü olabilir: <code>Box&lt;int&gt;</code> yoktur, <code>Box&lt;Integer&gt;</code> vardır. Java <code>int</code> ile <code>Integer</code> arasında kendisi çevirir (kutulama), ama <code>null</code> bir <code>Integer</code>'ı <code>int</code>'e çevirmek <code>NullPointerException</code> fırlatır.</p>
+</div>
+
+<h2 id="arraylist">ArrayList</h2>
+<p>En çok kullanacağınız genel sınıf. İçinde sıradan bir dizi vardır; dolunca daha büyük bir dizi açılıp her şey oraya taşınır. Sizin için boyu değişen bir dizidir.</p>
+<table class="simple"><thead><tr><th>Dizi</th><th>ArrayList&lt;String&gt;</th></tr></thead><tbody><tr><td><code>a[i]</code></td><td><code>a.get(i)</code></td></tr><tr><td><code>a[i] = x</code></td><td><code>a.set(i, x)</code></td></tr><tr><td><code>a.length</code></td><td><code>a.size()</code></td></tr><tr><td>–</td><td><code>a.add(x)</code>, <code>a.add(i, x)</code>, <code>a.remove(i)</code>, <code>a.remove(x)</code></td></tr><tr><td>–</td><td><code>a.contains(x)</code>, <code>a.indexOf(x)</code> (equals ile arar)</td></tr></tbody></table>
+<div data-widget="java" data-title="remove'un iki yüzü" data-predict="3"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    List&lt;Integer&gt; a = new ArrayList&lt;&gt;(List.of(3, 1, 2, 1));
+    a.remove(1);                        // 1 numaralı konum
+    System.out.println(a);
+    a.remove(Integer.valueOf(1));       // 1 değeri (ilki)
+    System.out.println(a);
+    a.add(1, 9);
+    System.out.println(a + " " + a.indexOf(9));
+  }
+}</pre></div>
+
+<h2 id="methods">Genel metotlar</h2>
+<p>Yalnızca bir metot türden bağımsız olacaksa parametreyi <strong>dönüş türünden önce</strong> yazın: <code>static &lt;T&gt; T last(T[] a)</code>. Çağırırken türü yazmanız gerekmez; derleyici argümanlardan çıkarır.</p>
+<div data-widget="java" data-title="Türü derleyici bulur"><pre>import java.util.*;
+
+public class Main {
+  static &lt;T&gt; T last(T[] a) { return a[a.length - 1]; }
+
+  static &lt;T&gt; void swap(T[] a, int i, int j) {
+    T t = a[i];
+    a[i] = a[j];
+    a[j] = t;
+  }
+  record Pair&lt;A, B&gt;(A first, B second) {                 // iki tür parametresi
+    &lt;C&gt; Pair&lt;A, C&gt; withSecond(C c) { return new Pair&lt;&gt;(first, c); }
+  }
+
+  public static void main(String[] args) {
+    String[] s = {"a", "b", "c"};
+    String z = last(s);                                  // dönüşüm gerekmez
+    swap(s, 0, 2);
+    System.out.println(z + " " + Arrays.toString(s));
+    Pair&lt;String, Integer&gt; p = new Pair&lt;&gt;("Ada", 36);
+    System.out.println(p + " " + p.withSecond(1.5).second());
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="int[] bir T[] değildir]">
+<p><code>last(new int[] {1, 2})</code> derlenmez, çünkü T <code>int</code> olamaz. <code>Integer[]</code> kullanın.</p>
+</div>
+
+<h2 id="erasure">Tür silme</h2>
+<p>Tür parametreleri <strong>yalnızca derleyici içindir</strong>. Derleme bitince <code>Box&lt;String&gt;</code> de <code>Box&lt;Integer&gt;</code> de aynı <code>Box</code> olur ve T'nin yerine <code>Object</code> (ya da sınırı) geçer. Garip görünen yasakların tamamı buradan çıkar:</p>
+<div data-widget="vary" data-title="T ile neler yapılamaz?"><pre>import java.util.*;
+
+public class Main {
+  static class Box&lt;T&gt; {
+    T x;
+    ⟪T make() { return x; }¦T make() { return new T(); }¦T[] make() { return new T[5]; }¦boolean make() { Object o = x; return o instanceof T; }¦static T make() { return null; }¦static &lt;U&gt; U make(U u) { return u; }¦List&lt;T&gt; make() { return new ArrayList&lt;T&gt;(); }⟫
+  }
+
+  public static void main(String[] args) {
+    ⟪Box&lt;String&gt; b = new Box&lt;&gt;();¦Box&lt;String&gt;[] b = new Box&lt;String&gt;[3];¦Box&lt;String&gt;[] b = new Box[3];⟫
+    System.out.println("ok");
+  }
+}</pre></div>
+<ul><li><code>new T()</code>, <code>new T[n]</code>, <code>instanceof T</code>: çalışırken T'nin ne olduğunu bilen kimse yoktur.</li><li><code>static T x</code>: tek bir ortak alan aynı anda hem String hem Integer olamaz. Static metot kendi parametresini bildirir.</li><li><code>f(List&lt;String&gt;)</code> ile <code>f(List&lt;Integer&gt;)</code> aynı sınıfta olamaz: silinince ikisi de <code>f(List)</code>.</li></ul>
+<div class="callout connect" data-label="Diziye gerçekten ihtiyaç varsa">
+<p><code>ArrayList</code>'in kaynağı da şunu yapar: <code>Object[] items</code> tutar ve verirken <code>(T) items[i]</code> yazar. Uyarı alırsınız (“unchecked”), ama diziye yalnızca T koyduğunuzdan eminseniz sorun yoktur.</p>
+</div>
+<h2>Kalıtım ve arayüzler</h2>
+<div data-widget="vary" data-title="Üst sınıfın T'si nereden gelir?"><pre>public class Main {
+  static class Box&lt;T&gt; { T x; }
+  static class ⟪IntBox extends Box&lt;Integer&gt;¦IntBox&lt;T&gt; extends Box&lt;T&gt;¦IntBox&lt;A, T&gt; extends Box&lt;T&gt;¦IntBox extends Box&lt;T&gt;¦IntBox&lt;A&gt; extends Box&lt;T&gt;⟫ { }
+
+  public static void main(String[] args) {
+    Box&lt;Integer&gt; b = new IntBox⟪¦&lt;&gt;⟫();
+    b.x = 5;
+    System.out.println(b.x + 1);
+  }
+}</pre></div>
+<p>Kural basittir: üst sınıfa verdiğiniz tür ya gerçek bir türdür (<code>Integer</code>) ya da <strong>alt sınıfın kendi parametrelerinden biridir</strong>. Arayüzlerde de aynıdır: <code>class City implements Comparable&lt;City&gt;</code>.</p>
+<div class="quiz" data-answer="2">
+<p><code>class Pair&lt;A, B&gt;</code> için hangisi geçerli bir bildirimdir?</p>
+<ol>
+<li data-why="İki parametre var; ikisi de verilmeli."><code>Pair&lt;String&gt; p;</code></li>
+<li data-why="İlkel tür olmaz."><code>Pair&lt;int, String&gt; p;</code></li>
+<li data-why="Doğru: tür argümanı da parametreli olabilir."><code>Pair&lt;String, Pair&lt;Integer, String&gt;&gt; p;</code></li>
+<li data-why="A ve B adında sınıflarınız yoksa derlenmez."><code>Pair&lt;A, B&gt; p;</code></li>
+</ol>
+<div class="explain">Hiç tür yazmadan <code>Pair p</code> de derlenir (ham tür), ama bütün denetimi kaybedersiniz.</div>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> genel bir yığın. Yığın dolunca dizi iki katına çıksın.</p>
+<div data-widget="exercise" data-name="stack"><pre class="start">import java.util.*;
+
+class Stack2&lt;T&gt; {
+  private Object[] items = new Object[2];
+  private int size = 0;
+
+  void push(T x) { }
+  T pop() { return null; }          // boşsa NoSuchElementException
+  T peek() { return null; }         // boşsa null
+  int size() { return size; }
+}</pre><pre class="tests">    check("push a, b, c; pop", "c b a", () -&gt; { Stack2&lt;String&gt; s = new Stack2&lt;&gt;(); s.push("a"); s.push("b"); s.push("c"); return s.pop() + " " + s.pop() + " " + s.pop(); });
+    check("100 push", "100 99", () -&gt; { Stack2&lt;Integer&gt; s = new Stack2&lt;&gt;(); for (int i = 0; i &lt; 100; i++) s.push(i); return s.size() + " " + s.peek(); });
+    check("peek çıkarmaz", 1, () -&gt; { Stack2&lt;Integer&gt; s = new Stack2&lt;&gt;(); s.push(5); s.peek(); return s.size(); });
+    check("boş peek", null, () -&gt; new Stack2&lt;Integer&gt;().peek());
+    fails("boş pop", NoSuchElementException.class, () -&gt; new Stack2&lt;Integer&gt;().pop());</pre><pre class="solution">import java.util.*;
+
+class Stack2&lt;T&gt; {
+  private Object[] items = new Object[2];
+  private int size = 0;
+
+  void push(T x) {
+    if (size == items.length) items = Arrays.copyOf(items, 2 * size);
+    items[size++] = x;
+  }
+  @SuppressWarnings("unchecked")
+  T pop() {
+    if (size == 0) throw new NoSuchElementException();
+    T x = (T) items[--size];
+    items[size] = null;             // çöp toplayıcı alabilsin
+    return x;
+  }
+  @SuppressWarnings("unchecked")
+  T peek() { return size == 0 ? null : (T) items[size - 1]; }
+  int size() { return size; }
+}</pre></div>
+<div data-widget="drill" data-topic="generics"></div>
+
+</div></main>
+</body>
+</html>

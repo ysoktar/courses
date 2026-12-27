@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hash tabloları · Nesne Yönelimli Programlama</title>
+<meta name="description" content="hashCode, kova, çakışma, zincirleme, doluluk oranı ve büyüme.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="hashing">
+<main><div class="content">
+
+<h1>Hash tabloları</h1>
+<p class="lead">Bir milyon kayıt içinde “Ada”yı ararken kaç kayda bakarsınız? Hash tablosunda çoğu zaman bir. Sırrı şudur: anahtarın kendisinden, onun nerede durduğunu hesaplamak.</p>
+<div class="callout goals"><ul>
+<li>Anahtardan kovaya giden yolu elle hesaplamak</li><li>Çakışmayı ve zincirlemeyi açıklamak</li><li>Yük oranı ile yeniden dağıtmayı ilişkilendirmek</li><li>equals/hashCode kuralını bozan sınıfın neyi bozduğunu göstermek</li>
+</ul></div>
+<h2>Anahtardan kovaya</h2>
+<p>Tablo bir dizidir; her yerine <strong>kova</strong> denir. <code>hashCode()</code> anahtarı bir <code>int</code>'e çevirir, kalan alma da onu diziye sığdırır. İki farklı anahtar aynı kovaya düşerse <strong>çakışma</strong> olur; kovadaki öğeler küçük bir bağlı listede dizilir.</p>
+<div data-widget="hashtable"></div>
+<div class="formula"><div class="formula-name">Metnin hashCode'u</div><div class="formula-body">$$h = 31 \cdot h + c \quad\text{(her harf c için, h = 0'dan başlayarak)}$$</div></div>
+<div data-widget="java" data-title="Kovayı kendiniz hesaplayın"><pre>public class Main {
+  static int hash(String s) {
+    int h = 0;
+    for (char c : s.toCharArray()) h = 31 * h + c;
+    return h;
+  }
+
+  public static void main(String[] args) {
+    for (String s : new String[] {"Ada", "Bora", "Can", "Aa", "BB"}) {
+      int h = hash(s);
+      System.out.println(s + " " + h + " " + (h == s.hashCode()) + " -&gt; " + Math.floorMod(h, 8));
+    }
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="% değil floorMod">
+<p>Uzun metinlerde <code>int</code> taşar ve hash negatif olabilir. <code>-7 % 8</code> Java'da <code>-7</code>'dir; dizinin böyle bir yeri yoktur. <code>Math.floorMod(-7, 8)</code> 1 verir.</p>
+</div>
+<h2 id="load">Yük oranı</h2>
+<div class="formula"><div class="formula-name">Yük oranı</div><div class="formula-body">$$\alpha = \frac{\text{öğe sayısı}}{\text{kova sayısı}}$$</div></div>
+<p>α, bir kovada <strong>ortalama</strong> kaç öğe olduğudur. Büyüdükçe zincirler uzar. <code>HashMap</code> 16 kovayla başlar; α 0,75'i geçince kova sayısını ikiye katlar ve <strong>herkesi yeniden dağıtır</strong>, çünkü bölen değişmiştir. Bu pahalı iş seyrek olduğu için ekleme ortalamada yine $O(1)$'dir.</p>
+<div class="quiz" data-answer="1">
+<p>16 kovalı bir <code>HashMap</code> kaçıncı eklemede büyür?</p>
+<ol>
+<li data-why="12 / 16 = 0,75; sınırı aşmaz.">12</li>
+<li data-why="Doğru: 13 / 16 &amp;gt; 0,75.">13</li>
+<li data-why="O kadar beklemez.">16</li>
+<li data-why="Zincirleme sayesinde 17 öğe sığardı, ama aramalar yavaşlardı.">17</li>
+</ol>
+<div class="explain">Kaç öğe geleceğini biliyorsanız <code>new HashMap&lt;&gt;(kapasite)</code> ile büyümeleri önleyebilirsiniz.</div>
+</div>
+
+<h2 id="contract">equals ve hashCode kuralı</h2>
+<p>Arama iki adımdır: önce <code>hashCode</code> ile <strong>kova</strong>, sonra o kovada <code>equals</code> ile <strong>öğe</strong> bulunur. Eşit iki nesnenin hash'i farklıysa yanlış kovada ararsınız:</p>
+<div data-widget="vary" data-title="Hangi hashCode doğru çalışır?"><pre>import java.util.*;
+
+public class Main {
+  static class Point {
+    final int x, y;
+    Point(int x, int y) { this.x = x; this.y = y; }
+    ⟪@Override public boolean equals(Object o) { return o instanceof Point p &amp;&amp; p.x == x &amp;&amp; p.y == y; }¦public boolean equals(Point p) { return p.x == x &amp;&amp; p.y == y; }⟫
+    ⟪@Override public int hashCode() { return Objects.hash(x, y); }¦@Override public int hashCode() { return 1; }¦@Override public int hashCode() { return x; }⟫
+  }
+
+  public static void main(String[] args) {
+    Set&lt;Point&gt; s = new HashSet&lt;&gt;();
+    s.add(new Point(1, 2));
+    s.add(new Point(1, 2));
+    s.add(new Point(2, 1));
+    System.out.println(s.size() + " " + s.contains(new Point(1, 2)));
+  }
+}</pre></div>
+<ul><li><code>return 1;</code> <strong>doğrudur ama yavaştır</strong>: herkes aynı kovaya düşer, tablo bir listeye döner.</li><li>Hash'leri aynı olan iki nesne eşit olmak zorunda <strong>değildir</strong>: <code>"Aa"</code> ile <code>"BB"</code> gibi.</li></ul>
+<div data-widget="java" data-title="Kümedeyken değişen anahtar" data-predict="3"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Set&lt;List&lt;Integer&gt;&gt; s = new HashSet&lt;&gt;();
+    List&lt;Integer&gt; key = new ArrayList&lt;&gt;(List.of(1, 2));
+    s.add(key);
+    System.out.println(s.contains(key));
+    key.add(3);                              // hash değişti, kova değişmedi
+    System.out.println(s.contains(key));
+    System.out.println(s);
+  }
+}</pre></div>
+<p>Nesne kümede duruyor ama bulunamıyor. Bu yüzden anahtar olarak <strong>değişmez</strong> nesneler kullanın: <code>String</code>, <code>Integer</code>, <code>record</code>.</p>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> kendi hash tablonuz. Aynı anahtar yeniden konursa değeri değişsin. Büyütme isteğe bağlı; testler onsuz da geçer.</p>
+<div data-widget="exercise" data-name="hashmap"><pre class="start">class Table&lt;K, V&gt; {
+  private static class Entry&lt;K, V&gt; {
+    final K key;
+    V value;
+    Entry&lt;K, V&gt; next;
+    Entry(K key, V value, Entry&lt;K, V&gt; next) { this.key = key; this.value = value; this.next = next; }
+  }
+  @SuppressWarnings("unchecked")
+  private final Entry&lt;K, V&gt;[] buckets = new Entry[8];
+  private int size;
+
+  private int index(K key) { return 0; }            // negatif hash'e dikkat
+  V get(K key) { return null; }                     // yoksa null
+  void put(K key, V value) { }
+  boolean remove(K key) { return false; }
+  int size() { return size; }
+}</pre><pre class="tests">    check("put, get", "1 2 null", () -&gt; { Table&lt;String, Integer&gt; t = new Table&lt;&gt;(); t.put("a", 1); t.put("b", 2); return t.get("a") + " " + t.get("b") + " " + t.get("c"); });
+    check("aynı anahtar", "9 1", () -&gt; { Table&lt;String, Integer&gt; t = new Table&lt;&gt;(); t.put("a", 1); t.put(new String("a"), 9); return t.get("a") + " " + t.size(); });
+    check("çakışan \"Aa\" ve \"BB\"", "1 2", () -&gt; { Table&lt;String, Integer&gt; t = new Table&lt;&gt;(); t.put("Aa", 1); t.put("BB", 2); return t.get("Aa") + " " + t.get("BB"); });
+    check("negatif anahtar", "x", () -&gt; { Table&lt;Integer, String&gt; t = new Table&lt;&gt;(); t.put(-3, "x"); return t.get(-3); });
+    check("100 öğe", "100 49", () -&gt; { Table&lt;Integer, Integer&gt; t = new Table&lt;&gt;(); for (int i = 0; i &lt; 100; i++) t.put(i, i * 7); return t.size() + " " + t.get(7); });
+    check("remove", "true false null 2", () -&gt; { Table&lt;String, Integer&gt; t = new Table&lt;&gt;(); t.put("Aa", 1); t.put("BB", 2); return t.remove("Aa") + " " + t.remove("Aa") + " " + t.get("Aa") + " " + t.get("BB"); });</pre><pre class="solution">class Table&lt;K, V&gt; {
+  private static class Entry&lt;K, V&gt; {
+    final K key;
+    V value;
+    Entry&lt;K, V&gt; next;
+    Entry(K key, V value, Entry&lt;K, V&gt; next) { this.key = key; this.value = value; this.next = next; }
+  }
+  @SuppressWarnings("unchecked")
+  private final Entry&lt;K, V&gt;[] buckets = new Entry[8];
+  private int size;
+
+  private int index(K key) { return Math.floorMod(key.hashCode(), buckets.length); }
+  private Entry&lt;K, V&gt; find(K key) {
+    for (Entry&lt;K, V&gt; e = buckets[index(key)]; e != null; e = e.next) if (e.key.equals(key)) return e;
+    return null;
+  }
+  V get(K key) { Entry&lt;K, V&gt; e = find(key); return e == null ? null : e.value; }
+  void put(K key, V value) {
+    Entry&lt;K, V&gt; e = find(key);
+    if (e != null) { e.value = value; return; }
+    int i = index(key);
+    buckets[i] = new Entry&lt;&gt;(key, value, buckets[i]);
+    size++;
+  }
+  boolean remove(K key) {
+    int i = index(key);
+    Entry&lt;K, V&gt; before = null;
+    for (Entry&lt;K, V&gt; e = buckets[i]; e != null; before = e, e = e.next) {
+      if (!e.key.equals(key)) continue;
+      if (before == null) buckets[i] = e.next; else before.next = e.next;
+      size--;
+      return true;
+    }
+    return false;
+  }
+  int size() { return size; }
+}</pre></div>
+<div data-widget="drill" data-topic="hashing"></div>
+
+</div></main>
+</body>
+</html>

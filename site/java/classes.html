@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sınıflar ve nesneler · Nesne Yönelimli Programlama</title>
+<meta name="description" content="Alan, yapıcı, this, static, başvuru ve kapsülleme; bir nesne hangi sırayla kurulur.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="classes">
+<main><div class="content">
+
+<h1>Sınıflar ve nesneler</h1>
+<p class="lead">Sınıf bir plan, nesne o planla kurulan şeydir. Bu konu, <code>new</code> yazdığınızda bellekte tam olarak ne olduğunu gösterir. Dersin geri kalanındaki pek çok sürprizin cevabı buradadır.</p>
+<div class="callout goals"><ul>
+<li>Alan, yerel değişken ve static alanı ayırt etmek</li><li>Başvuruları çizmek: = neyi kopyalar, == neyi karşılaştırır</li><li>this ile alanları ve yapıcıları kullanmak</li><li>Bir nesnenin hangi sırayla kurulduğunu yazmak</li>
+</ul></div>
+<h2>Bir sınıfın parçaları</h2>
+<pre class="jcode numbered" tabindex="0"><code><span class="jl"><i class="j-k">public</i> <i class="j-k">class</i> <i class="j-t">Account</i> {</span><span class="jl">  <i class="j-k">private</i> <i class="j-k">static</i> <i class="j-k">int</i> count = <i class="j-n">0</i>;        <i class="j-c">// static alan: sınıfın bir tane</i></span><span class="jl">  <i class="j-k">private</i> <i class="j-k">final</i> <i class="j-t">String</i> owner;          <i class="j-c">// örnek alanı: her nesnenin kendi</i></span><span class="jl">  <i class="j-k">private</i> <i class="j-k">double</i> balance;</span><span class="jl">​</span><span class="jl">  <i class="j-k">public</i> <i class="j-t">Account</i>(<i class="j-t">String</i> owner) {       <i class="j-c">// yapıcı: dönüş türü yok, adı sınıfın adı</i></span><span class="jl">    <i class="j-k">this</i>.owner = owner;                <i class="j-c">// this.owner alan, owner parametre</i></span><span class="jl">    count++;</span><span class="jl">  }</span><span class="jl">  <i class="j-k">public</i> <i class="j-k">void</i> <i class="j-m">deposit</i>(<i class="j-k">double</i> x) {      <i class="j-c">// örnek metodu: bir nesne üzerinde çağrılır</i></span><span class="jl">    <i class="j-k">if</i> (x &lt;= <i class="j-n">0</i>) <i class="j-k">throw</i> <i class="j-k">new</i> <i class="j-t">IllegalArgumentException</i>(<i class="j-s">"amount: "</i> + x);</span><span class="jl">    balance += x;</span><span class="jl">  }</span><span class="jl">  <i class="j-k">public</i> <i class="j-k">double</i> <i class="j-m">getBalance</i>() { <i class="j-k">return</i> balance; }</span><span class="jl">  <i class="j-k">public</i> <i class="j-k">static</i> <i class="j-k">int</i> <i class="j-m">getCount</i>() { <i class="j-k">return</i> count; }   <i class="j-c">// static metot: nesne gerekmez</i></span><span class="jl">}</span></code></pre>
+<table class="simple"><thead><tr><th></th><th>Nerede yaşar?</th><th>Ne kadar?</th><th>İlk değeri</th></tr></thead><tbody><tr><td>örnek alanı</td><td>nesnenin içinde</td><td>nesne yaşadıkça</td><td>0, false, null</td></tr><tr><td>static alan</td><td>sınıfta, bir tane</td><td>program boyunca</td><td>0, false, null</td></tr><tr><td>yerel değişken</td><td>çağrının çerçevesinde</td><td>blok bitene kadar</td><td>yok; atamadan okunmaz</td></tr></tbody></table>
+
+<h2>Değişken nesneyi değil, başvuruyu tutar</h2>
+<p>İlkel türler (<code>int</code>, <code>double</code>, <code>boolean</code>, <code>char</code>…) değerin kendisini tutar. Geri kalan her tür, bir nesnenin yerini gösteren bir <strong>başvuru</strong> tutar. Adım adım izleyin: kaç nesne, kaç değişken var?</p>
+<div data-widget="java" data-open="step" data-title="Kaç nesne var?"><pre>public class Main {
+  static class Point {
+    int x, y;
+    Point(int x, int y) { this.x = x; this.y = y; }
+  }
+
+  static void move(Point p, int d) {
+    p.x += d;                 // aynı nesneyi değiştirir
+    d = 0;                    // yalnızca kopyayı değiştirir
+    p = new Point(0, 0);      // yalnızca yerel p'yi başka yere çevirir
+  }
+
+  public static void main(String[] args) {
+    Point a = new Point(1, 2);
+    Point b = a;
+    Point c = new Point(1, 2);
+    int step = 5;
+    move(b, step);
+    System.out.println(a.x + " " + step);
+    System.out.println((a == b) + " " + (a == c));
+  }
+}</pre></div>
+<div class="callout key" data-label="Java değerle geçirir">
+<p>Metoda her zaman değişkenin <strong>içindekinin kopyası</strong> gider. İçinde sayı varsa sayı kopyalanır. İçinde başvuru varsa başvuru kopyalanır, nesne kopyalanmaz. Bu yüzden metot nesnenin <em>içini</em> değiştirebilir ama çağıranın değişkenini başka bir nesneye çeviremez.</p>
+</div>
+<div class="quiz" data-answer="4">
+<p><code>static void swap(int[] a, int[] b) { int[] t = a; a = b; b = t; }</code> çağrısından sonra çağıranın dizileri nasıldır?</p>
+<ol>
+<li data-why="Yer değiştiren yalnızca a ve b parametreleri.">Yer değiştirmiştir, diziler nesnedir.</li>
+<li data-why="Hiçbir öğe kopyalanmadı.">İkisi de b'nin içeriğine sahiptir.</li>
+<li data-why="Derlenir, ama boşuna çalışır.">Derlenmez.</li>
+<li data-why="Doğru: kopyalanan başvurular yer değiştirdi, asılları değil.">Değişmemiştir.</li>
+</ol>
+<div class="explain">Öğeleri değiştirmek (a[0] = …) dışarıdan görünürdü; parametrenin kendisine atama görünmez.</div>
+</div>
+
+<h2>this</h2>
+<p><code>this</code>, metodun üzerinde çağrıldığı nesnedir. İki kullanımı vardır:</p>
+<ul><li><code>this.x = x;</code> parametre alanı gölgelediğinde alanı anlatır.</li><li><code>this(…);</code> aynı sınıfın başka bir yapıcısını çağırır. İlk satırda olmalıdır; ortak iş tek yerde kalır.</li></ul>
+<div data-widget="java" data-title="Birbirini çağıran yapıcılar" data-predict="3"><pre>public class Main {
+  static class Time {
+    private final int h, m;
+    Time() { this(0); }
+    Time(int h) { this(h, 0); }
+    Time(int h, int m) {
+      if (h &lt; 0 || h &gt; 23 || m &lt; 0 || m &gt; 59) throw new IllegalArgumentException(h + ":" + m);
+      this.h = h;
+      this.m = m;
+    }
+    Time plus(int minutes) {
+      int t = h * 60 + m + minutes;
+      return new Time(t / 60 % 24, t % 60);
+    }
+    @Override public String toString() { return String.format("%02d:%02d", h, m); }
+  }
+
+  public static void main(String[] args) {
+    Time t = new Time(23, 50);
+    t.plus(15);
+    System.out.println(t);
+    System.out.println(t.plus(15));
+    System.out.println(new Time());
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="Parametresiz yapıcı kaybolur">
+<p>Hiç yapıcı yazmazsanız Java boş, parametresiz bir yapıcı ekler. <strong>Bir tane bile yazarsanız eklemez.</strong> <code>Time(int, int)</code> yazıp <code>new Time()</code> derseniz “constructor Time in class Time cannot be applied to given types” hatası alırsınız.</p>
+</div>
+
+<h2>Kapsülleme</h2>
+<p>Alanlar <code>private</code>, işlemler <code>public</code> olur. Amaç gizlilik değil, <strong>söz verebilmektir</strong>: <code>Time</code> sınıfında <code>h</code> ve <code>m</code> dışarıdan değiştirilemediği için “saat her zaman 0–23 arasıdır” cümlesi doğrudur ve bunu tek bir yerde, yapıcıda denetlemek yeter. Böyle her zaman doğru kalan cümlelere <strong>sınıf değişmezi</strong> denir.</p>
+<div class="callout gotcha" data-label="Sızan başvuru">
+<p><code>private List&lt;String&gt; names</code> alanını <code>getNames()</code> ile olduğu gibi döndürürseniz, çağıran listenizi değiştirebilir. Kopya döndürün: <code>return new ArrayList&lt;&gt;(names);</code></p>
+</div>
+
+<h2>Aşırı yükleme</h2>
+<p>Aynı sınıfta aynı adlı birden çok metot olabilir, <strong>imzaları</strong> (ad + parametre türleri) farklı olmak koşuluyla. Dönüş türü imzaya girmez: yalnızca dönüş türü farklı iki metot derlenmez. Hangisinin çağrılacağına derleyici, argümanların <em>bildirilen</em> türlerine bakarak karar verir.</p>
+
+<h2 id="order">Bir nesne hangi sırayla kurulur?</h2>
+<p>Alanlara değer vermenin üç yolu var: bildirildiği yerde (<code>int x = 5;</code>), bir <strong>başlatma bloğunda</strong> (<code>{ … }</code>) ve yapıcıda. Static olanlar için de <code>static { … }</code> bloğu. Sıra bellidir:</p>
+<ol><li><strong>Sınıf ilk kez kullanılınca, bir kez:</strong> static alanlar ve static bloklar, yazıldıkları sırayla.</li><li><strong>Her new'da:</strong> bütün alanlar 0 / false / null olur.</li><li>Alan başlatmaları ve <code>{ }</code> blokları, yazıldıkları sırayla.</li><li>En son yapıcının gövdesi.</li></ol>
+<div data-widget="java" data-title="Çıktıyı yazın, sonra denetleyin" data-predict="8"><pre>public class Main {
+  static class Robot {
+    static int made = 0;
+    static { System.out.println("static block"); }
+
+    int power = 5;
+    { power += 6; System.out.println("block: power " + power + ", id " + id()); }
+    int id = 7;
+
+    Robot() { this(1); System.out.println("Robot()"); }
+    Robot(int extra) { made++; power += extra; System.out.println("Robot(int): " + power); }
+
+    int id() { return id; }
+  }
+
+  public static void main(String[] args) {
+    System.out.println("main");
+    new Robot();
+    new Robot(100);
+    System.out.println(Robot.made);
+  }
+}</pre></div>
+<div class="callout why" data-label="id neden 0 göründü?">
+<p>Blok çalışırken <code>int id = 7;</code> satırına henüz gelinmemişti; alan 2. adımdaki varsayılan değerindeydi. Doğrudan <code>id</code> yazsaydınız derleyici “illegal forward reference” derdi. Metot üzerinden okuyunca bunu göremedi.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p><code>new Robot()</code> çağrısında alan başlatmaları ve blok kaç kez çalışır?</p>
+<ol>
+<li data-why="this(…) ile başlayan yapıcı bu adımı çağırdığı yapıcıya bırakır.">İki kez: iki yapıcı çalışıyor.</li>
+<li data-why="Doğru.">Bir kez.</li>
+<li data-why="Yapıcı bu adımı kaldırmaz, ondan sonra gelir.">Hiç: yapıcı yazılmış.</li>
+</ol>
+<div class="explain">Nesne bir tanedir; alanları da bir kez başlatılır.</div>
+</div>
+<h2>Bir sınıfı test etmek</h2>
+<p>Sınıfı yazmaya, onu <strong>nasıl kullanmak istediğinizi</strong> yazarak başlayın: küçük bir <code>main</code>, beklediğiniz çıktı, sınır durumları. <a href="projects.html#classes">Programlama ödevlerindeki</a> her iş böyle verilmiş testlerle gelir.</p>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> <code>Ticket</code> her nesneye 1'den başlayan artan bir numara versin, kaç bilet üretildiğini <code>Ticket.count()</code> söylesin. Adı verilmeyen biletin sahibi <code>"?"</code> olsun ve bu yapıcı ötekini çağırsın.</p>
+<div data-widget="exercise" data-name="ticket"><pre class="start">class Ticket {
+  String owner;
+  int number;
+  Ticket(String owner) { }
+  Ticket() { }
+  static int count() { return 0; }
+  @Override public String toString() { return number + ":" + owner; }
+}</pre><pre class="tests">    check("count() = 0", 0, () -&gt; Ticket.count());
+    check("new Ticket(\"Ada\")", "1:Ada", () -&gt; new Ticket("Ada"));
+    check("new Ticket()", "2:?", () -&gt; new Ticket());
+    check("count() = 2", 2, () -&gt; Ticket.count());
+    check("eski numara değişmez", "3 4 3", () -&gt; { Ticket a = new Ticket(), b = new Ticket(); return a.number + " " + b.number + " " + a.number; });</pre><pre class="solution">class Ticket {
+  private static int made = 0;
+  final String owner;
+  final int number;
+  Ticket(String owner) { this.owner = owner; number = ++made; }
+  Ticket() { this("?"); }
+  static int count() { return made; }
+  @Override public String toString() { return number + ":" + owner; }
+}</pre></div>
+<div data-widget="drill" data-topic="classes"></div>
+
+</div></main>
+</body>
+</html>

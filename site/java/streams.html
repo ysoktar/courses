@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lambda ve akışlar · Nesne Yönelimli Programlama</title>
+<meta name="description" content="Fonksiyonel arayüzler, lambda, metot başvurusu; filter, map, reduce ve collect.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="streams">
+<main><div class="content">
+
+<h1>Lambda ifadeleri ve akışlar</h1>
+<p class="lead">“Uzunluğu 3'ten büyük olanları al, büyük harfe çevir, sırala.” Bu cümle <em>neyin</em> istendiğini söyler. Akışlarla kod da böyle okunur: döngüyü ve ara listeleri Java yazar.</p>
+<div class="callout goals"><ul>
+<li>Lambda ve metot başvurusu yazmak, hangi arayüze uyduklarını bulmak</li><li>Kaynak, ara işlem ve uç işlemi ayırmak</li><li>Tembel çalışmanın sonuçlarını öngörmek</li><li>reduce ve Collectors ile toplamak, gruplamak</li>
+</ul></div>
+<h2>Lambda: davranışı değer gibi vermek</h2>
+<p>Tek soyut metodu olan arayüze <strong>fonksiyonel arayüz</strong> denir. Böyle bir arayüz beklenen her yere metodun kendisini yazabilirsiniz: <code>(parametreler) -&gt; sonuç</code>. Türler arayüzden çıkarılır.</p>
+<table class="simple"><thead><tr><th>Arayüz</th><th>Metot</th><th>Örnek</th></tr></thead><tbody><tr><td><code>Predicate&lt;T&gt;</code></td><td><code>boolean test(T)</code></td><td><code>s -&gt; s.isEmpty()</code></td></tr><tr><td><code>Function&lt;T, R&gt;</code></td><td><code>R apply(T)</code></td><td><code>s -&gt; s.length()</code></td></tr><tr><td><code>Consumer&lt;T&gt;</code></td><td><code>void accept(T)</code></td><td><code>x -&gt; System.out.println(x)</code></td></tr><tr><td><code>Supplier&lt;T&gt;</code></td><td><code>T get()</code></td><td><code>() -&gt; new ArrayList&lt;&gt;()</code></td></tr><tr><td><code>UnaryOperator&lt;T&gt;</code></td><td><code>T apply(T)</code></td><td><code>x -&gt; x * x</code></td></tr><tr><td><code>BinaryOperator&lt;T&gt;</code></td><td><code>T apply(T, T)</code></td><td><code>(a, b) -&gt; a + b</code></td></tr></tbody></table>
+<div data-widget="vary" data-title="Hangi lambda hangi arayüze uyar?"><pre>import java.util.function.*;
+
+public class Main {
+  public static void main(String[] args) {
+    ⟪Function&lt;String, Integer&gt;¦Predicate&lt;String&gt;¦Supplier&lt;Integer&gt;¦Consumer&lt;String&gt;⟫ f = ⟪s -&gt; s.length()¦s -&gt; s.isEmpty()¦() -&gt; 42¦(String s) -&gt; { return s.length(); }¦String::length¦s -&gt; { s.length(); }⟫;
+    System.out.println("ok");
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="s -&amp;gt; s.length() neden Consumer'a da uyuyor?">
+<p>Gövde tek başına deyim olabilen bir çağrıysa sonucu atılabilir. <code>s -&gt; s.length() + 1</code> ise deyim olamaz, <code>Consumer</code>'a uymaz.</p>
+</div>
+<h3 id="mref">Metot başvurusu</h3>
+<p>Lambda yalnızca var olan bir metodu çağırıyorsa adını yazmak yeter:</p>
+<table class="simple"><tbody><tr><td><code>Integer::parseInt</code></td><td><code>s -&gt; Integer.parseInt(s)</code></td><td>static metot</td></tr><tr><td><code>String::length</code></td><td><code>s -&gt; s.length()</code></td><td>ilk parametrenin metodu</td></tr><tr><td><code>System.out::println</code></td><td><code>x -&gt; System.out.println(x)</code></td><td>belli bir nesnenin metodu</td></tr><tr><td><code>ArrayList::new</code></td><td><code>() -&gt; new ArrayList()</code></td><td>yapıcı</td></tr></tbody></table>
+
+<h2>Akış: kaynak, ara işlemler, uç işlem</h2>
+<div data-widget="java" data-title="Döngü ve akış"><pre>import java.util.*;
+import java.util.stream.*;
+
+public class Main {
+  public static void main(String[] args) {
+    List&lt;String&gt; w = List.of("kiwi", "fig", "banana", "plum", "date");
+
+    List&lt;String&gt; a = new ArrayList&lt;&gt;();
+    for (String s : w) if (s.length() == 4) a.add(s.toUpperCase());
+    Collections.sort(a);
+
+    List&lt;String&gt; b = w.stream()                    // kaynak
+        .filter(s -&gt; s.length() == 4)              // ara: süz
+        .map(String::toUpperCase)                  // ara: dönüştür
+        .sorted()                                  // ara: sırala
+        .collect(Collectors.toList());             // uç: topla
+    System.out.println(a + " " + b + " " + w);     // kaynak değişmedi
+  }
+}</pre></div>
+<p>Öğeler <strong>tek tek</strong> akar: ilki bütün aşamalardan geçer, sonra ikincisi gelir. Uç işlem çekmedikçe hiçbiri kımıldamaz. Aşağıda <code>limit</code>'i süzgecin önüne ve arkasına koyup kaç öğenin çekildiğine bakın.</p>
+<div data-widget="pipeline"></div>
+<div data-widget="java" data-title="Tembellik" data-predict="6"><pre>import java.util.stream.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Stream&lt;Integer&gt; s = Stream.of(1, 2, 3, 4, 5)
+        .peek(x -&gt; System.out.println("see " + x))
+        .filter(x -&gt; x % 2 == 0)
+        .map(x -&gt; x * 10);
+    System.out.println("ready");
+    System.out.println(s.findFirst().get());
+    try {
+      s.count();
+    } catch (IllegalStateException e) {
+      System.out.println("used up");
+    }
+    System.out.println("end");
+  }
+}</pre></div>
+<details class="disclosure"><summary>Açıklama</summary><div class="disclosure-body">
+<p>“ready” önce yazılır: ara işlemler yalnızca planı kurar. <code>findFirst</code> 1'i çeker (elenir), 2'yi çeker (geçer) ve <strong>durur</strong>; 3, 4, 5 hiç görülmez. Bir akış bir kez kullanılır, ikinci uç işlem <code>IllegalStateException</code> fırlatır.</p>
+</div></details>
+<table class="simple"><thead><tr><th>Ara (akış döndürür, tembel)</th><th>Uç (sonuç üretir, başlatır)</th></tr></thead><tbody><tr><td><code>filter</code>, <code>map</code>, <code>mapToInt</code>, <code>flatMap</code></td><td><code>forEach</code>, <code>collect</code>, <code>toList</code>, <code>toArray</code></td></tr><tr><td><code>distinct</code>, <code>sorted</code></td><td><code>count</code>, <code>reduce</code>, <code>max</code>, <code>min</code></td></tr><tr><td><code>limit</code>, <code>skip</code>, <code>peek</code></td><td><code>findFirst</code>, <code>anyMatch</code>, <code>allMatch</code>, <code>noneMatch</code></td></tr></tbody></table>
+
+<h2 id="reduce">Tek değere indirgemek</h2>
+<p><code>reduce(başlangıç, (a, b) -&gt; …)</code> öğeleri ikişer ikişer birleştirir. Başlangıç değeri <strong>etkisiz</strong> olmalıdır: toplamada 0, çarpmada 1. Başlangıç verilmezse akış boş olabileceği için sonuç <code>Optional</code>'dır.</p>
+<div data-widget="vary" data-title="Sayı akışları"><pre>import java.util.*;
+import java.util.stream.*;
+
+public class Main {
+  public static void main(String[] args) {
+    List&lt;Integer&gt; a = ⟪List.of(3, 5, 2, 5)¦List.of()⟫;
+    System.out.println(a.stream()⟪.reduce(0, (x, y) -&gt; x + y)¦.reduce(1, (x, y) -&gt; x * y)¦.reduce(Integer::max)¦.mapToInt(x -&gt; x).sum()¦.mapToInt(x -&gt; x).average()¦.sum()¦.distinct().count()¦.max(Comparator.naturalOrder()).get()¦.allMatch(x -&gt; x &gt; 4)⟫);
+  }
+}</pre></div>
+<p><code>sum</code> ve <code>average</code> yalnızca <code>IntStream</code>, <code>DoubleStream</code> gibi <strong>ilkel</strong> akışlarda vardır; oraya <code>mapToInt</code> ile geçilir. <code>IntStream.range(0, 5)</code> 0…4'ü, <code>rangeClosed(1, 5)</code> 1…5'i üretir.</p>
+
+<h2 id="collectors">Collectors</h2>
+<div data-widget="java" data-title="Grupla, say, birleştir"><pre>import java.util.*;
+import java.util.stream.*;
+
+public class Main {
+  record Student(String name, String city, double avg) {}
+
+  public static void main(String[] args) {
+    List&lt;Student&gt; all = List.of(new Student("Ada", "Van", 3.4), new Student("Can", "Bursa", 2.1),
+        new Student("Ece", "Van", 2.8), new Student("Mert", "Izmir", 3.9));
+
+    Map&lt;String, List&lt;String&gt;&gt; names = all.stream().collect(
+        Collectors.groupingBy(Student::city, TreeMap::new, Collectors.mapping(Student::name, Collectors.toList())));
+    System.out.println(names);
+
+    Map&lt;Boolean, Long&gt; passed = all.stream().collect(Collectors.partitioningBy(s -&gt; s.avg() &gt;= 2.5, Collectors.counting()));
+    System.out.println(passed);
+
+    String best = all.stream()
+        .sorted(Comparator.comparingDouble(Student::avg).reversed())
+        .limit(2)
+        .map(Student::name)
+        .collect(Collectors.joining(", ", "&lt;", "&gt;"));
+    System.out.println(best);
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>Hangisi <code>words</code> içindeki <em>farklı</em> uzunlukları küçükten büyüğe verir?</p>
+<ol>
+<li data-why="distinct sözcüklere uygulanıyor; uzunluklar tekrar edebilir."><code>words.stream().distinct().map(String::length).sorted().toList()</code></li>
+<li data-why="Sözlük sırasındaki sözcüklerin uzunlukları sıralı olmaz."><code>words.stream().sorted().map(String::length).distinct().toList()</code></li>
+<li data-why="Doğru: önce dönüştür, sonra ele ve sırala."><code>words.stream().map(String::length).distinct().sorted().toList()</code></li>
+<li data-why="Uç işlem yok: hiçbir şey hesaplanmaz."><code>words.stream().map(String::length).sorted().distinct()</code></li>
+</ol>
+<div class="explain">İşlemlerin sırası anlamın parçasıdır.</div>
+</div>
+<div class="callout fix" data-label="Akışın içinden dışarıyı değiştirmeyin">
+<p><code>int n = 0; a.forEach(x -&gt; n += x);</code> derlenmez: yakalanan değişken değişemez (<a href="inner-classes.html">8. konu</a>). Bu bir engel değil, uyarıdır: <code>reduce</code> ya da <code>sum</code> kullanın. Yan etkisiz akış <code>parallelStream()</code> ile çok çekirdekte de doğru çalışır.</p>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> her gövde tek bir akış ifadesi olsun.</p>
+<div data-widget="exercise" data-name="streams"><pre class="start">import java.util.*;
+import java.util.stream.*;
+
+class Flow {
+  // çift sayıların kareleri toplamı
+  static int evenSquares(List&lt;Integer&gt; a) { return 0; }
+  // her sözcüğün ilk harfi, büyük, birleşik: "new york city" -&gt; "NYC"
+  static String initials(String text) { return ""; }
+  // uzunluk → sözcük sayısı
+  static Map&lt;Integer, Long&gt; lengths(List&lt;String&gt; a) { return Map.of(); }
+  // n asal mı?
+  static boolean prime(int n) { return false; }
+}</pre><pre class="tests">    check("evenSquares(1 2 3 4)", 20, () -&gt; Flow.evenSquares(List.of(1, 2, 3, 4)));
+    check("evenSquares()", 0, () -&gt; Flow.evenSquares(List.of()));
+    check("initials", "NYC", () -&gt; Flow.initials("new york city"));
+    check("lengths", "{1=2, 3=1}", () -&gt; new TreeMap&lt;&gt;(Flow.lengths(List.of("a", "bcd", "e"))));
+    check("30'a kadar asallar", "[2, 3, 5, 7, 11, 13, 17, 19, 23, 29]", () -&gt; { List&lt;Integer&gt; l = new ArrayList&lt;&gt;(); for (int i = -2; i &lt;= 30; i++) if (Flow.prime(i)) l.add(i); return l; });</pre><pre class="solution">import java.util.*;
+import java.util.stream.*;
+
+class Flow {
+  static int evenSquares(List&lt;Integer&gt; a) { return a.stream().filter(x -&gt; x % 2 == 0).mapToInt(x -&gt; x * x).sum(); }
+  static String initials(String text) { return Arrays.stream(text.split(" ")).map(w -&gt; w.substring(0, 1).toUpperCase()).collect(Collectors.joining()); }
+  static Map&lt;Integer, Long&gt; lengths(List&lt;String&gt; a) { return a.stream().collect(Collectors.groupingBy(String::length, Collectors.counting())); }
+  static boolean prime(int n) { return n &gt; 1 &amp;&amp; IntStream.rangeClosed(2, (int) Math.sqrt(n)).noneMatch(d -&gt; n % d == 0); }
+}</pre></div>
+<div data-widget="drill" data-topic="streams"></div>
+
+</div></main>
+</body>
+</html>

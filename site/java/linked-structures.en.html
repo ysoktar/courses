@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linked structures · Object-Oriented Programming</title>
+<meta name="description" content="Linked lists, inserting and removing nodes, stacks, queues and binary search trees.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="linked-structures">
+<main><div class="content">
+
+<h1>Linked lists and trees</h1>
+<p class="lead">An array is a row of boxes; to squeeze something in, everyone must move up. In a linked structure each node knows only the next one. To insert is to change two arrows.</p>
+<div class="callout goals"><ul>
+<li>write a node class and a linked list</li><li>change the arrows in the right order when inserting and removing</li><li>check the cases empty, single, first and last</li><li>build a binary search tree and walk it in order</li>
+</ul></div>
+<h2>A class that refers to itself</h2>
+<div data-widget="java" data-open="step" data-title="Three nodes"><pre>public class Main {
+  static class Node {
+    int data;
+    Node next;                    // a reference to an object of the same class
+    Node(int data, Node next) { this.data = data; this.next = next; }
+  }
+
+  public static void main(String[] args) {
+    Node head = null;
+    head = new Node(30, head);    // add in front
+    head = new Node(20, head);
+    head = new Node(10, head);
+
+    int sum = 0;
+    for (Node n = head; n != null; n = n.next) {
+      sum += n.data;
+    }
+    System.out.println(sum);
+  }
+}</pre></div>
+<p>The only way into the list is <code>head</code>. Lose it and the list is gone; so when you walk, move <strong>a second variable</strong>, not <code>head</code>.</p>
+
+<h2>Inserting and removing</h2>
+<p>The order matters when you insert. First the new node takes hold of the next one, then the previous node takes hold of the new one. The other way round you lose the rest of the list:</p>
+<div data-widget="vary" data-title="The order of two lines"><pre>public class Main {
+  static class Node {
+    int data;
+    Node next;
+    Node(int data) { this.data = data; }
+  }
+
+  public static void main(String[] args) {
+    Node a = new Node(1), b = new Node(3), x = new Node(2);
+    a.next = b;
+    ⟪x.next = a.next;¦a.next = x;¦x.next = b;⟫
+    ⟪a.next = x;¦x.next = a.next;¦x.next = b;⟫
+    int steps = 0;
+    for (Node n = a; n != null &amp;&amp; steps &lt; 6; n = n.next, steps++) System.out.print(n.data + " ");
+    System.out.println();
+  }
+}</pre></div>
+<p>To remove a node you must stand <strong>before</strong> it: <code>p.next = p.next.next;</code>. There is nothing before the first node, so it is a case of its own.</p>
+<div data-widget="java" data-open="step" data-title="Remove 20"><pre>public class Main {
+  static class Node {
+    int data; Node next;
+    Node(int data, Node next) { this.data = data; this.next = next; }
+  }
+  static Node remove(Node head, int x) {
+    if (head == null) return null;               // empty
+    if (head.data == x) return head.next;        // the first one
+    Node p = head;
+    while (p.next != null &amp;&amp; p.next.data != x) p = p.next;
+    if (p.next != null) p.next = p.next.next;    // skip over it
+    return head;
+  }
+
+  public static void main(String[] args) {
+    Node head = new Node(10, new Node(20, new Node(30, null)));
+    head = remove(head, 20);
+    head = remove(head, 10);
+    System.out.println(head.data);
+  }
+}</pre></div>
+<div class="callout fix" data-label="Always try four cases">
+<p>The empty list, a list of one, the <strong>first</strong> element, the <strong>last</strong> element. Nearly all bugs in linked lists show up as a <code>NullPointerException</code> in one of these four.</p>
+</div>
+
+<h2>A generic list you can loop over</h2>
+<p>Now let us combine what we know: a type parameter (<a href="generics.en.html">12</a>), a <code>private static</code> node, and an iterator as inner class (<a href="inner-classes.en.html">8</a>). The field <code>tail</code> makes adding at the end fast.</p>
+<div data-widget="java" data-title="Chain&lt;T&gt;"><pre>import java.util.*;
+
+public class Main {
+  static class Chain&lt;T&gt; implements Iterable&lt;T&gt; {
+    private static class Node&lt;T&gt; {
+      final T data;
+      Node&lt;T&gt; next;
+      Node(T data) { this.data = data; }
+    }
+    private Node&lt;T&gt; head, tail;
+    private int size;
+
+    void add(T x) {
+      Node&lt;T&gt; n = new Node&lt;&gt;(x);
+      if (head == null) head = n; else tail.next = n;
+      tail = n;
+      size++;
+    }
+    @Override public Iterator&lt;T&gt; iterator() {
+      return new Iterator&lt;T&gt;() {
+        private Node&lt;T&gt; at = head;
+        @Override public boolean hasNext() { return at != null; }
+        @Override public T next() { T x = at.data; at = at.next; return x; }
+      };
+    }
+  }
+
+  public static void main(String[] args) {
+    Chain&lt;String&gt; c = new Chain&lt;&gt;();
+    for (String s : "to be or not".split(" ")) c.add(s);
+    for (String s : c) System.out.print(s + ".");
+    System.out.println(c.size);
+  }
+}</pre></div>
+<table class="simple"><thead><tr><th>Operation</th><th>Array list</th><th>Linked list</th></tr></thead><tbody><tr><td><code>get(i)</code></td><td>$O(1)$</td><td>$O(n)$ – walks from the start</td></tr><tr><td>add in front</td><td>$O(n)$ – all move up</td><td>$O(1)$</td></tr><tr><td>add at the end</td><td>$O(1)$ (on average)</td><td>$O(1)$ (<code>tail</code>)</td></tr><tr><td>search</td><td>$O(n)$</td><td>$O(n)$</td></tr></tbody></table>
+<div class="callout note" data-label="Doubly linked">
+<p>If each node also keeps a <code>prev</code> arrow, you can walk backwards and remove a node you hold in $O(1)$; in return every change fixes twice as many arrows. <code>java.util.LinkedList</code> works this way. If the last node points to the first, the list is <em>circular</em>.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>Why does removing the last element of a singly linked list take $O(n)$ even if <code>tail</code> is known?</p>
+<ol>
+<li data-why="The garbage collector takes care of that; it is not the problem.">Freeing the last node is slow.</li>
+<li data-why="Right.">The new tail is the node before, and the only way to it is from the start.</li>
+<li data-why="Subtracting one is enough.">The size has to be recomputed.</li>
+</ol>
+<div class="explain">A doubly linked list has tail.prev, which makes it O(1).</div>
+</div>
+
+<h2 id="tree">Binary search tree</h2>
+<p>Give each node <strong>two</strong> arrows and set a rule: everything on the left is smaller, everything on the right larger. Now each step of a search drops one branch completely.</p>
+<div data-widget="tree"></div>
+<div data-widget="java" data-title="Insert, then walk in order" data-predict="2"><pre>public class Main {
+  static class Node {
+    int key;
+    Node left, right;
+    Node(int key) { this.key = key; }
+  }
+  static Node insert(Node n, int key) {
+    if (n == null) return new Node(key);
+    if (key &lt; n.key) n.left = insert(n.left, key);
+    else if (key &gt; n.key) n.right = insert(n.right, key);
+    return n;                                   // if equal, do nothing
+  }
+  static void walk(Node n) {
+    if (n == null) return;
+    walk(n.left);
+    System.out.print(n.key + " ");
+    walk(n.right);
+  }
+  static int height(Node n) { return n == null ? 0 : 1 + Math.max(height(n.left), height(n.right)); }
+
+  public static void main(String[] args) {
+    Node root = null;
+    for (int k : new int[] {50, 30, 70, 20, 40, 30, 60}) root = insert(root, k);
+    walk(root);
+    System.out.println();
+    System.out.println(height(root));
+  }
+}</pre></div>
+<p>A search takes as long as the tree is <strong>high</strong>. With keys in random order that is about $\log_2 n$, but with sorted keys the tree turns into a list and it is $n$. <code>TreeMap</code> and <code>TreeSet</code> balance the tree as they go (a red–black tree).</p>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> reverse a list without creating nodes, and insert into a sorted list at the right place.</p>
+<div data-widget="exercise" data-name="linked"><pre class="start">class Node {
+  int data;
+  Node next;
+  Node(int data, Node next) { this.data = data; this.next = next; }
+  @Override public String toString() { return data + (next == null ? "" : " " + next); }
+}
+class Links {
+  static Node reverse(Node head) {
+    return head;
+  }
+  static Node insertSorted(Node head, int x) {
+    return head;
+  }
+}</pre><pre class="tests">    check("reverse(1 2 3)", "3 2 1", () -&gt; Links.reverse(new Node(1, new Node(2, new Node(3, null)))));
+    check("reverse(1)", "1", () -&gt; Links.reverse(new Node(1, null)));
+    check("reverse(null)", null, () -&gt; Links.reverse(null));
+    check("in the middle", "1 4 9", () -&gt; Links.insertSorted(new Node(1, new Node(9, null)), 4));
+    check("in front", "0 1 9", () -&gt; Links.insertSorted(new Node(1, new Node(9, null)), 0));
+    check("at the end", "1 9 12", () -&gt; Links.insertSorted(new Node(1, new Node(9, null)), 12));
+    check("into an empty list", "5", () -&gt; Links.insertSorted(null, 5));</pre><pre class="solution">class Node {
+  int data;
+  Node next;
+  Node(int data, Node next) { this.data = data; this.next = next; }
+  @Override public String toString() { return data + (next == null ? "" : " " + next); }
+}
+class Links {
+  static Node reverse(Node head) {
+    Node done = null;
+    while (head != null) {
+      Node rest = head.next;      // keep it before it is lost
+      head.next = done;
+      done = head;
+      head = rest;
+    }
+    return done;
+  }
+  static Node insertSorted(Node head, int x) {
+    if (head == null || x &lt;= head.data) return new Node(x, head);
+    head.next = insertSorted(head.next, x);
+    return head;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="linked-structures"></div>
+
+</div></main>
+</body>
+</html>

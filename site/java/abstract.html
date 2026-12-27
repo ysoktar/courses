@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soyut sınıflar · Nesne Yönelimli Programlama</title>
+<meta name="description" content="Yarım bırakılmış sınıflar, soyut metotlar ve şablon metot kalıbı.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="abstract">
+<main><div class="content">
+
+<h1>Soyut sınıflar</h1>
+<p class="lead">“Her şeklin alanı vardır” diyebiliriz, ama “şekil”in alanı nasıl hesaplanır? Bunu bilmiyoruz. Soyut metot, bu cümleyi olduğu gibi söylemenin yoludur: <em>vardır, nasıl olduğunu alt sınıf söyleyecek</em>.</p>
+<div class="callout goals"><ul>
+<li>abstract sınıf ve metodun kurallarını saymak</li><li>Ne zaman abstract, ne zaman somut sınıf gerektiğine karar vermek</li><li>Şablon metot kalıbını kurmak</li>
+</ul></div>
+<h2>Sorun</h2>
+<p><a href="polymorphism.html">Önceki konuda</a> <code>Shape.area()</code> <code>0</code> döndürüyordu. Bu bir yalandı ve iki sonucu vardı: <code>new Shape()</code> yazılabiliyordu, ve <code>area</code>'yı ezmeyi unutan bir alt sınıf sessizce 0 veriyordu. <code>abstract</code> ikisini de derleyiciye yakalatır.</p>
+<div data-widget="vary" data-title="Hangi değişiklik derlemeyi bozar?"><pre>public class Main {
+  static ⟪abstract ¦⟫class Shape {
+    private final String color;
+    Shape(String color) { this.color = color; }
+    ⟪abstract double area();¦double area() { return 0; }¦private abstract double area();¦static abstract double area();⟫
+    String info() { return color + " " + area(); }
+  }
+  static class Square extends Shape {
+    private final double a;
+    Square(double a) { super("red"); this.a = a; }
+    ⟪@Override double area() { return a * a; }¦⟫
+  }
+
+  public static void main(String[] args) {
+    Shape s = new ⟪Square(3)¦Shape("blue")⟫;
+    System.out.println(s.info());
+  }
+}</pre></div>
+<div class="callout key" data-label="Kurallar"><ul>
+<li>Bir tek soyut metodu olan sınıf <code>abstract</code> olmak zorundadır. Soyut metodu <em>olmayan</em> sınıf da abstract olabilir.</li>
+<li>Soyut sınıftan nesne üretilemez, ama <strong>tür olarak</strong> kullanılır: <code>Shape s</code>, <code>Shape[]</code>.</li>
+<li>Alanları, somut metotları, static metotları ve <strong>yapıcısı</strong> olabilir. Yapıcıyı alt sınıflar <code>super(…)</code> ile çağırır.</li>
+<li>Somut alt sınıf bütün soyut metotları yazar; yazmıyorsa kendisi de <code>abstract</code> olur.</li></ul></div>
+<div class="quiz" data-answer="3">
+<p>Bir soyut metot neden <code>private</code>, <code>static</code> ya da <code>final</code> olamaz?</p>
+<ol>
+<li data-why="Sınıflarda protected ya da paket erişimli soyut metot olabilir.">Çünkü soyut metotlar her zaman public'tir.</li>
+<li data-why="Tam tersi: üçünün de gövdesi olur.">Çünkü bu üçünün gövdesi olmaz.</li>
+<li data-why="Doğru.">Çünkü bu üçü ezilemez, soyut metot ise ezilmek için vardır.</li>
+</ol>
+<div class="explain">abstract “alt sınıf bunu yazacak” der; private, static ve final “alt sınıf bunu değiştiremez” der. İkisi çelişir.</div>
+</div>
+
+<h2 id="template">Şablon metot</h2>
+<p>Soyut sınıfın en güzel kullanımı: <strong>işin akışını</strong> üst sınıf bir kez yazar, <strong>değişen adımları</strong> alt sınıflara bırakır. Üst sınıfın metodu, henüz yazılmamış metotları çağırır.</p>
+<div data-widget="java" data-title="İçecek makinesi" data-predict="7"><pre>public class Main {
+  static abstract class Drink {
+    final void prepare() {              // akış değişmesin diye final
+      System.out.println("boil water");
+      brew();
+      if (wantsExtra()) addExtra();
+      System.out.println("serve");
+    }
+    protected abstract void brew();
+    protected abstract void addExtra();
+    protected boolean wantsExtra() { return true; }   // kanca: ezmek isteğe bağlı
+  }
+  static class Tea extends Drink {
+    @Override protected void brew() { System.out.println("steep tea"); }
+    @Override protected void addExtra() { System.out.println("add lemon"); }
+  }
+  static class Espresso extends Drink {
+    @Override protected void brew() { System.out.println("press coffee"); }
+    @Override protected void addExtra() { System.out.println("add sugar"); }
+    @Override protected boolean wantsExtra() { return false; }
+  }
+
+  public static void main(String[] args) {
+    Drink[] order = {new Tea(), new Espresso()};
+    for (Drink d : order) d.prepare();
+  }
+}</pre></div>
+<div class="callout connect" data-label="Nerede göreceksiniz?">
+<p>Swing'de <code>JPanel</code> böyle çalışır: pencereyi çizen kod hazırdır, siz yalnızca <code>paintComponent</code>'i yazarsınız (<a href="drawing.html">19. konu</a>). <code>Thread.run()</code> de aynı fikirdir.</p>
+</div>
+<h2>Soyut sınıfın yapıcısı ne işe yarar?</h2>
+<p>Doğrudan <code>new</code> ile çağrılmaz ama her alt sınıf nesnesinin <em>bir parçasını</em> kurar. Aşağıda sıra yine yukarıdan aşağıyadır. Çıktıyı yazın.</p>
+<div data-widget="java" data-title="Tuzak: yapıcıdan çağrılan soyut metot" data-predict="3"><pre>public class Main {
+  static abstract class Base {
+    Base() { System.out.println("Base: " + size()); }
+    abstract int size();
+  }
+  static class Box extends Base {
+    private int n = 7;
+    Box() { System.out.println("Box: " + size()); }
+    @Override int size() { return n; }
+  }
+
+  public static void main(String[] args) {
+    Base b = new Box();
+    System.out.println(b.size());
+  }
+}</pre></div>
+<details class="disclosure"><summary>Neden 0?</summary><div class="disclosure-body">
+<p><code>Base()</code> çalışırken <code>int n = 7;</code> henüz yapılmadı (<a href="classes.html#order">sıra: 2. konu</a>). Geç bağlama <code>Box.size()</code>'ı bulur, o da varsayılan 0'ı okur.</p>
+</div></details>
+<h2>Alıştırma</h2>
+<p>Bir robot ailesini baştan kurmak için <a href="projects.html#abstract">programlama ödevlerine</a> gidin.</p>
+<p><strong>Yazın:</strong> <code>Report.print()</code> akışı sabittir. Siz <code>Csv</code> ve <code>Markdown</code> alt sınıflarında yalnızca farklı olan adımları yazın.</p>
+<div data-widget="exercise" data-name="report"><pre class="start">abstract class Report {
+  final String print(String title, String[] cells) {
+    StringBuilder b = new StringBuilder(header(title));
+    for (int i = 0; i &lt; cells.length; i++) {
+      if (i &gt; 0) b.append(separator());
+      b.append(cell(cells[i]));
+    }
+    return b.toString();
+  }
+  protected String header(String title) { return ""; }   // isteğe bağlı
+  protected abstract String separator();
+  protected String cell(String s) { return s; }
+}
+// Csv:       a,b,c            (başlıksız)
+// Markdown:  # T: *a* *b*     (başlık "# T: ", hücreler yıldızlı, arada boşluk)
+class Csv extends Report {
+}
+class Markdown extends Report {
+}</pre><pre class="tests">    check("Csv", "a,b,c", () -&gt; new Csv().print("T", new String[] {"a", "b", "c"}));
+    check("Csv, tek hücre", "a", () -&gt; new Csv().print("T", new String[] {"a"}));
+    check("Markdown", "# T: *a* *b*", () -&gt; new Markdown().print("T", new String[] {"a", "b"}));
+    check("Markdown, hücresiz", "# T: ", () -&gt; new Markdown().print("T", new String[0]));</pre><pre class="solution">abstract class Report {
+  final String print(String title, String[] cells) {
+    StringBuilder b = new StringBuilder(header(title));
+    for (int i = 0; i &lt; cells.length; i++) {
+      if (i &gt; 0) b.append(separator());
+      b.append(cell(cells[i]));
+    }
+    return b.toString();
+  }
+  protected String header(String title) { return ""; }   // isteğe bağlı
+  protected abstract String separator();
+  protected String cell(String s) { return s; }
+}
+class Csv extends Report {
+  @Override protected String separator() { return ","; }
+}
+class Markdown extends Report {
+  @Override protected String header(String title) { return "# " + title + ": "; }
+  @Override protected String separator() { return " "; }
+  @Override protected String cell(String s) { return "*" + s + "*"; }
+}</pre></div>
+<div data-widget="drill" data-topic="abstract"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursion · Object-Oriented Programming</title>
+<meta name="description" content="Base case, call stack, tail recursion, binary search and checking brackets.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="recursion">
+<main><div class="content">
+
+<h1>Recursion</h1>
+<p class="lead">A method that calls itself turns a big job into a smaller version of the same job. Here you learn to write such methods, to follow them on the call stack, and to see when they become expensive.</p>
+<div class="callout goals"><ul>
+<li>tell the base case, the shrinking step and the combining step apart</li><li>draw the call stack and explain a StackOverflowError</li><li>speed up powers and searching by halving</li><li>turn tail recursion into a loop</li>
+</ul></div>
+<h2>Three parts</h2>
+<p>n! = n · (n−1)! and 0! = 1. The definition uses itself, but each time with a smaller number. In Java it looks just the same:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">static</i> <i class="j-k">int</i> <i class="j-m">factorial</i>(<i class="j-k">int</i> n) {</span><span class="jl">  <i class="j-k">if</i> (n == <i class="j-n">0</i>) <i class="j-k">return</i> <i class="j-n">1</i>;            <i class="j-c">// 1. base case: an answer without recursion</i></span><span class="jl">  <i class="j-k">int</i> rest = <i class="j-m">factorial</i>(n - <i class="j-n">1</i>);     <i class="j-c">// 2. shrink: the same job, a smaller input</i></span><span class="jl">  <i class="j-k">return</i> n * rest;                 <i class="j-c">// 3. combine: build the big answer from the small one</i></span><span class="jl">}</span></code></pre>
+<div class="callout key" data-label="How to think about it">
+<p>Do not dive into the calls. Assume that <strong>“factorial(n−1) returns the right answer”</strong> and ask only this: how do I build the answer for n from it? That is exactly a proof by induction: if the base is right and the step from n−1 to n is right, everything is right.</p>
+</div>
+<h2>The call stack</h2>
+<p>Every call puts a new <strong>frame</strong> with its own parameters and local variables on the stack. The frame goes away when the method returns. Press → below: first the frames pile up, then the answers travel back.</p>
+<div data-widget="java" data-open="step" data-title="factorial(4)"><pre>public class Main {
+  static int factorial(int n) {
+    if (n == 0) return 1;
+    int rest = factorial(n - 1);
+    return n * rest;
+  }
+
+  public static void main(String[] args) {
+    int f = factorial(4);
+    System.out.println("4! = " + f);
+  }
+}</pre></div>
+<div class="callout try" data-label="Delete the base case">
+<p>Press “Edit”, delete line 3 and run. The frames never go away, so the stack fills up: <code>StackOverflowError</code>. You get the same error with the base case in place if you call <code>factorial(-1)</code>: −1, −2, −3… never meets zero.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>In which order does work placed <em>after</em> the call happen? With <code>void f(int n) { if (n == 0) return; f(n - 1); System.out.print(n + " "); }</code>, what does <code>f(3)</code> print?</p>
+<ol>
+<li data-why="That would be the output if print came before the call.">3 2 1</li>
+<li data-why="Right: printing waits until the inner call has finished, and the deepest one finishes first.">1 2 3</li>
+<li data-why="Every frame has its own n; one call does not change the n of another.">3 3 3</li>
+<li data-why="For n == 0 it returns before printing.">0 1 2 3</li>
+</ol>
+<div class="explain">Lines before the call run on the way down, lines after it on the way back. That is also the shortest way to reverse something.</div>
+</div>
+
+<h2>Ways to shrink</h2>
+<p>The hard part is usually the question “what is the smaller input?”. Three answers come back all the time:</p>
+<div data-widget="java" data-title="String, array, digits"><pre>public class Main {
+  // string: first letter + the rest
+  static String reverse(String s) {
+    if (s.isEmpty()) return "";
+    return reverse(s.substring(1)) + s.charAt(0);
+  }
+
+  // array: a[i] + a[i+1..]; i is an extra parameter
+  static int sum(int[] a, int i) {
+    if (i == a.length) return 0;
+    return a[i] + sum(a, i + 1);
+  }
+  static int sum(int[] a) { return sum(a, 0); }
+
+  // number: last digit + the other digits
+  static int digits(int n) {
+    if (n &lt; 10) return 1;
+    return 1 + digits(n / 10);
+  }
+
+  public static void main(String[] args) {
+    System.out.println(reverse("java"));
+    System.out.println(sum(new int[] {4, 8, 15}));
+    System.out.println(digits(2025));
+  }
+}</pre></div>
+<p>A method with clean parameters, <code>sum(int[] a)</code>, is what others call; the one with the extra parameter stays a helper. You will meet this pattern often.</p>
+
+<h2>Divide and conquer</h2>
+<p>Shrinking the input by one takes n calls. <strong>Halving</strong> it takes about log₂ n. For powers the difference is this:</p>
+<div data-widget="java" data-title="xⁿ"><pre>public class Main {
+  static int calls = 0;
+
+  static double slow(double x, int n) {
+    calls++;
+    if (n == 0) return 1;
+    return x * slow(x, n - 1);
+  }
+
+  static double fast(double x, int n) {
+    calls++;
+    if (n == 0) return 1;
+    double half = fast(x, n / 2);          // compute once, use twice
+    return n % 2 == 0 ? half * half : half * half * x;
+  }
+
+  public static void main(String[] args) {
+    System.out.println(slow(2, 30) + "  " + calls);
+    calls = 0;
+    System.out.println(fast(2, 30) + "  " + calls);
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="Halving but calling twice">
+<p><code>return fast(x, n/2) * fast(x, n/2);</code> gives the right result but gains nothing: the number of calls doubles at every level and adds up to about n again. The gain comes from keeping the result in <code>half</code>.</p>
+</div>
+<h3>Binary search</h3>
+<p>In a sorted array look at the middle: if your key is smaller, it is in the left half, otherwise in the right. Among a million elements 20 looks are enough. Step through and watch <code>lo</code> and <code>hi</code>.</p>
+<div data-widget="java" data-title="Binary search"><pre>public class Main {
+  static int search(int[] a, int key, int lo, int hi) {
+    if (lo &gt; hi) return -1;                 // empty range: not there
+    int mid = lo + (hi - lo) / 2;
+    if (a[mid] == key) return mid;
+    if (key &lt; a[mid]) return search(a, key, lo, mid - 1);
+    return search(a, key, mid + 1, hi);
+  }
+
+  public static void main(String[] args) {
+    int[] a = {3, 7, 11, 18, 24, 31, 42, 56};
+    System.out.println(search(a, 31, 0, a.length - 1));
+    System.out.println(search(a, 10, 0, a.length - 1));
+  }
+}</pre></div>
+<div class="quiz" data-answer="3">
+<p>What happens if <code>search(a, key, mid + 1, hi)</code> is replaced by <code>search(a, key, mid, hi)</code>?</p>
+<ol>
+<li data-why="With lo = 6 and hi = 7, mid is 6 and the range never changes.">It only gets a little slower.</li>
+<li data-why="The range stays too wide, so nothing is lost.">It misses some elements.</li>
+<li data-why="Right: the range stops shrinking.">For some inputs it ends in a StackOverflowError.</li>
+</ol>
+<div class="explain">Every recursive call must come <strong>strictly</strong> closer to the base case. “Usually closer” is not enough.</div>
+</div>
+
+<h2>Recursion that branches like a tree</h2>
+<p>The definition of Fibonacci numbers has two calls: fib(n) = fib(n−1) + fib(n−2). It is short and correct, but it solves the same subproblem again and again.</p>
+<div data-widget="calltree"></div>
+<div class="callout key" data-label="Three cures"><ul>
+<li><strong>Remember:</strong> keep each result in an array (memoization).</li>
+<li><strong>Carry:</strong> pass two neighbouring values along as parameters; one call is left.</li>
+<li><strong>Loop:</strong> keep the same two values in two variables.</li></ul></div>
+<h2>Tail recursion</h2>
+<p>When the recursive call is the <strong>very last thing</strong> a method does, it is tail recursive. Nothing is left to do after it returns, so there is no point in keeping the frame, and the method turns into a loop mechanically.</p>
+<div class="jpair"><div><p>Tail recursive</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">static</i> <i class="j-k">int</i> <i class="j-m">fib</i>(<i class="j-k">int</i> n, <i class="j-k">int</i> a, <i class="j-k">int</i> b) {</span><span class="jl">  <i class="j-k">if</i> (n == <i class="j-n">0</i>) <i class="j-k">return</i> a;</span><span class="jl">  <i class="j-k">return</i> <i class="j-m">fib</i>(n - <i class="j-n">1</i>, b, a + b);</span><span class="jl">}</span><span class="jl"><i class="j-c">// fib(n, 0, 1)</i></span></code></pre>
+</div><div><p>The same as a loop</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">static</i> <i class="j-k">int</i> <i class="j-m">fib</i>(<i class="j-k">int</i> n) {</span><span class="jl">  <i class="j-k">int</i> a = <i class="j-n">0</i>, b = <i class="j-n">1</i>;</span><span class="jl">  <i class="j-k">while</i> (n != <i class="j-n">0</i>) {</span><span class="jl">    <i class="j-k">int</i> c = a + b;</span><span class="jl">    a = b; b = c; n--;</span><span class="jl">  }</span><span class="jl">  <i class="j-k">return</i> a;</span><span class="jl">}</span></code></pre>
+</div></div>
+<p>In some languages the compiler does this for you. <strong>Java does not:</strong> tail recursion also uses one frame per level. Write a loop for work that may go deeper than a few thousand levels.</p>
+<div class="quiz" data-answer="1">
+<p>Which one is tail recursive?</p>
+<ol>
+<li data-why="Right: the result of the call is returned as it is."><code>return gcd(b, a % b);</code></li>
+<li data-why="A multiplication is left after it returns."><code>return n * factorial(n - 1);</code></li>
+<li data-why="An addition is left."><code>return 1 + digits(n / 10);</code></li>
+<li data-why="Printing is left."><code>f(n - 1); System.out.println(n);</code></li>
+</ol>
+<div class="explain">It is tail recursion when the line is “return call;” with nothing around the call.</div>
+</div>
+
+<h2>Generating every possibility</h2>
+<p>Recursion makes one thing easy that is awkward with loops: <strong>trying choices</strong>. Let us generate every valid arrangement of n pairs of brackets. At each step there are at most two choices:</p>
+<ul><li>add <code>(</code>: if fewer than n are open so far</li><li>add <code>)</code>: if more were opened than closed</li></ul>
+<div data-widget="java" data-title="Balanced brackets"><pre>public class Main {
+  static void build(String s, int open, int close, int n) {
+    if (close == n) {
+      System.out.println(s);
+      return;
+    }
+    if (open &lt; n) build(s + "(", open + 1, close, n);
+    if (close &lt; open) build(s + ")", open, close + 1, n);
+  }
+
+  public static void main(String[] args) {
+    build("", 0, 0, 3);
+  }
+}</pre></div>
+<div class="callout why" data-label="Why does it never build an invalid string?">
+<p>The rules are checked at every step, not at the end. You could also build all 2²ⁿ strings and throw the bad ones away; for n = 10 that is 1,048,576 strings. The method above reaches only the 16,796 valid ones.</p>
+</div>
+<div class="callout try" data-label="Write it yourself">
+<p>The <a href="projects.en.html#recursion">programming exercises</a> have three jobs on this topic: palindromes, all subsets and Hanoi. In each, first complete this sentence: “If I knew the smaller answer, I would …”</p>
+</div>
+<h2>Recursion or a loop?</h2>
+<table class="simple"><thead><tr><th>Choose a loop</th><th>Choose recursion</th></tr></thead><tbody><tr><td>the work is a straight line: add, count, search</td><td>the structure contains itself: trees, folders, nested expressions</td></tr><tr><td>the depth may grow into the thousands</td><td>the depth is log n or small: divide and conquer</td></tr><tr><td>one or two variables hold the state</td><td>you must go back and try another choice</td></tr></tbody></table>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> check <strong>without a loop</strong> whether the brackets <code>()</code>, <code>[]</code> and <code>{}</code> are closed properly. Hint: removing a pair that stands side by side makes the input smaller.</p>
+<div data-widget="exercise" data-name="brackets"><pre class="start">class Brackets {
+  static boolean ok(String s) {     // contains brackets only
+    return false;
+  }
+}</pre><pre class="tests">    check("ok(\"\")", true, () -&gt; Brackets.ok(""));
+    check("ok(\"([]{})\")", true, () -&gt; Brackets.ok("([]{})"));
+    check("ok(\"([)]\")", false, () -&gt; Brackets.ok("([)]"));
+    check("ok(\"((\")", false, () -&gt; Brackets.ok("(("));
+    check("ok(\")(\")", false, () -&gt; Brackets.ok(")("));
+    check("ok(\"{[()()]}()\")", true, () -&gt; Brackets.ok("{[()()]}()"));</pre><pre class="solution">class Brackets {
+  static boolean ok(String s) {
+    if (s.isEmpty()) return true;
+    String t = s.replace("()", "").replace("[]", "").replace("{}", "");
+    return t.length() &lt; s.length() &amp;&amp; ok(t);     // if it did not shrink, no pair is left
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="recursion"></div>
+
+</div></main>
+</body>
+</html>

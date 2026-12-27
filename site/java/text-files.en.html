@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text files · Object-Oriented Programming</title>
+<meta name="description" content="PrintWriter, Scanner and BufferedReader; appending, the File class, from a line to an object.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="text-files">
+<main><div class="content">
+
+<h1>Text files</h1>
+<p class="lead">Variables are gone when the program ends; files stay. Java sees reading and writing as a <em>stream</em>: characters flow in order from a source to a destination, and you open and close the tap.</p>
+<div class="callout goals"><ul>
+<li>write with PrintWriter, and tell overwriting from appending</li><li>read to the end of a file with Scanner and BufferedReader</li><li>show why flush and close are needed</li><li>ask about files with File</li>
+</ul></div>
+<div class="callout note" data-label="The files on this page">
+<p>The programs here write to a virtual disk in your browser and never touch your own files. When a program ends, the files on the disk are shown below the output.</p>
+</div>
+<h2>Writing</h2>
+<div data-widget="java" data-title="Write, then append"><pre>import java.io.*;
+
+public class Main {
+  static void save(String line, boolean append) {
+    try (PrintWriter out = new PrintWriter(new FileOutputStream("notes.txt", append))) {
+      out.println(line);
+      out.printf("%.1f%n", 2.5);
+    } catch (FileNotFoundException e) {
+      System.err.println("cannot open: " + e.getMessage());
+    }
+  }
+
+  public static void main(String[] args) {
+    save("first", false);     // creates the file, or ERASES an existing one
+    save("second", true);     // adds at the end
+  }
+}</pre></div>
+<p>The classes plug into each other. <code>FileOutputStream</code> takes bytes to the file, and <code>PrintWriter</code> adds <code>print</code>, <code>println</code> and <code>printf</code>. If you do not append, <code>new PrintWriter("notes.txt")</code> is enough.</p>
+<h3 id="flush">Buffer, flush and close</h3>
+<p>Going to the disk for every character would be very slow. So what you write first collects in a <strong>buffer</strong> in memory. <code>flush()</code> empties it into the file, <code>close()</code> empties and closes. Forget to close and the file stays incomplete or empty:</p>
+<div data-widget="vary" data-title="What is in the file?"><pre>import java.io.*;
+import java.util.*;
+
+public class Main {
+  public static void main(String[] args) throws IOException {
+    PrintWriter out = new PrintWriter("a.txt");
+    out.println("one");
+    ⟪¦out.flush();¦out.close();⟫
+    out.println("two");
+    ⟪¦out.flush();¦out.close();⟫
+    System.out.println(new File("a.txt").length() + " characters");
+    Scanner in = new Scanner(new File("a.txt"));
+    while (in.hasNextLine()) System.out.println(in.nextLine());
+  }
+}</pre></div>
+
+<h2>Reading</h2>
+<p>You do not know how long the file is, so you <strong>ask before you read</strong>. <code>Scanner</code> splits into tokens (<code>nextInt</code>, <code>next</code>, <code>nextLine</code>); <code>BufferedReader</code> hands out lines and returns <code>null</code> at the end.</p>
+<div data-widget="java" data-title="Two readers" data-files="grades.txt=Ada 90 80|Bora 55 70|Can 100 95"><pre>import java.io.*;
+import java.util.*;
+
+public class Main {
+  public static void main(String[] args) throws IOException {
+    try (Scanner in = new Scanner(new File("grades.txt"))) {
+      while (in.hasNext()) {                       // is a token left?
+        String name = in.next();
+        double avg = (in.nextInt() + in.nextInt()) / 2.0;
+        System.out.println(name + " " + avg);
+      }
+    }
+    try (BufferedReader in = new BufferedReader(new FileReader("grades.txt"))) {
+      String line;
+      int n = 0;
+      while ((line = in.readLine()) != null) {     // is a line left?
+        n++;
+        if (line.contains("100")) System.out.println("line " + n + ": " + line.split(" ")[0]);
+      }
+    }
+  }
+}</pre></div>
+<table class="simple"><thead><tr><th></th><th>Scanner</th><th>BufferedReader</th></tr></thead><tbody><tr><td>Strength</td><td>parses numbers</td><td>fast on large files</td></tr><tr><td>End of file</td><td><code>hasNext()</code>, <code>hasNextLine()</code>, <code>hasNextInt()</code></td><td><code>readLine() == null</code>, <code>read() == -1</code></td></tr><tr><td>If you read without asking</td><td><code>NoSuchElementException</code></td><td><code>null</code></td></tr></tbody></table>
+<div class="callout gotcha" data-label="nextLine after nextInt">
+<p><code>nextInt()</code> takes the number but not the line break after it. The <code>nextLine()</code> that follows returns what is left: <strong>an empty string</strong>. Call <code>nextLine()</code> once more in between.</p>
+<div data-widget="java" data-title="The lost name" data-stdin="20|Ada Lovelace" data-predict="1"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Scanner in = new Scanner(System.in);
+    int age = in.nextInt();
+    String name = in.nextLine();
+    System.out.println("[" + name + "] " + age);
+  }
+}</pre></div>
+</div>
+<div class="quiz" data-answer="1">
+<p>Why is <code>FileNotFoundException</code> a checked exception?</p>
+<ol>
+<li data-why="It has nothing to do with speed.">Because file operations are slow.</li>
+<li data-why="Right.">Even a correct program may find the file missing, and the caller has to be prepared.</li>
+<li data-why="UncheckedIOException is not.">Every class in java.io is checked.</li>
+</ol>
+<div class="explain">The rule: problems the programmer cannot prevent are checked.</div>
+</div>
+
+<h2>File</h2>
+<p><code>File</code> is not the file but its <strong>name</strong>. <code>new File("x.txt")</code> creates nothing; it answers questions and does small jobs.</p>
+<div data-widget="java" data-title="Walk through a folder" data-files="data/a.txt=12345|678;;data/b.txt=hi" data-any><pre>import java.io.*;
+
+public class Main {
+  public static void main(String[] args) {
+    File dir = new File("data");
+    System.out.println(dir.isDirectory() + " " + new File("data/c.txt").exists());
+    for (String name : dir.list()) {
+      File f = new File(dir, name);
+      System.out.println(f.getPath() + ": " + f.length() + " bytes");
+    }
+    File a = new File("data/a.txt");
+    System.out.println(a.delete() + " " + a.exists());
+  }
+}</pre></div>
+<table class="simple"><tbody><tr><td><code>exists()</code>, <code>isFile()</code>, <code>isDirectory()</code></td><td>is it there, what is it?</td></tr><tr><td><code>getName()</code>, <code>getPath()</code>, <code>getAbsolutePath()</code></td><td>its name, the path as written, the path from the root</td></tr><tr><td><code>length()</code></td><td>size in bytes</td></tr><tr><td><code>list()</code>, <code>mkdir()</code>, <code>delete()</code>, <code>createNewFile()</code></td><td>true on success (list: the names)</td></tr></tbody></table>
+<p>An <strong>absolute</strong> path starts at the root (<code>/home/ada/x.txt</code>, <code>C:\\Users\\ada\\x.txt</code>), a <strong>relative</strong> one in the folder where the program runs. In a Java string <code>\</code> is an escape character; even on Windows, <code>"data/x.txt"</code> is the easiest.</p>
+
+<h2>The standard streams</h2>
+<p><code>System.in</code>, <code>System.out</code> and <code>System.err</code> are streams too. Write error messages to <code>System.err</code>: they stay visible even when the output is sent to a file. <code>System.setOut(newOne)</code> replaces a stream.</p>
+<div data-widget="java" data-title="Send the output to a file"><pre>import java.io.*;
+
+public class Main {
+  public static void main(String[] args) throws IOException {
+    PrintStream screen = System.out;
+    PrintStream file = new PrintStream(new FileOutputStream("log.txt"));
+    System.setOut(file);
+    System.out.println("goes to the file");
+    System.err.println("error: still on the screen");
+    System.setOut(screen);
+    file.close();
+    System.out.println("back on the screen");
+  }
+}</pre></div>
+<h2>Encoding</h2>
+<p>A file holds bytes, not letters. The <strong>encoding</strong> says which bytes mean which letter. In UTF-8 <code>a</code> takes 1 byte, <code>ş</code> 2 and <code>€</code> 3. Write a file with one encoding and read it with another, and you see things like <code>ÅŸ</code>.</p>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> add up the numbers in a file. Skip tokens that are not numbers and count them. Return <code>-1</code> if there is no such file.</p>
+<div data-widget="exercise" data-name="sumfile"><pre class="start">import java.io.*;
+import java.util.*;
+
+class Summer {
+  int skipped = 0;
+  int sum(String fileName) {
+    return 0;
+  }
+}</pre><pre class="tests">    try (PrintWriter p = new PrintWriter("n.txt")) { p.println("3 4 x"); p.println("10 y -2"); }
+    new PrintWriter("e.txt").close();
+    check("sum(\"n.txt\")", 15, () -&gt; new Summer().sum("n.txt"));
+    check("skipped", 2, () -&gt; { Summer s = new Summer(); s.sum("n.txt"); return s.skipped; });
+    check("empty file", 0, () -&gt; new Summer().sum("e.txt"));
+    check("missing file", -1, () -&gt; new Summer().sum("none.txt"));</pre><pre class="solution">import java.io.*;
+import java.util.*;
+
+class Summer {
+  int skipped = 0;
+  int sum(String fileName) {
+    try (Scanner in = new Scanner(new File(fileName))) {
+      int s = 0;
+      while (in.hasNext()) {
+        if (in.hasNextInt()) s += in.nextInt();
+        else { in.next(); skipped++; }
+      }
+      return s;
+    } catch (FileNotFoundException e) {
+      return -1;
+    }
+  }
+}</pre></div>
+<p>A longer one: <a href="projects.en.html#text-files">the word counter</a>.</p>
+<div data-widget="drill" data-topic="text-files"></div>
+
+</div></main>
+</body>
+</html>

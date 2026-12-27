@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programming exercises · Object-Oriented Programming</title>
+<meta name="description" content="Programs you write in the page and check with tests; with solutions.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="projects">
+<main><div class="content">
+
+<h1>Programming exercises</h1>
+<p class="lead">The exercises on the topic pages test one idea each. These are the size of a lab: a few classes, rules that depend on each other, and tests that check them all. Write the program here, or write it in your own environment and paste it.</p>
+<div class="callout key" data-label="How to work">
+<ol><li>Read the whole text first and draw the classes on paper: who knows whom?</li><li>Write the smallest piece that passes one test, run it, then go on to the next.</li><li>When stuck, struggle on your own for <strong>20 minutes</strong>; then look at the solution, close it, and write it again the next day.</li></ol>
+</div>
+
+<h2 id="recursion">1 · All balanced brackets</h2>
+<p><span class="small muted">Topic 1 · easy</span></p><p>Generate every balanced sequence of <code>n</code> pairs of brackets. For n = 2: <code>(())</code> and <code>()()</code>. Try an opening bracket while some are left, and a closing one while something is open; try opening first so that the order matches the tests.</p>
+<div data-widget="exercise" data-name="brackets-all"><pre class="start">import java.util.*;
+
+class Brackets {
+  static List&lt;String&gt; all(int n) {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    build("", n, 0, out);
+    return out;
+  }
+  /** left: opening brackets left, open: those not yet closed */
+  private static void build(String s, int left, int open, List&lt;String&gt; out) {
+  }
+}</pre><pre class="tests">    check("n = 1", List.of("()"), () -&gt; Brackets.all(1));
+    check("n = 2", List.of("(())", "()()"), () -&gt; Brackets.all(2));
+    check("n = 3", List.of("((()))", "(()())", "(())()", "()(())", "()()()"), () -&gt; Brackets.all(3));
+    check("n = 6: how many?", 132, () -&gt; Brackets.all(6).size());</pre><pre class="solution">import java.util.*;
+
+class Brackets {
+  static List&lt;String&gt; all(int n) {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    build("", n, 0, out);
+    return out;
+  }
+  private static void build(String s, int left, int open, List&lt;String&gt; out) {
+    if (left == 0 &amp;&amp; open == 0) { out.add(s); return; }
+    if (left &gt; 0) build(s + "(", left - 1, open + 1, out);
+    if (open &gt; 0) build(s + ")", left, open - 1, out);
+  }
+}</pre></div>
+
+<h2 id="classes">2 · Playlist</h2>
+<p><span class="small muted">Topics 2 and 4 · easy</span></p><p>A <code>Song</code> is immutable: a title and seconds. Zero or negative seconds give an <code>IllegalArgumentException</code>. A <code>Playlist</code> adds songs, returns the total time in the form <code>"5:07"</code> and finds the longest song (<code>null</code> if empty). <code>songs()</code> must <strong>not</strong> hand out the inner list: changes outside must not damage the playlist.</p>
+<div data-widget="exercise" data-name="playlist"><pre class="start">import java.util.*;
+
+class Song {
+  private final String title;
+  private final int seconds;
+  Song(String title, int seconds) {
+    this.title = title;
+    this.seconds = seconds;
+  }
+  String title() { return title; }
+  int seconds() { return seconds; }
+}
+class Playlist {
+  private final List&lt;Song&gt; songs = new ArrayList&lt;&gt;();
+  void add(Song s) { songs.add(s); }
+  String total() { return ""; }
+  Song longest() { return null; }
+  List&lt;Song&gt; songs() { return songs; }
+}</pre><pre class="tests">    Playlist p = new Playlist();
+    check("empty list", "0:00", () -&gt; p.total());
+    check("longest of an empty list", null, () -&gt; p.longest());
+    p.add(new Song("A", 200));
+    p.add(new Song("B", 47));
+    p.add(new Song("C", 60));
+    check("total", "5:07", () -&gt; p.total());
+    check("longest", "A", () -&gt; p.longest().title());
+    check("cannot be cleared from outside", "5:07", () -&gt; { try { p.songs().clear(); } catch (UnsupportedOperationException e) { } return p.total(); });
+    fails("zero seconds", IllegalArgumentException.class, () -&gt; new Song("X", 0));</pre><pre class="solution">import java.util.*;
+
+class Song {
+  private final String title;
+  private final int seconds;
+  Song(String title, int seconds) {
+    if (seconds &lt;= 0) throw new IllegalArgumentException("seconds: " + seconds);
+    this.title = title;
+    this.seconds = seconds;
+  }
+  String title() { return title; }
+  int seconds() { return seconds; }
+}
+class Playlist {
+  private final List&lt;Song&gt; songs = new ArrayList&lt;&gt;();
+  void add(Song s) { songs.add(s); }
+  String total() {
+    int t = 0;
+    for (Song s : songs) t += s.seconds();
+    return String.format("%d:%02d", t / 60, t % 60);
+  }
+  Song longest() {
+    Song best = null;
+    for (Song s : songs) if (best == null || s.seconds() &gt; best.seconds()) best = s;
+    return best;
+  }
+  List&lt;Song&gt; songs() { return new ArrayList&lt;&gt;(songs); }
+}</pre></div>
+
+<h2 id="abstract">3 · A family of robots</h2>
+<p><span class="small muted">Topics 3, 5, 6 and 7 · medium</span></p><p>Every robot has a name and a battery (0–100) and implements the interface <code>Rechargeable</code>. <code>work()</code> follows the same pattern in all robots and is written <strong>only in the abstract class</strong>:</p><ul><li>if the battery is below <code>cost()</code>: <code>"R2: low battery"</code>, and nothing changes;</li><li>otherwise the battery drops by <code>cost()</code> and the result is <code>"R2: " + task()</code>.</li></ul><p>A <code>Cleaner</code> costs 10 and its task is <code>"cleaning with power 3"</code>. A <code>Guard</code> costs 5 unarmed and 20 armed; its task is <code>"watching"</code> or <code>"watching, armed"</code>. <code>Factory.workAll</code> makes all of them work and recharges those that could not.</p>
+<div data-widget="exercise" data-name="robots"><pre class="start">import java.util.*;
+
+interface Rechargeable {
+  int battery();
+  void recharge();
+}
+abstract class Robot implements Rechargeable {
+  private final String name;
+  private int battery;
+  Robot(String name, int battery) { this.name = name; this.battery = battery; }
+  @Override public int battery() { return battery; }
+  @Override public void recharge() { battery = 100; }
+
+  protected abstract int cost();
+  protected abstract String task();
+  final String work() {
+    return name + ": ?";
+  }
+}
+class Cleaner extends Robot {
+  private final int power;
+  Cleaner(String name, int battery, int power) { super(name, battery); this.power = power; }
+  @Override protected int cost() { return 0; }
+  @Override protected String task() { return ""; }
+}
+class Guard extends Robot {
+  private boolean armed = false;
+  Guard(String name, int battery) { super(name, battery); }
+  void toggle() { armed = !armed; }
+  @Override protected int cost() { return 0; }
+  @Override protected String task() { return ""; }
+}
+class Factory {
+  static List&lt;String&gt; workAll(List&lt;Robot&gt; robots) {
+    return new ArrayList&lt;&gt;();
+  }
+}</pre><pre class="tests">    Cleaner c = new Cleaner("R2", 25, 3);
+    Guard g = new Guard("G1", 24);
+    check("cleaner", "R2: cleaning with power 3 15", () -&gt; c.work() + " " + c.battery());
+    check("unarmed guard", "G1: watching 19", () -&gt; g.work() + " " + g.battery());
+    g.toggle();
+    check("not enough for an armed guard", "G1: low battery 19", () -&gt; g.work() + " " + g.battery());
+    check("workAll", List.of("R2: cleaning with power 3", "G1: low battery"), () -&gt; Factory.workAll(List.of(c, g)));
+    check("the one that failed was recharged", "5 100", () -&gt; c.battery() + " " + g.battery());
+    check("armed now", "G1: watching, armed", () -&gt; g.work());
+    check("limit: just enough", "X: cleaning with power 1 0", () -&gt; { Cleaner x = new Cleaner("X", 10, 1); return x.work() + " " + x.battery(); });</pre><pre class="solution">import java.util.*;
+
+interface Rechargeable {
+  int battery();
+  void recharge();
+}
+abstract class Robot implements Rechargeable {
+  private final String name;
+  private int battery;
+  Robot(String name, int battery) { this.name = name; this.battery = battery; }
+  @Override public int battery() { return battery; }
+  @Override public void recharge() { battery = 100; }
+
+  protected abstract int cost();
+  protected abstract String task();
+  final String work() {
+    if (battery &lt; cost()) return name + ": low battery";
+    battery -= cost();
+    return name + ": " + task();
+  }
+}
+class Cleaner extends Robot {
+  private final int power;
+  Cleaner(String name, int battery, int power) { super(name, battery); this.power = power; }
+  @Override protected int cost() { return 10; }
+  @Override protected String task() { return "cleaning with power " + power; }
+}
+class Guard extends Robot {
+  private boolean armed = false;
+  Guard(String name, int battery) { super(name, battery); }
+  void toggle() { armed = !armed; }
+  @Override protected int cost() { return armed ? 20 : 5; }
+  @Override protected String task() { return armed ? "watching, armed" : "watching"; }
+}
+class Factory {
+  static List&lt;String&gt; workAll(List&lt;Robot&gt; robots) {
+    List&lt;String&gt; log = new ArrayList&lt;&gt;();
+    for (Robot r : robots) {
+      int before = r.battery();
+      log.add(r.work());
+      if (r.battery() == before) r.recharge();   // no cost is 0: an unchanged battery means it could not work
+    }
+    return log;
+  }
+}</pre></div>
+
+<h2 id="interfaces">4 · Orders and extras</h2>
+<p><span class="small muted">Topics 6 and 7 · medium</span></p><p>An ice-cream order: a <code>Cone</code> costs 30, a <code>Cup</code> 25. Extras implement the interface <code>Extra</code> (name and price): <code>NUTS</code> 6, <code>SAUCE</code> 4, <code>FRUIT</code> 8. Rules: no extra twice, and no <code>FRUIT</code> on a cone. For an extra that is not allowed, <code>add</code> returns <code>false</code> and nothing changes. <code>receipt()</code>: <code>"Cup + nuts + sauce = 35"</code>. It must be possible to add a new extra without touching an existing class.</p>
+<div data-widget="exercise" data-name="order"><pre class="start">import java.util.*;
+
+interface Extra {
+  String name();
+  int price();
+}
+enum Extras implements Extra {
+  NUTS(6), SAUCE(4), FRUIT(8);
+  private final int price;
+  Extras(int price) { this.price = price; }
+  @Override public int price() { return price; }
+}
+abstract class IceCream {
+  private final List&lt;Extra&gt; extras = new ArrayList&lt;&gt;();
+  protected abstract int basePrice();
+  /** A subclass may refuse some extras */
+  protected boolean allows(Extra e) { return true; }
+
+  boolean add(Extra e) {
+    return extras.add(e);
+  }
+  String receipt() {
+    return "";
+  }
+}
+class Cone extends IceCream {
+  @Override protected int basePrice() { return 30; }
+}
+class Cup extends IceCream {
+  @Override protected int basePrice() { return 25; }
+}</pre><pre class="tests">    IceCream cup = new Cup(), cone = new Cone();
+    check("plain", "Cup = 25", () -&gt; cup.receipt());
+    check("an extra is added", true, () -&gt; cup.add(Extras.NUTS));
+    check("not twice", false, () -&gt; cup.add(Extras.NUTS));
+    check("receipt", "Cup + nuts + sauce = 35", () -&gt; { cup.add(Extras.SAUCE); return cup.receipt(); });
+    check("no fruit on a cone", "false Cone = 30", () -&gt; cone.add(Extras.FRUIT) + " " + cone.receipt());
+    check("a new extra", "Cone + gold = 130", () -&gt; { cone.add(new Extra() { public String name() { return "GOLD"; } public int price() { return 100; } }); return cone.receipt(); });</pre><pre class="solution">import java.util.*;
+
+interface Extra {
+  String name();
+  int price();
+}
+enum Extras implements Extra {
+  NUTS(6), SAUCE(4), FRUIT(8);
+  private final int price;
+  Extras(int price) { this.price = price; }
+  @Override public int price() { return price; }
+}
+abstract class IceCream {
+  private final List&lt;Extra&gt; extras = new ArrayList&lt;&gt;();
+  protected abstract int basePrice();
+  protected boolean allows(Extra e) { return true; }
+
+  boolean add(Extra e) {
+    if (!allows(e) || extras.contains(e)) return false;
+    return extras.add(e);
+  }
+  String receipt() {
+    String s = getClass().getSimpleName();
+    int total = basePrice();
+    for (Extra e : extras) {
+      s += " + " + e.name().toLowerCase(Locale.ROOT);
+      total += e.price();
+    }
+    return s + " = " + total;
+  }
+}
+class Cone extends IceCream {
+  @Override protected int basePrice() { return 30; }
+  @Override protected boolean allows(Extra e) { return e != Extras.FRUIT; }
+}
+class Cup extends IceCream {
+  @Override protected int basePrice() { return 25; }
+}</pre></div>
+
+<h2 id="text-files">5 · Word counter</h2>
+<p><span class="small muted">Topics 9 and 10 · medium, a typical lab</span></p><p><code>WordCounter.run(words, text, result)</code> counts how often every word of the first file (one per line) occurs in the second and writes lines of the form <code>java: 3</code> to the third. Case does not matter; everything that is not a letter separates words.</p><ul><li>A missing file gives a <code>MissingFileException</code> (message <code>"a.txt not found"</code>), an empty one an <code>EmptyFileException</code> (<code>"a.txt is empty"</code>). Both extend <code>InputException</code>.</li><li>The first word that does not occur gives a <code>WordNotFoundException</code> (<code>"kiwi does not occur"</code>). In that case the result file must <strong>not be created at all</strong>.</li></ul>
+<div data-widget="exercise" data-name="wordcount"><pre class="start">import java.io.*;
+import java.util.*;
+
+class InputException extends Exception {
+  InputException(String message) { super(message); }
+}
+class MissingFileException extends InputException {
+  MissingFileException(String file) { super(file + " not found"); }
+}
+class EmptyFileException extends InputException {
+  EmptyFileException(String file) { super(file + " is empty"); }
+}
+class WordNotFoundException extends Exception {
+  WordNotFoundException(String word) { super(word + " does not occur"); }
+}
+class WordCounter {
+  static void run(String words, String text, String result) throws InputException, WordNotFoundException, IOException {
+  }
+  /** All lines of a file */
+  private static List&lt;String&gt; read(String file) throws InputException {
+    return new ArrayList&lt;&gt;();
+  }
+}</pre><pre class="tests">    try (PrintWriter p = new PrintWriter("w.txt")) { p.println("java"); p.println("Code"); }
+    try (PrintWriter p = new PrintWriter("t.txt")) { p.println("Java code, JAVA!"); p.println("(java) javac"); }
+    try (PrintWriter p = new PrintWriter("k.txt")) { p.println("java"); p.println("kiwi"); }
+    new PrintWriter("e.txt").close();
+    check("the result file", "java: 3|Code: 1|", () -&gt; { WordCounter.run("w.txt", "t.txt", "r.txt"); String s = ""; try (Scanner in = new Scanner(new File("r.txt"))) { while (in.hasNextLine()) s += in.nextLine() + "|"; } return s; });
+    fails("missing file", MissingFileException.class, () -&gt; { WordCounter.run("w.txt", "none.txt", "r2.txt"); });
+    check("message of an empty file", "e.txt is empty", () -&gt; { try { WordCounter.run("e.txt", "t.txt", "r2.txt"); return "?"; } catch (InputException e) { return e.getMessage(); } });
+    fails("a word that does not occur", WordNotFoundException.class, () -&gt; { WordCounter.run("k.txt", "t.txt", "r3.txt"); });
+    check("no result file after an error", false, () -&gt; { try { WordCounter.run("k.txt", "t.txt", "r4.txt"); } catch (WordNotFoundException e) { } return new File("r4.txt").exists(); });</pre><pre class="solution">import java.io.*;
+import java.util.*;
+
+class InputException extends Exception {
+  InputException(String message) { super(message); }
+}
+class MissingFileException extends InputException {
+  MissingFileException(String file) { super(file + " not found"); }
+}
+class EmptyFileException extends InputException {
+  EmptyFileException(String file) { super(file + " is empty"); }
+}
+class WordNotFoundException extends Exception {
+  WordNotFoundException(String word) { super(word + " does not occur"); }
+}
+class WordCounter {
+  static void run(String words, String text, String result) throws InputException, WordNotFoundException, IOException {
+    Map&lt;String, Integer&gt; count = new HashMap&lt;&gt;();
+    List&lt;String&gt; wanted = read(words);
+    for (String line : read(text))
+      for (String w : line.toLowerCase().split("[^a-zçğıöşü]+")) count.merge(w, 1, Integer::sum);
+    for (String w : wanted) if (!count.containsKey(w.toLowerCase())) throw new WordNotFoundException(w);
+    // check first, write last: no half-written file after an error
+    try (PrintWriter out = new PrintWriter(result)) {
+      for (String w : wanted) out.println(w + ": " + count.get(w.toLowerCase()));
+    }
+  }
+  private static List&lt;String&gt; read(String file) throws InputException {
+    List&lt;String&gt; lines = new ArrayList&lt;&gt;();
+    try (Scanner in = new Scanner(new File(file))) {
+      while (in.hasNextLine()) lines.add(in.nextLine());
+    } catch (FileNotFoundException e) {
+      throw new MissingFileException(file);
+    }
+    if (lines.isEmpty()) throw new EmptyFileException(file);
+    return lines;
+  }
+}</pre></div>
+
+<h2 id="diff">6 · Which lines were added?</h2>
+<p><span class="small muted">Topics 9 and 10 · hard</span></p><p>You are given two texts as lists of lines. If the second comes from the first <strong>only by adding lines</strong>, return the additions in the form <code>"2: new line"</code>: the number of the old line they follow (0 at the very top). If not, throw an <code>InvalidChangeException</code>. Move two fingers: one in the old text, one in the new.</p>
+<div data-widget="exercise" data-name="diff"><pre class="start">import java.util.*;
+
+class InvalidChangeException extends Exception { }
+class Diff {
+  static List&lt;String&gt; added(List&lt;String&gt; before, List&lt;String&gt; after) throws InvalidChangeException {
+    return new ArrayList&lt;&gt;();
+  }
+}</pre><pre class="tests">    check("in the middle and at the end", List.of("1: x", "2: y", "2: z"), () -&gt; Diff.added(List.of("a", "b"), List.of("a", "x", "b", "y", "z")));
+    check("at the top", List.of("0: x"), () -&gt; Diff.added(List.of("a"), List.of("x", "a")));
+    check("no change", List.of(), () -&gt; Diff.added(List.of("a", "b"), List.of("a", "b")));
+    fails("a line was removed", InvalidChangeException.class, () -&gt; { Diff.added(List.of("a", "b"), List.of("a", "x")); });
+    fails("the order changed", InvalidChangeException.class, () -&gt; { Diff.added(List.of("a", "b"), List.of("b", "a")); });</pre><pre class="solution">import java.util.*;
+
+class InvalidChangeException extends Exception { }
+class Diff {
+  static List&lt;String&gt; added(List&lt;String&gt; before, List&lt;String&gt; after) throws InvalidChangeException {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    int i = 0;                                     // lines of the old text matched so far
+    for (String line : after) {
+      if (i &lt; before.size() &amp;&amp; line.equals(before.get(i))) i++;
+      else out.add(i + ": " + line);
+    }
+    if (i &lt; before.size()) throw new InvalidChangeException();
+    return out;
+  }
+}</pre></div>
+
+<h2 id="wildcards">7 · A generic inventory</h2>
+<p><span class="small muted">Topics 12, 13 and 16 · medium, a typical lab</span></p><p>An <code>Inventory&lt;T extends Item&gt;</code> stores items. <code>byName</code> gives <code>null</code> if there is none; <code>worthMoreThan(v)</code> those worth <strong>more</strong> than v; <code>sortByValue()</code> from expensive to cheap; <code>ofType(type)</code> only those of that type. In two static methods you choose the wildcard: <code>totalValue</code> must read from any inventory, <code>moveAll</code> must empty the source into the target (whose type may be more general). That is why the starting code <strong>does not compile</strong>.</p>
+<div data-widget="exercise" data-name="inventory"><pre class="start">import java.util.*;
+
+interface Item {
+  String name();
+  int value();
+}
+record Weapon(String name, int value, int damage) implements Item { }
+record Armor(String name, int value, int defense) implements Item { }
+
+class Inventory&lt;T extends Item&gt; {
+  private final List&lt;T&gt; items = new ArrayList&lt;&gt;();
+  void add(T item) { items.add(item); }
+  int size() { return items.size(); }
+  List&lt;T&gt; all() { return new ArrayList&lt;&gt;(items); }
+
+  T byName(String name) { return null; }
+  List&lt;T&gt; worthMoreThan(int v) { return new ArrayList&lt;&gt;(); }
+  void sortByValue() { }
+  List&lt;T&gt; ofType(Class&lt;?&gt; type) { return new ArrayList&lt;&gt;(); }
+
+  static int totalValue(Inventory&lt;Item&gt; from) { return 0; }
+  static void moveAll(Inventory&lt;Armor&gt; from, Inventory&lt;Armor&gt; to) { }
+}</pre><pre class="tests">    Inventory&lt;Item&gt; bag = new Inventory&lt;&gt;();
+    Inventory&lt;Armor&gt; chest = new Inventory&lt;&gt;();
+    Weapon w = new Weapon("sword", 40, 7);
+    Armor a = new Armor("shield", 25, 9), h = new Armor("helmet", 60, 4);
+    bag.add(w);
+    chest.add(a);
+    chest.add(h);
+    check("byName", w, () -&gt; bag.byName("sword"));
+    check("unknown name", null, () -&gt; bag.byName("bow"));
+    check("totalValue(chest)", 85, () -&gt; Inventory.totalValue(chest));
+    check("moveAll", "3 0", () -&gt; { Inventory.moveAll(chest, bag); return bag.size() + " " + chest.size(); });
+    check("sortByValue", List.of(h, w, a), () -&gt; { bag.sortByValue(); return bag.all(); });
+    check("worthMoreThan(40)", List.of(h), () -&gt; bag.worthMoreThan(40));
+    check("ofType(Weapon.class)", List.of(w), () -&gt; bag.ofType(Weapon.class));</pre><pre class="solution">import java.util.*;
+
+interface Item {
+  String name();
+  int value();
+}
+record Weapon(String name, int value, int damage) implements Item { }
+record Armor(String name, int value, int defense) implements Item { }
+
+class Inventory&lt;T extends Item&gt; {
+  private final List&lt;T&gt; items = new ArrayList&lt;&gt;();
+  void add(T item) { items.add(item); }
+  int size() { return items.size(); }
+  List&lt;T&gt; all() { return new ArrayList&lt;&gt;(items); }
+
+  T byName(String name) {
+    for (T x : items) if (x.name().equals(name)) return x;
+    return null;
+  }
+  List&lt;T&gt; worthMoreThan(int v) {
+    List&lt;T&gt; out = new ArrayList&lt;&gt;();
+    for (T x : items) if (x.value() &gt; v) out.add(x);
+    return out;
+  }
+  void sortByValue() { items.sort((x, y) -&gt; Integer.compare(y.value(), x.value())); }
+  List&lt;T&gt; ofType(Class&lt;?&gt; type) {
+    List&lt;T&gt; out = new ArrayList&lt;&gt;();
+    for (T x : items) if (type.isInstance(x)) out.add(x);
+    return out;
+  }
+
+  // only reads: extends
+  static int totalValue(Inventory&lt;? extends Item&gt; from) {
+    int sum = 0;
+    for (Item x : from.items) sum += x.value();
+    return sum;
+  }
+  // writes to the target: super
+  static &lt;E extends Item&gt; void moveAll(Inventory&lt;E&gt; from, Inventory&lt;? super E&gt; to) {
+    for (E x : from.items) to.add(x);
+    from.items.clear();
+  }
+}</pre></div>
+
+<h2 id="collections">8 · An expression calculator</h2>
+<p><span class="small muted">Topics 9, 14 and 16 · medium</span></p><p>Evaluate expressions with the operator at the end (postfix): <code>"3 4 + 2 *"</code> = 14. Push a number onto a stack; for an operator pop two numbers and push the result. The number popped <strong>first</strong> is the right operand. With too few or too many numbers, or an unknown word, throw an <code>IllegalArgumentException</code>; division by zero stays an <code>ArithmeticException</code>.</p>
+<div data-widget="exercise" data-name="postfix"><pre class="start">import java.util.*;
+
+class Postfix {
+  static int eval(String text) {
+    Deque&lt;Integer&gt; stack = new ArrayDeque&lt;&gt;();
+    for (String w : text.trim().split("\\s+")) {
+    }
+    return 0;
+  }
+}</pre><pre class="tests">    check("3 4 + 2 *", 14, () -&gt; Postfix.eval("3 4 + 2 *"));
+    check("the order matters: 10 4 - 3 /", 2, () -&gt; Postfix.eval("10 4 - 3 /"));
+    check("a negative number", -20, () -&gt; Postfix.eval("-5 4 *"));
+    fails("too few numbers", IllegalArgumentException.class, () -&gt; { Postfix.eval("3 +"); });
+    fails("too many numbers", IllegalArgumentException.class, () -&gt; { Postfix.eval("3 4"); });
+    fails("unknown word", IllegalArgumentException.class, () -&gt; { Postfix.eval("3 x +"); });
+    fails("8 0 /", ArithmeticException.class, () -&gt; { Postfix.eval("8 0 /"); });</pre><pre class="solution">import java.util.*;
+
+class Postfix {
+  static int eval(String text) {
+    Deque&lt;Integer&gt; stack = new ArrayDeque&lt;&gt;();
+    for (String w : text.trim().split("\\s+")) {
+      if (w.equals("+") || w.equals("-") || w.equals("*") || w.equals("/")) {
+        if (stack.size() &lt; 2) throw new IllegalArgumentException("too few numbers");
+        int b = stack.pop(), a = stack.pop();
+        stack.push(switch (w) { case "+" -&gt; a + b; case "-" -&gt; a - b; case "*" -&gt; a * b; default -&gt; a / b; });
+      } else {
+        stack.push(Integer.parseInt(w));           // a NumberFormatException is an IllegalArgumentException
+      }
+    }
+    if (stack.size() != 1) throw new IllegalArgumentException("too many numbers");
+    return stack.pop();
+  }
+}</pre></div>
+
+<h2 id="gui">9 · A temperature converter</h2>
+<p><span class="small muted">Topics 18 and 19 · medium</span></p><p>Two text fields, °C and °F. Typing a number into one and pressing Enter updates the other: F = C · 9 / 5 + 32. If it is not a number, a dialog appears and the fields stay as they are. Below, draw a bar whose length and colour follow the temperature: blue below 0, red above 30, green in between. The code below opens the window; the rest is yours.</p>
+<div data-widget="java" data-title="Starting point"><pre>import java.awt.*;
+import javax.swing.*;
+
+public class Main extends JFrame {
+  private final JTextField celsius = new JTextField("20", 6), fahrenheit = new JTextField("68", 6);
+  private double temperature = 20;
+
+  private class Bar extends JPanel {
+    @Override protected void paintComponent(Graphics g) {
+      super.paintComponent(g);
+      // draw according to temperature
+    }
+  }
+  private final Bar bar = new Bar();
+
+  Main() {
+    super("Converter");
+    JPanel top = new JPanel();
+    top.add(new JLabel("C"));
+    top.add(celsius);
+    top.add(new JLabel("F"));
+    top.add(fahrenheit);
+    add(top, BorderLayout.NORTH);
+    add(bar, BorderLayout.CENTER);
+    // add the listeners
+    setSize(320, 140);
+    setVisible(true);
+  }
+
+  public static void main(String[] args) { new Main(); }
+}</pre></div>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="java" data-title="One solution"><pre>import java.awt.*;
+import javax.swing.*;
+
+public class Main extends JFrame {
+  private final JTextField celsius = new JTextField(6), fahrenheit = new JTextField(6);
+  private double temperature;
+
+  private class Bar extends JPanel {
+    @Override protected void paintComponent(Graphics g) {
+      super.paintComponent(g);
+      g.setColor(temperature &lt; 0 ? Color.BLUE : temperature &gt; 30 ? Color.RED : Color.GREEN);
+      int length = (int) ((temperature + 40) / 100 * getWidth());     // -40 → 0, 60 → full width
+      g.fillRect(0, 15, Math.max(2, length), 25);
+      g.setColor(Color.BLACK);
+      g.drawString(String.format("%.1f C", temperature), 6, 32);
+    }
+  }
+  private final Bar bar = new Bar();
+
+  Main() {
+    super("Converter");
+    JPanel top = new JPanel();
+    top.add(new JLabel("C"));
+    top.add(celsius);
+    top.add(new JLabel("F"));
+    top.add(fahrenheit);
+    add(top, BorderLayout.NORTH);
+    add(bar, BorderLayout.CENTER);
+    celsius.addActionListener(e -&gt; read(celsius, false));
+    fahrenheit.addActionListener(e -&gt; read(fahrenheit, true));
+    set(20);
+    setSize(320, 140);
+    setVisible(true);
+  }
+  private void read(JTextField from, boolean isF) {
+    try {
+      double x = Double.parseDouble(from.getText());
+      set(isF ? (x - 32) * 5 / 9 : x);
+    } catch (NumberFormatException e) {
+      JOptionPane.showMessageDialog(this, "Not a number: " + from.getText());
+    }
+  }
+  /** The only place that changes the state, so fields and drawing always agree */
+  private void set(double c) {
+    temperature = c;
+    celsius.setText(String.valueOf(Math.round(c * 10) / 10.0));
+    fahrenheit.setText(String.valueOf(Math.round((c * 9 / 5 + 32) * 10) / 10.0));
+    bar.repaint();
+  }
+
+  public static void main(String[] args) { new Main(); }
+}</pre></div>
+</div></details>
+
+<h2 id="threads">10 · Producers and consumers</h2>
+<p><span class="small muted">Topics 20 and 21 · hard</span></p><p>A <code>Buffer</code> with <code>n</code> places: <code>put</code> waits while it is full, <code>take</code> while it is empty. <code>close()</code> means “nothing more will come”: afterwards <code>put</code> throws an <code>IllegalStateException</code>, while <code>take</code> hands out what is left and then returns <code>null</code> without waiting. Threads that are waiting must wake up on <code>close()</code> too.</p>
+<div data-widget="exercise" data-name="buffer"><pre class="start">import java.util.*;
+
+class Buffer&lt;T&gt; {
+  private final Queue&lt;T&gt; q = new LinkedList&lt;&gt;();
+  private final int size;
+  private boolean closed = false;
+  Buffer(int size) { this.size = size; }
+
+  void put(T x) throws InterruptedException {
+    q.add(x);
+  }
+  T take() throws InterruptedException {
+    return q.poll();
+  }
+  void close() {
+    closed = true;
+  }
+}</pre><pre class="tests">    Buffer&lt;Integer&gt; b = new Buffer&lt;&gt;(2);
+    int[] got = {0, 0};
+    Thread[] eat = new Thread[2];
+    for (int i = 0; i &lt; 2; i++) { int k = i; eat[i] = new Thread(() -&gt; { try { for (Integer x = b.take(); x != null; x = b.take()) got[k] += x; } catch (InterruptedException e) { } }); eat[i].start(); }
+    Thread make = new Thread(() -&gt; { try { for (int i = 1; i &lt;= 20; i++) b.put(i); } catch (InterruptedException e) { } });
+    make.start();
+    make.join();
+    b.close();
+    for (Thread t : eat) t.join();
+    check("the sum of 1…20 is complete", 210, () -&gt; got[0] + got[1]);
+    fails("put after close", IllegalStateException.class, () -&gt; { b.put(1); });
+    check("what is left, then null", "7 null", () -&gt; { Buffer&lt;Integer&gt; c = new Buffer&lt;&gt;(3); c.put(7); c.close(); return c.take() + " " + c.take(); });
+    Buffer&lt;Integer&gt; full = new Buffer&lt;&gt;(1);
+    Thread late = new Thread(() -&gt; { try { full.put(1); full.put(2); } catch (InterruptedException e) { } });
+    late.start();
+    Thread.sleep(20);
+    check("put waits while full", true, () -&gt; late.isAlive());
+    check("goes on when there is room", 3, () -&gt; { int s = full.take(); late.join(); return s + full.take(); });</pre><pre class="solution">import java.util.*;
+
+class Buffer&lt;T&gt; {
+  private final Queue&lt;T&gt; q = new LinkedList&lt;&gt;();
+  private final int size;
+  private boolean closed = false;
+  Buffer(int size) { this.size = size; }
+
+  synchronized void put(T x) throws InterruptedException {
+    while (q.size() == size &amp;&amp; !closed) wait();
+    if (closed) throw new IllegalStateException("closed");
+    q.add(x);
+    notifyAll();
+  }
+  synchronized T take() throws InterruptedException {
+    while (q.isEmpty() &amp;&amp; !closed) wait();
+    T x = q.poll();                       // null if empty and closed
+    notifyAll();
+    return x;
+  }
+  synchronized void close() {
+    closed = true;
+    notifyAll();
+  }
+}</pre></div>
+
+</div></main>
+</body>
+</html>

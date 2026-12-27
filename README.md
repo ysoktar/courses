@@ -10,6 +10,7 @@
 | Yapay Öğrenme (BİL/YAP 470, BİL 570) | [`/machine-learning/`](https://ysoktar.github.io/courses/machine-learning/) | TR, EN |
 | Genel Kimya (KİM 101) | [`/chemistry/`](https://ysoktar.github.io/courses/chemistry/) | TR, EN |
 | Kombinatorik (BİL 133) | [`/combinatorics/`](https://ysoktar.github.io/courses/combinatorics/) | TR, EN |
+| Nesne Yönelimli Programlama (BİL 211) | [`/java/`](https://ysoktar.github.io/courses/java/) | TR, EN |
 | İspanyolca (İSP 001–004) | [`/spanish/`](https://ysoktar.github.io/courses/spanish/) | TR |
 
 Bütün derslerde ortak: tek arama (`/`), her sayfada ders menüsü, dersler arasında korunan dil ve tema, kalınan yer,
@@ -72,7 +73,7 @@ data, puts a content version into every script and style address, and writes the
 
 1. Add it to `site/<course>/js/nav.js`.
 2. Copy an existing page, set `data-page` to its id, and do the same for the other language
-   (`en/<id>.html`; machine learning, chemistry and combinatorics `<id>.en.html`; graph theory `i18n/tr/pages/<id>.html`).
+   (`en/<id>.html`; machine learning, chemistry, combinatorics and java `<id>.en.html`; graph theory `i18n/tr/pages/<id>.html`).
 3. `npm test && npm run verify`.
 
 When renaming a page, add the old name to `MOVED` in `site/404.html`.

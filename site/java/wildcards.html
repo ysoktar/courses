@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sınırlar ve jokerler · Nesne Yönelimli Programlama</title>
+<meta name="description" content="extends ile sınırlamak, List<Integer> neden List<Number> değildir, ? extends ve ? super.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="wildcards">
+<main><div class="content">
+
+<h1>Sınırlar ve joker türler</h1>
+<p class="lead">Her köpek bir hayvandır. Peki bir köpek listesi, bir hayvan listesi midir? Java “hayır” der ve haklıdır. Bu konu, nedenini ve buna rağmen esnek metotlar yazmanın yolunu anlatır.</p>
+<div class="callout goals"><ul>
+<li>Sınırlı tür parametresi yazmak: <code>&lt;T extends Comparable&lt;T&gt;&gt;</code></li><li><code>List&lt;Dog&gt;</code>'un neden <code>List&lt;Animal&gt;</code> olmadığını örnekle göstermek</li><li>? extends ile ? super arasında seçim yapmak</li>
+</ul></div>
+<h2>Sınır koymak</h2>
+<p>T hakkında hiçbir şey bilinmiyorsa onunla yalnızca <code>Object</code>'in yaptıklarını yapabilirsiniz. En büyüğü bulmak için karşılaştırabilmeniz gerekir; bunu T'ye şart koşarsınız:</p>
+<div data-widget="vary" data-title="max"><pre>import java.util.*;
+
+public class Main {
+  static &lt;T⟪ extends Comparable&lt;T&gt;¦¦ implements Comparable&lt;T&gt;¦ extends Number⟫&gt; T max(List&lt;T&gt; a) {
+    T best = a.get(0);
+    for (T x : a) if (x.compareTo(best) &gt; 0) best = x;
+    return best;
+  }
+
+  public static void main(String[] args) {
+    System.out.println(max(⟪List.of(3, 9, 4)¦List.of("fig", "kiwi", "apple")¦List.of(new Object(), new Object())⟫));
+  }
+}</pre></div>
+<ul><li>Arayüz için de <code>extends</code> yazılır, <code>implements</code> değil.</li><li>Birden çok sınır: <code>&lt;T extends Employee &amp; Comparable&lt;T&gt;&gt;</code>. Sınıf varsa en başta durur.</li><li>Sınır <code>T extends Number</code> ise <code>x.doubleValue()</code> çağrılabilir.</li></ul>
+
+<h2 id="invariance">Köpek listesi hayvan listesi değildir</h2>
+<p>Öyle olsaydı neler olabileceğine bakın:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">List</i>&lt;<i class="j-t">Dog</i>&gt; dogs = <i class="j-k">new</i> <i class="j-t">ArrayList</i>&lt;&gt;();</span><span class="jl"><i class="j-t">List</i>&lt;<i class="j-t">Animal</i>&gt; animals = dogs;    <i class="j-c">// diyelim izin verildi…</i></span><span class="jl">animals.<i class="j-m">add</i>(<i class="j-k">new</i> <i class="j-t">Cat</i>());         <i class="j-c">// …her Animal listesine Cat eklenebilir…</i></span><span class="jl"><i class="j-t">Dog</i> d = dogs.<i class="j-m">get</i>(<i class="j-n">0</i>);            <i class="j-c">// …ve köpek listesinden kedi çıktı!</i></span></code></pre>
+<p>Bu yüzden ikinci satır derlenmez. <strong>Diziler</strong> bu konuda daha gevşektir: <code>Animal[] a = new Dog[3]</code> derlenir ve <code>a[0] = new Cat()</code> çalışırken <code>ArrayStoreException</code> fırlatır. Genelleştirme aynı hatayı derlerken yakalar.</p>
+
+<h2>Joker türler</h2>
+<p>Ama <code>printAll(List&lt;Animal&gt;)</code> metoduna köpek listesi verememek sinir bozucudur: yazdırmak kimseye zarar vermez. <code>?</code> “<strong>belli bir tür, ama hangisi olduğunu bilmiyorum</strong>” demektir. Sınır, ne bildiğinizi söyler:</p>
+<table class="simple"><thead><tr><th></th><th>Kabul eder</th><th>Okuyunca</th><th>Eklenebilir mi?</th></tr></thead><tbody><tr><td><code>List&lt;?&gt;</code></td><td>her listeyi</td><td><code>Object</code></td><td>hayır</td></tr><tr><td><code>List&lt;? extends Animal&gt;</code></td><td>Animal, Dog, Cat…</td><td><code>Animal</code></td><td>hayır</td></tr><tr><td><code>List&lt;? super Dog&gt;</code></td><td>Dog, Animal, Object</td><td><code>Object</code></td><td><code>Dog</code> evet</td></tr></tbody></table>
+<div data-widget="vary" data-title="Al ve koy"><pre>import java.util.*;
+
+public class Main {
+  static class Animal { public String toString() { return getClass().getSimpleName(); } }
+  static class Dog extends Animal { }
+  static class Puppy extends Dog { }
+
+  static void f(List&lt;⟪? extends Dog¦? super Dog¦Dog¦?⟫&gt; list) {
+    ⟪Dog d = list.get(0);¦Object d = list.get(0);¦Animal d = list.get(0);¦list.add(new Dog());¦list.add(new Puppy());¦list.add(new Animal());⟫
+    System.out.println(list);
+  }
+
+  public static void main(String[] args) {
+    f(new ArrayList&lt;⟪Dog¦Animal¦Puppy⟫&gt;(List.of(new Puppy())));
+  }
+}</pre></div>
+<div class="callout key" data-label="PECS: üreten extends, tüketen super">
+<p>Listeden <strong>okuyorsanız</strong> liste sizin için <em>üretir</em>: <code>? extends T</code>. Listeye <strong>yazıyorsanız</strong> o <em>tüketir</em>: <code>? super T</code>. İkisini birden yapıyorsanız joker kullanmayın, <code>List&lt;T&gt;</code> yazın.</p>
+</div>
+<div class="callout why" data-label="? extends'e neden eklenemez?">
+<p><code>List&lt;? extends Animal&gt;</code> elinizdeki listenin aslında bir <code>List&lt;Cat&gt;</code> olabileceğini söyler. Köpek eklemek onu bozardı. Derleyici hangisi olduğunu bilmediği için her eklemeyi reddeder (<code>null</code> dışında). <code>? super Dog</code>'da ise liste ne olursa olsun <code>Dog</code> kabul eder: <code>Dog</code>, <code>Animal</code> ya da <code>Object</code> listesidir.</p>
+</div>
+<h3>İkisi bir arada: copy</h3>
+<div data-widget="java" data-title="Kaynak üretir, hedef tüketir"><pre>import java.util.*;
+
+public class Main {
+  static &lt;T&gt; void copy(List&lt;? extends T&gt; from, List&lt;? super T&gt; to) {
+    for (T x : from) to.add(x);
+  }
+  static double sum(Collection&lt;? extends Number&gt; c) {
+    double s = 0;
+    for (Number n : c) s += n.doubleValue();
+    return s;
+  }
+
+  public static void main(String[] args) {
+    List&lt;Integer&gt; ints = List.of(1, 2, 3);
+    List&lt;Double&gt; doubles = List.of(0.5, 0.25);
+    List&lt;Number&gt; all = new ArrayList&lt;&gt;();
+    copy(ints, all);
+    copy(doubles, all);
+    System.out.println(all + " " + sum(all) + " " + sum(ints));
+    List&lt;Object&gt; any = new ArrayList&lt;&gt;(List.of("x"));
+    copy(all, any);
+    System.out.println(any);
+  }
+}</pre></div>
+<div class="quiz" data-answer="0">
+<p><code>Comparator&lt;? super T&gt;</code> neden <code>super</code> ile yazılır? (<code>List&lt;T&gt;.sort</code>'un parametresi)</p>
+<ol>
+<li data-why="Doğru.">Karşılaştırıcı T'leri tüketir: hayvanları karşılaştırabilen, köpekleri de karşılaştırır.</li>
+<li data-why="int üretir, T alır.">Karşılaştırıcı T üretir.</li>
+<li data-why="Türler çalışırken silinmiştir; hız farkı yoktur.">super daha hızlı çalıştığı için.</li>
+</ol>
+<div class="explain">Bu sayede <code>Comparator&lt;Animal&gt;</code> bir kez yazılır ve bütün hayvan listelerinde kullanılır.</div>
+</div>
+<h2>Hangisi: &lt;T&gt; mi, ? mi?</h2>
+<p>Türün adı <strong>iki yerde</strong> gerekiyorsa (iki parametre aynı türden olacaksa ya da dönüş türü parametreye bağlıysa) <code>&lt;T&gt;</code> kullanın. Tek yerde geçiyorsa <code>?</code> yeter ve daha kolay okunur.</p>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> üç imzayı da olabildiğince esnek yapın. Testler farklı türde listelerle çağırır; imza darsa derlenmez.</p>
+<div data-widget="exercise" data-name="pecs"><pre class="start">import java.util.*;
+
+class Lists {
+  // sınırdan büyük olanları hedefe ekler
+  static void moreThan(List&lt;Number&gt; from, double limit, List&lt;Number&gt; to) {
+    for (Number x : from) if (x.doubleValue() &gt; limit) to.add(x);
+  }
+  // en küçüğü; boş listede null
+  static &lt;T&gt; T min(List&lt;T&gt; a) {
+    return null;
+  }
+  // cmp'ye göre kaç öğe x'ten önce gelir?
+  static &lt;T&gt; int before(List&lt;T&gt; a, T x, Comparator&lt;T&gt; cmp) {
+    return 0;
+  }
+}</pre><pre class="tests">    check("moreThan: Integer → Object", "[4, 5]", () -&gt; { List&lt;Object&gt; t = new ArrayList&lt;&gt;(); Lists.moreThan(List.of(1, 4, 5), 2.5, t); return t; });
+    check("moreThan: Double → Number", "[1.5]", () -&gt; { List&lt;Number&gt; t = new ArrayList&lt;&gt;(); Lists.moreThan(List.of(1.5, 0.5), 1, t); return t; });
+    check("min(3, 1, 2)", 1, () -&gt; { Integer m = Lists.min(List.of(3, 1, 2)); return m; });
+    check("min([])", null, () -&gt; Lists.min(new ArrayList&lt;String&gt;()));
+    check("before", 2, () -&gt; { Comparator&lt;Object&gt; byText = (p, q) -&gt; p.toString().length() - q.toString().length(); return Lists.before(List.of("a", "bb", "cccc"), "ddd", byText); });</pre><pre class="solution">import java.util.*;
+
+class Lists {
+  static void moreThan(List&lt;? extends Number&gt; from, double limit, List&lt;? super Number&gt; to) {
+    for (Number x : from) if (x.doubleValue() &gt; limit) to.add(x);
+  }
+  static &lt;T extends Comparable&lt;? super T&gt;&gt; T min(List&lt;? extends T&gt; a) {
+    T best = null;
+    for (T x : a) if (best == null || x.compareTo(best) &lt; 0) best = x;
+    return best;
+  }
+  static &lt;T&gt; int before(List&lt;? extends T&gt; a, T x, Comparator&lt;? super T&gt; cmp) {
+    int n = 0;
+    for (T y : a) if (cmp.compare(y, x) &lt; 0) n++;
+    return n;
+  }
+}</pre></div>
+<p>Lab tarzı uzun bir alıştırma: <a href="projects.html#wildcards">genel envanter</a>.</p>
+<div data-widget="drill" data-topic="wildcards"></div>
+
+</div></main>
+</body>
+</html>

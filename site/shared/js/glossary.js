@@ -4,7 +4,7 @@ import { h } from "./dom.js";
 import { EN, t } from "./i18n.js";
 import { textNodes, termSpan, replaceHits, installTermPopover } from "./terms.js";
 
-const SKIP = "a, h1, h2, h3, h4, button, input, select, label, svg, table, summary, script, style, strong, .katex, .tool, [data-widget], .term, .kicker, .callout-label, .callout.goals, .quiz, .pager, .page-end, .site-footer";
+const SKIP = "a, h1, h2, h3, h4, button, input, select, label, svg, pre, table, summary, script, style, strong, .katex, .tool, [data-widget], .term, .kicker, .callout-label, .callout.goals, .quiz, .pager, .page-end, .site-footer";
 
 /**
  * The glossary of a course as { matchTerms, annotateGlossary }.

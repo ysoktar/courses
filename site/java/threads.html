@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İş parçacıkları · Nesne Yönelimli Programlama</title>
+<meta name="description" content="Thread ve Runnable, join, sleep, yarış durumu ve araya girmeler.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="threads">
+<main><div class="content">
+
+<h1>İş parçacıkları</h1>
+<p class="lead">Bir program aynı anda birden çok iş yapabilir: biri indirir, biri çizer, biri hesaplar. Güçlüğü şudur: aralarındaki sıraya siz karar vermezsiniz. Aynı program iki çalıştırmada iki farklı çıktı verebilir ve ikisi de doğrudur.</p>
+<div class="callout goals"><ul>
+<li>Thread ve Runnable ile iş parçacığı başlatmak</li><li>start ile run farkını ve join'i açıklamak</li><li>Bir programın olası çıktılarını sıralamak</li><li>Yarış durumunu tanımak ve nedenini göstermek</li>
+</ul></div>
+<h2>Başlatmak</h2>
+<p>Süreç (process) kendi belleği olan bir programdır. <strong>İş parçacığı</strong> onun içinde bağımsız ilerleyen bir akıştır: kendi çağrı yığını vardır, ama nesneleri (heap) ötekilerle <strong>paylaşır</strong>.</p>
+<div data-widget="java" data-title="İki yol" data-any><pre>public class Main {
+  static class Counter extends Thread {              // 1. Thread'den türet
+    @Override public void run() {
+      for (int i = 1; i &lt;= 3; i++) System.out.println(getName() + " " + i);
+    }
+  }
+  static class Task implements Runnable {            // 2. Runnable uygula (yeğlenir)
+    @Override public void run() {
+      for (char c = 'a'; c &lt;= 'c'; c++) System.out.println("task " + c);
+    }
+  }
+
+  public static void main(String[] args) {
+    Thread x = new Counter(), y = new Thread(new Task());
+    x.start();
+    y.start();
+    new Thread(() -&gt; System.out.println("lambda")).start();
+    System.out.println("main ends");                 // büyük olasılıkla ilk satırlardan biri
+  }
+}</pre></div>
+<div class="callout why" data-label="Neden Runnable?">
+<p>Java'da tek bir üst sınıf vardır; <code>Thread</code>'den türerseniz onu harcarsınız. Ayrıca “yapılacak iş” ile “işi yapan” ayrılır: aynı görevi bir iş parçacığı havuzuna da verebilirsiniz.</p>
+</div>
+<div data-widget="vary" data-title="start mı, run mı?"><pre>public class Main {
+  public static void main(String[] args) throws InterruptedException {
+    Thread t = new Thread(() -&gt; System.out.println(Thread.currentThread().getName()));
+    t.setName("worker");
+    t.⟪start()¦run()⟫;
+    t.⟪join()¦start()⟫;
+    System.out.println(t.isAlive());
+  }
+}</pre></div>
+<p><code>run()</code> sıradan bir metot çağrısıdır: yeni iş parçacığı yoktur, <code>main</code> çalıştırır. <code>start()</code> yeni bir yığın açar ve <strong>hemen döner</strong>. Aynı nesnede ikinci <code>start()</code> <code>IllegalThreadStateException</code> fırlatır.</p>
+
+<h2>Sırayı kim belirler?</h2>
+<p>İşletim sisteminin zamanlayıcısı. Çizimde her satır bir iş parçacığıdır; “Başka bir zamanlama” ile zamanlayıcının başka bir kararını deneyin. Her iş parçacığının <strong>kendi içindeki</strong> sırası hep korunur, aralarındaki sıra değişir.</p>
+<div data-widget="timeline" data-title="İki iş parçacığı"><pre>public class Main {
+  static void work(String name) {
+    for (int i = 1; i &lt;= 3; i++) {
+      System.out.println(name + i);
+    }
+  }
+
+  public static void main(String[] args) {
+    new Thread(() -&gt; work("A")).start();
+    new Thread(() -&gt; work("B")).start();
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>Biri <code>A B</code>, öteki <code>1 2</code> yazan iki iş parçacığı için hangisi <strong>olanaksızdır</strong>?</p>
+<ol>
+<li data-why="Her ikisinin sırası da korunuyor.">1 A 2 B</li>
+<li data-why="İkincisi geç başlamış olabilir.">A B 1 2</li>
+<li data-why="Doğru: 2, 1'den önce gelemez.">A 2 1 B</li>
+<li data-why="Olabilir.">1 2 A B</li>
+</ol>
+<div class="explain">Olası çıktılar iki dizinin bütün <em>harmanlamalarıdır</em>: burada C(4, 2) = 6 tane.</div>
+</div>
+
+<h2 id="join">Uyumak ve beklemek</h2>
+<ul><li><code>Thread.sleep(ms)</code>: bu iş parçacığı <strong>en az</strong> o kadar durur; ötekiler sürer.</li><li><code>t.join()</code>: çağıran, <code>t</code> bitene kadar bekler.</li><li><code>t.interrupt()</code>: “dur” ricası. Uyuyan ya da bekleyen iş parçacığında <code>InterruptedException</code> oluşur.</li></ul>
+<div data-widget="timeline" data-title="main sonucu bekler"><pre>public class Main {
+  static class Sum extends Thread {
+    private final int from, to;
+    private long result;
+    Sum(int from, int to) { this.from = from; this.to = to; }
+    @Override public void run() {
+      for (int i = from; i &lt;= to; i++) result += i;
+      System.out.println("part " + result);
+    }
+  }
+
+  public static void main(String[] args) throws InterruptedException {
+    Sum a = new Sum(1, 5), b = new Sum(6, 10);
+    a.start();
+    b.start();
+    a.join();
+    b.join();                    // join olmasaydı 0 okunabilirdi
+    System.out.println("total " + (a.result + b.result));
+  }
+}</pre></div>
+<p>Büyük bir işi parçalara bölüp sonunda toplamak, iş parçacıklarının en temiz kullanımıdır: hiçbiri ötekinin verisine dokunmaz. <code>a.start(); a.join(); b.start(); b.join();</code> yazarsanız program doğru ama <strong>sıralı</strong> olur, hiçbir şey kazanmazsınız.</p>
+<h2>Yaşam döngüsü</h2>
+<table class="simple"><tbody><tr><td><code>NEW</code></td><td>üretildi, başlamadı</td></tr><tr><td><code>RUNNABLE</code></td><td>çalışıyor ya da sırasını bekliyor</td></tr><tr><td><code>BLOCKED</code></td><td><code>synchronized</code> kilidini bekliyor</td></tr><tr><td><code>WAITING</code></td><td><code>join()</code>, <code>wait()</code></td></tr><tr><td><code>TIMED_WAITING</code></td><td><code>sleep(ms)</code>, <code>wait(ms)</code></td></tr><tr><td><code>TERMINATED</code></td><td><code>run</code> bitti; yeniden başlatılamaz</td></tr></tbody></table>
+<p>Program, <strong>daemon olmayan</strong> son iş parçacığı bitince sona erer. <code>t.setDaemon(true)</code> (başlatmadan önce!) “beni bekleme” demektir.</p>
+
+<h2 id="race">Yarış durumu</h2>
+<p><code>count++</code> tek bir adım gibi görünür ama üç adımdır: <strong>oku, artır, yaz</strong>. Zamanlayıcı araya girerse iki artırmadan biri kaybolur. Zamanlayıcı siz olun: sayacın 2 yerine 1 olmasını sağlayın.</p>
+<div data-widget="race"></div>
+<div data-widget="java" data-title="Kaybolan artırmalar" data-any><pre>public class Main {
+  static int count = 0;
+
+  public static void main(String[] args) throws InterruptedException {
+    Runnable job = () -&gt; { for (int i = 0; i &lt; 500; i++) count++; };
+    Thread a = new Thread(job), b = new Thread(job);
+    a.start();
+    b.start();
+    a.join();
+    b.join();
+    System.out.println("expected 1000, got " + count);
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="Test etmek yetmez">
+<p>Yarış durumu bin çalıştırmada bir görülebilir ve bilgisayarı hata ayıklayıcıyla yavaşlattığınızda kaybolabilir. Onu deneyerek değil, <strong>düşünerek</strong> bulursunuz: “iki iş parçacığının paylaştığı ve en az birinin değiştirdiği veri hangisi?”</p>
+</div>
+<p>Çözüm <a href="synchronization.html">sonraki konuda</a>: kilitler.</p>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> diziyi <code>n</code> iş parçacığına bölerek en büyüğünü bulun. İş parçacıkları gerçekten aynı anda çalışsın.</p>
+<div data-widget="exercise" data-name="parallelmax"><pre class="start">class MaxFinder {
+  private static class Part extends Thread {
+    private final int[] a;
+    private final int from, to;                // to dahil değil
+    int best = Integer.MIN_VALUE;
+    Part(int[] a, int from, int to) { this.a = a; this.from = from; this.to = to; }
+    @Override public void run() {
+    }
+  }
+  static int max(int[] a, int n) throws InterruptedException {
+    return 0;
+  }
+}</pre><pre class="tests">    check("4 6 1 9 2, n = 2", 9, () -&gt; MaxFinder.max(new int[] {4, 6, 1, 9, 2}, 2));
+    check("en büyük sonda", 8, () -&gt; MaxFinder.max(new int[] {1, 2, 3, 4, 5, 6, 7, 8}, 3));
+    check("negatif sayılar", -2, () -&gt; MaxFinder.max(new int[] {-5, -2, -9}, 2));
+    check("n = 1", 7, () -&gt; MaxFinder.max(new int[] {7}, 1));
+    check("diziden çok iş parçacığı", 3, () -&gt; MaxFinder.max(new int[] {3, 1}, 5));</pre><pre class="solution">class MaxFinder {
+  private static class Part extends Thread {
+    private final int[] a;
+    private final int from, to;
+    int best = Integer.MIN_VALUE;
+    Part(int[] a, int from, int to) { this.a = a; this.from = from; this.to = to; }
+    @Override public void run() {
+      for (int i = from; i &lt; to; i++) best = Math.max(best, a[i]);
+    }
+  }
+  static int max(int[] a, int n) throws InterruptedException {
+    Part[] parts = new Part[n];
+    for (int i = 0; i &lt; n; i++) {
+      parts[i] = new Part(a, i * a.length / n, (i + 1) * a.length / n);
+      parts[i].start();                        // önce hepsini başlat…
+    }
+    int best = Integer.MIN_VALUE;
+    for (Part p : parts) {
+      p.join();                                // …sonra bekle
+      best = Math.max(best, p.best);
+    }
+    return best;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="threads"></div>
+
+</div></main>
+</body>
+</html>

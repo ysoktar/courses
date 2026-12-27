@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synchronization · Object-Oriented Programming</title>
+<meta name="description" content="synchronized, locks, wait and notifyAll, producer–consumer and deadlock.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="synchronization">
+<main><div class="content">
+
+<h1>Synchronization</h1>
+<p class="lead">A shared counter is like a room for one. We put a lock on the door: while someone is inside, others wait. Locks end races; used carelessly, they also end your program.</p>
+<div class="callout goals"><ul>
+<li>write synchronized methods and blocks and say whose lock is used</li><li>wait for a condition with wait and notifyAll</li><li>show a deadlock and prevent it</li><li>solve the producer–consumer problem</li>
+</ul></div>
+<h2>synchronized</h2>
+<p>In Java <strong>every object</strong> has a lock. To enter a block <code>synchronized (x) { … }</code> a thread takes the lock of <code>x</code>, and it gives it back on leaving, even by an exception. Only one thread can hold a lock at a time.</p>
+<div data-widget="vary" data-title="Which gives 400?"><pre>public class Main {
+  static class Counter {
+    private int n = 0;
+    ⟪synchronized ¦⟫void inc() { ⟪n++;¦synchronized (this) { n++; }¦synchronized (new Object()) { n++; }⟫ }
+    int get() { return n; }
+  }
+
+  public static void main(String[] args) throws InterruptedException {
+    Counter c = new Counter();
+    Runnable job = () -&gt; { for (int i = 0; i &lt; 200; i++) c.inc(); };
+    Thread a = new Thread(job), b = new Thread(job);
+    a.start();
+    b.start();
+    a.join();
+    b.join();
+    System.out.println(c.get()⟪ == 400¦⟫);
+  }
+}</pre></div>
+<table class="simple"><tbody><tr><td><code>synchronized void f()</code></td><td>the lock of <code>this</code></td></tr><tr><td><code>static synchronized void f()</code></td><td>the lock of the class (<code>Counter.class</code>)</td></tr><tr><td><code>synchronized (x) { … }</code></td><td>the lock of <code>x</code>, for just the lines that need it</td></tr></tbody></table>
+<div class="callout gotcha" data-label="Same data, same lock">
+<p>A lock helps only if everyone uses <strong>the same one</strong>. Locking on a <code>new Object()</code> each time makes nobody wait. If one method is <code>synchronized</code> and another that touches the same field is not, the race is still on.</p>
+</div>
+<h3>Check and act must be one piece</h3>
+<div data-widget="timeline" data-title="Withdrawing twice" data-seed="3"><pre>public class Main {
+  static int money = 100;
+
+  static ⟪¦synchronized ⟫void withdraw(int x) {
+    if (money &gt;= x) {
+      System.out.println("ok");
+      money = money - x;
+    } else {
+      System.out.println("refused");
+    }
+  }
+
+  public static void main(String[] args) throws InterruptedException {
+    Thread a = new Thread(() -&gt; withdraw(80)), b = new Thread(() -&gt; withdraw(80));
+    a.start();
+    b.start();
+    a.join();
+    b.join();
+    System.out.println("left " + money);
+  }
+}</pre></div>
+<p>In some schedules both pass the check and the balance becomes −60. The problem is not a single read or write of <code>money</code>, but that someone gets <strong>between the check and the change</strong>. Choose <code>synchronized</code> above: in every schedule one of them is refused.</p>
+
+<h2 id="wait">wait and notifyAll</h2>
+<p>Sometimes you hold the lock but the condition is not right: the queue is empty, there is nothing to take. Checking in a loop wastes the processor. <code>wait()</code> <strong>gives up the lock and sleeps</strong>; when someone calls <code>notifyAll()</code> on the same object, it wakes, takes the lock again and goes on.</p>
+<div data-widget="timeline" data-title="Producer and consumer: a buffer for two" data-seed="2"><pre>import java.util.*;
+
+public class Main {
+  static class Buffer {
+    private final Queue&lt;Integer&gt; q = new LinkedList&lt;&gt;();
+
+    synchronized void put(int x) throws InterruptedException {
+      while (q.size() == 2) wait();      // full: wait for room
+      q.add(x);
+      notifyAll();
+    }
+    synchronized int take() throws InterruptedException {
+      while (q.isEmpty()) wait();        // empty: wait for an item
+      int x = q.remove();
+      notifyAll();
+      return x;
+    }
+  }
+
+  public static void main(String[] args) {
+    Buffer b = new Buffer();
+    new Thread(() -&gt; {
+      try { for (int i = 1; i &lt;= 4; i++) { b.put(i); System.out.println("put " + i); } } catch (InterruptedException e) { }
+    }).start();
+    new Thread(() -&gt; {
+      try { for (int i = 1; i &lt;= 4; i++) System.out.println("took " + b.take()); } catch (InterruptedException e) { }
+    }).start();
+  }
+}</pre></div>
+<div class="callout key" data-label="Three rules"><ol>
+<li>Call <code>wait</code> and <code>notify</code> only while holding that object's lock; otherwise you get an <code>IllegalMonitorStateException</code>.</li>
+<li>Not <code>if</code> but <strong><code>while</code></strong>: by the time you wake, the condition may be false again.</li>
+<li>If threads wait for different things, <code>notify</code> may wake the wrong one; use <code>notifyAll</code>.</li></ol></div>
+<div class="quiz" data-answer="3">
+<p>What is the main difference between <code>sleep(1000)</code> and <code>wait(1000)</code>?</p>
+<ol>
+<li data-why="Both take about one second.">sleep is shorter.</li>
+<li data-why="It works in any thread.">sleep works only in main.</li>
+<li data-why="Neither does.">wait keeps using the processor.</li>
+<li data-why="Right: sleeping with the lock makes everybody wait.">wait gives up the lock, sleep does not.</li>
+</ol>
+<div class="explain">Besides, wait is a method of Object and can be woken early by notifyAll.</div>
+</div>
+
+<h2 id="deadlock">Deadlock</h2>
+<p>If A holds the first lock and waits for the second while B holds the second and waits for the first, both wait forever. There is no error message; the program just stands still. Try some schedules: sometimes it happens, sometimes not.</p>
+<div data-widget="timeline" data-title="Two forks" data-stuck><pre>public class Main {
+  static final Object left = new Object(), right = new Object();
+
+  static void eat(String who, Object first, Object second) {
+    synchronized (first) {
+      System.out.println(who + " has one");
+      synchronized (second) {
+        System.out.println(who + " eats");
+      }
+    }
+  }
+
+  public static void main(String[] args) {
+    new Thread(() -&gt; eat("A", left, right)).start();
+    new Thread(() -&gt; eat("B", ⟪right, left¦left, right⟫)).start();
+  }
+}</pre></div>
+<div class="callout fix" data-label="The simplest cure: everyone in the same order">
+<p>Number the locks and have everybody take them from small to large. Choose <code>left, right</code> for the second thread above: no circle can form, so no deadlock is possible. Other ways: hold only one lock at a time, or say “if I cannot get it, I give up” with <code>tryLock</code>.</p>
+</div>
+<table class="simple"><tbody><tr><td>Deadlock</td><td>all wait for each other, nobody moves</td></tr><tr><td>Livelock</td><td>everybody moves but no work gets done: two people in a corridor stepping aside the same way</td></tr><tr><td>Starvation</td><td>one never gets a turn</td></tr></tbody></table>
+
+<h2 id="tools">Ready-made tools</h2>
+<div data-widget="java" data-title="Lock and AtomicInteger"><pre>import java.util.concurrent.atomic.*;
+import java.util.concurrent.locks.*;
+
+public class Main {
+  static int a = 0;
+  static final Lock lock = new ReentrantLock();
+  static final AtomicInteger b = new AtomicInteger();
+
+  static void work() {
+    for (int i = 0; i &lt; 100; i++) {
+      lock.lock();
+      try { a++; } finally { lock.unlock(); }   // release it even after an error
+      b.incrementAndGet();                      // read, add, write in one step
+    }
+  }
+
+  public static void main(String[] args) throws InterruptedException {
+    Thread x = new Thread(Main::work), y = new Thread(Main::work);
+    x.start();
+    y.start();
+    x.join();
+    y.join();
+    System.out.println(a + " " + b.get());
+  }
+}</pre></div>
+<p>Real projects use an <code>ArrayBlockingQueue</code> for producer–consumer and an <code>ExecutorService</code> to hand out jobs; they have written the <code>Buffer</code> above for you.</p>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> a car park with <code>n</code> places. When it is full, <code>enter</code> waits; <code>leave</code> wakes those who wait. <code>most</code> records the largest number of cars at any time.</p>
+<div data-widget="exercise" data-name="carpark"><pre class="start">class CarPark {
+  private final int places;
+  private int cars = 0, most = 0;
+  CarPark(int places) { this.places = places; }
+
+  void enter() throws InterruptedException {
+    cars++;
+    most = Math.max(most, cars);
+  }
+  void leave() {
+    cars--;
+  }
+  int most() { return most; }
+  int cars() { return cars; }
+}
+class Driver extends Thread {
+  private final CarPark p;
+  Driver(CarPark p) { this.p = p; }
+  @Override public void run() {
+    try { for (int i = 0; i &lt; 20; i++) { p.enter(); Thread.sleep(1); p.leave(); } } catch (InterruptedException e) { }
+  }
+}</pre><pre class="tests">    CarPark p = new CarPark(2);
+    Driver[] d = new Driver[5];
+    for (int i = 0; i &lt; d.length; i++) { d[i] = new Driver(p); d[i].start(); }
+    for (Driver x : d) x.join();
+    check("at most", 2, () -&gt; p.most());
+    check("empty at the end", 0, () -&gt; p.cars());
+    check("does not wait if there is room", 1, () -&gt; { CarPark q = new CarPark(1); q.enter(); return q.cars(); });</pre><pre class="solution">class CarPark {
+  private final int places;
+  private int cars = 0, most = 0;
+  CarPark(int places) { this.places = places; }
+
+  synchronized void enter() throws InterruptedException {
+    while (cars == places) wait();
+    cars++;
+    most = Math.max(most, cars);
+  }
+  synchronized void leave() {
+    cars--;
+    notifyAll();
+  }
+  synchronized int most() { return most; }
+  synchronized int cars() { return cars; }
+}
+class Driver extends Thread {
+  private final CarPark p;
+  Driver(CarPark p) { this.p = p; }
+  @Override public void run() {
+    try { for (int i = 0; i &lt; 20; i++) { p.enter(); Thread.sleep(1); p.leave(); } } catch (InterruptedException e) { }
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="synchronization"></div>
+
+</div></main>
+</body>
+</html>

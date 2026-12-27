@@ -28,7 +28,7 @@ export const TOOLS = {
 export async function mountAll(root) {
   await Promise.all(tools(root).map(async (host) => {
     const name = host.dataset.widget;
-    try { (await FILES[TOOLS[name]]())[name](host); } catch (e) {
+    try { await (await FILES[TOOLS[name]]())[name](host); } catch (e) {
       host.append(h("p", { class: "tool-failed" }, t("Bu araç yüklenemedi. Sayfayı yenileyin.", "This tool could not be loaded. Reload the page.")));
       console.error(`tool ${name}:`, e);
     }

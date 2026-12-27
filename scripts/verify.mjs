@@ -13,6 +13,9 @@ import { serve } from "./serve.mjs";
 const { values: args } = parseArgs({ options: { only: { type: "string", default: "" }, dark: { type: "boolean", default: false }, shots: { type: "string" }, site: { type: "boolean", default: false } } });
 const { chromium } = createRequire(import.meta.url)("playwright");
 const WIDTHS = [[1366, 850], [390, 844]];
+const DEAD = "[data-widget], [data-learning]:not(.learning-widget), .err"; // tools that did not start; a running tool drops the mark
+/** Tools load their code and data after the page: wait for them, however busy the machine. What is still there after 15 s is broken. */
+const started = (page) => page.waitForFunction((q) => ![...document.querySelectorAll(q)].some((e) => !e.closest("template")), DEAD, { timeout: 15000 }).catch(() => {});
 
 const paths = ["index.html", "en/index.html"];
 for (const course of COURSES) for (const lang of languagesOf(course)) {
@@ -34,7 +37,7 @@ async function check(page, path) {
   page.on("console", onConsole); page.on("pageerror", onError); page.on("response", onBad);
   for (const [i, [width, height]] of WIDTHS.entries()) {
     await page.setViewportSize({ width, height });
-    if (i === 0) { await page.goto(base + path, { waitUntil: "load" }); await page.waitForTimeout(250); } else await page.waitForTimeout(120);
+    if (i === 0) { await page.goto(base + path, { waitUntil: "load" }); await started(page); await page.waitForTimeout(250); } else await page.waitForTimeout(120);
     const over = await page.evaluate(() => {
       const w = document.documentElement.clientWidth;
       if (document.documentElement.scrollWidth <= w + 1) return null;
@@ -44,9 +47,9 @@ async function check(page, path) {
     if (over) report(path, `scrolls sideways at ${width}: ${over}`);
     if (args.shots) await page.screenshot({ path: join(args.shots, `${path.replace(/[/?#=]+/g, "_")}-${width}${args.dark ? "-dark" : ""}.png`) });
   }
-  const seen = await page.evaluate(() => ({ ids: [...document.querySelectorAll("[id]")].map((e) => e.id), links: [...document.querySelectorAll("a[href]")].map((a) => new URL(a.getAttribute("href"), document.baseURI).href), title: document.title, h1: !!document.querySelector("h1"),
+  const seen = await page.evaluate((dead) => ({ ids: [...document.querySelectorAll("[id]")].map((e) => e.id), links: [...document.querySelectorAll("a[href]")].map((a) => new URL(a.getAttribute("href"), document.baseURI).href), title: document.title, h1: !!document.querySelector("h1"),
     frame: ((n) => (document.querySelector(".site-header, .topbar, main.hub") && n < 2 || !document.body.dataset.page ? "" : `${n} times`))(document.querySelectorAll(".site-header").length),
-    dead: [...document.querySelectorAll("[data-widget], [data-learning]:not(.learning-widget), .err")].filter((e) => !e.closest("template")).map((e) => e.dataset.widget ?? e.dataset.learning ?? e.textContent.slice(0, 80)) }));
+    dead: [...document.querySelectorAll(dead)].filter((e) => !e.closest("template")).map((e) => e.dataset.widget ?? e.dataset.learning ?? e.textContent.slice(0, 80)) }), DEAD);
   if (!seen.h1) report(path, "no <h1>");
   if (seen.frame) report(path, `the frame was built ${seen.frame}`);
   for (const w of seen.dead) report(path, `not mounted: ${w}`);

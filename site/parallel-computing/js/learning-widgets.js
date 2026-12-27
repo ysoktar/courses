@@ -468,7 +468,8 @@ function mountCoalesce(root){
   "<p>A <strong>lane</strong> is a thread's position inside the warp (0–31). Every lane reads the element <code>a[offset + lane · stride]</code>; an element is a 4-byte <code>float</code>, so its byte address is 4 times its index.</p><p>The <strong>stride</strong> is the distance between the elements two neighbouring lanes read: with stride 1 the lanes read adjacent elements, with stride 2 they skip one each time. The <strong>offset</strong> is the element the warp starts reading at.</p><p>A <strong>segment</strong> is a 32-byte piece of memory starting at a multiple of 32 (8 floats fit in it). The GPU fetches data from global memory not byte by byte but segment by segment: even if a thread asks for a single 4-byte float inside a segment, the hardware moves all 32 bytes of it. So the real question is <strong>how many segments the warp's 32 requests spread over</strong>. Fewer segments mean fewer wasted bytes; in the best case 32 · 4 = 128 bytes fit exactly into 4 segments. This is called <strong>coalescing</strong>.</p><p><strong>Analogy:</strong> the warehouse only ships boxes of 8. If the 8 floats wanted are in one box, 1 box is enough; if each is in a different box, 8 boxes arrive and only 1 float from each is useful. Below, every segment is a box and the empty slots are floats moved for nothing.</p>");
  p.figure.append(explain,cap1,lanes,cap2,mem);
  const btns=Array.from({length:32},(_,i)=>{
-   const b=h("button",{type:"button",class:"learning-lane"},"");
+   // the two labels stay the same nodes: replacing them between mousedown and mouseup makes the browser drop the click
+   const b=h("button",{type:"button",class:"learning-lane"},h("span",{class:"learning-lane-n"},String(i)),h("span",{class:"learning-lane-e"}));
    b.addEventListener("mouseenter",()=>s.hoverGrace.enter(()=>{s.hover=i;render();}));
    b.addEventListener("mouseleave",()=>s.hoverGrace.leave(()=>{s.hover=null;render();}));
    b.addEventListener("focus",()=>s.hoverGrace.enter(()=>{s.hover=i;render();}));
@@ -485,7 +486,7 @@ function mountCoalesce(root){
      const seg=segOf[i];
      b.className="learning-lane"+(i===s.pinned?" is-pinned":"")+(i===lane?" is-active":"")+(seg===segment?" is-same-segment":"");
      b.setAttribute("style",`--seg:${color(seg)}`);
-     b.replaceChildren(h("span",{class:"learning-lane-n"},String(i)),h("span",{class:"learning-lane-e"},`a[${s.offset+i*s.stride}]`));
+     b.children[1].textContent=`a[${s.offset+i*s.stride}]`;
      b.title=`lane ${i}: a[${s.offset+i*s.stride}], byte ${x.addresses[i]}, segment ${seg}`;
      b.setAttribute("aria-pressed",i===s.pinned?"true":"false");
    });

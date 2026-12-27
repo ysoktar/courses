@@ -15,7 +15,7 @@ export default {
       await offset.dispatchEvent("change");
       assert.equal(await segments.count(), 5, "offset 1 crosses a boundary");
       const lane = w.locator(".learning-lane").nth(8);
-      await lane.click();
+      await lane.locator("span").first().click(); // on the text: the button must not rebuild it under the pointer
       assert.equal(await lane.getAttribute("aria-pressed"), "true");
     }
   },

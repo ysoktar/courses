@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Probability inequalities · Probability and Statistics</title>
+<meta name="description" content="Markov, Chebyshev, Chernoff and Hoeffding: safe bounds from little information.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="inequalities">
+<main><div class="content">
+
+<h1>Probability inequalities</h1>
+<p class="lead">You do not know the distribution, only its mean, perhaps its variance as well. Can you still say “the probability of exceeding this threshold is at most that”? Yes, and the more you know, the sharper the statement.</p>
+<div class="callout goals"><ul>
+<li>choose the inequality that fits the information</li>
+<li>compute Markov, Chebyshev, Chernoff and Hoeffding bounds</li>
+<li>explain what a bound says and what it does not</li>
+</ul></div>
+<h2 id="markov">Markov</h2>
+\[X \ge 0,\; a > 0: \qquad P(X \ge a) \le \frac{E[X]}{a}\]
+<p>Why: whenever \(X \ge a\), it contributes at least \(a\), so \(E[X] \ge a \cdot P(X \ge a)\). If the mean income is 40 thousand, no more than half the people can earn 80 thousand or more. It <strong>cannot</strong> be used if negative values are possible.</p>
+<h2 id="chebyshev">Chebyshev</h2>
+\[P(|X - \mu| \ge c) \le \frac{\sigma^2}{c^2}, \qquad P(|X - \mu| \ge k\sigma) \le \frac{1}{k^2}\]
+<p>Apply Markov to \((X - \mu)^2\); that is all. In no distribution can more than \(\frac14\) of the values lie beyond 2 standard deviations. Note that it bounds both tails together.</p>
+<div class="callout example" data-label="Three pieces of information, three answers">
+<p>A server gets 100 requests per minute on average. The probability of 150 or more? (a) Only the mean: Markov, \(\le \frac{100}{150} = 0.667\). (b) The variance is known to be 100 as well: \(P(X \ge 150) \le P(|X - 100| \ge 50) \le \frac{100}{2500} = 0.04\). (c) It is known to be Poisson: the true value is about \(2 \cdot 10^{-6}\).</p>
+</div>
+<h2 id="chernoff">Chernoff</h2>
+<p>For \(s > 0\), \(X \ge a \iff e^{sX} \ge e^{sa}\). Apply Markov to \(e^{sX}\) and choose the best \(s\):</p>
+\[P(X \ge a) \le \min_{s > 0}\; e^{-sa}\, E\big[e^{sX}\big]\]
+<p>\(M(s) = E[e^{sX}]\) is the <strong>moment generating function</strong> of \(X\). For independent sums it becomes a product, so the bound shrinks exponentially in \(n\).</p>
+<div class="callout example" data-label="For a Poisson variable">
+<p>\(M(s) = e^{\lambda(e^s - 1)}\). The derivative of \(\lambda(e^s - 1) - sa\) gives \(e^s = a/\lambda\). Substituting, \(P(X \ge a) \le e^{a - \lambda}\left(\frac\lambda a\right)^a\) for \(a > \lambda\). \(\lambda = 5\), \(a = 15\): \(\approx 0.0015\); the true value is \(0.0002\).</p>
+</div>
+<div data-widget="tails" data-x="poisson"></div>
+<h2 id="hoeffding">Hoeffding</h2>
+<p>If \(X_1, \dots, X_n\) are independent, identically distributed and always within \([a, b]\), then for their mean \(\bar X\), without even knowing the variance:</p>
+\[P\big(|\bar X - \mu| \ge \varepsilon\big) \le 2\,e^{-2n\varepsilon^2/(b - a)^2}\]
+<div class="callout example" data-label="How many users for an A/B test?">
+<p>We want a click rate within \(\pm 0.05\) with confidence at least \(95\%\) (a click is 0 or 1). Hoeffding: \(2e^{-2n \cdot 0.0025} \le 0.05 \Rightarrow n \ge \frac{\ln 40}{0.005} = 737.8\), so 738. Chebyshev (\(\sigma^2 \le \frac14\)): \(\frac{1}{4n \cdot 0.0025} \le 0.05 \Rightarrow n \ge 2000\).</p>
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Inequality</th><th>What it needs</th><th>How it falls</th></tr></thead><tbody><tr><td>Markov</td><td>\(X \ge 0\), \(E[X]\)</td><td>\(1/a\)</td></tr><tr><td>Chebyshev</td><td>\(\mu\), \(\sigma^2\)</td><td>\(1/c^2\)</td></tr><tr><td>Chernoff</td><td>\(E[e^{sX}]\), so the distribution</td><td>exponential</td></tr><tr><td>Hoeffding</td><td>independent bounded terms</td><td>exponential in \(n\)</td></tr></tbody></table></div>
+<div class="quiz" data-answer="2">
+<p>Chebyshev gives \(P(\lvert X - \mu\rvert \ge \sigma) \le 1\). What did we learn?</p>
+<ol>
+<li data-why="An upper bound is not the value.">The probability is 1</li>
+<li>Nothing</li>
+<li data-why="The bound is the same for every distribution.">The distribution is not normal</li>
+</ol>
+<div class="explain">Every probability is at most 1 anyway. Chebyshev only says something for \(c > \sigma\).</div>
+</div>
+<div data-widget="drill" data-topic="inequalities"></div>
+
+</div></main>
+</body>
+</html>

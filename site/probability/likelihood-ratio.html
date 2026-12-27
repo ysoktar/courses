@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Olabilirlik oranı testi · Olasılık ve İstatistik</title>
+<meta name="description" content="İki basit hipotez arasında karar; eşik, yanlış ret, yanlış kabul, Neyman–Pearson.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="likelihood-ratio">
+<main><div class="content">
+
+<h1>Olabilirlik oranı testi</h1>
+<p class="lead">İki olası dünya, bir ölçüm: hangisindeyiz? Spam mi değil mi, sinyal mi gürültü mü, hasta mı sağlıklı mı… Yanlış alarm oranını sabitleyince en az kaçıran kural tek bir orana bakar.</p>
+<div class="callout goals"><ul>
+<li>Olabilirlik oranını yazıp basit bir eşiğe çevirmek</li>
+<li>Verilen α için eşiği, sonra β'yı bulmak</li>
+<li>Önsel olasılıklar varken hatayı en aza indiren kuralı kurmak</li>
+</ul></div>
+<h2 id="setup">Kurulum</h2>
+<p>\(H_0\) altında veri \(f_0\)'dan, \(H_1\) altında \(f_1\)'den gelir. Bir karar kuralı, \(H_0\)'ın reddedildiği \(R\) bölgesidir:</p>
+\[\alpha = P(X \in R;\, H_0) \text{ (yanlış alarm)}, \qquad \beta = P(X \notin R;\, H_1) \text{ (kaçırma)}\]
+<div data-widget="threshold" data-pair="normal"></div>
+<p>\(R\)'yi küçültmek \(\alpha\)'yı küçültür, \(\beta\)'yı büyütür. Ölçümü değiştirmeden ikisini birden küçültemezsiniz; ancak <em>en iyi takası</em> seçebilirsiniz.</p>
+<h2 id="ratio">Oran</h2>
+\[L(x) = \frac{f_1(x)}{f_0(x)}, \qquad \text{\(L(x) > \xi\) ise \(H_0\)'ı reddet}\]
+<p>\(L(x) = 5\), “bu ölçüm \(H_1\) altında 5 kat daha olağan” demektir. Kesikli veride PMF'lerin oranı alınır.</p>
+<div class="callout key" data-label="Neyman–Pearson">
+<p>Olabilirlik oranı testinin hatası \(\alpha\) ve \(\beta\) olsun. \(\alpha\)'sı bundan büyük olmayan <em>hiçbir</em> kuralın \(\beta\)'sı daha küçük değildir.</p>
+</div>
+<details class="disclosure"><summary>Neden en iyisi bu?</summary><div class="disclosure-body">
+<p>\(R\): \(f_1 > \xi f_0\) olan bölge; \(A\): başka bir kuralın ret bölgesi. Her noktada \((\mathbf 1_R - \mathbf 1_A)(f_1 - \xi f_0) \ge 0\): \(R\) içinde iki çarpan da \(\ge 0\), dışında ikisi de \(\le 0\). İntegral alın: \((1 - \beta_R) - (1 - \beta_A) \ge \xi(\alpha_R - \alpha_A)\). \(\alpha_A \le \alpha_R\) ise sağ taraf \(\ge 0\), yani \(\beta_R \le \beta_A\).</p>
+</div></details>
+<h2 id="recipe">Yol</h2>
+<ol><li>\(L(x)\)'i yazıp sadeleştirin.</li><li>\(L(x) > \xi\)'yi \(x\) (ya da \(\bar x\), \(\sum x_i\)) cinsinden basit bir koşula çevirin; \(L\) artansa \(x > \gamma\).</li><li>\(\gamma\)'yı \(P(X > \gamma; H_0) = \alpha\)'dan bulun. \(\xi\)'yi hesaplamak gerekmez.</li><li>\(\beta\)'yı \(H_1\) altında hesaplayın.</li></ol>
+<div class="callout example" data-label="Bekleme süresinden arıza sezmek">
+<p>Sunucu sağlıklıysa yanıt süresi \(\text{Exp}(1)\) (\(H_0\)), arızalıysa \(\text{Exp}(\frac14)\) (\(H_1\)) dağılımlı (saniye).</p>
+\[L(x) = \frac{\frac14 e^{-x/4}}{e^{-x}} = \tfrac14 e^{3x/4} > \xi \iff x > \gamma\]
+<p>\(\alpha = 0,05\): \(e^{-\gamma} = 0,05 \Rightarrow \gamma = \ln 20 = 3,00\) s. \(\beta = P(X \le 3; H_1) = 1 - e^{-3/4} = 0,53\). Tek ölçüm arızayı yarı yarıya kaçırır; daha çok ölçüm gerekir.</p>
+</div>
+<div data-widget="threshold" data-pair="exponential"></div>
+<div class="callout example" data-label="n ölçümle">
+<p>\(X_i \sim N(\mu, 1)\) bağımsız; \(H_0: \mu = 0\), \(H_1: \mu = 1\); \(n = 9\).</p>
+\[L = \prod_i \frac{e^{-(x_i - 1)^2/2}}{e^{-x_i^2/2}} = e^{\sum x_i - n/2} > \xi \iff \bar x > \gamma\]
+<p>\(H_0\) altında \(\bar X \sim N(0, \frac19)\): \(\gamma = 1,645/3 = 0,548\). \(\beta = \Phi\!\left(\frac{0,548 - 1}{1/3}\right) = \Phi(-1,355) = 0,088\). Bu, bir önceki konunun \(z\) testinin ta kendisidir; şimdi en iyi olduğunu da biliyoruz.</p>
+</div>
+<div class="callout warning" data-label="Ret bölgesi hep “büyük x” değildir">
+<p>\(H_1\)'in ortalaması aynı, varyansı büyükse \(L\) iki uçta da büyür ve \(R = \{|x| > \gamma\}\) olur. Ezberlemeyin, \(L(x)\)'i yazın. Araçta üçüncü çifti seçin.</p>
+</div>
+<div data-widget="threshold" data-pair="spread"></div>
+<h2 id="map">Önseller biliniyorsa</h2>
+<p>\(P(H_0)\) ve \(P(H_1)\) biliniyorsa toplam hata \(P(H_0)\alpha + P(H_1)\beta\)'yı en küçük yapan kural, sonsalı büyük olanı seçmektir: eşik \(\xi = P(H_0)/P(H_1)\). Eşit önselde \(\xi = 1\): ölçümü daha olası kılan hipotezi seç. Bu, <a href="bayes.html">Bayes</a> kuralıdır.</p>
+<div class="callout example" data-label="Spam sayacı">
+<p>Şüpheli sözcük sayısı normal iletide \(\text{Poi}(1)\), spam'de \(\text{Poi}(4)\); iletilerin \(\%20\)'si spam. \(L(k) = \frac{e^{-4}4^k}{e^{-1}1^k} = e^{-3}4^k\); eşik \(\frac{0,8}{0,2} = 4\). \(e^{-3}4^k > 4 \iff k > \frac{3 + \ln 4}{\ln 4} = 3,16\): en az 4 şüpheli sözcük varsa spam.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>\(f_0(x) = 1\), \(f_1(x) = 2x\), \(0 \le x \le 1\). \(\alpha = 0,1\) için en iyi testin \(\beta\)'sı?</p>
+<ol>
+<li data-why="Bu α.">\(0,1\)</li>
+<li>\(0,81\)</li>
+<li data-why="Bu, testin gücü.">\(0,19\)</li>
+<li data-why="H₁ altında yoğunluk 2x.">\(0,9\)</li>
+</ol>
+<div class="explain">\(L = 2x\) artan: \(x > \gamma\), \(1 - \gamma = 0,1\), \(\gamma = 0,9\). \(\beta = \int_0^{0,9} 2x\,dx = 0,81\).</div>
+</div>
+<div data-widget="drill" data-topic="likelihood-ratio"></div>
+
+</div></main>
+</body>
+</html>

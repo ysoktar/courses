@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Koşullu yoğunluk · Olasılık ve İstatistik</title>
+<meta name="description" content="Dilim almak, sürekli Bayes, gürültülü kanaldan işaret sezmek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="conditional-densities">
+<main><div class="content">
+
+<h1>Koşullu yoğunluk</h1>
+<p class="lead">\(X = 0,4\) olayının olasılığı sıfırdır; yine de “\(X = 0,4\) ölçüldüyse \(Y\) nasıl dağılır?” sorusu anlamlıdır. Yanıt, yüzeyi o noktadan kesip çıkan dilimi 1'e tamamlamaktır.</p>
+<div class="callout goals"><ul>
+<li>Koşullu yoğunluğu desteğiyle bulmak</li>
+<li>Toplam olasılık ve beklentiyi sürekli koşullarla kullanmak</li>
+<li>Kesikli bir işareti gürültülü ölçümden Bayes ile tahmin etmek</li>
+</ul></div>
+<h2 id="slice">Dilim almak</h2>
+\[f_{Y \mid X}(y \mid x) = \frac{f_{X,Y}(x, y)}{f_X(x)}\]
+<div data-widget="plane" data-planes="triangle,slope,wedge,disk" data-cut="below" data-c="1.5" data-title="Kırmızı dilimi kaydırın"></div>
+<div class="callout example" data-label="Üçgende dilim">
+<p>\(f(x, y) = 2\), \(0 \le x \le y \le 1\); \(f_X(x) = 2(1 - x)\). Öyleyse \(f_{Y \mid X}(y \mid x) = \dfrac{1}{1 - x}\), \(x \le y \le 1\): \(Y\), \([x, 1]\)'de düzgün. \(E[Y \mid X = x] = \frac{1 + x}{2}\). Koşullu yoğunluğun desteğinin \(x\)'e bağlı olduğunu yazmayı unutmayın.</p>
+</div>
+<h2 id="chain">Aşamalı deneyler</h2>
+<p>Çoğu zaman yön terstir: koşullu yoğunluk verilir, birleşik kurulur: \(f_{X,Y}(x, y) = f_X(x)\,f_{Y \mid X}(y \mid x)\).</p>
+<div class="callout example" data-label="Çubuğu iki kez kırmak">
+<p>1 metrelik çubuk düzgün dağılımlı bir \(X\) noktasından kırılıyor; sol parça (\([0, X]\)) yine düzgün dağılımlı bir \(Y\) noktasından. \(f(x, y) = 1 \cdot \frac1x\), \(0 < y \le x \le 1\).</p>
+\[f_Y(y) = \int_y^1 \frac1x\,dx = -\ln y,\; 0 < y \le 1, \qquad E[Y] = E\big[E[Y \mid X]\big] = E[X/2] = \tfrac14\]
+<p>Yinelemeli beklenti, \(-\ln y\)'li integrali tek satıra indirdi.</p>
+</div>
+<h2 id="total">Sürekli koşulla toplam olasılık</h2>
+\[P(A) = \int P(A \mid X = x)\, f_X(x)\,dx, \qquad E[Y] = \int E[Y \mid X = x]\, f_X(x)\,dx\]
+<p>Bir paranın tura olasılığı \(Q\)'nun kendisi \([0, 1]\)'de düzgün olsun. \(P(\text{T}) = \int_0^1 q\,dq = \frac12\). Ama iki atışın ikisinin de tura gelme olasılığı \(\int_0^1 q^2\,dq = \frac13\), \(\frac14\) değil: ilk tura, \(Q\)'nun büyük olduğuna işarettir.</p>
+<h2 id="signal">Gürültüde işaret sezmek</h2>
+<p>Kaynak \(S = 1\) ya da \(S = -1\) gönderiyor, olasılıkları \(p\) ve \(1 - p\). Alıcı \(Y = S + N\) görüyor; \(N \sim N(0, \sigma^2)\), \(S\)'den bağımsız. \(Y = y\) ölçüldüğünde \(S = 1\) olma olasılığı, Bayes kuralının yoğunluklu hâlidir:</p>
+\[P(S = 1 \mid Y = y) = \frac{p\, e^{-(y - 1)^2/2\sigma^2}}{p\, e^{-(y - 1)^2/2\sigma^2} + (1 - p)\, e^{-(y + 1)^2/2\sigma^2}} = \frac{p}{p + (1 - p)\,e^{-2y/\sigma^2}}\]
+<p>\(p = \frac12\) ise \(y > 0\) olunca 1'e karar verilir. Hata olasılığı: 1 gönderilmişken \(N < -1\) olması, \(\Phi(-1/\sigma)\). \(\sigma = 0,5\) için \(\Phi(-2) = 0,0228\). Bu, <a href="likelihood-ratio.html">31. konunun</a> ilk örneğidir.</p>
+<div class="quiz" data-answer="3">
+<p>\(f(x, y) = 3x\), \(0 \le y \le x \le 1\). \(f_{Y \mid X}(y \mid x)\)?</p>
+<ol>
+<li data-why="Marjinale bölmediniz.">\(3x\), \(0 \le y \le x\)</li>
+<li data-why="y, x'i aşamaz.">\(1\), \(0 \le y \le 1\)</li>
+<li>\(1/x\), \(0 \le y \le x\)</li>
+<li data-why="Bu, üst üçgenin yanıtı.">\(1/(1 - x)\), \(x \le y \le 1\)</li>
+</ol>
+<div class="explain">\(f_X(x) = \int_0^x 3x\,dy = 3x^2\); \(\frac{3x}{3x^2} = \frac1x\). Formülde \(y\) yok, demek ki \([0, x]\)'te düzgün.</div>
+</div>
+<div data-widget="drill" data-topic="conditional-densities"></div>
+
+</div></main>
+</body>
+</html>

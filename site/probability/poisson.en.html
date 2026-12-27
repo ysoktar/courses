@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poisson · Probability and Statistics</title>
+<meta name="description" content="Events arriving at random in an interval; the limit of the binomial; scaling the rate.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="poisson">
+<main><div class="content">
+
+<h1>Poisson</h1>
+<p class="lead">Calls in an hour, typos on a page, failures in a day: we cannot count the trials, but we know the average. Wherever there are very many small chances, the same distribution appears.</p>
+<div class="callout goals"><ul>
+<li>scale λ to the interval in question and compute Poisson probabilities</li>
+<li>tell when a binomial can be approximated by a Poisson</li>
+<li>merge and split independent streams</li>
+</ul></div>
+<h2 id="pmf">The distribution</h2>
+\[p_X(k) = e^{-\lambda}\frac{\lambda^k}{k!}, \quad k = 0, 1, 2, \dots \qquad E[X] = \lambda, \quad \operatorname{Var}(X) = \lambda\]
+<p>Its one parameter \(\lambda\) is the <strong>mean number of events</strong> in the interval. That mean and variance are equal is its fingerprint: if the variance of your data is far above the mean, the events come in clusters and Poisson does not fit.</p>
+<div data-widget="dist" data-kinds="poisson" data-params="4" data-from="" data-to="2"></div>
+<h2 id="scaling">Scale λ first</h2>
+<p>If events arrive at a constant rate and independently, the count in a time \(t\) is \(\text{Poi}(\lambda t)\), and counts in disjoint intervals are independent. This model is called a <strong>Poisson process</strong>.</p>
+<div class="callout example" data-label="A help desk">
+<p>12 calls per hour arrive on average. (a) No call within ten minutes? \(\lambda = 12 \cdot \frac{10}{60} = 2\), \(P(X = 0) = e^{-2} \approx 0.135\). (b) Exactly 5 calls in half an hour? \(\lambda = 6\): \(e^{-6}\,6^5/5! \approx 0.161\). (c) No call in <em>either</em> of the next two ten-minute spells? Independent: \(e^{-2} \cdot e^{-2} = e^{-4}\), the same as with \(\lambda = 4\) for twenty minutes.</p>
+</div>
+<h2 id="limit">Where it comes from: a limit of the binomial</h2>
+<p>Cut the hour into \(n\) tiny pieces, each with at most one call, with probability \(p = \lambda/n\). The count is \(\text{Bin}(n, \lambda/n)\). As \(n \to \infty\),</p>
+\[\binom nk \left(\frac\lambda n\right)^k \left(1 - \frac\lambda n\right)^{n-k} = \underbrace{\frac{n(n-1)\cdots(n-k+1)}{n^k}}_{\to\, 1}\; \frac{\lambda^k}{k!}\; \underbrace{\left(1 - \frac\lambda n\right)^{n}}_{\to\, e^{-\lambda}} \underbrace{\left(1 - \frac\lambda n\right)^{-k}}_{\to\, 1} \to e^{-\lambda}\frac{\lambda^k}{k!}\]
+<p>The useful side: for large \(n\) and small \(p\), \(\text{Bin}(n, p) \approx \text{Poi}(np)\). For 2000 lines with an error probability of \(0.001\) per line, \(\lambda = 2\) and the probability of no error is \(e^{-2} = 0.1353\); the exact binomial value is \(0.1352\).</p>
+<h2 id="merge">Merging and splitting</h2>
+<ul><li><strong>Merging:</strong> if \(X \sim \text{Poi}(\lambda)\) and \(Y \sim \text{Poi}(\mu)\) are independent, \(X + Y \sim \text{Poi}(\lambda + \mu)\).</li><li><strong>Splitting:</strong> if each event is “important” with probability \(p\), independently, the number of important events is \(\text{Poi}(\lambda p)\). What is more, it is independent of the number of unimportant ones.</li></ul>
+<div class="quiz" data-answer="2">
+<p>3 requests per minute arrive on average. The probability of at least one in 20 seconds?</p>
+<ol>
+<li data-why="Scale λ to 20 seconds.">\(1 - e^{-3}\)</li>
+<li>\(1 - e^{-1}\)</li>
+<li data-why="That is the probability of none.">\(e^{-1}\)</li>
+<li data-why="A probability is not proportional to the time.">\(1/3\)</li>
+</ol>
+<div class="explain">\(\lambda = 3 \cdot \frac{20}{60} = 1\); \(P(X \ge 1) = 1 - e^{-1} \approx 0.632\).</div>
+</div>
+<div data-widget="drill" data-topic="poisson"></div>
+
+</div></main>
+</body>
+</html>

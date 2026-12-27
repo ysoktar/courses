@@ -5,13 +5,13 @@ export { h, t, EN };
 
 const SUP = { "-": "⁻", "+": "⁺", 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" };
 export const sup = (s) => [...String(s)].map((c) => SUP[c] ?? c).join("");
-/** Text with n^(log_b a), 2^k or log_2 n written with raised and lowered parts. Nodes pass through. */
+/** Text with n^(log_b a), 2^k, log_2 n or f_X written with raised and lowered parts. Nodes pass through. */
 export function rich(text) {
   if (typeof text !== "string" || !/[_^]/.test(text)) return text;
   const parts = [];
   let at = 0;
-  for (const m of text.matchAll(/\^\(((?:[^()]|\([^()]*\))+)\)|\^(\d+(?:[.,]\d+)?|[a-zε])|log_([a-z\d])/g)) {
-    parts.push(text.slice(at, m.index), m[3] ? ["log", h("sub", {}, m[3])] : h("sup", {}, rich(m[1] ?? m[2])));
+  for (const m of text.matchAll(/\^\(((?:[^()]|\([^()]*\))+)\)|\^(\d+(?:[.,]\d+)?|[a-zε])|log_([a-z\d])|(?<=(?:^|[^\p{L}\d_])\p{L})_(\p{Lu}{1,2})(?![\p{L}\d_])/gu)) {
+    parts.push(text.slice(at, m.index), m[3] ? ["log", h("sub", {}, m[3])] : m[4] ? h("sub", {}, m[4]) : h("sup", {}, rich(m[1] ?? m[2])));
     at = m.index + m[0].length;
   }
   return [...parts, text.slice(at)];
@@ -28,10 +28,12 @@ export function fmt(x, sig = 3) {
 }
 /** A number with fixed decimals. */
 export const fix = (x, d = 2) => point((Math.abs(x) < 0.5 / 10 ** d ? 0 : x).toFixed(d));
-/** What a reader typed: 0,082 · 0.082 · 1,8e-5 · 1,8x10^-5. NaN when it is not a number. */
+/** What a reader typed: 0,082 · 0.082 · 7/16 · 1,8e-5 · 1,8x10^-5. NaN when it is not a number. */
 export function parseNum(text) {
   const s = String(text).trim().replace(/−/g, "-").replace(/\s/g, "").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/, (m) => `^${[...m].map((c) => Object.keys(SUP).find((k) => SUP[k] === c)).join("")}`)
     .replace(",", ".").replace(/[x×*·]10\^?/i, "e");
+  const [, a, b] = /^([+-]?\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/.exec(s) ?? [];
+  if (Number(b) > 0) return a / b;
   return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? Number(s) : NaN;
 }
 /** The frame of a tool: title, what to do with it, controls, content. */

@@ -40,7 +40,7 @@ export function practice({ nav: NAV, prefix, drills: DRILLS, exams, hint, code, 
       const solution = () => { over = true; show(steps, h("ol", { class: "steps-out" }, q.steps.map((s) => h("li", {}, rich(s)))), h("p", { class: "small" }, h("a", { href: link(last.page) }, t(`Konu: ${title(last.page)}`, `Topic: ${title(last.page)}`)))); };
       const check = () => {
         const x = answer.value;
-        if (Number.isNaN(x)) { say.className = "say no"; say.textContent = t("Bir sayı yazın: 0,082 ya da 1,8e-5", "Type a number: 0.082 or 1.8e-5"); return; }
+        if (Number.isNaN(x)) { say.className = "say no"; say.textContent = t("Bir sayı yazın: 0,082, 7/16 ya da 1,8e-5", "Type a number: 0.082, 7/16 or 1.8e-5"); return; }
         const ok = accepts(q, x), ratio = x / q.answer;
         if (!over) count(ok);
         say.className = `say ${ok ? "ok" : "no"}`;

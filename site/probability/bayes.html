@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toplam olasılık ve Bayes · Olasılık ve İstatistik</title>
+<meta name="description" content="Durumlara ayırmak, neden–sonuç yönünü çevirmek, üç kapı problemi.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="bayes">
+<main><div class="content">
+
+<h1>Toplam olasılık ve Bayes</h1>
+<p class="lead">Doktor hastalıktan belirtiye giden olasılıkları bilir, ama belirtiden hastalığa gitmek ister. Bayes kuralı oku tersine çevirir. Tek malzemesi, durumlara ayırmaktır.</p>
+<div class="callout goals"><ul>
+<li>Bir olayın olasılığını durumlara ayırarak bulmak</li>
+<li>Bayes kuralını ağaçtan ve doğal sıklıklardan kurmak</li>
+<li>Ön olasılığı unutmanın neden yanılttığını görmek</li>
+<li>Üç kapı problemini tam bir çözüm olarak yazmak</li>
+</ul></div>
+<h2 id="total">Toplam olasılık</h2>
+<p>\(A_1, \dots, A_n\) örtüşmesin ve \(\Omega\)'yı doldursun (bir <strong>bölüntü</strong>). O zaman \(B\)'yi parça parça toplayabiliriz:</p>
+\[P(B) = \sum_{i=1}^{n} P(A_i)\,P(B \mid A_i)\]
+<figure class="draw">
+<svg viewBox="0 0 560 190" role="img" aria-label="Örneklem uzayının bölüntüsü">
+<rect x="20" y="15" width="520" height="150" rx="10" fill="none" stroke="var(--axis)" stroke-width="1.600"/><path d="M190 15V165M400 15V165" stroke="var(--axis)" stroke-width="1.600"/>
+<ellipse cx="290" cy="98" rx="200" ry="42" fill="var(--s2)" fill-opacity=".25" stroke="var(--s2)" stroke-width="2"/>
+<g fill="var(--text)" font-size="14" text-anchor="middle"><text x="60" y="40" font-weight="700">A₁</text><text x="215" y="40" font-weight="700">A₂</text><text x="425" y="40" font-weight="700">A₃</text><text x="145" y="103">A₁ ∩ B</text><text x="295" y="103">A₂ ∩ B</text><text x="442" y="103">A₃ ∩ B</text><text x="490" y="68" font-weight="700">B</text></g>
+</svg>
+<figcaption>A₁, A₂, A₃ örtüşmez ve Ω'yı doldurur; B üç parçasının toplamıdır.</figcaption>
+</figure>
+<p>Okunuşu: \(B\)'nin olasılığı, durumlardaki olasılıklarının <em>ağırlıklı ortalamasıdır</em>. Bu yüzden sonuç en küçük ile en büyük \(P(B \mid A_i)\) arasında çıkmalıdır; çıkmıyorsa hata vardır.</p>
+<h2 id="bayes">Bayes kuralı</h2>
+\[P(A_i \mid B) = \frac{P(A_i)\,P(B \mid A_i)}{\sum_j P(A_j)\,P(B \mid A_j)}\]
+<p>\(P(A_i)\) <strong>ön olasılık</strong>, kanıtı görmeden önceki inancımız; \(P(B \mid A_i)\) kanıtın o durumdaki <strong>olabilirliği</strong>; \(P(A_i \mid B)\) <strong>son olasılık</strong>. Payda, payların toplamıdır: Bayes “kendi payın bölü bütün paylar”dır.</p>
+<div data-widget="bayes" data-title="Nadir bir arıza ve iyi bir alarm" data-evidence="alarm" data-rows="arıza:0.01:0.95; sağlam:0.99:0.04"></div>
+<p>Alarm arızaların \(\%95\)'ini yakalar, yine de alarm çaldığında arıza olasılığı yalnızca \(\approx 0,19\)'dur. Neden? 1000 makinenin 10'u arızalı; bunların yaklaşık 10'unda alarm çalar. Ama sağlam 990 makinenin \(\%4\)'ü, 40 makine, boşuna çalar. Ön olasılığı \(0,01\)'den \(0,2\)'ye çıkarıp ne değiştiğine bakın.</p>
+<div class="callout warning" data-label="Taban oranı yanılgısı">
+<p>“Test \(\%95\) doğru, demek ki \(\%95\) hastayım” cümlesi \(P(B \mid A)\) ile \(P(A \mid B)\)'yi karıştırır ve ön olasılığı atar. Nadir olaylarda yanlış alarmlar gerçek alarmları kolayca boğar.</p>
+</div>
+<div class="callout example" data-label="Kararı kim verdi?">
+<p>Üç hakemli bir kurul çoğunlukla karar verir. İki deneyimli hakem doğruyu \(0,8\), yeni hakem \(0,5\) olasılıkla ve birbirinden bağımsız bulur. Kurulun doğru karar verme olasılığı nedir; deneyimli tek bir hakemden daha mı iyidir?</p>
+<p>Deneyimlilere göre durumlara ayıralım: ikisi de doğru (\(0,64\)) → karar doğru; ayrılırlar (\(2 \cdot 0,8 \cdot 0,2 = 0,32\)) → kararı yeni hakem verir, \(0,5\); ikisi de yanlış → karar yanlış.</p>
+\[P(D) = 0,64 \cdot 1 + 0,32 \cdot 0,5 + 0,04 \cdot 0 = 0,80\]
+<p>Tek hakemle tam olarak aynı! Yeni hakem yazı tura attığı için kurula bilgi eklemez. Kurul doğru karar verdiyse yeni hakemin haklı çıkmış olma olasılığı: haklı <em>ve</em> karar doğru \(= 0,5 \cdot (1 - 0,04) = 0,48\), bölü \(0,80\): \(0,6\).</p>
+</div>
+<h2 id="monty">Üç kapı</h2>
+<p>Üç kapıdan birinin ardında ödül var. Bir kapı seçiyorsunuz; ödülün yerini bilen sunucu, kalan ikisinden <em>boş</em> olan birini açıyor (ikisi de boşsa eşit olasılıkla) ve “değiştirmek ister misiniz?” diyor. Önce oynayın:</p>
+<div data-widget="doors"></div>
+<p><strong>Çözüm, yazılı sınavdaki gibi.</strong> Biz 1. kapıyı seçtik diyelim. \(C_i\): ödül \(i\). kapıda; \(H_3\): sunucu 3. kapıyı açar. Ön olasılıklar \(P(C_i) = 1/3\). Sunucunun kuralı olabilirlikleri verir:</p>
+\[P(H_3 \mid C_1) = \tfrac12, \qquad P(H_3 \mid C_2) = 1, \qquad P(H_3 \mid C_3) = 0\]
+\[P(C_2 \mid H_3) = \frac{\frac13 \cdot 1}{\frac13 \cdot \frac12 + \frac13 \cdot 1 + \frac13 \cdot 0} = \frac23\]
+<p>Değiştirmek kazanma olasılığını ikiye katlar. Sezgi: ilk seçim \(1/3\) olasılıkla doğruydu ve sunucu <em>her durumda</em> boş bir kapı açabildiğinden bu değişmedi; kalan \(2/3\)'lük ağırlığın tamamı öteki kapıya toplandı.</p>
+<div class="quiz" data-answer="2">
+<p>Sunucu ödülün yerini <em>bilmiyor</em>; 3. kapıyı rastgele açtı ve boş çıktı. Değiştirmek?</p>
+<ol>
+<li data-why="Olabilirlikleri yeniden yazın: P(3'ü açar, boş | C₁) artık P(·| C₂)'ye eşit.">Yine \(2/3\) kazandırır</li>
+<li>Fark etmez, \(1/2\)</li>
+<li data-why="Geriye iki bakışımlı kapı kaldı.">\(1/3\) kazandırır</li>
+</ol>
+<div class="explain">\(C_1\) ve \(C_2\) altında “3'ü açtı ve boş çıktı” olayının olasılığı aynı, \(1/2\). Oranlar eşit: \(1/2\), \(1/2\). Kanıtın değeri, <em>nasıl</em> üretildiğine bağlıdır.</div>
+</div>
+<h2 id="chain">Adım adım durumlar</h2>
+<p>Bir sunucu her dakika başında ya ayaktadır ya değildir. Ayaktaysa sonraki dakika \(0,9\) olasılıkla ayaktadır; değilse \(0,6\) olasılıkla ayağa kalkar. \(p_n\): \(n\). dakikada ayakta olma olasılığı. Bir önceki duruma göre ayırınca:</p>
+\[p_{n+1} = 0,9\,p_n + 0,6\,(1 - p_n) = 0,6 + 0,3\,p_n\]
+<p>Uzun vadede \(p_{n+1} = p_n = p\) olur: \(p = 0,6 + 0,3p\), yani \(p = 6/7 \approx 0,857\). Başlangıç ne olursa olsun fark her dakika \(0,3\) ile çarpılır ve kaybolur.</p>
+<div data-widget="drill" data-topic="bayes"></div>
+
+</div></main>
+</body>
+</html>

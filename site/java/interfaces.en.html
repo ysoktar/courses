@@ -160,6 +160,45 @@ public class Main {
 </div>
 <div class="callout note" data-label="Special interfaces"><ul><li><strong>Marker interface:</strong> empty, it only gives permission: <code>Cloneable</code>, <code>Serializable</code>.</li><li><strong>Functional interface:</strong> has a single abstract method and can be written as a lambda (<a href="streams.en.html">topic 17</a>).</li></ul></div>
 <h2>Practice</h2>
+<p><strong>Write it:</strong> sort students by grade average in <em>descending</em> order, and by name in <em>ascending</em> order if averages are equal. Also implement <code>Honours</code>: an average of at least 3.00 counts.</p>
+<div data-widget="exercise" data-name="students"><pre class="start">import java.util.*;
+
+interface Honours {
+  double average();
+  default boolean honours() { return false; }    // fix this
+}
+
+class Student implements Honours, Comparable&lt;Student&gt; {
+  final String name;
+  private final double avg;
+  Student(String name, double avg) { this.name = name; this.avg = avg; }
+
+  public double average() { return avg; }
+  @Override public int compareTo(Student o) { return 0; }
+  @Override public String toString() { return name; }
+}</pre><pre class="tests">    check("by average", "[Can, Ada, Bora]", () -&gt; { List&lt;Student&gt; l = new ArrayList&lt;&gt;(List.of(new Student("Ada", 3.1), new Student("Bora", 2.4), new Student("Can", 3.9))); Collections.sort(l); return l; });
+    check("close averages", "[B, A]", () -&gt; { List&lt;Student&gt; l = new ArrayList&lt;&gt;(List.of(new Student("A", 3.10), new Student("B", 3.15))); Collections.sort(l); return l; });
+    check("ties by name", "[Ada, Zeynep]", () -&gt; { List&lt;Student&gt; l = new ArrayList&lt;&gt;(List.of(new Student("Zeynep", 3), new Student("Ada", 3))); Collections.sort(l); return l; });
+    check("honours(3.00)", true, () -&gt; new Student("Ada", 3).honours());
+    check("honours(2.99)", false, () -&gt; new Student("Ada", 2.99).honours());</pre><pre class="solution">import java.util.*;
+
+interface Honours {
+  double average();
+  default boolean honours() { return average() &gt;= 3; }
+}
+
+class Student implements Honours, Comparable&lt;Student&gt; {
+  final String name;
+  private final double avg;
+  Student(String name, double avg) { this.name = name; this.avg = avg; }
+
+  public double average() { return avg; }
+  @Override public int compareTo(Student o) {
+    int c = Double.compare(o.avg, avg);
+    return c != 0 ? c : name.compareTo(o.name);
+  }
+  @Override public String toString() { return name; }
+}</pre></div>
 <div data-widget="drill" data-topic="interfaces"></div>
 
 </div></main>

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metin dosyaları · Nesne Yönelimli Programlama</title>
+<meta name="description" content="PrintWriter, Scanner ve BufferedReader; ekleme, File sınıfı, satırdan nesneye.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="text-files">
+<main><div class="content">
+
+<h1>Metin dosyaları</h1>
+<p class="lead">Değişkenler program bitince yok olur; dosyalar kalır. Java okuma ve yazmayı <em>akış</em> olarak görür: karakterler bir kaynaktan bir hedefe sırayla akar, siz de musluğu açıp kapatırsınız.</p>
+<div class="callout goals"><ul>
+<li>PrintWriter ile yazmak, üzerine yazma ile eklemeyi ayırmak</li><li>Scanner ve BufferedReader ile dosya sonuna kadar okumak</li><li>flush ve close'un neden gerekli olduğunu göstermek</li><li>File ile dosyalar hakkında bilgi almak</li>
+</ul></div>
+<div class="callout note" data-label="Buradaki dosyalar">
+<p>Sayfadaki programlar tarayıcınızdaki sanal bir diske yazar; bilgisayarınızdaki dosyalara dokunmaz. Program bitince diskteki dosyalar çıktının altında gösterilir.</p>
+</div>
+<h2>Yazmak</h2>
+<div data-widget="java" data-title="Yaz, sonra ekle"><pre>import java.io.*;
+
+public class Main {
+  static void save(String line, boolean append) {
+    try (PrintWriter out = new PrintWriter(new FileOutputStream("notes.txt", append))) {
+      out.println(line);
+      out.printf("%.1f%n", 2.5);
+    } catch (FileNotFoundException e) {
+      System.err.println("cannot open: " + e.getMessage());
+    }
+  }
+
+  public static void main(String[] args) {
+    save("first", false);     // dosya yoksa oluşturur, varsa içini SİLER
+    save("second", true);     // sonuna ekler
+  }
+}</pre></div>
+<p>Sınıflar iç içe takılır. <code>FileOutputStream</code> baytları dosyaya götürür, <code>PrintWriter</code> ona <code>print</code>, <code>println</code>, <code>printf</code> ekler. Eklemeyecekseniz <code>new PrintWriter("notes.txt")</code> yeter.</p>
+<h3 id="flush">Tampon, flush ve close</h3>
+<p>Diske her karakter için gitmek çok yavaş olurdu. Bu yüzden yazdıklarınız önce bellekteki bir <strong>tamponda</strong> birikir. <code>flush()</code> tamponu dosyaya boşaltır, <code>close()</code> boşaltır ve kapatır. Kapatmayı unutursanız dosya eksik ya da boş kalır:</p>
+<div data-widget="vary" data-title="Dosyada ne var?"><pre>import java.io.*;
+import java.util.*;
+
+public class Main {
+  public static void main(String[] args) throws IOException {
+    PrintWriter out = new PrintWriter("a.txt");
+    out.println("one");
+    ⟪¦out.flush();¦out.close();⟫
+    out.println("two");
+    ⟪¦out.flush();¦out.close();⟫
+    System.out.println(new File("a.txt").length() + " characters");
+    Scanner in = new Scanner(new File("a.txt"));
+    while (in.hasNextLine()) System.out.println(in.nextLine());
+  }
+}</pre></div>
+
+<h2>Okumak</h2>
+<p>Dosyanın ne kadar uzun olduğunu bilmezsiniz; <strong>okumadan önce sorarsınız</strong>. <code>Scanner</code> parçalara ayırır (<code>nextInt</code>, <code>next</code>, <code>nextLine</code>), <code>BufferedReader</code> satır satır verir ve bittiğinde <code>null</code> döndürür.</p>
+<div data-widget="java" data-title="İki okuyucu" data-files="grades.txt=Ada 90 80|Bora 55 70|Can 100 95"><pre>import java.io.*;
+import java.util.*;
+
+public class Main {
+  public static void main(String[] args) throws IOException {
+    try (Scanner in = new Scanner(new File("grades.txt"))) {
+      while (in.hasNext()) {                       // parça kaldı mı?
+        String name = in.next();
+        double avg = (in.nextInt() + in.nextInt()) / 2.0;
+        System.out.println(name + " " + avg);
+      }
+    }
+    try (BufferedReader in = new BufferedReader(new FileReader("grades.txt"))) {
+      String line;
+      int n = 0;
+      while ((line = in.readLine()) != null) {     // satır kaldı mı?
+        n++;
+        if (line.contains("100")) System.out.println("line " + n + ": " + line.split(" ")[0]);
+      }
+    }
+  }
+}</pre></div>
+<table class="simple"><thead><tr><th></th><th>Scanner</th><th>BufferedReader</th></tr></thead><tbody><tr><td>Güçlü yanı</td><td>sayıları ayrıştırır</td><td>büyük dosyada hızlı</td></tr><tr><td>Dosya sonu</td><td><code>hasNext()</code>, <code>hasNextLine()</code>, <code>hasNextInt()</code></td><td><code>readLine() == null</code>, <code>read() == -1</code></td></tr><tr><td>Sormadan okursa</td><td><code>NoSuchElementException</code></td><td><code>null</code></td></tr></tbody></table>
+<div class="callout gotcha" data-label="nextInt'ten sonra nextLine">
+<p><code>nextInt()</code> sayıyı alır, satırın sonundaki “enter”ı almaz. Ardından gelen <code>nextLine()</code> o kalanı, yani <strong>boş metni</strong> döndürür. Arada bir <code>nextLine()</code> daha çağırın.</p>
+<div data-widget="java" data-title="Kaybolan ad" data-stdin="20|Ada Lovelace" data-predict="1"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Scanner in = new Scanner(System.in);
+    int age = in.nextInt();
+    String name = in.nextLine();
+    System.out.println("[" + name + "] " + age);
+  }
+}</pre></div>
+</div>
+<div class="quiz" data-answer="1">
+<p><code>FileNotFoundException</code> neden denetlenen bir özel durumdur?</p>
+<ol>
+<li data-why="Hızla ilgisi yok.">Dosya işlemleri yavaş olduğu için.</li>
+<li data-why="Doğru.">Program doğru olsa bile dosya olmayabilir; çağıran buna hazır olmalıdır.</li>
+<li data-why="UncheckedIOException denetlenmez.">java.io'daki her sınıf denetlenir.</li>
+</ol>
+<div class="explain">Kural: programcının önleyemeyeceği sorunlar denetlenir.</div>
+</div>
+
+<h2>File</h2>
+<p><code>File</code> dosyanın kendisi değil, <strong>adıdır</strong>. <code>new File("x.txt")</code> hiçbir şey oluşturmaz; yalnızca sorular sorar ve küçük işler yapar.</p>
+<div data-widget="java" data-title="Klasörü gez" data-files="data/a.txt=12345|678;;data/b.txt=hi" data-any><pre>import java.io.*;
+
+public class Main {
+  public static void main(String[] args) {
+    File dir = new File("data");
+    System.out.println(dir.isDirectory() + " " + new File("data/c.txt").exists());
+    for (String name : dir.list()) {
+      File f = new File(dir, name);
+      System.out.println(f.getPath() + ": " + f.length() + " bytes");
+    }
+    File a = new File("data/a.txt");
+    System.out.println(a.delete() + " " + a.exists());
+  }
+}</pre></div>
+<table class="simple"><tbody><tr><td><code>exists()</code>, <code>isFile()</code>, <code>isDirectory()</code></td><td>var mı, ne?</td></tr><tr><td><code>getName()</code>, <code>getPath()</code>, <code>getAbsolutePath()</code></td><td>adı, yazdığınız yol, kökten başlayan yol</td></tr><tr><td><code>length()</code></td><td>bayt sayısı</td></tr><tr><td><code>list()</code>, <code>mkdir()</code>, <code>delete()</code>, <code>createNewFile()</code></td><td>başarılıysa true (list: adlar)</td></tr></tbody></table>
+<p><strong>Mutlak</strong> yol kökten başlar (<code>/home/ada/x.txt</code>, <code>C:\\Users\\ada\\x.txt</code>), <strong>göreli</strong> yol programın çalıştığı klasörden. Java metninde <code>\</code> bir kaçış karakteridir; Windows'ta bile <code>"data/x.txt"</code> yazmak en kolayıdır.</p>
+
+<h2>Standart akışlar</h2>
+<p><code>System.in</code>, <code>System.out</code> ve <code>System.err</code> de birer akıştır. Hata iletilerini <code>System.err</code>'e yazın: çıktı dosyaya yönlendirildiğinde bile ekranda görünürler. <code>System.setOut(yeni)</code> akışı değiştirir.</p>
+<div data-widget="java" data-title="Çıktıyı dosyaya çevir"><pre>import java.io.*;
+
+public class Main {
+  public static void main(String[] args) throws IOException {
+    PrintStream screen = System.out;
+    PrintStream file = new PrintStream(new FileOutputStream("log.txt"));
+    System.setOut(file);
+    System.out.println("goes to the file");
+    System.err.println("error: still on the screen");
+    System.setOut(screen);
+    file.close();
+    System.out.println("back on the screen");
+  }
+}</pre></div>
+<h2>Kodlama</h2>
+<p>Dosyada harf değil bayt vardır. Hangi baytın hangi harf olduğunu <strong>kodlama</strong> söyler. UTF-8'de <code>a</code> 1 bayt, <code>ş</code> 2 bayt, <code>€</code> 3 bayttır. Dosya bir kodlamayla yazılıp başkasıyla okunursa <code>ÅŸ</code> gibi karakterler görürsünüz.</p>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> dosyadaki sayıların toplamını bulun. Sayı olmayan parçaları atlayın ve kaç tane atladığınızı sayın. Dosya yoksa <code>-1</code> döndürün.</p>
+<div data-widget="exercise" data-name="sumfile"><pre class="start">import java.io.*;
+import java.util.*;
+
+class Summer {
+  int skipped = 0;
+  int sum(String fileName) {
+    return 0;
+  }
+}</pre><pre class="tests">    try (PrintWriter p = new PrintWriter("n.txt")) { p.println("3 4 x"); p.println("10 y -2"); }
+    new PrintWriter("e.txt").close();
+    check("sum(\"n.txt\")", 15, () -&gt; new Summer().sum("n.txt"));
+    check("skipped", 2, () -&gt; { Summer s = new Summer(); s.sum("n.txt"); return s.skipped; });
+    check("boş dosya", 0, () -&gt; new Summer().sum("e.txt"));
+    check("olmayan dosya", -1, () -&gt; new Summer().sum("none.txt"));</pre><pre class="solution">import java.io.*;
+import java.util.*;
+
+class Summer {
+  int skipped = 0;
+  int sum(String fileName) {
+    try (Scanner in = new Scanner(new File(fileName))) {
+      int s = 0;
+      while (in.hasNext()) {
+        if (in.hasNextInt()) s += in.nextInt();
+        else { in.next(); skipped++; }
+      }
+      return s;
+    } catch (FileNotFoundException e) {
+      return -1;
+    }
+  }
+}</pre></div>
+<p>Daha uzunu: <a href="projects.html#text-files">kelime sayacı</a>.</p>
+<div data-widget="drill" data-topic="text-files"></div>
+
+</div></main>
+</body>
+</html>

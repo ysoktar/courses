@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İkili dosyalar · Nesne Yönelimli Programlama</title>
+<meta name="description" content="Baytlar, DataOutputStream, nesne serileştirme ve RandomAccessFile ile kayıt erişimi.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="binary-files">
+<main><div class="content">
+
+<h1>İkili dosyalar ve rastgele erişim</h1>
+<p class="lead">Metin dosyası insan içindir, ikili dosya program için. Değerler bellekte nasılsa öyle yazılır: çevirme yok, belirsizlik yok, ve her kaydın yeri hesaplanabilir.</p>
+<div class="callout goals"><ul>
+<li>Bir değerin ikili ve metin dosyasında kaç bayt tuttuğunu hesaplamak</li><li>ObjectOutputStream ile nesne yazıp okumak, transient'ı kullanmak</li><li>RandomAccessFile ile n. kayda doğrudan gitmek</li>
+</ul></div>
+<h2>Aynı değer, farklı baytlar</h2>
+<div data-widget="bytes"></div>
+<table class="simple"><thead><tr><th>Tür</th><th>Bayt</th></tr></thead><tbody><tr><td><code>byte</code>, <code>boolean</code></td><td>1</td></tr><tr><td><code>short</code>, <code>char</code></td><td>2</td></tr><tr><td><code>int</code>, <code>float</code></td><td>4</td></tr><tr><td><code>long</code>, <code>double</code></td><td>8</td></tr><tr><td><code>writeUTF(s)</code></td><td>2 + UTF-8 baytları</td></tr></tbody></table>
+<h2>Yaz, aynı sırayla oku</h2>
+<p>Dosyada türler yazmaz, yalnızca baytlar vardır. Okuyan, yazanın <strong>sırasını ve türlerini</strong> bilmek zorundadır. Yanlış türle okursanız çoğu zaman hata bile almazsınız: anlamsız bir sayı alırsınız.</p>
+<div data-widget="vary" data-title="Sırayı bozun"><pre>import java.io.*;
+
+public class Main {
+  public static void main(String[] args) throws IOException {
+    try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream("d.dat"))) {
+      out.writeInt(65);
+      out.writeDouble(1.5);
+      out.writeUTF("kuş");
+    }
+    try (ObjectInputStream in = new ObjectInputStream(new FileInputStream("d.dat"))) {
+      System.out.println(in.⟪readInt()¦readChar()¦readDouble()⟫);
+      System.out.println(in.⟪readDouble()¦readInt()¦readLong()⟫);
+    }
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="Dosyanın sonu">
+<p>Fazladan okuma <code>EOFException</code> fırlatır. Kaç kayıt olduğunu başa yazmak en temiz çözümdür. <code>while (in.available() &gt; 0)</code> ilkel değerlerde çalışır, ama <code>writeObject</code> ile yazılan nesneleri saymaz; ona güvenmeyin.</p>
+</div>
+
+<h2 id="serial">Nesneleri yazmak</h2>
+<p>Sınıf, <code>Serializable</code> işaret arayüzünü uygularsa <code>writeObject</code> bütün nesneyi, <strong>gösterdiği öteki nesnelerle birlikte</strong> yazar. Okurken <code>Object</code> döner: aşağı dönüşüm gerekir. <code>transient</code> alanlar yazılmaz, varsayılan değerle geri gelir.</p>
+<div data-widget="java" data-title="Kaydet ve geri yükle" data-predict="3"><pre>import java.io.*;
+import java.util.*;
+
+public class Main {
+  static class Hero implements Serializable {
+    String name;
+    int level;
+    transient String password;                      // dosyaya yazılmaz
+    List&lt;String&gt; bag = new ArrayList&lt;&gt;();
+    Hero friend;
+    Hero(String name, int level, String password) { this.name = name; this.level = level; this.password = password; }
+  }
+
+  public static void main(String[] args) throws IOException, ClassNotFoundException {
+    Hero a = new Hero("Ada", 7, "1234"), b = new Hero("Bora", 3, "abcd");
+    a.bag.add("map");
+    a.friend = b;
+    b.friend = a;                                    // halka: sorun değil
+    try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream("game.dat"))) {
+      out.writeObject(a);
+    }
+    a.level = 99;                                    // kayıttan sonra
+
+    try (ObjectInputStream in = new ObjectInputStream(new FileInputStream("game.dat"))) {
+      Hero x = (Hero) in.readObject();
+      System.out.println(x.name + " " + x.level + " " + x.password);
+      System.out.println(x.bag + " " + x.friend.name);
+      System.out.println((x == a) + " " + (x.friend.friend == x));
+    }
+  }
+}</pre></div>
+<div class="callout note" data-label="Ne zaman kullanmalı?">
+<p>Serileştirme derste ve küçük projelerde pratiktir. Gerçek sistemlerde güvenilmeyen kaynaktan gelen bir dosyayı <code>readObject</code> ile okumak tehlikelidir; JSON gibi açık bir biçim yeğlenir. Sınıfa <code>private static final long serialVersionUID = 1L;</code> eklerseniz küçük değişiklikler eski dosyaları bozmaz.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p><code>Team</code> Serializable, alanlarından biri <code>Coach</code> türünde ve <code>Coach</code> Serializable değil. <code>writeObject(team)</code> ne yapar?</p>
+<ol>
+<li data-why="Parametre Object'tir; derleyici bilemez.">Derlenmez.</li>
+<li data-why="Yalnızca transient alanlar atlanır.">Coach alanını atlar.</li>
+<li data-why="Sessizce veri kaybı olurdu; Java bunu yapmaz.">Coach'u null yazar.</li>
+<li data-why="Doğru, coach null değilse.">Çalışırken NotSerializableException fırlatır.</li>
+</ol>
+<div class="explain">Ulaşılabilen her nesnenin Serializable olması gerekir ya da alan transient yapılır.</div>
+</div>
+
+<h2 id="random">RandomAccessFile</h2>
+<p>Akışlarda ortadaki kayda ulaşmak için önündekilerin hepsini okursunuz. <code>RandomAccessFile</code>'da ise bir <strong>imleç</strong> vardır; <code>seek(p)</code> onu istediğiniz bayta götürür. Bütün kayıtlar aynı boydaysa yer hesaplanır:</p>
+<div class="formula"><div class="formula-name">k. kaydın yeri (0'dan sayarak)</div><div class="formula-body">$$p = k \cdot \text{RECORD}$$</div></div>
+<div data-widget="java" data-title="Küçük bir veri tabanı"><pre>import java.io.*;
+
+public class Main {
+  static final int NAME = 10, RECORD = 4 + 2 * NAME + 8;       // int + 10 char + double = 32
+
+  static void write(RandomAccessFile f, int k, int id, String name, double pay) throws IOException {
+    f.seek((long) k * RECORD);
+    f.writeInt(id);
+    for (int i = 0; i &lt; NAME; i++) f.writeChar(i &lt; name.length() ? name.charAt(i) : ' ');   // boşlukla doldur
+    f.writeDouble(pay);
+  }
+  static String read(RandomAccessFile f, int k) throws IOException {
+    f.seek((long) k * RECORD);
+    int id = f.readInt();
+    String name = "";
+    for (int i = 0; i &lt; NAME; i++) name += f.readChar();
+    return id + " " + name.trim() + " " + f.readDouble();
+  }
+
+  public static void main(String[] args) throws IOException {
+    try (RandomAccessFile f = new RandomAccessFile("staff.db", "rw")) {
+      write(f, 0, 101, "Ada", 500);
+      write(f, 1, 102, "Bora", 620);
+      write(f, 2, 103, "Ceylan", 580);
+      System.out.println("records: " + f.length() / RECORD);
+      System.out.println(read(f, 2));                // önce sonuncu: sırayla okumak gerekmiyor
+      f.seek(1 * RECORD + 4 + 2 * NAME);             // yalnızca Bora'nın maaşı
+      f.writeDouble(700);
+      System.out.println(read(f, 1) + " at " + f.getFilePointer());
+    }
+  }
+}</pre></div>
+<div class="callout why" data-label="Ad neden sabit uzunlukta?">
+<p><code>writeUTF</code> her ad için farklı sayıda bayt yazar. O zaman kayıtlar farklı boyda olur ve <code>k · RECORD</code> yanlış yeri gösterir. Ya sabit sayıda <code>char</code> yazın ya da her kayda yetecek kadar büyük bir yer ayırıp <code>seek</code> ile hep başına gidin.</p>
+</div>
+<table class="simple"><tbody><tr><td><code>new RandomAccessFile(f, "r")</code></td><td>salt okunur; dosya yoksa fırlatır</td></tr><tr><td><code>"rw"</code></td><td>okur ve yazar; yoksa oluşturur, varsa <strong>silmez</strong></td></tr><tr><td><code>seek(p)</code>, <code>getFilePointer()</code>, <code>length()</code></td><td>git, neredeyim, kaç bayt</td></tr></tbody></table>
+<h2>Hangisini seçmeli?</h2>
+<table class="simple"><tbody><tr><td>İnsan okuyacak ya da başka program açacak</td><td>metin: <code>PrintWriter</code>, <code>Scanner</code></td></tr><tr><td>Nesneleri bir bütün olarak saklayıp yüklemek</td><td><code>ObjectOutputStream</code>, <code>ObjectInputStream</code></td></tr><tr><td>Büyük dosyada tek kaydı okumak, değiştirmek</td><td><code>RandomAccessFile</code></td></tr></tbody></table>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> dosyada saklanan bir <code>int</code> dizisi. Bütün işlemler doğrudan dosyada yapılsın, bellekte dizi tutmayın.</p>
+<div data-widget="exercise" data-name="filearray"><pre class="start">import java.io.*;
+
+class FileArray {
+  private final RandomAccessFile f;
+  FileArray(String name) throws IOException { f = new RandomAccessFile(name, "rw"); }
+
+  int size() throws IOException { return 0; }
+  int get(int i) throws IOException { return 0; }        // sınır dışıysa IndexOutOfBoundsException
+  void set(int i, int x) throws IOException { }
+  void add(int x) throws IOException { }                 // sona ekler
+}</pre><pre class="tests">    FileArray a = new FileArray("a.bin");
+    check("yeni dosya", 0, () -&gt; a.size());
+    check("add 10, 20, 30", 3, () -&gt; { a.add(10); a.add(20); a.add(30); return a.size(); });
+    check("get(1)", 20, () -&gt; a.get(1));
+    check("set(1, 99)", "10 99 30", () -&gt; { a.set(1, 99); return a.get(0) + " " + a.get(1) + " " + a.get(2); });
+    fails("get(3)", IndexOutOfBoundsException.class, () -&gt; a.get(3));
+    fails("get(-1)", IndexOutOfBoundsException.class, () -&gt; a.get(-1));
+    check("dosya kalır", 30, () -&gt; new FileArray("a.bin").get(2));</pre><pre class="solution">import java.io.*;
+
+class FileArray {
+  private final RandomAccessFile f;
+  FileArray(String name) throws IOException { f = new RandomAccessFile(name, "rw"); }
+
+  private void go(int i) throws IOException {
+    if (i &lt; 0 || i &gt;= size()) throw new IndexOutOfBoundsException("index " + i);
+    f.seek(4L * i);
+  }
+  int size() throws IOException { return (int) (f.length() / 4); }
+  int get(int i) throws IOException { go(i); return f.readInt(); }
+  void set(int i, int x) throws IOException { go(i); f.writeInt(x); }
+  void add(int x) throws IOException { f.seek(f.length()); f.writeInt(x); }
+}</pre></div>
+<div data-widget="drill" data-topic="binary-files"></div>
+
+</div></main>
+</body>
+</html>

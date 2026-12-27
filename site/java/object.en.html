@@ -123,6 +123,45 @@ public class Main {
 }</pre></div>
 <p>To fix it, write <code>this.s = s.clone();</code> in the constructor and try again.</p>
 <h2>Practice</h2>
+<p><strong>Write it:</strong> make <code>Money</code> immutable, with a proper <code>equals</code> and <code>hashCode</code>. <code>plus</code> returns a new object, and throws an <code>IllegalArgumentException</code> if the currencies differ.</p>
+<div data-widget="exercise" data-name="money"><pre class="start">import java.util.*;
+
+final class Money {
+  private final int amount;
+  private final String currency;
+  Money(int amount, String currency) { this.amount = amount; this.currency = currency; }
+
+  Money plus(Money o) {
+    return this;                       // fix this
+  }
+  // equals, hashCode and toString ("5 TL")
+}</pre><pre class="tests">    check("5 TL + 7 TL", "12 TL", () -&gt; new Money(5, "TL").plus(new Money(7, "TL")));
+    check("plus leaves the old one alone", "5 TL", () -&gt; { Money m = new Money(5, "TL"); m.plus(m); return m; });
+    check("equals", true, () -&gt; new Money(5, "TL").equals(new Money(5, new String("TL"))));
+    check("another currency", false, () -&gt; new Money(5, "TL").equals(new Money(5, "USD")));
+    check("equals(null)", false, () -&gt; new Money(5, "TL").equals(null));
+    check("equals(\"5 TL\")", false, () -&gt; new Money(5, "TL").equals("5 TL"));
+    check("HashSet", 1, () -&gt; new HashSet&lt;&gt;(Arrays.asList(new Money(5, "TL"), new Money(5, "TL"))).size());
+    fails("5 TL + 1 USD", IllegalArgumentException.class, () -&gt; new Money(5, "TL").plus(new Money(1, "USD")));</pre><pre class="solution">import java.util.*;
+
+final class Money {
+  private final int amount;
+  private final String currency;
+  Money(int amount, String currency) { this.amount = amount; this.currency = currency; }
+
+  Money plus(Money o) {
+    if (!currency.equals(o.currency)) throw new IllegalArgumentException(currency + " + " + o.currency);
+    return new Money(amount + o.amount, currency);
+  }
+  @Override public boolean equals(Object o) {
+    if (this == o) return true;
+    if (o == null || getClass() != o.getClass()) return false;
+    Money m = (Money) o;
+    return amount == m.amount &amp;&amp; currency.equals(m.currency);
+  }
+  @Override public int hashCode() { return Objects.hash(amount, currency); }
+  @Override public String toString() { return amount + " " + currency; }
+}</pre></div>
 <div data-widget="drill" data-topic="object"></div>
 
 </div></main>

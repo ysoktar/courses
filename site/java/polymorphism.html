@@ -72,7 +72,7 @@
     System.out.printf("%.2f%n", total(all));
   }
 }</pre></div>
-<div class="callout why" data-label="if (tür == …) yazmaktan farkı">
+<div class="callout why" data-label="Neden türü sorgulamıyoruz?">
 <p><code>if (s instanceof Circle) … else if (s instanceof Rect) …</code> de çalışır, ama her yeni şekilde programdaki bütün bu if'leri bulup değiştirmeniz gerekir. Çok biçimlilikte yeni sınıfı yazarsınız, <code>total</code> aynı kalır.</p>
 </div>
 
@@ -166,6 +166,53 @@
 <p><code>Object.clone()</code> <strong>sığ</strong> kopyalar: dizinin kendisi değil, başvurusu kopyalanır ve iki takım aynı puanları paylaşır. <strong>Derin</strong> kopya için değişebilen alanları da kopyalayın. <code>Cloneable</code> uygulanmamışsa <code>CloneNotSupportedException</code> atılır.</p>
 <h2>Alıştırma</h2>
 <p>Üreteç her seferinde yeni bir sınıf ailesi ve yeni çağrılar kurar. Kâğıda iki sütun açın: bildirilen tür, gerçek tür.</p>
+<p><strong>Yazın:</strong> <code>Player</code> ailesi. <code>Mage</code> her vuruşta 10 mana harcar; manası yetmiyorsa düz vuruş yapar. <code>totalDamage</code> içinde <code>instanceof</code> kullanmayın.</p>
+<div data-widget="exercise" data-name="players"><pre class="start">class Player {
+  protected final int power;
+  Player(int power) { this.power = power; }
+  int hit() { return power; }
+}
+class Archer extends Player {        // iki ok atar: iki kat hasar
+  Archer(int power) { super(power); }
+}
+class Mage extends Player {          // manası yettikçe üç kat hasar
+  private int mana;
+  Mage(int power, int mana) { super(power); this.mana = mana; }
+}
+class Battle {
+  static int totalDamage(Player[] team, int rounds) {
+    return 0;
+  }
+}</pre><pre class="tests">    check("Player(5).hit()", 5, () -&gt; new Player(5).hit());
+    check("Archer(5).hit()", 10, () -&gt; new Archer(5).hit());
+    check("Mage(4, 25): 12 12 4", "12 12 4", () -&gt; { Player p = new Mage(4, 25); return p.hit() + " " + p.hit() + " " + p.hit(); });
+    check("takım, 1 tur", 27, () -&gt; Battle.totalDamage(new Player[] {new Player(5), new Archer(5), new Mage(4, 25)}, 1));
+    check("takım, 3 tur", 73, () -&gt; Battle.totalDamage(new Player[] {new Player(5), new Archer(5), new Mage(4, 25)}, 3));
+    check("boş takım", 0, () -&gt; Battle.totalDamage(new Player[0], 5));</pre><pre class="solution">class Player {
+  protected final int power;
+  Player(int power) { this.power = power; }
+  int hit() { return power; }
+}
+class Archer extends Player {
+  Archer(int power) { super(power); }
+  @Override int hit() { return 2 * super.hit(); }
+}
+class Mage extends Player {
+  private int mana;
+  Mage(int power, int mana) { super(power); this.mana = mana; }
+  @Override int hit() {
+    if (mana &lt; 10) return super.hit();
+    mana -= 10;
+    return 3 * power;
+  }
+}
+class Battle {
+  static int totalDamage(Player[] team, int rounds) {
+    int sum = 0;
+    for (int r = 0; r &lt; rounds; r++) for (Player p : team) sum += p.hit();
+    return sum;
+  }
+}</pre></div>
 <div data-widget="drill" data-topic="polymorphism"></div>
 
 </div></main>

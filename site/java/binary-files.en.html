@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary files · Object-Oriented Programming</title>
+<meta name="description" content="Bytes, DataOutputStream, object serialization and record access with RandomAccessFile.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="binary-files">
+<main><div class="content">
+
+<h1>Binary files and random access</h1>
+<p class="lead">A text file is for people, a binary file for programs. Values are written just as they are in memory: nothing to convert, nothing ambiguous, and the place of every record can be computed.</p>
+<div class="callout goals"><ul>
+<li>work out how many bytes a value takes in binary and in text</li><li>write and read objects with ObjectOutputStream, and use transient</li><li>jump straight to record n with RandomAccessFile</li>
+</ul></div>
+<h2>The same value, different bytes</h2>
+<div data-widget="bytes"></div>
+<table class="simple"><thead><tr><th>Type</th><th>Bytes</th></tr></thead><tbody><tr><td><code>byte</code>, <code>boolean</code></td><td>1</td></tr><tr><td><code>short</code>, <code>char</code></td><td>2</td></tr><tr><td><code>int</code>, <code>float</code></td><td>4</td></tr><tr><td><code>long</code>, <code>double</code></td><td>8</td></tr><tr><td><code>writeUTF(s)</code></td><td>2 + the UTF-8 bytes</td></tr></tbody></table>
+<h2>Write, then read in the same order</h2>
+<p>The file does not record types, only bytes. The reader must know the <strong>order and the types</strong> the writer used. Read with the wrong type and often you do not even get an error, just a meaningless number.</p>
+<div data-widget="vary" data-title="Break the order"><pre>import java.io.*;
+
+public class Main {
+  public static void main(String[] args) throws IOException {
+    try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream("d.dat"))) {
+      out.writeInt(65);
+      out.writeDouble(1.5);
+      out.writeUTF("kuş");
+    }
+    try (ObjectInputStream in = new ObjectInputStream(new FileInputStream("d.dat"))) {
+      System.out.println(in.⟪readInt()¦readChar()¦readDouble()⟫);
+      System.out.println(in.⟪readDouble()¦readInt()¦readLong()⟫);
+    }
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="The end of the file">
+<p>Reading too far throws an <code>EOFException</code>. The cleanest solution is to write the number of records first. <code>while (in.available() &gt; 0)</code> works for primitive values but does not count objects written with <code>writeObject</code>, so do not rely on it.</p>
+</div>
+
+<h2 id="serial">Writing objects</h2>
+<p>If a class implements the marker interface <code>Serializable</code>, <code>writeObject</code> writes the whole object <strong>together with the objects it refers to</strong>. Reading returns an <code>Object</code>, so you need a cast. <code>transient</code> fields are not written and come back with default values.</p>
+<div data-widget="java" data-title="Save and load" data-predict="3"><pre>import java.io.*;
+import java.util.*;
+
+public class Main {
+  static class Hero implements Serializable {
+    String name;
+    int level;
+    transient String password;                      // never written to the file
+    List&lt;String&gt; bag = new ArrayList&lt;&gt;();
+    Hero friend;
+    Hero(String name, int level, String password) { this.name = name; this.level = level; this.password = password; }
+  }
+
+  public static void main(String[] args) throws IOException, ClassNotFoundException {
+    Hero a = new Hero("Ada", 7, "1234"), b = new Hero("Bora", 3, "abcd");
+    a.bag.add("map");
+    a.friend = b;
+    b.friend = a;                                    // a cycle: no problem
+    try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream("game.dat"))) {
+      out.writeObject(a);
+    }
+    a.level = 99;                                    // after saving
+
+    try (ObjectInputStream in = new ObjectInputStream(new FileInputStream("game.dat"))) {
+      Hero x = (Hero) in.readObject();
+      System.out.println(x.name + " " + x.level + " " + x.password);
+      System.out.println(x.bag + " " + x.friend.name);
+      System.out.println((x == a) + " " + (x.friend.friend == x));
+    }
+  }
+}</pre></div>
+<div class="callout note" data-label="When should you use it?">
+<p>Serialization is handy in class and in small projects. In real systems it is dangerous to <code>readObject</code> from an untrusted source, and an open format such as JSON is preferred. With <code>private static final long serialVersionUID = 1L;</code> small changes to the class do not break old files.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p><code>Team</code> is Serializable, one of its fields is a <code>Coach</code>, and <code>Coach</code> is not Serializable. What does <code>writeObject(team)</code> do?</p>
+<ol>
+<li data-why="The parameter is an Object; the compiler cannot know.">It does not compile.</li>
+<li data-why="Only transient fields are skipped.">It skips the coach.</li>
+<li data-why="That would lose data silently; Java does not do this.">It writes the coach as null.</li>
+<li data-why="Right, unless the coach is null.">It throws a NotSerializableException at run time.</li>
+</ol>
+<div class="explain">Every reachable object must be Serializable, or the field transient.</div>
+</div>
+
+<h2 id="random">RandomAccessFile</h2>
+<p>With streams you read everything before a record to get to it. A <code>RandomAccessFile</code> has a <strong>file pointer</strong> instead, and <code>seek(p)</code> moves it to any byte. If all records have the same size, the place can be computed:</p>
+<div class="formula"><div class="formula-name">Place of record k (counting from 0)</div><div class="formula-body">$$p = k \cdot \text{RECORD}$$</div></div>
+<div data-widget="java" data-title="A tiny database"><pre>import java.io.*;
+
+public class Main {
+  static final int NAME = 10, RECORD = 4 + 2 * NAME + 8;       // int + 10 char + double = 32
+
+  static void write(RandomAccessFile f, int k, int id, String name, double pay) throws IOException {
+    f.seek((long) k * RECORD);
+    f.writeInt(id);
+    for (int i = 0; i &lt; NAME; i++) f.writeChar(i &lt; name.length() ? name.charAt(i) : ' ');   // pad with spaces
+    f.writeDouble(pay);
+  }
+  static String read(RandomAccessFile f, int k) throws IOException {
+    f.seek((long) k * RECORD);
+    int id = f.readInt();
+    String name = "";
+    for (int i = 0; i &lt; NAME; i++) name += f.readChar();
+    return id + " " + name.trim() + " " + f.readDouble();
+  }
+
+  public static void main(String[] args) throws IOException {
+    try (RandomAccessFile f = new RandomAccessFile("staff.db", "rw")) {
+      write(f, 0, 101, "Ada", 500);
+      write(f, 1, 102, "Bora", 620);
+      write(f, 2, 103, "Ceylan", 580);
+      System.out.println("records: " + f.length() / RECORD);
+      System.out.println(read(f, 2));                // the last one first: no need to go in order
+      f.seek(1 * RECORD + 4 + 2 * NAME);             // only Bora's pay
+      f.writeDouble(700);
+      System.out.println(read(f, 1) + " at " + f.getFilePointer());
+    }
+  }
+}</pre></div>
+<div class="callout why" data-label="Why a fixed length for the name?">
+<p><code>writeUTF</code> writes a different number of bytes for each name. Then records differ in size and <code>k · RECORD</code> points to the wrong place. Either write a fixed number of <code>char</code>s, or reserve enough room for every record and always <code>seek</code> to its start.</p>
+</div>
+<table class="simple"><tbody><tr><td><code>new RandomAccessFile(f, "r")</code></td><td>read only; throws if the file is missing</td></tr><tr><td><code>"rw"</code></td><td>reads and writes; creates the file, does <strong>not</strong> erase an existing one</td></tr><tr><td><code>seek(p)</code>, <code>getFilePointer()</code>, <code>length()</code></td><td>go to, where am I, how many bytes</td></tr></tbody></table>
+<h2>Which one to choose?</h2>
+<table class="simple"><tbody><tr><td>People or other programs will read it</td><td>text: <code>PrintWriter</code>, <code>Scanner</code></td></tr><tr><td>Save and load objects as a whole</td><td><code>ObjectOutputStream</code>, <code>ObjectInputStream</code></td></tr><tr><td>Read or change one record in a large file</td><td><code>RandomAccessFile</code></td></tr></tbody></table>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> an <code>int</code> array that lives in a file. Do everything directly in the file; keep no array in memory.</p>
+<div data-widget="exercise" data-name="filearray"><pre class="start">import java.io.*;
+
+class FileArray {
+  private final RandomAccessFile f;
+  FileArray(String name) throws IOException { f = new RandomAccessFile(name, "rw"); }
+
+  int size() throws IOException { return 0; }
+  int get(int i) throws IOException { return 0; }        // IndexOutOfBoundsException if out of range
+  void set(int i, int x) throws IOException { }
+  void add(int x) throws IOException { }                 // adds at the end
+}</pre><pre class="tests">    FileArray a = new FileArray("a.bin");
+    check("new file", 0, () -&gt; a.size());
+    check("add 10, 20, 30", 3, () -&gt; { a.add(10); a.add(20); a.add(30); return a.size(); });
+    check("get(1)", 20, () -&gt; a.get(1));
+    check("set(1, 99)", "10 99 30", () -&gt; { a.set(1, 99); return a.get(0) + " " + a.get(1) + " " + a.get(2); });
+    fails("get(3)", IndexOutOfBoundsException.class, () -&gt; a.get(3));
+    fails("get(-1)", IndexOutOfBoundsException.class, () -&gt; a.get(-1));
+    check("the file stays", 30, () -&gt; new FileArray("a.bin").get(2));</pre><pre class="solution">import java.io.*;
+
+class FileArray {
+  private final RandomAccessFile f;
+  FileArray(String name) throws IOException { f = new RandomAccessFile(name, "rw"); }
+
+  private void go(int i) throws IOException {
+    if (i &lt; 0 || i &gt;= size()) throw new IndexOutOfBoundsException("index " + i);
+    f.seek(4L * i);
+  }
+  int size() throws IOException { return (int) (f.length() / 4); }
+  int get(int i) throws IOException { go(i); return f.readInt(); }
+  void set(int i, int x) throws IOException { go(i); f.writeInt(x); }
+  void add(int x) throws IOException { f.seek(f.length()); f.writeInt(x); }
+}</pre></div>
+<div data-widget="drill" data-topic="binary-files"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Özel durumlar · Nesne Yönelimli Programlama</title>
+<meta name="description" content="try, catch, finally; denetlenen ve denetlenmeyen; kendi özel durumunuz; kaynakları kapatmak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="exceptions">
+<main><div class="content">
+
+<h1>Özel durumlar</h1>
+<p class="lead">Bir metot işini yapamıyorsa ne yapmalı? −1 döndürse çağıran fark etmeyebilir. Java'da metot <em>fırlatır</em>: normal akış durur ve sorun, onunla ne yapacağını bilen birine ulaşana kadar yukarı taşınır.</p>
+<div class="callout goals"><ul>
+<li>try, catch ve finally'nin çalışma sırasını izlemek</li><li>Denetlenen ile denetlenmeyen özel durumu ayırmak</li><li>Kendi özel durum sınıfınızı yazmak</li><li>Yığın izini okuyup hatayı bulmak</li>
+</ul></div>
+<h2>Üç çeşit hata</h2>
+<table class="simple"><tbody><tr><td>Derleme hatası</td><td>Derleyici bulur. En ucuzu budur.</td></tr><tr><td>Çalışma hatası</td><td>Program çalışırken özel durum fırlatılır: yeri bellidir.</td></tr><tr><td>Mantık hatası</td><td>Program sessizce yanlış cevap verir. En zoru budur; testler bunun içindir.</td></tr></tbody></table>
+
+<h2>Fırlatmak ve yakalamak</h2>
+<p>Adım adım izleyin: <code>throw</code> çalışınca çerçeveler birer birer kalkar. Kalan satırlar atlanır, uygun bir <code>catch</code> bulunana kadar.</p>
+<div data-widget="java" data-open="step" data-title="Yığın çözülürken"><pre>public class Main {
+  static int age(String s) {
+    int n = Integer.parseInt(s);
+    if (n &lt; 0) throw new IllegalArgumentException("age: " + n);
+    return n;
+  }
+  static int twice(String s) {
+    int a = age(s);
+    System.out.println("got " + a);
+    return 2 * a;
+  }
+
+  public static void main(String[] args) {
+    try {
+      System.out.println(twice("20"));
+      System.out.println(twice("-5"));
+      System.out.println(twice("30"));     // hiç çalışmaz
+    } catch (IllegalArgumentException e) {
+      System.out.println("bad: " + e.getMessage());
+    }
+    System.out.println("end");
+  }
+}</pre></div>
+<div class="callout key" data-label="Kural"><ol>
+<li><code>try</code> içinde bir satır fırlatırsa bloğun kalanı atlanır, geri dönülmez.</li>
+<li>catch'ler <strong>yukarıdan aşağı</strong> denenir; <code>instanceof</code>'a uyan ilki çalışır, yalnızca o.</li>
+<li>Hiçbiri uymazsa özel durum çağıran metoda geçer. main'den de çıkarsa program yığın iziyle sonlanır.</li></ol></div>
+<div data-widget="vary" data-title="Kim yakalar?"><pre>public class Main {
+  static void work() {
+    ⟪int x = 5 / 0;¦Object o = "a"; Integer i = (Integer) o;¦String s = null; s.length();¦int[] a = new int[2]; a[2] = 1;¦Integer.parseInt("12a");⟫
+  }
+
+  public static void main(String[] args) {
+    try {
+      work();
+      System.out.println("done");
+    } catch (⟪ArithmeticException¦IndexOutOfBoundsException¦IllegalArgumentException¦NullPointerException¦Exception⟫ e) {
+      System.out.println("caught " + e.getClass().getSimpleName());
+    } ⟪¦catch (RuntimeException e) { System.out.println("second"); }⟫
+    System.out.println("after");
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="Geniş olan üstte">
+<p><code>catch (Exception e)</code>'den sonra <code>catch (IOException e)</code> yazarsanız ikincisi hiçbir zaman çalışamaz ve derlenmez: <em>“exception … has already been caught”</em>. Özelden genele sıralayın. İki sınıfı aynı biçimde karşılayacaksanız: <code>catch (IOException | SQLException e)</code>.</p>
+</div>
+
+<h2>Aile ağacı</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">Throwable</i></span><span class="jl">├── <i class="j-t">Error</i>                     <i class="j-c">// ciddi: yakalamayın. StackOverflowError, OutOfMemoryError</i></span><span class="jl">└── <i class="j-t">Exception</i>                 <i class="j-c">// denetlenen: IOException, FileNotFoundException, InterruptedException</i></span><span class="jl">    └── <i class="j-t">RuntimeException</i>      <i class="j-c">// denetlenmeyen: NullPointer…, IllegalArgument…, IndexOutOfBounds…</i></span></code></pre>
+<p><strong>Denetlenen</strong> özel durum, programınız doğru olsa bile başınıza gelebilecek şeydir: dosya yoktur, bağlantı kopar. Derleyici sizi bir karar vermeye zorlar: ya <code>catch</code> ile yakala, ya <code>throws</code> ile bildir. <strong>Denetlenmeyen</strong> ise çoğunlukla programcı hatasıdır: yakalamak yerine düzeltirsiniz.</p>
+<div data-widget="vary" data-title="Yakala ya da bildir"><pre>import java.io.*;
+
+public class Main {
+  static class Low extends ⟪Exception¦RuntimeException¦IOException⟫ {
+    Low(String m) { super(m); }
+  }
+  static void check(int x) ⟪throws Low ¦⟫{
+    if (x &lt; 10) throw new Low("low: " + x);
+  }
+
+  public static void main(String[] args) ⟪¦throws IOException ⟫{
+    ⟪check(50);¦try { check(5); } catch (Low e) { System.out.println(e.getMessage()); }⟫
+    System.out.println("end");
+  }
+}</pre></div>
+
+<h2 id="finally">finally</h2>
+<p><code>finally</code> her durumda çalışır: özel durum olsa da olmasa da, yakalansa da yakalanmasa da, <code>try</code> içinde <code>return</code> olsa bile. Kaynakları kapatmak içindir. Aşağıdakileri önce kâğıda yazın.</p>
+<div data-widget="java" data-title="try / catch / finally" data-predict="9"><pre>public class Main {
+  static int f(int x) {
+    try {
+      System.out.print("A");
+      int y = 10 / x;
+      System.out.print("B");
+      return y;
+    } catch (ArithmeticException e) {
+      System.out.print("C");
+      return -1;
+    } finally {
+      System.out.println("D");
+    }
+  }
+
+  public static void main(String[] args) {
+    System.out.println(f(5));
+    System.out.println(f(0));
+    try {
+      try {
+        throw new IllegalStateException("inner");
+      } finally {
+        System.out.println("inner finally");
+      }
+    } catch (RuntimeException e) {
+      System.out.println("outer " + e.getMessage());
+    }
+  }
+}</pre></div>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p><code>f(5)</code>: A B, <code>return</code> değeri 2 olarak hesaplanır, <strong>dönmeden önce</strong> D yazılır. <code>f(0)</code>: A, sonra bölme fırlatır; C, D ve −1. Son parçada içteki <code>try</code>'ın catch'i yoktur: önce onun finally'si çalışır, sonra özel durum dıştakine geçer.</p>
+</div></details>
+<div class="quiz" data-answer="0">
+<p><code>int f() { int x = 1; try { return x; } finally { x = 2; } }</code> ne döndürür?</p>
+<ol>
+<li data-why="Doğru: dönüş değeri finally'den önce hesaplanıp saklanır.">1</li>
+<li data-why="finally'de <code>return x;</code> olsaydı 2 olurdu. Bu yüzden finally'ye return yazmayın.">2</li>
+<li data-why="Derlenir.">Derlenmez</li>
+</ol>
+<div class="explain">finally içindeki return, bekleyen özel durumu bile yok eder. Hataların sessizce kaybolmasının ünlü nedenlerinden biridir.</div>
+</div>
+
+<h2>try-with-resources</h2>
+<p>Dosya gibi kapatılması gereken nesneleri parantez içinde açın. Java onları <strong>ters sırada ve catch'ten önce</strong> kendisi kapatır. <code>AutoCloseable</code> uygulayan her sınıf bunu yapabilir:</p>
+<div data-widget="java" data-title="Kapanma sırası" data-predict="5"><pre>public class Main {
+  static class Door implements AutoCloseable {
+    private final String name;
+    Door(String name) { this.name = name; System.out.println("open " + name); }
+    @Override public void close() { System.out.println("close " + name); }
+  }
+
+  public static void main(String[] args) {
+    try (Door a = new Door("a"); Door b = new Door("b")) {
+      throw new RuntimeException("oops");
+    } catch (RuntimeException e) {
+      System.out.println("caught " + e.getMessage());
+    }
+  }
+}</pre></div>
+
+<h2 id="own">Kendi özel durumunuz</h2>
+<p>İyi bir özel durum sınıfı, yakalayana <strong>işine yarayacak bilgiyi</strong> taşır. Yakalanıp düzeltilebilecek bir durumsa <code>Exception</code>'dan, programcı hatasıysa <code>RuntimeException</code>'dan türetin.</p>
+<div data-widget="java" data-title="NotEnoughException"><pre>public class Main {
+  static class NotEnoughException extends Exception {
+    private final int missing;
+    NotEnoughException(int missing) {
+      super("missing " + missing);          // getMessage() bunu verir
+      this.missing = missing;
+    }
+    int getMissing() { return missing; }
+  }
+  static class Wallet {
+    private int money = 50;
+    void pay(int x) throws NotEnoughException {
+      if (x &gt; money) throw new NotEnoughException(x - money);   // önce denetle, sonra değiştir
+      money -= x;
+    }
+  }
+
+  public static void main(String[] args) {
+    Wallet w = new Wallet();
+    for (int price : new int[] {30, 45, 20}) {
+      try {
+        w.pay(price);
+        System.out.println("paid " + price);
+      } catch (NotEnoughException e) {
+        System.out.println("bring " + e.getMissing() + " more");
+      }
+    }
+  }
+}</pre></div>
+<h3>Ezerken throws</h3>
+<p>Ezen metot, üsttekinin bildirdiğinden <strong>daha geniş ya da yeni</strong> bir denetlenen özel durum bildiremez. Aynısını, alt sınıfını ya da hiçbirini bildirebilir. Neden? <code>Animal a = …; a.eat();</code> yazan kişi yalnızca <code>Animal.eat</code>'in söz verdiklerine hazırlanmıştır.</p>
+<div data-widget="vary" data-title="Hangi throws ezilebilir?"><pre>import java.io.*;
+
+public class Main {
+  static class Source { void open() throws IOException { System.out.println("source"); } }
+  static class FileSource extends Source {
+    @Override void open() ⟪throws IOException ¦throws FileNotFoundException ¦¦throws Exception ¦throws IllegalStateException ¦throws InterruptedException ⟫{ System.out.println("file"); }
+  }
+
+  public static void main(String[] args) ⟪throws IOException ¦⟫{
+    ⟪Source¦FileSource⟫ s = new FileSource();
+    s.open();
+  }
+}</pre></div>
+
+<h2>Yığın izini okumak</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">Exception</i> in thread <i class="j-s">"main"</i> java.lang.<i class="j-t">NullPointerException</i>: <i class="j-t">Cannot</i> invoke <i class="j-s">"String.length()"</i> because <i class="j-s">"s"</i> is <i class="j-k">null</i></span><span class="jl">	at <i class="j-t">Main</i>.<i class="j-m">size</i>(<i class="j-t">Main</i>.java:<i class="j-n">4</i>)          <i class="j-c">// hata burada oluştu</i></span><span class="jl">	at <i class="j-t">Main</i>.<i class="j-m">total</i>(<i class="j-t">Main</i>.java:<i class="j-n">9</i>)         <i class="j-c">// onu çağıran</i></span><span class="jl">	at <i class="j-t">Main</i>.<i class="j-m">main</i>(<i class="j-t">Main</i>.java:<i class="j-n">14</i>)</span></code></pre>
+<p>İlk satır <strong>ne</strong> olduğunu, ikincisi <strong>nerede</strong> olduğunu söyler. Yukarıdan aşağı inin ve <strong>sizin yazdığınız ilk satırı</strong> bulun. Hatanın nedeni çoğu zaman orada değil, <code>null</code>'ın üretildiği yerdedir; sorunuz “bu değer nereden geldi?” olsun.</p>
+<div class="callout fix" data-label="Kötü alışkanlıklar"><ul><li><code>catch (Exception e) {}</code>: hatayı yutar, sonra saatlerce ararsınız. En azından <code>e.printStackTrace()</code> yazın.</li><li>Akış denetimi için kullanmak: dizinin sonunu <code>IndexOutOfBoundsException</code> ile bulmak yerine <code>length</code>'e bakın.</li><li>Yakaladığınız yerde yapacak bir şeyiniz yoksa yakalamayın; bildirin.</li></ul></div>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> <code>Stock</code> sınıfı kurallara uymayan işlemi reddetsin. Reddedilen işlem stoğu <strong>değiştirmemeli</strong>.</p>
+<div data-widget="exercise" data-name="stock"><pre class="start">import java.util.*;
+
+class UnknownItemException extends Exception {
+  UnknownItemException(String name) { super("unknown: " + name); }
+}
+class NegativeStockException extends Exception {
+  NegativeStockException(int n) { super("negative: " + n); }
+}
+class Stock {
+  private final Map&lt;String, Integer&gt; items = new TreeMap&lt;&gt;();
+  void add(String name, int n) { items.put(name, n); }
+  int get(String name) { return items.get(name); }
+
+  // eşya yoksa UnknownItemException, sonuç negatifse NegativeStockException
+  void change(String name, int by) throws UnknownItemException, NegativeStockException {
+    items.put(name, items.get(name) + by);
+  }
+  // change'i dener; sorun olursa mesajını, olmazsa "ok" döndürür
+  String tryChange(String name, int by) {
+    return "";
+  }
+}</pre><pre class="tests">    check("change(\"pen\", -3)", 7, () -&gt; { Stock s = new Stock(); s.add("pen", 10); s.change("pen", -3); return s.get("pen"); });
+    fails("olmayan eşya", UnknownItemException.class, () -&gt; new Stock().change("pen", 1));
+    fails("negatif stok", NegativeStockException.class, () -&gt; { Stock s = new Stock(); s.add("pen", 2); s.change("pen", -3); });
+    check("reddedilince değişmez", 2, () -&gt; { Stock s = new Stock(); s.add("pen", 2); try { s.change("pen", -3); } catch (NegativeStockException e) { } return s.get("pen"); });
+    check("tryChange", "ok, negative: -4, unknown: cup", () -&gt; { Stock s = new Stock(); s.add("pen", 2); return s.tryChange("pen", 1) + ", " + s.tryChange("pen", -7) + ", " + s.tryChange("cup", 1); });</pre><pre class="solution">import java.util.*;
+
+class UnknownItemException extends Exception {
+  UnknownItemException(String name) { super("unknown: " + name); }
+}
+class NegativeStockException extends Exception {
+  NegativeStockException(int n) { super("negative: " + n); }
+}
+class Stock {
+  private final Map&lt;String, Integer&gt; items = new TreeMap&lt;&gt;();
+  void add(String name, int n) { items.put(name, n); }
+  int get(String name) { return items.get(name); }
+
+  void change(String name, int by) throws UnknownItemException, NegativeStockException {
+    Integer old = items.get(name);
+    if (old == null) throw new UnknownItemException(name);
+    if (old + by &lt; 0) throw new NegativeStockException(old + by);
+    items.put(name, old + by);
+  }
+  String tryChange(String name, int by) {
+    try {
+      change(name, by);
+      return "ok";
+    } catch (UnknownItemException | NegativeStockException e) {
+      return e.getMessage();
+    }
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="exceptions"></div>
+
+</div></main>
+</body>
+</html>

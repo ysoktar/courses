@@ -29,7 +29,7 @@ function compare(list) {
     if (errors.length || gui(src)) continue;
     const m = run(program, o);
     assert.ok(["done", "exit"].includes(m.status), `${name}: ${m.status}`);
-    if (j && !o.any) { assert.equal(m.stdout, j.stdout, name); assert.equal(heads(m.stderr), heads(j.stderr), name); }
+    if (j && !o.any) { assert.equal(m.stdout, j.stdout, `${name} ${j.stderr}`); assert.equal(heads(m.stderr), heads(j.stderr), name); }
   }
 }
 test("programs on the pages", () => {

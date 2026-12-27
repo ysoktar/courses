@@ -144,12 +144,46 @@ public class Main {
     System.out.println(p);
   }
 }</pre></div>
-<div class="callout why" data-label="Builder neden static?">
+<div class="callout why" data-label="<span lang=&quot;en&quot;>Builder</span> neden <span lang=&quot;en&quot;>static</span>?">
 <p>Static olmasaydı <code>Builder</code> üretmek için önce bir <code>Pizza</code> gerekirdi; oysa pizzayı üretecek olan odur.</p>
 </div>
 <h2>Dördü bir tabloda</h2>
 <table class="simple"><thead><tr><th></th><th>Yazıldığı yer</th><th>Dış nesneye bağlı?</th><th>Ne zaman?</th></tr></thead><tbody><tr><td>üye</td><td>sınıfın içinde</td><td>evet</td><td>dıştakinin alanlarını kullanan yardımcı (yineleyici)</td></tr><tr><td>static</td><td>sınıfın içinde</td><td>hayır</td><td>düğüm, builder, küçük veri sınıfı</td></tr><tr><td>yerel</td><td>metodun içinde</td><td>metot static değilse</td><td>yalnızca bu metotta gereken sınıf</td></tr><tr><td>adsız</td><td>ifadenin içinde</td><td>metot static değilse</td><td>tek kullanımlık nesne: dinleyici</td></tr></tbody></table>
 <h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> <code>Range</code>, for-each ile dolaşılabilsin. Yineleyiciyi <code>Range</code>'in <strong>üye iç sınıfı</strong> olarak yazın; <code>from</code>, <code>to</code>, <code>step</code> alanlarını dıştaki nesneden okusun.</p>
+<div data-widget="exercise" data-name="range"><pre class="start">import java.util.*;
+
+class Range implements Iterable&lt;Integer&gt; {
+  private final int from, to, step;                 // to dahil değil
+  Range(int from, int to, int step) { this.from = from; this.to = to; this.step = step; }
+
+  private class It implements Iterator&lt;Integer&gt; {
+    @Override public boolean hasNext() { return false; }
+    @Override public Integer next() { throw new NoSuchElementException(); }
+  }
+  @Override public Iterator&lt;Integer&gt; iterator() { return new It(); }
+}</pre><pre class="tests">    check("0..10, 3", "0 3 6 9 ", () -&gt; { String s = ""; for (int x : new Range(0, 10, 3)) s += x + " "; return s; });
+    check("boş aralık", "", () -&gt; { String s = ""; for (int x : new Range(5, 5, 1)) s += x + " "; return s; });
+    check("iki yineleyici birbirinden bağımsız", "0 1 0", () -&gt; { Range r = new Range(0, 5, 1); Iterator&lt;Integer&gt; a = r.iterator(), b = r.iterator(); return a.next() + " " + a.next() + " " + b.next(); });
+    check("hasNext ilerletmez", 0, () -&gt; { Iterator&lt;Integer&gt; a = new Range(0, 5, 1).iterator(); a.hasNext(); a.hasNext(); return a.next(); });
+    fails("bitince next()", NoSuchElementException.class, () -&gt; new Range(1, 1, 1).iterator().next());</pre><pre class="solution">import java.util.*;
+
+class Range implements Iterable&lt;Integer&gt; {
+  private final int from, to, step;
+  Range(int from, int to, int step) { this.from = from; this.to = to; this.step = step; }
+
+  private class It implements Iterator&lt;Integer&gt; {
+    private int at = from;                          // Range.this.from
+    @Override public boolean hasNext() { return at &lt; to; }
+    @Override public Integer next() {
+      if (!hasNext()) throw new NoSuchElementException();
+      int x = at;
+      at += step;
+      return x;
+    }
+  }
+  @Override public Iterator&lt;Integer&gt; iterator() { return new It(); }
+}</pre></div>
 <div data-widget="drill" data-topic="inner-classes"></div>
 
 </div></main>

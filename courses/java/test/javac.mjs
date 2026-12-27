@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const env = { ...process.env };
 delete env.JAVA_TOOL_OPTIONS; delete env._JAVA_OPTIONS;
@@ -22,11 +22,11 @@ export function real(list, { run = true } = {}) {
   try {
     writeFileSync(join(dir, "Batch.java"), BATCH);
     const files = list.map(([, src], i) => { const f = join(dir, `p${i}.txt`); writeFileSync(f, src); return f; });
-    list.forEach(([, , o], i) => { mkdirSync(join(dir, `p${i}.txt.d`)); writeFileSync(join(dir, `p${i}.txt.in`), o?.stdin ?? ""); for (const [n, text] of Object.entries(o?.files ?? {})) writeFileSync(join(dir, `p${i}.txt.d`, n), text); });
+    list.forEach(([, , o], i) => { mkdirSync(join(dir, `p${i}.txt.d`)); writeFileSync(join(dir, `p${i}.txt.in`), o?.stdin ?? ""); for (const [n, text] of Object.entries(o?.files ?? {})) { const f = join(dir, `p${i}.txt.d`, n); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); } });
     const r = spawnSync("java", ["-Dstdout.encoding=UTF-8", "-Dfile.encoding=UTF-8", "Batch.java", run ? "run" : "check", ...files], { cwd: dir, encoding: "utf8", env, maxBuffer: 1 << 28 });
     if (r.status !== 0) throw new Error(r.stderr);
-    const text = r.stdout.split("\u0001").slice(1);
-    list.forEach(([name], i) => { const [errors, status, stdout, stderr] = text[i].split("\u0002"); out.set(name, { errors: errors.split("\u0003").filter(Boolean).map((e) => [Number(e.slice(0, e.indexOf(" "))), e.slice(e.indexOf(" ") + 1)]), status: Number(status), stdout, stderr }); });
+    const text = r.stdout.split("\u0011").slice(1);
+    list.forEach(([name], i) => { const [errors, status, stdout, stderr] = text[i].split("\u0012"); out.set(name, { errors: errors.split("\u0013").filter(Boolean).map((e) => [Number(e.slice(0, e.indexOf(" "))), e.slice(e.indexOf(" ") + 1)]), status: Number(status), stdout, stderr }); });
   } finally { rmSync(dir, { recursive: true, force: true }); }
   return out;
 }
@@ -41,14 +41,14 @@ public class Batch {
       String src = Files.readString(Path.of(a[i])); Path dir = Path.of(a[i] + ".d"); Files.createDirectories(dir); DiagnosticCollector<JavaFileObject> d = new DiagnosticCollector<>();
       JavaFileObject f = new SimpleJavaFileObject(URI.create("string:///Main.java"), JavaFileObject.Kind.SOURCE) { public CharSequence getCharContent(boolean b) { return src; } };
       c.getTask(null, null, d, List.of("-g", "-Xlint:none", "-d", dir.toString()), null, List.of(f)).call();
-      StringBuilder e = new StringBuilder(); for (Diagnostic<?> x : d.getDiagnostics()) if (x.getKind() == Diagnostic.Kind.ERROR) e.append(x.getLineNumber()).append(' ').append(x.getMessage(Locale.ENGLISH)).append('\u0003');
+      StringBuilder e = new StringBuilder(); for (Diagnostic<?> x : d.getDiagnostics()) if (x.getKind() == Diagnostic.Kind.ERROR) e.append(x.getLineNumber()).append(' ').append(x.getMessage(Locale.ENGLISH)).append('\u0013');
       String so = "", se = ""; int st = 0;
       if (e.length() == 0 && a[0].equals("run")) {
         File fo = new File(dir + ".out"), fe = new File(dir + ".err");
         ProcessBuilder pb = new ProcessBuilder("java", "-XX:TieredStopAtLevel=1", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8", "-cp", ".", "Main").directory(dir.toFile()).redirectOutput(fo).redirectError(fe); pb.redirectInput(ProcessBuilder.Redirect.from(new File(a[i] + ".in")));
         Process p = pb.start(); if (!p.waitFor(20, TimeUnit.SECONDS)) p.destroyForcibly(); st = p.waitFor(); so = Files.readString(fo.toPath()); se = Files.readString(fe.toPath());
       }
-      return '\u0001' + e.toString() + '\u0002' + st + '\u0002' + so + '\u0002' + se;
+      return '\u0011' + e.toString() + '\u0012' + st + '\u0012' + so + '\u0012' + se;
     })); }
     for (var j : jobs) out.print(j.get());
     out.flush(); pool.shutdown();

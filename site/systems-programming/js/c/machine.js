@@ -49,7 +49,7 @@ export class Machine {
     const t = this.main = this.thread(seg, STACK_TOP - 0x100), { mem } = this;
     // argv and environment above the stack, as Linux puts them
     let sp = STACK_TOP; const text = (s) => { sp -= s.length + 1; mem.store(sp, s); return sp; }, ps = argv.map(text), es = Object.entries(env).map(([n, v]) => text(`${n}=${v}`)); sp = Math.floor(sp / 16) * 16 - (ps.length + es.length + 3) * 8 - 16; sp = Math.floor(sp / 16) * 16;
-    const argp = sp, P = { k: "ptr" }; ps.forEach((a, i) => mem.set(argp + i * 8, P, a)); mem.set(argp + ps.length * 8, P, 0); const envp = argp + (ps.length + 1) * 8; es.forEach((a, i) => mem.set(envp + i * 8, P, a)); mem.set(envp + es.length * 8, P, 0); this.envp = envp;
+    const argp = sp, P = { k: "ptr" }; ps.forEach((a, i) => mem.set(argp + i * 8, P, a)); mem.set(argp + ps.length * 8, P, 0); const envp = argp + (ps.length + 1) * 8; es.forEach((a, i) => mem.set(envp + i * 8, P, a)); mem.set(envp + es.length * 8, P, 0); this.envp = envp; Object.assign(this, { argp, argc: argv.length, argText: Math.min(...ps) });
     t.sp = sp - 32; this.files = new Files(this);
     for (const g of prog.globals) if (["stdin", "stdout", "stderr"].includes(g.name)) mem.set(g.addr, g.ty, this.files.std[g.name]); else if (g.name === "optind") mem.set(g.addr, g.ty, 1);
     enter(t, prog.main, prog.main.params.map((_, i) => [argv.length, argp, envp][i]), { done: (u, v) => { u.m.code = Number(v) & 255; u.m.finish(u); } }); // u.m: after a fork it is another machine
@@ -114,7 +114,7 @@ export class Machine {
   /** Frames from the newest to the oldest: { name, line, vars: [{ name, ty, addr }] } */
   stack(t = this.threads[0]) {
     if (!t) return []; const out = []; let { f, pc, fp } = t;
-    for (let i = t.frames.length; ; i--) { if (f && f.name !== "<init>") out.push({ name: f.name, line: this.line(pc)?.line ?? 0, fp, vars: f.vars.filter((v) => !v.hidden && !v.name.startsWith("<") && (v.param || (pc >= (v.at0 ?? v.from ?? 0) && pc <= (v.to ?? Infinity)))).map((v) => ({ name: v.name, ty: v.ty, addr: fp + v.off, param: v.param, sym: v })) }); if (i <= 0) break; ({ f, pc, fp } = t.frames[i - 1]); if (!f) break; }
+    for (let i = t.frames.length; ; i--) { if (f && f.name !== "<init>") out.push({ name: f.name, line: this.line(pc)?.line ?? 0, fp, vars: f.vars.filter((v) => !v.hidden && !v.name.startsWith("<") && (v.param || (pc >= (v.at0 ?? v.from ?? 0) && pc < (v.to ?? Infinity)))).map((v) => ({ name: v.name, ty: v.ty, addr: fp + v.off, param: v.param, sym: v })) }); if (i <= 0) break; ({ f, pc, fp } = t.frames[i - 1]); if (!f) break; }
     return out;
   }
   line(pc) { for (let i = pc; i >= 0; i--) if (this.prog.marks[i]) return this.prog.marks[i]; return null; }

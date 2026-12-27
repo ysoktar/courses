@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { compile, run } from "../../site/shared/java/index.js";
 import { trace } from "../../site/shared/java/trace.js";
 import { FRAME, results } from "../../site/shared/java/tools/exercise.js";
-import { slots } from "../../site/shared/java/tools/vary.js";
+import { slots } from "../../site/shared/js/choices.js";
 import { HAS_JAVA, heads, real } from "./javac.mjs";
 
 const text = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+$/, "");

@@ -3,7 +3,8 @@ import { h, t, button, choice, show, tool } from "../../../shared/js/ui.js";
 import { compile } from "../../../shared/java/index.js";
 import { lanes, outcomes, Race, STEPS } from "../lib/threads.js";
 import { consoleBox, execute, problems } from "../../../shared/java/tools/java.js";
-import { choices } from "../../../shared/java/tools/vary.js";
+import { choices } from "../../../shared/js/choices.js";
+import { highlight } from "../../../shared/java/highlight.js";
 
 const WHAT = { read: ["yazmaç ← count", "register ← count"], add: ["yazmaç + 1", "register + 1"], write: ["count ← yazmaç", "count ← register"] };
 export function race(host) {
@@ -25,7 +26,7 @@ export function race(host) {
 const STATE = { run: ["çalışabilir", "runnable"], blocked: ["kilit bekliyor", "blocked on a lock"], waiting: ["wait / join", "wait / join"], sleep: ["uyuyor", "sleeping"] };
 const MARK = { lock: "L", unlock: "U", notify: "n", notifyAll: "N", wait: "W", start: "▸" };
 export function timeline(host) {
-  const code = choices(host.querySelector("pre").textContent.replace(/\s+$/, ""), () => go()), { title } = host.dataset;
+  const code = choices(host.querySelector("pre").textContent.replace(/\s+$/, ""), () => go(), highlight), { title } = host.dataset;
   let seed = Number(host.dataset.seed ?? 1);
   const pic = h("div", {}), out = h("div", {}), say = h("p", { class: "small", role: "status" });
   const go = async () => {

@@ -4,6 +4,7 @@
 //   data-predict       asks for the output before running it              data-seed="7"  a mixed-up thread schedule
 import { h, t, button, show } from "../../js/ui.js";
 import { stepper } from "../../js/stepper.js";
+import { arrows as pointers } from "../../js/arrows.js";
 import { compile } from "../index.js";
 import { explain } from "../explain.js";
 import { highlight } from "../highlight.js";
@@ -47,17 +48,7 @@ export function stepView(program, src, opts = {}) {
   const card = (o) => h("div", { class: `jobj ${o.kind}`, "data-id": o.id }, h("p", {}, o.title, h("small", {}, ` #${o.id}`)),
     o.kind === "map" ? h("table", {}, h("tbody", {}, o.rows.map(([k, v]) => h("tr", {}, h("td", {}, val(k)), h("td", {}, val(v)))))) : o.rows?.length > 0 && h("table", {}, h("tbody", {}, o.rows.map(([n, v, f]) => row(n, v, f)))),
     o.cells && h("div", { class: "jcells" }, o.cells.map((c, i) => h("span", { "data-i": i }, val(c))), o.more ? `+${o.more}` : ""));
-  const arrows = () => {
-    state.querySelector("svg")?.remove();
-    const box = state.getBoundingClientRect(), W = state.scrollWidth, H = state.scrollHeight, paths = [];
-    for (const r of state.querySelectorAll(".jref")) {
-      const to = state.querySelector(`[data-id="${r.dataset.to}"]`);
-      if (!to) continue;
-      const a = r.getBoundingClientRect(), b = to.getBoundingClientRect(), x0 = a.left + a.width / 2 - box.left + state.scrollLeft, y0 = a.top + a.height / 2 - box.top, right = b.left > a.left + 8, x1 = (right ? b.left : b.right) - box.left + state.scrollLeft + (right ? -2 : 2), y1 = Math.min(b.top + 14, b.bottom - 6) - box.top, d = right ? Math.max(18, (x1 - x0) / 2) : 26;
-      paths.push(h("svg:path", { d: `M${x0} ${y0}C${x0 + d} ${y0} ${right ? x1 - d : x1 + d} ${y1} ${x1} ${y1}`, "marker-end": "url(#jarrow)", class: r.closest(".jframe") ? "from-stack" : "" }));
-    }
-    state.append(h("svg:svg", { width: W, height: H, "aria-hidden": "true" }, h("svg:defs", {}, h("svg:marker", { id: "jarrow", viewBox: "0 0 8 8", refX: 7, refY: 4, markerWidth: 7, markerHeight: 7, orient: "auto" }, h("svg:path", { d: "M0 0L8 4L0 8z" }))), paths));
-  };
+  const arrows = () => pointers(state, { from: (r) => r.closest(".jframe") });
   const draw = (i) => {
     const s = steps[i];
     if (last != null) lines[last - 1]?.classList.remove("on");

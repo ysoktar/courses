@@ -21,12 +21,12 @@ const decimalComma = (tex) => tex.replace(/(\d),(?=\d)/g, "$1{,}");
  */
 export function typeset(html, katex, where = "", { comma = false } = {}) {
   let count = 0;
-  const out = html.replace(/\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)/g, (_, display, inline) => {
+  const out = html.replace(/\\\[([\s\S]*?)\\\]|(\(?)\\\(([\s\S]*?)\\\)(?=([.,;:!?)]?))/g, (_, display, before, inline, sign) => {
     count++;
     const tex = (comma ? decimalComma : String)(decode(display ?? inline));
     const opts = { displayMode: false, throwOnError: true, strict: "ignore", output: "htmlAndMathml" };
     try {
-      return display != null ? `<span class="kd">${katex.renderToString(precompose(`\\displaystyle ${breakable(tex)}`), opts)}</span>` : katex.renderToString(precompose(tex), opts);
+      return display != null ? `<span class="kd">${katex.renderToString(precompose(`\\displaystyle ${breakable(tex)}`), opts)}</span>` : (before ? "(\u2060" : "") + katex.renderToString(precompose(tex), opts) + (sign ? "\u2060" : ""); // U+2060: no new line between a formula and the sign beside it
     } catch (e) {
       throw new Error(`${where}: TeX error in "${tex}": ${e.message}`);
     }

@@ -38,6 +38,15 @@ test("every page loads the shared start script and starts a module", () => {
   }
 });
 
+test("no formula is served as raw TeX or typeset inside an attribute", () => {
+  for (const [f, s] of html) {
+    if (f.startsWith("graph-theory/")) continue; // runs KaTeX in the browser
+    if (!s.includes("katex")) { assert.doesNotMatch(s.replace(comments, "").replace(/<(script|pre|code|annotation)\b[\s\S]*?<\/\1>/g, ""), /\$[A-Za-z](?:[^$<\n\w][^$<\n]*)?\$/, f); continue; }
+    assert.doesNotMatch(s, /="[^"<]*<span class="katex/, f);
+    assert.doesNotMatch(s.replace(comments, "").replace(/<(script|pre|code|annotation)\b[\s\S]*?<\/\1>/g, "").replace(/<[^>]*>/g, ""), /\\[()[\]]|\$[A-Za-z\\][^$\n]*\$/, f);
+  }
+});
+
 test("links, images, stylesheets and #sections resolve", () => {
   for (const [f, s] of html) {
     const base = f.includes("/i18n/tr/pages/") ? f.replace("i18n/tr/pages/", "") : f; // shown inside the page of that name

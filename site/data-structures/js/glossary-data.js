@@ -5,7 +5,7 @@ const parts = (s) => s.split(/\|(?![^(]*\))/);
 const T = (page, id, tr, en, m, me, d, e, on) => ({ page, id, tr, en, m: parts(m), me: parts(me), d, e, on });
 
 export const TERMS = [
-  T("arrays", "dizi", "Dizi", "Array", "dizi(?=\\p{L}|\\b)(?!lim)", "arrays?(?! ?list)", "Aynı türden değerlerin bellekte yan yana durduğu, sıra numarasıyla O(1) erişilen yapı.", "Values of one type side by side in memory, reached by index in O(1)."),
+  T("arrays", "dizi", "Dizi", "Array", "dizi(?=\\p{L}|\\b)(?!lim|nler)", "arrays?(?! ?list)", "Aynı türden değerlerin bellekte yan yana durduğu, sıra numarasıyla O(1) erişilen yapı.", "Values of one type side by side in memory, reached by index in O(1)."),
   T("arrays", "bitisik", "Bitişik bellek", "Contiguous memory", "bitişik bellek", "contiguous memory", "Aralarında boşluk olmayan ardışık hücreler; i. elemanın adresi hesapla bulunur.", "Consecutive cells without gaps; the address of element i is found by arithmetic."),
   T("linked-lists", "dugum", "Düğüm", "Node", "düğüm", "nodes?", "Bir değer ile başka düğümlere başvurular taşıyan nesne.", "An object that holds a value and references to other nodes."),
   T("linked-lists", "bagli-liste", "Bağlı liste", "Linked list", "bağlı liste", "linked lists?", "Her düğümün bir sonrakini gösterdiği dizi; araya eklemek ucuz, i'yi bulmak pahalıdır.", "A sequence in which every node points to the next; cheap to insert into, expensive to find element i."),
@@ -44,8 +44,8 @@ export const TERMS = [
   T("hash-tables", "hash-islevi", "Hash işlevi", "Hash function", "hash işlev|hash fonksiyon", "hash functions?", "Anahtarı 0 … N−1 arası bir hücre numarasına çeviren işlev.", "A function that turns a key into a cell number from 0 to N−1."),
   T("hash-tables", "carpisma", "Çakışma", "Collision", "çakışma(?:lar|yı|nın|da|sı|)(?!\\p{L})", "collisions?", "İki farklı anahtarın aynı hücreye düşmesi.", "Two different keys falling into the same cell.", ["hash-tables", "sets"]),
   T("hash-tables", "zincirleme", "Zincirleme", "Chaining", "zincirleme", "(?:separate )?chaining", "Her hücrede küçük bir liste tutarak çakışmayı çözmek.", "Resolving collisions by keeping a short list in every cell.", ["hash-tables", "sets", "cheatsheet"]),
-  T("hash-tables", "dogrusal-arama", "Doğrusal arama", "Linear probing", "doğrusal arama", "linear probing", "Dolu hücrede bir sonrakine bakmak; dolu bölgeler büyüyüp kümeleşir.", "Looking at the next cell when one is taken; full stretches grow into clusters.", ["hash-tables", "cheatsheet", "projects"]),
-  T("hash-tables", "doluluk", "Doluluk oranı", "Load factor", "doluluk oran", "load factors?", "α = n/N: hücre başına düşen anahtar.", "α = n/N: keys per cell."),
+  T("hash-tables", "dogrusal-arama", "Doğrusal yoklama", "Linear probing", "doğrusal yoklama", "linear probing", "Dolu hücrede bir sonrakine bakmak; dolu bölgeler büyüyüp kümeleşir.", "Looking at the next cell when one is taken; full stretches grow into clusters.", ["hash-tables", "cheatsheet", "projects"]),
+  T("hash-tables", "doluluk", "Doluluk oranı", "Load factor", "doluluk oran", "load factors?", "λ = n/N: hücre başına düşen anahtar.", "λ = n/N: keys per cell."),
   T("hash-tables", "yeniden-hash", "Yeniden yerleştirme", "Rehashing", "yeniden yerleştir", "rehash", "Tablo büyüyünce bütün anahtarların yeni boya göre baştan konması.", "Placing all keys afresh for the new size when the table grows.", ["hash-tables", "projects"]),
   T("sets", "coklu-kume", "Çoklu küme", "Multiset", "çoklu küme", "multisets?", "Bir elemanı birden çok kez tutabilen küme.", "A set that may hold an element more than once."),
   T("sets", "coklu-eslem", "Çoklu eşlem", "Multimap", "çoklu eşlem", "multimaps?", "Bir anahtara birden çok değer bağlayan eşlem.", "A map that links several values to one key."),

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0-1 knapsack · Analysis of Algorithms</title>
+<meta name="description" content="Why a second variable is needed, and why O(nW) is not polynomial.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="knapsack">
+<main><div class="content">
+
+<h1>0-1 knapsack</h1>
+<p class="lead">You take each item as a whole or not at all. This time the subproblem “the first \(k\) items” is not enough; we must also know how much room is left in the bag. This topic teaches when it is necessary to <strong>add a second variable</strong>.</p>
+<div class="callout goals"><ul>
+<li>explain why the subproblem has two variables</li>
+<li>fill the table by hand and recover the items</li>
+<li>say why O(nW) is not polynomial time</li>
+</ul></div>
+<h2 id="why-two">Why two variables?</h2>
+<p>Let us try \(V[k]\) = “the best value from the first \(k\) items”. If we take \(k\), there is \(W - w_k\) of room left; but \(V[k-1]\) was for the full capacity \(W\). The question we need is not in the table. The subproblems must cover <strong>every question that arises after a choice</strong>:</p>
+<div class="formula"><div class="formula-name">\(V[k,c]\): the first \(k\) items, capacity \(c\)</div>
+\[V[k,c] = \begin{cases} 0 & k = 0 \\ V[k-1,c] & w_k > c \\ \max(V[k-1,c],\; v_k + V[k-1,\,c-w_k]) & w_k \le c \end{cases}\]
+</div>
+<div data-widget="algo" data-name="knapsack"></div>
+<p>Each cell looks only at <strong>the row above</strong>: straight up, and \(w_k\) to the left of that. \((n+1)(W+1)\) cells: \(\Theta(nW)\).</p>
+<div data-widget="fill" data-name="knapsack" data-i="1:2 3:7 2:5 4:8" data-w="6"></div>
+<div class="callout key" data-label="Recovering the items">
+<p>Start at \((n, W)\). If \(V[k,c] \ne V[k-1,c]\), item \(k\) was taken: subtract \(w_k\) from \(c\). In either case go one row up.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>What happens if we use a single row \(V[c]\) and scan \(c\) <em>upwards</em>?</p>
+<ol>
+<li data-why="Which row does V[c - wₖ] belong to at that moment?">Nothing, we only save memory</li>
+<li>The same item may be taken more than once</li>
+<li data-why="The whole row is visited for every item.">Some items are skipped</li>
+</ol>
+<div class="explain">\(V[c - w_k]\) was already updated in this round, so it may contain \(k\). That is the right solution of the problem with <em>unlimited copies</em>. For 0-1 scan \(c\) <strong>downwards</strong>.</div>
+</div>
+<h2 id="pseudo">Is \(\Theta(nW)\) polynomial?</h2>
+<p>The size of an input is the number of bits needed to write it. \(W\) takes only \(\log_2 W\) bits; \(W = 2^{50}\) adds 51 bits to the input but \(10^{15}\) columns to the table. The time is polynomial in the <em>value</em> of the number and exponential in its <em>length</em>: <strong>pseudo-polynomial</strong>. Splendid if \(W\) is small, useless if it is large. The problem itself is NP-hard; no truly polynomial algorithm is known.</p>
+<h2 id="subset">Subset sum</h2>
+<p>“Do some of these numbers add up to exactly \(S\)?” The same table with true and false instead of values: \(B[k,s] = B[k-1,s] \text{ or } B[k-1,s-a_k]\). Splitting an inheritance into two equal halves is the same thing with \(S\) = half of the total.</p>
+<div data-widget="pseudo" data-name="subset-sum"><pre class="start">SubsetSum(a, n, S)
+  if S == 0  return true
+  if n == 0  return false
+  if SubsetSum(a, n - 1, S)  return true
+  return a[n] ≤ S and SubsetSum(a, n - 1, S - a[n])</pre><pre class="tests">SubsetSum([3, 34, 4, 12, 5, 2], 6, 9) == true
+SubsetSum([3, 34, 4, 12, 5, 2], 6, 30) == false
+SubsetSum([2, 4, 6], 3, 5) == false
+SubsetSum([7], 1, 0) == true
+[6000] SubsetSum([2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2], 18, 35) == false</pre><pre class="solution">SubsetSum(a, n, S)
+  B = new array [0..n, 0..S]
+  for s = 0 to S: B[0, s] = false
+  B[0, 0] = true
+  for k = 1 to n
+    for s = 0 to S
+      B[k, s] = B[k-1, s]
+      if a[k] ≤ s and B[k-1, s - a[k]]  B[k, s] = true
+  return B[n, S]</pre></div>
+<p>The recursion you start from is right; on the last input it makes hundreds of thousands of calls with only 18 items.</p>
+<div data-widget="drill" data-topic="knapsack"></div>
+
+</div></main>
+</body>
+</html>

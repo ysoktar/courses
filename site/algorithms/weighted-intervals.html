@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ağırlıklı aralıklar · Algoritma Analizi</title>
+<meta name="description" content="Al ya da alma: p(j), bellekli ve yinelemeli çözüm.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="weighted-intervals">
+<main><div class="content">
+
+<h1>Ağırlıklı aralıklar</h1>
+<p class="lead">Salon istekleri geri döndü, ama bu kez her isteğin bir geliri var. En erken bitenler artık yetmez: küçük üç iş, büyük bir işe değmeyebilir. Çözüm tek bir evet–hayır sorusuna dayanır: <em>sonuncu aralık alınsın mı?</em></p>
+<div class="callout goals"><ul>
+<li>p(j)'yi bulmak ve ne işe yaradığını söylemek</li>
+<li>“Al ya da alma” bağıntısını kurmak</li>
+<li>Belleksiz özyinelemenin neden üstel olduğunu göstermek</li>
+<li>Seçilen aralıkları geri çıkarmak</li>
+</ul></div>
+<h2 id="p">\(p(j)\)</h2>
+<p>Aralıkları <strong>bitişe göre</strong> sıralayıp numaralayın. \(p(j)\), \(j\) başlamadan önce (ya da tam o anda) biten son aralığın numarasıdır; yoksa 0. \(j\)'yi alırsanız \(p(j)+1, \dots, j-1\) aralıklarının hepsi onunla çakışır, \(1..p(j)\)'nin hiçbiri çakışmaz. Bitişe göre sıralamanın bütün yararı bu temiz bölünmedir.</p>
+<h2 id="recurrence">Al ya da alma</h2>
+<div class="formula"><div class="formula-name">\(M[j]\): ilk \(j\) aralıkla en büyük gelir</div>
+\[M[0] = 0, \qquad M[j] = \max\bigl(\underbrace{M[j-1]}_{\text{alma}},\; \underbrace{v_j + M[p(j)]}_{\text{al}}\bigr)\]
+</div>
+<div data-widget="algo" data-name="weighted"></div>
+<p>Sıralama \(O(n \log n)\); her \(p(j)\) bitişler üzerinde bir ikili aramayla \(O(\log n)\); tablo \(O(n)\). Toplam \(O(n \log n)\).</p>
+<div data-widget="fill" data-name="weighted" data-r="0-4:5 2-6:7 5-8:4 4-9:6 8-11:3"></div>
+<h2 id="memo">Bellek olmadan</h2>
+<p>Aynı bağıntıyı belleksiz özyinelemeyle yazarsak ne olur? \(p(j) = j - 2\) olan bir girdide (her aralık yalnız komşusuyla çakışıyor) çağrılar Fibonacci gibi büyür:</p>
+<div data-widget="calls" data-call="Opt(7)" data-title="Belleksiz: her soru yeniden" data-open><pre>Opt(j)  // p(j) = max(j - 2, 0)
+  if j == 0  return 0
+  return max(Opt(j-1), 10 + Opt(max(j-2, 0)))</pre></div>
+<div data-widget="calls" data-memo="M" data-call="Opt(7)" data-title="Bellekli: her soru bir kez" data-open><pre>Opt(j)
+  if M[j] ≠ NIL  return M[j]
+  if j == 0  M[j] = 0
+  else  M[j] = max(Opt(j-1), 10 + Opt(max(j-2, 0)))
+  return M[j]</pre></div>
+<div class="callout key" data-label="Bellek süreyi neden doğrusal yapar?">
+<p>Boş hücre sayısını ölçü alın: başta \(n + 1\). Yeni çağrı doğuran her çağrı bir hücre doldurur, yani bu ölçü her seferinde azalır. En çok \(n + 1\) dolduran çağrı, her biri en çok 2 çocuk: toplam \(O(n)\).</p>
+</div>
+<h2 id="solution">Hangi aralıklar?</h2>
+<p>\(M\) yalnız geliri söyler. \(j = n\)'den geriye yürüyün: \(v_j + M[p(j)] > M[j-1]\) ise \(j\) seçilmiştir, \(p(j)\)'ye atlayın; değilse \(j - 1\)'e geçin. \(O(n)\).</p>
+<div class="quiz" data-answer="1">
+<p>Aralıkları başlangıca göre sıralasaydık “ilk \(j\) aralık” alt problemi neden çalışmazdı?</p>
+<ol>
+<li>\(j\) ile çakışmayanlar \(1..k\) biçiminde bir önek oluşturmaz</li>
+<li data-why="İkisi de O(n log n).">Sıralama daha uzun sürerdi</li>
+<li data-why="Gelirler pozitif.">\(M\) negatif olurdu</li>
+</ol>
+<div class="explain">Erken başlayan çok uzun bir aralık \(j\) ile çakışabilir, ondan sonra başlayan kısa biri çakışmayabilir. Kalan küme bir önek değilse tabloda karşılığı yoktur. (Tersten, sonekler üzerinden kurulursa başlangıca göre sıralama da çalışır.)</div>
+</div>
+<div data-widget="pseudo" data-name="weighted"><pre class="start">Weighted(v, p, n)  // v[j]: gelir, p[j] hazır; en büyük toplam gelir
+  return v[n]</pre><pre class="tests">Weighted([3, 6, 4, 8, 5, 4], [0, 0, 1, 1, 2, 3], 6) == 11
+Weighted([5], [0], 1) == 5
+Weighted([2, 9, 2], [0, 0, 1], 3) == 9
+Weighted([4, 5, 4], [0, 0, 1], 3) == 8</pre><pre class="solution">Weighted(v, p, n)
+  M = new array [0..n];  M[0] = 0
+  for j = 1 to n
+    M[j] = max(M[j-1], v[j] + M[p[j]])
+  return M[n]</pre></div>
+<div data-widget="pseudo" data-name="rob"><pre class="start">Stones(v, n)  // yan yana iki taş alınamaz; en büyük toplam
+  return 0</pre><pre class="tests">Stones([2, 7, 9, 3, 1], 5) == 12
+Stones([5], 1) == 5
+Stones([2, 1, 1, 2], 4) == 4
+Stones([4, 9], 2) == 9</pre><pre class="solution">Stones(v, n)
+  M = new array [0..n];  M[0] = 0;  M[1] = v[1]
+  for j = 2 to n
+    M[j] = max(M[j-1], v[j] + M[j-2])
+  return M[n]</pre></div>
+<div data-widget="drill" data-topic="weighted-intervals"></div>
+
+</div></main>
+</body>
+</html>

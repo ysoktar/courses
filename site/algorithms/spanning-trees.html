@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>En küçük yayılan ağaç · Algoritma Analizi</title>
+<meta name="description" content="Kesim özelliği, Kruskal, Prim ve birleşim–bul.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="spanning-trees">
+<main><div class="content">
+
+<h1>En küçük yayılan ağaç</h1>
+<p class="lead">Bütün köyleri en az kabloyla birbirine bağlayın. Burada açgözlülük her biçimiyle işe yarar: en ucuz kenardan başlasanız da, tek bir köyden büyüseniz de. Çünkü ikisi de aynı kurala dayanır: <strong>kesimin en hafif kenarı güvenlidir</strong>.</p>
+<div class="callout goals"><ul>
+<li>Kesim özelliğini ispatlamak</li>
+<li>Kruskal ve Prim'i elle yürütmek ve sürelerini bulmak</li>
+<li>Birleşim–bul yapısını kullanmak</li>
+</ul></div>
+<h2 id="cut">Kesim özelliği</h2>
+<p>Bağlı, yönsüz, ağırlıklı bir çizgede bütün köşeleri çevrimsiz bağlayan \(n - 1\) kenara <strong>yayılan ağaç</strong> denir. Ağırlık toplamı en küçük olanı arıyoruz. Bir <strong>kesim</strong>, köşeleri iki gruba ayırır; uçları ayrı gruplarda olan kenarlar kesimden geçer.</p>
+<div data-widget="proof" data-title="İspatı kurun: en hafif geçen kenar güvenlidir">
+<p>Bir kesimden geçen en hafif kenar \(e\) olsun (ağırlıklar farklı). İddia: \(e\) her en küçük yayılan ağaçtadır.</p>
+<ol>
+<li data-why="Çelişki arıyoruz.">\(e\)'yi içermeyen en küçük bir ağaç \(T\) olduğunu varsayalım.</li>
+<li data-why="Uçları T'de zaten bir yolla bağlıydı.">\(e\)'yi \(T\)'ye eklemek tam bir çevrim oluşturur.</li>
+<li data-why="Karşıya geçen, geri dönmek zorundadır.">Bu çevrim kesimi \(e\)'den başka bir \(e'\) kenarında da geçer.</li>
+<li data-why="Çevrimden bir kenar çıkarmak bağlılığı bozmaz.">\(T\)'ye \(e\)'yi ekleyip \(e'\)'yü çıkaralım: yine yayılan bir ağaçtır.</li>
+<li data-why="e, kesimin en hafif kenarıydı.">\(w(e) < w(e')\) olduğundan yeni ağaç daha hafiftir: çelişki.</li>
+</ol>
+</div>
+<p>Eşit ağırlıklar olabilirse “her” yerine “bazı” gelir. Kardeşi <strong>çevrim özelliği</strong>dir: bir çevrimin en ağır kenarı hiçbir en küçük ağaçta yoktur.</p>
+<h2 id="kruskal">Kruskal</h2>
+<p>Kenarları hafiften ağıra sırala; çevrim oluşturmayan her kenarı al. Alınan \(uv\) kenarı, “\(u\)'nun parçası” ile “kalanlar” arasındaki kesimin en hafifidir; kesim özelliği yeter.</p>
+<div data-widget="algo" data-name="kruskal"></div>
+<p>“Aynı parçadalar mı?” sorusunu <strong>birleşim–bul</strong> yanıtlar: her parça bir ağaç, temsilcisi kök. Kısa ağacı uzunun altına asarsanız <code>Find</code> \(O(\log n)\)'dir. Toplam: sıralama \(O(m \log m) = O(m \log n)\) baskındır.</p>
+<h2 id="prim">Prim</h2>
+<p>Tek köşeden büyü: her adımda ağaçtan dışarı çıkan en hafif kenarı al. Kesim, “ağaçtakiler” ile “ötekiler”dir. Dıştaki her köşenin anahtarı, onu ağaca bağlayan en hafif kenardır.</p>
+<div data-widget="algo" data-name="prim"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Yapı</th><th>Süre</th><th>Ne zaman?</th></tr></thead><tbody><tr><td>Kruskal</td><td>sıralama + birleşim–bul</td><td>\(O(m \log n)\)</td><td>seyrek çizge, kenar listesi</td></tr><tr><td>Prim, ikili yığın</td><td>öncelik kuyruğu</td><td>\(O(m \log n)\)</td><td>seyrek çizge, komşuluk listesi</td></tr><tr><td>Prim, dizi</td><td>her adımda \(n\) anahtar tara</td><td>\(O(n^2)\)</td><td>yoğun çizge (\(m \approx n^2\))</td></tr></tbody></table></div>
+<div class="quiz" data-answer="3">
+<p>Bütün kenarlara 5 eklenirse en küçük yayılan ağaç değişir mi?</p>
+<ol>
+<li data-why="Bu, <em>en kısa yollar</em> için doğru: orada yolların kenar sayısı farklıdır.">Evet, kısa yollar öne geçer</li>
+<li data-why="Kruskal ağırlıkların işaretine değil sırasına bakar.">Yalnız negatif kenar varsa</li>
+<li>Hayır</li>
+</ol>
+<div class="explain">Her yayılan ağacın tam \(n-1\) kenarı vardır; hepsi \(5(n-1)\) ağırlaşır, sıralama değişmez.</div>
+</div>
+<div class="callout example" data-label="Kümeleme">
+<p>Kruskal'ı \(k\) parça kalınca durdurun: noktalar, aralarındaki en küçük uzaklık olabildiğince büyük olan \(k\) kümeye ayrılmış olur. Kalan en ağır \(k - 1\) ağaç kenarını silmekle aynı şeydir.</p>
+</div>
+<div data-widget="pseudo" data-name="prim-matrix"><pre class="start">TreeCost(W, n)  // W[i, j]: ağırlık, tam çizge; dizi kullanan Prim
+  return 0</pre><pre class="tests">TreeCost([[0, 4, 1], [4, 0, 2], [1, 2, 0] ], 3) == 3
+TreeCost([[0, 7], [7, 0] ], 2) == 7
+TreeCost([[0, 3, 8, 5], [3, 0, 6, 9], [8, 6, 0, 2], [5, 9, 2, 0] ], 4) == 10
+TreeCost([[0] ], 1) == 0</pre><pre class="solution">TreeCost(W, n)
+  key = new array [1..n];  done = new array [1..n]
+  for v = 1 to n
+    key[v] = ∞;  done[v] = false
+  key[1] = 0;  cost = 0
+  for i = 1 to n
+    u = 0
+    for v = 1 to n
+      if not done[v] and (u == 0 or key[v] &lt; key[u])  u = v
+    done[u] = true;  cost = cost + key[u]
+    for v = 1 to n
+      if not done[v]  key[v] = min(key[v], W[u, v])
+  return cost</pre></div>
+<div data-widget="drill" data-topic="spanning-trees"></div>
+
+</div></main>
+</body>
+</html>

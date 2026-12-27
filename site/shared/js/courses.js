@@ -73,6 +73,13 @@ export const COURSES = [
     logo: '<rect x="2.500" y="4.500" width="23" height="19" rx="3.500" fill="none" stroke="var(--text-2)" stroke-width="1.700"/><path d="M7 11l4 3.500-4 3.500" fill="none" stroke="var(--accent)" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 18.500h6.500" stroke="var(--accent)" stroke-width="2.600" stroke-linecap="round"/>',
   },
   {
+    id: "algorithms", code: "BİL 331", layout: "suffix", accent: ["#92600a", "#e3b341"],
+    title: "Algoritma Analizi", title_en: "Analysis of Algorithms", brand: "Algoritmalar", brand_en: "Algorithms",
+    desc: "Böl ve fethetten çizgelere yirmi dokuz konu; sözde kodu gerçekten çalıştıran, adımlarını size soran bir atölyeyle.",
+    desc_en: "Twenty-nine topics from divide and conquer to graphs, with a workshop that really runs pseudocode and asks you for the next step.",
+    logo: '<path d="M14 6v4.500M14 10.500 6.500 17M14 10.500 21.500 17" stroke="var(--text-2)" stroke-width="1.800" fill="none"/><rect x="8" y="2.500" width="12" height="7" rx="2" fill="var(--accent)"/><rect x="2" y="17" width="9.500" height="7" rx="2" fill="var(--accent)"/><rect x="16.500" y="17" width="9.500" height="7" rx="2" fill="none" stroke="var(--accent)" stroke-width="2"/>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

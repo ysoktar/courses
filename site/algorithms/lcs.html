@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>En uzun ortak alt dizi · Algoritma Analizi</title>
+<meta name="description" content="Önek alt problemleri, tablo doldurma, geri izleme.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="lcs">
+<main><div class="content">
+
+<h1>En uzun ortak alt dizi</h1>
+<p class="lead">İki metnin farkını gösteren programlar, iki DNA dizisini karşılaştıran biyologlar aynı soruyu sorar: sırasını bozmadan ikisinde de geçen en uzun dizi hangisi? Dinamik programlamanın ders kitabı örneğidir, çünkü her şeyi tek bir soru belirler: <em>son iki harf eşit mi?</em></p>
+<div class="callout goals"><ul>
+<li>Alt dizi ile alt metni ayırmak</li>
+<li>Önekler üzerinden bağıntı kurmak ve ispatlamak</li>
+<li>Tabloyu elle doldurup çözümü geri izlemek</li>
+</ul></div>
+<h2 id="problem">Alt dizi, alt metin değildir</h2>
+<p><strong>Alt dizi</strong>, harflerin bazılarını silerek kalanlardır; yan yana olmaları gerekmez. <code>KTP</code>, <code>KITAP</code>'ın alt dizisidir. \(m\) harfli bir metnin \(2^m\) alt dizisi olduğundan hepsini denemek olanaksızdır.</p>
+<h2 id="recurrence">Son harflere bakın</h2>
+<p>Alt problemler <strong>önekler</strong>dir: \(C[i, j]\), \(X\)'in ilk \(i\) ve \(Y\)'nin ilk \(j\) harfinin en uzun ortak alt dizisinin boyu.</p>
+<div class="formula"><div class="formula-name">Bağıntı</div>
+\[C[i,j] = \begin{cases} 0 & i = 0 \text{ veya } j = 0 \\ C[i-1, j-1] + 1 & x_i = y_j \\ \max(C[i-1, j],\; C[i, j-1]) & x_i \ne y_j \end{cases}\]
+</div>
+<div data-widget="proof" data-title="İspatı kurun: eşit son harf çözüme girer">
+<p>\(x_i = y_j\) olsun. İddia: bu harfle biten bir en uzun ortak alt dizi vardır.</p>
+<ol>
+<li data-why="Bir en iyi çözümle başlarız.">\(Z\), \(X_i\) ile \(Y_j\)'nin en uzun ortak alt dizisi olsun.</li>
+<li data-why="En az biri kullanılmış olmalı.">\(Z\) ne \(x_i\)'yi ne \(y_j\)'yi kullanıyorsa sonuna bu harfi ekler, daha uzununu buluruz: çelişki.</li>
+<li data-why="Harfler aynı, sıra bozulmaz.">Yalnız birini kullanıyorsa, eşleştiği harfin yerine ötekinin sonuncusunu koyabiliriz; boy değişmez.</li>
+<li data-why="Bağıntının ikinci satırı.">Demek ki \(x_i\) ile \(y_j\) eşleşmiş sayılabilir; geri kalanı \(X_{i-1}\) ve \(Y_{j-1}\)'in ortak alt dizisidir.</li>
+</ol>
+</div>
+<p>Eşit değillerse ikisi birden sonda kullanılamaz; en az biri boştadır ve onu silmek hiçbir şey kaybettirmez. Hangisi olduğunu bilmediğimiz için ikisini de dener, büyüğünü alırız.</p>
+<h2 id="table">Tabloyu doldurmak</h2>
+<div data-widget="algo" data-name="lcs"></div>
+<p>Her hücre yalnız üstüne, soluna ve sol çaprazına bakar; o yüzden satır satır doldurmak doğrudur. \((m+1)(n+1)\) hücre, her biri \(O(1)\): süre ve bellek \(\Theta(mn)\). Yalnız <em>boy</em> istenirse iki satır yeter; dizinin kendisi için bütün tablo gerekir.</p>
+<div class="callout key" data-label="Geri izleme">
+<p>\((m, n)\)'den başlayın. Harfler eşitse harfi yazıp çapraza gidin; değilse büyük komşuya (eşitlikte ikisi de olur). Sıfıra gelince durun; harfler <strong>tersten</strong> yazılmıştır. En çok \(m + n\) adım.</p>
+</div>
+<div data-widget="fill" data-name="lcs" data-x="ELMAS" data-y="KEMAL"></div>
+<div class="quiz" data-answer="2">
+<p>\(C[i,j]\) ile \(C[i-1,j]\) arasındaki fark en çok kaç olabilir?</p>
+<ol>
+<li data-why="Bir harf eklemek ortak alt diziyi uzatabilir.">0</li>
+<li>1</li>
+<li data-why="Tek bir yeni harf yalnız bir kez eşleşir.">\(j\)</li>
+</ol>
+<div class="explain">Tek yeni harf en çok bir eşleşme katar. Doldurduğunuz tabloda komşular arasında 2 fark görürseniz hesap yanlıştır; hızlı bir denetim.</div>
+</div>
+<h2 id="variants">İki kardeş problem</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Problem</th><th>\(C[i,j]\)</th><th>Yanıt nerede?</th></tr></thead><tbody><tr><td>en uzun ortak <strong>alt metin</strong> (yan yana)</td><td>eşitse \(C[i-1,j-1]+1\), değilse <strong>0</strong></td><td>tablonun en büyüğü</td></tr><tr><td>düzenleme uzaklığı (ekle, sil, değiştir)</td><td>eşitse çapraz; değilse \(1 + \min\)(üst, sol, çapraz)</td><td>\(C[m,n]\)</td></tr></tbody></table></div>
+<div data-widget="pseudo" data-name="edit-distance"><pre class="start">EditDistance(X, Y, m, n)  // X'i Y'ye çeviren en az ekleme, silme, değiştirme
+  return 0</pre><pre class="tests">EditDistance("KEDI", "KENDI", 4, 5) == 1
+EditDistance("ARABA", "ARABA", 5, 5) == 0
+EditDistance("MASA", "KASE", 4, 4) == 2
+EditDistance("OK", "", 2, 0) == 2
+[2500] EditDistance("ABCABCABCABC", "CBACBACBACBA", 12, 12) == 8</pre><pre class="solution">EditDistance(X, Y, m, n)
+  C = new array [0..m, 0..n]
+  for i = 0 to m: C[i, 0] = i
+  for j = 0 to n: C[0, j] = j
+  for i = 1 to m
+    for j = 1 to n
+      if X[i] == Y[j]  C[i, j] = C[i-1, j-1]
+      else  C[i, j] = 1 + min(C[i-1, j], C[i, j-1], C[i-1, j-1])
+  return C[m, n]</pre></div>
+<div data-widget="drill" data-topic="lcs"></div>
+
+</div></main>
+</body>
+</html>

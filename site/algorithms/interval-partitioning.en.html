@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rooms and the fractional knapsack · Analysis of Algorithms</title>
+<meta name="description" content="Intervals in as few rooms as possible, the depth bound, the fractional knapsack.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="interval-partitioning">
+<main><div class="content">
+
+<h1>Rooms and the fractional knapsack</h1>
+<p class="lead">Last time we had one room and dropped requests. This time no request may be refused; we want to use few rooms. The proof is different, too: find a bound that nobody can beat and reach exactly that.</p>
+<div class="callout goals"><ul>
+<li>say why the depth is a lower bound</li>
+<li>assign rooms in O(n log n) with a priority queue</li>
+<li>prove why value per unit is the right measure for the fractional knapsack</li>
+</ul></div>
+<h2 id="rooms">How many rooms at least?</h2>
+<p>The start and finish of \(n\) lectures are given; two lectures in one room must not overlap. Place all lectures in <strong>as few rooms as possible</strong>.</p>
+<div class="callout key" data-label="Depth">
+<p>Let \(d\) be the largest number of lectures going on at the same moment. At that moment the \(d\) lectures must be in different rooms, so <strong>every solution uses at least \(d\) rooms</strong>. If an algorithm makes do with \(d\) rooms, it is proved to be optimal at once.</p>
+</div>
+<p>First break the rule that comes to mind: “fill one room by earliest finish, then go on with what is left”.</p>
+<div data-widget="counter" data-kinds="first"></div>
+<p>The right rule sorts <strong>by start</strong>: each lecture takes a free room if there is one and a new room otherwise.</p>
+<div data-widget="algo" data-name="rooms"></div>
+<div data-widget="proof" data-title="Build the proof: exactly d rooms">
+<p>Claim: the algorithm never opens more than \(d\) rooms.</p>
+<ol>
+<li data-why="Let r be the last room opened.">Suppose room number \(r\) was opened because of lecture \(j\).</li>
+<li data-why="Otherwise j would have gone there.">At that moment each of the other \(r - 1\) rooms holds a lecture that ends after \(s_j\).</li>
+<li data-why="This is where sorting by start is used.">Lectures are handled by start, so all of these started at \(s_j\) or earlier.</li>
+<li data-why="They all contain s_j.">So at the moment \(s_j\) there are \(r\) lectures going on, \(j\) included.</li>
+<li data-why="Together with the lower bound: exactly d rooms.">By the definition of depth, \(r \le d\).</li>
+</ol>
+</div>
+<p>Time: sorting \(O(n \log n)\). To find a free room we need not look at all of them; the one that gets <strong>free first</strong> is enough. We keep the rooms in a priority queue by the time they get free: \(O(\log n)\) per lecture.</p>
+<div class="quiz" data-answer="2">
+<p>If only the <em>number</em> of rooms were asked, how could we find it without a queue?</p>
+<ol>
+<li data-why="That ignores overlaps: two short lectures at the same hour need two rooms.">Add up the lengths and divide by the length of the day</li>
+<li>Sort all starts and finishes, scan them counting +1 / −1; the largest value</li>
+<li data-why="Its length says nothing about how many overlap.">Look at the longest lecture</li>
+</ol>
+<div class="explain">The counter holds the number of lectures going on; its maximum is the depth. If a finish and a start coincide, the finish goes first.</div>
+</div>
+<h2 id="fractional">The fractional knapsack</h2>
+<p>A bag of capacity \(W\) and goods with weight \(w_i\) and value \(v_i\): flour, rice, gold dust. You may take <strong>any fraction</strong> of each. Make the total value as large as possible.</p>
+<div data-widget="algo" data-name="fractional"></div>
+<p>Taking the most valuable misleads, and so does taking the lightest; the right measure is <strong>value per unit</strong> \(v_i / w_i\). The time is \(O(n \log n)\) for sorting.</p>
+<div data-widget="proof" data-title="Build the proof: value per unit is the right measure">
+<p>Let \(\rho_i = v_i/w_i\) be decreasing. Claim: taking as much as possible of each in this order is optimal.</p>
+<ol>
+<li data-why="They agree on all items before it.">Take an optimal solution \(O\) different from the greedy one; let \(i\) be the first item where they differ.</li>
+<li data-why="It cannot take more.">Greedy took the most of \(i\) that was possible; so \(O\) took less of \(i\).</li>
+<li data-why="Otherwise we could add i to O and improve it.">\(O\) fills the capacity, so it has more of some later item \(j\).</li>
+<li data-why="The capacity stays the same.">In \(O\) replace a small weight \(\varepsilon\) of \(j\) by \(i\): the value changes by \(\varepsilon(\rho_i - \rho_j) \ge 0\).</li>
+<li data-why="So greedy is optimal, too.">Repeating this turns \(O\) into the greedy solution without ever losing value.</li>
+</ol>
+</div>
+<p>The proof rests on being able to <em>cut</em>. When items are whole (a TV set, a book) we cannot exchange an \(\varepsilon\), and the rule collapses:</p>
+<div data-widget="counter" data-kinds="ratio"></div>
+<p>The version with whole items is the <a href="knapsack.en.html">0-1 knapsack</a>, which needs dynamic programming.</p>
+<div data-widget="pseudo" data-name="depth"><pre class="start">Rooms(s, f, n)  // s and f are given sorted, each by itself; the fewest rooms
+  return n</pre><pre class="tests">Rooms([0, 0, 0, 4, 4, 8], [3, 3, 7, 7, 11, 11], 6) == 3
+Rooms([1, 2, 3], [2, 3, 4], 3) == 1
+Rooms([1, 1, 1], [5, 6, 7], 3) == 3
+Rooms([0], [1], 1) == 1</pre><pre class="solution">Rooms(s, f, n)
+  open = 0;  d = 0;  j = 1
+  for i = 1 to n
+    while f[j] ≤ s[i]      // take off those that have ended
+      open = open - 1;  j = j + 1
+    open = open + 1
+    d = max(d, open)
+  return d</pre></div>
+<div data-widget="drill" data-topic="interval-partitioning"></div>
+
+</div></main>
+</body>
+</html>

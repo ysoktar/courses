@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Longest common subsequence · Analysis of Algorithms</title>
+<meta name="description" content="Subproblems on prefixes, filling the table, tracing back.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="lcs">
+<main><div class="content">
+
+<h1>Longest common subsequence</h1>
+<p class="lead">Programs that show the difference between two texts and biologists who compare two strands of DNA ask the same question: what is the longest sequence that occurs in both, in order? It is the textbook example of dynamic programming, because a single question decides everything: <em>are the last two letters equal?</em></p>
+<div class="callout goals"><ul>
+<li>tell a subsequence from a substring</li>
+<li>set up and prove a recurrence on prefixes</li>
+<li>fill the table by hand and trace the solution back</li>
+</ul></div>
+<h2 id="problem">A subsequence is not a substring</h2>
+<p>A <strong>subsequence</strong> is what remains after deleting some letters; they need not be neighbours. <code>KTP</code> is a subsequence of <code>KITAP</code>. A text of \(m\) letters has \(2^m\) subsequences, so trying them all is out of the question.</p>
+<h2 id="recurrence">Look at the last letters</h2>
+<p>The subproblems are <strong>prefixes</strong>: \(C[i, j]\) is the length of a longest common subsequence of the first \(i\) letters of \(X\) and the first \(j\) of \(Y\).</p>
+<div class="formula"><div class="formula-name">The recurrence</div>
+\[C[i,j] = \begin{cases} 0 & i = 0 \text{ or } j = 0 \\ C[i-1, j-1] + 1 & x_i = y_j \\ \max(C[i-1, j],\; C[i, j-1]) & x_i \ne y_j \end{cases}\]
+</div>
+<div data-widget="proof" data-title="Build the proof: equal last letters belong to the solution">
+<p>Let \(x_i = y_j\). Claim: there is a longest common subsequence that ends with this letter.</p>
+<ol>
+<li data-why="We start with an optimal solution.">Let \(Z\) be a longest common subsequence of \(X_i\) and \(Y_j\).</li>
+<li data-why="At least one of them must be used.">If \(Z\) uses neither \(x_i\) nor \(y_j\), we can add this letter at its end and get a longer one: a contradiction.</li>
+<li data-why="The letters are equal and the order is kept.">If it uses only one, its partner can be replaced by the last letter of the other text; the length stays the same.</li>
+<li data-why="The second line of the recurrence.">So we may assume that \(x_i\) and \(y_j\) are matched; the rest is a common subsequence of \(X_{i-1}\) and \(Y_{j-1}\).</li>
+</ol>
+</div>
+<p>If they are not equal, both cannot be used at the end; at least one of them is idle and deleting it loses nothing. We do not know which, so we try both and take the larger.</p>
+<h2 id="table">Filling the table</h2>
+<div data-widget="algo" data-name="lcs"></div>
+<p>Each cell looks only up, left and diagonally up-left, so going row by row is right. \((m+1)(n+1)\) cells with \(O(1)\) each: time and space \(\Theta(mn)\). If you need only the <em>length</em>, two rows are enough; for the sequence itself you need the whole table.</p>
+<div class="callout key" data-label="Tracing back">
+<p>Start at \((m, n)\). If the letters are equal, write the letter and go diagonally; if not, go to the larger neighbour (either one if they are equal). Stop at zero; the letters come out <strong>backwards</strong>. At most \(m + n\) steps.</p>
+</div>
+<div data-widget="fill" data-name="lcs" data-x="ELMAS" data-y="KEMAL"></div>
+<div class="quiz" data-answer="2">
+<p>How large can the difference between \(C[i,j]\) and \(C[i-1,j]\) be?</p>
+<ol>
+<li data-why="One more letter can make it longer.">0</li>
+<li>1</li>
+<li data-why="A single new letter can be matched only once.">\(j\)</li>
+</ol>
+<div class="explain">One new letter adds at most one match. If neighbours in your table differ by 2, something is wrong: a quick check.</div>
+</div>
+<h2 id="variants">Two related problems</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Problem</th><th>\(C[i,j]\)</th><th>Where is the answer?</th></tr></thead><tbody><tr><td>longest common <strong>substring</strong> (neighbours)</td><td>\(C[i-1,j-1]+1\) if equal, otherwise <strong>0</strong></td><td>the largest cell</td></tr><tr><td>edit distance (insert, delete, replace)</td><td>the diagonal if equal; otherwise \(1 + \min\)(up, left, diagonal)</td><td>\(C[m,n]\)</td></tr></tbody></table></div>
+<div data-widget="pseudo" data-name="edit-distance"><pre class="start">EditDistance(X, Y, m, n)  // the fewest insertions, deletions, replacements from X to Y
+  return 0</pre><pre class="tests">EditDistance("KEDI", "KENDI", 4, 5) == 1
+EditDistance("ARABA", "ARABA", 5, 5) == 0
+EditDistance("MASA", "KASE", 4, 4) == 2
+EditDistance("OK", "", 2, 0) == 2
+[2500] EditDistance("ABCABCABCABC", "CBACBACBACBA", 12, 12) == 8</pre><pre class="solution">EditDistance(X, Y, m, n)
+  C = new array [0..m, 0..n]
+  for i = 0 to m: C[i, 0] = i
+  for j = 0 to n: C[0, j] = j
+  for i = 1 to m
+    for j = 1 to n
+      if X[i] == Y[j]  C[i, j] = C[i-1, j-1]
+      else  C[i, j] = 1 + min(C[i-1, j], C[i, j-1], C[i-1, j-1])
+  return C[m, n]</pre></div>
+<div data-widget="drill" data-topic="lcs"></div>
+
+</div></main>
+</body>
+</html>

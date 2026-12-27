@@ -2,7 +2,8 @@
 import { t } from "../js/i18n.js";
 
 /**
- * A scene: { nodes: [{ id, x, y, w?, h?, shape, text, sub?, top?, tone? }], edges: [{ a, b, tone?, arrow?, bend?, side?, dx?, label? }] }.
+ * A scene: { nodes: [{ id, x, y, w?, h?, shape, text, sub?, top?, tone? }], edges: [{ a, b, tone?, arrow?, bend?, side?, dx?, label?, mark? }] }.
+ *   mark   the label is a weight, written on the edge itself
  *   shape  "circle" | "cell" | "node" (with a pointer field) | "text" | "nil"
  *   tone   on (looked at) · hit (found, done) · new · gone · dim · red · black
  * A frame: { scene, note, line, focus, counts }: focus is the id of the node the operation looks at now.

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quicksort · Analysis of Algorithms</title>
+<meta name="description" content="Partition, the random pivot, the worst and the expected case.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="quicksort">
+<main><div class="content">
+
+<h1>Quicksort</h1>
+<p class="lead">Merge sort does its work while combining; quicksort does it while <em>dividing</em>. It picks an element, puts the smaller ones to its left and the larger ones to its right, and sorts the two sides. Nothing is left to combine. Its worst case is bad, but once we roll dice no input can force it on us.</p>
+<div class="callout goals"><ul>
+<li>run partition by hand and state its invariant</li>
+<li>write the recurrences of the best and the worst case</li>
+<li>show with indicator variables that the expected time is O(n log n)</li>
+</ul></div>
+<h2 id="partition">Partition</h2>
+<p>The pivot is the last element: \(x = A[r]\). \(j\) walks from start to end; when it sees an element <code>≤ x</code> it throws it to the end of the region of small ones.</p>
+<div data-widget="algo" data-name="partition"></div>
+<div class="callout key" data-label="The invariant: four regions">
+<p>At the start of every round \(A[p..i] \le x\), \(A[i+1..j-1] > x\), \(A[j..r-1]\) has not been looked at, and \(A[r] = x\).</p>
+</div>
+<p>When the loop ends the third region is empty; the pivot changes places with the first of the large ones and is in the middle. It is now in its <strong>final place</strong> and never moves again. Every element was looked at once: \(n - 1\) comparisons, \(\Theta(n)\), no extra array.</p>
+<h2 id="sort">The whole algorithm</h2>
+<div data-widget="algo" data-name="quicksort"></div>
+<h2 id="cases">Two extremes</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Pivot</th><th>Recurrence</th><th>Time</th></tr></thead><tbody><tr><td>always the smallest or the largest</td><td>\(T(n) = T(n-1) + n\)</td><td>\(\Theta(n^2)\)</td></tr><tr><td>always the median</td><td>\(T(n) = 2T(n/2) + n\)</td><td>\(\Theta(n \log n)\)</td></tr><tr><td>always splits 1 to 9</td><td>\(T(n) = T(\frac{n}{10}) + T(\frac{9n}{10}) + n\)</td><td>\(\Theta(n \log n)\)</td></tr></tbody></table></div>
+<p>The third row is a surprise. Even with a split that looks bad, the longest branch has \(\log_{10/9} n = \Theta(\log n)\) levels, and each level has at most \(n\) work. A split by any <em>constant ratio</em> is enough; this is why quicksort is fast in practice.</p>
+<div data-widget="measured" data-kinds="merge,last,random"></div>
+<p>If the pivot is always the last element, the worst input is an <strong>array that is already sorted</strong>, one of the most common inputs in real life. A random pivot does not remove the worst case; it takes it away from the input and hands it to the dice. There are no bad <em>inputs</em> any more, only bad <em>luck</em>.</p>
+<h2 id="expected">Expected time</h2>
+<p>The time is proportional to the number of comparisons \(X\). Let the elements in sorted order be \(z_1 < z_2 < \dots < z_n\). Let \(X_{ij}\) be 1 if \(z_i\) and \(z_j\) are compared and 0 otherwise. Two elements are compared <strong>at most once</strong> (when one is the pivot, which then drops out), so \(X = \sum_{i<j} X_{ij}\).</p>
+<p>When are \(z_i\) and \(z_j\) compared? When the <strong>first pivot chosen</strong> from \(z_i, z_{i+1}, \dots, z_j\) is \(z_i\) or \(z_j\). If one in between is chosen first, the two fall on different sides and never meet. The set has \(j - i + 1\) elements, all equally likely:</p>
+<div class="formula"><div class="formula-name">Expected number of comparisons</div>
+\[E[X] = \sum_{i<j} \frac{2}{j - i + 1} = \sum_{i=1}^{n-1}\sum_{k=2}^{n-i+1} \frac2k \;\le\; \sum_{i=1}^{n} 2 \ln n = O(n \log n)\]
+</div>
+<p>This is the power of indicator variables: expectations add up even when the events depend on each other.</p>
+<div class="quiz" data-answer="1">
+<p>Among 10 distinct elements, how likely is it that the 3rd and the 7th smallest are compared?</p>
+<ol>
+<li>\(2/5\)</li>
+<li data-why="Only the elements between them matter; pivots outside do not separate them.">\(2/10\)</li>
+<li data-why="The set is 3, 4, 5, 6, 7: five elements, two of them good.">\(1/4\)</li>
+</ol>
+<div class="explain">The first one chosen of \(j - i + 1 = 7 - 3 + 1 = 5\) elements must be one of the two ends: \(2/5\). For two neighbours it is \(2/2 = 1\): neighbours are <em>always</em> compared, or we could not know their order.</div>
+</div>
+<div class="callout note" data-label="“Expected” and “average” are not the same">
+<p><strong>Expected time:</strong> the algorithm rolls the dice; the result holds for <em>every</em> input. <strong>Average case:</strong> the input is assumed to be random; real inputs may not be.</p>
+</div>
+<div data-widget="pseudo" data-name="partition-evens"><pre class="start">EvensFirst(A, n)     // bring the even numbers to the front (in place, in one pass); return how many there are
+  return 0</pre><pre class="tests">EvensFirst([1, 2, 3, 4], 4) == 2
+EvensFirst([7, 9], 2) == 0
+A = [5, 8, 3, 6, 1]; EvensFirst(A, 5); A[1] mod 2 + A[2] mod 2 == 0
+A = [5, 8, 3, 6, 1]; EvensFirst(A, 5); A[3] mod 2 + A[4] mod 2 + A[5] mod 2 == 3
+[2200] EvensFirst(Shuffled(400), 400) == 200</pre><pre class="solution">EvensFirst(A, n)
+  i = 0
+  for j = 1 to n
+    if A[j] mod 2 == 0
+      i = i + 1
+      swap A[i], A[j]
+  return i</pre></div>
+<div data-widget="drill" data-topic="quicksort"></div>
+
+</div></main>
+</body>
+</html>

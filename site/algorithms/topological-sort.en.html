@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topological sort · Analysis of Algorithms</title>
+<meta name="description" content="DAGs, sorting by finishing times, and counting on a DAG.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="topological-sort">
+<main><div class="content">
+
+<h1>Topological sort</h1>
+<p class="lead">No jacket before the shirt, no roof before the foundation. From arrows that say “this must come before that” we want one order that suits them all. DFS gives it almost for free: line up the vertices in reverse order of closing.</p>
+<div class="callout goals"><ul>
+<li>check whether an order is topological</li>
+<li>prove why the reverse closing order is right</li>
+<li>count and find longest paths on a DAG in topological order</li>
+</ul></div>
+<h2 id="definition">Definition and limits</h2>
+<p>A <strong>topological order</strong> of a directed graph lists the vertices so that \(u\) comes before \(v\) for every edge \(u \to v\). If there is a cycle, no such order exists: not everybody can come before everybody else. A directed graph without cycles is a <strong>DAG</strong>; every DAG has at least one topological order and usually many.</p>
+<div data-widget="algo" data-name="topological"></div>
+<div data-widget="proof" data-title="Build the proof: the reverse closing order is right">
+<p>Let \(G\) be a DAG and \(u \to v\) an edge. Claim: \(f[u] > f[v]\).</p>
+<ol>
+<li data-why="Neighbours are visited while u is open.">Consider the moment when \(u \to v\) is looked at; \(u\) is grey.</li>
+<li data-why="That would be a back edge and so a cycle.">\(v\) cannot be grey.</li>
+<li data-why="The parenthesis rule.">If \(v\) is white, it opens and closes inside \(u\): \(f[v] < f[u]\).</li>
+<li data-why="All three colours are covered.">If \(v\) is black, it is already closed while \(u\) is open: \(f[v] < f[u]\).</li>
+</ol>
+</div>
+<p>Every vertex is put at the <em>front</em> of the list when it closes: no sorting is needed and the time is that of DFS, \(O(n + m)\). (Sorting by closing time in \(O(n \log n)\) is a common needless step.)</p>
+<div class="callout note" data-label="The other way: in-degrees">
+<p>Take a vertex without incoming edges, write it down, delete it with its outgoing edges, repeat. A DAG always has such a vertex (otherwise following edges backwards leads us into a cycle). If no candidate is left before the vertices run out, the graph has a cycle. With counters for the degrees this is \(O(n+m)\), too.</p>
+</div>
+<h2 id="dp">Dynamic programming on a DAG</h2>
+<p>A topological order is exactly the rule “each cell after the ones it reads”. How many different paths lead from \(s\) to \(t\)? \(P[t] = 1\), and for the other vertices \(P[u] = \sum_{u \to v} P[v]\):</p>
+<div data-widget="algo" data-name="paths"></div>
+<p>The <em>number</em> of paths can be exponential; counting them is linear. The same pattern finds the <strong>longest path</strong> of a DAG in \(O(n+m)\); for general graphs no polynomial method is known.</p>
+<div class="quiz" data-answer="2">
+<p>Edges: \(a \to b\), \(a \to c\), \(b \to d\), \(c \to d\). How many topological orders are there?</p>
+<ol>
+<li data-why="There is no edge between b and c.">1</li>
+<li>2</li>
+<li data-why="a must be first and d last.">4</li>
+</ol>
+<div class="explain">\(a\) first, \(d\) last; \(b, c\) can be arranged in two ways.</div>
+</div>
+<div data-widget="pseudo" data-name="longest-path"><pre class="start">L = NIL  // variables that every algorithm sees
+
+Semesters(Adj, n)  // Adj[u]: courses that need u first. The fewest terms?
+  return n</pre><pre class="tests">Semesters([[2], [3], [] ], 3) == 3
+Semesters([[], [], [] ], 3) == 1
+Semesters([[3], [3], [4], [] ], 4) == 3
+Semesters([[2, 3], [5], [4], [5], [] ], 5) == 4</pre><pre class="solution">L = NIL  // variables that every algorithm sees
+
+Semesters(Adj, n)  // the longest chain of prerequisites
+  L = new array [1..n]
+  for u = 1 to n: L[u] = 0
+  best = 0
+  for u = 1 to n: best = max(best, Longest(Adj, u))
+  return best
+
+Longest(Adj, u)
+  if L[u] == 0
+    L[u] = 1
+    for each v in Adj[u]
+      L[u] = max(L[u], 1 + Longest(Adj, v))
+  return L[u]</pre></div>
+<div data-widget="drill" data-topic="topological-sort"></div>
+
+</div></main>
+</body>
+</html>

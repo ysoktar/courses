@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karşılaştırmanın sınırı · Algoritma Analizi</title>
+<meta name="description" content="Karar ağacı, Ω(n log n), sayarak ve basamak basamak sıralama.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="linear-sorting">
+<main><div class="content">
+
+<h1>Karşılaştırmanın sınırı</h1>
+<p class="lead">Merge sort'tan daha iyi bir sıralama algoritması bulmaya çalışan herkes aynı duvara çarpar: \(n \log n\). Bu bir beceriksizlik değil, bir teoremdir. Duvarın öbür yanına geçmenin tek yolu, öğeleri karşılaştırmayı bırakmaktır.</p>
+<div class="callout goals"><ul>
+<li>Karar ağacıyla Ω(n log n) alt sınırını ispatlamak</li>
+<li>Sayarak sıralamayı yürütmek ve kararlı olduğunu göstermek</li>
+<li>Basamak sıralamasının neden son basamaktan başladığını açıklamak</li>
+<li>Tabanı seçerek süreyi en aza indirmek</li>
+</ul></div>
+<h2 id="tree">Karar ağacı</h2>
+<p>Karşılaştırmaya dayalı bir algoritma öğeler hakkında yalnız “\(a_i \le a_j\) mi?” diye sorabilir. Her soru bir düğüm, her yanıt bir dal, algoritmanın durduğu yer bir yapraktır. Yaprakta bir sıralama yazar. Üç öğe için:</p>
+<figure class="draw">
+<svg viewBox="0 0 620 250" role="img" aria-label="Üç öğeyi sıralayan karar ağacı">
+<g stroke="var(--axis)" stroke-width="1.600"><path d="M310 28L160 88M310 28L460 88M160 88L80 150M160 88L240 150M460 88L380 150M460 88L540 150M240 150L180 215M240 150L268 215M380 150L356 215M380 150L444 215"/></g>
+<g fill="var(--surface)" stroke="var(--accent)" stroke-width="1.800"><rect x="265" y="12" width="90" height="30" rx="15"/><rect x="115" y="73" width="90" height="30" rx="15"/><rect x="415" y="73" width="90" height="30" rx="15"/><rect x="195" y="135" width="90" height="30" rx="15"/><rect x="335" y="135" width="90" height="30" rx="15"/></g>
+<g fill="var(--surface-2)" stroke="var(--text-2)"><rect x="35" y="137" width="90" height="28" rx="4"/><rect x="495" y="137" width="90" height="28" rx="4"/><rect x="140" y="204" width="80" height="28" rx="4"/><rect x="228" y="204" width="80" height="28" rx="4"/><rect x="316" y="204" width="80" height="28" rx="4"/><rect x="404" y="204" width="80" height="28" rx="4"/></g>
+<g font-size="14" text-anchor="middle" fill="var(--text)"><text x="310" y="32">a ≤ b ?</text><text x="160" y="93">b ≤ c ?</text><text x="460" y="93">b ≤ c ?</text><text x="240" y="155">a ≤ c ?</text><text x="380" y="155">a ≤ c ?</text><text x="80" y="156">a b c</text><text x="540" y="156">c b a</text><text x="180" y="223">a c b</text><text x="268" y="223">c a b</text><text x="356" y="223">b a c</text><text x="444" y="223">b c a</text></g>
+<g font-size="12" fill="var(--text-2)"><text x="205" y="52">evet</text><text x="395" y="52">hayır</text></g>
+</svg>
+<figcaption>Sol dal “evet”, sağ dal “hayır”. Altı sıralanış, altı yaprak; en uzun yol üç soru.</figcaption>
+</figure>
+<div data-widget="proof" data-title="İspatı kurun: en az n log n">
+<p>İddia: karşılaştırmaya dayalı her sıralama algoritması en kötü durumda \(\Omega(n \log n)\) karşılaştırma yapar.</p>
+<ol>
+<li data-why="Hiçbiri baştan elenemez.">\(n\) farklı öğenin \(n!\) sıralanışı vardır ve hepsi doğru yanıt olabilir.</li>
+<li data-why="İki ayrı sıralanış aynı yaprakta bitemez.">Demek ki ağacın en az \(n!\) yaprağı vardır.</li>
+<li data-why="Her düzeyde en çok iki katına çıkar.">Yüksekliği \(h\) olan ikili ağacın en çok \(2^h\) yaprağı olur.</li>
+<li data-why="En kötü durumdaki karşılaştırma sayısı h'dir.">\(2^h \ge n!\), yani \(h \ge \log_2 (n!)\).</li>
+<li data-why="Çarpanların büyük yarısı en az n/2'dir.">\(n! \ge (n/2)^{n/2}\) olduğundan \(h \ge \frac n2 \log_2 \frac n2 = \Omega(n \log n)\).</li>
+</ol>
+</div>
+<div data-widget="adversary"></div>
+<p>Aynı yöntem başka problemlere de sınır koyar: sıralı bir dizide arama yapan karar ağacının en az \(n + 1\) yaprağı vardır (her yer ve “yok”), demek ki \(\Omega(\log n)\) gerekir; ikili aramadan iyisi yoktur.</p>
+<h2 id="counting">Sayarak sıralama</h2>
+<p>Öğeler \(0..k\) arasında tam sayılarsa karşılaştırmaya gerek yoktur: her değerden kaç tane olduğunu sayar, birikimli toplamla her değerin <strong>bittiği yeri</strong> buluruz.</p>
+<div data-widget="algo" data-name="counting"></div>
+<p>Süre \(\Theta(n + k)\). \(k = O(n)\) ise doğrusaldır; \(k = n^2\) ise merge sort'tan kötüdür. Alt sınırla çelişmez: <code>C[A[j]&#93;</code> bir karşılaştırma değil, değeri <em>adres olarak</em> kullanmaktır.</p>
+<div class="callout key" data-label="Neden sondan başa?">
+<p><code>C[v]</code>, \(v\)'lerin <em>son</em> yerini tutar. Diziyi sondan taradığımız için en sondaki \(v\) en son yere, ondan önceki bir öncesine konur; eşitlerin sırası korunur, yani sıralama <strong>kararlıdır</strong>. Baştan tarasaydık sonuç yine sıralı olur ama eşitler ters dönerdi.</p>
+</div>
+<h2 id="radix">Basamak basamak sıralama</h2>
+<div data-widget="algo" data-name="radix"></div>
+<div data-widget="proof" data-title="İspatı kurun: son basamaktan başlamak doğrudur">
+<p>İddia: \(t\) tur sonra sayılar son \(t\) basamaklarına göre sıralıdır.</p>
+<ol>
+<li data-why="Taban.">\(t\) üzerinden tümevarım; \(t = 1\) iken bir tur son basamağa göre sıralar.</li>
+<li data-why="Varsayım.">\(t - 1\) tur sonra son \(t-1\) basamağa göre sıralı olduklarını varsayalım.</li>
+<li data-why="O basamak öncekilerden önemlidir.">\(t\)'inci basamakları farklı iki sayıyı bu tur doğru sıraya koyar.</li>
+<li data-why="Kararlılık tam burada gerekir.">\(t\)'inci basamakları eşitse kararlı sıralama önceki sıralarını bozmaz; o da varsayım gereği doğrudur.</li>
+</ol>
+</div>
+<div class="formula"><div class="formula-name">\(n\) sayı, \(d\) basamak, taban \(B\)</div>
+\[T = \Theta(d\,(n + B))\]
+</div>
+<p>Taban seçimi bizimdir. Sayılar \(0 .. n^3 - 1\) arasındaysa taban 10'da yaklaşık \(3\log_{10} n\) basamak vardır: \(\Theta(n \log n)\). Taban \(n\)'de ise yalnız <strong>3</strong> basamak: \(3(n + n) = \Theta(n)\). Genel kural: değerler \(n\)'nin sabit bir kuvvetinden küçükse taban \(n\) seçip doğrusal sürede sıralarsınız.</p>
+<div class="quiz" data-answer="3">
+<p>\(n\) sayı, hepsi \(0 .. n^{\log n}\) arasında. Taban \(n\) ile süre?</p>
+<ol>
+<li data-why="Basamak sayısı sabit mi?">\(\Theta(n)\)</li>
+<li>\(\Theta(n^2)\)</li>
+<li>\(\Theta(n \log n)\)</li>
+</ol>
+<div class="explain">\(\log_n (n^{\log n}) = \log n\) basamak, her tur \(\Theta(n)\): toplam \(\Theta(n \log n)\); merge sort'tan daha iyi değil.</div>
+</div>
+<h2 id="compare">Sıralamalar yan yana</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Algoritma</th><th>En kötü</th><th>Beklenen</th><th>Yerinde</th><th>Kararlı</th></tr></thead><tbody><tr><td>eklemeli</td><td>\(\Theta(n^2)\)</td><td>\(\Theta(n^2)\)</td><td>✓</td><td>✓</td></tr><tr><td>birleştirmeli</td><td>\(\Theta(n \log n)\)</td><td>\(\Theta(n \log n)\)</td><td>✗</td><td>✓</td></tr><tr><td>quicksort</td><td>\(\Theta(n^2)\)</td><td>\(\Theta(n \log n)\)</td><td>✓</td><td>✗</td></tr><tr><td>heapsort</td><td>\(\Theta(n \log n)\)</td><td>\(\Theta(n \log n)\)</td><td>✓</td><td>✗</td></tr><tr><td>sayarak</td><td>\(\Theta(n + k)\)</td><td>\(\Theta(n + k)\)</td><td>✗</td><td>✓</td></tr><tr><td>basamak</td><td>\(\Theta(d(n + B))\)</td><td>\(\Theta(d(n + B))\)</td><td>✗</td><td>✓</td></tr></tbody></table></div>
+<div data-widget="pseudo" data-name="missing"><pre class="start">HowMany(A, n, k, a, b)
+  // A'nın değerleri 0..k. a..b aralığında kaç öğe var?
+  // Önce C'yi kur, sonra O(1)'de yanıtla
+  c = 0
+  for i = 1 to n
+    if a ≤ A[i] and A[i] ≤ b  c = c + 1
+  return c</pre><pre class="tests">HowMany([1, 4, 4, 0, 7], 5, 7, 1, 4) == 3
+HowMany([1, 4, 4, 0, 7], 5, 7, 0, 7) == 5
+HowMany([1, 4, 4, 0, 7], 5, 7, 5, 6) == 0
+CountUpTo([1, 4, 4, 0, 7], 5, 7) == [1, 2, 2, 2, 4, 4, 4, 5]</pre><pre class="solution">CountUpTo(A, n, k)  // C[v]: v'den büyük olmayan öğe sayısı
+  C = new array [0..k]
+  for v = 0 to k: C[v] = 0
+  for i = 1 to n: C[A[i]] = C[A[i]] + 1
+  for v = 1 to k: C[v] = C[v] + C[v-1]
+  return C
+
+HowMany(A, n, k, a, b)
+  C = CountUpTo(A, n, k)
+  if a == 0  return C[b]
+  return C[b] - C[a-1]</pre></div>
+<p>Son test sizden ayrı bir <code>CountUpTo(A, n, k)</code> ister: \(O(n + k)\) ön hazırlıktan sonra her “\(a\) ile \(b\) arasında kaç öğe var?” sorusu tek bir çıkarmadır.</p>
+<div data-widget="drill" data-topic="linear-sorting"></div>
+
+</div></main>
+</body>
+</html>

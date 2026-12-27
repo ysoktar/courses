@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Huffman kodları · Algoritma Analizi</title>
+<meta name="description" content="Önek kodları, ağaç maliyeti, en seyrek ikiyi birleştirmek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="huffman">
+<main><div class="content">
+
+<h1>Huffman kodları</h1>
+<p class="lead">Her harfe 8 bit vermek adil ama savurganlıktır: metinlerin çoğunda <em>a</em>, <em>j</em>'den onlarca kat sıktır. Sık harfe kısa, seyrek harfe uzun kod verelim. Hangi harfe tam olarak kaç bit? Yanıtı, en seyrek iki harfi birleştirip duran şaşırtıcı derecede kısa bir algoritma verir.</p>
+<div class="callout goals"><ul>
+<li>Önek kodunu ağaç olarak çizmek ve maliyetini hesaplamak</li>
+<li>Huffman ağacını elle kurmak</li>
+<li>En seyrek iki harfin neden en derinde kardeş olabileceğini ispatlamak</li>
+</ul></div>
+<h2 id="prefix">Önek kodu</h2>
+<p>Kodların boyu farklı olunca çözerken nerede bittikleri belli olmalı. \(a = 0,\; b = 01,\; c = 1\) kötüdür: <code>01</code> hem \(b\) hem \(ac\) olabilir. <strong>Önek kodunda</strong> hiçbir kod ötekinin başı değildir; soldan okurken bir kod tamamlandığı anda harf bellidir.</p>
+<p>Önek kodu bir ikili ağaçtır: sol dal 0, sağ dal 1, harfler <strong>yalnız yapraklarda</strong>. Harfin kodu kökten yaprağa yoldur, boyu yaprağın derinliğidir.</p>
+<div class="formula"><div class="formula-name">Kodlanmış metnin boyu</div>
+\[B(T) = \sum_{c} f(c) \cdot d_T(c)\]
+</div>
+<div class="callout example" data-label="Aynı metin, iki kod">
+<p>100 harfli bir metin: \(a\) 60, \(b\) 20, \(c\) 12, \(d\) 8 kez. Sabit 2 bit: 200 bit. \(a = 0,\; b = 10,\; c = 110,\; d = 111\) ile: \(60 \cdot 1 + 20 \cdot 2 + 12 \cdot 3 + 8 \cdot 3 = 160\) bit.</p>
+</div>
+<h2 id="algorithm">En seyrek ikiyi birleştir</h2>
+<div data-widget="algo" data-name="huffman"></div>
+<p>\(n\) harf için tam \(n - 1\) birleştirme. Öncelik kuyruğuyla her birleştirme üç \(O(\log n)\) işlem: toplam \(O(n \log n)\). Maliyeti ağacı çizmeden de bulabilirsiniz: <strong>\(B(T)\), bütün iç düğümlerin sıklıklarının toplamıdır</strong>, çünkü her harf, üstündeki her iç düğümde bir kez sayılır.</p>
+<h2 id="proof">Neden doğru?</h2>
+<p>İki gözlem gerekir. Birincisi bir değiş tokuş ispatıdır:</p>
+<div data-widget="proof" data-title="İspatı kurun: en seyrek ikisi en derinde kardeş olabilir">
+<p>\(x\) ve \(y\) en seyrek iki harf olsun. İddia: \(x\) ile \(y\)'nin en derin düzeyde kardeş olduğu en iyi bir ağaç vardır.</p>
+<ol>
+<li data-why="En iyi ağaçta her iç düğümün iki çocuğu vardır.">En iyi bir ağaç \(T\) alalım; en derin iki kardeş yaprağı \(p\) ve \(q\) olsun.</li>
+<li data-why="x en seyreklerden, p en derinlerden.">\(f(x) \le f(p)\) ve \(d(x) \le d(p)\).</li>
+<li data-why="Dört terimi açıp toplayın.">\(x\) ile \(p\)'nin yerini değiştirince maliyet \((f(p) - f(x))(d(p) - d(x))\) kadar azalır.</li>
+<li data-why="Zararsız değiş tokuş.">İki çarpan da negatif değildir; maliyet artmaz.</li>
+<li data-why="İddianın kendisi.">Aynısını \(y\) ile \(q\) için yaparız; elde edilen ağaç da en iyidir ve \(x\), \(y\) en derinde kardeştir.</li>
+</ol>
+</div>
+<p>İkincisi: \(x\) ile \(y\)'yi tek harf \(z\) yapıp (\(f(z) = f(x) + f(y)\)) kalan problemi en iyi çözersek, \(z\)'nin yerine iki yaprak koymak maliyeti hep aynı miktar, \(f(x) + f(y)\) kadar artırır. O hâlde küçük problemin en iyisi büyüğün en iyisini verir; gerisi \(n\) üzerinden tümevarımdır.</p>
+<div class="quiz" data-answer="2">
+<p>Sıklıkları 1, 1, 2, 4, 8, 16 olan harflerde en uzun kod kaç bittir?</p>
+<ol>
+<li data-why="Altı harfi 3 bite sığdırabiliriz ama bu en ucuzu değil.">3</li>
+<li>5</li>
+<li data-why="n harfte en uzun kod en çok n - 1 bittir.">6</li>
+</ol>
+<div class="explain">Her birleştirme öncekinin sonucunu alır: 1+1=2, 2+2=4, 4+4=8, 8+8=16, 16+16=32. Ağaç bir zincirdir; derinliği \(6 - 1 = 5\). (Eşitliklerde başka ağaçlar da çıkabilir ama maliyetleri aynıdır.)</div>
+</div>
+<div class="callout note" data-label="Gerçekte">
+<p>ZIP, PNG ve JPEG son adımda Huffman kodu kullanır. Dosyanın başına ağacı da yazmak gerekir; çok kısa dosyaların “sıkıştırınca” büyümesinin bir nedeni budur.</p>
+</div>
+<div data-widget="pseudo" data-name="huffman-cost"><pre class="start">HuffmanCost(f, n)  // kodlanmış metnin boyu; Q.insert(x, anahtar), Q.extractMin()
+  Q = PriorityQueue()
+  for i = 1 to n: Q.insert(f[i], f[i])
+  return 0</pre><pre class="tests">HuffmanCost([60, 20, 12, 8], 4) == 160
+HuffmanCost([5, 9, 12, 13, 16, 45], 6) == 224
+HuffmanCost([1, 1], 2) == 2
+HuffmanCost([1, 1, 1, 1], 4) == 8</pre><pre class="solution">HuffmanCost(f, n)
+  Q = PriorityQueue();  cost = 0
+  for i = 1 to n: Q.insert(f[i], f[i])
+  for i = 1 to n - 1
+    z = Q.extractMin() + Q.extractMin()
+    cost = cost + z       // iç düğümlerin toplamı
+    Q.insert(z, z)
+  return cost</pre></div>
+<div data-widget="drill" data-topic="huffman"></div>
+
+</div></main>
+</body>
+</html>

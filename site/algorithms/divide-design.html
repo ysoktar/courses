@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Böl–fethet tasarlamak · Algoritma Analizi</title>
+<meta name="description" content="Birleştirme adımına ne lazım? Yöntem ve testli problemler.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="divide-design">
+<main><div class="content">
+
+<h1>Böl–fethet tasarlamak</h1>
+<p class="lead">Şimdiye kadar hazır algoritmaları okudunuz. Sınavda boş bir sayfa ve yeni bir problem vardır. Bu konuda yeni bir algoritma yok; bir yöntem ve üzerinde çalışılacak altı problem var.</p>
+<div class="callout goals"><ul>
+<li>“Yarılar bana ne döndürmeli?” sorusuyla başlamak</li>
+<li>Birleştirme pahalıysa özyinelemeyi güçlendirmek</li>
+<li>İkili arama kalıbını sıralı olmayan yerde de tanımak</li>
+</ul></div>
+<h2 id="method">Dört soru</h2>
+<ol><li><strong>Taban ne?</strong> \(n = 1\) (ya da 0) için yanıtı doğrudan yazın.</li><li><strong>Yarıların yanıtından bütünün yanıtı çıkıyor mu?</strong> Çıkmıyorsa eksik olan genellikle <em>ortayı aşan</em> çözümlerdir.</li><li><strong>Eksiği tamamlamak ne kadar sürer?</strong> \(O(n)\) ise \(O(n \log n)\), \(O(1)\) ise \(O(n)\) elde edersiniz.</li><li><strong>Yarılar daha fazlasını döndürse birleştirme ucuzlar mı?</strong> Evirme sayarken “sıralı hâlini” de istemiştik.</li></ol>
+<h2 id="max-sum">Örnek: en büyük aralık toplamı</h2>
+<p>Günlük kâr ve zararlar: \(A = 3, -5, 4, 2, -1, 6, -8, 2\). Art arda hangi günlerin toplamı en büyük? (4 + 2 − 1 + 6 = 11.) Yarılar kendi içlerindeki en iyiyi verir; ortayı aşan aralık ise “solun sonundan başlayan en iyi” + “sağın başından başlayan en iyi”dir.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yarılar ne döndürüyor?</th><th>Birleştirme</th><th>Süre</th></tr></thead><tbody><tr><td>yalnız en iyi toplam</td><td>ortadan iki yana yürü: \(O(n)\)</td><td>\(2T(n/2) + O(n) = O(n \log n)\)</td></tr><tr><td>en iyi, baştan başlayan en iyi, sonda biten en iyi, toplam</td><td>birkaç toplama ve <code>max</code>: \(O(1)\)</td><td>\(2T(n/2) + O(1) = O(n)\)</td></tr></tbody></table></div>
+<p>İkinci satır dördüncü sorunun ödülüdür: özyinelemeden dört sayı istemek, birleştirmeyi sabit yapar.</p>
+<div data-widget="pseudo" data-name="max-sum"><pre class="start">MaxSum(A, n)          // en az bir öğeli aralıkların en büyük toplamı
+  best = A[1]
+  for i = 1 to n
+    s = 0
+    for j = i to n
+      s = s + A[j]
+      best = max(best, s)
+  return best</pre><pre class="tests">MaxSum([3, -5, 4, 2, -1, 6, -8, 2], 8) == 11
+MaxSum([-4, -2, -7], 3) == -2
+MaxSum([5], 1) == 5
+MaxSum([1, 2, 3], 3) == 6
+[16000] MaxSum(Increasing(400), 400) == 80200</pre><pre class="solution">MaxSum(A, n)
+  (best, a, b, sum) = Solve(A, 1, n)
+  return best
+
+Solve(A, p, r)        // (en iyi, baştan başlayan, sonda biten, toplam)
+  if p == r  return (A[p], A[p], A[p], A[p])
+  m = ⌊(p + r)/2⌋
+  (b1, l1, r1, s1) = Solve(A, p, m)
+  (b2, l2, r2, s2) = Solve(A, m + 1, r)
+  return (max(b1, b2, r1 + l2), max(l1, s1 + l2), max(r2, s2 + r1), s1 + s2)</pre></div>
+<h2 id="halving">Bir yarıyı atmak</h2>
+<p>Bazı problemlerde bir soruyla yarılardan biri tümüyle elenir: \(T(n) = T(n/2) + O(1) = O(\log n)\). Dizinin sıralı olması gerekmez; <strong>“yanıt kesinlikle şu yanda”</strong> diyebilmek yeter.</p>
+<div class="callout example" data-label="Tepe bulmak">
+<p>Komşularından küçük olmayan bir öğeye tepe diyelim (uçlarda tek komşu). Ortaya bakın: \(A[m] < A[m+1]\) ise sağda mutlaka bir tepe vardır, çünkü sağa doğru yükselen bir yol ya bir yerde inmeye başlar (orası tepedir) ya da dizinin sonuna kadar çıkar (son öğe tepedir). Solda da bir tepe olabilir, ama bize <em>bir tane</em> yeter.</p>
+</div>
+<div data-widget="pseudo" data-name="peak"><pre class="start">Peak(A, n)            // bir tepenin değerini döndür
+  return A[1]</pre><pre class="tests">Peak([1, 3, 2], 3) == 3
+Peak([1, 2, 3, 4], 4) == 4
+Peak([9, 5, 4], 3) == 9
+Peak([7], 1) == 7
+[60] Peak(Increasing(500), 500) == 500</pre><pre class="solution">Peak(A, n)
+  p = 1;  r = n
+  while p &lt; r
+    m = ⌊(p + r)/2⌋
+    if A[m] &lt; A[m+1]  p = m + 1
+    else  r = m
+  return A[p]</pre></div>
+<div data-widget="pseudo" data-name="rotated"><pre class="start">Rotated(A, n)         // artan bir dizi bir yerden kesilip döndürülmüş; en küçüğü bul
+  m = A[1]
+  for i = 2 to n: m = min(m, A[i])
+  return m</pre><pre class="tests">Rotated([6, 8, 9, 1, 3, 4], 6) == 1
+Rotated([1, 2, 3], 3) == 1
+Rotated([5, 1], 2) == 1
+Rotated([2, 3, 4, 5, 1], 5) == 1
+[60] A = Increasing(512); A[1] = 900; A[2] = 901; Rotated(A, 512) == 3</pre><pre class="solution">Rotated(A, n)
+  p = 1;  r = n
+  while p &lt; r
+    m = ⌊(p + r)/2⌋
+    if A[m] &gt; A[r]  p = m + 1     // kesik sağ yarıda
+    else  r = m
+  return A[p]</pre></div>
+<h2 id="more">İki problem daha</h2>
+<div class="problem">
+<h3>1. Çoğunluk öğesi</h3>
+<p>\(n\) öğenin yarısından <em>fazlası</em> aynıysa onu bulun, yoksa “yok” deyin. Yalnız “bu ikisi eşit mi?” diye sorabilirsiniz; büyük–küçük yoktur.</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body"><p>Bütünde çoğunluksa, iki yarının en az birinde de çoğunluktur. (Neden? İkisinde de en çok yarısı olsaydı toplam da en çok yarısı olurdu.)</p></div></details>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body"><p>Her yarı bir aday (ya da “yok”) döndürür. En çok iki adayı bütün dizide sayarız: \(O(n)\). \(T(n) = 2T(n/2) + O(n) = O(n \log n)\). Taban: tek öğenin çoğunluğu kendisidir.</p></div></details>
+</div>
+<div class="problem">
+<h3>2. Kaç kez geçiyor?</h3>
+<p>Sıralı bir dizide \(x\) kaç kez geçiyor? \(O(\log n)\) isteniyor; \(x\) çok kez geçse bile.</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body"><p>\(x\)'i bulup iki yana yürümek \(O(n)\)'dir. İki ayrı ikili arama düşünün.</p></div></details>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body"><p>\(\ge x\) olan ilk yeri (\(l\)) ve \(> x\) olan ilk yeri (\(u\)) birer ikili aramayla bulun; yanıt \(u - l\). \(x\) yoksa ikisi eşit çıkar ve yanıt 0'dır.</p></div></details>
+</div>
+<div data-widget="pseudo" data-name="occurrences"><pre class="start">Occurrences(A, n, x)   // A sıralı
+  c = 0
+  for i = 1 to n
+    if A[i] == x  c = c + 1
+  return c</pre><pre class="tests">Occurrences([1, 2, 2, 2, 5], 5, 2) == 3
+Occurrences([1, 2, 2, 2, 5], 5, 4) == 0
+Occurrences([7, 7, 7], 3, 7) == 3
+Occurrences([3], 1, 9) == 0
+[120] Occurrences(Zeros(600), 600, 0) == 600</pre><pre class="solution">Occurrences(A, n, x)
+  return FirstAtLeast(A, n, x + 1) - FirstAtLeast(A, n, x)
+
+FirstAtLeast(A, n, x)    // ≥ x olan ilk yer; yoksa n + 1
+  p = 1;  r = n + 1
+  while p &lt; r
+    m = ⌊(p + r)/2⌋
+    if A[m] &lt; x  p = m + 1
+    else  r = m
+  return p</pre></div>
+<div data-widget="drill" data-topic="divide-design"></div>
+
+</div></main>
+</body>
+</html>

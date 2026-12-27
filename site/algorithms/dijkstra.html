@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dijkstra · Algoritma Analizi</title>
+<meta name="description" content="Gevşetme, neden doğru olduğu ve negatif ağırlıkta neden bozulduğu.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="dijkstra">
+<main><div class="content">
+
+<h1>Dijkstra</h1>
+<p class="lead">Kenarların uzunluğu farklı olunca BFS yetmez: az kenarlı yol en kısa olmayabilir. Dijkstra, BFS'in kuyruğunu öncelik kuyruğuyla değiştirir ve her adımda <em>en yakın</em> köşeyi kesinleştirir. Bu açgözlülük, tek bir koşulla doğrudur: hiçbir kenar negatif olmayacak.</p>
+<div class="callout goals"><ul>
+<li>Gevşetmenin ne yaptığını açıklamak</li>
+<li>Dijkstra'yı tabloyla elle yürütmek</li>
+<li>Doğruluk ispatında negatif olmama koşulunun yerini göstermek</li>
+</ul></div>
+<h2 id="relax">Gevşetme</h2>
+<p>\(\delta(s, v)\), \(s\)'den \(v\)'ye en kısa yolun gerçek uzunluğu; \(d[v]\) ise şimdiye dek bulduğumuz en iyi yol. Başta \(d[s] = 0\), ötekiler \(\infty\). \(u \to v\) kenarını <strong>gevşetmek</strong> şunu sormaktır: “\(u\)'dan geçmek daha mı kısa?”</p>
+\[\text{eğer } d[v] > d[u] + w(u,v) \text{ ise } d[v] = d[u] + w(u,v)\]
+<p>\(d[v]\) yalnız küçülür ve hiçbir zaman \(\delta(s,v)\)'nin altına inmez, çünkü her sonlu \(d[v]\) gerçekten var olan bir yolun uzunluğudur. Bundan sonraki bütün algoritmalar aynı gevşetmeyi yapar; yalnız <strong>hangi kenarı ne zaman</strong> gevşettikleri değişir.</p>
+<h2 id="algorithm">Algoritma</h2>
+<div data-widget="algo" data-name="dijkstra"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kuyruk</th><th>\(n \times\) extractMin</th><th>\(m \times\) decreaseKey</th><th>Toplam</th></tr></thead><tbody><tr><td>dizi</td><td>\(O(n^2)\)</td><td>\(O(m)\)</td><td>\(O(n^2)\)</td></tr><tr><td>ikili yığın</td><td>\(O(n \log n)\)</td><td>\(O(m \log n)\)</td><td>\(O((n + m) \log n)\)</td></tr><tr><td>Fibonacci yığını</td><td>\(O(n \log n)\)</td><td>\(O(m)\)</td><td>\(O(m + n \log n)\)</td></tr></tbody></table></div>
+<h2 id="correct">Neden doğru?</h2>
+<div data-widget="proof" data-title="İspatı kurun: çıkan köşe kesindir">
+<p>Bütün ağırlıklar \(\ge 0\). İddia: \(u\) kuyruktan çıktığında \(d[u] = \delta(s, u)\).</p>
+<ol>
+<li data-why="Önce çıkanların hepsi doğru.">İddianın bozulduğu ilk köşe \(u\) olsun; \(s\)'den \(u\)'ya en kısa yol \(P\)'ye bakalım.</li>
+<li data-why="u kuyrukta olduğuna göre y vardır (y = u olabilir).">\(P\)'nin hâlâ kuyrukta olan ilk köşesi \(y\), ondan önceki \(x\) olsun.</li>
+<li data-why="En kısa yolun parçası en kısadır.">\(x\) doğru değerle çıktı ve \(x \to y\) gevşetildi; demek ki \(d[y] = \delta(s, y)\).</li>
+<li data-why="Negatif olmama koşulu burada kullanılır.">\(y\)'den \(u\)'ya kalan yolun uzunluğu \(\ge 0\) olduğundan \(\delta(s, y) \le \delta(s, u)\).</li>
+<li data-why="En küçük anahtar seçilir.">Kuyruktan \(y\) değil \(u\) çıktı: \(d[u] \le d[y] = \delta(s, y) \le \delta(s, u)\).</li>
+<li data-why="Bozulan bir köşe yoktur.">\(d[u]\), \(\delta(s, u)\)'nun altına inemez; eşittirler. Çelişki.</li>
+</ol>
+</div>
+<h2 id="negative">Bir negatif kenar yeter</h2>
+<div data-widget="counter" data-kinds="dijkstra"></div>
+<div class="callout warning" data-label="“Hepsine aynı sayıyı eklerim” işe yaramaz">
+<p>Ağırlıkları pozitif yapmak için her kenara \(c\) eklerseniz, 5 kenarlı yol \(5c\), 2 kenarlı yol \(2c\) uzar: en kısa yol değişir. (Yayılan ağaçta zararsızdı, çünkü her ağacın kenar sayısı aynıydı.)</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>Yol uzunluğu yerine güvenilirlik: her kenar \(p \in (0, 1]\) olasılıkla çalışıyor; en güvenilir yol nasıl bulunur?</p>
+<ol>
+<li data-why="Çarpımı toplama çeviren bir işlev var.">Dijkstra uygulanamaz, çünkü olasılıklar çarpılır</li>
+<li data-why="Çarpım toplam olmaz: 0,5 · 0,5 = 0,25, ama 0,5 + 0,5 = 1.">Ağırlık \(1 - p\) alınır</li>
+<li>Ağırlık \(-\log p\) alınır</li>
+</ol>
+<div class="explain">\(\prod p_i\)'yi büyütmek \(\sum -\log p_i\)'yi küçültmektir; \(p \le 1\) olduğundan ağırlıklar negatif değildir ve Dijkstra geçerlidir.</div>
+</div>
+<div data-widget="pseudo" data-name="dijkstra"><pre class="start">Distances(W, n, s)  // W[u, v]: ağırlık, kenar yoksa ∞; dizi kullanan sürüm
+  d = new array [1..n]
+  for v = 1 to n: d[v] = W[s, v]
+  return d</pre><pre class="tests">Distances([[0, 5, 1], [∞, 0, ∞], [∞, 2, 0] ], 3, 1) == [0, 3, 1]
+Distances([[0, 4, 1, ∞], [∞, 0, ∞, 1], [∞, 2, 0, 9], [∞, ∞, ∞, 0] ], 4, 1) == [0, 3, 1, 4]
+Distances([[0, ∞], [3, 0] ], 2, 1) == [0, ∞]
+Distances([[0, ∞], [3, 0] ], 2, 2) == [3, 0]</pre><pre class="solution">Distances(W, n, s)
+  d = new array [1..n];  out = new array [1..n]
+  for v = 1 to n
+    d[v] = ∞;  out[v] = false
+  d[s] = 0
+  for i = 1 to n
+    u = 0
+    for v = 1 to n
+      if not out[v] and (u == 0 or d[v] &lt; d[u])  u = v
+    out[u] = true
+    for v = 1 to n
+      if d[u] + W[u, v] &lt; d[v]  d[v] = d[u] + W[u, v]
+  return d</pre></div>
+<div data-widget="drill" data-topic="dijkstra"></div>
+
+</div></main>
+</body>
+</html>

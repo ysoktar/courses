@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BFS and DFS · Analysis of Algorithms</title>
+<meta name="description" content="Representations, layers of distance, time stamps and kinds of edges.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="graph-search">
+<main><div class="content">
+
+<h1>BFS and DFS</h1>
+<p class="lead">There are two ways to walk through a graph: spread ring by ring, or follow a path to its end and come back. Both look at each edge at most twice. The difference is in what they leave behind: BFS gives <em>distances</em>, DFS gives <em>structure</em>. The next three topics live on that structure.</p>
+<div class="callout goals"><ul>
+<li>compare adjacency lists and matrices by their costs</li>
+<li>explain why BFS finds paths with the fewest edges</li>
+<li>read the kind of an edge off the timestamps</li>
+<li>prove that a back edge means a cycle</li>
+</ul></div>
+<h2 id="representations">Storing a graph</h2>
+<p>Two numbers give the size: \(n = |V|\) vertices and \(m = |E|\) edges. In a simple graph \(m \le n^2\); if it is connected, \(m \ge n - 1\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Adjacency lists</th><th>Adjacency matrix</th></tr></thead><tbody><tr><td>Memory</td><td>\(\Theta(n + m)\)</td><td>\(\Theta(n^2)\)</td></tr><tr><td>Is there an edge \(uv\)?</td><td>\(O(\deg u)\)</td><td>\(O(1)\)</td></tr><tr><td>Visit the neighbours of \(u\)</td><td>\(\Theta(\deg u)\)</td><td>\(\Theta(n)\)</td></tr><tr><td>Visit all edges</td><td>\(\Theta(n + m)\)</td><td>\(\Theta(n^2)\)</td></tr></tbody></table></div>
+<p>Searches walk over neighbours, so we use lists. “\(O(n+m)\)” means <strong>linear time</strong>: as much as the size of the input.</p>
+<h2 id="bfs">BFS: ring by ring</h2>
+<div data-widget="algo" data-name="bfs"></div>
+<p>The queue keeps the vertices in order of distance: those at distance \(k\) in front and at most \(k+1\) behind. So when a vertex is seen for the first time, it is reached by a path with the <strong>fewest edges</strong>. Each vertex enters the queue once and its list is read once: \(\sum_u \deg(u) = 2m\), so \(O(n + m)\) in all.</p>
+<div class="callout example" data-label="An edge inside a layer: bipartite graphs">
+<p>Can an undirected graph be coloured with two colours (different at the two ends of every edge)? Colour the BFS layers alternately. If some edge lies inside a layer, following both ends up to their common ancestor gives an <strong>odd cycle</strong>, and no colouring exists; otherwise you already have one.</p>
+</div>
+<h2 id="dfs">DFS: opening and closing times</h2>
+<div data-widget="algo" data-name="dfs"></div>
+<div class="callout key" data-label="The parenthesis rule">
+<p>Every vertex has an interval \([d, f]\). Two intervals are either <strong>nested</strong> (one is a descendant of the other) or <strong>disjoint</strong>. They never overlap in part: recursion closes last what it opened first.</p>
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Edge \(u \to v\)</th><th>\(v\) when it is looked at</th><th>Intervals</th></tr></thead><tbody><tr><td>tree (T)</td><td>white</td><td>\(v\) inside \(u\)</td></tr><tr><td>back (B)</td><td>grey: an ancestor, still open</td><td>\(u\) inside \(v\)</td></tr><tr><td>forward (F)</td><td>black, \(d[u] < d[v]\)</td><td>\(v\) inside \(u\)</td></tr><tr><td>cross (C)</td><td>black, \(d[u] > d[v]\)</td><td>disjoint, \(v\) first</td></tr></tbody></table></div>
+<p>In an <strong>undirected</strong> graph there are only tree and back edges: an edge cannot be looked at for the first time from \(u\) when \(v\) is already black, because \(v\) saw it from the other end before closing.</p>
+<div data-widget="proof" data-title="Build the proof: a cycle means a back edge">
+<p>Claim: if a directed graph has a cycle, DFS finds at least one back edge.</p>
+<ol>
+<li data-why="So there is an edge u → v.">Let \(v\) be the vertex of the cycle that is opened first and \(u\) the one before it on the cycle.</li>
+<li data-why="v was the first.">When \(v\) is opened, all other vertices of the cycle are white.</li>
+<li data-why="The white-path rule: u becomes a descendant of v.">A white path leads from \(v\) to \(u\); so \(u\) is visited before \(v\) closes.</li>
+<li data-why="An ancestor is open while its descendant is.">When the edge \(u \to v\) is looked at, \(v\) is still grey.</li>
+<li data-why="By definition.">An edge to a grey vertex is a back edge.</li>
+</ol>
+</div>
+<p>The converse holds, too: a back edge forms a cycle with the tree path from the ancestor down to the descendant. So <strong>looking for a cycle = looking for a back edge</strong>, \(O(n+m)\).</p>
+<div class="quiz" data-answer="3">
+<p>\(d[u]=2, f[u]=9\), \(d[v]=5, f[v]=6\), and there is an edge \(v \to u\). What kind?</p>
+<ol>
+<li data-why="u was opened first; v cannot have discovered it.">tree</li>
+<li data-why="A forward edge goes from ancestor to descendant; this one goes the other way.">forward</li>
+<li>back</li>
+<li data-why="For a cross edge the intervals are disjoint.">cross</li>
+</ol>
+<div class="explain">\([5,6] \subset [2,9]\): \(v\) is a descendant of \(u\). An edge from a descendant to an ancestor is a back edge.</div>
+</div>
+<div data-widget="pseudo" data-name="cycle"><pre class="start">color = NIL  // variables that every algorithm sees
+
+HasCycle(Adj, n)  // directed graph, vertices 1..n; is there a cycle?
+  return false</pre><pre class="tests">HasCycle([[2], [3], [1] ], 3) == true
+HasCycle([[2, 3], [3], [] ], 3) == false
+HasCycle([[], [3], [2] ], 3) == true
+HasCycle([[2, 3], [4], [4], [] ], 4) == false
+HasCycle([[1] ], 1) == true</pre><pre class="solution">color = NIL  // variables that every algorithm sees
+
+HasCycle(Adj, n)
+  color = new array [1..n]
+  for u = 1 to n: color[u] = white
+  for u = 1 to n
+    if color[u] == white and Visit(Adj, u)  return true
+  return false
+
+Visit(Adj, u)
+  color[u] = gray
+  for each v in Adj[u]
+    if color[v] == gray  return true
+    if color[v] == white and Visit(Adj, v)  return true
+  color[u] = black
+  return false</pre></div>
+<div data-widget="drill" data-topic="graph-search"></div>
+
+</div></main>
+</body>
+</html>

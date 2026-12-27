@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bellman–Ford · Algoritma Analizi</title>
+<meta name="description" content="Kenarları tur tur gevşetmek ve negatif çevrimi yakalamak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="bellman-ford">
+<main><div class="content">
+
+<h1>Bellman–Ford</h1>
+<p class="lead">Negatif ağırlık varsa “kesinleşti” diyemeyiz. O zaman acele etmeyelim: bütün kenarları gevşetelim, sonra bir daha, bir daha. \(n - 1\) tur her en kısa yola yeter; bir tur daha değişiklik yapıyorsa ortada <strong>negatif bir çevrim</strong> vardır.</p>
+<div class="callout goals"><ul>
+<li>i turdan sonra neyin kesin olduğunu söylemek</li>
+<li>Negatif çevrimin neden yakalandığını ispatlamak</li>
+<li>Fark kısıtlarını çizgeye çevirmek</li>
+</ul></div>
+<h2 id="why">Neden \(n - 1\) tur?</h2>
+<div class="callout key" data-label="Değişmez">
+<p>\(i\) turdan sonra \(d[v]\), <strong>en çok \(i\) kenarlı</strong> yolların en kısasından uzun değildir. En kısa yol \(s \to v_1 \to v_2 \to \dots\) olsun: 1. tur \(v_1\)'i, 2. tur \(v_2\)'yi doğru yapar; araya hangi kenarların girdiği önemsizdir. Negatif çevrim yoksa bir en kısa yol köşe tekrarlamaz, yani en çok \(n - 1\) kenarı vardır.</p>
+</div>
+<div data-widget="algo" data-name="bellman"></div>
+<p>\(n - 1\) tur × \(m\) kenar: \(O(nm)\). Dijkstra'dan yavaş, ama negatif ağırlığı kaldırır. Bir turda hiçbir şey değişmezse erken durulabilir.</p>
+<h2 id="negative-cycle">Negatif çevrim</h2>
+<p>Toplamı negatif olan bir çevrimde her dönüş yolu kısaltır; “en kısa yol” diye bir şey kalmaz. Son denetim tam bunu yakalar:</p>
+<div data-widget="proof" data-title="İspatı kurun: negatif çevrim gözden kaçmaz">
+<p>\(s\)'den ulaşılan \(v_0 \to v_1 \to \dots \to v_k = v_0\) çevriminin toplamı negatif. İddia: bir kenar hâlâ gevşetilebilir.</p>
+<ol>
+<li data-why="Çelişki arıyoruz.">Hiçbirinin gevşetilemediğini varsayalım: her \(i\) için \(d[v_i] \le d[v_{i-1}] + w(v_{i-1}, v_i)\).</li>
+<li data-why="d değerleri sonlu: çevrime ulaşılıyor.">Bu \(k\) eşitsizliği çevrim boyunca toplayalım.</li>
+<li data-why="Çevrimde her köşe bir kez solda, bir kez sağdadır.">İki yanda da aynı \(d\) değerlerinin toplamı vardır; sadeleşirler.</li>
+<li data-why="Demek ki denetim mutlaka birini bulur.">Geriye \(0 \le \sum w\) kalır; bu, toplamın negatif olmasıyla çelişir.</li>
+</ol>
+</div>
+<h2 id="constraints">Bir uygulama: fark kısıtları</h2>
+<p>“\(x_2\), \(x_1\)'den en çok 3 fazla olabilir”, “\(x_3\), \(x_2\)'den en az 2 az olmalı”… Her kısıt \(x_j - x_i \le b\) biçimindeyse \(i \to j\) kenarını \(b\) ağırlığıyla çizin, herkese 0 ağırlıklı kenarı olan bir \(s\) ekleyin. \(\delta(s, j) \le \delta(s, i) + b\) olduğundan uzaklıklar <strong>bir çözümdür</strong>; negatif çevrim varsa kısıtlar çelişiyordur.</p>
+<div class="quiz" data-answer="1">
+<p>Çizgede negatif kenar var ama hiç çevrim yok (DAG). En hızlısı?</p>
+<ol>
+<li>Topolojik sırayla her kenarı bir kez gevşetmek, \(O(n+m)\)</li>
+<li data-why="Doğru ama gereksiz yere yavaş.">Bellman–Ford, \(O(nm)\)</li>
+<li data-why="Negatif kenarda yanlış olabilir.">Dijkstra, \(O((n + m) \log n)\)</li>
+</ol>
+<div class="explain">Bir köşeye gelindiğinde ona giren bütün kenarlar gevşetilmiştir; \(d\) kesindir. Tek tur yeter.</div>
+</div>
+<div data-widget="pseudo" data-name="bellman"><pre class="start">NegativeCycle(E, m, n)  // E[k] = [u, v, w]; herhangi bir negatif çevrim var mı?
+  return false</pre><pre class="tests">NegativeCycle([[1, 2, 3], [2, 3, -4], [3, 1, 2] ], 3, 3) == false
+NegativeCycle([[1, 2, 3], [2, 3, -4], [3, 1, 0] ], 3, 3) == true
+NegativeCycle([[1, 2, -5] ], 1, 2) == false
+NegativeCycle([[1, 2, 1], [3, 4, -2], [4, 3, 1] ], 3, 4) == true</pre><pre class="solution">NegativeCycle(E, m, n)
+  d = new array [1..n]
+  for v = 1 to n: d[v] = 0       // herkese 0 ağırlıklı kenarı olan bir s varmış gibi
+  for i = 1 to n
+    changed = false
+    for k = 1 to m
+      u = E[k, 1];  v = E[k, 2];  w = E[k, 3]
+      if d[u] + w &lt; d[v]
+        d[v] = d[u] + w;  changed = true
+  return changed</pre></div>
+<div data-widget="drill" data-topic="bellman-ford"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinamik program tasarlamak · Algoritma Analizi</title>
+<meta name="description" content="Beş adımlık yöntem ve testli problemler.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="dp-design">
+<main><div class="content">
+
+<h1>Dinamik program tasarlamak</h1>
+<p class="lead">Tabloyu doldurmak kolaydır; hangi tabloyu çizeceğinizi bulmak zor. İyi haber: beş problemde gördüğünüz üç kalıp, sorulanların büyük kısmını kapsar. Bu sayfada yöntemi yazıp yeni problemlerde deniyoruz.</p>
+<div class="callout goals"><ul>
+<li>Alt problemi tam bir cümleyle tanımlamak</li>
+<li>Son seçime bakarak bağıntı kurmak</li>
+<li>Süreyi “hücre sayısı × hücre başına iş” diye bulmak</li>
+</ul></div>
+<h2 id="steps">Beş adım</h2>
+<ol><li><strong>Alt problem, tam cümleyle.</strong> “\(L[i]\): <em>\(A[i]\) ile biten</em> en uzun artan alt dizinin boyu.” Belirsiz cümle, yanlış bağıntı doğurur.</li><li><strong>Bağıntı.</strong> En iyi çözümün <em>son</em> seçimine bakın; bilmediğiniz seçimi bütün olasılıklar üzerinden \(\min\) / \(\max\) (ya da sayarken \(\sum\)) ile alın. Taban durumlarını yazın.</li><li><strong>Sıra.</strong> Her hücre, okuduklarından sonra.</li><li><strong>Yanıt nerede?</strong> Son hücrede mi, bütün hücrelerin en büyüğünde mi?</li><li><strong>Süre</strong> = hücre sayısı × hücre başına iş; çözümün kendisi için geri izleme.</li></ol>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kalıp</th><th>Alt problem</th><th>Örnekler</th></tr></thead><tbody><tr><td>önek</td><td>ilk \(i\) öğe (ya da \(i\)'de biten)</td><td>para üstü, ağırlıklı aralıklar, LCS</td></tr><tr><td>aralık</td><td>\(i\)'den \(j\)'ye</td><td>matris zinciri, palindrom</td></tr><tr><td>önek + kaynak</td><td>ilk \(k\) öğe, \(c\) kadar yer</td><td>sırt çantası, alt küme toplamı</td></tr></tbody></table></div>
+<h2 id="lis">Çözümlü örnek: en uzun artan alt dizi</h2>
+<p>\(A = 5, 2, 8, 6, 3, 6, 9, 7\). Önce “ilk \(i\) öğenin en uzun artan alt dizisi” deneyin: \(A[i]\)'yi ekleyebilmek için dizinin <em>son öğesini</em> bilmemiz gerekir, ama tablo söylemez. Alt problemi güçlendirin: <strong>\(A[i]\) ile biten</strong>.</p>
+\[L[i] = 1 + \max\{\, L[j] : j < i,\; A[j] < A[i] \,\} \qquad (\max \varnothing = 0)\]
+<div class="scroll-x"><table class="simple"><thead><tr><th>\(i\)</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead><tbody><tr><td>\(A[i]\)</td><td>5</td><td>2</td><td>8</td><td>6</td><td>3</td><td>6</td><td>9</td><td>7</td></tr><tr><td>\(L[i]\)</td><td>1</td><td>1</td><td>2</td><td>2</td><td>2</td><td>3</td><td>4</td><td>4</td></tr></tbody></table></div>
+<p>Yanıt son hücre değil, <strong>en büyük</strong> hücredir: 4 (2, 3, 6, 9). \(n\) hücre × \(O(n)\) = \(\Theta(n^2)\).</p>
+<div data-widget="pseudo" data-name="lis"><pre class="start">LIS(A, n)
+  return n</pre><pre class="tests">LIS([5, 2, 8, 6, 3, 6, 9, 7], 8) == 4
+LIS([3, 2, 1], 3) == 1
+LIS([1, 2, 3, 0], 4) == 3
+LIS([4], 1) == 1
+[60000] LIS(Increasing(100), 100) == 100</pre><pre class="solution">LIS(A, n)
+  L = new array [1..n];  best = 0
+  for i = 1 to n
+    L[i] = 1
+    for j = 1 to i - 1
+      if A[j] &lt; A[i]  L[i] = max(L[i], L[j] + 1)
+    best = max(best, L[i])
+  return best</pre></div>
+<h2 id="your-turn">Sıra sizde</h2>
+<p>Her birinde önce alt problemi kâğıda tam cümleyle yazın, sonra koda geçin.</p>
+<div class="problem">
+<h3>1. Izgarada yol saymak</h3>
+<p>\(m \times n\) ızgarada sol üstten sağ alta, yalnız sağa ve aşağı gidilir. Bazı hücreler kapalı (<code>K[i, j] = 1</code>). Kaç yol var?</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body"><p>\(P[i,j]\): \((i,j)\)'ye ulaşan yol sayısı. Son adım ya üstten ya soldan geldi. Saydığımız için \(\max\) değil \(+\).</p></div></details>
+</div>
+<div data-widget="pseudo" data-name="grid-paths"><pre class="start">Paths(K, m, n)
+  return 1</pre><pre class="tests">Paths([[0, 0, 0], [0, 1, 0], [0, 0, 0] ], 3, 3) == 2
+Paths([[0, 0], [0, 0] ], 2, 2) == 2
+Paths([[0, 1], [1, 0] ], 2, 2) == 0
+Paths([[0, 0, 0, 0] ], 1, 4) == 1</pre><pre class="solution">Paths(K, m, n)
+  P = new array [0..m, 0..n]
+  for i = 0 to m: P[i, 0] = 0
+  for j = 0 to n: P[0, j] = 0
+  for i = 1 to m
+    for j = 1 to n
+      if K[i, j] == 1  P[i, j] = 0
+      else if i == 1 and j == 1  P[i, j] = 1
+      else  P[i, j] = P[i-1, j] + P[i, j-1]
+  return P[m, n]</pre></div>
+<div class="problem">
+<h3>2. Metni sözcüklere bölmek</h3>
+<p>Boşluksuz bir metin ve <code>IsWord(i, j)</code> sorusu (\(X[i..j]\) bir sözcük mü?) verili. Metin sözcüklere bölünebilir mi?</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body"><p>\(B[j]\): ilk \(j\) harf bölünebilir mi? <em>Son sözcüğün</em> nerede başladığını bilmiyorsunuz.</p></div></details>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body"><p>\(B[0]\) = doğru; \(B[j]\) doğrudur, eğer bir \(i < j\) için \(B[i]\) doğru ve \(X[i+1..j]\) sözcükse. \(n\) hücre × \(O(n)\) = \(O(n^2)\) soru.</p></div></details>
+</div>
+<div class="problem">
+<h3>3. Merdiven ve yorgunluk</h3>
+<p>\(n\) basamak; her adımda 1 ya da 2 basamak çıkılır, ama art arda iki kez 2'lik adım atılamaz. Kaç yol var?</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body"><p>Yalnız “kaçıncı basamaktayım” yetmez: son adımın ne olduğunu da bilmek gerekir. İkinci bir değişken ekleyin.</p></div></details>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body"><p>\(a[i]\): son adımı 1 olan yollar, \(b[i]\): son adımı 2 olanlar. \(a[i] = a[i-1] + b[i-1]\), \(b[i] = a[i-2]\); \(a[0] = 1\), \(b[0] = 0\). \(O(n)\).</p></div></details>
+</div>
+<div data-widget="pseudo" data-name="stairs"><pre class="start">Stairs(n)
+  return n</pre><pre class="tests">Stairs(1) == 1
+Stairs(2) == 2
+Stairs(3) == 3
+Stairs(4) == 4
+Stairs(5) == 6
+Stairs(10) == 41</pre><pre class="solution">Stairs(n)
+  a = new array [0..n+1];  b = new array [0..n+1]
+  a[0] = 1;  b[0] = 0
+  a[1] = 1;  b[1] = 0
+  for i = 2 to n
+    a[i] = a[i-1] + b[i-1]
+    b[i] = a[i-2]
+  return a[n] + b[n]</pre></div>
+<div class="quiz" data-answer="1">
+<p>Bağıntınız doğru ama program yanlış sonuç veriyor. İlk neye bakarsınız?</p>
+<ol>
+<li>Bir hücre okunduğunda dolu mu, taban durumları yazılmış mı</li>
+<li data-why="Yavaşlık yanlış sonuç vermez.">Süre</li>
+<li data-why="Olabilir ama en sık neden sıradır.">Değişken adları</li>
+</ol>
+<div class="explain">Tabloyu küçük bir örnekte elle doldurup programınkiyle yan yana koyun; ilk ayrılan hücre hatayı gösterir.</div>
+</div>
+<div data-widget="drill" data-topic="dp-design"></div>
+
+</div></main>
+</body>
+</html>

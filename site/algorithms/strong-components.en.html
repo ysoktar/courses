@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strongly connected components · Analysis of Algorithms</title>
+<meta name="description" content="Two searches, the reversed graph and the component DAG.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="strong-components">
+<main><div class="content">
+
+<h1>Strongly connected components</h1>
+<p class="lead">In a directed graph “I can get there” is not enough; you must also be able to come back. Vertices that can reach each other form a component, and every directed graph becomes a DAG when its components are shrunk to points. Two searches find them; the second one runs with the arrows reversed.</p>
+<div class="callout goals"><ul>
+<li>spot the components of a graph</li>
+<li>carry out the algorithm with two searches by hand</li>
+<li>explain why the second search never leaves a component</li>
+</ul></div>
+<h2 id="definition">Definition</h2>
+<p>If there is a path from \(u\) to \(v\) <em>and</em> one from \(v\) to \(u\), the two are in the same <strong>strongly connected component</strong>. This is an equivalence relation; the components divide the vertices into parts. Edges between components cannot form a cycle (then those components would be one): <strong>the graph of components is a DAG</strong>.</p>
+<div data-widget="algo" data-name="strong"></div>
+<h2 id="why">Why two searches?</h2>
+<p>A search that starts in a component spills over into others along the edges that <em>leave</em> it. To avoid that we must start in a component that no edge leaves (a sink). The vertex that closes last always lies in a component that no edge <em>enters</em> (a source). Reverse the arrows: sources turn into sinks and the components stay the same.</p>
+<div data-widget="proof" data-title="Build the proof: the last to close">
+<p>Let \(f(C)\) be the latest closing time in the component \(C\). Claim: if there is an edge from \(C\) to \(D\), then \(f(C) > f(D)\).</p>
+<ol>
+<li data-why="Two cases: x lies in C or in D.">Let \(x\) be the first vertex opened in \(C \cup D\).</li>
+<li data-why="Inside C and over the edge to D.">If \(x \in C\), white paths lead to all of \(C\) and \(D\); they all close before \(x\), so \(f(C) = f[x] > f(D)\).</li>
+<li data-why="Otherwise C and D would be one component.">If \(x \in D\), there is no path from \(x\) to \(C\).</li>
+<li data-why="The claim holds in both cases.">So \(D\) closes completely before \(C\) is even opened: again \(f(C) > f(D)\).</li>
+</ol>
+</div>
+<p>Time: two searches and reversing the arrows, all \(O(n + m)\). A by-product: the second search delivers the components <strong>in topological order</strong>.</p>
+<div class="quiz" data-answer="2">
+<p>One edge is added to a DAG. How can the number of components change?</p>
+<ol>
+<li data-why="Adding an edge destroys no path.">It may grow</li>
+<li>It stays or drops, even from \(n\) to 1</li>
+<li data-why="Connect the end of a long path with its start.">It drops by at most 1</li>
+</ol>
+<div class="explain">In a DAG every vertex is a component of its own. Adding \(v_n \to v_1\) to the path \(v_1 \to v_2 \to \dots \to v_n\) makes all of them one.</div>
+</div>
+<div class="callout example" data-label="How many people must be told?">
+<p>\(u \to v\): “if \(u\) hears it, \(u\) tells \(v\).” How many people must you tell so that everybody hears it? As many as there are components without incoming edges in the DAG of components: nobody else can tell them, and all others are reached from them.</p>
+</div>
+<div data-widget="pseudo" data-name="mother"><pre class="start">seen = NIL  // variables that every algorithm sees
+
+Reach(Adj, n)  // a vertex that reaches all others, or 0. Two searches are enough
+  return 0</pre><pre class="tests">Reach([[2], [3], [] ], 3) == 1
+Reach([[], [1, 3], [] ], 3) == 2
+Reach([[3], [3], [] ], 3) == 0
+Reach([[], [3], [4], [1] ], 4) == 2</pre><pre class="solution">seen = NIL  // variables that every algorithm sees
+
+Reach(Adj, n)
+  seen = new array [1..n]
+  for u = 1 to n: seen[u] = false
+  last = 0
+  for u = 1 to n
+    if not seen[u]
+      Visit(Adj, u);  last = u      // the candidate: started last
+  for u = 1 to n: seen[u] = false
+  Visit(Adj, last)
+  for u = 1 to n
+    if not seen[u]  return 0
+  return last
+
+Visit(Adj, u)
+  seen[u] = true
+  for each v in Adj[u]
+    if not seen[v]  Visit(Adj, v)</pre></div>
+<div data-widget="drill" data-topic="strong-components"></div>
+
+</div></main>
+</body>
+</html>

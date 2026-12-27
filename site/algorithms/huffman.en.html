@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Huffman codes · Analysis of Algorithms</title>
+<meta name="description" content="Prefix codes, the cost of a tree, joining the two rarest.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="huffman">
+<main><div class="content">
+
+<h1>Huffman codes</h1>
+<p class="lead">Giving every letter 8 bits is fair but wasteful: in most texts <em>e</em> is dozens of times more frequent than <em>z</em>. Let frequent letters have short codes and rare ones long codes. Exactly how many bits for which letter? The answer comes from a surprisingly short algorithm that keeps joining the two rarest.</p>
+<div class="callout goals"><ul>
+<li>draw a prefix code as a tree and work out its cost</li>
+<li>build a Huffman tree by hand</li>
+<li>prove why the two rarest letters may be the deepest siblings</li>
+</ul></div>
+<h2 id="prefix">Prefix codes</h2>
+<p>When codes have different lengths, we must be able to tell where each one ends. \(a = 0,\; b = 01,\; c = 1\) is bad: <code>01</code> may be \(b\) or \(ac\). In a <strong>prefix code</strong> no code is the beginning of another; reading from the left, the letter is known at the moment a code is complete.</p>
+<p>A prefix code is a binary tree: left branch 0, right branch 1, letters <strong>only at the leaves</strong>. The code of a letter is the path from the root to its leaf, and its length is the depth of the leaf.</p>
+<div class="formula"><div class="formula-name">Length of the coded text</div>
+\[B(T) = \sum_{c} f(c) \cdot d_T(c)\]
+</div>
+<div class="callout example" data-label="One text, two codes">
+<p>A text of 100 letters: \(a\) 60 times, \(b\) 20, \(c\) 12, \(d\) 8. With 2 bits each: 200 bits. With \(a = 0,\; b = 10,\; c = 110,\; d = 111\): \(60 \cdot 1 + 20 \cdot 2 + 12 \cdot 3 + 8 \cdot 3 = 160\) bits.</p>
+</div>
+<h2 id="algorithm">Join the two rarest</h2>
+<div data-widget="algo" data-name="huffman"></div>
+<p>For \(n\) letters there are exactly \(n - 1\) joins. With a priority queue each takes three operations of \(O(\log n)\): \(O(n \log n)\) in all. You can find the cost without drawing the tree: <strong>\(B(T)\) is the sum of the frequencies of all inner nodes</strong>, because each letter is counted once in every inner node above it.</p>
+<h2 id="proof">Why is it right?</h2>
+<p>We need two observations. The first is an exchange argument:</p>
+<div data-widget="proof" data-title="Build the proof: the two rarest may be the deepest siblings">
+<p>Let \(x\) and \(y\) be the two rarest letters. Claim: there is an optimal tree in which \(x\) and \(y\) are siblings on the deepest level.</p>
+<ol>
+<li data-why="In an optimal tree every inner node has two children.">Take an optimal tree \(T\) and let \(p\) and \(q\) be two deepest sibling leaves.</li>
+<li data-why="x is among the rarest, p among the deepest.">\(f(x) \le f(p)\) and \(d(x) \le d(p)\).</li>
+<li data-why="Write out the four terms and add them.">Exchanging \(x\) and \(p\) lowers the cost by \((f(p) - f(x))(d(p) - d(x))\).</li>
+<li data-why="A harmless exchange.">Neither factor is negative; the cost does not grow.</li>
+<li data-why="This is the claim.">Do the same with \(y\) and \(q\); the resulting tree is still optimal, and \(x\), \(y\) are the deepest siblings.</li>
+</ol>
+</div>
+<p>The second: if we turn \(x\) and \(y\) into one letter \(z\) (\(f(z) = f(x) + f(y)\)) and solve the rest optimally, putting the two leaves back in place of \(z\) always adds the same amount, \(f(x) + f(y)\). So the best for the small problem gives the best for the large one; the rest is induction on \(n\).</p>
+<div class="quiz" data-answer="2">
+<p>With the frequencies 1, 1, 2, 4, 8, 16, how many bits has the longest code?</p>
+<ol>
+<li data-why="Six letters fit into 3 bits, but that is not the cheapest.">3</li>
+<li>5</li>
+<li data-why="With n letters the longest code has at most n - 1 bits.">6</li>
+</ol>
+<div class="explain">Every join takes the result of the previous one: 1+1=2, 2+2=4, 4+4=8, 8+8=16, 16+16=32. The tree is a chain of depth \(6 - 1 = 5\). (Ties allow other trees, but their cost is the same.)</div>
+</div>
+<div class="callout note" data-label="In practice">
+<p>ZIP, PNG and JPEG use a Huffman code as their last step. The tree has to be written at the start of the file; that is one reason why very short files grow when “compressed”.</p>
+</div>
+<div data-widget="pseudo" data-name="huffman-cost"><pre class="start">HuffmanCost(f, n)  // the length of the coded text; Q.insert(x, key), Q.extractMin()
+  Q = PriorityQueue()
+  for i = 1 to n: Q.insert(f[i], f[i])
+  return 0</pre><pre class="tests">HuffmanCost([60, 20, 12, 8], 4) == 160
+HuffmanCost([5, 9, 12, 13, 16, 45], 6) == 224
+HuffmanCost([1, 1], 2) == 2
+HuffmanCost([1, 1, 1, 1], 4) == 8</pre><pre class="solution">HuffmanCost(f, n)
+  Q = PriorityQueue();  cost = 0
+  for i = 1 to n: Q.insert(f[i], f[i])
+  for i = 1 to n - 1
+    z = Q.extractMin() + Q.extractMin()
+    cost = cost + z       // the sum of the inner nodes
+    Q.insert(z, z)
+  return cost</pre></div>
+<div data-widget="drill" data-topic="huffman"></div>
+
+</div></main>
+</body>
+</html>

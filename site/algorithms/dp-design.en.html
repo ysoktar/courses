@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Designing dynamic programs · Analysis of Algorithms</title>
+<meta name="description" content="A method in five steps, and problems with tests.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="dp-design">
+<main><div class="content">
+
+<h1>Designing dynamic programs</h1>
+<p class="lead">Filling the table is easy; finding out which table to draw is hard. The good news: the three patterns you have seen in five problems cover most of what is asked. This page writes down the method and tries it on new problems.</p>
+<div class="callout goals"><ul>
+<li>define the subproblem in a full sentence</li>
+<li>find the recurrence by looking at the last choice</li>
+<li>get the time as “cells × work per cell”</li>
+</ul></div>
+<h2 id="steps">Five steps</h2>
+<ol><li><strong>The subproblem in a full sentence.</strong> “\(L[i]\): the length of a longest increasing subsequence <em>that ends at \(A[i]\)</em>.” A vague sentence breeds a wrong recurrence.</li><li><strong>The recurrence.</strong> Look at the <em>last</em> choice of an optimal solution; take \(\min\) / \(\max\) (or \(\sum\) when counting) over all possibilities for the choice you do not know. Write down the base cases.</li><li><strong>The order.</strong> Each cell after the ones it reads.</li><li><strong>Where is the answer?</strong> In the last cell, or in the largest of all cells?</li><li><strong>Time</strong> = number of cells × work per cell; trace back for the solution itself.</li></ol>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Pattern</th><th>Subproblem</th><th>Examples</th></tr></thead><tbody><tr><td>prefix</td><td>the first \(i\) elements (or ending at \(i\))</td><td>change, weighted intervals, LCS</td></tr><tr><td>interval</td><td>from \(i\) to \(j\)</td><td>matrix chain, palindrome</td></tr><tr><td>prefix + resource</td><td>the first \(k\) elements, \(c\) of room</td><td>knapsack, subset sum</td></tr></tbody></table></div>
+<h2 id="lis">Worked example: longest increasing subsequence</h2>
+<p>\(A = 5, 2, 8, 6, 3, 6, 9, 7\). First try “the longest increasing subsequence of the first \(i\) elements”: to append \(A[i]\) we need to know the <em>last element</em> of that sequence, and the table does not tell. Make the subproblem stronger: <strong>ending at \(A[i]\)</strong>.</p>
+\[L[i] = 1 + \max\{\, L[j] : j < i,\; A[j] < A[i] \,\} \qquad (\max \varnothing = 0)\]
+<div class="scroll-x"><table class="simple"><thead><tr><th>\(i\)</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead><tbody><tr><td>\(A[i]\)</td><td>5</td><td>2</td><td>8</td><td>6</td><td>3</td><td>6</td><td>9</td><td>7</td></tr><tr><td>\(L[i]\)</td><td>1</td><td>1</td><td>2</td><td>2</td><td>2</td><td>3</td><td>4</td><td>4</td></tr></tbody></table></div>
+<p>The answer is not the last cell but the <strong>largest</strong>: 4 (2, 3, 6, 9). \(n\) cells × \(O(n)\) = \(\Theta(n^2)\).</p>
+<div data-widget="pseudo" data-name="lis"><pre class="start">LIS(A, n)
+  return n</pre><pre class="tests">LIS([5, 2, 8, 6, 3, 6, 9, 7], 8) == 4
+LIS([3, 2, 1], 3) == 1
+LIS([1, 2, 3, 0], 4) == 3
+LIS([4], 1) == 1
+[60000] LIS(Increasing(100), 100) == 100</pre><pre class="solution">LIS(A, n)
+  L = new array [1..n];  best = 0
+  for i = 1 to n
+    L[i] = 1
+    for j = 1 to i - 1
+      if A[j] &lt; A[i]  L[i] = max(L[i], L[j] + 1)
+    best = max(best, L[i])
+  return best</pre></div>
+<h2 id="your-turn">Your turn</h2>
+<p>For each one, write the subproblem on paper in a full sentence before you turn to the code.</p>
+<div class="problem">
+<h3>1. Counting paths in a grid</h3>
+<p>In an \(m \times n\) grid you go from the top left to the bottom right, only right and down. Some cells are closed (<code>K[i, j] = 1</code>). How many paths are there?</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body"><p>\(P[i,j]\): the number of paths that reach \((i,j)\). The last step came from above or from the left. We are counting, so \(+\) and not \(\max\).</p></div></details>
+</div>
+<div data-widget="pseudo" data-name="grid-paths"><pre class="start">Paths(K, m, n)
+  return 1</pre><pre class="tests">Paths([[0, 0, 0], [0, 1, 0], [0, 0, 0] ], 3, 3) == 2
+Paths([[0, 0], [0, 0] ], 2, 2) == 2
+Paths([[0, 1], [1, 0] ], 2, 2) == 0
+Paths([[0, 0, 0, 0] ], 1, 4) == 1</pre><pre class="solution">Paths(K, m, n)
+  P = new array [0..m, 0..n]
+  for i = 0 to m: P[i, 0] = 0
+  for j = 0 to n: P[0, j] = 0
+  for i = 1 to m
+    for j = 1 to n
+      if K[i, j] == 1  P[i, j] = 0
+      else if i == 1 and j == 1  P[i, j] = 1
+      else  P[i, j] = P[i-1, j] + P[i, j-1]
+  return P[m, n]</pre></div>
+<div class="problem">
+<h3>2. Splitting a text into words</h3>
+<p>You are given a text without spaces and a question <code>IsWord(i, j)</code> (is \(X[i..j]\) a word?). Can the text be split into words?</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body"><p>\(B[j]\): can the first \(j\) letters be split? You do not know where the <em>last word</em> starts.</p></div></details>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body"><p>\(B[0]\) = true; \(B[j]\) is true if for some \(i < j\) both \(B[i]\) is true and \(X[i+1..j]\) is a word. \(n\) cells × \(O(n)\) = \(O(n^2)\) questions.</p></div></details>
+</div>
+<div class="problem">
+<h3>3. Stairs and tired legs</h3>
+<p>\(n\) stairs; each step climbs 1 or 2, but two steps of 2 may not follow each other. How many ways are there?</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body"><p>“Which stair am I on” is not enough: you must also know what the last step was. Add a second variable.</p></div></details>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body"><p>\(a[i]\): ways whose last step is 1, \(b[i]\): whose last step is 2. \(a[i] = a[i-1] + b[i-1]\), \(b[i] = a[i-2]\); \(a[0] = 1\), \(b[0] = 0\). \(O(n)\).</p></div></details>
+</div>
+<div data-widget="pseudo" data-name="stairs"><pre class="start">Stairs(n)
+  return n</pre><pre class="tests">Stairs(1) == 1
+Stairs(2) == 2
+Stairs(3) == 3
+Stairs(4) == 4
+Stairs(5) == 6
+Stairs(10) == 41</pre><pre class="solution">Stairs(n)
+  a = new array [0..n+1];  b = new array [0..n+1]
+  a[0] = 1;  b[0] = 0
+  a[1] = 1;  b[1] = 0
+  for i = 2 to n
+    a[i] = a[i-1] + b[i-1]
+    b[i] = a[i-2]
+  return a[n] + b[n]</pre></div>
+<div class="quiz" data-answer="1">
+<p>Your recurrence is right but the program is wrong. What do you check first?</p>
+<ol>
+<li>Whether every cell is filled when it is read, and the base cases</li>
+<li data-why="Being slow does not make a result wrong.">The running time</li>
+<li data-why="Possible, but the order is the usual cause.">The names of the variables</li>
+</ol>
+<div class="explain">Fill the table by hand for a small example and put it beside the program's; the first cell that differs shows the mistake.</div>
+</div>
+<div data-widget="drill" data-topic="dp-design"></div>
+
+</div></main>
+</body>
+</html>

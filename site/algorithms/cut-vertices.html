@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kesme köşeleri ve köprüler · Algoritma Analizi</title>
+<meta name="description" content="Low değeri: alt ağaçtan yukarı kaçış var mı?">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="cut-vertices">
+<main><div class="content">
+
+<h1>Kesme köşeleri ve köprüler</h1>
+<p class="lead">Hangi sunucu düşerse ağ ikiye bölünür? Hangi köprü yıkılırsa ada kopar? Her köşeyi silip yeniden gezmek \(O(n(n+m))\) sürer. Tek bir DFS ise bütün yanıtları birden verir; yeter ki her alt ağaca “benden yukarı kaçabilir misin?” diye soralım.</p>
+<div class="callout goals"><ul>
+<li>Low değerini tanımlamak ve elle hesaplamak</li>
+<li>Kök, iç köşe ve köprü koşullarını ayırmak</li>
+<li>Koşuldaki ≥ ile > farkını gerekçelendirmek</li>
+</ul></div>
+<h2 id="idea">Geri kenarlar kaçış yoludur</h2>
+<p>Yönsüz bağlı bir çizgede DFS ağacını düşünün. Ağaç dışındaki her kenar <strong>geri kenardır</strong>: kardeş alt ağaçlar arasında kenar olmaz. Demek ki \(u\) silinince \(u\)'nun bir çocuğu \(v\)'nin alt ağacı, ancak <em>\(u\)'nun üstüne</em> çıkan bir geri kenarı varsa kalanla bağlı kalır.</p>
+<div class="formula"><div class="formula-name">\(\text{low}[v]\)</div>
+\[\text{low}[v] = \min \begin{cases} d[v] \\ d[w] & v \text{--} w \text{ geri kenar} \\ \text{low}[c] & c,\; v\text{'nin çocuğu} \end{cases}\]
+</div>
+<p>Yani \(v\)'nin alt ağacından <strong>tek bir geri kenarla</strong> ulaşılabilen en erken açılış zamanı.</p>
+<h2 id="cut">Kesme köşeleri</h2>
+<div data-widget="algo" data-name="articulation"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Koşul</th><th>Neden</th></tr></thead><tbody><tr><td>kök kesme köşesidir</td><td>en az 2 <strong>ağaç</strong> çocuğu var</td><td>kardeş alt ağaçlar yalnız kökten geçerek bağlı</td></tr><tr><td>iç köşe \(u\) kesme köşesidir</td><td>bir çocuk \(v\) için \(\text{low}[v] \ge d[u]\)</td><td>\(v\)'nin alt ağacı \(u\)'nun üstüne çıkamıyor</td></tr><tr><td>\(u\)–\(v\) köprüdür</td><td>\(\text{low}[v] > d[u]\)</td><td>\(u\)'ya bile başka yolla dönemiyor</td></tr></tbody></table></div>
+<div class="callout key" data-label="≥ mi, > mi?">
+<p>\(\text{low}[v] = d[u]\): alt ağaç \(u\)'nun <em>kendisine</em> dönebiliyor. \(u\) silinirse bu işe yaramaz (kesme köşesi), ama yalnız \(u\)–\(v\) kenarı silinirse öteki kenardan \(u\)'ya yine ulaşılır (köprü değil).</p>
+</div>
+<h2 id="bridges">Köprüler</h2>
+<div data-widget="algo" data-name="bridges"></div>
+<p>Ebeveyne giden ağaç kenarını geri kenar sanmayın; yoksa her low değeri bir yukarı kaçar ve hiç köprü bulunmaz. Bir kenarın köprü olmaması, bir <strong>çevrim üzerinde</strong> olması demektir.</p>
+<div class="quiz" data-answer="1">
+<p>Bir ağaçta (\(n \ge 3\), çevrim yok) kesme köşeleri hangileridir?</p>
+<ol>
+<li>Yaprak olmayanların hepsi</li>
+<li data-why="Ağaçta kök seçimi keyfîdir.">Yalnız kök</li>
+<li data-why="Çevrim yoksa hiç yedek yol yoktur.">Hiçbiri</li>
+</ol>
+<div class="explain">Ağaçta iki köşe arasında tek yol vardır; derecesi en az 2 olan her köşe bazı çiftlerin tek yolunun üstündedir. Her kenar da köprüdür.</div>
+</div>
+<div data-widget="pseudo" data-name="bridges"><pre class="start">time = 0;  bridges = 0;  d = NIL;  low = NIL  // her yerden görülen değişkenler
+
+CountBridges(Adj, n)  // bağlı, yönsüz, köşeler 1..n
+  return 0</pre><pre class="tests">CountBridges([[2], [1, 3], [2] ], 3) == 2
+CountBridges([[2, 3], [1, 3], [1, 2] ], 3) == 0
+CountBridges([[2, 3], [1, 3], [1, 2, 4], [3, 5], [4] ], 5) == 2
+CountBridges([[2, 3], [1, 3], [1, 2, 4], [3, 5, 6], [4, 6], [4, 5] ], 6) == 1</pre><pre class="solution">time = 0;  bridges = 0;  d = NIL;  low = NIL  // her yerden görülen değişkenler
+
+CountBridges(Adj, n)
+  d = new array [1..n];  low = new array [1..n]
+  for u = 1 to n: d[u] = 0
+  time = 0;  bridges = 0
+  Visit(Adj, 1, 0)
+  return bridges
+
+Visit(Adj, u, parent)
+  time = time + 1;  d[u] = time;  low[u] = time
+  for each v in Adj[u]
+    if d[v] == 0
+      Visit(Adj, v, u)
+      low[u] = min(low[u], low[v])
+      if low[v] &gt; d[u]  bridges = bridges + 1
+    else if v ≠ parent
+      low[u] = min(low[u], d[v])</pre></div>
+<div data-widget="drill" data-topic="cut-vertices"></div>
+
+</div></main>
+</body>
+</html>

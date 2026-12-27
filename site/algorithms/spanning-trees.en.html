@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minimum spanning trees · Analysis of Algorithms</title>
+<meta name="description" content="The cut property, Kruskal, Prim and union–find.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="spanning-trees">
+<main><div class="content">
+
+<h1>Minimum spanning trees</h1>
+<p class="lead">Connect all villages with as little cable as possible. Here greed works in every form, whether you start with the cheapest edge or grow from one village, because both rest on the same rule: <strong>the lightest edge across a cut is safe</strong>.</p>
+<div class="callout goals"><ul>
+<li>prove the cut property</li>
+<li>carry out Kruskal and Prim by hand and find their running times</li>
+<li>use the union–find structure</li>
+</ul></div>
+<h2 id="cut">The cut property</h2>
+<p>In a connected undirected weighted graph, \(n - 1\) edges that connect all vertices without a cycle form a <strong>spanning tree</strong>. We look for one with the smallest total weight. A <strong>cut</strong> divides the vertices into two groups; edges with ends in different groups cross the cut.</p>
+<div data-widget="proof" data-title="Build the proof: the lightest crossing edge is safe">
+<p>Let \(e\) be the lightest edge across some cut (all weights different). Claim: \(e\) belongs to every minimum spanning tree.</p>
+<ol>
+<li data-why="We look for a contradiction.">Suppose there is a minimum tree \(T\) without \(e\).</li>
+<li data-why="Its ends were already connected by a path in T.">Adding \(e\) to \(T\) creates exactly one cycle.</li>
+<li data-why="Whoever crosses over must come back.">This cycle crosses the cut at another edge \(e'\), too.</li>
+<li data-why="Removing an edge of a cycle keeps the graph connected.">Add \(e\) to \(T\) and remove \(e'\): this is again a spanning tree.</li>
+<li data-why="e was the lightest edge across the cut.">Since \(w(e) < w(e')\), the new tree is lighter: a contradiction.</li>
+</ol>
+</div>
+<p>If equal weights are allowed, “every” becomes “some”. Its companion is the <strong>cycle property</strong>: the heaviest edge of a cycle is in no minimum tree.</p>
+<h2 id="kruskal">Kruskal</h2>
+<p>Sort the edges from light to heavy; take every edge that does not close a cycle. An edge \(uv\) that is taken is the lightest across the cut “the part of \(u\)” against “the rest”; the cut property does the rest.</p>
+<div data-widget="algo" data-name="kruskal"></div>
+<p>The question “are they in the same part?” is answered by <strong>union–find</strong>: each part is a tree with the root as its representative. If the shorter tree is hung below the taller one, <code>Find</code> takes \(O(\log n)\). In all, sorting dominates: \(O(m \log m) = O(m \log n)\).</p>
+<h2 id="prim">Prim</h2>
+<p>Grow from one vertex: at each step take the lightest edge that leaves the tree. The cut is “in the tree” against “the others”. The key of each vertex outside is the lightest edge that connects it to the tree.</p>
+<div data-widget="algo" data-name="prim"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Structure</th><th>Time</th><th>When?</th></tr></thead><tbody><tr><td>Kruskal</td><td>sorting + union–find</td><td>\(O(m \log n)\)</td><td>sparse graph, list of edges</td></tr><tr><td>Prim, binary heap</td><td>priority queue</td><td>\(O(m \log n)\)</td><td>sparse graph, adjacency lists</td></tr><tr><td>Prim, array</td><td>scan \(n\) keys at each step</td><td>\(O(n^2)\)</td><td>dense graph (\(m \approx n^2\))</td></tr></tbody></table></div>
+<div class="quiz" data-answer="3">
+<p>If 5 is added to every edge, does the minimum spanning tree change?</p>
+<ol>
+<li data-why="That is true for <em>shortest paths</em>, where paths have different numbers of edges.">Yes, short paths win</li>
+<li data-why="Kruskal looks at the order of the weights, not at their signs.">Only with negative edges</li>
+<li>No</li>
+</ol>
+<div class="explain">Every spanning tree has exactly \(n-1\) edges; all of them gain \(5(n-1)\), and the order stays the same.</div>
+</div>
+<div class="callout example" data-label="Clustering">
+<p>Stop Kruskal when \(k\) parts are left: the points are divided into \(k\) clusters whose smallest distance from one another is as large as possible. It is the same as deleting the \(k - 1\) heaviest edges of the tree.</p>
+</div>
+<div data-widget="pseudo" data-name="prim-matrix"><pre class="start">TreeCost(W, n)  // W[i, j]: weight, complete graph; Prim with an array
+  return 0</pre><pre class="tests">TreeCost([[0, 4, 1], [4, 0, 2], [1, 2, 0] ], 3) == 3
+TreeCost([[0, 7], [7, 0] ], 2) == 7
+TreeCost([[0, 3, 8, 5], [3, 0, 6, 9], [8, 6, 0, 2], [5, 9, 2, 0] ], 4) == 10
+TreeCost([[0] ], 1) == 0</pre><pre class="solution">TreeCost(W, n)
+  key = new array [1..n];  done = new array [1..n]
+  for v = 1 to n
+    key[v] = ∞;  done[v] = false
+  key[1] = 0;  cost = 0
+  for i = 1 to n
+    u = 0
+    for v = 1 to n
+      if not done[v] and (u == 0 or key[v] &lt; key[u])  u = v
+    done[u] = true;  cost = cost + key[u]
+    for v = 1 to n
+      if not done[v]  key[v] = min(key[v], W[u, v])
+  return cost</pre></div>
+<div data-widget="drill" data-topic="spanning-trees"></div>
+
+</div></main>
+</body>
+</html>

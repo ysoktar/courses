@@ -85,13 +85,13 @@ export function stage(label) {
       v.p.setAttribute("class", `ds-e ${e.tone ?? ""}`);
       const tip = ["on", "new", "gone", "hit"].includes(e.tone) ? e.tone : "";
       if (e.arrow) v.p.setAttribute("marker-end", `url(#${key}${tip})`); else v.p.removeAttribute("marker-end");
-      if (e.label != null) { if (!v.l) { v.l = s("text", { class: "ds-sub", "text-anchor": "middle" }); lines.append(v.l); } v.l.textContent = e.label; } else if (v.l) { v.l.remove(); v.l = null; }
+      if (e.label != null) { if (!v.l) { v.l = s("text", { class: "ds-sub", "text-anchor": "middle" }); lines.append(v.l); } if (e.mark) v.l.setAttribute("class", `ds-w ${e.tone ?? ""}`); v.l.textContent = e.label; } else if (v.l) { v.l.remove(); v.l = null; }
     }
     for (const [k, v] of edges) if (!used.has(k)) { v.p.remove(); v.l?.remove(); edges.delete(k); }
     const place = (q) => {
       const now = new Map();
       for (const n of scene.nodes) { const [x, y] = from.get(n.id), v = nodes.get(n.id), p = { ...n, x: x + (n.x - x) * q, y: y + (n.y - y) * q }; v.x = p.x; v.y = p.y; v.g.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`); now.set(n.id, p); }
-      for (const v of edges.values()) { const a = now.get(v.e.a), b = now.get(v.e.b); v.p.setAttribute("d", path(v.e, a, b)); if (v.l) { const side = b.x < a.x ? -1 : 1; v.l.setAttribute("x", (a.x + b.x) / 2 + side * (v.e.away ?? 8)); v.l.setAttribute("y", (a.y + b.y) / 2 + 2 - (v.e.bend ?? 0) * 0.8); } }
+      for (const v of edges.values()) { const a = now.get(v.e.a), b = now.get(v.e.b); v.p.setAttribute("d", path(v.e, a, b)); if (v.l && v.e.mark) { const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, q = v.e.side ? 0.36 : 0.5, o = v.e.side ? 9 : 0; v.l.setAttribute("x", a.x + dx * q + (dy / len) * o); v.l.setAttribute("y", a.y + dy * q - (dx / len) * o + 4.5); } else if (v.l) { const side = b.x < a.x ? -1 : 1; v.l.setAttribute("x", (a.x + b.x) / 2 + side * (v.e.away ?? 8)); v.l.setAttribute("y", (a.y + b.y) / 2 + 2 - (v.e.bend ?? 0) * 0.8); } }
     };
     if (!animate || still() || [...from].every(([id, [x, y]]) => at.get(id).x === x && at.get(id).y === y)) { place(1); return; }
     const t0 = performance.now(), run = (now) => { const q = Math.min(1, Math.max(0, now - t0) / 300); place(1 - (1 - q) ** 3); if (q < 1) timer = requestAnimationFrame(run); };

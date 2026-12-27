@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Özyineleme bağıntıları · Algoritma Analizi</title>
+<meta name="description" content="Yerine koyma, özyineleme ağacı, tümevarım ve ana teorem.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="recurrences">
+<main><div class="content">
+
+<h1>Özyineleme bağıntıları</h1>
+<p class="lead">Özyinelemeli bir algoritmanın süresi kendi cinsinden yazılır: \(T(n) = 2T(n/2) + n\). Bunu \(T(n) = \Theta(n \log n)\)'ye çevirmenin dört yolu var ve hepsi tek bir resme dayanır: her düzeydeki işi topla, hangi düzeyin baskın olduğuna bak.</p>
+<div class="callout goals"><ul>
+<li>Koddan bağıntı yazmak</li>
+<li>Yerine koyarak ve ağaç çizerek çözmek</li>
+<li>Tahmini tümevarımla ispatlamak</li>
+<li>Ana teoremin üç durumunu uygulamak ve uygulanamadığı yeri bilmek</li>
+</ul></div>
+<h2 id="write">Koddan bağıntıya</h2>
+<p>Üç şey sorun: <strong>kaç</strong> özyinelemeli çağrı yapılıyor (\(a\)), her biri <strong>ne kadar küçük</strong> bir girdiyle (\(n/b\) ya da \(n-1\)), çağrıların <strong>dışında</strong> ne kadar iş var (\(f(n)\))?</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Algoritma</th><th>Bağıntı</th><th>Çözüm</th></tr></thead><tbody><tr><td>ikili arama</td><td>\(T(n) = T(n/2) + 1\)</td><td>\(\Theta(\log n)\)</td></tr><tr><td>merge sort</td><td>\(T(n) = 2T(n/2) + n\)</td><td>\(\Theta(n \log n)\)</td></tr><tr><td>ağaçtaki düğümleri saymak</td><td>\(T(n) = 2T(n/2) + 1\)</td><td>\(\Theta(n)\)</td></tr><tr><td>eklemeli sıralama, özyinelemeli</td><td>\(T(n) = T(n-1) + n\)</td><td>\(\Theta(n^2)\)</td></tr><tr><td>Hanoi kuleleri</td><td>\(T(n) = 2T(n-1) + 1\)</td><td>\(\Theta(2^n)\)</td></tr></tbody></table></div>
+<p>İki çağrının <em>ikisi de her zaman</em> yapılıyorsa \(a = 2\)'dir; <code>if … else</code> yüzünden yalnız biri yapılıyorsa \(a = 1\). İkili arama ile ağaç dolaşmanın farkı tam olarak budur.</p>
+<h2 id="substitution">Yerine koyma</h2>
+<p>Bağıntıyı kendi içine birkaç kez yazın, kalıbı görün, sonra durduğu yeri bulun. \(T(n) = 2T(n/2) + n\), \(T(1) = 1\) için:</p>
+\[\begin{aligned} T(n) &= 2T(n/2) + n \\ &= 2\left(2T(n/4) + n/2\right) + n = 4T(n/4) + 2n \\ &= 8T(n/8) + 3n \\ &= 2^k\,T(n/2^k) + kn \end{aligned}\]
+<p>\(n/2^k = 1\), yani \(k = \log_2 n\) iken durur: \(T(n) = n \cdot T(1) + n \log_2 n = n \log_2 n + n\). En sık yapılan hata, <strong>parantez içindeki \(n/2\)'yi \(a\) ile çarpmayı unutmaktır</strong>; ikinci satır \(+\,n + \frac n2\) değil, \(+\,2n\)'dir.</p>
+<h2 id="tree">Özyineleme ağacı</h2>
+<p>\(T(n) = aT(n/b) + n^k\) için \(i\) numaralı düzeyde \(a^i\) düğüm vardır, her birinin girdisi \(n/b^i\)'dir. O düzeyin işi \(a^i (n/b^i)^k = n^k \left(\frac{a}{b^k}\right)^i\) olur. Bu bir <strong>geometrik toplamdır</strong>; her şey \(\frac{a}{b^k}\) oranının 1'den büyük mü, eşit mi, küçük mü olduğuna bağlıdır. \(a\), \(b\) ve işi değiştirip çubuklara bakın:</p>
+<div data-widget="recurrence"></div>
+<h2 id="master">Ana teorem</h2>
+<div class="formula"><div class="formula-name">\(T(n) = a\,T(n/b) + f(n)\), \(a \ge 1\), \(b > 1\)</div>
+\[T(n) = \begin{cases} \Theta(n^{\log_b a}) & f(n) = O(n^{\log_b a - \varepsilon}) \\ \Theta(n^{\log_b a} \log n) & f(n) = \Theta(n^{\log_b a}) \\ \Theta(f(n)) & f(n) = \Omega(n^{\log_b a + \varepsilon}) \end{cases}\]
+</div>
+<p>\(n^{\log_b a}\), ağacın <strong>yaprak sayısıdır</strong>. Teorem yapraklardaki işle kökteki işi karşılaştırır: hangisi polinom farkla büyükse o kazanır, eşitse bir \(\log n\) çarpanı gelir. (Üçüncü durumda ayrıca \(a f(n/b) \le c f(n)\), \(c < 1\) gerekir; \(f(n) = n^k\) için kendiliğinden sağlanır.)</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Bağıntı</th><th>\(n^{\log_b a}\)</th><th>\(f(n)\)</th><th>Sonuç</th></tr></thead><tbody><tr><td>\(T(n) = 9T(n/3) + n\)</td><td>\(n^2\)</td><td>\(n\)</td><td>1. durum: \(\Theta(n^2)\)</td></tr><tr><td>\(T(n) = 4T(n/2) + n^2\)</td><td>\(n^2\)</td><td>\(n^2\)</td><td>2. durum: \(\Theta(n^2 \log n)\)</td></tr><tr><td>\(T(n) = 3T(n/4) + n\)</td><td>\(n^{0,79}\)</td><td>\(n\)</td><td>3. durum: \(\Theta(n)\)</td></tr><tr><td>\(T(n) = 2T(n/2) + n \log n\)</td><td>\(n\)</td><td>\(n \log n\)</td><td><strong>uygulanamaz:</strong> fark polinom değil; ağaç \(\Theta(n \log^2 n)\) verir</td></tr><tr><td>\(T(n) = 2T(n-1) + 1\)</td><td>–</td><td>–</td><td><strong>uygulanamaz:</strong> \(n/b\) biçiminde değil</td></tr></tbody></table></div>
+<div class="callout example" data-label="Çarpmayı hızlandırmak: Karatsuba">
+<p>\(n\) basamaklı iki sayıyı ikiye bölelim: \(x = x_1 B + x_0\), \(y = y_1 B + y_0\). Çarpımları \(x_1y_1B^2 + (x_1y_0 + x_0y_1)B + x_0y_0\) dört küçük çarpma ister: \(T(n) = 4T(n/2) + n = \Theta(n^2)\), okul yönteminden farksız. Ama \(x_1y_0 + x_0y_1 = (x_1+x_0)(y_1+y_0) - x_1y_1 - x_0y_0\), yani <strong>üç</strong> çarpma yeter: \(T(n) = 3T(n/2) + n = \Theta(n^{\log_2 3}) \approx \Theta(n^{1,585})\). Yaprakların kazandığı yerde \(a\)'yı bir azaltmak üssü küçültür.</p>
+</div>
+<h2 id="induction">Tahmin et ve ispatla</h2>
+<p>Parçalar eşit değilse ana teorem işe yaramaz; tahmin edip tümevarımla ispatlarız. Örneğin \(T(n) \le T(n/5) + T(7n/10) + n\). Ağacın düzeylerinde iş \(n, \frac{9}{10}n, \frac{81}{100}n, \dots\) diye azalır; toplam en çok \(10n\). Tahmin: \(T(n) \le 10n\).</p>
+<div data-widget="proof" data-title="İspatı kurun: T(n) ≤ 10n">
+<p>\(T(1) = 1\) ve \(T(n) \le T(n/5) + T(7n/10) + n\) verilsin. (Yuvarlamaları yok sayıyoruz.)</p>
+<ol>
+<li data-why="En küçük girdi.">Taban: \(T(1) = 1 \le 10\).</li>
+<li data-why="Varsayım açıkça, sabitiyle yazılır.">\(n\)'den küçük her \(m\) için \(T(m) \le 10m\) olduğunu varsayalım.</li>
+<li data-why="Varsayım iki terime de uygulandı.">\(T(n) \le 10 \cdot \frac n5 + 10 \cdot \frac{7n}{10} + n\).</li>
+<li data-why="Tam olarak istenen sınır; bir n bile fazla değil.">\(= 2n + 7n + n = 10n\).</li>
+</ol>
+</div>
+<div class="callout warning" data-label="Sabit adımdan adıma büyüyemez">
+<p>“\(T(m) \le cm\) varsayarsak \(T(n) \le 2 \cdot c\frac n2 + n = (c+1)n = O(n)\)” <strong>yanlıştır</strong>. İspatlanacak şey \(\le cn\)'di, \(\le (c+1)n\) değil; her düzeyde \(c\) biraz daha büyürse sonunda \(\log n\) kadar büyür. \(O\) gösterimi tümevarım adımında kullanılmaz; sabit açıkça yazılır.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>\(T(n) = 8T(n/2) + n^2\)?</p>
+<ol>
+<li data-why="log₂ 8 = 3 > 2: kök değil, yapraklar kazanır.">\(\Theta(n^2)\)</li>
+<li data-why="Eşitlik olsaydı böyle olurdu: 4T(n/2) + n².">\(\Theta(n^2 \log n)\)</li>
+<li>\(\Theta(n^3)\)</li>
+<li data-why="Log çarpanı yalnız eşitlikte gelir.">\(\Theta(n^3 \log n)\)</li>
+</ol>
+<div class="explain">\(n^{\log_2 8} = n^3\), \(f(n) = n^2\)'den polinom kadar büyük: 1. durum. Aynı bağıntıda 8 yerine 7 (Strassen'in matris çarpması) \(\Theta(n^{2,81})\) verir.</div>
+</div>
+<h2 id="calls">Ağacı kendiniz görün</h2>
+<div data-widget="calls" data-call="Hanoi(4)" data-title="Hanoi: her düzeyde iki kat çağrı" data-open><pre>Hanoi(n)     // hamle sayısı
+  if n == 0  return 0
+  return Hanoi(n-1) + 1 + Hanoi(n-1)</pre></div>
+<div data-widget="drill" data-topic="recurrences"></div>
+
+</div></main>
+</body>
+</html>

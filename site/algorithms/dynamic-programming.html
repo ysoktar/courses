@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinamik programlamanın fikri · Algoritma Analizi</title>
+<meta name="description" content="Tekrarlanan alt problemler, bellekli özyineleme, para üstü.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="dynamic-programming">
+<main><div class="content">
+
+<h1>Dinamik programlamanın fikri</h1>
+<p class="lead">Özyineleme bazen aynı soruyu milyonlarca kez sorar. Dinamik programlamanın bütün sırrı, yanıtı bir kez bulup <strong>yazmaktır</strong>. Zor olan yazmak değil, hangi soruların sorulacağını bulmaktır; bu ve sonraki beş konu yalnızca onu çalıştırır.</p>
+<div class="callout goals"><ul>
+<li>Tekrarlanan alt problemleri çağrı ağacında görmek</li>
+<li>Bellekli özyineleme ile tablo doldurmayı birbirine çevirmek</li>
+<li>Para üstü probleminin bağıntısını yazıp doldurmak</li>
+<li>Çözümün kendisini tablodan geri çıkarmak</li>
+</ul></div>
+<h2 id="repeat">Aynı soru, tekrar tekrar</h2>
+<div data-widget="calls" data-call="Fib(6)" data-title="Fibonacci" data-open><pre>Fib(n)
+  if n ≤ 1  return n
+  return Fib(n-1) + Fib(n-2)</pre></div>
+<p>\(n\)'yi 10 yapın: 177 çağrı, ama yalnız 11 <strong>farklı</strong> soru. Çağrı sayısı üstel büyür (\(\approx 1,6^n\)), farklı alt problem sayısı \(n + 1\)'dir. Dinamik programlama bu uçurumdan yaşar.</p>
+<h2 id="two-ways">İki yol</h2>
+<div data-widget="calls" data-memo="F" data-call="Fib(7)" data-title="Yukarıdan aşağı: bellekli özyineleme" data-open><pre>Fib(n)  // F'nin hücreleri başta NIL
+  if F[n] ≠ NIL  return F[n]
+  if n ≤ 1  F[n] = n
+  else  F[n] = Fib(n-1) + Fib(n-2)
+  return F[n]</pre></div>
+<div data-widget="count" data-call="Fib(n)" data-n="7" data-max="30" data-title="Aşağıdan yukarı: tabloyu sırayla doldur"><pre>Fib(n)
+  F = new array [0..max(n,1)]
+  F[0] = 0;  F[1] = 1
+  for i = 2 to n
+    F[i] = F[i-1] + F[i-2]
+  return F[n]</pre></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Bellekli özyineleme</th><th>Tablo doldurma</th></tr></thead><tbody><tr><td>Hangi alt problemler?</td><td>yalnız gerekenler</td><td>hepsi</td></tr><tr><td>Sıra</td><td>kendiliğinden doğru</td><td>siz seçersiniz: bir hücre, bağlı olduklarından sonra</td></tr><tr><td>Ek bedel</td><td>çağrı yığıtı</td><td>yok; bazen bellek azaltılabilir</td></tr></tbody></table></div>
+<h2 id="coins">Para üstü</h2>
+<p>Paralarınız \(d_1 = 1 < d_2 < \dots < d_k\), her birinden sınırsız. \(n\) tutarını <strong>en az parayla</strong> verin. Gerçek paralarda en büyüğünü vermek işe yarar, ama genel olarak yaramaz:</p>
+<div data-widget="counter" data-kinds="coins"></div>
+<p>En iyi çözümün <strong>son parasına</strong> bakın. O para \(d_i\) ise, geri kalan paralar \(n - d_i\) tutarını da en az parayla vermek zorundadır; yoksa onları daha iyisiyle değiştirir, bütünü iyileştirirdik (<strong>optimal alt yapı</strong>). Hangi \(i\) olduğunu bilmiyoruz, o yüzden hepsini deneriz:</p>
+<div class="formula"><div class="formula-name">\(C[p]\): \(p\) tutarı için en az para sayısı</div>
+\[C[p] = \begin{cases} 0 & p = 0 \\ \min\limits_{i:\, d_i \le p} \{\, C[p - d_i] + 1 \,\} & p > 0 \end{cases}\]
+</div>
+<div data-widget="algo" data-name="coins"></div>
+<p>\(n + 1\) hücre, her birinde \(k\) deneme: \(\Theta(nk)\). Paraların kendisini <code>last</code> verir: \(n\)'den başla, <code>last[n]</code>'yi yaz, \(n - \text{last}[n]\)'ye geç, 0'a kadar.</p>
+<div data-widget="fill" data-name="coins" data-d="1 4 6" data-n="14"></div>
+<h2 id="rod">Aynı kalıp: çubuk kesme</h2>
+<p>\(n\) birimlik bir çubuk var; \(i\) birimlik parça \(p_i\) liraya satılıyor. Nasıl kesersek en çok kazanırız? İlk parçanın boyuna bakın: \(R[j] = \max_{1 \le i \le j}\{p_i + R[j-i]\}\), \(R[0] = 0\). Para üstüyle aynı bağıntı; yalnız \(\min\) yerine \(\max\), 1 yerine fiyat var.</p>
+<div data-widget="pseudo" data-name="rod"><pre class="start">CutRod(p, n)  // p[i]: i birimlik parçanın fiyatı
+  if n == 0  return 0
+  best = 0
+  for i = 1 to n
+    best = max(best, p[i] + CutRod(p, n - i))
+  return best</pre><pre class="tests">CutRod([1, 5, 8, 9], 4) == 10
+CutRod([3, 5, 6], 3) == 9
+CutRod([1, 5, 8, 9, 10, 17, 17, 20, 24, 30], 7) == 18
+[5000] CutRod(Increasing(40), 40) == 40</pre><pre class="solution">CutRod(p, n)
+  R = new array [0..n];  R[0] = 0
+  for j = 1 to n
+    R[j] = 0
+    for i = 1 to j
+      R[j] = max(R[j], p[i] + R[j - i])
+  return R[n]</pre></div>
+<div class="quiz" data-answer="3">
+<p>Birleştirmeli sıralama da alt problemlere böler. Neden dinamik programlama değildir?</p>
+<ol>
+<li data-why="Bellekli özyineleme de dinamik programlamadır.">Özyinelemeli olduğu için</li>
+<li data-why="Süre ölçüt değildir.">\(O(n \log n)\) olduğu için</li>
+<li>Alt problemleri hiç tekrarlanmaz</li>
+<li data-why="Dinamik programlama sayma problemlerinde de kullanılır.">En iyileme problemi olmadığı için</li>
+</ol>
+<div class="explain">Her alt dizi tam bir kez sıralanır; saklanan yanıt bir daha sorulmaz. Tekrar yoksa bellek işe yaramaz.</div>
+</div>
+<div class="callout warning" data-label="Optimal alt yapı her zaman yoktur">
+<p>En <em>kısa</em> yolun parçaları en kısadır. En <em>uzun</em> basit yolun parçaları en uzun değildir: parçaları ayrı ayrı uzatırsanız aynı köşeyi iki kez kullanabilirler. Bağıntı yazmadan önce “parça daha iyisiyle değiştirilebilir mi?” diye sorun.</p>
+</div>
+<div data-widget="drill" data-topic="dynamic-programming"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Güçlü bağlı bileşenler · Algoritma Analizi</title>
+<meta name="description" content="İki DFS, ters çizge ve bileşen DAG'i.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="strong-components">
+<main><div class="content">
+
+<h1>Güçlü bağlı bileşenler</h1>
+<p class="lead">Yönlü çizgede “oraya gidebiliyorum” yetmez; geri de dönebilmek gerekir. Birbirine gidip gelebilen köşeler bir bileşen oluşturur ve her yönlü çizge, bileşenleri birer nokta sayınca bir DAG'dır. İki DFS bunu bulur; ikincisi oklar ters çevrilmişken yapılır.</p>
+<div class="callout goals"><ul>
+<li>Bir çizgenin bileşenlerini gözle bulmak</li>
+<li>İki DFS'li algoritmayı elle yürütmek</li>
+<li>İkinci DFS'in neden bileşenden taşmadığını açıklamak</li>
+</ul></div>
+<h2 id="definition">Tanım</h2>
+<p>\(u\)'dan \(v\)'ye <em>ve</em> \(v\)'den \(u\)'ya yol varsa ikisi aynı <strong>güçlü bağlı bileşendedir</strong>. Bu bir denklik bağıntısıdır; bileşenler köşeleri parçalara ayırır. Bileşenler arası kenarlar çevrim oluşturamaz (oluştursaydı o bileşenler tek bileşen olurdu): <strong>bileşen çizgesi bir DAG'dır</strong>.</p>
+<div data-widget="algo" data-name="strong"></div>
+<h2 id="why">Neden iki DFS?</h2>
+<p>Bir bileşenden başlayan gezinti, o bileşenden <em>çıkan</em> kenarlarla ötekilere taşar. Taşmaması için hiç çıkan kenarı olmayan (kuyu) bir bileşenden başlamak gerekir. En geç kapanan köşe ise her zaman hiç <em>giren</em> kenarı olmayan (kaynak) bileşendedir. Okları ters çevirin: kaynaklar kuyuya dönüşür, bileşenler değişmez.</p>
+<div data-widget="proof" data-title="İspatı kurun: en geç kapanan">
+<p>\(f(C)\), \(C\) bileşenindeki en geç kapanış zamanı olsun. İddia: \(C\)'den \(D\)'ye bir kenar varsa \(f(C) > f(D)\).</p>
+<ol>
+<li data-why="İki durum var: x C'de ya da D'de.">\(C \cup D\) içinde ilk açılan köşe \(x\) olsun.</li>
+<li data-why="C'nin içinden ve CD kenarından geçerek.">\(x \in C\) ise bütün \(C\) ve \(D\)'ye beyaz yollar vardır; hepsi \(x\)'ten önce kapanır, \(f(C) = f[x] > f(D)\).</li>
+<li data-why="Olsaydı C ile D tek bileşen olurdu.">\(x \in D\) ise \(x\)'ten \(C\)'ye yol yoktur.</li>
+<li data-why="İki durumda da iddia doğru.">O hâlde \(D\) bütünüyle kapanır, \(C\) ancak sonra açılır: yine \(f(C) > f(D)\).</li>
+</ol>
+</div>
+<p>Süre: iki DFS ve okları ters çevirmek, hepsi \(O(n + m)\). Yan ürün: bileşenler ikinci DFS'te <strong>topolojik sırayla</strong> çıkar.</p>
+<div class="quiz" data-answer="2">
+<p>Bir DAG'a yeni bir kenar eklendi. Bileşen sayısı nasıl değişebilir?</p>
+<ol>
+<li data-why="Kenar eklemek yol yok etmez.">Artabilir</li>
+<li>Aynı kalır ya da azalır; \(n\)'den 1'e bile inebilir</li>
+<li data-why="Uzun bir yolun sonunu başına bağlayın.">En çok 1 azalır</li>
+</ol>
+<div class="explain">DAG'da her köşe tek başına bileşendir. \(v_1 \to v_2 \to \dots \to v_n\) yoluna \(v_n \to v_1\) eklenince hepsi tek bileşen olur.</div>
+</div>
+<div class="callout example" data-label="Kaç kişiye haber vermeli?">
+<p>\(u \to v\): “\(u\) duyarsa \(v\)'ye söyler.” Herkesin duyması için en az kaç kişiye söylemelisiniz? Bileşen DAG'ında giren kenarı olmayan bileşenlerin sayısı kadar: onlara başkasından haber gelemez; öteki bütün bileşenler onlardan ulaşılır.</p>
+</div>
+<div data-widget="pseudo" data-name="mother"><pre class="start">seen = NIL  // her yerden görülen değişkenler
+
+Reach(Adj, n)  // herkese ulaşabilen bir köşe varsa numarası, yoksa 0. İki DFS yeter
+  return 0</pre><pre class="tests">Reach([[2], [3], [] ], 3) == 1
+Reach([[], [1, 3], [] ], 3) == 2
+Reach([[3], [3], [] ], 3) == 0
+Reach([[], [3], [4], [1] ], 4) == 2</pre><pre class="solution">seen = NIL  // her yerden görülen değişkenler
+
+Reach(Adj, n)
+  seen = new array [1..n]
+  for u = 1 to n: seen[u] = false
+  last = 0
+  for u = 1 to n
+    if not seen[u]
+      Visit(Adj, u);  last = u      // aday: son başlatılan
+  for u = 1 to n: seen[u] = false
+  Visit(Adj, last)
+  for u = 1 to n
+    if not seen[u]  return 0
+  return last
+
+Visit(Adj, u)
+  seen[u] = true
+  for each v in Adj[u]
+    if not seen[v]  Visit(Adj, v)</pre></div>
+<div data-widget="drill" data-topic="strong-components"></div>
+
+</div></main>
+</body>
+</html>

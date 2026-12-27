@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dijkstra · Analysis of Algorithms</title>
+<meta name="description" content="Relaxation, why it is right, and why negative weights break it.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="dijkstra">
+<main><div class="content">
+
+<h1>Dijkstra</h1>
+<p class="lead">When edges have different lengths, BFS is not enough: the path with the fewest edges need not be the shortest. Dijkstra replaces the queue of BFS by a priority queue and settles the <em>nearest</em> vertex at each step. This greed is right on one condition: no edge may be negative.</p>
+<div class="callout goals"><ul>
+<li>explain what relaxing an edge does</li>
+<li>carry out Dijkstra by hand with a table</li>
+<li>point to the place in the proof that needs non-negative weights</li>
+</ul></div>
+<h2 id="relax">Relaxing an edge</h2>
+<p>\(\delta(s, v)\) is the true length of a shortest path from \(s\) to \(v\); \(d[v]\) is the best path we have found so far. At first \(d[s] = 0\) and all others are \(\infty\). <strong>Relaxing</strong> an edge \(u \to v\) means asking “is it shorter to go through \(u\)?”</p>
+\[\text{if } d[v] > d[u] + w(u,v) \text{ then } d[v] = d[u] + w(u,v)\]
+<p>\(d[v]\) only shrinks and never falls below \(\delta(s,v)\), because every finite \(d[v]\) is the length of a path that exists. All the algorithms that follow relax in the same way; they differ only in <strong>which edge they relax when</strong>.</p>
+<h2 id="algorithm">The algorithm</h2>
+<div data-widget="algo" data-name="dijkstra"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Queue</th><th>\(n \times\) extractMin</th><th>\(m \times\) decreaseKey</th><th>Total</th></tr></thead><tbody><tr><td>array</td><td>\(O(n^2)\)</td><td>\(O(m)\)</td><td>\(O(n^2)\)</td></tr><tr><td>binary heap</td><td>\(O(n \log n)\)</td><td>\(O(m \log n)\)</td><td>\(O((n + m) \log n)\)</td></tr><tr><td>Fibonacci heap</td><td>\(O(n \log n)\)</td><td>\(O(m)\)</td><td>\(O(m + n \log n)\)</td></tr></tbody></table></div>
+<h2 id="correct">Why is it right?</h2>
+<div data-widget="proof" data-title="Build the proof: a vertex that leaves is settled">
+<p>All weights are \(\ge 0\). Claim: when \(u\) leaves the queue, \(d[u] = \delta(s, u)\).</p>
+<ol>
+<li data-why="All vertices that left before are right.">Let \(u\) be the first vertex for which the claim fails; take a shortest path \(P\) from \(s\) to \(u\).</li>
+<li data-why="u is in the queue, so y exists (perhaps y = u).">Let \(y\) be the first vertex of \(P\) still in the queue and \(x\) the one before it.</li>
+<li data-why="A part of a shortest path is shortest.">\(x\) left with the right value and \(x \to y\) was relaxed; so \(d[y] = \delta(s, y)\).</li>
+<li data-why="This is where non-negative weights are used.">The rest of the path from \(y\) to \(u\) has length \(\ge 0\), so \(\delta(s, y) \le \delta(s, u)\).</li>
+<li data-why="The smallest key is chosen.">\(u\) left the queue and not \(y\): \(d[u] \le d[y] = \delta(s, y) \le \delta(s, u)\).</li>
+<li data-why="There is no vertex for which it fails.">\(d[u]\) cannot be below \(\delta(s, u)\); they are equal. A contradiction.</li>
+</ol>
+</div>
+<h2 id="negative">One negative edge is enough</h2>
+<div data-widget="counter" data-kinds="dijkstra"></div>
+<div class="callout warning" data-label="“Just add the same number to all” does not work">
+<p>If you add \(c\) to every edge to make the weights positive, a path with 5 edges grows by \(5c\) and one with 2 edges by \(2c\): the shortest path changes. (It was harmless for spanning trees, because all of them have the same number of edges.)</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>Reliability instead of length: every edge works with probability \(p \in (0, 1]\); how do we find the most reliable path?</p>
+<ol>
+<li data-why="There is a function that turns products into sums.">Dijkstra cannot be used, because probabilities are multiplied</li>
+<li data-why="The product does not become a sum: 0.5 · 0.5 = 0.25, but 0.5 + 0.5 = 1.">Take \(1 - p\) as the weight</li>
+<li>Take \(-\log p\) as the weight</li>
+</ol>
+<div class="explain">Making \(\prod p_i\) large means making \(\sum -\log p_i\) small; since \(p \le 1\) no weight is negative, and Dijkstra applies.</div>
+</div>
+<div data-widget="pseudo" data-name="dijkstra"><pre class="start">Distances(W, n, s)  // W[u, v]: weight, ∞ if there is no edge; the version with an array
+  d = new array [1..n]
+  for v = 1 to n: d[v] = W[s, v]
+  return d</pre><pre class="tests">Distances([[0, 5, 1], [∞, 0, ∞], [∞, 2, 0] ], 3, 1) == [0, 3, 1]
+Distances([[0, 4, 1, ∞], [∞, 0, ∞, 1], [∞, 2, 0, 9], [∞, ∞, ∞, 0] ], 4, 1) == [0, 3, 1, 4]
+Distances([[0, ∞], [3, 0] ], 2, 1) == [0, ∞]
+Distances([[0, ∞], [3, 0] ], 2, 2) == [3, 0]</pre><pre class="solution">Distances(W, n, s)
+  d = new array [1..n];  out = new array [1..n]
+  for v = 1 to n
+    d[v] = ∞;  out[v] = false
+  d[s] = 0
+  for i = 1 to n
+    u = 0
+    for v = 1 to n
+      if not out[v] and (u == 0 or d[v] &lt; d[u])  u = v
+    out[u] = true
+    for v = 1 to n
+      if d[u] + W[u, v] &lt; d[v]  d[v] = d[u] + W[u, v]
+  return d</pre></div>
+<div data-widget="drill" data-topic="dijkstra"></div>
+
+</div></main>
+</body>
+</html>

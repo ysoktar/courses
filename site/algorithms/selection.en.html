@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selection · Analysis of Algorithms</title>
+<meta name="description" content="Random selection, and linear time in the worst case with the median of medians.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="selection">
+<main><div class="content">
+
+<h1>Selection</h1>
+<p class="lead">Do we have to sort the whole array to find the median? Sorting is \(\Theta(n \log n)\) and tells us far more than we asked. For a single element \(O(n)\) is enough, both in expectation and, more surprisingly, in the worst case.</p>
+<div class="callout goals"><ul>
+<li>run random selection by hand and update k correctly</li>
+<li>explain why the expected time is linear</li>
+<li>prove O(n) in the worst case with the median of medians</li>
+</ul></div>
+<h2 id="random">Half of a quicksort</h2>
+<p>Partition puts the pivot into its final place, so we know its <em>rank</em> at once. If it equals \(k\), we are done. If not, the element we look for is on one side and <strong>we never look at the other side again</strong>. Quicksort goes down both sides, selection goes down one.</p>
+<div data-widget="algo" data-name="select"></div>
+<div class="callout warning" data-label="Going right changes k">
+<p>The \(k\)-th element of the whole array is the \((k - \text{rank})\)-th of the right part: the <code>rank</code> elements on the left and the pivot no longer count. Going left, \(k\) stays the same.</p>
+</div>
+<h2 id="expected">Expected time: \(O(n)\)</h2>
+<p>Call a pivot “good” if its rank lies in the middle half (between \(n/4\) and \(3n/4\)). That happens with probability \(1/2\), so on average every second pivot is good. After a good pivot at most \(3n/4\) elements are left:</p>
+\[E[T(n)] \le 2cn\left(1 + \tfrac34 + \left(\tfrac34\right)^2 + \dots\right) = 2cn \cdot 4 = O(n)\]
+<p>This is the difference from quicksort: there each level costs \(n\) again; here the work shrinks geometrically and the first term decides the sum.</p>
+<div data-widget="selecting"></div>
+<h2 id="median">Linear in the worst case, too</h2>
+<p>Unlucky pivots can lead to \(\Theta(n^2)\). If we do not want to trust the dice, we need a way to <em>guarantee</em> that the pivot is somewhere in the middle, and to do so in \(O(n)\).</p>
+<ol><li>Divide the elements into groups of 5; sort each group and take its median. (\(O(n)\): constant work per group.)</li><li>Find the median \(x\) of these \(n/5\) medians <strong>recursively with the same algorithm</strong>. (\(T(n/5)\))</li><li>Use \(x\) as the pivot, partition, and go down the side you need. (\(n + T(\text{rest})\))</li></ol>
+<figure class="draw">
+<svg viewBox="0 0 560 230" role="img" aria-label="The median of medians">
+<rect x="30" y="86" width="290" height="118" rx="12" fill="var(--accent-wash)" stroke="var(--accent)" stroke-dasharray="5 4"/>
+<g stroke="var(--axis)" stroke-width="1.500"><path d="M60 30V190M120 30V190M180 30V190M240 30V190M300 30V190M360 30V190M420 30V190M480 30V190M540 30V190"/></g>
+<path d="M60 110H540" stroke="var(--accent)" stroke-width="2"/>
+<g fill="var(--surface)" stroke="var(--text-2)" stroke-width="1.600">
+<circle cx="60" cy="30" r="9"/><circle cx="120" cy="30" r="9"/><circle cx="180" cy="30" r="9"/><circle cx="240" cy="30" r="9"/><circle cx="300" cy="30" r="9"/><circle cx="360" cy="30" r="9"/><circle cx="420" cy="30" r="9"/><circle cx="480" cy="30" r="9"/><circle cx="540" cy="30" r="9"/>
+<circle cx="60" cy="70" r="9"/><circle cx="120" cy="70" r="9"/><circle cx="180" cy="70" r="9"/><circle cx="240" cy="70" r="9"/><circle cx="300" cy="70" r="9"/><circle cx="360" cy="70" r="9"/><circle cx="420" cy="70" r="9"/><circle cx="480" cy="70" r="9"/><circle cx="540" cy="70" r="9"/>
+<circle cx="360" cy="110" r="9"/><circle cx="420" cy="110" r="9"/><circle cx="480" cy="110" r="9"/><circle cx="540" cy="110" r="9"/>
+<circle cx="360" cy="150" r="9"/><circle cx="420" cy="150" r="9"/><circle cx="480" cy="150" r="9"/><circle cx="540" cy="150" r="9"/><circle cx="360" cy="190" r="9"/><circle cx="420" cy="190" r="9"/><circle cx="480" cy="190" r="9"/><circle cx="540" cy="190" r="9"/></g>
+<g fill="var(--accent)"><circle cx="60" cy="110" r="9"/><circle cx="120" cy="110" r="9"/><circle cx="180" cy="110" r="9"/><circle cx="240" cy="110" r="9"/><circle cx="60" cy="150" r="9"/><circle cx="120" cy="150" r="9"/><circle cx="180" cy="150" r="9"/><circle cx="240" cy="150" r="9"/><circle cx="300" cy="150" r="9"/><circle cx="60" cy="190" r="9"/><circle cx="120" cy="190" r="9"/><circle cx="180" cy="190" r="9"/><circle cx="240" cy="190" r="9"/><circle cx="300" cy="190" r="9"/></g>
+<circle cx="300" cy="110" r="13" fill="var(--accent)"/><text x="300" y="115" text-anchor="middle" font-size="14" font-weight="700" fill="var(--accent-ink)">x</text>
+<text x="44" y="224" font-size="13" fill="var(--text-2)">all ≤ x</text>
+</svg>
+<figcaption>Each column is a sorted group of 5 (small ones at the bottom), the columns are arranged by their medians. None of the \(\approx 3n/10\) elements in the marked corner is larger than \(x\). (This arrangement is only for the proof; the algorithm does not sort the columns.)</figcaption>
+</figure>
+<div data-widget="proof" data-title="Build the proof: at most 7n/10 are left">
+<p>Let \(x\) be the median of the medians of the groups of 5. (We ignore rounding.)</p>
+<ol>
+<li data-why="x is the median of the medians.">There are \(n/5\) groups; half of them, \(n/10\) groups, have a median \(\le x\).</li>
+<li data-why="The median of the group and the two smaller ones.">Each of these groups has at least 3 elements \(\le x\).</li>
+<li data-why="The same count for the other half.">So at least \(3n/10\) elements are \(\le x\); by symmetry at least \(3n/10\) are \(\ge x\).</li>
+<li data-why="That is the guarantee.">Whichever side we go down, \(3n/10\) elements are dropped; at most \(7n/10\) are left.</li>
+<li data-why="The induction from the topic on recurrences.">\(T(n) \le T(n/5) + T(7n/10) + n\), and since \(\frac15 + \frac7{10} = \frac9{10} < 1\), \(T(n) \le 10n\).</li>
+</ol>
+</div>
+<div class="quiz" data-answer="2">
+<p>What if we used groups of 3 instead of 5?</p>
+<ol>
+<li data-why="Sorting a group is constant anyway; the trouble is what is left.">Faster, because the groups to sort are smaller</li>
+<li>The proof of linearity breaks down: \(T(n/3) + T(2n/3) + n\)</li>
+<li data-why="Work out 1/3 + 2/3.">Nothing changes</li>
+</ol>
+<div class="explain">With groups of 3 only 2 elements in \(\frac n6\) groups, \(n/3\) in all, are dropped. \(\frac13 + \frac23 = 1\): the work does not shrink from level to level and the result is \(\Theta(n \log n)\). Groups of 7 do work: \(\frac17 + \frac57 < 1\).</div>
+</div>
+<h2 id="use">What is it good for?</h2>
+<ul><li>“The 100 smallest elements”: find the 100th and take the left side of the partition; \(O(n)\).</li><li>Choosing the pivot of quicksort this way makes its worst case \(\Theta(n \log n)\) (its constant is large, so in practice people prefer a random pivot).</li><li>The point with the least total distance to houses on a line: the median.</li></ul>
+<div data-widget="pseudo" data-name="select"><pre class="start">Select(A, p, r, k)      // Partition is ready: it returns the place of the pivot
+  return A[p]
+
+Partition(A, p, r)
+  x = A[r];  i = p - 1
+  for j = p to r - 1
+    if A[j] ≤ x
+      i = i + 1
+      swap A[i], A[j]
+  swap A[i+1], A[r]
+  return i + 1</pre><pre class="tests">Select([9, 4, 7], 1, 3, 1) == 4
+Select([9, 4, 7], 1, 3, 2) == 7
+Select([9, 4, 7, 1, 5], 1, 5, 5) == 9
+Select([3], 1, 1, 1) == 3
+[12000] Select(Shuffled(300), 1, 300, 150) == 150</pre><pre class="solution">Select(A, p, r, k)
+  if p == r  return A[p]
+  q = Partition(A, p, r)
+  rank = q - p + 1
+  if k == rank  return A[q]
+  if k &lt; rank  return Select(A, p, q - 1, k)
+  return Select(A, q + 1, r, k - rank)
+
+Partition(A, p, r)
+  x = A[r];  i = p - 1
+  for j = p to r - 1
+    if A[j] ≤ x
+      i = i + 1
+      swap A[i], A[j]
+  swap A[i+1], A[r]
+  return i + 1</pre></div>
+<div data-widget="drill" data-topic="selection"></div>
+
+</div></main>
+</body>
+</html>

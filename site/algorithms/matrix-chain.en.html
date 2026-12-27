@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matrix chain multiplication · Analysis of Algorithms</title>
+<meta name="description" content="Subproblems on intervals, filled diagonal by diagonal.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="matrix-chain">
+<main><div class="content">
+
+<h1>Matrix chain multiplication</h1>
+<p class="lead">Where you put the brackets in a matrix product does not change the result, but it may change the amount of work by a factor of hundreds. Here the subproblems are not prefixes but <strong>intervals</strong>, and the table is filled not row by row but diagonal by diagonal.</p>
+<div class="callout goals"><ul>
+<li>work out the cost of a parenthesisation</li>
+<li>set up a recurrence by looking at the last product</li>
+<li>fill the table by the length of the chain</li>
+</ul></div>
+<h2 id="cost">One product, different work</h2>
+<p>Multiplying a \(p \times q\) matrix by a \(q \times r\) matrix takes \(p \cdot q \cdot r\) multiplications. Let \(A_1\) be \(10 \times 100\), \(A_2\) \(100 \times 5\), \(A_3\) \(5 \times 50\):</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Brackets</th><th>Calculation</th><th>Total</th></tr></thead><tbody><tr><td>\((A_1 A_2) A_3\)</td><td>\(10 \cdot 100 \cdot 5 + 10 \cdot 5 \cdot 50\)</td><td>7 500</td></tr><tr><td>\(A_1 (A_2 A_3)\)</td><td>\(100 \cdot 5 \cdot 50 + 10 \cdot 100 \cdot 50\)</td><td>75 000</td></tr></tbody></table></div>
+<p>The number of ways to place brackets grows exponentially (more than 2.6 million for \(n = 15\)), so trying them all will not do. And the rule “do the cheapest product first” misleads:</p>
+<div data-widget="counter" data-kinds="cheap"></div>
+<h2 id="recurrence">Where is the last product?</h2>
+<p>\(A_i\) has the size \(p_{i-1} \times p_i\). In the best bracketing of \(A_i \cdots A_j\) the product <strong>done last</strong> splits the chain at some \(k\): \((A_i \cdots A_k)(A_{k+1} \cdots A_j)\). The two sides are independent, and each must be optimal in itself.</p>
+<div class="formula"><div class="formula-name">\(m[i,j]\): the fewest multiplications for \(A_i \cdots A_j\)</div>
+\[m[i,j] = \begin{cases} 0 & i = j \\ \min\limits_{i \le k < j} \{\, m[i,k] + m[k+1,j] + p_{i-1}\,p_k\,p_j \,\} & i < j \end{cases}\]
+</div>
+<p>\(p_{i-1} p_k p_j\) is the cost of the last product: the left side is a \(p_{i-1} \times p_k\) matrix, the right side \(p_k \times p_j\). <strong>Which three sizes are multiplied</strong> is the most common mistake; draw the chain and mark both ends and the cut.</p>
+<h2 id="order">Diagonal by diagonal</h2>
+<p>\(m[i,j]\) depends on <em>shorter</em> chains: the cells to its left and below it. So first come all chains of length 2, then those of length 3, and so on. Going row by row we would read cells that are still empty.</p>
+<div data-widget="algo" data-name="chain"></div>
+<p>\(\approx n^2/2\) cells with at most \(n\) cuts each: \(\Theta(n^3)\) time, \(\Theta(n^2)\) space. The brackets come from the table \(s\): if \(s[1,n] = k\), the outermost cut is at \(k\); repeat for both sides.</p>
+<div data-widget="fill" data-name="chain" data-p="5 2 6 3 4"></div>
+<div class="quiz" data-answer="3">
+<p>In a chain of 5 matrices, which cells are read for \(m[2,4]\)?</p>
+<ol>
+<li data-why="A cell cannot depend on itself.">\(m[2,2], m[2,3], m[2,4]\)</li>
+<li data-why="These are longer chains.">\(m[1,4], m[2,5]\)</li>
+<li>\(m[2,2], m[3,4], m[2,3], m[4,4]\)</li>
+</ol>
+<div class="explain">\(k = 2\): \(m[2,2] + m[3,4]\); \(k = 3\): \(m[2,3] + m[4,4]\). All of them to the left or below.</div>
+</div>
+<h2 id="pattern">The interval pattern</h2>
+<p>When a solution splits a sequence somewhere in the middle, the subproblem is “from \(i\) to \(j\)”. The same pattern: cutting a stick at marked places as cheaply as possible, the longest palindromic subsequence, joining neighbouring piles of stones.</p>
+<div data-widget="pseudo" data-name="palindrome"><pre class="start">Palindrome(X, n)  // length of the longest subsequence that reads the same backwards
+  return 1</pre><pre class="tests">Palindrome("ANANAS", 6) == 5
+Palindrome("ABCD", 4) == 1
+Palindrome("KAYAK", 5) == 5
+Palindrome("ABBC", 4) == 2
+[4000] Palindrome("ABCDEFGHIJKLMNOP", 16) == 1</pre><pre class="solution">Palindrome(X, n)
+  L = new array [1..n+1, 0..n]
+  for i = 1 to n + 1
+    for j = 0 to n: L[i, j] = 0
+  for i = 1 to n: L[i, i] = 1
+  for len = 2 to n
+    for i = 1 to n - len + 1
+      j = i + len - 1
+      if X[i] == X[j]  L[i, j] = L[i+1, j-1] + 2
+      else  L[i, j] = max(L[i+1, j], L[i, j-1])
+  return L[1, n]</pre></div>
+<div data-widget="drill" data-topic="matrix-chain"></div>
+
+</div></main>
+</body>
+</html>

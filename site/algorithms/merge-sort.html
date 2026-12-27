@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Birleştirmeli sıralama · Algoritma Analizi</title>
+<meta name="description" content="Böl, fethet, birleştir; merge ve evirme sayma.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="merge-sort">
+<main><div class="content">
+
+<h1>Birleştirmeli sıralama</h1>
+<p class="lead">İki sıralı desteyi tek sıralı desteye çevirmek kolaydır: hep üstteki iki karttan küçüğünü alırsınız. Birleştirmeli sıralama bütün işi bu kolay adıma yükler. Bu, dersin ilk büyük kalıbı olan <strong>böl ve fethet</strong>in en sade örneğidir.</p>
+<div class="callout goals"><ul>
+<li>Böl ve fethetin üç adımını ayırt etmek</li>
+<li>İki diziyi elle birleştirmek ve karşılaştırmaları saymak</li>
+<li>Merge sort'un doğruluğunu tümevarımla ispatlamak</li>
+<li>Evirmeleri O(n log n)'de saymak</li>
+</ul></div>
+<h2 id="pattern">Üç adım</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Adım</th><th>Merge sort'ta</th><th>Süre</th></tr></thead><tbody><tr><td><strong>Böl:</strong> aynı türden küçük problemlere ayır</td><td>ortasını bul</td><td>\(\Theta(1)\)</td></tr><tr><td><strong>Fethet:</strong> her birini özyineleyerek çöz</td><td>iki yarıyı sırala</td><td>\(2T(n/2)\)</td></tr><tr><td><strong>Birleştir:</strong> yanıtlardan bütünün yanıtını kur</td><td>sıralı yarıları birleştir</td><td>\(\Theta(n)\)</td></tr></tbody></table></div>
+<h2 id="merge">Birleştirme</h2>
+<div data-widget="algo" data-name="merge"></div>
+<p><strong>Neden doğru?</strong> Her adımda kalan öğelerin en küçüğü iki dizinin başlarından biridir, çünkü iki dizi de sıralıdır. Küçük olan yazılır; \(B\) her an, \(L\) ve \(R\)'nin en küçük öğelerini sırayla tutar. <strong>Süre:</strong> her karşılaştırma \(B\)'ye bir öğe yazar, yani en çok \(n - 1\) karşılaştırma. Bir dizi biterse ötekinin kalanı karşılaştırmasız kopyalanır.</p>
+<div class="callout tip" data-label="≤ mi, < mi?">
+<p>Eşitlikte soldakini almak (<code>≤</code>) sıralamayı <strong>kararlı</strong> yapar: eşit anahtarlar baştaki sırasını korur. <code>&lt;</code> yazsaydık sonuç yine sıralı olur ama eşitler yer değiştirirdi.</p>
+</div>
+<h2 id="sort">Bütün algoritma</h2>
+<div data-widget="algo" data-name="mergeSort"></div>
+<div data-widget="proof" data-title="İspatı kurun: merge sort doğrudur">
+<p>İddia: <code>MergeSort(A, p, r)</code>, \(n = r - p + 1\) öğelik her parçayı sıralar.</p>
+<ol>
+<li data-why="Özyinelemeli algoritmanın doğal ispatı girdinin boyu üzerindendir.">\(n\) üzerinden tümevarım yapalım.</li>
+<li data-why="Özyinelemenin durduğu yer.">Taban: \(n \le 1\) ise \(p \ge r\)'dir, algoritma bir şey yapmaz; tek öğe zaten sıralıdır.</li>
+<li data-why="Güçlü tümevarım: bütün küçük boylar için.">\(n \ge 2\) olsun ve \(n\)'den kısa her parçanın doğru sıralandığını varsayalım.</li>
+<li data-why="Yarıların gerçekten kısaldığını söylemek gerekir.">İki yarının ikisi de \(n\)'den kısadır; varsayım gereği iki çağrıdan sonra ikisi de sıralıdır.</li>
+<li data-why="Merge'ün doğruluğu yukarıda gösterildi.">Merge iki sıralı parçadan bütün öğelerin sıralı dizisini yapar; demek ki \(A[p..r]\) sıralıdır.</li>
+</ol>
+</div>
+<h2 id="cost">Süresi</h2>
+<p>\(T(n) = 2T(n/2) + n\), \(T(1) = 1\). Ağacı düzey düzey toplayın: kökte \(n\) iş, altında \(2 \cdot \frac n2 = n\), onun altında \(4 \cdot \frac n4 = n\). \(\log_2 n + 1\) düzeyin her biri \(n\) olduğundan</p>
+\[T(n) = n \log_2 n + n = \Theta(n \log n).\]
+<p>Bu süre girdinin sırasından bağımsızdır; sıralı dizide de \(\Theta(n \log n)\). Bedeli bellektir: birleştirme \(\Theta(n)\) ek yer ister, yani merge sort <em>yerinde</em> değildir. Bağıntıları genel olarak çözmek <a href="recurrences.html">sonraki konunun</a> işi.</p>
+<h2 id="inversions">Evirmeleri saymak</h2>
+<p>\(i < j\) iken \(A[i] > A[j]\) olan her çifte <strong>evirme</strong> denir. Dizinin sıralı olmaktan ne kadar uzak olduğunu ölçer: sıralı dizide 0, ters sıralıda \(\binom n2\). İki kişinin aynı filmleri sıralayışının ne kadar farklı olduğunu ölçmekte de kullanılır. Bütün çiftlere bakmak \(\Theta(n^2)\)'dir.</p>
+<p>Böl ve fethet üç tür çift görür: ikisi de solda, ikisi de sağda, biri solda biri sağda. İlk ikisini özyineleme sayar. Üçüncüsü için bir gözlem yeter: birleştirme sırasında sağdan \(R[j]\) yazıldığı anda solda bekleyenlerin <strong>hepsi</strong> ondan büyüktür.</p>
+<div data-widget="algo" data-name="inversions"></div>
+<p>Birleştirmeye yalnız bir toplama eklendi; süre yine \(T(n) = 2T(n/2) + \Theta(n) = \Theta(n \log n)\). Dikkat: çapraz çiftleri \(O(n)\)'de sayabilmemiz <em>yarılar sıralı olduğu için</em>dir. Bu yüzden algoritma sayarken aynı zamanda sıralar.</p>
+<div class="quiz" data-answer="2">
+<p>\(L = 3, 8, 10\) ve \(R = 2, 5, 9\) birleştirilirken kaç çapraz evirme sayılır?</p>
+<ol>
+<li data-why="5 yazılırken solda bekleyenler: 8 ve 10.">5</li>
+<li>6</li>
+<li data-why="Hepsi değil: örneğin (3, 5) düzgün sırada.">9</li>
+</ol>
+<div class="explain">2 yazılırken solda 3 öğe (3, 8, 10), 5 yazılırken 2 öğe (8, 10), 9 yazılırken 1 öğe (10): 3 + 2 + 1 = 6.</div>
+</div>
+<div data-widget="pseudo" data-name="count-inversions"><pre class="start">CountInversions(A, n)
+  c = 0
+  for i = 1 to n
+    for j = i + 1 to n
+      if A[i] &gt; A[j]  c = c + 1
+  return c</pre><pre class="tests">CountInversions([3, 1, 2], 3) == 2
+CountInversions([1, 2, 3, 4], 4) == 0
+CountInversions([4, 3, 2, 1], 4) == 6
+CountInversions([2, 2, 1], 3) == 2
+[20000] CountInversions(Decreasing(300), 300) == 44850</pre><pre class="solution">CountInversions(A, n)
+  return Count(A, 1, n)
+
+Count(A, p, r)
+  if p ≥ r  return 0
+  m = ⌊(p + r)/2⌋
+  c = Count(A, p, m) + Count(A, m + 1, r)
+  B = new array [p..r];  i = p;  j = m + 1
+  for k = p to r
+    if j &gt; r or (i ≤ m and A[i] ≤ A[j])
+      B[k] = A[i];  i = i + 1
+    else
+      B[k] = A[j];  j = j + 1
+      c = c + (m - i + 1)
+  for k = p to r
+    A[k] = B[k]
+  return c</pre></div>
+<div data-widget="drill" data-topic="merge-sort"></div>
+
+</div></main>
+</body>
+</html>

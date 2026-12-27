@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interval scheduling · Analysis of Algorithms</title>
+<meta name="description" content="Thinking greedily, finding counterexamples, why the earliest finish is right.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="greedy">
+<main><div class="content">
+
+<h1>Interval scheduling</h1>
+<p class="lead">A greedy algorithm takes what looks best at each moment and never goes back. It takes five minutes to write and one second to believe in, and that is the danger. Most rules that come to mind are wrong, and there is a small example that shows it.</p>
+<div class="callout goals"><ul>
+<li>refute a greedy rule with a counterexample</li>
+<li>prove why the earliest finish is right</li>
+<li>use the pattern of the “stays ahead” argument</li>
+</ul></div>
+<h2 id="problem">One room, many requests</h2>
+<p>There are \(n\) requests; request \(i\) wants the room from \(s_i\) to \(f_i\). Choose <strong>as many as possible</strong> without a clash. (One may start when another ends.) Lengths do not matter; the number does. Before choosing a rule, try the candidates:</p>
+<div data-widget="counter" data-kinds="start,short,clash"></div>
+<p>All three can be refuted. The candidate that remains: <strong>take the one that finishes first</strong>. The intuition: the request that gives the room back soonest leaves the most space for the others.</p>
+<div data-widget="algo" data-name="schedule"></div>
+<p>Time: sorting by finish \(O(n \log n)\), the scan \(O(n)\), because a new request is compared only with the last one chosen. In all \(O(n \log n)\).</p>
+<h2 id="proof">Why it is right: it stays ahead</h2>
+<p>Let the greedy choices in order of finish be \(i_1, i_2, \dots, i_k\) and those of an optimal solution \(j_1, j_2, \dots, j_m\). The two need not be the same; we show that \(k = m\).</p>
+<div data-widget="proof" data-title="Build the proof: earliest finish is optimal">
+<p>Claim: \(f(i_r) \le f(j_r)\) for every \(r \le k\); and therefore \(k = m\).</p>
+<ol>
+<li data-why="The base.">\(r = 1\): greedy took the earliest finish of all requests, so \(f(i_1) \le f(j_1)\).</li>
+<li data-why="After r − 1 choices greedy is not behind.">Suppose \(f(i_{r-1}) \le f(j_{r-1})\).</li>
+<li data-why="s(jᵣ) ≥ f(jᵣ₋₁) ≥ f(iᵣ₋₁).">\(j_r\) starts after \(j_{r-1}\) has finished, hence also after \(i_{r-1}\) has finished.</li>
+<li data-why="The induction step is done.">So \(j_r\) was available when greedy made its \(r\)-th choice; it took the earliest finish, so \(f(i_r) \le f(j_r)\).</li>
+<li data-why="Hence k = m.">If \(m > k\), then \(j_{k+1}\) would start after \(i_k\) has finished and greedy would not have stopped: a contradiction.</li>
+</ol>
+</div>
+<div class="callout key" data-label="The pattern">
+<p><strong>Find a measure</strong> (here the last finishing time) and show by induction that greedy is never behind an optimal solution in this measure. Then say “so the optimal solution cannot take an extra step”.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>Which of these rules is also optimal?</p>
+<ol>
+<li data-why="A single very long request that ends late can block everything.">Take the one that finishes last</li>
+<li data-why="The number counts; a long one takes up space.">Take the longest</li>
+<li>Take the one that starts last</li>
+</ol>
+<div class="explain">Turn time round: “starts last” seen backwards is “finishes first”. The same proof runs from right to left.</div>
+</div>
+<h2 id="when">When to be greedy</h2>
+<ol><li>Write down a rule and <strong>first try to break it</strong>: inputs of two or three elements with extreme values.</li><li>If you cannot break it in five minutes, try to prove it; the place where the proof gets stuck often gives the counterexample.</li><li>If the requests have weights (each brings a profit), no simple rule works; you need <a href="weighted-intervals.en.html">dynamic programming</a>.</li></ol>
+<div data-widget="pseudo" data-name="schedule"><pre class="start">Schedule(s, f, n)      // f is increasing; the largest number of requests
+  return 1</pre><pre class="tests">Schedule([1, 3, 0, 5, 3, 6, 8], [4, 5, 6, 7, 9, 10, 11], 7) == 3
+Schedule([0], [2], 1) == 1
+Schedule([0, 1, 2], [1, 2, 3], 3) == 3
+Schedule([0, 0, 0], [5, 6, 7], 3) == 1</pre><pre class="solution">Schedule(s, f, n)
+  count = 1;  last = f[1]
+  for i = 2 to n
+    if s[i] ≥ last
+      count = count + 1
+      last = f[i]
+  return count</pre></div>
+<div data-widget="pseudo" data-name="stations"><pre class="start">Stations(x, n, R)      // houses at x[1] &lt; … &lt; x[n]; a mast reaches R to both sides; the fewest masts
+  return n</pre><pre class="tests">Stations([1, 2, 3], 3, 1) == 1
+Stations([1, 2, 6, 7, 20], 5, 2) == 3
+Stations([0, 4, 8, 12], 4, 2) == 2
+Stations([5], 1, 3) == 1
+Stations([0, 5, 10], 3, 2) == 3</pre><pre class="solution">Stations(x, n, R)
+  count = 0;  reach = -1
+  for i = 1 to n
+    if x[i] &gt; reach          // this house is not covered: put the mast as far right as possible, at x[i] + R
+      count = count + 1
+      reach = x[i] + 2·R
+  return count</pre></div>
+<div data-widget="drill" data-topic="greedy"></div>
+
+</div></main>
+</body>
+</html>

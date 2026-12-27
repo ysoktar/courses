@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quicksort · Algoritma Analizi</title>
+<meta name="description" content="Partition, rastgele pivot, en kötü ve beklenen durum.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="quicksort">
+<main><div class="content">
+
+<h1>Quicksort</h1>
+<p class="lead">Merge sort işi birleştirmede yapar; quicksort <em>bölmede</em>. Bir öğe seçer, küçükleri soluna, büyükleri sağına alır ve iki yanı ayrı ayrı sıralar. Birleştirecek bir şey kalmaz. En kötü durumu kötüdür, ama zar attığımızda onu bize dayatabilecek hiçbir girdi yoktur.</p>
+<div class="callout goals"><ul>
+<li>Partition'ı elle yürütmek ve değişmezini söylemek</li>
+<li>En iyi ve en kötü durumun bağıntılarını yazmak</li>
+<li>Beklenen sürenin O(n log n) olduğunu gösterge değişkenleriyle göstermek</li>
+</ul></div>
+<h2 id="partition">Partition</h2>
+<p>Pivot son öğedir: \(x = A[r]\). \(j\) baştan sona yürür; <code>≤ x</code> bir öğe görünce küçükler bölgesinin hemen sağına atar.</p>
+<div data-widget="algo" data-name="partition"></div>
+<div class="callout key" data-label="Değişmez: dört bölge">
+<p>Her turun başında \(A[p..i] \le x\), \(A[i+1..j-1] > x\), \(A[j..r-1]\)'e henüz bakılmadı, \(A[r] = x\).</p>
+</div>
+<p>Döngü bitince üçüncü bölge boştur; pivot, büyüklerin ilkiyle yer değiştirip ortaya geçer. Pivot artık <strong>son yerindedir</strong> ve bir daha oynamaz. Her öğeye bir kez bakıldı: \(n - 1\) karşılaştırma, \(\Theta(n)\), ek dizi yok.</p>
+<h2 id="sort">Bütün algoritma</h2>
+<div data-widget="algo" data-name="quicksort"></div>
+<h2 id="cases">İki uç</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Pivot</th><th>Bağıntı</th><th>Süre</th></tr></thead><tbody><tr><td>hep en küçük ya da en büyük</td><td>\(T(n) = T(n-1) + n\)</td><td>\(\Theta(n^2)\)</td></tr><tr><td>hep ortanca</td><td>\(T(n) = 2T(n/2) + n\)</td><td>\(\Theta(n \log n)\)</td></tr><tr><td>hep 1'e 9 bölüyor</td><td>\(T(n) = T(\frac{n}{10}) + T(\frac{9n}{10}) + n\)</td><td>\(\Theta(n \log n)\)</td></tr></tbody></table></div>
+<p>Üçüncü satır sürprizdir. Kötü görünen bir bölünmede bile en uzun dal \(\log_{10/9} n = \Theta(\log n)\) düzeydir ve her düzeyde en çok \(n\) iş vardır. Yalnızca <em>sabit oranlı</em> bir bölünme yeterlidir; quicksort'un pratikte hızlı olmasının nedeni budur.</p>
+<div data-widget="measured" data-kinds="merge,last,random"></div>
+<p>Pivot hep sondaki öğeyse en kötü girdi <strong>zaten sıralı dizidir</strong>, yani gerçek hayatta en sık karşılaşılanlardan biri. Pivotu rastgele seçmek kötü durumu yok etmez; onu girdiden alıp zarın eline verir. Artık kötü <em>girdi</em> yoktur, yalnızca kötü <em>şans</em> vardır.</p>
+<h2 id="expected">Beklenen süre</h2>
+<p>Süre, karşılaştırma sayısı \(X\) ile orantılıdır. Öğeler sıralı hâlde \(z_1 < z_2 < \dots < z_n\) olsun. \(X_{ij}\), \(z_i\) ile \(z_j\) karşılaştırılırsa 1, yoksa 0 olsun. İki öğe <strong>en çok bir kez</strong> karşılaştırılır (biri pivotken; pivot sonra bir daha katılmaz), yani \(X = \sum_{i<j} X_{ij}\).</p>
+<p>\(z_i\) ile \(z_j\) ne zaman karşılaştırılır? \(z_i, z_{i+1}, \dots, z_j\) kümesinden <strong>ilk pivot seçilen</strong> \(z_i\) ya da \(z_j\) ise. Aradaki biri önce seçilirse ikisi ayrı yanlara düşer ve bir daha görüşmezler. Kümede \(j - i + 1\) öğe vardır, hepsi eşit olasılıklıdır:</p>
+<div class="formula"><div class="formula-name">Beklenen karşılaştırma sayısı</div>
+\[E[X] = \sum_{i<j} \frac{2}{j - i + 1} = \sum_{i=1}^{n-1}\sum_{k=2}^{n-i+1} \frac2k \;\le\; \sum_{i=1}^{n} 2 \ln n = O(n \log n)\]
+</div>
+<p>Gösterge değişkenlerinin gücü burada: olaylar birbirine bağımlı olsa bile beklenen değerler toplanır.</p>
+<div class="quiz" data-answer="1">
+<p>10 farklı öğede, sırada 3. ve 7. olan ikisinin karşılaştırılma olasılığı?</p>
+<ol>
+<li>\(2/5\)</li>
+<li data-why="Yalnız aralarındaki öğeler önemlidir; dışarıdaki pivotlar ikisini ayırmaz.">\(2/10\)</li>
+<li data-why="Küme 3, 4, 5, 6, 7: beş öğe, ikisi elverişli.">\(1/4\)</li>
+</ol>
+<div class="explain">\(j - i + 1 = 7 - 3 + 1 = 5\) öğeden ilk seçilenin iki uçtan biri olması: \(2/5\). Komşu iki öğe için bu \(2/2 = 1\)'dir: komşular <em>mutlaka</em> karşılaştırılır, yoksa sıralarını bilemezdik.</div>
+</div>
+<div class="callout note" data-label="“Beklenen” ile “ortalama” aynı şey değil">
+<p><strong>Beklenen süre:</strong> zarı algoritma atar; sonuç <em>her</em> girdi için geçerlidir. <strong>Ortalama durum:</strong> girdinin rastgele geldiği varsayılır; gerçek girdiler buna uymayabilir.</p>
+</div>
+<div data-widget="pseudo" data-name="partition-evens"><pre class="start">EvensFirst(A, n)     // çift sayıları öne al (yerinde, tek geçişte); kaç çift olduğunu döndür
+  return 0</pre><pre class="tests">EvensFirst([1, 2, 3, 4], 4) == 2
+EvensFirst([7, 9], 2) == 0
+A = [5, 8, 3, 6, 1]; EvensFirst(A, 5); A[1] mod 2 + A[2] mod 2 == 0
+A = [5, 8, 3, 6, 1]; EvensFirst(A, 5); A[3] mod 2 + A[4] mod 2 + A[5] mod 2 == 3
+[2200] EvensFirst(Shuffled(400), 400) == 200</pre><pre class="solution">EvensFirst(A, n)
+  i = 0
+  for j = 1 to n
+    if A[j] mod 2 == 0
+      i = i + 1
+      swap A[i], A[j]
+  return i</pre></div>
+<div data-widget="drill" data-topic="quicksort"></div>
+
+</div></main>
+</body>
+</html>

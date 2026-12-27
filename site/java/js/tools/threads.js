@@ -1,9 +1,9 @@
 // Threads made visible: a race of two threads in single steps, and the timeline of a running program.
 import { h, t, button, choice, show, tool } from "../../../shared/js/ui.js";
-import { compile } from "../lib/java/index.js";
+import { compile } from "../../../shared/java/index.js";
 import { lanes, outcomes, Race, STEPS } from "../lib/threads.js";
-import { consoleBox, execute, problems } from "./java.js";
-import { choices } from "./vary.js";
+import { consoleBox, execute, problems } from "../../../shared/java/tools/java.js";
+import { choices } from "../../../shared/java/tools/vary.js";
 
 const WHAT = { read: ["yazmaç ← count", "register ← count"], add: ["yazmaç + 1", "register + 1"], write: ["count ← yazmaç", "count ← register"] };
 export function race(host) {

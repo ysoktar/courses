@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skip lists · Data Structures</title>
+<meta name="description" content="Levels built by tossing coins; expected search time O(log n).">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="skip-lists">
+<main><div class="content">
+
+<h1>Skip lists</h1>
+<p class="lead">You cannot do binary search in a sorted linked list, because you cannot jump to the middle. A skip list builds express lines on top: at every stop a coin is tossed, and those with heads are also a stop on the line above. Nothing is ever balanced, and yet a search takes expected \(O(\log n)\).</p>
+<div class="callout goals"><ul>
+<li>trace a search by the rule “forward or down”</li>
+<li>insert with given coin tosses</li>
+<li>work out the expected number of nodes and the height</li>
+<li>tell expected time from worst-case time</li>
+</ul></div>
+<h2 id="shape">Its shape</h2>
+<p>\(S_0\) holds all keys in order. \(S_{i+1}\) is a part of \(S_i\). The topmost, \(S_h\), has only the two sentinels \(-\infty\) and \(+\infty\). Thanks to them “the end of the list” is not a special case.</p>
+<div data-widget="structure" data-kind="skiplist" data-title="Between the lines"></div>
+<h2 id="search">Searching: forward or down</h2>
+<p>Start at the top left. Let \(y\) be the key to the right: if \(y \le k\) go forward, if \(y > k\) go down one. If you cannot go down at the bottom you are done: \(k\) is not there, and you stand on the largest key below it. So a skip list is not just a map, it is an <strong>ordered</strong> map.</p>
+<h2 id="insert">Inserting and removing</h2>
+<ol><li>Search for \(k\); remember the places where you went down.</li><li>Toss a coin until tails comes up; if heads came \(i\) times, the key goes into the levels \(S_0, \dots, S_i\).</li><li>On each level put it right after the place where you went down there. If \(i \ge h\), open new levels on top.</li></ol>
+<p>Removing is easier: take out all copies of the key and drop the extra levels that hold only sentinels. No neighbour's tower changes; chance does here what rotations do in balanced trees.</p>
+<div class="callout example" data-label="By hand: insert 15 into 10, 23, 36 with coins heads, heads, tails">
+<p>\(i = 2\): 15 goes into \(S_0\), \(S_1\) and \(S_2\). If 23 reaches only \(S_1\), the old \(h\) is 2; \(S_3\) is opened so that the top has sentinels only. In \(S_0\) it comes after 10, in \(S_1\) and \(S_2\) after \(-\infty\).</p>
+</div>
+<h2 id="cost" data-toc="Why O(log n)?">Why \(O(\log n)\)?</h2>
+<div class="formula"><div class="formula-name">Two simple facts</div>
+\[P(k \in S_i) = \frac{1}{2^i} \qquad\qquad E[\,|S_i|\,] = \frac{n}{2^i}\]
+</div>
+<ul><li><strong>Memory:</strong> \(n + \frac n2 + \frac n4 + \dots < 2n\) nodes are expected: \(O(n)\).</li><li><strong>Height:</strong> the probability that \(S_i\) is not empty is at most \(n/2^i\). For \(i = 3\log_2 n\) this is \(n/n^3 = 1/n^2\): one in a million for 1000 keys. So the height is almost certainly \(O(\log n)\).</li><li><strong>Forward steps:</strong> if you go forward on a level, that key is not on the level above (otherwise you would have come from there): its last coin was tails. The expected number of tosses until tails is 2, so there are at most 2 expected steps per level.</li></ul>
+<p>Down \(O(\log n)\), forward 2 expected steps per level: expected \(O(\log n)\) in all. The worst case is still \(O(n)\), but only bad luck with the coin can cause it, not the <em>input</em>. Nobody can spoil the structure by feeding it sorted data, as one can an <a href="search-trees.en.html">unbalanced search tree</a>.</p>
+<div data-widget="java" data-title="1024 keys, ten trials" data-any><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Random coin = new Random();
+    for (int trial = 0; trial &lt; 10; trial++) {
+      int nodes = 0, top = 0;
+      for (int k = 0; k &lt; 1024; k++) {
+        int level = 0;
+        while (coin.nextBoolean()) level++;
+        nodes += level + 1;
+        top = Math.max(top, level);
+      }
+      System.out.println("nodes/n = " + Math.round(nodes / 10.24) / 100.0 + "   top level = " + top);
+    }
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>What changes if instead of a coin we say “go up with probability one quarter”?</p>
+<ol>
+<li data-why="For any constant probability the number of levels is logarithmic.">Searches become \(O(n)\)</li>
+<li>Fewer nodes and levels, more forward steps per level</li>
+<li data-why="n(1 + 1/4 + 1/16 + …) = 4n/3: less.">More memory is needed</li>
+</ol>
+<div class="explain">Expected memory 4n/3, log₄ n levels, at most 4 expected steps per level. The time is still O(log n): a knob between memory and speed.</div>
+</div>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> <code>floor(k)</code> in a given skip list: the largest key not above \(k\) (if there is none, <code>Integer.MIN_VALUE</code>). There are only <code>next</code> and <code>down</code> arrows. <code>steps</code> must grow with every step forward or down; the tests notice if you simply walk along the bottom.</p>
+<div data-widget="exercise" data-name="skip"><pre class="start">class Node {
+  final int key; Node next, down;
+  Node(int key, Node next, Node down) { this.key = key; this.next = next; this.down = down; }
+}
+class Skip {
+  Node top;
+  int steps = 0;
+  /** 1 … n; key i is on every level j with 2^j dividing i */
+  Skip(int n) {
+    Node[] below = new Node[n + 2];
+    for (int d = 1; ; d *= 2) {
+      Node[] now = new Node[n + 2];
+      Node right = now[n + 1] = new Node(Integer.MAX_VALUE, null, below[n + 1]);
+      for (int i = n / d * d; i &gt;= 1; i -= d) right = now[i] = new Node(i, right, below[i]);
+      top = now[0] = new Node(Integer.MIN_VALUE, right, below[0]);
+      if (d &gt; n) return;
+      below = now;
+    }
+  }
+  int floor(int k) {
+    return 0;
+  }
+}</pre><pre class="tests">    check("floor(100) / 1000", 100, () -&gt; new Skip(1000).floor(100));
+    check("floor(5000) / 1000", 1000, () -&gt; new Skip(1000).floor(5000));
+    check("floor(0)", Integer.MIN_VALUE, () -&gt; new Skip(10).floor(0));
+    check("floor(777): steps ≤ 40", true, () -&gt; { Skip s = new Skip(1000); s.floor(777); return s.steps &gt; 5 &amp;&amp; s.steps &lt;= 40; });</pre><pre class="solution">class Node {
+  final int key; Node next, down;
+  Node(int key, Node next, Node down) { this.key = key; this.next = next; this.down = down; }
+}
+class Skip {
+  Node top;
+  int steps = 0;
+  Skip(int n) {
+    Node[] below = new Node[n + 2];
+    for (int d = 1; ; d *= 2) {
+      Node[] now = new Node[n + 2];
+      Node right = now[n + 1] = new Node(Integer.MAX_VALUE, null, below[n + 1]);
+      for (int i = n / d * d; i &gt;= 1; i -= d) right = now[i] = new Node(i, right, below[i]);
+      top = now[0] = new Node(Integer.MIN_VALUE, right, below[0]);
+      if (d &gt; n) return;
+      below = now;
+    }
+  }
+  int floor(int k) {
+    Node p = top;
+    while (true) {
+      while (p.next.key &lt;= k &amp;&amp; p.next.key != Integer.MAX_VALUE) { p = p.next; steps++; }   // forward
+      if (p.down == null) return p.key;
+      p = p.down; steps++;                                                                   // down
+    }
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="skip-lists"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trees · Data Structures</title>
+<meta name="description" content="Terms, depth and height, traversals, expression trees, properties of binary trees.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="trees">
+<main><div class="content">
+
+<h1>Trees</h1>
+<p class="lead">A list knows “the next”, a tree knows “those below”. Folders, organisation charts, mathematical expressions and all the fast search structures you are about to meet are trees. This page sets up the common language and the four orders of traversal.</p>
+<div class="callout goals"><ul>
+<li>use depth, height, internal and external node correctly</li>
+<li>write the four traversal orders of a tree</li>
+<li>rebuild a tree from two traversals</li>
+<li>use the relations between nodes, leaves and height of a proper binary tree</li>
+</ul></div>
+<h2 id="terms">Terms</h2>
+<figure class="draw">
+<svg viewBox="0 0 420 220" role="img" aria-label="A tree of ten nodes"><g stroke="var(--axis)" stroke-width="1.6"><path d="M210 28 90 82M210 28 210 82M210 28 330 82M90 82 50 136M90 82 130 136M330 82 300 136M330 82 360 136M130 136 100 190M130 136 160 190"/></g><path d="M90 58 20 160 74 214 190 214 164 118Z" fill="color-mix(in srgb, var(--accent) 12%, transparent)" stroke="var(--accent)" stroke-dasharray="4 4"/><g fill="var(--surface)" stroke="var(--text-2)" stroke-width="1.6"><circle cx="210" cy="28" r="15"/><circle cx="90" cy="82" r="15"/><circle cx="210" cy="82" r="15"/><circle cx="330" cy="82" r="15"/><circle cx="50" cy="136" r="15"/><circle cx="130" cy="136" r="15"/><circle cx="300" cy="136" r="15"/><circle cx="360" cy="136" r="15"/><circle cx="100" cy="190" r="15"/><circle cx="160" cy="190" r="15"/></g><g text-anchor="middle" font-weight="600" fill="var(--text)" font-size="14"><text x="210" y="33">A</text><text x="90" y="87">B</text><text x="210" y="87">D</text><text x="330" y="87">C</text><text x="50" y="141">E</text><text x="130" y="141">F</text><text x="300" y="141">G</text><text x="360" y="141">H</text><text x="100" y="195">I</text><text x="160" y="195">J</text></g><g fill="var(--text-2)" font-size="12"><text x="396" y="32">0</text><text x="396" y="86">1</text><text x="396" y="140">2</text><text x="396" y="194">3</text></g></svg>
+<figcaption>The numbers on the right are depths. The dashed frame is the subtree of B.</figcaption>
+</figure>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Term</th><th>Definition</th><th>In the picture</th></tr></thead><tbody><tr><td>root</td><td>the node without a parent</td><td>A</td></tr><tr><td>internal node</td><td>has at least one child</td><td>A, B, C, F</td></tr><tr><td>external node, leaf</td><td>has no children</td><td>D, E, G, H, I, J</td></tr><tr><td>depth</td><td>number of ancestors; 0 at the root</td><td>3 for I</td></tr><tr><td>height</td><td>the largest depth in the tree</td><td>3</td></tr><tr><td>subtree</td><td>a node and all its descendants</td><td>of B: B, E, F, I, J</td></tr></tbody></table></div>
+<p>Depth looks up (how many steps to the root?), height looks down (how many steps to the farthest leaf?). Both are recursions of one line:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">int</i> <i class="j-m">depth</i>(<i class="j-t">Node</i> p)  { <i class="j-k">return</i> p.parent == <i class="j-k">null</i> ? <i class="j-n">0</i> : <i class="j-n">1</i> + <i class="j-m">depth</i>(p.parent); }   <i class="j-c">// O(depth)</i></span><span class="jl">​</span><span class="jl"><i class="j-k">int</i> <i class="j-m">height</i>(<i class="j-t">Node</i> p) {                                                        <i class="j-c">// O(n)</i></span><span class="jl">  <i class="j-k">int</i> h = <i class="j-n">0</i>;                                     <i class="j-c">// a leaf has height 0</i></span><span class="jl">  <i class="j-k">for</i> (<i class="j-t">Node</i> c : p.children) h = <i class="j-t">Math</i>.<i class="j-m">max</i>(h, <i class="j-n">1</i> + <i class="j-m">height</i>(c));</span><span class="jl">  <i class="j-k">return</i> h;</span><span class="jl">}</span></code></pre>
+<h2 id="traversals">Four traversals</h2>
+<p>A traversal visits every node once: \(O(n)\). The only difference is whether a node does its own work before, between or after its children. Write down your guess first, then run it:</p>
+<div data-widget="traverse"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Order</th><th>Rule</th><th>What is it good for?</th></tr></thead><tbody><tr><td>preorder</td><td>node, then children</td><td>a table of contents, copying a tree</td></tr><tr><td>inorder</td><td>left, node, right (binary trees only)</td><td>printing a search tree in order</td></tr><tr><td>postorder</td><td>children, then node</td><td>size of a folder, value of an expression: the result comes from below</td></tr><tr><td>level by level</td><td>by depth, from left to right</td><td>finding the nearest node; done with a queue</td></tr></tbody></table></div>
+<div class="callout tip" data-label="The Euler tour">
+<p>Draw around the tree without lifting the pen, starting down its left side. You pass every node three times: on its left (preorder), below it (inorder), on its right (postorder). One drawing gives you all three orders.</p>
+</div>
+<div data-widget="java" data-title="Folder sizes: postorder" data-predict="6"><pre>import java.util.*;
+
+public class Main {
+  static class File {
+    final String name; final int kb; final List&lt;File&gt; children;
+    File(String name, int kb, File... c) { this.name = name; this.kb = kb; children = List.of(c); }
+  }
+  static int size(File f) {
+    int sum = f.kb;
+    for (File c : f.children) sum += size(c);
+    System.out.println(f.name + " " + sum);      // after the children
+    return sum;
+  }
+  public static void main(String[] args) {
+    size(new File("cs/", 1,
+        new File("todo.txt", 2),
+        new File("hw/", 1, new File("h1.doc", 3), new File("h2.doc", 5))));
+  }
+}</pre></div>
+<h2 id="binary">Binary trees</h2>
+<p>Each node has at most two children, told apart as <strong>left</strong> and <strong>right</strong>. A node with only a right child is a different tree from one with only a left child. If every internal node has <em>exactly two</em> children, the binary tree is called <strong>proper</strong> (or full).</p>
+<div class="formula"><div class="formula-name">In a proper binary tree: \(n\) nodes, \(e\) leaves, \(i\) internal nodes, height \(h\)</div>
+\[e = i + 1 \qquad n = 2e - 1 \qquad h + 1 \le e \le 2^h \qquad \log_2(n+1) - 1 \le h \le \frac{n-1}{2}\]
+</div>
+<p>The first is proved by playing: start with one node (\(e = 1, i = 0\)). Turning a leaf into an internal node with two children takes away one leaf and adds two, and adds one internal node. The difference stays 1. ∎</p>
+<div class="quiz" data-answer="2">
+<p>A proper expression tree has numbers in its leaves and operators in its internal nodes. It has 8 numbers. How many operators?</p>
+<ol>
+<li data-why="A tree of one node has 1 number and 0 operators.">8</li>
+<li>7</li>
+<li data-why="That could be the operators on the lowest level; there are more above.">4</li>
+<li data-why="That is the total number of nodes: 2e − 1.">15</li>
+</ol>
+<div class="explain">i = e − 1 = 7. That a knockout of 8 players takes 7 matches is the same tree.</div>
+</div>
+<h2 id="expression">Expression trees</h2>
+<p>Numbers in the leaves, operators inside. The three orders give three notations: preorder is <em>prefix</em>, postorder is <em>postfix</em>, inorder with brackets is the usual <em>infix</em>. The tree itself has no brackets; its shape tells the precedence.</p>
+<div data-widget="java" data-title="One tree, four readings" data-predict="3"><pre>public class Main {
+  static class Node {
+    String s; Node l, r;
+    Node(String s) { this.s = s; }
+    Node(String s, Node l, Node r) { this.s = s; this.l = l; this.r = r; }
+  }
+  static String infix(Node n) { return n.l == null ? n.s : "(" + infix(n.l) + n.s + infix(n.r) + ")"; }
+  static String postfix(Node n) { return n.l == null ? n.s : postfix(n.l) + " " + postfix(n.r) + " " + n.s; }
+  static int value(Node n) {
+    if (n.l == null) return Integer.parseInt(n.s);
+    int a = value(n.l), b = value(n.r);
+    return switch (n.s) { case "+" -&gt; a + b; case "-" -&gt; a - b; case "*" -&gt; a * b; default -&gt; a / b; };
+  }
+  public static void main(String[] args) {
+    Node t = new Node("+", new Node("*", new Node("2"), new Node("-", new Node("5"), new Node("1"))),
+                           new Node("*", new Node("3"), new Node("2")));
+    System.out.println(infix(t));
+    System.out.println(postfix(t));
+    System.out.println(value(t));
+  }
+}</pre></div>
+<h2 id="rebuild">Rebuilding a tree from two traversals</h2>
+<p>A popular exam question. The first of the <strong>preorder</strong> is the root. Find it in the <strong>inorder</strong>: those to its left form the left subtree, those to its right the right one. Repeat for the two parts.</p>
+<div class="callout example" data-label="Preorder: A B D E C F · Inorder: D B E A C F">
+<p>The root is A. In the inorder, left of A are D B E, right of A are C F. The preorder of the left part is B D E: root B, left D, right E. That of the right part is C F: root C; in the inorder F stands to the <em>right</em> of C, so it is the right child.</p>
+<p>Without the inorder, preorder and postorder alone are not enough: given “A B” and “B A” you cannot tell whether B is on the left or on the right.</p>
+</div>
+<h2 id="store">A tree in memory</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Representation</th><th>How?</th><th>When?</th></tr></thead><tbody><tr><td>linked, binary</td><td>element, <code>left</code>, <code>right</code>, and <code>parent</code> if wanted</td><td>the general case</td></tr><tr><td>linked, general</td><td>element and a list of children</td><td>folders, documents</td></tr><tr><td>array</td><td>root at 0; the children of \(i\) at \(2i+1\) and \(2i+2\), its parent at \(\lfloor(i-1)/2\rfloor\)</td><td>nearly full trees: <a href="heaps.en.html">topic 11</a></td></tr></tbody></table></div>
+<div class="callout warning" data-label="An array wastes space on a lopsided tree">
+<p>In a tree of \(n\) nodes made only of right children, the last node sits in box \(2^n - 2\): more than a million boxes for 20 nodes.</p>
+</div>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> <code>height</code> (-1 for the empty tree), <code>leaves</code>, <code>mirror</code> (a new tree with left and right swapped at every node) and <code>build</code> (the tree from its preorder and inorder; the letters are different).</p>
+<div data-widget="exercise" data-name="trees"><pre class="start">class Node {
+  char c; Node l, r;
+  Node(char c, Node l, Node r) { this.c = c; this.l = l; this.r = r; }
+  /** preorder with dots for empty places */
+  static String text(Node n) { return n == null ? "." : n.c + text(n.l) + text(n.r); }
+}
+class Trees {
+  static int height(Node n) {
+    return 0;
+  }
+  static int leaves(Node n) {
+    return 0;
+  }
+  static Node mirror(Node n) {
+    return n;
+  }
+  static Node build(String pre, String in) {
+    return null;
+  }
+}</pre><pre class="tests">    Node t = new Node('A', new Node('B', new Node('D', null, null), new Node('E', null, null)), new Node('C', null, new Node('F', null, null)));
+    check("height", 2, () -&gt; Trees.height(t));
+    check("height(null)", -1, () -&gt; Trees.height(null));
+    check("leaves", 3, () -&gt; Trees.leaves(t));
+    check("mirror", "ACF...BE..D..", () -&gt; Node.text(Trees.mirror(t)));
+    check("the original is unchanged", "ABD..E..C.F..", () -&gt; Node.text(t));
+    check("build(ABDECF, DBEACF)", "ABD..E..C.F..", () -&gt; Node.text(Trees.build("ABDECF", "DBEACF")));
+    check("build(XYZ, ZYX)", "XYZ....", () -&gt; Node.text(Trees.build("XYZ", "ZYX")));</pre><pre class="solution">class Node {
+  char c; Node l, r;
+  Node(char c, Node l, Node r) { this.c = c; this.l = l; this.r = r; }
+  static String text(Node n) { return n == null ? "." : n.c + text(n.l) + text(n.r); }
+}
+class Trees {
+  static int height(Node n) { return n == null ? -1 : 1 + Math.max(height(n.l), height(n.r)); }
+  static int leaves(Node n) {
+    if (n == null) return 0;
+    return n.l == null &amp;&amp; n.r == null ? 1 : leaves(n.l) + leaves(n.r);
+  }
+  static Node mirror(Node n) { return n == null ? null : new Node(n.c, mirror(n.r), mirror(n.l)); }
+  static Node build(String pre, String in) {
+    if (pre.isEmpty()) return null;
+    int k = in.indexOf(pre.charAt(0));               // there are k nodes on the left
+    return new Node(pre.charAt(0), build(pre.substring(1, k + 1), in.substring(0, k)), build(pre.substring(k + 1), in.substring(k + 1)));
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="trees"></div>
+
+</div></main>
+</body>
+</html>

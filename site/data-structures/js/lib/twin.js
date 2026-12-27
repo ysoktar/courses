@@ -1,0 +1,2 @@
+/** The (2,4) tree a red-black tree stands for: every black node with its red children is one node { keys, kids }. */
+export function twin(root) { if (!root) return { keys: [], kids: [] }; const keys = [], kids = [], side = (c) => { if (c?.red) { side(c.l); keys.push(c.key); side(c.r); } else kids.push(c); }; side(root.l); keys.push(root.key); side(root.r); return { keys, kids: kids.every((c) => !c) ? [] : kids.map(twin) }; }

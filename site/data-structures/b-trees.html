@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B ağaçları · Veri Yapıları</title>
+<meta name="description" content="Disk blokları, (a,b) ağaçları, G/Ç maliyeti ve derece seçimi.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="b-trees">
+<main><div class="content">
+
+<h1>B ağaçları</h1>
+<p class="lead">Veri diske taşınca hesap değişir: bellekte bir karşılaştırma nanosaniye, diskten bir blok okumak milisaniyedir. Artık karşılaştırmaları değil <strong>okunan blokları</strong> sayarız. Çözüm, bir düğümü tam bir blok kadar şişmanlatmaktır.</p>
+<div class="callout goals"><ul>
+<li>Blok, G/Ç ve G/Ç karmaşıklığını açıklamak</li>
+<li>Blok ve anahtar boyundan B ağacının derecesini hesaplamak</li>
+<li>\(d\). dereceden bir B ağacında ekleme ve silme yapmak</li>
+<li>Yüksekliği ve en kötü okuma sayısını bulmak</li>
+</ul></div>
+<h2 id="memory">Bellek basamakları</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Erişim (kabaca)</th><th>Bir nanosaniye bir saniye olsaydı</th></tr></thead><tbody><tr><td>işlemci önbelleği</td><td>1 ns</td><td>1 saniye</td></tr><tr><td>ana bellek</td><td>100 ns</td><td>2 dakika</td></tr><tr><td>SSD</td><td>100 µs</td><td>1 gün</td></tr><tr><td>dönen disk</td><td>5–10 ms</td><td>2–4 ay</td></tr></tbody></table></div>
+<p>Disk tek bir bayt vermez, bütün bir <strong>blok</strong> verir (4 KiB gibi). Bir blok geldiğinde içindekilerin tümü bellektedir; içinde ikili arama yapmak neredeyse bedavadır. Diskle bellek arasındaki her blok taşımasına bir <strong>G/Ç</strong> (<span lang="en">I/O</span>) denir.</p>
+<div data-widget="disk"></div>
+<h2 id="ab">(a, b) ağacından B ağacına</h2>
+<p>(2,4) ağacını genelleştirin: kök dışında her düğümün \(a\) ile \(b\) arası çocuğu, dolayısıyla \(a-1\) ile \(b-1\) arası anahtarı olsun. \(2 \le a \le (b+1)/2\) koşulu, taşan bir düğüm bölününce iki yarının da kurala uymasını sağlar: \(b + 1\) çocuk ikiye bölünür. <strong>\(d\). dereceden B ağacı</strong>, \(a = \lceil d/2 \rceil\), \(b = d\) olan ağaçtır.</p>
+<div data-widget="structure" data-kind="btree" data-set="order=5" data-title="B ağacı"></div>
+<div class="formula"><div class="formula-name">\(d\). dereceden B ağacında</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>en az</th><th>en çok</th></tr></thead><tbody><tr><td>çocuk (kök dışında iç düğüm)</td><td>\(\lceil d/2\rceil\)</td><td>\(d\)</td></tr><tr><td>anahtar (kök dışında)</td><td>\(\lceil d/2\rceil - 1\)</td><td>\(d - 1\)</td></tr><tr><td>kökte anahtar</td><td>1</td><td>\(d - 1\)</td></tr></tbody></table></div>
+</div>
+<div class="quiz" data-answer="2">
+<p>7. dereceden bir B ağacında kök olmayan bir düğümde kaç anahtar olabilir?</p>
+<ol>
+<li data-why="Bunlar çocuk sayılarıdır.">4 … 7</li>
+<li>3 … 6</li>
+<li data-why="Yalnız kök 1'e inebilir.">1 … 6</li>
+</ol>
+<div class="explain">⌈7/2⌉ = 4 çocuk → en az 3 anahtar; 7 çocuk → en çok 6 anahtar.</div>
+</div>
+<h2 id="order">Dereceyi blok boyu belirler</h2>
+<p>Bir düğümde \(d\) çocuk adresi ve \(d - 1\) anahtar vardır; hepsi bloğa sığmalıdır:</p>
+\[d \cdot R + (d-1)\cdot K \le B \quad\Longrightarrow\quad d = \left\lfloor\frac{B + K}{R + K}\right\rfloor\]
+<div class="callout example" data-label="Blok 4096, anahtar 8, adres 8 bayt; 10⁹ kayıt">
+<p>\(d = \lfloor 4104/16 \rfloor = 256\). Kök dışında her düğümün en az 128 çocuğu vardır. Yükseklik en çok \(\log_{128}(10^9/2) + 1 \approx 5,1\), yani 5 okuma. Kök bellekte tutulursa 4. Dengeli bir ikili ağaç 30 okuma isterdi.</p>
+</div>
+<h2 id="cost">G/Ç maliyeti</h2>
+<p>Arama, ekleme ve silme düzey başına sabit sayıda düğüme dokunur (bölünme, aktarma ve birleşme yalnız komşulara bakar): \(O(\log_{\lceil d/2 \rceil} n)\), kısaca \(O(\log_B n)\) G/Ç. \(\log_2\) ile arasındaki fark yalnızca bir sabit çarpandır; ama bu sabit 7–8'dir ve milisaniyelerle çarpılır. Büyük O'nun attığı sabit, bazen işin ta kendisidir.</p>
+<div class="callout example" data-label="Elle: 5. dereceden boş ağaca 10, 20, 30, 40, 50, 25, 35, 45">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Ekle</th><th>Sonuç</th></tr></thead><tbody><tr><td>10, 20, 30, 40</td><td>(10 20 30 40)</td></tr><tr><td>50</td><td>5 anahtar: taşma, ortadaki 30 çıkar: 30 → (10 20) (40 50)</td></tr><tr><td>25</td><td>30 → (10 20 25) (40 50)</td></tr><tr><td>35, 45</td><td>30 → (10 20 25) (35 40 45 50)</td></tr></tbody></table></div>
+<p>Şimdi 20 ve 25 silinirse (10) kalır: en az 2 anahtar gerekir, eksilme. Komşusu (35 40 45 50) verebilir: 35 kökün yerine çıkar, 30 iner → 35 → (10 30) (40 45 50).</p>
+</div>
+<h2 id="where">Nerede kullanılır?</h2>
+<p>Veritabanı dizinleri ve dosya sistemlerinin çoğu B ağacının <strong>B⁺</strong> denen akrabasını kullanır: kayıtların hepsi yapraklardadır, yapraklar da birbirine bağlıdır; böylece “18 ile 25 yaş arası” gibi aralık sorguları yapraklar boyunca yürür. Bunu Veritabanı Sistemleri dersinde ayrıntısıyla göreceksiniz.</p>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> <code>order(B, K, R)</code> ve <code>reads(n, d)</code>: \(n\) kayıtlı, \(d\). dereceden bir B ağacında aramanın en kötü durumda okuduğu düğüm sayısı. İpucu: en seyrek ağaçta kökte 1, öteki düğümlerde \(\lceil d/2\rceil - 1\) anahtar vardır; \(t\) düzeyli en seyrek ağacın anahtar sayısı \(2\lceil d/2\rceil^{t-1} - 1\)'dir. \(n\)'yi aşmayan en büyük \(t\)'yi bulun.</p>
+<div data-widget="exercise" data-name="btree"><pre class="start">class Disk {
+  static int order(int block, int key, int ref) {
+    return 0;
+  }
+  static int reads(long n, int d) {
+    return 0;
+  }
+}</pre><pre class="tests">    check("order(4096, 8, 8)", 256, () -&gt; Disk.order(4096, 8, 8));
+    check("order(512, 9, 7)", 32, () -&gt; Disk.order(512, 9, 7));
+    check("reads(1, 4)", 1, () -&gt; Disk.reads(1, 4));
+    check("reads(2, 4)", 1, () -&gt; Disk.reads(2, 4));
+    check("reads(3, 4)", 2, () -&gt; Disk.reads(3, 4));
+    check("reads(10^9, 256)", 5, () -&gt; Disk.reads(1000000000L, 256));
+    check("reads(10^6, 4)", 19, () -&gt; Disk.reads(1000000L, 4));</pre><pre class="solution">class Disk {
+  static int order(int block, int key, int ref) { return (block + key) / (key + ref); }
+  static int reads(long n, int d) {
+    long a = (d + 1) / 2, least = 1;       // t düzeyli en seyrek ağacın anahtar sayısı: 2a^(t-1) - 1
+    int t = 0;
+    while (least &lt;= n) { t++; least = (least + 1) * a - 1; }
+    return t;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="b-trees"></div>
+
+</div></main>
+</body>
+</html>

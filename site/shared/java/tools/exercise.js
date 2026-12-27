@@ -1,8 +1,8 @@
 // A programming exercise checked by tests: <pre class="start">, <pre class="tests">, <pre class="solution">. The reader's
 // classes come first and the tests after them, so line numbers in messages are those of the reader's text.
-import { h, t, button, show } from "../../../shared/js/ui.js";
-import { store } from "../../../shared/js/store.js";
-import { compile } from "../lib/java/index.js";
+import { h, t, button, show } from "../../js/ui.js";
+import { store } from "../../js/store.js";
+import { compile } from "../index.js";
 import { codeBlock, codeLines, consoleBox, execute, problems } from "./java.js";
 
 /** The frame around the tests of an exercise: T.check(name, expected, () -> value) and T.fails(name, exception, () -> …). */

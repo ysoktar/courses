@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVL ağaçları · Veri Yapıları</title>
+<meta name="description" content="Yükseklik dengesi, tekli ve çiftli dönüş, neden O(log n).">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="avl-trees">
+<main><div class="content">
+
+<h1>AVL ağaçları</h1>
+<p class="lead">Arama ağacına tek bir kural ekleyin: hiçbir düğümde iki çocuğun yüksekliği birden fazla ayrılmasın. Bu küçük söz, yüksekliği her zaman \(O(\log n)\)'de tutar; bozulduğunda onarmak için birkaç oku çevirmek yeter.</p>
+<div class="callout goals"><ul>
+<li>Bir ağacın AVL olup olmadığını yüksekliklerden söylemek</li>
+<li>Dört durumu (LL, RR, LR, RL) tanıyıp doğru dönüşü seçmek</li>
+<li>Eklemede en çok bir, silmede birden çok onarım gerekebileceğini açıklamak</li>
+<li>Yüksekliğin neden \(O(\log n)\) olduğunu kanıtlamak</li>
+</ul></div>
+<h2 id="rule">Denge kuralı</h2>
+<p>Yaprağın yüksekliği 0, boş ağacınki -1 olsun. Her düğümde \(|h(\text{sol}) - h(\text{sağ})| \le 1\). Kural ağacın <strong>her</strong> düğümü için geçerlidir; yalnız kökte denetlemek yetmez.</p>
+<div class="callout note" data-label="Kitaplarda bir fark">
+<p>Bazı anlatımlar boş dış düğümleri de çizer ve yaprağa yükseklik 1 verir. Bütün sayılar bir artar, <strong>farklar değişmez</strong>; denge yargısı aynı kalır.</p>
+</div>
+<h2 id="insert">Ekleyin, sonra yukarı bakın</h2>
+<div data-widget="structure" data-kind="avl" data-title="AVL ağacı"></div>
+<ol><li>Arama ağacındaki gibi ekleyin.</li><li>Yeni düğümden köke çıkarken yükseklikleri güncelleyin.</li><li>İlk dengesiz düğümde durun: ona <strong>z</strong>, yüksek çocuğuna <strong>y</strong>, y'nin yüksek çocuğuna <strong>x</strong> deyin.</li><li>Üçünü yeniden düzenleyin: <strong>ortanca anahtar üste</strong>, ötekiler iki yanına. Dört alt ağaç soldan sağa sırasını korur.</li></ol>
+<figure class="draw">
+<svg viewBox="0 0 560 230" role="img" aria-label="Kırık yolda çift dönüş"><g stroke="var(--axis)" stroke-width="1.6"><path d="M150 30 70 84M150 30 200 100M70 84 30 150M70 84 110 138M110 138 84 190M110 138 140 190M430 30 360 84M430 30 500 84M360 84 330 150M360 84 392 150M500 84 468 150M500 84 532 150"/></g><g fill="none" stroke="var(--accent)" stroke-width="2"><path d="M230 90h56m-9-7 9 7-9 7"/></g><g stroke-width="2"><circle cx="150" cy="30" r="17" fill="var(--surface)" stroke="var(--critical)"/><circle cx="70" cy="84" r="17" fill="var(--surface)" stroke="var(--text-2)"/><circle cx="110" cy="138" r="17" fill="var(--surface)" stroke="var(--accent)"/><circle cx="430" cy="30" r="17" fill="var(--surface)" stroke="var(--accent)"/><circle cx="360" cy="84" r="17" fill="var(--surface)" stroke="var(--text-2)"/><circle cx="500" cy="84" r="17" fill="var(--surface)" stroke="var(--text-2)"/></g><g fill="color-mix(in srgb, var(--accent) 14%, var(--surface))" stroke="var(--border-strong)"><path d="M30 146 12 196h36ZM84 184 68 224h32ZM140 184 124 224h32ZM200 94 182 144h36ZM330 146 312 196h36ZM392 146 374 196h36ZM468 146 450 196h36ZM532 146 514 196h36Z"/></g><g text-anchor="middle" fill="var(--text)" font-size="14" font-weight="600"><text x="150" y="35">z</text><text x="70" y="89">y</text><text x="110" y="143">x</text><text x="430" y="35">x</text><text x="360" y="89">y</text><text x="500" y="89">z</text></g><g text-anchor="middle" fill="var(--text)" font-size="12"><text x="30" y="186">1</text><text x="84" y="217">2</text><text x="140" y="217">3</text><text x="200" y="134">4</text><text x="330" y="186">1</text><text x="392" y="186">2</text><text x="468" y="186">3</text><text x="532" y="186">4</text></g></svg>
+<figcaption>Kırık yol (sol, sonra sağ). Anahtar sırası y &lt; x &lt; z: ortanca x üste gelir. Dört alt ağaç 1, 2, 3, 4 sırasını korur.</figcaption>
+</figure>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Biçim</th><th>x nerede?</th><th>Onarım</th></tr></thead><tbody><tr><td>LL</td><td>solun solunda</td><td>z'de sağa tek dönüş</td></tr><tr><td>RR</td><td>sağın sağında</td><td>z'de sola tek dönüş</td></tr><tr><td>LR</td><td>solun sağında</td><td>önce y'de sola, sonra z'de sağa</td></tr><tr><td>RL</td><td>sağın solunda</td><td>önce y'de sağa, sonra z'de sola</td></tr></tbody></table></div>
+<p>Kısa yol: x, y, z'yi anahtarlarına göre dizin. Ortanca \(b\) üste gelir, \(a\) ile \(c\) çocukları olur. Yol “düz” ise \(b = y\) (tek dönüş), “kırık” ise \(b = x\) (çift dönüş).</p>
+<div class="callout example" data-label="44, 17, 78, 32, 50, 88, 48, 62 ağacına 54 ekleyin">
+<p>54, 62'nin soluna gelir. Yukarı: 62 dengeli, 50 dengeli (sol 0, sağ 1), <strong>78 dengesiz</strong> (sol 2, sağ 0). z = 78, y = 50, x = 62: sol, sonra sağ, yani kırık. Ortanca 62 üste geçer; 50 solu, 78 sağı olur. 62'nin eski çocuğu 54, 50'nin sağına gider. Yukarıdaki araçta “54 Ekle” ile izleyin.</p>
+</div>
+<h2 id="rotation">Dönüş kodda</h2>
+<div data-widget="java" data-title="Dönüşler ve denge" data-predict="2"><pre>public class Main {
+  static class Node {
+    int key, h = 0; Node left, right;
+    Node(int key) { this.key = key; }
+  }
+  static int h(Node n) { return n == null ? -1 : n.h; }
+  static Node fix(Node n) { n.h = 1 + Math.max(h(n.left), h(n.right)); return n; }
+
+  static Node rotateRight(Node z) {          // y üste, z sağa
+    Node y = z.left;
+    z.left = y.right;                        // ortadaki alt ağaç el değiştirir
+    y.right = z;
+    fix(z);
+    return fix(y);
+  }
+  static Node rotateLeft(Node z) {
+    Node y = z.right;
+    z.right = y.left;
+    y.left = z;
+    fix(z);
+    return fix(y);
+  }
+  static Node add(Node n, int k) {
+    if (n == null) return new Node(k);
+    if (k &lt; n.key) n.left = add(n.left, k);
+    else if (k &gt; n.key) n.right = add(n.right, k);
+    if (h(n.left) - h(n.right) &gt; 1) {
+      if (h(n.left.left) &lt; h(n.left.right)) n.left = rotateLeft(n.left);       // LR
+      return rotateRight(n);
+    }
+    if (h(n.right) - h(n.left) &gt; 1) {
+      if (h(n.right.right) &lt; h(n.right.left)) n.right = rotateRight(n.right);  // RL
+      return rotateLeft(n);
+    }
+    return fix(n);
+  }
+  static String show(Node n) { return n == null ? "." : n.left == null &amp;&amp; n.right == null ? "" + n.key : "(" + show(n.left) + " " + n.key + " " + show(n.right) + ")"; }
+
+  public static void main(String[] args) {
+    Node root = null;
+    for (int k = 1; k &lt;= 7; k++) root = add(root, k);
+    System.out.println(show(root));
+    root = null;
+    for (int k : new int[]{30, 10, 20}) root = add(root, k);
+    System.out.println(show(root));
+  }
+}</pre></div>
+<p>Dönüş \(O(1)\)'dir: üç ok değişir, hiçbir alt ağacın içine bakılmaz. Sıralı gelen 1 … 7 bile dolu bir ağaç verir.</p>
+<h2 id="remove">Silmek</h2>
+<p>Arama ağacındaki gibi silin, sonra düğümün <em>gerçekten çıkarıldığı</em> yerden köke doğru denetleyin. Eklemede onarılan alt ağaç eski yüksekliğine döner, yukarısı hiç etkilenmez: <strong>bir</strong> onarım yeter. Silmede onarılan alt ağaç bir <em>kısalabilir</em> ve üstteki düğümü bozabilir: köke kadar \(O(\log n)\) onarım gerekebilir.</p>
+<div class="quiz" data-answer="1">
+<p>Bir AVL ağacına ekleme yaptınız; z'de dengesizlik var, y sol çocuk, x ise y'nin sağ çocuğu. Anahtarlar x=20, y=10, z=30. Alt ağacın yeni kökü?</p>
+<ol>
+<li>20</li>
+<li data-why="Tek dönüş yapsaydınız böyle olurdu ve ağaç yine dengesiz kalırdı.">10</li>
+<li data-why="Dengesiz olan zaten 30 kökken.">30</li>
+</ol>
+<div class="explain">Üç anahtarın ortancası üste gelir: 10 solda, 30 sağda.</div>
+</div>
+<h2 id="height" data-toc="Neden O(log n)?">Neden \(O(\log n)\)?</h2>
+<p>Tersinden soralım: yüksekliği \(h\) olan bir AVL ağacında <strong>en az</strong> kaç düğüm vardır? Kök, bir çocuğu \(h-1\), öteki en az \(h-2\) yüksekliğinde:</p>
+\[N(h) = 1 + N(h-1) + N(h-2), \qquad N(0) = 1,\; N(1) = 2\]
+<div class="scroll-x"><table class="simple"><thead><tr><th>\(h\)</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>10</th><th>20</th></tr></thead><tbody><tr><td>\(N(h)\)</td><td>1</td><td>2</td><td>4</td><td>7</td><td>12</td><td>20</td><td>33</td><td>232</td><td>28 656</td></tr></tbody></table></div>
+<p>\(N(h) > 2N(h-2)\) olduğundan iki düzeyde bir en az ikiye katlanır: \(N(h) > 2^{h/2}\), yani \(h < 2\log_2 n\). (Sayılar Fibonacci'nin akrabasıdır; tam sınır \(\approx 1,44 \log_2 n\).) ∎</p>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> <code>isAvl</code>: arama sırasını değil yalnız dengeyi denetleyin, ama <strong>her düğüme bir kez</strong> uğrayın (\(O(n)\)). Yüksekliği her düğümde baştan hesaplamak \(O(n^2)\) olabilir. <code>smallest(h)</code>: \(N(h)\).</p>
+<div data-widget="exercise" data-name="avl"><pre class="start">class Node {
+  int key; Node left, right;
+  static int looks = 0;
+  Node(int key, Node left, Node right) { this.key = key; this.left = left; this.right = right; }
+  Node left() { looks++; return left; }
+  Node right() { return right; }
+}
+class Avl {
+  static boolean isAvl(Node n) {       // çocuklara left() ve right() ile gidin
+    return false;
+  }
+  static int smallest(int h) {
+    return 0;
+  }
+}</pre><pre class="tests">    Node l = new Node(1, null, null), r = new Node(9, new Node(7, null, null), null), ok = new Node(5, l, r);
+    Node chain = new Node(3, new Node(2, new Node(1, null, null), null), null);
+    Node deep = new Node(5, new Node(3, new Node(2, new Node(1, null, null), null), null), new Node(8, new Node(7, new Node(6, null, null), null), new Node(9, null, null)));
+    check("boş", true, () -&gt; Avl.isAvl(null));
+    check("5 (1, 9 (7))", true, () -&gt; Avl.isAvl(ok));
+    check("3 → 2 → 1", false, () -&gt; Avl.isAvl(chain));
+    check("kök iyi, içerisi bozuk", false, () -&gt; Avl.isAvl(deep));
+    check("her düğüme bir kez", true, () -&gt; { Node t = null; for (int i = 0; i &lt; 12; i++) t = new Node(i, t, t); Node.looks = 0; Avl.isAvl(t); return Node.looks &gt; 0 &amp;&amp; Node.looks &lt;= 4095; });
+    check("smallest(4)", 12, () -&gt; Avl.smallest(4));
+    check("smallest(0)", 1, () -&gt; Avl.smallest(0));</pre><pre class="solution">class Node {
+  int key; Node left, right;
+  static int looks = 0;
+  Node(int key, Node left, Node right) { this.key = key; this.left = left; this.right = right; }
+  Node left() { looks++; return left; }
+  Node right() { return right; }
+}
+class Avl {
+  static boolean isAvl(Node n) { return height(n) != -2; }
+  /** yükseklik; dengesizse -2 */
+  private static int height(Node n) {
+    if (n == null) return -1;
+    int a = height(n.left()), b = height(n.right());
+    return a == -2 || b == -2 || Math.abs(a - b) &gt; 1 ? -2 : 1 + Math.max(a, b);
+  }
+  static int smallest(int h) { return h &lt; 0 ? 0 : 1 + smallest(h - 1) + smallest(h - 2); }
+}</pre></div>
+<div data-widget="drill" data-topic="avl-trees"></div>
+
+</div></main>
+</body>
+</html>

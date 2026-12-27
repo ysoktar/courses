@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kümeler · Veri Yapıları</title>
+<meta name="description" content="Küme, çoklu küme, çoklu eşlem; birleştirerek birleşim, kesişim ve fark.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="sets">
+<main><div class="content">
+
+<h1>Kümeler</h1>
+<p class="lead">Küme, değersiz bir eşlemdir: yalnızca “içinde mi?” diye sorulur. İki sıralı listeyi aynı anda dolaşan tek bir döngü, birleşimi de kesişimi de farkı da verir; değişen yalnızca üç küçük karardır.</p>
+<div class="callout goals"><ul>
+<li>Küme, çoklu küme ve çoklu eşlemi ayırmak</li>
+<li>Genel birleştirmeyi üç karara indirmek</li>
+<li>Sürenin neden \(O(n_A + n_B)\) olduğunu savunmak</li>
+</ul></div>
+<h2 id="kinds">Üç akraba</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Tekrar?</th><th>Örnek</th><th>Java</th></tr></thead><tbody><tr><td>küme (<em>set</em>)</td><td>yok</td><td>derse kayıtlı öğrenciler</td><td><code>HashSet</code>, <code>TreeSet</code></td></tr><tr><td>çoklu küme (<em>bag</em>)</td><td>sayılır</td><td>alışveriş sepeti, sözcük sayımı</td><td><code>Map&lt;E, Integer&gt;</code></td></tr><tr><td>çoklu eşlem</td><td>bir anahtara çok değer</td><td>kitap dizini: terim → sayfalar</td><td><code>Map&lt;K, List&lt;V&gt;&gt;</code></td></tr></tbody></table></div>
+<h2 id="merge">Genel birleştirme</h2>
+<p>Kümeleri <strong>sıralı</strong> listelerde tutun. İki parmak iki listenin başında dursun. Küçük olan ilerler; eşitlerse ikisi birden. Her durumda bir karar verilir: <em>al</em> ya da <em>geç</em>.</p>
+<div data-widget="merge"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>yalnız A'da (\(a &lt; b\))</th><th>yalnız B'de (\(a &gt; b\))</th><th>ikisinde (\(a = b\))</th></tr></thead><tbody><tr><td>\(A \cup B\)</td><td>al</td><td>al</td><td>al (bir kez)</td></tr><tr><td>\(A \cap B\)</td><td>geç</td><td>geç</td><td>al</td></tr><tr><td>\(A - B\)</td><td>al</td><td>geç</td><td>geç</td></tr><tr><td>\(A \mathbin{\triangle} B\)</td><td>al</td><td>al</td><td>geç</td></tr></tbody></table></div>
+<p>Her karşılaştırmada en az bir parmak ilerler, geri dönen yoktur: en çok \(n_A + n_B\) adım. Kod kalıbı aynı kaldığı için ortak döngü bir üst sınıfa, üç karar da alt sınıflara konur (<em>şablon metot</em>).</p>
+<div data-widget="java" data-title="Şablon metot" data-predict="3"><pre>import java.util.*;
+
+public class Main {
+  static abstract class Merge {
+    List&lt;Integer&gt; run(List&lt;Integer&gt; a, List&lt;Integer&gt; b) {
+      List&lt;Integer&gt; s = new ArrayList&lt;&gt;();
+      int i = 0, j = 0;
+      while (i &lt; a.size() &amp;&amp; j &lt; b.size()) {
+        int c = Integer.compare(a.get(i), b.get(j));
+        if (c &lt; 0) aIsLess(a.get(i++), s);
+        else if (c &gt; 0) bIsLess(b.get(j++), s);
+        else { bothAreEqual(a.get(i++), s); j++; }
+      }
+      while (i &lt; a.size()) aIsLess(a.get(i++), s);
+      while (j &lt; b.size()) bIsLess(b.get(j++), s);
+      return s;
+    }
+    void aIsLess(int x, List&lt;Integer&gt; s) { }
+    void bIsLess(int x, List&lt;Integer&gt; s) { }
+    void bothAreEqual(int x, List&lt;Integer&gt; s) { }
+  }
+  static class Union extends Merge {
+    @Override void aIsLess(int x, List&lt;Integer&gt; s) { s.add(x); }
+    @Override void bIsLess(int x, List&lt;Integer&gt; s) { s.add(x); }
+    @Override void bothAreEqual(int x, List&lt;Integer&gt; s) { s.add(x); }
+  }
+  static class Intersection extends Merge {
+    @Override void bothAreEqual(int x, List&lt;Integer&gt; s) { s.add(x); }
+  }
+  static class Difference extends Merge {
+    @Override void aIsLess(int x, List&lt;Integer&gt; s) { s.add(x); }
+  }
+  public static void main(String[] args) {
+    List&lt;Integer&gt; a = List.of(1, 3, 4, 8), b = List.of(3, 5, 8, 9);
+    for (Merge m : List.of(new Union(), new Intersection(), new Difference())) System.out.println(m.run(a, b));
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>\(A\)'da 1000, \(B\)'de 10 öğe var ve ikisi de sıralı <strong>dizide</strong>. Kesişim için birleştirmeden daha az karşılaştırma yapan var mı?</p>
+<ol>
+<li data-why="A'nın çoğuna bakmak gerekmeyebilir.">Hayır, \(O(n_A + n_B)\) en iyisidir</li>
+<li>Evet: B'nin her öğesini A'da ikili aramayla arayın</li>
+<li data-why="1000 · 4 karşılaştırma: daha kötü.">Evet: A'nın her öğesini B'de arayın</li>
+</ol>
+<div class="explain">10 · log₂ 1000 ≈ 100 karşılaştırma, 1010'a karşı. Boylar çok farklıysa küçük olanı büyükte arayın.</div>
+</div>
+<h2 id="hash-sets">Sırasız küme: hash</h2>
+<p>Öğeleri hash tablosunda tutarsanız üyelik beklenen \(O(1)\) olur; \(A \cap B\) için küçük kümeyi dolaşıp büyüğünde sorarsınız: beklenen \(O(\min(n_A, n_B))\). Karşılığında öğeler sırayla dolaşılamaz.</p>
+<h2 id="multimap">Çoklu eşlem</h2>
+<p>Eşlemin değeri bir liste olur. Dikkat edilecek iki yer: anahtar ilk kez geliyorsa listeyi kurmak, son değer silinince anahtarı da kaldırmak.</p>
+<div data-widget="java" data-title="Kitap dizini"><pre>import java.util.*;
+
+public class Main {
+  static class Multimap&lt;K extends Comparable&lt;K&gt;, V&gt; {
+    private final Map&lt;K, List&lt;V&gt;&gt; map = new TreeMap&lt;&gt;();
+    private int total = 0;
+    void put(K k, V v) {
+      map.computeIfAbsent(k, x -&gt; new ArrayList&lt;&gt;()).add(v);
+      total++;
+    }
+    List&lt;V&gt; get(K k) { return map.getOrDefault(k, List.of()); }
+    boolean remove(K k, V v) {
+      List&lt;V&gt; l = map.get(k);
+      if (l == null || !l.remove(v)) return false;
+      total--;
+      if (l.isEmpty()) map.remove(k);          // boş liste bırakma
+      return true;
+    }
+  }
+  public static void main(String[] args) {
+    Multimap&lt;String, Integer&gt; index = new Multimap&lt;&gt;();
+    index.put("heap", 12); index.put("stack", 3); index.put("heap", 40);
+    System.out.println(index.map + " " + index.total);
+    index.remove("stack", 3);
+    System.out.println(index.map + " " + index.get("stack"));
+  }
+}</pre></div>
+<h2>Alıştırma</h2>
+<p><strong>Yazın</strong> (sıralı, tekrarsız dizilerle, \(O(n_A + n_B)\)): <code>subset</code>: \(A \subseteq B\) mi? <code>symmetric</code>: yalnız birinde olanlar. Bir de <code>common</code>: iki sözcüğün ortak harf sayısı, tekrarlar sayılarak (“banana” ve “ananas” → 5).</p>
+<div data-widget="exercise" data-name="sets"><pre class="start">import java.util.*;
+
+class Sets {
+  static boolean subset(int[] a, int[] b) {
+    return false;
+  }
+  static List&lt;Integer&gt; symmetric(int[] a, int[] b) {
+    return List.of();
+  }
+  static int common(String s, String t) {
+    return 0;
+  }
+}</pre><pre class="tests">    check("{2,5} ⊆ {1,2,4,5}", true, () -&gt; Sets.subset(new int[]{2, 5}, new int[]{1, 2, 4, 5}));
+    check("{2,6} ⊆ {1,2,4,5}", false, () -&gt; Sets.subset(new int[]{2, 6}, new int[]{1, 2, 4, 5}));
+    check("{} ⊆ {1}", true, () -&gt; Sets.subset(new int[0], new int[]{1}));
+    check("{1} ⊆ {}", false, () -&gt; Sets.subset(new int[]{1}, new int[0]));
+    check("{1,3,4} △ {3,5}", "[1, 4, 5]", () -&gt; Sets.symmetric(new int[]{1, 3, 4}, new int[]{3, 5}));
+    check("banana, ananas", 5, () -&gt; Sets.common("banana", "ananas"));
+    check("abc, xyz", 0, () -&gt; Sets.common("abc", "xyz"));</pre><pre class="solution">import java.util.*;
+
+class Sets {
+  static boolean subset(int[] a, int[] b) {
+    int i = 0, j = 0;
+    while (i &lt; a.length &amp;&amp; j &lt; b.length) {
+      if (a[i] &lt; b[j]) return false;            // a[i] artık B'de çıkamaz
+      if (a[i] == b[j]) i++;
+      j++;
+    }
+    return i == a.length;
+  }
+  static List&lt;Integer&gt; symmetric(int[] a, int[] b) {
+    List&lt;Integer&gt; s = new ArrayList&lt;&gt;();
+    int i = 0, j = 0;
+    while (i &lt; a.length || j &lt; b.length) {
+      if (j == b.length || i &lt; a.length &amp;&amp; a[i] &lt; b[j]) s.add(a[i++]);
+      else if (i == a.length || a[i] &gt; b[j]) s.add(b[j++]);
+      else { i++; j++; }
+    }
+    return s;
+  }
+  static int common(String s, String t) {
+    Map&lt;Character, Integer&gt; bag = new HashMap&lt;&gt;();       // çoklu küme
+    for (char c : s.toCharArray()) bag.merge(c, 1, Integer::sum);
+    int n = 0;
+    for (char c : t.toCharArray()) if (bag.getOrDefault(c, 0) &gt; 0) { bag.merge(c, -1, Integer::sum); n++; }
+    return n;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="sets"></div>
+
+</div></main>
+</body>
+</html>

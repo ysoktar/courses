@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlama listeleri · Veri Yapıları</title>
+<meta name="description" content="Yazı tura ile kurulan düzeyler; aramanın beklenen süresi O(log n).">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="skip-lists">
+<main><div class="content">
+
+<h1>Atlama listeleri</h1>
+<p class="lead">Sıralı bağlı listede ikili arama yapılamaz, çünkü ortaya atlanamaz. Atlama listesi üstüne ekspres hatlar kurar: her durakta yazı tura atılır, tura gelenler bir üst hatta da durak olur. Hiç dengeleme yapılmaz, yine de arama beklenen \(O(\log n)\)'dir.</p>
+<div class="callout goals"><ul>
+<li>Aramayı “ileri ya da aşağı” kuralıyla izlemek</li>
+<li>Verilen yazı tura sonuçlarıyla ekleme yapmak</li>
+<li>Beklenen düğüm sayısı ve yüksekliği hesaplamak</li>
+<li>Beklenen süre ile en kötü süreyi ayırmak</li>
+</ul></div>
+<h2 id="shape">Biçimi</h2>
+<p>\(S_0\) bütün anahtarları sıralı tutar. \(S_{i+1}\), \(S_i\)'nin bir parçasıdır. En üstteki \(S_h\) yalnızca iki bekçiyi, \(-\infty\) ile \(+\infty\)'u taşır. Bekçiler sayesinde “listenin sonu” diye ayrı bir durum yoktur.</p>
+<div data-widget="structure" data-kind="skiplist" data-title="Hatlar arasında"></div>
+<h2 id="search">Arama: ileri ya da aşağı</h2>
+<p>Sol üstten başlayın. Sağdaki anahtar \(y\) olsun: \(y \le k\) ise ileri gidin, \(y > k\) ise bir aşağı inin. En altta da inemiyorsanız bitmiştir: \(k\) yok ve durduğunuz yer, ondan küçük en büyük anahtardır. Bu yüzden atlama listesi yalnızca bir eşlem değil, <strong>sıralı</strong> bir eşlemdir.</p>
+<h2 id="insert">Ekleme ve silme</h2>
+<ol><li>\(k\)'yı arayın; aşağı indiğiniz yerleri aklınızda tutun.</li><li>Yazı gelene dek para atın; \(i\) kez tura geldiyse anahtar \(S_0, \dots, S_i\) düzeylerine girer.</li><li>Her düzeyde, o düzeyde indiğiniz yerin hemen sağına koyun. \(i \ge h\) ise üste yeni düzeyler açın.</li></ol>
+<p>Silme daha kolaydır: anahtarın bütün kopyalarını çıkarın, yalnız bekçileri kalan fazladan düzeyleri atın. Hiçbir komşunun kulesi değişmez; dengeli ağaçlardaki dönüşlerin yerini burada rastlantı tutar.</p>
+<div class="callout example" data-label="Elle: 10, 23, 36 listesine 15 ekle, para: tura, tura, yazı">
+<p>\(i = 2\): 15, \(S_0\), \(S_1\) ve \(S_2\)'ye girer. 23 yalnız \(S_1\)'e kadar çıkıyorsa eski \(h = 2\)'dir; üstte yalnız bekçiler kalsın diye \(S_3\) açılır. \(S_0\)'da 10'dan sonra, \(S_1\) ve \(S_2\)'de \(-\infty\)'dan sonra gelir.</p>
+</div>
+<h2 id="cost" data-toc="Neden O(log n)?">Neden \(O(\log n)\)?</h2>
+<div class="formula"><div class="formula-name">İki basit gerçek</div>
+\[P(k \in S_i) = \frac{1}{2^i} \qquad\qquad E[\,|S_i|\,] = \frac{n}{2^i}\]
+</div>
+<ul><li><strong>Bellek:</strong> \(n + \frac n2 + \frac n4 + \dots < 2n\) düğüm beklenir: \(O(n)\).</li><li><strong>Yükseklik:</strong> \(S_i\)'nin boş olmama olasılığı en çok \(n/2^i\)'dir. \(i = 3\log_2 n\) alınırsa \(n/n^3 = 1/n^2\): 1000 anahtarda milyonda bir. Yani yükseklik neredeyse kesin \(O(\log n)\)'dir.</li><li><strong>Yatay adımlar:</strong> bir düzeyde ileri gidiyorsanız o anahtar bir üst düzeyde yoktur (olsaydı yukarıdan gelirdiniz): son parası yazıydı. Yazı gelene dek beklenen atış 2'dir, yani düzey başına beklenen adım en çok 2.</li></ul>
+<p>Aşağı \(O(\log n)\), düzey başına beklenen 2 ileri: toplam beklenen \(O(\log n)\). En kötü durum yine \(O(n)\)'dir ama bunu <em>girdi</em> değil, yalnızca paranın şanssızlığı doğurabilir. Kötü niyetli biri sıralı veri vererek yapıyı bozamaz; <a href="search-trees.html">dengesiz arama ağacını</a> bozabilir.</p>
+<div data-widget="java" data-title="1024 anahtar, on deneme" data-any><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Random coin = new Random();
+    for (int trial = 0; trial &lt; 10; trial++) {
+      int nodes = 0, top = 0;
+      for (int k = 0; k &lt; 1024; k++) {
+        int level = 0;
+        while (coin.nextBoolean()) level++;
+        nodes += level + 1;
+        top = Math.max(top, level);
+      }
+      System.out.println("nodes/n = " + Math.round(nodes / 10.24) / 100.0 + "   top level = " + top);
+    }
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>Para yerine “dörtte bir olasılıkla yukarı çık” dersek ne değişir?</p>
+<ol>
+<li data-why="Her sabit olasılık için düzey sayısı logaritmiktir.">Arama \(O(n)\) olur</li>
+<li>Daha az düğüm ve düzey, düzey başına daha çok ileri adım</li>
+<li data-why="n(1 + 1/4 + 1/16 + …) = 4n/3: daha az.">Daha çok bellek gerekir</li>
+</ol>
+<div class="explain">Beklenen bellek 4n/3, düzey log₄ n, düzey başına beklenen adım en çok 4. Süre yine O(log n)'dir; bellek ile hız arasında bir ayar düğmesi.</div>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> hazır bir atlama listesinde <code>floor(k)</code>: \(k\)'dan büyük olmayan en büyük anahtar (yoksa <code>Integer.MIN_VALUE</code>). Yalnız <code>next</code> ve <code>down</code> okları var. <code>steps</code> her ileri ve aşağı adımda artmalı; testler en alttan düz yürümenizi yakalar.</p>
+<div data-widget="exercise" data-name="skip"><pre class="start">class Node {
+  final int key; Node next, down;
+  Node(int key, Node next, Node down) { this.key = key; this.next = next; this.down = down; }
+}
+class Skip {
+  Node top;
+  int steps = 0;
+  /** 1 … n; i anahtarı, 2^j ile bölündüğü her düzeyde */
+  Skip(int n) {
+    Node[] below = new Node[n + 2];
+    for (int d = 1; ; d *= 2) {
+      Node[] now = new Node[n + 2];
+      Node right = now[n + 1] = new Node(Integer.MAX_VALUE, null, below[n + 1]);
+      for (int i = n / d * d; i &gt;= 1; i -= d) right = now[i] = new Node(i, right, below[i]);
+      top = now[0] = new Node(Integer.MIN_VALUE, right, below[0]);
+      if (d &gt; n) return;
+      below = now;
+    }
+  }
+  int floor(int k) {
+    return 0;
+  }
+}</pre><pre class="tests">    check("floor(100) / 1000", 100, () -&gt; new Skip(1000).floor(100));
+    check("floor(5000) / 1000", 1000, () -&gt; new Skip(1000).floor(5000));
+    check("floor(0)", Integer.MIN_VALUE, () -&gt; new Skip(10).floor(0));
+    check("floor(777): adım ≤ 40", true, () -&gt; { Skip s = new Skip(1000); s.floor(777); return s.steps &gt; 5 &amp;&amp; s.steps &lt;= 40; });</pre><pre class="solution">class Node {
+  final int key; Node next, down;
+  Node(int key, Node next, Node down) { this.key = key; this.next = next; this.down = down; }
+}
+class Skip {
+  Node top;
+  int steps = 0;
+  Skip(int n) {
+    Node[] below = new Node[n + 2];
+    for (int d = 1; ; d *= 2) {
+      Node[] now = new Node[n + 2];
+      Node right = now[n + 1] = new Node(Integer.MAX_VALUE, null, below[n + 1]);
+      for (int i = n / d * d; i &gt;= 1; i -= d) right = now[i] = new Node(i, right, below[i]);
+      top = now[0] = new Node(Integer.MIN_VALUE, right, below[0]);
+      if (d &gt; n) return;
+      below = now;
+    }
+  }
+  int floor(int k) {
+    Node p = top;
+    while (true) {
+      while (p.next.key &lt;= k &amp;&amp; p.next.key != Integer.MAX_VALUE) { p = p.next; steps++; }   // ileri
+      if (p.down == null) return p.key;
+      p = p.down; steps++;                                                                   // aşağı
+    }
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="skip-lists"></div>
+
+</div></main>
+</body>
+</html>

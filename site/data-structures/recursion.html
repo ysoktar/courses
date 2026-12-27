@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Özyineleme · Veri Yapıları</title>
+<meta name="description" content="Özyineleme izi, ikili arama, hızlı üs alma, kuyruk özyinelemesi, maliyetini bulmak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="recursion">
+<main><div class="content">
+
+<h1>Özyineleme</h1>
+<p class="lead">Özyineleme bir düşünme biçimidir: “Biraz daha küçüğünün yanıtını bilseydim, bununkini nasıl bulurdum?” Kalanını çağrı yığıtı yapar. Bu sayfada özyinelemeyi yazmaktan çok <strong>maliyetini hesaplamayı</strong> öğreniyoruz.</p>
+<div class="callout goals"><ul>
+<li>Taban durumunu ve küçülmeyi göstererek bir metodun durduğunu savunmak</li>
+<li>Özyineleme izini çizmek; çağrı sayısı ile derinliği ayırmak</li>
+<li>Çalışma süresini iz üzerinden bulmak</li>
+<li>Kuyruk özyinelemesini döngüye çevirmek</li>
+</ul></div>
+<h2 id="anatomy">İki parça</h2>
+<p><strong>Taban durumu:</strong> özyinelemesiz yanıtlanan en küçük girdi. <strong>Özyineleme adımı:</strong> aynı metodu tabana <em>yaklaşan</em> bir girdiyle çağırır. İkisinden biri eksikse yığıt taşar: <code>StackOverflowError</code>.</p>
+<h2 id="trace">Özyineleme izi</h2>
+<p>İz, çağrıların ağacıdır. Ondan iki ayrı şey okunur: <strong>kaç kutu var</strong> (süre) ve <strong>aynı anda en çok kaç kutu açık</strong> (bellek). Metodu değiştirip ikisinin nasıl ayrıldığına bakın.</p>
+<div data-widget="trace"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Metot</th><th>Çağrı sayısı</th><th>Derinlik</th><th>Süre</th></tr></thead><tbody><tr><td><code>n!</code>, doğrusal toplam</td><td>\(n+1\)</td><td>\(n+1\)</td><td>\(O(n)\)</td></tr><tr><td>ikili toplam</td><td>\(2n-1\)</td><td>\(\log_2 n + 1\)</td><td>\(O(n)\)</td></tr><tr><td>hızlı üs</td><td>\(\lfloor\log_2 n\rfloor + 2\)</td><td>aynı</td><td>\(O(\log n)\)</td></tr><tr><td>Fibonacci, doğrudan</td><td>\(> 2^{n/2}\)</td><td>\(n\)</td><td>üstel</td></tr></tbody></table></div>
+<p>İkili toplam ilginçtir: toplamı yarılara bölmek işi azaltmaz (her öğeye bir kez bakılır), ama aynı anda açık kutu sayısını \(n\)'den \(\log n\)'e indirir.</p>
+<h2 id="binary-search">İkili arama</h2>
+<p>Sıralı bir dizide ortaya bakın. Aradığınız küçükse sağ yarı, büyükse sol yarı elenir. Her adımda aday sayısı en az yarılanır; \(n\) aday en çok \(\lfloor\log_2 n\rfloor + 1\) bakışta biter. Bir milyar öğe için 30 bakış.</p>
+<div data-widget="vary" data-title="Bir harf, bir hata"><pre>public class Main {
+  static int looks = 0;
+  static int find(int[] a, int x, int lo, int hi) {
+    if (⟪lo &gt; hi¦lo &gt;= hi⟫) return -1;
+    int mid = (lo + hi) / 2;
+    looks++;
+    if (a[mid] == x) return mid;
+    if (x &lt; a[mid]) return find(a, x, lo, ⟪mid - 1¦mid⟫);
+    return find(a, x, ⟪mid + 1¦mid⟫, hi);
+  }
+  public static void main(String[] args) {
+    int[] a = {2, 4, 5, 7, 8, 9, 12, 14, 17};
+    for (int x : new int[]{2, 9, 17, 6}) {
+      looks = 0;
+      try { System.out.println(x + " -&gt; " + find(a, x, 0, a.length - 1) + " (" + looks + ")"); }
+      catch (StackOverflowError e) { System.out.println(x + " -&gt; StackOverflowError"); }
+    }
+  }
+}</pre></div>
+<p><code>mid</code>'i yarının içinde bırakırsanız aralık küçülmeyi bırakabilir: iki öğede <code>mid = lo</code> olur ve sonsuza dek aynı çağrı yinelenir. <code>lo &gt;= hi</code> ise tek öğe kaldığında ona bakmadan vazgeçer.</p>
+<h2 id="power">Yarılamanın gücü</h2>
+<p>\(x^n = x \cdot x^{n-1}\) doğrudan \(n\) çağrı yapar. \(x^n = (x^{n/2})^2\) ise yalnızca \(\log n\):</p>
+\[x^n = \begin{cases} 1 & n = 0 \\ \left(x^{n/2}\right)^2 & n \text{ çift} \\ x\left(x^{(n-1)/2}\right)^2 & n \text{ tek} \end{cases}\]
+<div class="quiz" data-answer="2">
+<p>Yarım kuvveti değişkende tutmak yerine <code>return power(x, n/2) * power(x, n/2);</code> yazarsak süre ne olur?</p>
+<ol>
+<li data-why="Derinlik log n'dir ama artık her düzeyde kutu sayısı ikiye katlanır.">Yine \(O(\log n)\)</li>
+<li>\(O(n)\) olur</li>
+<li data-why="Düzeylerdeki kutular 1 + 2 + 4 + … + n toplamıdır.">\(O(n \log n)\) olur</li>
+</ol>
+<div class="explain">İz artık bir ikili ağaçtır: 1 + 2 + 4 + … ≈ 2n kutu. Bütün kazanç, sonucu bir kez hesaplayıp iki kez kullanmaktan geliyordu.</div>
+</div>
+<h2 id="cost">Maliyeti denklemle bulmak</h2>
+<p>\(T(n)\), \(n\) boyundaki girdinin süresi olsun. Metoda bakıp denklemi yazın, sonra açın:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Denklem</th><th>Açılım</th><th>Sonuç</th><th>Örnek</th></tr></thead><tbody><tr><td>\(T(n) = T(n-1) + c\)</td><td>\(c + c + \dots\) (\(n\) kez)</td><td>\(O(n)\)</td><td>doğrusal toplam</td></tr><tr><td>\(T(n) = T(n-1) + cn\)</td><td>\(c(n + (n-1) + \dots + 1)\)</td><td>\(O(n^2)\)</td><td>özyinelemeli seçmeli sıralama</td></tr><tr><td>\(T(n) = T(n/2) + c\)</td><td>\(c + c + \dots\) (\(\log n\) kez)</td><td>\(O(\log n)\)</td><td>ikili arama</td></tr><tr><td>\(T(n) = 2T(n/2) + c\)</td><td>\(c(1 + 2 + 4 + \dots + n)\)</td><td>\(O(n)\)</td><td>ikili toplam</td></tr><tr><td>\(T(n) = 2T(n/2) + cn\)</td><td>her düzeyde \(cn\), \(\log n\) düzey</td><td>\(O(n \log n)\)</td><td>birleştirmeli sıralama</td></tr><tr><td>\(T(n) = 2T(n-1) + c\)</td><td>\(c(1 + 2 + 4 + \dots + 2^n)\)</td><td>\(O(2^n)\)</td><td>cetvel, Hanoi</td></tr></tbody></table></div>
+<h2 id="fib">Aynı işi yeniden yapmak</h2>
+<p>Yukarıdaki araçta Fibonacci'yi seçin: <code>fib(2)</code> kaç kez hesaplanıyor? Yanıt iki değeri birden döndürmektir. Tek çağrıyla küçülen bir özyineleme \(O(n)\) olur:</p>
+<div data-widget="java" data-title="Üstelden doğrusala" data-predict="1"><pre>public class Main {
+  static int calls = 0;
+  static long bad(int n) { calls++; return n &lt;= 1 ? n : bad(n - 1) + bad(n - 2); }
+  /** {F(n), F(n-1)} */
+  static long[] good(int n) {
+    calls++;
+    if (n &lt;= 1) return new long[]{n, 0};
+    long[] p = good(n - 1);
+    return new long[]{p[0] + p[1], p[0]};
+  }
+  public static void main(String[] args) {
+    long a = bad(20); int slow = calls;
+    calls = 0;
+    long b = good(20)[0];
+    System.out.println(a + " " + slow + " / " + b + " " + calls);
+  }
+}</pre></div>
+<h2 id="kinds">Doğrusal, ikili, çoklu</h2>
+<p><strong>Doğrusal:</strong> her çağrı en çok bir çağrı yapar (ikili arama da böyledir; iki seçenekten <em>birini</em> çağırır). <strong>İkili:</strong> iki çağrı yapar. <strong>Çoklu:</strong> ikiden çok olabilir; bir klasörün boyunu hesaplamak ya da bütün dizilişleri denemek gibi.</p>
+<p>Klasik ikili örnek cetveldir: <code>L</code> uzunluğundaki çentiğin iki yanında, en uzunu <code>L-1</code> olan aynı desen vardır. \(2^L - 1\) çentik çizilir:</p>
+<div data-widget="java" data-title="Cetvel"><pre>public class Main {
+  static void interval(int len) {
+    if (len == 0) return;
+    interval(len - 1);
+    System.out.println("-".repeat(len));
+    interval(len - 1);
+  }
+  public static void main(String[] args) {
+    System.out.println("---- 0");
+    interval(3);
+    System.out.println("---- 1");
+  }
+}</pre></div>
+<h2 id="tail">Kuyruk özyinelemesi</h2>
+<p>Özyinelemeli çağrı metodun <strong>en son işiyse</strong>, geri dönünce yapılacak bir şey kalmaz. Böyle bir metot kendiliğinden döngüye çevrilir: parametreleri güncelle ve başa dön.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Özyinelemeli</th><th>Döngüyle</th></tr></thead><tbody><tr><td><code>void reverse(int[] a, int i, int j) {<br>&nbsp; if (i &lt; j) {<br>&nbsp;&nbsp;&nbsp; swap(a, i, j);<br>&nbsp;&nbsp;&nbsp; reverse(a, i + 1, j - 1);<br>&nbsp; }<br>}</code></td><td><code>void reverse(int[] a, int i, int j) {<br>&nbsp; while (i &lt; j) {<br>&nbsp;&nbsp;&nbsp; swap(a, i, j);<br>&nbsp;&nbsp;&nbsp; i++; j--;<br>&nbsp; }<br>}</code></td></tr></tbody></table></div>
+<p><code>return n * factorial(n - 1);</code> kuyruk özyinelemesi <strong>değildir</strong>: çağrı döndükten sonra çarpma vardır. Kazanç bellektedir: \(n\) çerçeve yerine bir tane.</p>
+<div class="callout tip" data-label="Parametre ekleyin">
+<p>Özyinelemeyi kolaylaştıran çoğu zaman fazladan bir parametredir. Dışarıya <code>reverse(a)</code> sunar, içeride <code>reverse(a, i, j)</code> yazarsınız: “bütün dizi” yerine “dizinin şu parçası” küçülebilir.</p>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>Yazın</strong> (döngüsüz): <code>first</code>, sıralı dizide <code>x</code>'in <strong>ilk</strong> geçtiği yeri \(O(\log n)\)'de bulur (yoksa -1). <code>isMirror</code>, sözcüğün palindrom olup olmadığını iki uçtan sınar.</p>
+<div data-widget="exercise" data-name="recursion"><pre class="start">class Rec {
+  static int first(int[] a, int x) { return first(a, x, 0, a.length); }
+  /** [lo, hi) aralığında */
+  static int first(int[] a, int x, int lo, int hi) {
+    return -1;
+  }
+  static boolean isMirror(String s) {
+    return false;
+  }
+}</pre><pre class="tests">    int[] a = {1, 3, 3, 3, 5, 8, 8}, big = new int[100000];
+    check("first(1 3 3 3 5 8 8, 3)", 1, () -&gt; Rec.first(a, 3));
+    check("first(…, 1)", 0, () -&gt; Rec.first(a, 1));
+    check("first(…, 8)", 5, () -&gt; Rec.first(a, 8));
+    check("first(…, 4)", -1, () -&gt; Rec.first(a, 4));
+    check("100 000 sıfır", 0, () -&gt; Rec.first(big, 0));
+    check("isMirror(\"kayak\")", true, () -&gt; Rec.isMirror("kayak"));
+    check("isMirror(\"abca\")", false, () -&gt; Rec.isMirror("abca"));
+    check("isMirror(\"\")", true, () -&gt; Rec.isMirror(""));</pre><pre class="solution">class Rec {
+  static int first(int[] a, int x) { return first(a, x, 0, a.length); }
+  static int first(int[] a, int x, int lo, int hi) {
+    if (lo == hi) return lo &lt; a.length &amp;&amp; a[lo] == x ? lo : -1;
+    int mid = (lo + hi) / 2;
+    return a[mid] &lt; x ? first(a, x, mid + 1, hi)     // x'ten küçükler: ilki sağda
+                      : first(a, x, lo, mid);         // mid olabilir, daha solda da olabilir
+  }
+  static boolean isMirror(String s) {
+    return s.length() &lt; 2 || s.charAt(0) == s.charAt(s.length() - 1) &amp;&amp; isMirror(s.substring(1, s.length() - 1));
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="recursion"></div>
+
+</div></main>
+</body>
+</html>

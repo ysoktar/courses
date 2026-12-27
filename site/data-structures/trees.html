@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ağaçlar · Veri Yapıları</title>
+<meta name="description" content="Terimler, derinlik ve yükseklik, dolaşmalar, ifade ağaçları, ikili ağaç özellikleri.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="trees">
+<main><div class="content">
+
+<h1>Ağaçlar</h1>
+<p class="lead">Liste “sonraki”ni, ağaç “alttakiler”i bilir. Klasörler, şirket şemaları, matematik ifadeleri ve yakında göreceğiniz bütün hızlı arama yapıları ağaçtır. Bu sayfa ortak dili ve dört dolaşma sırasını kurar.</p>
+<div class="callout goals"><ul>
+<li>Derinlik, yükseklik, iç ve dış düğüm terimlerini doğru kullanmak</li>
+<li>Bir ağacın dört dolaşma sırasını yazmak</li>
+<li>İki dolaşmadan ağacı geri kurmak</li>
+<li>Tam (proper) ikili ağacın düğüm, yaprak ve yükseklik ilişkilerini kullanmak</li>
+</ul></div>
+<h2 id="terms">Terimler</h2>
+<figure class="draw">
+<svg viewBox="0 0 420 220" role="img" aria-label="On düğümlü ağaç"><g stroke="var(--axis)" stroke-width="1.6"><path d="M210 28 90 82M210 28 210 82M210 28 330 82M90 82 50 136M90 82 130 136M330 82 300 136M330 82 360 136M130 136 100 190M130 136 160 190"/></g><path d="M90 58 20 160 74 214 190 214 164 118Z" fill="color-mix(in srgb, var(--accent) 12%, transparent)" stroke="var(--accent)" stroke-dasharray="4 4"/><g fill="var(--surface)" stroke="var(--text-2)" stroke-width="1.6"><circle cx="210" cy="28" r="15"/><circle cx="90" cy="82" r="15"/><circle cx="210" cy="82" r="15"/><circle cx="330" cy="82" r="15"/><circle cx="50" cy="136" r="15"/><circle cx="130" cy="136" r="15"/><circle cx="300" cy="136" r="15"/><circle cx="360" cy="136" r="15"/><circle cx="100" cy="190" r="15"/><circle cx="160" cy="190" r="15"/></g><g text-anchor="middle" font-weight="600" fill="var(--text)" font-size="14"><text x="210" y="33">A</text><text x="90" y="87">B</text><text x="210" y="87">D</text><text x="330" y="87">C</text><text x="50" y="141">E</text><text x="130" y="141">F</text><text x="300" y="141">G</text><text x="360" y="141">H</text><text x="100" y="195">I</text><text x="160" y="195">J</text></g><g fill="var(--text-2)" font-size="12"><text x="396" y="32">0</text><text x="396" y="86">1</text><text x="396" y="140">2</text><text x="396" y="194">3</text></g></svg>
+<figcaption>Sağdaki sayılar derinliktir. Kesikli çerçeve, B'nin alt ağacı.</figcaption>
+</figure>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Terim</th><th>Tanım</th><th>Resimde</th></tr></thead><tbody><tr><td>kök</td><td>ebeveyni olmayan düğüm</td><td>A</td></tr><tr><td>iç düğüm</td><td>en az bir çocuğu olan</td><td>A, B, C, F</td></tr><tr><td>dış düğüm, yaprak</td><td>çocuğu olmayan</td><td>D, E, G, H, I, J</td></tr><tr><td>derinlik</td><td>ata sayısı; kökte 0</td><td>I'nınki 3</td></tr><tr><td>yükseklik</td><td>ağaçtaki en büyük derinlik</td><td>3</td></tr><tr><td>alt ağaç</td><td>bir düğüm ve bütün torunları</td><td>B'ninki: B, E, F, I, J</td></tr></tbody></table></div>
+<p>Derinlik yukarıya bakar (köke kaç adım?), yükseklik aşağıya (en uzak yaprağa kaç adım?). İkisi de tek satırlık özyinelemedir:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">int</i> <i class="j-m">depth</i>(<i class="j-t">Node</i> p)  { <i class="j-k">return</i> p.parent == <i class="j-k">null</i> ? <i class="j-n">0</i> : <i class="j-n">1</i> + <i class="j-m">depth</i>(p.parent); }   <i class="j-c">// O(derinlik)</i></span><span class="jl">​</span><span class="jl"><i class="j-k">int</i> <i class="j-m">height</i>(<i class="j-t">Node</i> p) {                                                        <i class="j-c">// O(n)</i></span><span class="jl">  <i class="j-k">int</i> h = <i class="j-n">0</i>;                                     <i class="j-c">// yaprağın yüksekliği 0</i></span><span class="jl">  <i class="j-k">for</i> (<i class="j-t">Node</i> c : p.children) h = <i class="j-t">Math</i>.<i class="j-m">max</i>(h, <i class="j-n">1</i> + <i class="j-m">height</i>(c));</span><span class="jl">  <i class="j-k">return</i> h;</span><span class="jl">}</span></code></pre>
+<h2 id="traversals">Dört dolaşma</h2>
+<p>Dolaşma, her düğüme bir kez uğramaktır: \(O(n)\). Fark yalnızca düğümün kendi işinin çocuklarından önce mi, arada mı, sonra mı yapıldığıdır. Önce tahmininizi yazın, sonra çalıştırın:</p>
+<div data-widget="traverse"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Sıra</th><th>Kural</th><th>Ne işe yarar?</th></tr></thead><tbody><tr><td>önce kök (<em>preorder</em>)</td><td>düğüm, sonra çocuklar</td><td>içindekiler listesi, ağacı kopyalamak</td></tr><tr><td>ortada kök (<em>inorder</em>)</td><td>sol, düğüm, sağ (yalnız ikili ağaç)</td><td>arama ağacını sıralı yazmak</td></tr><tr><td>sonda kök (<em>postorder</em>)</td><td>çocuklar, sonra düğüm</td><td>klasör boyu, ifadenin değeri: sonuç aşağıdan gelir</td></tr><tr><td>düzey düzey</td><td>derinliğe göre, soldan sağa</td><td>en yakın düğümü bulmak; kuyrukla yapılır</td></tr></tbody></table></div>
+<div class="callout tip" data-label="Euler turu">
+<p>Ağacın çevresini kalemi kaldırmadan, sol yanından başlayarak çizin. Her düğümün yanından üç kez geçersiniz: solundan (önce kök), altından (ortada kök), sağından (sonda kök). Üç sırayı da tek çizimden okursunuz.</p>
+</div>
+<div data-widget="java" data-title="Klasör boyları: sonda kök" data-predict="6"><pre>import java.util.*;
+
+public class Main {
+  static class File {
+    final String name; final int kb; final List&lt;File&gt; children;
+    File(String name, int kb, File... c) { this.name = name; this.kb = kb; children = List.of(c); }
+  }
+  static int size(File f) {
+    int sum = f.kb;
+    for (File c : f.children) sum += size(c);
+    System.out.println(f.name + " " + sum);      // çocuklardan sonra
+    return sum;
+  }
+  public static void main(String[] args) {
+    size(new File("cs/", 1,
+        new File("todo.txt", 2),
+        new File("hw/", 1, new File("h1.doc", 3), new File("h2.doc", 5))));
+  }
+}</pre></div>
+<h2 id="binary">İkili ağaçlar</h2>
+<p>Her düğümün en çok iki çocuğu vardır ve bunlar <strong>sol</strong> ile <strong>sağ</strong> olarak ayrılır. Yalnız sağ çocuğu olan bir düğüm, yalnız sol çocuğu olandan farklı bir ağaçtır. Her iç düğümün <em>tam iki</em> çocuğu varsa ağaca <strong>proper</strong> (dolu) ikili ağaç denir.</p>
+<div class="formula"><div class="formula-name">Dolu ikili ağaçta: \(n\) düğüm, \(e\) yaprak, \(i\) iç düğüm, \(h\) yükseklik</div>
+\[e = i + 1 \qquad n = 2e - 1 \qquad h + 1 \le e \le 2^h \qquad \log_2(n+1) - 1 \le h \le \frac{n-1}{2}\]
+</div>
+<p>İlkinin kanıtı oynayarak görülür: tek düğümle başlayın (\(e = 1, i = 0\)). Bir yaprağı iki çocuklu iç düğüme çevirmek yaprakları bir eksiltip iki artırır, iç düğümleri bir artırır. Fark hep 1 kalır. ∎</p>
+<div class="quiz" data-answer="2">
+<p>Yaprakları işlenen, iç düğümleri işlem olan dolu bir ifade ağacında 8 sayı var. Kaç işlem vardır?</p>
+<ol>
+<li data-why="Bir düğümlü ağaçta 1 sayı, 0 işlem vardır.">8</li>
+<li>7</li>
+<li data-why="Bu, en alt düzeydeki işlemler olabilir; yukarıda da var.">4</li>
+<li data-why="Bu toplam düğüm sayısı: 2e − 1.">15</li>
+</ol>
+<div class="explain">i = e − 1 = 7. Bir turnuvada 8 oyuncu için 7 maç gerekmesi de aynı ağaçtır.</div>
+</div>
+<h2 id="expression">İfade ağaçları</h2>
+<p>Yaprakta sayı, iç düğümde işlem. Üç sıra üç yazımı verir: önce kök <em>prefix</em>, sonda kök <em>postfix</em>, ayraç koyarak ortada kök bildiğimiz <em>infix</em>. Ağacın kendisinde ayraç yoktur; önceliği biçimi söyler.</p>
+<div data-widget="java" data-title="Bir ağaç, dört okuma" data-predict="3"><pre>public class Main {
+  static class Node {
+    String s; Node l, r;
+    Node(String s) { this.s = s; }
+    Node(String s, Node l, Node r) { this.s = s; this.l = l; this.r = r; }
+  }
+  static String infix(Node n) { return n.l == null ? n.s : "(" + infix(n.l) + n.s + infix(n.r) + ")"; }
+  static String postfix(Node n) { return n.l == null ? n.s : postfix(n.l) + " " + postfix(n.r) + " " + n.s; }
+  static int value(Node n) {
+    if (n.l == null) return Integer.parseInt(n.s);
+    int a = value(n.l), b = value(n.r);
+    return switch (n.s) { case "+" -&gt; a + b; case "-" -&gt; a - b; case "*" -&gt; a * b; default -&gt; a / b; };
+  }
+  public static void main(String[] args) {
+    Node t = new Node("+", new Node("*", new Node("2"), new Node("-", new Node("5"), new Node("1"))),
+                           new Node("*", new Node("3"), new Node("2")));
+    System.out.println(infix(t));
+    System.out.println(postfix(t));
+    System.out.println(value(t));
+  }
+}</pre></div>
+<h2 id="rebuild">İki dolaşmadan ağacı kurmak</h2>
+<p>Sevilen bir sınav sorusu. <strong>Önce kök</strong> sırasının ilk öğesi köktür. <strong>Ortada kök</strong> sırasında onu bulun: solundakiler sol alt ağaç, sağındakiler sağ alt ağaçtır. Aynısını iki parça için yineleyin.</p>
+<div class="callout example" data-label="Önce kök: A B D E C F · Ortada kök: D B E A C F">
+<p>Kök A. Ortada sırada A'nın solu D B E, sağı C F. Sol parçanın önce kök sırası B D E: kökü B, solu D, sağı E. Sağ parçanınki C F: kökü C; ortada sırada F, C'nin <em>sağında</em> olduğu için sağ çocuktur.</p>
+<p>Ortada kök olmadan, yalnız önce ve sonda kök sıraları yetmez: “A B” ve “B A” verildiğinde B'nin solda mı sağda mı olduğu bilinmez.</p>
+</div>
+<h2 id="store">Bellekte ağaç</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Gösterim</th><th>Nasıl?</th><th>Ne zaman?</th></tr></thead><tbody><tr><td>bağlı, ikili</td><td>öğe, <code>left</code>, <code>right</code>, istenirse <code>parent</code></td><td>genel kullanım</td></tr><tr><td>bağlı, genel</td><td>öğe ve çocuk listesi</td><td>klasör, belge</td></tr><tr><td>dizi</td><td>kök 0'da; \(i\)'nin çocukları \(2i+1\) ve \(2i+2\), ebeveyni \(\lfloor(i-1)/2\rfloor\)</td><td>neredeyse dolu ağaçlar: <a href="heaps.html">11. konu</a></td></tr></tbody></table></div>
+<div class="callout warning" data-label="Dizi, eğri ağaçta yer yer">
+<p>Yalnız sağ çocuklardan oluşan \(n\) düğümlü bir ağaçta son düğüm \(2^n - 2\) numaralı kutudadır: 20 düğüm için bir milyondan çok kutu.</p>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> <code>height</code> (boş ağaçta -1), <code>leaves</code>, <code>mirror</code> (her düğümde sol ile sağın yer değiştirdiği yeni bir ağaç) ve <code>build</code> (önce kök ve ortada kök sıralarından ağaç; harfler farklı).</p>
+<div data-widget="exercise" data-name="trees"><pre class="start">class Node {
+  char c; Node l, r;
+  Node(char c, Node l, Node r) { this.c = c; this.l = l; this.r = r; }
+  /** önce kök, boşlar nokta */
+  static String text(Node n) { return n == null ? "." : n.c + text(n.l) + text(n.r); }
+}
+class Trees {
+  static int height(Node n) {
+    return 0;
+  }
+  static int leaves(Node n) {
+    return 0;
+  }
+  static Node mirror(Node n) {
+    return n;
+  }
+  static Node build(String pre, String in) {
+    return null;
+  }
+}</pre><pre class="tests">    Node t = new Node('A', new Node('B', new Node('D', null, null), new Node('E', null, null)), new Node('C', null, new Node('F', null, null)));
+    check("height", 2, () -&gt; Trees.height(t));
+    check("height(null)", -1, () -&gt; Trees.height(null));
+    check("leaves", 3, () -&gt; Trees.leaves(t));
+    check("mirror", "ACF...BE..D..", () -&gt; Node.text(Trees.mirror(t)));
+    check("aslı değişmedi", "ABD..E..C.F..", () -&gt; Node.text(t));
+    check("build(ABDECF, DBEACF)", "ABD..E..C.F..", () -&gt; Node.text(Trees.build("ABDECF", "DBEACF")));
+    check("build(XYZ, ZYX)", "XYZ....", () -&gt; Node.text(Trees.build("XYZ", "ZYX")));</pre><pre class="solution">class Node {
+  char c; Node l, r;
+  Node(char c, Node l, Node r) { this.c = c; this.l = l; this.r = r; }
+  static String text(Node n) { return n == null ? "." : n.c + text(n.l) + text(n.r); }
+}
+class Trees {
+  static int height(Node n) { return n == null ? -1 : 1 + Math.max(height(n.l), height(n.r)); }
+  static int leaves(Node n) {
+    if (n == null) return 0;
+    return n.l == null &amp;&amp; n.r == null ? 1 : leaves(n.l) + leaves(n.r);
+  }
+  static Node mirror(Node n) { return n == null ? null : new Node(n.c, mirror(n.r), mirror(n.l)); }
+  static Node build(String pre, String in) {
+    if (pre.isEmpty()) return null;
+    int k = in.indexOf(pre.charAt(0));               // solda k düğüm var
+    return new Node(pre.charAt(0), build(pre.substring(1, k + 1), in.substring(0, k)), build(pre.substring(k + 1), in.substring(k + 1)));
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="trees"></div>
+
+</div></main>
+</body>
+</html>

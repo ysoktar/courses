@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arrays · Data Structures</title>
+<meta name="description" content="Contiguous memory, inserting and removing in the middle, a sorted scoreboard, two dimensions.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="arrays">
+<main><div class="content">
+
+<h1>Arrays</h1>
+<p class="lead">An array is a row of boxes of equal size, side by side in memory. Both its speed and its slowness come from that: one multiplication and one addition take you to any box, but to make room between two boxes everyone after them has to move.</p>
+<div class="callout goals"><ul>
+<li>explain why the time of <code>a[i]</code> does not depend on <code>i</code></li>
+<li>tell capacity from the number of elements</li>
+<li>shift in the right direction when inserting and removing</li>
+<li>write the number of copies of an operation in terms of <code>n</code> and <code>i</code></li>
+</ul></div>
+<h2 id="memory">Why is it so fast?</h2>
+<p>Once the address where the array starts is known, the address of box <code>i</code> is computed, not searched for:</p>
+\[\text{address} = \text{start} + i \cdot \text{size of an element}\]
+<p>An <code>int</code> takes 4 bytes. If the array starts at address 1000, then <code>a[0]</code> is at 1000 and <code>a[250]</code> at 2000. Reaching either takes the same time: \(O(1)\). That numbering starts at 0 and not at 1 follows from the same formula: <code>i</code> says <em>how many elements away</em> from the start you are.</p>
+<p>In an array of objects the boxes hold references to the objects, not the objects. The boxes are still of equal size; the objects may be scattered all over memory.</p>
+<h2 id="capacity">Capacity and number of elements</h2>
+<p>In Java the length of an array is given once, when it is created. The array does not know how many of its boxes are really in use; you keep that in a separate variable <code>n</code>. Almost every array-based structure of this course starts with this pair:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">private</i> <i class="j-k">int</i>[] a = <i class="j-k">new</i> <i class="j-k">int</i>[<i class="j-n">9</i>];   <i class="j-c">// capacity: a.length = 9</i></span><span class="jl"><i class="j-k">private</i> <i class="j-k">int</i> n = <i class="j-n">0</i>;              <i class="j-c">// number of elements; the valid boxes are 0 … n-1</i></span></code></pre>
+<div class="callout warning" data-label="Easily confused">
+<p>If you run your loop up to <code>a.length</code>, you also visit boxes that are not in use. They hold <code>0</code> or <code>null</code>: a bug that goes unnoticed in a sum and shows up in an average or a call of <code>equals</code>.</p>
+</div>
+<h2 id="shift">Inserting and removing in the middle</h2>
+<p>When inserting you go <strong>from right to left</strong>, when removing <strong>from left to right</strong>. The rule is the same in both: never write over a box whose content you have not moved yet.</p>
+<div data-widget="structure" data-kind="array" data-title="Shifting in an array"></div>
+<p>The number of copies can be read off. Inserting at <code>i</code> takes \(n-i\) copies, removing at <code>i</code> takes \(n-i-1\). The front is the worst place (\(n\) and \(n-1\)), the end the best (0). If the place is random the average is about \(n/2\): still proportional to <code>n</code>.</p>
+<div data-widget="vary" data-title="The direction of the shift"><pre>import java.util.Arrays;
+
+public class Main {
+  public static void main(String[] args) {
+    int[] a = {10, 20, 30, 40, 0, 0};
+    int n = 4, i = 1;
+    ⟪for (int k = n - 1; k &gt;= i; k--) a[k + 1] = a[k];¦for (int k = i; k &lt; n; k++) a[k + 1] = a[k];⟫
+    a[i] = 15;
+    n++;
+    System.out.println(Arrays.toString(a) + " n=" + n);
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>Why does the same number spread over all boxes when you shift in the wrong direction?</p>
+<ol>
+<li data-why="A full array would give another error: ArrayIndexOutOfBoundsException.">The array was full</li>
+<li>Each step reads the value that the step before has just written</li>
+<li data-why="n is increased after the shift."><code>n</code> was increased too early</li>
+</ol>
+<div class="explain">Starting from the left, a[2] = a[1], and then a[3] = a[2] copies this new value. Starting from the right, the box that is read has not been touched yet.</div>
+</div>
+<h2 id="scores">Example: a top-five scoreboard</h2>
+<p>The table is kept in decreasing order and holds at most 5 entries. When a new score arrives there are three questions: does it get in? Where? Who falls out? The loop below answers all three at once: it starts at the end and pushes smaller ones to the right.</p>
+<div data-widget="java" data-title="Scoreboard" data-predict="3"><pre>public class Main {
+  record Entry(String name, int score) { }
+
+  static class Scoreboard {
+    private final Entry[] board;
+    private int n = 0;
+    Scoreboard(int capacity) { board = new Entry[capacity]; }
+
+    void add(Entry e) {
+      if (n == board.length &amp;&amp; e.score() &lt;= board[n - 1].score()) return;   // does not get in
+      if (n &lt; board.length) n++;
+      int j = n - 1;                              // the free box, or the one given up
+      while (j &gt; 0 &amp;&amp; board[j - 1].score() &lt; e.score()) {
+        board[j] = board[j - 1];
+        j--;
+      }
+      board[j] = e;
+    }
+    @Override public String toString() {
+      StringBuilder s = new StringBuilder();
+      for (int i = 0; i &lt; n; i++) s.append(board[i].name()).append(' ').append(board[i].score()).append("  ");
+      return s.toString().trim();
+    }
+  }
+
+  public static void main(String[] args) {
+    Scoreboard b = new Scoreboard(5);
+    int[] scores = {740, 1105, 510, 660, 590, 750, 505};
+    for (int i = 0; i &lt; scores.length; i++) b.add(new Entry("P" + i, scores[i]));
+    System.out.println(b);
+  }
+}</pre></div>
+<p>This is exactly the inner loop of insertion sort; we meet it again in <a href="priority-queues.en.html">topic 10</a>.</p>
+<h2 id="cleanup">Clean the gap when removing</h2>
+<p>After removing from an array of objects, the last box still holds the old reference. The program works, but the object cannot be cleared from memory because the array still holds on to it. That is why you write <code>board[--n] = null;</code> after the shift. You will meet the same detail in stacks and queues.</p>
+<h2 id="two">Two-dimensional arrays</h2>
+<p>In Java an <code>int[][]</code> is an array that points to rows: each row is an <code>int[]</code> object of its own. That is why rows may differ in length, and why <code>m[r][c]</code> is found in two steps: first the row, then the column.</p>
+<div data-widget="java" data-open="step" data-title="A triangular array: Pascal"><pre>public class Main {
+  public static void main(String[] args) {
+    int[][] p = new int[4][];
+    for (int r = 0; r &lt; p.length; r++) {
+      p[r] = new int[r + 1];
+      p[r][0] = p[r][r] = 1;
+      for (int c = 1; c &lt; r; c++) p[r][c] = p[r - 1][c - 1] + p[r - 1][c];
+    }
+    System.out.println(p[3][1]);
+  }
+}</pre></div>
+<div class="callout warning" data-label="clone() copies one level only">
+<p><code>m.clone()</code> gives a new outer array but the rows are shared: writing <code>k[0][0] = 9</code> in the copy changes the original too. For a full copy, <code>clone()</code> every row as well.</p>
+</div>
+<h2>Summary</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Operation</th><th>Time</th><th>Why</th></tr></thead><tbody><tr><td>read / write <code>a[i]</code></td><td>\(O(1)\)</td><td>the address is computed</td></tr><tr><td>add / remove at the end</td><td>\(O(1)\)</td><td>nobody moves (if there is room)</td></tr><tr><td>insert / remove at <code>i</code></td><td>\(O(n)\)</td><td>\(n-i\) elements move</td></tr><tr><td>search, unsorted</td><td>\(O(n)\)</td><td>all are looked at</td></tr><tr><td>search, sorted</td><td>\(O(\log n)\)</td><td>binary search (<a href="recursion.en.html#binary-search">topic 5</a>)</td></tr></tbody></table></div>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> in a sorted array with <code>n</code> elements in use, drop repeated values <strong>without making a new array</strong> and return the number of elements left. Aim for \(O(n)\). Hint: use two fingers; one reads, the other writes.</p>
+<div data-widget="exercise" data-name="dedupe"><pre class="start">class Arrays2 {
+  static int dedupe(int[] a, int n) {
+    return n;
+  }
+  static void rotate(int[] a) {      // the last element moves to the front
+  }
+}</pre><pre class="tests">    int[] a = {1, 1, 2, 5, 5, 5, 9}, b = {4}, c = {7, 7, 7}, d = {1, 2, 3, 4};
+    check("dedupe(1 1 2 5 5 5 9)", 4, () -&gt; Arrays2.dedupe(a, 7));
+    check("the first four", "1 2 5 9", () -&gt; a[0] + " " + a[1] + " " + a[2] + " " + a[3]);
+    check("dedupe(4)", 1, () -&gt; Arrays2.dedupe(b, 1));
+    check("dedupe(7 7 7)", 1, () -&gt; Arrays2.dedupe(c, 3));
+    check("dedupe, n = 0", 0, () -&gt; Arrays2.dedupe(new int[3], 0));
+    check("rotate(1 2 3 4)", "[4, 1, 2, 3]", () -&gt; { Arrays2.rotate(d); return java.util.Arrays.toString(d); });</pre><pre class="solution">class Arrays2 {
+  static int dedupe(int[] a, int n) {
+    int w = 0;                                       // the finger that writes
+    for (int r = 0; r &lt; n; r++)
+      if (w == 0 || a[r] != a[w - 1]) a[w++] = a[r];
+    return w;
+  }
+  static void rotate(int[] a) {
+    if (a.length == 0) return;
+    int last = a[a.length - 1];
+    for (int k = a.length - 1; k &gt; 0; k--) a[k] = a[k - 1];   // from right to left
+    a[0] = last;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="arrays"></div>
+
+</div></main>
+</body>
+</html>

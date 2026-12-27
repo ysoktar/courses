@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graphs · Data Structures</title>
+<meta name="description" content="Terms, the sum of degrees, edge list, adjacency list, map and matrix.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="graphs">
+<main><div class="content">
+
+<h1>Graphs</h1>
+<p class="lead">A list is a sequence, a tree a family, a graph is a <strong>network</strong>: whoever is linked is linked. Cities and roads, people and friendships, courses and prerequisites. This page asks two questions: how do you store a network, and what does your choice make expensive?</p>
+<div class="callout goals"><ul>
+<li>use the terms degree, path, cycle, connected</li>
+<li>get the number of edges from the sum of the degrees</li>
+<li>write one graph in three ways and compare what they cost</li>
+</ul></div>
+<h2 id="terms">Terms</h2>
+<p>A graph \(G = (V, E)\): vertices (\(n\) of them) and edges (\(m\) of them). An <strong>undirected</strong> edge is \(\{u, v\}\), a <strong>directed</strong> one \((u, v)\): from \(u\) to \(v\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Term</th><th>Meaning</th></tr></thead><tbody><tr><td>adjacent</td><td>two vertices with an edge between them</td></tr><tr><td>degree</td><td>number of edges at a vertex; in a directed graph in-degree and out-degree are separate</td></tr><tr><td>path / simple path</td><td>a sequence of vertices along edges / with no vertex repeated</td></tr><tr><td>cycle</td><td>a path that returns to its start</td></tr><tr><td>connected</td><td>there is a path between any two vertices</td></tr><tr><td>connected component</td><td>a largest set of vertices that reach each other</td></tr><tr><td>self-loop, parallel edges</td><td>an edge to itself; several edges between one pair. A simple graph has neither</td></tr></tbody></table></div>
+<h2 id="facts">Two facts by counting</h2>
+<div class="formula"><div class="formula-name">In a simple undirected graph</div>
+\[\sum_{v} \deg(v) = 2m \qquad\qquad m \le \frac{n(n-1)}{2}\]
+</div>
+<p>The first: every edge is counted once at each of its two ends. The second: a vertex has at most \(n - 1\) neighbours. In a directed graph the out-degrees add up to \(m\), and \(m \le n(n-1)\). A connected graph has at least \(n - 1\) edges; if it has exactly \(n-1\), it is a tree.</p>
+<div class="quiz" data-answer="1">
+<p>There are 9 people at a party. Can each of them have shaken hands with exactly 3 others?</p>
+<ol>
+<li>No</li>
+<li data-why="The degrees would add up to 27.">Yes</li>
+<li data-why="No arrangement works.">It depends on who knows whom</li>
+</ol>
+<div class="explain">9 · 3 = 27 = 2m is impossible: it is odd. The number of vertices of odd degree is always even.</div>
+</div>
+<h2 id="store">Three representations</h2>
+<div data-widget="graph"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Edge list</th><th>Adjacency list</th><th>Adjacency matrix</th></tr></thead><tbody><tr><td>memory</td><td>\(n + m\)</td><td>\(n + m\)</td><td>\(n^2\)</td></tr><tr><td>edges at \(v\)</td><td>\(m\)</td><td>\(\deg(v)\)</td><td>\(n\)</td></tr><tr><td>are \(u\) and \(v\) adjacent?</td><td>\(m\)</td><td>\(\min(\deg u, \deg v)\)</td><td>\(1\)</td></tr><tr><td>add a vertex</td><td>\(1\)</td><td>\(1\)</td><td>\(n^2\) (new matrix)</td></tr><tr><td>add an edge</td><td>\(1\)</td><td>\(1\)</td><td>\(1\)</td></tr><tr><td>remove a vertex</td><td>\(m\)</td><td>\(\deg(v)\)</td><td>\(n^2\)</td></tr><tr><td>remove an edge</td><td>\(1\)</td><td>\(1\)</td><td>\(1\)</td></tr></tbody></table></div>
+<p>Read the table inside \(O(\cdot)\); removing an edge assumes that you hold the edge object. Most real networks are <strong>sparse</strong>: \(m\) is much smaller than \(n^2\). A network with a million members and 200 friends each needs \(10^{12}\) cells as a matrix and \(2 \cdot 10^8\) as adjacency lists.</p>
+<h2 id="map">In practice: the adjacency map</h2>
+<p>If you keep the neighbours in a hash set instead of a list, “are they adjacent?” becomes expected \(O(1)\) and the memory stays \(O(n + m)\). It is also the easiest one to write in Java:</p>
+<div data-widget="java" data-title="An undirected graph" data-predict="3"><pre>import java.util.*;
+
+public class Main {
+  static class Graph {
+    private final Map&lt;String, Set&lt;String&gt;&gt; adj = new TreeMap&lt;&gt;();
+    void addNode(String v) { adj.putIfAbsent(v, new TreeSet&lt;&gt;()); }
+    void addEdge(String a, String b) {
+      addNode(a); addNode(b);
+      adj.get(a).add(b);
+      adj.get(b).add(a);                       // undirected: write it on both sides
+    }
+    void removeNode(String v) {
+      for (String w : adj.get(v)) adj.get(w).remove(v);     // first remove it from its neighbours
+      adj.remove(v);
+    }
+    int edges() {
+      int sum = 0;
+      for (Set&lt;String&gt; s : adj.values()) sum += s.size();
+      return sum / 2;
+    }
+  }
+  public static void main(String[] args) {
+    Graph g = new Graph();
+    for (String e : "A-B A-C B-C C-D".split(" ")) g.addEdge(e.substring(0, 1), e.substring(2));
+    System.out.println(g.adj + " " + g.edges());
+    g.removeNode("C");
+    System.out.println(g.adj);
+    System.out.println(g.edges());
+  }
+}</pre></div>
+<div class="callout warning" data-label="Half an edge">
+<p>The most common bug in undirected graphs is writing an edge on one side only, or removing it from one side only. The symptom: there is a way from A to B but not back. Checking that the degrees add up to an even number catches it.</p>
+</div>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> <code>twoHops</code>: those <strong>exactly two steps</strong> away from <code>v</code>, that is, friends of friends; not <code>v</code> itself and not its direct friends. <code>isolated</code>: those without any neighbour.</p>
+<div data-widget="exercise" data-name="graphs"><pre class="start">import java.util.*;
+
+class Net {
+  static Set&lt;String&gt; twoHops(Map&lt;String, Set&lt;String&gt;&gt; adj, String v) {
+    return new TreeSet&lt;&gt;();
+  }
+  static Set&lt;String&gt; isolated(Map&lt;String, Set&lt;String&gt;&gt; adj) {
+    return new TreeSet&lt;&gt;();
+  }
+}</pre><pre class="tests">    Map&lt;String, Set&lt;String&gt;&gt; g = new TreeMap&lt;&gt;();
+    g.put("A", Set.of("B", "C")); g.put("B", Set.of("A", "C", "D")); g.put("C", Set.of("A", "B", "E"));
+    g.put("D", Set.of("B")); g.put("E", Set.of("C", "F")); g.put("F", Set.of("E")); g.put("G", Set.of());
+    check("twoHops(A)", "[D, E]", () -&gt; Net.twoHops(g, "A"));
+    check("twoHops(D)", "[A, C]", () -&gt; Net.twoHops(g, "D"));
+    check("twoHops(F)", "[C]", () -&gt; Net.twoHops(g, "F"));
+    check("twoHops(G)", "[]", () -&gt; Net.twoHops(g, "G"));
+    check("isolated", "[G]", () -&gt; Net.isolated(g));</pre><pre class="solution">import java.util.*;
+
+class Net {
+  static Set&lt;String&gt; twoHops(Map&lt;String, Set&lt;String&gt;&gt; adj, String v) {
+    Set&lt;String&gt; far = new TreeSet&lt;&gt;();
+    for (String w : adj.get(v)) far.addAll(adj.get(w));
+    far.removeAll(adj.get(v));
+    far.remove(v);
+    return far;
+  }
+  static Set&lt;String&gt; isolated(Map&lt;String, Set&lt;String&gt;&gt; adj) {
+    Set&lt;String&gt; s = new TreeSet&lt;&gt;();
+    for (String v : adj.keySet()) if (adj.get(v).isEmpty()) s.add(v);
+    return s;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="graphs"></div>
+
+</div></main>
+</body>
+</html>

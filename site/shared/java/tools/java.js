@@ -2,14 +2,14 @@
 //   data-open="step"   starts with the steps instead of the editor; "run" runs it at once        data-strings   shows String objects as objects
 //   data-stdin="…"     the program's input, editable                      data-files="a.txt=line 1|line 2"   files on its disk
 //   data-predict       asks for the output before running it              data-seed="7"  a mixed-up thread schedule
-import { h, t, button, show } from "../../../shared/js/ui.js";
-import { stepper } from "../../../shared/js/stepper.js";
-import { compile } from "../lib/java/index.js";
-import { explain } from "../lib/java/explain.js";
-import { highlight } from "../lib/java/highlight.js";
-import { Machine } from "../lib/java/run.js";
+import { h, t, button, show } from "../../js/ui.js";
+import { stepper } from "../../js/stepper.js";
+import { compile } from "../index.js";
+import { explain } from "../explain.js";
+import { highlight } from "../highlight.js";
+import { Machine } from "../run.js";
 import { windows } from "./window.js";
-import { trace } from "../lib/java/trace.js";
+import { trace } from "../trace.js";
 
 /** Coloured lines of code. */
 export const codeLines = (src) => highlight(src).map((l) => h("span", { class: "jl" }, l.length ? l.map(([c, s]) => (c ? h("i", { class: `j-${c}` }, s) : s)) : "\u200b"));

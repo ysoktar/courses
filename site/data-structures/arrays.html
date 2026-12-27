@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diziler · Veri Yapıları</title>
+<meta name="description" content="Bitişik bellek, araya ekleme ve silme, sıralı skor tablosu, iki boyutlu dizi.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="arrays">
+<main><div class="content">
+
+<h1>Diziler</h1>
+<p class="lead">Dizi, bellekte yan yana duran eşit boyda kutulardır. Hızı da yavaşlığı da buradan gelir: istediğiniz kutuya bir çarpma ve bir toplamayla ulaşırsınız, ama iki kutunun arasına yer açmak için kalan herkesi kaydırırsınız.</p>
+<div class="callout goals"><ul>
+<li>Neden <code>a[i]</code>'nin süresinin <code>i</code>'ye bağlı olmadığını açıklamak</li>
+<li>Kapasite ile öğe sayısını ayırmak</li>
+<li>Araya ekleme ve silmede kaydırmayı doğru yönde yapmak</li>
+<li>Bir işlemin kaç kopyalama yaptığını <code>n</code> ve <code>i</code> ile yazmak</li>
+</ul></div>
+<h2 id="memory">Neden bu kadar hızlı?</h2>
+<p>Dizinin başlangıç adresi biliniyorsa <code>i</code> numaralı kutunun adresi hesaplanır, aranmaz:</p>
+\[\text{adres} = \text{başlangıç} + i \cdot \text{öğe boyu}\]
+<p>Bir <code>int</code> 4 bayttır. Dizi 1000 adresinde başlıyorsa <code>a[0]</code> 1000'de, <code>a[250]</code> 2000'dedir. İkisine ulaşmak da aynı süreyi alır: \(O(1)\). Numaraların 1'den değil 0'dan başlaması da bu formülün sonucudur: <code>i</code>, baştan <em>kaç öğe uzakta</em> olduğunuzu söyler.</p>
+<p>Nesne dizilerinde kutularda nesneler değil, onlara giden başvurular durur. Kutular yine eşit boydadır; nesneler belleğin başka yerlerine dağılmış olabilir.</p>
+<h2 id="capacity">Kapasite ve öğe sayısı</h2>
+<p>Java'da dizinin boyu bir kez, kurulurken verilir. Kaç kutusunun gerçekten kullanıldığını dizi bilmez; bunu siz ayrı bir <code>n</code> değişkeninde tutarsınız. Dersin neredeyse her dizi tabanlı yapısı şu ikiliyle başlar:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">private</i> <i class="j-k">int</i>[] a = <i class="j-k">new</i> <i class="j-k">int</i>[<i class="j-n">9</i>];   <i class="j-c">// kapasite: a.length = 9</i></span><span class="jl"><i class="j-k">private</i> <i class="j-k">int</i> n = <i class="j-n">0</i>;              <i class="j-c">// öğe sayısı; geçerli kutular 0 … n-1</i></span></code></pre>
+<div class="callout warning" data-label="Sık karıştırılan">
+<p>Döngüyü <code>a.length</code>'e kadar kurarsanız kullanılmayan kutuları da dolaşırsınız. Onlarda <code>0</code> ya da <code>null</code> vardır: toplamda fark edilmeyen, ortalamada ve <code>equals</code> çağrısında ortaya çıkan bir hata.</p>
+</div>
+<h2 id="shift">Araya ekleme ve silme</h2>
+<p>Eklerken <strong>sağdan sola</strong>, silerken <strong>soldan sağa</strong> gidilir. İkisinde de kural aynıdır: içindekini henüz taşımadığınız bir kutunun üstüne yazmayın.</p>
+<div data-widget="structure" data-kind="array" data-title="Dizide kaydırma"></div>
+<p>Kopyalama sayısı doğrudan okunur. <code>i</code> yerine eklemek \(n-i\), <code>i</code> yerinden silmek \(n-i-1\) kopyalama ister. Başta en kötü (\(n\) ve \(n-1\)), sonda en iyi (0). Yer rastgeleyse ortalama yaklaşık \(n/2\): yine <code>n</code> ile orantılı.</p>
+<div data-widget="vary" data-title="Kaydırmanın yönü"><pre>import java.util.Arrays;
+
+public class Main {
+  public static void main(String[] args) {
+    int[] a = {10, 20, 30, 40, 0, 0};
+    int n = 4, i = 1;
+    ⟪for (int k = n - 1; k &gt;= i; k--) a[k + 1] = a[k];¦for (int k = i; k &lt; n; k++) a[k + 1] = a[k];⟫
+    a[i] = 15;
+    n++;
+    System.out.println(Arrays.toString(a) + " n=" + n);
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>Yanlış yönde kaydırınca neden aynı sayı bütün kutulara yayılıyor?</p>
+<ol>
+<li data-why="Doluluk başka bir hata verirdi: ArrayIndexOutOfBoundsException.">Dizi doluydu</li>
+<li>Her adım, bir önceki adımın az önce yazdığı değeri okuyor</li>
+<li data-why="n, kaydırmadan sonra artırılıyor."><code>n</code> çok erken artırıldı</li>
+</ol>
+<div class="explain">Soldan başlayınca a[2] = a[1] olur, sonra a[3] = a[2] artık bu yeni değeri kopyalar. Sağdan başlayınca okunan kutuya henüz dokunulmamıştır.</div>
+</div>
+<h2 id="scores">Örnek: ilk 5 skor tablosu</h2>
+<p>Tablo büyükten küçüğe sıralı duracak ve en çok 5 kayıt tutacak. Yeni bir skor gelince üç soru sorulur: Tabloya girer mi? Nereye? Taşan kim? Aşağıdaki döngü üçünü birden yanıtlar: sondan başlar, küçükleri birer sağa iter.</p>
+<div data-widget="java" data-title="Skor tablosu" data-predict="3"><pre>public class Main {
+  record Entry(String name, int score) { }
+
+  static class Scoreboard {
+    private final Entry[] board;
+    private int n = 0;
+    Scoreboard(int capacity) { board = new Entry[capacity]; }
+
+    void add(Entry e) {
+      if (n == board.length &amp;&amp; e.score() &lt;= board[n - 1].score()) return;   // giremez
+      if (n &lt; board.length) n++;
+      int j = n - 1;                              // boş ya da feda edilecek kutu
+      while (j &gt; 0 &amp;&amp; board[j - 1].score() &lt; e.score()) {
+        board[j] = board[j - 1];
+        j--;
+      }
+      board[j] = e;
+    }
+    @Override public String toString() {
+      StringBuilder s = new StringBuilder();
+      for (int i = 0; i &lt; n; i++) s.append(board[i].name()).append(' ').append(board[i].score()).append("  ");
+      return s.toString().trim();
+    }
+  }
+
+  public static void main(String[] args) {
+    Scoreboard b = new Scoreboard(5);
+    int[] scores = {740, 1105, 510, 660, 590, 750, 505};
+    for (int i = 0; i &lt; scores.length; i++) b.add(new Entry("P" + i, scores[i]));
+    System.out.println(b);
+  }
+}</pre></div>
+<p>Bu, eklemeli sıralamanın iç döngüsünün ta kendisidir; <a href="priority-queues.html">10. konuda</a> yine karşımıza çıkacak.</p>
+<h2 id="cleanup">Silerken boşluğu temizleyin</h2>
+<p>Nesne dizisinden silince son kutuda eski başvuru kalır. Program doğru çalışır ama nesne bellekten atılamaz, çünkü dizi onu hâlâ tutuyor. Bu yüzden kaydırdıktan sonra <code>board[--n] = null;</code> yazılır. Aynı ayrıntı yığıtta ve kuyrukta da karşınıza çıkacak.</p>
+<h2 id="two">İki boyutlu diziler</h2>
+<p>Java'da <code>int[][]</code>, satırları gösteren bir dizidir: her satır ayrı bir <code>int[]</code> nesnesidir. Satırlar bu yüzden farklı uzunlukta olabilir ve <code>m[r][c]</code> iki adımda bulunur: önce satır, sonra sütun.</p>
+<div data-widget="java" data-open="step" data-title="Üçgen dizi: Pascal"><pre>public class Main {
+  public static void main(String[] args) {
+    int[][] p = new int[4][];
+    for (int r = 0; r &lt; p.length; r++) {
+      p[r] = new int[r + 1];
+      p[r][0] = p[r][r] = 1;
+      for (int c = 1; c &lt; r; c++) p[r][c] = p[r - 1][c - 1] + p[r - 1][c];
+    }
+    System.out.println(p[3][1]);
+  }
+}</pre></div>
+<div class="callout warning" data-label="clone() yalnız bir kat kopyalar">
+<p><code>m.clone()</code> yeni bir dış dizi verir ama satırlar ortaktır: kopyada <code>k[0][0] = 9</code> yazmak aslını da değiştirir. Tam kopya için her satırı ayrıca <code>clone()</code>'layın.</p>
+</div>
+<h2>Özet</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>İşlem</th><th>Süre</th><th>Neden</th></tr></thead><tbody><tr><td>oku / yaz <code>a[i]</code></td><td>\(O(1)\)</td><td>adres hesaplanır</td></tr><tr><td>sona ekle / sondan sil</td><td>\(O(1)\)</td><td>kimse kaymaz (yer varsa)</td></tr><tr><td><code>i</code>'ye ekle / <code>i</code>'den sil</td><td>\(O(n)\)</td><td>\(n-i\) öğe kayar</td></tr><tr><td>ara, sırasız</td><td>\(O(n)\)</td><td>hepsine bakılır</td></tr><tr><td>ara, sıralı</td><td>\(O(\log n)\)</td><td>ikili arama (<a href="recursion.html#binary-search">5. konu</a>)</td></tr></tbody></table></div>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> <code>n</code> öğesi dolu, sıralı bir dizide aynı değerin tekrarlarını <strong>yeni dizi kurmadan</strong> atın ve kalan öğe sayısını döndürün. Hedef: \(O(n)\). İpucu: iki parmak kullanın; biri okur, öteki yazar.</p>
+<div data-widget="exercise" data-name="dedupe"><pre class="start">class Arrays2 {
+  static int dedupe(int[] a, int n) {
+    return n;
+  }
+  static void rotate(int[] a) {      // son öğe başa gelir
+  }
+}</pre><pre class="tests">    int[] a = {1, 1, 2, 5, 5, 5, 9}, b = {4}, c = {7, 7, 7}, d = {1, 2, 3, 4};
+    check("dedupe(1 1 2 5 5 5 9)", 4, () -&gt; Arrays2.dedupe(a, 7));
+    check("ilk dört", "1 2 5 9", () -&gt; a[0] + " " + a[1] + " " + a[2] + " " + a[3]);
+    check("dedupe(4)", 1, () -&gt; Arrays2.dedupe(b, 1));
+    check("dedupe(7 7 7)", 1, () -&gt; Arrays2.dedupe(c, 3));
+    check("dedupe, n = 0", 0, () -&gt; Arrays2.dedupe(new int[3], 0));
+    check("rotate(1 2 3 4)", "[4, 1, 2, 3]", () -&gt; { Arrays2.rotate(d); return java.util.Arrays.toString(d); });</pre><pre class="solution">class Arrays2 {
+  static int dedupe(int[] a, int n) {
+    int w = 0;                                       // yazan parmak
+    for (int r = 0; r &lt; n; r++)
+      if (w == 0 || a[r] != a[w - 1]) a[w++] = a[r];
+    return w;
+  }
+  static void rotate(int[] a) {
+    if (a.length == 0) return;
+    int last = a[a.length - 1];
+    for (int k = a.length - 1; k &gt; 0; k--) a[k] = a[k - 1];   // sağdan sola
+    a[0] = last;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="arrays"></div>
+
+</div></main>
+</body>
+</html>

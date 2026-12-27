@@ -1,6 +1,6 @@
 // The windows of a Swing program: draws the component tree of the machine and sends clicks, keys and time back into it.
-import { h, t, button } from "../../../shared/js/ui.js";
-import { css, family } from "../lib/java/swing.js";
+import { h, t, button } from "../../js/ui.js";
+import { css, family } from "../swing.js";
 
 const DIALOG = { 0: ["OK"], 1: ["OK", "Cancel"], 2: ["Yes", "No"], 3: ["Yes", "No", "Cancel"] };
 const is = (o, name) => { for (let c = o?.cls; c; c = c.ext?.d) if (c.lib && c.name === name) return true; return false; };

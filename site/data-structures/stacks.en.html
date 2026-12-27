@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stacks · Data Structures</title>
+<meta name="description" content="Last in, first out; matching brackets, postfix arithmetic, the method stack.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="stacks">
+<main><div class="content">
+
+<h1>Stacks</h1>
+<p class="lead">Plates piled up: you take only the top one and put only on top. Why is such a restricted structure among the most used in the course? Because it is exactly the memory needed by every job that says “close first what was opened last”.</p>
+<div class="callout goals"><ul>
+<li>tell an abstract data type from its implementation</li>
+<li>write an array-based stack and name its limit cases</li>
+<li>trace bracket matching and postfix evaluation by hand</li>
+<li>recognise that a problem asks for a stack</li>
+</ul></div>
+<h2 id="adt">Abstract data type</h2>
+<p>An abstract data type (ADT) says three things: what is stored, which operations there are, and what happens on an error. It does not say <strong>how</strong>. In Java the contract is an interface; an array or a linked list are classes that implement it.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">interface</i> <i class="j-t">Stack</i>&lt;<i class="j-t">E</i>&gt; {</span><span class="jl">  <i class="j-k">void</i> <i class="j-m">push</i>(<i class="j-t">E</i> e);      <i class="j-c">// put on top</i></span><span class="jl">  <i class="j-t">E</i> <i class="j-m">pop</i>();             <i class="j-c">// remove the top and return it; null if empty</i></span><span class="jl">  <i class="j-t">E</i> <i class="j-m">top</i>();             <i class="j-c">// look at the top, do not remove it</i></span><span class="jl">  <i class="j-k">int</i> <i class="j-m">size</i>();</span><span class="jl">  <i class="j-k">boolean</i> <i class="j-m">isEmpty</i>();</span><span class="jl">}</span></code></pre>
+<p>There are two designs for <code>pop</code> on an empty stack: return <code>null</code> or throw an exception. In this course <code>null</code>; <code>java.util.Stack</code> throws <code>EmptyStackException</code>. Do not use it without reading the contract.</p>
+<h2 id="array">A stack in an array</h2>
+<p>The top is at the <strong>end</strong> of the array. If it were in front, every <code>push</code> would shift everyone.</p>
+<div data-widget="structure" data-kind="stack" data-title="A stack in an array"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Array</th><th>Singly linked list</th></tr></thead><tbody><tr><td><code>push</code>, <code>pop</code>, <code>top</code></td><td>\(O(1)\)</td><td>\(O(1)\) (top = <code>head</code>)</td></tr><tr><td>when full</td><td>an error, or growing (<a href="lists.en.html#growing">topic 8</a>)</td><td>never full</td></tr><tr><td>memory</td><td>the capacity</td><td>one more arrow per element</td></tr></tbody></table></div>
+<div class="quiz" data-answer="1">
+<p>In a stack made from a singly linked list, why should the top be <code>head</code> and not <code>tail</code>?</p>
+<ol>
+<li><code>pop</code> would remove the last, which is \(O(n)\)</li>
+<li data-why="With a tail, adding at the end is O(1).">Adding at the end is \(O(n)\)</li>
+<li data-why="tail.element can be read."><code>top</code> would not work</li>
+</ol>
+<div class="explain">In a singly linked list both adding and removing in front are O(1). When you choose an end, choose the one where all operations are cheap together.</div>
+</div>
+<h2 id="calls">You have been using one: the call stack</h2>
+<p>Every method call puts a <em>frame</em> on the stack: the local variables and the place reached. When the method ends the frame goes away and the one below carries on where it was. That is what makes recursion work.</p>
+<div data-widget="java" data-open="step" data-title="Three frames"><pre>public class Main {
+  static int bar(int m) {
+    return m * 10;
+  }
+  static int foo(int j) {
+    int k = j + 1;
+    return bar(k) + j;
+  }
+  public static void main(String[] args) {
+    int i = 5;
+    int r = foo(i);
+    System.out.println(i + " " + r);
+  }
+}</pre></div>
+<h2 id="brackets">Do the brackets match?</h2>
+<p>Read from left to right. An opening bracket goes on the stack. A closing one must be of the same kind as <strong>the last one opened</strong>. When the input ends the stack must be empty. There are three places to fail: the wrong kind, one closing too many, one opening too many. HTML tags are checked in the same way.</p>
+<div data-widget="scan" data-kinds="brackets"></div>
+<h2 id="postfix">Postfix: arithmetic without brackets</h2>
+<p>In everyday notation (<em>infix</em>) the operator stands between its numbers, which calls for rules of precedence and brackets. In <em>postfix</em> it comes after its two numbers: <code>3 4 + 2 *</code> instead of <code>(3 + 4) * 2</code>. One rule is enough to compute it: push a number; at an operator take two numbers and push the result.</p>
+<div data-widget="scan" data-kinds="postfix,infix"></div>
+<div class="callout warning" data-label="The order">
+<p>For <code>9 3 -</code> the first one popped is <code>3</code>: the result is <code>a - b</code>, that is 6 and not -6. With addition and multiplication it makes no difference, so this bug slips through tests easily.</p>
+</div>
+<div class="callout example" data-label="By hand: 8 2 5 * + 1 3 2 * + 4 - /">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Read</th><th>Stack (top on the right)</th></tr></thead><tbody><tr><td><code>8 2 5</code></td><td>8, 2, 5</td></tr><tr><td><code>*</code></td><td>8, 10</td></tr><tr><td><code>+</code></td><td>18</td></tr><tr><td><code>1 3 2 *</code></td><td>18, 1, 6</td></tr><tr><td><code>+</code></td><td>18, 7</td></tr><tr><td><code>4 -</code></td><td>18, 3</td></tr><tr><td><code>/</code></td><td><strong>6</strong></td></tr></tbody></table></div>
+</div>
+<h2 id="when">When should you think of a stack?</h2>
+<ul><li>“The latest …” has to be taken back: undo, back in a browser, turning round in a maze.</li><li>Things are nested: brackets, tags, expressions, methods.</li><li>An element is waiting for <em>somebody who comes later</em>: the exercise below.</li><li>You turn recursion into a loop: you keep the call stack by hand.</li></ul>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> for each day find how many days pass until a warmer one (0 if there is none). Two loops are \(O(n^2)\). If the stack holds “the days still waiting”, each day goes in once and comes out once: \(O(n)\).</p>
+<div data-widget="exercise" data-name="stacks"><pre class="start">import java.util.*;
+
+class Weather {
+  static int[] wait(int[] t) {
+    int[] days = new int[t.length];
+    Deque&lt;Integer&gt; open = new ArrayDeque&lt;&gt;();     // numbers of the days still waiting
+    return days;
+  }
+}</pre><pre class="tests">    check("20 22 19 18 21 25", "[1, 4, 2, 1, 1, 0]", () -&gt; Arrays.toString(Weather.wait(new int[]{20, 22, 19, 18, 21, 25})));
+    check("30 20 10", "[0, 0, 0]", () -&gt; Arrays.toString(Weather.wait(new int[]{30, 20, 10})));
+    check("10 20 30", "[1, 1, 0]", () -&gt; Arrays.toString(Weather.wait(new int[]{10, 20, 30})));
+    check("15 15 16", "[2, 1, 0]", () -&gt; Arrays.toString(Weather.wait(new int[]{15, 15, 16})));
+    check("empty", "[]", () -&gt; Arrays.toString(Weather.wait(new int[0])));</pre><pre class="solution">import java.util.*;
+
+class Weather {
+  static int[] wait(int[] t) {
+    int[] days = new int[t.length];
+    Deque&lt;Integer&gt; open = new ArrayDeque&lt;&gt;();
+    for (int i = 0; i &lt; t.length; i++) {
+      while (!open.isEmpty() &amp;&amp; t[open.peek()] &lt; t[i]) {   // today is the day they waited for
+        int d = open.pop();
+        days[d] = i - d;
+      }
+      open.push(i);
+    }
+    return days;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="stacks"></div>
+
+</div></main>
+</body>
+</html>

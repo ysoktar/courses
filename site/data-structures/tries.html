@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trie'ler · Veri Yapıları</title>
+<meta name="description" content="Standart, sıkıştırılmış ve sonek trie'si; önek kodları ve Huffman.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="tries">
+<main><div class="content">
+
+<h1>Trie'ler</h1>
+<p class="lead">Şimdiye dek anahtarları birbiriyle karşılaştırdık. Trie karşılaştırmaz, <strong>hecelemeyi izler</strong>: kökten aşağı her adım bir harftir. Bir sözcüğü bulmak sözlüğün büyüklüğüne değil, yalnız sözcüğün uzunluğuna bağlıdır. Ortak önekler bir kez saklanır.</p>
+<div class="callout goals"><ul>
+<li>Standart trie'yi kurmak ve sıkıştırmak</li>
+<li>Sonek trie'siyle bir metinde parça aramak</li>
+<li>Bir kodun önek kodu olup olmadığını söylemek</li>
+<li>Huffman ağacını kurup toplam bit sayısını hesaplamak</li>
+</ul></div>
+<h2 id="standard">Standart trie</h2>
+<p>Kök boştur, her başka düğüm bir harf taşır, çocuklar alfabetik durur. Kökten “sözcük sonu” işaretli bir düğüme giden yol bir sözcük heceler. İşaret gereklidir: <code>be</code> ve <code>bell</code> birlikteyse <code>be</code>'nin sonu yaprak değildir.</p>
+<div data-widget="structure" data-kind="trie" data-title="Harf harf"></div>
+<div class="formula"><div class="formula-name">\(n\): bütün sözcüklerin toplam uzunluğu, \(m\): aranan sözcüğün uzunluğu, \(d\): alfabe boyu</div>
+<p>Bellek \(O(n)\). Arama, ekleme, silme \(O(dm)\); çocuklar dizide ya da eşlemde tutulursa \(O(m)\).</p>
+</div>
+<p>Hash tablosu da bir sözcüğü beklenen \(O(m)\)'de bulur. Ama trie <strong>önek</strong> sorularını da yanıtlar: “sto” ile başlayan sözcükler, tek bir alt ağaçtır. Arama kutularının tamamlama önerileri böyle çalışır.</p>
+<h2 id="compressed">Sıkıştırılmış trie</h2>
+<p>Tek çocuklu ve sözcük sonu olmayan düğümler gereksizdir: zinciri tek düğümde toplayın. Artık her iç düğümün en az iki çocuğu vardır (sözcük sonları dışında), bu yüzden \(s\) sözcük için düğüm sayısı \(O(s)\) olur; toplam harf sayısına bağlı değildir.</p>
+<div data-widget="tries"></div>
+<div class="callout note" data-label="Parçaları değil, yerlerini saklayın">
+<p>Düğüme “ell” yazmak yerine <code>(sözcük no, baştan, sona)</code> üçlüsü yazılırsa her düğüm sabit yer tutar: <code>(1, 1, 3)</code> → 1 numaralı sözcüğün 1–3. harfleri. Bellek \(O(s)\)'ye iner; sözcüklerin kendileri zaten bir dizide duruyordur.</p>
+</div>
+<h2 id="suffix">Sonek trie'si</h2>
+<p>Uzun ve değişmeyen bir metinde (bir roman, bir genom) çok kez arama yapacaksanız <strong>metni</strong> hazırlayın. Metnin bütün soneklerini sıkıştırılmış bir trie'ye koyun. Bir parça metinde geçiyorsa bir sonekin önekidir; aramak onu kökten hecelemektir: \(O(dm)\), metnin boyundan bağımsız.</p>
+<div data-widget="tries" data-suffix></div>
+<p>\(n\) sonekin toplam uzunluğu \(n(n+1)/2\)'dir, ama sıkıştırma ve yer üçlüleriyle bellek \(O(n)\)'de kalır; \(O(n)\)'de kurmak da olanaklıdır.</p>
+<h2 id="codes">Önek kodları</h2>
+<p>Bir harfi bitlerle yazarken kod uzunlukları farklı olabilir: sık geçenler kısa, seyrek geçenler uzun. Ama okuyan, bir harfin nerede bittiğini bilmelidir. <strong>Önek kodunda</strong> hiçbir kod başka birinin başlangıcı değildir; ayraca gerek kalmaz. Böyle bir kod, harfleri yapraklarda duran bir ikili trie'dir: sola 0, sağa 1.</p>
+<div class="quiz" data-answer="2">
+<p>Hangisi bir önek kodu <strong>değildir</strong>?</p>
+<ol>
+<li data-why="Hiçbiri başkasıyla başlamıyor.">a=0, b=10, c=11</li>
+<li>a=0, b=01, c=11</li>
+<li data-why="Hiçbiri başkasıyla başlamıyor.">a=00, b=01, c=1</li>
+</ol>
+<div class="explain">a = 0, b = 01'in başlangıcıdır: “0” okununca bitti mi, sürüyor mu bilinmez. Ağaçta a bir iç düğüm olurdu.</div>
+</div>
+<h2 id="huffman">Huffman kodu</h2>
+<p>En iyi önek kodunu açgözlü bir yöntem bulur: <strong>en seyrek iki ağacı</strong> al, bir kökte birleştir, sayılarını topla; tek ağaç kalana dek sürdür. Seyrekler erken birleştiği için derine, sıklar geç birleştiği için yukarıya düşer.</p>
+<div data-widget="huffman"></div>
+<div class="callout example" data-label="Toplamı ağaçtan okuyun">
+<p>Toplam bit = her harf için sayı × derinlik. Daha kısa yol: <strong>iç düğümlerdeki sayıların toplamı</strong>. “abracadabra”da 2 + 4 + 6 + 11 = 23 bit; sabit 3 bitlik kodla 33 olurdu.</p>
+</div>
+<p>Süre: \(n\) uzunluğunda metin ve \(d\) ayrı harf için \(O(n + d\log d)\); en küçükleri <a href="priority-queues.html">öncelikli kuyruk</a> verir. Eşitliklerde farklı seçimler farklı ağaçlar üretir, ama toplam hep aynıdır.</p>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> <code>countPrefix</code>: verilen önekle başlayan kaç sözcük eklenmiş? \(O(m)\) olsun: ekleme sırasında her düğümde bir sayaç tutun. <code>decode</code>: Huffman ağacıyla bitleri çözün.</p>
+<div data-widget="exercise" data-name="tries"><pre class="start">import java.util.*;
+
+class Trie {
+  private static class Node { final Map&lt;Character, Node&gt; kids = new HashMap&lt;&gt;(); }
+  private final Node root = new Node();
+  void add(String w) {
+  }
+  int countPrefix(String p) {
+    return 0;
+  }
+}
+class Code {
+  char c; Code zero, one;                       // yaprakta zero == null
+  Code(char c) { this.c = c; }
+  Code(Code zero, Code one) { this.zero = zero; this.one = one; }
+  static String decode(Code root, String bits) {
+    return "";
+  }
+}</pre><pre class="tests">    Trie t = new Trie();
+    for (String w : "stop stock sell store so".split(" ")) t.add(w);
+    check("sto", 3, () -&gt; t.countPrefix("sto"));
+    check("s", 5, () -&gt; t.countPrefix("s"));
+    check("\"\"", 5, () -&gt; t.countPrefix(""));
+    check("x", 0, () -&gt; t.countPrefix("x"));
+    check("stocks", 0, () -&gt; t.countPrefix("stocks"));
+    Code h = new Code(new Code('a'), new Code(new Code('r'), new Code(new Code('b'), new Code('c'))));
+    check("decode(0 110 10 0)", "abra", () -&gt; Code.decode(h, "0110100"));
+    check("decode(\"\")", "", () -&gt; Code.decode(h, ""));</pre><pre class="solution">import java.util.*;
+
+class Trie {
+  private static class Node { final Map&lt;Character, Node&gt; kids = new HashMap&lt;&gt;(); int words = 0; }
+  private final Node root = new Node();
+  void add(String w) {
+    Node n = root;
+    n.words++;
+    for (char c : w.toCharArray()) {
+      n = n.kids.computeIfAbsent(c, x -&gt; new Node());
+      n.words++;                                   // bu önekten geçen bir sözcük daha
+    }
+  }
+  int countPrefix(String p) {
+    Node n = root;
+    for (char c : p.toCharArray()) {
+      n = n.kids.get(c);
+      if (n == null) return 0;
+    }
+    return n.words;
+  }
+}
+class Code {
+  char c; Code zero, one;
+  Code(char c) { this.c = c; }
+  Code(Code zero, Code one) { this.zero = zero; this.one = one; }
+  static String decode(Code root, String bits) {
+    StringBuilder out = new StringBuilder();
+    Code n = root;
+    for (char b : bits.toCharArray()) {
+      n = b == '0' ? n.zero : n.one;
+      if (n.zero == null) { out.append(n.c); n = root; }     // yaprak: harf bitti, baştan
+    }
+    return out.toString();
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="tries"></div>
+
+</div></main>
+</body>
+</html>

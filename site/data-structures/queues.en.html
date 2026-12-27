@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Queues · Data Structures</title>
+<meta name="description" content="First in, first out; the circular array, double-ended queues, round robin.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="queues">
+<main><div class="content">
+
+<h1>Queues</h1>
+<p class="lead">A queue is fair: first come, first served. In an array it is harder to write than a stack because both ends move. The remedy is to join the two ends of the array into a ring.</p>
+<div class="callout goals"><ul>
+<li>compute the next free place from <code>f</code> and <code>sz</code> in a circular array</li>
+<li>explain why we tell full from empty by <code>sz</code></li>
+<li>say whether a problem needs a stack or a queue</li>
+<li>show that a double-ended queue covers both</li>
+</ul></div>
+<h2 id="adt">Operations</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>In this course</th><th><code>java.util.Queue</code></th><th>What it does</th></tr></thead><tbody><tr><td><code>enqueue(e)</code></td><td><code>add(e)</code> / <code>offer(e)</code></td><td>adds at the back</td></tr><tr><td><code>dequeue()</code></td><td><code>remove()</code> / <code>poll()</code></td><td>removes the front; if empty an exception / <code>null</code></td></tr><tr><td><code>first()</code></td><td><code>element()</code> / <code>peek()</code></td><td>looks at the front</td></tr></tbody></table></div>
+<h2 id="circular">The circular array</h2>
+<p>If we shift everyone when the front leaves, <code>dequeue</code> is \(O(n)\). So let us not shift; keep the place of the front in <code>f</code>. Now we wander to the right and call the array full while there is room on the left. If box 0 comes after the last box, both problems are solved:</p>
+<div class="formula"><div class="formula-name">Two numbers are enough</div>
+\[r = (f + sz) \bmod N \qquad\qquad f \leftarrow (f + 1) \bmod N\]
+</div>
+<div data-widget="structure" data-kind="queue" data-title="The array as a ring"></div>
+<div class="quiz" data-answer="2">
+<p>What would go wrong if we kept only <code>f</code> (front) and <code>r</code> (first free place)?</p>
+<ol>
+<li data-why="The place is still computed."><code>enqueue</code> would be \(O(n)\)</li>
+<li><code>f == r</code> would mean both empty and full</li>
+<li data-why="The order is kept from f onwards.">The elements would lose their order</li>
+</ol>
+<div class="explain">Either you keep sz or you always leave one box unused; then full means (r + 1) mod N == f.</div>
+</div>
+<div class="callout example" data-label="By hand: N = 6, f = 4, sz = 3">
+<p>The elements are in boxes 4, 5 and 0. <code>enqueue(x)</code>: \(r = (4+3) \bmod 6 = 1\). <code>dequeue()</code>: the one in box 4 leaves, \(f = 5\). Two more <code>dequeue</code>: \(f = 0\), then \(f = 1\), and only <code>x</code> is left in the queue.</p>
+</div>
+<div data-widget="java" data-title="The circular queue" data-predict="3"><pre>public class Main {
+  static class ArrayQueue&lt;E&gt; {
+    private final E[] q;
+    private int f = 0, sz = 0;
+    @SuppressWarnings("unchecked") ArrayQueue(int cap) { q = (E[]) new Object[cap]; }
+    void enqueue(E e) {
+      if (sz == q.length) throw new IllegalStateException("full");
+      q[(f + sz) % q.length] = e;
+      sz++;
+    }
+    E dequeue() {
+      if (sz == 0) return null;
+      E e = q[f];
+      q[f] = null;                      // let go of the object
+      f = (f + 1) % q.length;
+      sz--;
+      return e;
+    }
+    @Override public String toString() { return java.util.Arrays.toString(q) + " f=" + f + " sz=" + sz; }
+  }
+  public static void main(String[] args) {
+    ArrayQueue&lt;String&gt; q = new ArrayQueue&lt;&gt;(4);
+    for (String s : "A B C D".split(" ")) q.enqueue(s);
+    q.dequeue(); q.dequeue();
+    q.enqueue("E");
+    System.out.println(q);
+    System.out.println(q.dequeue() + q.dequeue() + q.dequeue() + q.dequeue());
+    try { for (int i = 0; i &lt; 5; i++) q.enqueue("x"); } catch (IllegalStateException e) { System.out.println(e.getMessage() + " " + q.sz); }
+  }
+}</pre></div>
+<h2 id="linked">With a linked list</h2>
+<p>Front <code>head</code>, back <code>tail</code>: <code>enqueue = addLast</code>, <code>dequeue = removeFirst</code>. Both \(O(1)\). The other way round <code>dequeue</code> would remove the last: \(O(n)\). The arrows decide the direction.</p>
+<h2 id="round-robin">Round robin</h2>
+<p>The fair way to share a resource (a processor, a game controller, the right to speak): take the front one, serve it for one slice, and put it at the back if it is not done.</p>
+<div data-widget="java" data-title="Time slices" data-predict="1"><pre>import java.util.*;
+
+public class Main {
+  record Job(String name, int left) { }
+  public static void main(String[] args) {
+    Queue&lt;Job&gt; q = new ArrayDeque&lt;&gt;(List.of(new Job("A", 5), new Job("B", 2), new Job("C", 4)));
+    int time = 0;
+    while (!q.isEmpty()) {
+      Job j = q.remove();
+      int run = Math.min(2, j.left());
+      time += run;
+      if (j.left() &gt; run) q.add(new Job(j.name(), j.left() - run));
+      else System.out.print(j.name() + "@" + time + " ");
+    }
+    System.out.println();
+  }
+}</pre></div>
+<h2 id="deque">The double-ended queue</h2>
+<p>A deque adds and removes at both ends. In a circular array adding in front needs <code>f = (f - 1 + N) % N</code>; the <code>+ N</code> is necessary because <code>-1 % N</code> stays negative in Java. Used at one end it is a stack; with one job per end it is a queue. The class recommended in Java for both is <code>ArrayDeque</code>; <code>java.util.Stack</code> is an old one.</p>
+<div data-widget="vary" data-title="One class, two behaviours"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Deque&lt;Integer&gt; d = new ArrayDeque&lt;&gt;();
+    for (int i = 1; i &lt;= 4; i++) d.⟪addLast¦addFirst⟫(i);
+    while (!d.isEmpty()) System.out.print(d.⟪removeFirst¦removeLast⟫() + " ");
+    System.out.println();
+  }
+}</pre></div>
+<h2>Stack or queue?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Job</th><th>Structure</th><th>Why</th></tr></thead><tbody><tr><td>documents sent to a printer</td><td>queue</td><td>the first sender should not wait longest</td></tr><tr><td>undo</td><td>stack</td><td>the latest is undone first</td></tr><tr><td>walking a tree level by level</td><td>queue</td><td>near nodes first</td></tr><tr><td>going on in a maze and turning back at a dead end</td><td>stack</td><td>you go back to the last crossing</td></tr><tr><td>an emergency room</td><td>neither</td><td>it goes by urgency: <a href="priority-queues.en.html">topic 10</a></td></tr></tbody></table></div>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> make a queue out of two stacks only. If every element is poured from one stack to the other at most once, a single <code>dequeue</code> may be \(O(n)\) but the <strong>average</strong> is \(O(1)\) (<a href="lists.en.html#amortized">amortised</a>).</p>
+<div data-widget="exercise" data-name="queues"><pre class="start">import java.util.*;
+
+class TwoStackQueue {
+  private final Deque&lt;Integer&gt; in = new ArrayDeque&lt;&gt;(), out = new ArrayDeque&lt;&gt;();   // only push, pop, isEmpty
+  void enqueue(int e) {
+  }
+  Integer dequeue() {        // null if empty
+    return null;
+  }
+}</pre><pre class="tests">    TwoStackQueue q = new TwoStackQueue();
+    check("empty queue", null, () -&gt; q.dequeue());
+    q.enqueue(1); q.enqueue(2); q.enqueue(3);
+    check("dequeue → 1", 1, () -&gt; q.dequeue());
+    q.enqueue(4);
+    check("dequeue → 2", 2, () -&gt; q.dequeue());
+    check("dequeue → 3", 3, () -&gt; q.dequeue());
+    check("dequeue → 4", 4, () -&gt; q.dequeue());
+    check("empty again", null, () -&gt; q.dequeue());</pre><pre class="solution">import java.util.*;
+
+class TwoStackQueue {
+  private final Deque&lt;Integer&gt; in = new ArrayDeque&lt;&gt;(), out = new ArrayDeque&lt;&gt;();
+  void enqueue(int e) { in.push(e); }
+  Integer dequeue() {
+    if (out.isEmpty()) while (!in.isEmpty()) out.push(in.pop());   // pouring reverses the order
+    return out.isEmpty() ? null : out.pop();
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="queues"></div>
+
+</div></main>
+</body>
+</html>

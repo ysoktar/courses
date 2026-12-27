@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Singly linked lists · Data Structures</title>
+<meta name="description" content="Nodes, head and tail, adding at both ends, the price of removing the last, circular lists.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="linked-lists">
+<main><div class="content">
+
+<h1>Singly linked lists</h1>
+<p class="lead">An array reserves its space in advance and puts everyone side by side. A linked list gives every element a node of its own, and a node knows only the one after it. Squeezing in means changing two arrows, but to reach element 500 you follow 500 arrows.</p>
+<div class="callout goals"><ul>
+<li>change the arrows in the right order when inserting and removing</li>
+<li>explain why removing the last element is \(O(n)\) even with a <code>tail</code></li>
+<li>check the cases empty, single, first and last</li>
+<li>choose between array and linked list and give the reason</li>
+</ul></div>
+<h2 id="node">The node</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> <i class="j-t">SinglyLinkedList</i>&lt;<i class="j-t">E</i>&gt; {</span><span class="jl">  <i class="j-k">private</i> <i class="j-k">static</i> <i class="j-k">class</i> <i class="j-t">Node</i>&lt;<i class="j-t">E</i>&gt; {</span><span class="jl">    <i class="j-t">E</i> element;</span><span class="jl">    <i class="j-t">Node</i>&lt;<i class="j-t">E</i>&gt; next;                      <i class="j-c">// null in the last one</i></span><span class="jl">    <i class="j-t">Node</i>(<i class="j-t">E</i> e, <i class="j-t">Node</i>&lt;<i class="j-t">E</i>&gt; n) { element = e; next = n; }</span><span class="jl">  }</span><span class="jl">  <i class="j-k">private</i> <i class="j-t">Node</i>&lt;<i class="j-t">E</i>&gt; head = <i class="j-k">null</i>, tail = <i class="j-k">null</i>;</span><span class="jl">  <i class="j-k">private</i> <i class="j-k">int</i> size = <i class="j-n">0</i>;</span><span class="jl">}</span></code></pre>
+<p>The list itself is only <code>head</code>, <code>tail</code> and <code>size</code>. Everything else is reached by walking from <code>head</code>. Lose it and you lose the list; so when you walk, move a second variable and not <code>head</code>: <code>for (Node&lt;E&gt; p = head; p != null; p = p.next)</code>.</p>
+<h2 id="ops">Four operations</h2>
+<div data-widget="structure" data-kind="singly" data-title="Work with the arrows"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Operation</th><th>What happens</th><th>Time</th></tr></thead><tbody><tr><td><code>addFirst</code></td><td>the new node takes hold of the old head, <code>head</code> moves to it</td><td>\(O(1)\)</td></tr><tr><td><code>addLast</code></td><td><code>tail.next</code> is linked to the new node, <code>tail</code> moves to it</td><td>\(O(1)\)</td></tr><tr><td><code>removeFirst</code></td><td><code>head = head.next</code></td><td>\(O(1)\)</td></tr><tr><td><code>removeLast</code></td><td>the one before the last is searched for from the front</td><td>\(O(n)\)</td></tr></tbody></table></div>
+<div class="quiz" data-answer="3">
+<p>We have <code>tail</code>. Why is removing the last element not \(O(1)\) then?</p>
+<ol>
+<li data-why="Emptying one node takes constant time.">The last node has to be emptied</li>
+<li data-why="<code>size</code> is kept in a field.">The elements have to be counted</li>
+<li>The new <code>tail</code> is the one before the last, and no arrow leads to it</li>
+<li data-why="In a correct list it always points to the last node."><code>tail</code> may point to the wrong place</li>
+</ol>
+<div class="explain">The arrows only go forward. To find the node before, you walk n − 1 nodes from the front. The remedy is <a href="doubly-linked.en.html">topic 3</a>: arrows that go back as well.</div>
+</div>
+<h2 id="order">The order matters</h2>
+<p>When <code>x</code> goes in after <code>p</code>, first <code>x</code> takes hold of the rest, then <code>p</code> takes hold of <code>x</code>. The other way round, the only arrow to the rest of the list is overwritten. Swap the two lines and see:</p>
+<div data-widget="vary" data-title="The order of two lines"><pre>public class Main {
+  static class Node {
+    int e; Node next;
+    Node(int e, Node next) { this.e = e; this.next = next; }
+  }
+  public static void main(String[] args) {
+    Node head = new Node(1, new Node(2, new Node(4, null))), p = head.next, x = new Node(3, null);
+    ⟪x.next = p.next;¦p.next = x;⟫
+    ⟪p.next = x;¦x.next = p.next;⟫
+    int k = 0;
+    for (Node q = head; q != null &amp;&amp; k &lt; 7; q = q.next, k++) System.out.print(q.e + " ");
+    System.out.println(k == 7 ? "..." : "");
+  }
+}</pre></div>
+<p>In the wrong order you get <code>x.next = x</code>: the list runs in a circle. This is the most common reason for “the program hangs”.</p>
+<h2 id="cases">Always try four cases</h2>
+<p>Nearly all bugs in linked lists show up in one of four cases. Run every method through all four on paper:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Case</th><th><code>addFirst</code></th><th><code>removeFirst</code></th></tr></thead><tbody><tr><td>empty list</td><td><code>tail</code> must point to the new node too</td><td>returns <code>null</code> or throws</td></tr><tr><td>one element</td><td><code>tail</code> stays</td><td><code>head</code> becomes null: so must <code>tail</code></td></tr><tr><td>the first</td><td>–</td><td><code>head</code> moves on</td></tr><tr><td>the last</td><td>–</td><td><code>removeLast</code>: <code>tail</code> moves one back and <code>tail.next = null</code></td></tr></tbody></table></div>
+<h2 id="full">The whole class</h2>
+<div data-widget="java" data-title="SinglyLinkedList&lt;E&gt;"><pre>public class Main {
+  static class SinglyLinkedList&lt;E&gt; {
+    private static class Node&lt;E&gt; {
+      E element; Node&lt;E&gt; next;
+      Node(E e, Node&lt;E&gt; n) { element = e; next = n; }
+    }
+    private Node&lt;E&gt; head, tail;
+    private int size;
+
+    boolean isEmpty() { return size == 0; }
+    E first() { return isEmpty() ? null : head.element; }
+    void addFirst(E e) {
+      head = new Node&lt;&gt;(e, head);
+      if (size == 0) tail = head;
+      size++;
+    }
+    void addLast(E e) {
+      Node&lt;E&gt; x = new Node&lt;&gt;(e, null);
+      if (isEmpty()) head = x; else tail.next = x;
+      tail = x;
+      size++;
+    }
+    E removeFirst() {
+      if (isEmpty()) return null;
+      E e = head.element;
+      head = head.next;
+      size--;
+      if (size == 0) tail = null;
+      return e;
+    }
+    @Override public String toString() {
+      StringBuilder s = new StringBuilder("[");
+      for (Node&lt;E&gt; p = head; p != null; p = p.next) s.append(p.element).append(p.next == null ? "" : ", ");
+      return s.append("]").toString();
+    }
+  }
+
+  public static void main(String[] args) {
+    SinglyLinkedList&lt;String&gt; l = new SinglyLinkedList&lt;&gt;();
+    l.addLast("ATL"); l.addLast("BOS"); l.addFirst("MSP");
+    System.out.println(l + " " + l.first());
+    l.removeFirst(); l.removeFirst(); l.removeFirst();
+    System.out.println(l + " " + l.removeFirst());
+    l.addLast("LAX");
+    System.out.println(l);
+  }
+}</pre></div>
+<p>Delete the line <code>if (size == 0) tail = null;</code> in <code>removeFirst</code> and run it again. The last <code>addLast</code> still looks right; what would happen if you tested <code>tail == null</code> instead of <code>isEmpty()</code>?</p>
+<h2 id="circular">The circular list</h2>
+<p>If the arrow of the last node goes back to the first instead of <code>null</code>, the list is a ring. Then it is enough to keep <code>tail</code>: the head is <code>tail.next</code>. The operation “move the first to the end” (<code>rotate</code>) becomes one line:</p>
+<div data-widget="java" data-title="Taking turns" data-predict="1"><pre>public class Main {
+  static class Node { String who; Node next; Node(String who) { this.who = who; } }
+  static class Circle {
+    Node tail;
+    void addLast(String who) {
+      Node x = new Node(who);
+      if (tail == null) x.next = x;                  // a single node points to itself
+      else { x.next = tail.next; tail.next = x; }
+      tail = x;
+    }
+    String first() { return tail.next.who; }
+    void rotate() { tail = tail.next; }              // no node moves
+  }
+  public static void main(String[] args) {
+    Circle c = new Circle();
+    for (String s : "Ada Can Ece".split(" ")) c.addLast(s);
+    for (int turn = 0; turn &lt; 7; turn++) { System.out.print(c.first() + " "); c.rotate(); }
+    System.out.println();
+  }
+}</pre></div>
+<p>This is how an operating system shares the processor among programs; we will see it again <a href="queues.en.html#round-robin">with queues</a>.</p>
+<h2 id="choose">Array or linked list?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Array</th><th>Singly linked list</th></tr></thead><tbody><tr><td>element <code>i</code></td><td>\(O(1)\)</td><td>\(O(i)\)</td></tr><tr><td>add / remove in front</td><td>\(O(n)\)</td><td>\(O(1)\)</td></tr><tr><td>add at the end</td><td>\(O(1)\) if there is room</td><td>\(O(1)\)</td></tr><tr><td>remove the last</td><td>\(O(1)\)</td><td>\(O(n)\)</td></tr><tr><td>memory</td><td>reserved in advance, some may stay unused</td><td>one more arrow per element</td></tr><tr><td>the cache of the processor</td><td>neighbours arrive together: fast</td><td>nodes are scattered: slow</td></tr></tbody></table></div>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> reverse a list in place; then find the middle node <strong>without counting the length</strong> (two pointers: one moves by one, the other by two; for even length the second of the two middles).</p>
+<div data-widget="exercise" data-name="singly"><pre class="start">class Node {
+  int e; Node next;
+  Node(int e, Node next) { this.e = e; this.next = next; }
+  static Node of(int... a) { Node h = null; for (int i = a.length - 1; i &gt;= 0; i--) h = new Node(a[i], h); return h; }
+  static String text(Node h) { StringBuilder s = new StringBuilder(); for (; h != null; h = h.next) s.append(h.e).append(' '); return s.toString().trim(); }
+}
+class Lists {
+  static Node reverse(Node head) {
+    return head;
+  }
+  static int middle(Node head) {
+    return -1;
+  }
+}</pre><pre class="tests">    check("reverse(1 2 3 4)", "4 3 2 1", () -&gt; Node.text(Lists.reverse(Node.of(1, 2, 3, 4))));
+    check("reverse(7)", "7", () -&gt; Node.text(Lists.reverse(Node.of(7))));
+    check("reverse()", "", () -&gt; Node.text(Lists.reverse(null)));
+    check("middle(1 2 3 4 5)", 3, () -&gt; Lists.middle(Node.of(1, 2, 3, 4, 5)));
+    check("middle(1 2 3 4)", 3, () -&gt; Lists.middle(Node.of(1, 2, 3, 4)));
+    check("middle(9)", 9, () -&gt; Lists.middle(Node.of(9)));</pre><pre class="solution">class Node {
+  int e; Node next;
+  Node(int e, Node next) { this.e = e; this.next = next; }
+  static Node of(int... a) { Node h = null; for (int i = a.length - 1; i &gt;= 0; i--) h = new Node(a[i], h); return h; }
+  static String text(Node h) { StringBuilder s = new StringBuilder(); for (; h != null; h = h.next) s.append(h.e).append(' '); return s.toString().trim(); }
+}
+class Lists {
+  static Node reverse(Node head) {
+    Node done = null;
+    while (head != null) {
+      Node rest = head.next;       // keep it before it is overwritten
+      head.next = done;
+      done = head;
+      head = rest;
+    }
+    return done;
+  }
+  static int middle(Node head) {
+    Node slow = head, fast = head;
+    while (fast != null &amp;&amp; fast.next != null) { slow = slow.next; fast = fast.next.next; }
+    return slow.e;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="linked-lists"></div>
+
+</div></main>
+</body>
+</html>

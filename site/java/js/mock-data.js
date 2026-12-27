@@ -1,5 +1,5 @@
 // The two mock exams. P: a program and what it prints (a test runs it); Q: anything else. A plain string option is the same in both languages.
-import { program } from "./drill-data.js";
+import { program } from "../../shared/java/questions.js";
 
 const both = (o) => o.map((s) => (Array.isArray(s) ? s : [s, s]));
 const Q = (page, q, q_en, options, answer, why, why_en = why, code) => ({ page, q, q_en, options: both(options), answer, why, why_en, code });

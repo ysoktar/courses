@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>(2,4) ağaçları · Veri Yapıları</title>
+<meta name="description" content="Çok yollu arama ağacı, taşma ve bölünme, eksilme, aktarma ve birleşme.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="two-four-trees">
+<main><div class="content">
+
+<h1>(2,4) ağaçları</h1>
+<p class="lead">Dengeyi dönüşlerle değil, düğümleri şişirip bölerek de koruyabilirsiniz. Bir düğüm bir ile üç arası anahtar taşır; dolunca ikiye bölünür ve ortadakini yukarı yollar. Ağaç aşağıya değil <strong>yukarıya</strong> büyür, bu yüzden bütün yapraklar hep aynı derinliktedir.</p>
+<div class="callout goals"><ul>
+<li>Çok yollu bir ağaçta aramayı yapmak</li>
+<li>Taşma ve bölünmeyi, zincirleme bölünmeyi de içererek uygulamak</li>
+<li>Eksilmede aktarma ile birleşme arasında doğru seçimi yapmak</li>
+<li>Yükseklik sınırlarını hesaplamak</li>
+</ul></div>
+<h2 id="multiway">Çok yollu arama ağacı</h2>
+<p>\(d\) çocuklu bir düğüm \(d - 1\) sıralı anahtar taşır. Anahtarlar, çocukların aralarındaki çitlerdir: iki komşu anahtarın arasındaki çocukta, yalnızca bu ikisinin arasındaki anahtarlar bulunur. Arama ikili arama ağacındaki gibidir, yalnız her düğümde ikiden çok yol olabilir.</p>
+<div class="formula"><div class="formula-name">(2,4) ağacının iki kuralı</div>
+<ol><li><strong>Boy:</strong> her iç düğümün 2, 3 ya da 4 çocuğu vardır (1, 2 ya da 3 anahtar).</li><li><strong>Derinlik:</strong> bütün yapraklar aynı derinliktedir.</li></ol>
+</div>
+<div data-widget="structure" data-kind="btree" data-set="order=4" data-fixed data-title="(2,4) ağacı"></div>
+<h2 id="insert">Ekleme: taşma ve bölünme</h2>
+<p>Yeni anahtar her zaman <strong>en alttaki</strong> düğüme girer. Üç anahtar vardıysa artık dört olur: taşma. Düğüm bölünür: \(k_1 k_2\) solda, \(k_4\) sağda kalır, <strong>\(k_3\) ebeveyne çıkar</strong>. Ebeveyn de taşabilir; o da bölünür. Kök bölünürse yeni bir kök doğar ve ağacın boyu bir artar: bu, ağacın boyunun arttığı <em>tek</em> yoldur.</p>
+<div class="callout note" data-label="Hangi ortanca?">
+<p>Dört anahtarın ortası ikidir. Bu derste üçüncü çıkar. İkincisini çıkaran anlatımlar da vardır; ağaç başka görünür ama kurallara uyar. Sınavda sorulan biçime uyun.</p>
+</div>
+<div class="callout example" data-label="Boş ağaca 4, 6, 12, 15, 3, 5, 10, 8 ekleyin">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Ekle</th><th>Sonuç</th></tr></thead><tbody><tr><td>4, 6, 12</td><td>(4 6 12)</td></tr><tr><td>15</td><td>(4 6 12 15) taşar, 12 çıkar: 12 → (4 6) (15)</td></tr><tr><td>3</td><td>12 → (3 4 6) (15)</td></tr><tr><td>5</td><td>(3 4 5 6) taşar, 5 çıkar: 5 12 → (3 4) (6) (15)</td></tr><tr><td>10, 8</td><td>5 12 → (3 4) (6 8 10) (15)</td></tr></tbody></table></div>
+</div>
+<h2 id="remove">Silme: aktarma mı, birleşme mi?</h2>
+<p>Anahtar iç düğümdeyse yerine ortada kök sırasındaki komşusunu koyun ve onu en alttan silin; iş hep en alt düzeye iner. Düğüm anahtarsız kalırsa (eksilme) komşu kardeşlerine bakın:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Aktarma (<em>transfer</em>)</th><th>Birleşme (<em>fusion</em>)</th></tr></thead><tbody><tr><td>ne zaman?</td><td>komşu kardeşte 2 ya da 3 anahtar var</td><td>komşu kardeşlerin hepsinde 1 anahtar var</td></tr><tr><td>ne olur?</td><td>kardeşin uçtaki anahtarı ebeveyne çıkar, ebeveynin ayıran anahtarı boş düğüme iner</td><td>boş düğüm, kardeşi ve aralarındaki ebeveyn anahtarı tek düğüm olur</td></tr><tr><td>sonra?</td><td>biter</td><td>ebeveyn bir anahtar yitirdi: eksilme yukarı çıkabilir</td></tr></tbody></table></div>
+<p>Aktarmada anahtar kardeşten doğrudan geçmez, <strong>ebeveynin üstünden</strong> geçer; yoksa sıra bozulurdu. Kök birleşmede anahtarsız kalırsa atılır ve ağaç bir kısalır.</p>
+<div class="quiz" data-answer="3">
+<p>Ağaç: 5 12 → (3) (8) (15 18). 3 silinirse?</p>
+<ol>
+<li data-why="(15 18), boş düğümün komşusu değil; arada (8) var.">Aktarma: 15, 12'nin yerine çıkar</li>
+<li data-why="(8)'in tek anahtarı var ve geçiş ebeveyn üstünden olur.">Aktarma: 8 doğrudan sola geçer</li>
+<li>Birleşme: 12 → (5 8) (15 18)</li>
+</ol>
+<div class="explain">Tek komşu kardeş (8) ve bir anahtarı var: birleşme. Ebeveynin 5'i iner. Ebeveynde 12 kaldığı için iş biter.</div>
+</div>
+<h2 id="height">Yükseklik</h2>
+<p>Her düzeyde en az iki kat düğüm vardır; \(n\) anahtarlı bir ağacın (boş dış düğümlerle birlikte) yüksekliği \(\log_4(n+1) \le h \le \log_2(n+1)\). Arama, ekleme ve silme bir yol boyunca iner ve en çok bir kez geri çıkar; düğüm başına iş sabittir: \(O(\log n)\).</p>
+<p>Kısa kanıt: dış düğümlerin sayısı her zaman \(n + 1\)'dir (her anahtar aralığı bir dış düğüm). \(h\) derinlikte en az \(2^h\), en çok \(4^h\) düğüm olabilir: \(2^h \le n+1 \le 4^h\). ∎</p>
+<h2 id="why">AVL ile karşılaştırma</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>AVL</th><th>(2,4)</th></tr></thead><tbody><tr><td>denge nasıl?</td><td>yükseklik farkı en çok 1</td><td>yapraklar aynı derinlikte</td></tr><tr><td>onarım</td><td>dönüş</td><td>bölünme, aktarma, birleşme</td></tr><tr><td>düğüm türü</td><td>tek: kod kısa</td><td>üç: kod uzun</td></tr><tr><td>düşünmesi</td><td>dört durum</td><td>iki kural</td></tr></tbody></table></div>
+<p>(2,4) ağacı kafada kolay, kodda zordur. Bir sonraki konu, onu tek tür düğümle yazmanın yoludur: <a href="red-black-trees.html">kırmızı–siyah ağaç</a>. Düğümleri disk bloğu kadar büyütürseniz de <a href="b-trees.html">B ağacı</a> olur.</p>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> çok yollu ağaçta <code>find</code> ve bir ağacın kurallara uyup uymadığını söyleyen <code>valid</code> (boy ve derinlik; anahtar sırasını denetlemeniz gerekmiyor). Yaprakta <code>kids</code> boştur.</p>
+<div data-widget="exercise" data-name="twofour"><pre class="start">import java.util.*;
+
+class Node {
+  final List&lt;Integer&gt; keys; final List&lt;Node&gt; kids;
+  Node(List&lt;Integer&gt; keys, Node... kids) { this.keys = keys; this.kids = List.of(kids); }
+}
+class TwoFour {
+  static boolean find(Node n, int k) {
+    return false;
+  }
+  static boolean valid(Node root) {
+    return false;
+  }
+}</pre><pre class="tests">    Node a = new Node(List.of(3, 4)), b = new Node(List.of(6, 8)), c = new Node(List.of(15)), t = new Node(List.of(5, 12), a, b, c);
+    check("find(8)", true, () -&gt; TwoFour.find(t, 8));
+    check("find(12)", true, () -&gt; TwoFour.find(t, 12));
+    check("find(7)", false, () -&gt; TwoFour.find(t, 7));
+    check("find(99)", false, () -&gt; TwoFour.find(t, 99));
+    check("valid(t)", true, () -&gt; TwoFour.valid(t));
+    check("4 anahtar", false, () -&gt; TwoFour.valid(new Node(List.of(1, 2, 3, 4))));
+    check("eksik çocuk", false, () -&gt; TwoFour.valid(new Node(List.of(5, 12), a, b)));
+    check("farklı derinlik", false, () -&gt; TwoFour.valid(new Node(List.of(20), t, new Node(List.of(30)))));</pre><pre class="solution">import java.util.*;
+
+class Node {
+  final List&lt;Integer&gt; keys; final List&lt;Node&gt; kids;
+  Node(List&lt;Integer&gt; keys, Node... kids) { this.keys = keys; this.kids = List.of(kids); }
+}
+class TwoFour {
+  static boolean find(Node n, int k) {
+    int i = 0;
+    while (i &lt; n.keys.size() &amp;&amp; k &gt; n.keys.get(i)) i++;
+    if (i &lt; n.keys.size() &amp;&amp; k == n.keys.get(i)) return true;
+    return !n.kids.isEmpty() &amp;&amp; find(n.kids.get(i), k);
+  }
+  static boolean valid(Node root) { return depth(root) &gt;= 0; }
+  /** yaprakların ortak derinliği; kural bozuksa -1 */
+  private static int depth(Node n) {
+    if (n.keys.isEmpty() || n.keys.size() &gt; 3) return -1;
+    if (n.kids.isEmpty()) return 0;
+    if (n.kids.size() != n.keys.size() + 1) return -1;
+    int d = depth(n.kids.get(0));
+    for (Node c : n.kids) if (depth(c) != d) return -1;
+    return d &lt; 0 ? -1 : d + 1;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="two-four-trees"></div>
+
+</div></main>
+</body>
+</html>

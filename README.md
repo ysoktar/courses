@@ -11,6 +11,7 @@
 | Genel Kimya (KİM 101) | [`/chemistry/`](https://ysoktar.github.io/courses/chemistry/) | TR, EN |
 | Kombinatorik (BİL 133) | [`/combinatorics/`](https://ysoktar.github.io/courses/combinatorics/) | TR, EN |
 | Nesne Yönelimli Programlama (BİL 211) | [`/java/`](https://ysoktar.github.io/courses/java/) | TR, EN |
+| Veri Yapıları (BİL 212) | [`/data-structures/`](https://ysoktar.github.io/courses/data-structures/) | TR, EN |
 | İspanyolca (İSP 001–004) | [`/spanish/`](https://ysoktar.github.io/courses/spanish/) | TR |
 
 Bütün derslerde ortak: tek arama (`/`), her sayfada ders menüsü, dersler arasında korunan dil ve tema, kalınan yer,
@@ -63,9 +64,10 @@ The shared core, in `site/shared/js`:
 | `lecture.js`, `home.js`, `glossary-page.js`, `css/lecture.css` | the frame of a lecture course: its page layout, home page and glossary page |
 | `ui.js`, `stepper.js` | what its tools are built from: controls, stat tiles, line chart, step-by-step playback |
 | `practice.js`, `glossary.js` | its question generator, mock exams and terms in running text |
+| `../java/`, `css/java.css` | Java programs that run in the page: compiler, machine, editor, exercises ([more](courses/java/README.md#files)) |
 
 Shared code never imports from a course (a test checks it). `scripts/lib/site.mjs` lists every address of the site; the dev
-server and the build both use it. The build stamps heading ids, typesets the formulas of machine learning, chemistry and combinatorics, builds the search
+server and the build both use it. The build stamps heading ids, typesets the formulas (machine learning and every lecture course), builds the search
 data, puts a content version into every script and style address, and writes the offline lists and the two ZIP copies
 (parallel computing, machine learning). Nothing generated is committed.
 
@@ -73,7 +75,7 @@ data, puts a content version into every script and style address, and writes the
 
 1. Add it to `site/<course>/js/nav.js`.
 2. Copy an existing page, set `data-page` to its id, and do the same for the other language
-   (`en/<id>.html`; machine learning, chemistry, combinatorics and java `<id>.en.html`; graph theory `i18n/tr/pages/<id>.html`).
+   (`en/<id>.html`; machine learning and the lecture courses `<id>.en.html`; graph theory `i18n/tr/pages/<id>.html`).
 3. `npm test && npm run verify`.
 
 When renaming a page, add the old name to `MOVED` in `site/404.html`.

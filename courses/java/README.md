@@ -19,17 +19,19 @@ ve satır satır izlenebilir. Ders slaytları, laboratuvar ve sınav kâğıtlar
 site/java/
   <page>.html, <page>.en.html   the pages
   js/nav.js                     every page in reading order
-  js/lib/java/                  the compiler and the machine that run Java in the page
-    parse, types, values        reading a program; the types and their rules
-    check                       the type checker: javac's rules and messages; flow.* errors only when the types are right
-    prelude, swing, native      the library: mostly written in Java, the bottom layer in JavaScript
-    run                         the machine: call stack, threads with a seeded scheduler, locks, files, standard input
-    trace                       a run as a list of steps for the step-by-step view
-    explain                     what each kind of error means, in both languages
   js/tools/*.js                 one file per area; loaded when a <div data-widget="name"> comes into view (js/widgets.js)
   js/drill-data.js              the question generators; the answers come from running the program
   js/mock-data.js               the two mock exams
   js/glossary-data.js           the terms
+site/shared/java/               Java in the page, for every course that needs it
+  parse, types, values        reading a program; the types and their rules
+  check                       the type checker: javac's rules and messages; flow.* errors only when the types are right
+  prelude, swing, native      the library: mostly written in Java, the bottom layer in JavaScript
+  run                         the machine: call stack, threads with a seeded scheduler, locks, files, standard input
+  trace                       a run as a list of steps for the step-by-step view
+  explain                     what each kind of error means, in both languages
+  questions                     what question types with programs are made of
+  tools/{java,vary,exercise,window}.js   the editor with its steps, programs with choices, exercises, Swing windows
 courses/java/test/              tests; journeys.mjs: walk-throughs in a browser
 ```
 

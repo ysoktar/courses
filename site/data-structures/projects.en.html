@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programming exercises · Data Structures</title>
+<meta name="description" content="Exercises the size of a lab, checked by tests in the page.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="projects">
+<main><div class="content">
+
+<h1>Programming exercises</h1>
+<p class="lead">The exercises on the topic pages test one idea each. These are the size of a lab: choosing the structure and getting its details right are both up to you. The tests run in the page.</p>
+<div class="callout key" data-label="How to work">
+<ol><li>Read the whole text and underline the <strong>cost required</strong> of every operation. Usually that decides the structure.</li><li>Draw three or four states of the structure on paper: empty, one element, full.</li><li>Write the smallest piece that passes one test, run it, then go on to the next.</li><li>When stuck, struggle on your own for <strong>20 minutes</strong>; then look at the solution, close it, and write it again the next day.</li></ol>
+</div>
+<h2 id="undo">1 · A text field that can undo</h2>
+<p><span class="small muted">Topic 3 · easy · every operation O(1)</span></p><p>Every state that was written is a node of a doubly linked list; <code>now</code> points to the node you are at. <code>undo</code> goes one back, <code>redo</code> one forward; if there is nowhere to go it stays. A <code>write</code> after an undo makes the states ahead unreachable.</p>
+<div data-widget="exercise" data-name="undo"><pre class="start">class Editor {
+  private static class Node {
+    final String text; Node prev, next;
+    Node(String text) { this.text = text; }
+  }
+  private Node now = new Node("");
+  String text() { return now.text; }
+  void write(String text) {
+  }
+  void undo() {
+  }
+  void redo() {
+  }
+  /** how many undos are possible? */
+  int depth() {
+    return 0;
+  }
+}</pre><pre class="tests">    Editor e = new Editor();
+    check("undo when empty", "", () -&gt; { e.undo(); return e.text(); });
+    check("write a, ab, abc", "abc", () -&gt; { e.write("a"); e.write("ab"); e.write("abc"); return e.text(); });
+    check("depth", 3, () -&gt; e.depth());
+    check("undo, undo", "a", () -&gt; { e.undo(); e.undo(); return e.text(); });
+    check("redo", "ab", () -&gt; { e.redo(); return e.text(); });
+    check("write abX, redo", "abX", () -&gt; { e.write("abX"); e.redo(); return e.text(); });
+    check("undo", "ab", () -&gt; { e.undo(); return e.text(); });
+    check("undo × 9", "", () -&gt; { for (int i = 0; i &lt; 9; i++) e.undo(); return e.text(); });</pre><pre class="solution">class Editor {
+  private static class Node {
+    final String text; Node prev, next;
+    Node(String text) { this.text = text; }
+  }
+  private Node now = new Node("");
+  private int depth = 0;
+  String text() { return now.text; }
+  void write(String text) {
+    Node n = new Node(text);
+    n.prev = now;
+    now.next = n;                      // the old nodes ahead can no longer be reached
+    now = n;
+    depth++;
+  }
+  void undo() { if (now.prev != null) { now = now.prev; depth--; } }
+  void redo() { if (now.next != null) { now = now.next; depth++; } }
+  int depth() { return depth; }
+}</pre></div>
+<h2 id="mirror">2 · Mirror segments</h2>
+<p><span class="small muted">Topics 3 and 4 · medium · no new nodes or arrays</span></p><p>You are given a doubly linked list of characters. <code>mirror(a, b)</code>: does the segment from <code>a</code> to <code>b</code> read the same forwards and backwards? Walk from the ends to the middle, O(length). <code>widest(c)</code>: the length of the longest mirror segment with the node <code>c</code> in its middle; this time from the middle outwards.</p>
+<div data-widget="exercise" data-name="mirror"><pre class="start">class Node {
+  final char c; Node prev, next;
+  Node(char c) { this.c = c; }
+  /** the node of character i of s, linked into the whole list */
+  static Node at(String s, int i) {
+    Node first = new Node(s.charAt(0)), last = first;
+    for (int k = 1; k &lt; s.length(); k++) { Node n = new Node(s.charAt(k)); n.prev = last; last.next = n; last = n; }
+    Node p = first;
+    for (int k = 0; k &lt; i; k++) p = p.next;
+    return p;
+  }
+  static Node last(Node n) { while (n.next != null) n = n.next; return n; }
+}
+class Mirror {
+  static boolean mirror(Node a, Node b) {
+    return false;
+  }
+  static int widest(Node c) {
+    return 0;
+  }
+}</pre><pre class="tests">    check("kayak", true, () -&gt; { Node a = Node.at("kayak", 0); return Mirror.mirror(a, Node.last(a)); });
+    check("abba", true, () -&gt; { Node a = Node.at("abba", 0); return Mirror.mirror(a, Node.last(a)); });
+    check("abca", false, () -&gt; { Node a = Node.at("abca", 0); return Mirror.mirror(a, Node.last(a)); });
+    check("x", true, () -&gt; { Node a = Node.at("x", 0); return Mirror.mirror(a, a); });
+    check("x[aba]y", true, () -&gt; { Node a = Node.at("xabay", 1); return Mirror.mirror(a, a.next.next); });
+    check("widest: xabacabay, c", 7, () -&gt; Mirror.widest(Node.at("xabacabay", 4)));
+    check("widest: aba, first a", 1, () -&gt; Mirror.widest(Node.at("aba", 0)));</pre><pre class="solution">class Node {
+  final char c; Node prev, next;
+  Node(char c) { this.c = c; }
+  static Node at(String s, int i) {
+    Node first = new Node(s.charAt(0)), last = first;
+    for (int k = 1; k &lt; s.length(); k++) { Node n = new Node(s.charAt(k)); n.prev = last; last.next = n; last = n; }
+    Node p = first;
+    for (int k = 0; k &lt; i; k++) p = p.next;
+    return p;
+  }
+  static Node last(Node n) { while (n.next != null) n = n.next; return n; }
+}
+class Mirror {
+  static boolean mirror(Node a, Node b) {
+    while (a != b &amp;&amp; a.prev != b) {              // they meet if the length is odd, pass each other if even
+      if (a.c != b.c) return false;
+      a = a.next;
+      b = b.prev;
+    }
+    return true;
+  }
+  static int widest(Node c) {
+    int length = 1;
+    for (Node a = c.prev, b = c.next; a != null &amp;&amp; b != null &amp;&amp; a.c == b.c; a = a.prev, b = b.next) length += 2;
+    return length;
+  }
+}</pre></div>
+<h2 id="printer">3 · The print spooler</h2>
+<p><span class="small muted">Topics 6 and 7 · medium</span></p><p>Jobs are printed in order of arrival. <code>submit(name)</code> joins the queue. <code>print()</code> prints the one in front and returns its name; <code>null</code> if there is none. <code>reprint()</code> takes the one <strong>printed last</strong> from the stack of printed jobs and puts it at the <strong>front</strong> of the queue. Use only one <code>Deque</code> as queue and one as stack; everything O(1).</p>
+<div data-widget="exercise" data-name="printer"><pre class="start">import java.util.*;
+
+class Spooler {
+  private final Deque&lt;String&gt; waiting = new ArrayDeque&lt;&gt;();
+  private final Deque&lt;String&gt; printed = new ArrayDeque&lt;&gt;();
+  void submit(String name) {
+  }
+  String print() {
+    return null;
+  }
+  boolean reprint() {
+    return false;
+  }
+  @Override public String toString() { return waiting + " | " + printed; }     // queue | stack, top first
+}</pre><pre class="tests">    Spooler s = new Spooler();
+    check("print when empty", null, () -&gt; s.print());
+    check("submit a, b, c", "[a, b, c] | []", () -&gt; { s.submit("a"); s.submit("b"); s.submit("c"); return s.toString(); });
+    check("print, print", "a b", () -&gt; s.print() + " " + s.print());
+    check("state", "[c] | [b, a]", () -&gt; s.toString());
+    check("reprint", "true [b, c] | [a]", () -&gt; s.reprint() + " " + s);
+    check("reprint, reprint", "true false [a, b, c] | []", () -&gt; s.reprint() + " " + s.reprint() + " " + s);</pre><pre class="solution">import java.util.*;
+
+class Spooler {
+  private final Deque&lt;String&gt; waiting = new ArrayDeque&lt;&gt;();
+  private final Deque&lt;String&gt; printed = new ArrayDeque&lt;&gt;();
+  void submit(String name) { waiting.addLast(name); }
+  String print() {
+    if (waiting.isEmpty()) return null;
+    String job = waiting.removeFirst();
+    printed.push(job);
+    return job;
+  }
+  boolean reprint() {
+    if (printed.isEmpty()) return false;
+    waiting.addFirst(printed.pop());
+    return true;
+  }
+  @Override public String toString() { return waiting + " | " + printed; }
+}</pre></div>
+<h2 id="deque">4 · A double-ended array list</h2>
+<p><span class="small muted">Topics 7 and 8 · medium · amortised O(1)</span></p><p>Write one structure that can be a stack and a queue: a circular array with adding and removing <strong>at both ends</strong> and <code>get(i)</code> in O(1). When full, the array doubles. Do not use <code>java.util</code>. Take care: when it grows, the contents may wrap around the end of the array.</p>
+<div data-widget="exercise" data-name="deque"><pre class="start">class Ring&lt;E&gt; {
+  @SuppressWarnings("unchecked") private E[] a = (E[]) new Object[2];
+  private int front = 0, size = 0;
+  int size() { return size; }
+  int capacity() { return a.length; }
+  E get(int i) {
+    return null;
+  }
+  void addLast(E e) {
+  }
+  void addFirst(E e) {
+  }
+  E removeFirst() {             // null if empty
+    return null;
+  }
+  E removeLast() {
+    return null;
+  }
+  @Override public String toString() { String s = ""; for (int i = 0; i &lt; size; i++) s += get(i) + " "; return s.trim(); }
+}</pre><pre class="tests">    Ring&lt;Integer&gt; r = new Ring&lt;&gt;();
+    check("removeFirst when empty", null, () -&gt; r.removeFirst());
+    check("addLast 1, 2; addFirst 0", "0 1 2", () -&gt; { r.addLast(1); r.addLast(2); r.addFirst(0); return r.toString(); });
+    check("capacity", 4, () -&gt; r.capacity());
+    check("removeFirst, removeLast", "0 2", () -&gt; r.removeFirst() + " " + r.removeLast());
+    check("addLast 5 … 8", "1 5 6 7 8", () -&gt; { for (int i = 5; i &lt; 9; i++) r.addLast(i); return r.toString(); });
+    check("get(2)", 6, () -&gt; r.get(2));
+    check("add 300, remove 290", "290 299 10", () -&gt; { Ring&lt;Integer&gt; q = new Ring&lt;&gt;(); for (int i = 0; i &lt; 300; i++) q.addLast(i); for (int i = 0; i &lt; 290; i++) q.removeFirst(); return q.get(0) + " " + q.get(9) + " " + q.size(); });</pre><pre class="solution">class Ring&lt;E&gt; {
+  @SuppressWarnings("unchecked") private E[] a = (E[]) new Object[2];
+  private int front = 0, size = 0;
+  int size() { return size; }
+  int capacity() { return a.length; }
+  private int at(int i) { return (front + i) % a.length; }
+  E get(int i) { return a[at(i)]; }
+  @SuppressWarnings("unchecked") private void room() {
+    if (size &lt; a.length) return;
+    E[] b = (E[]) new Object[2 * a.length];
+    for (int i = 0; i &lt; size; i++) b[i] = get(i);        // laid out straight
+    a = b;
+    front = 0;
+  }
+  void addLast(E e) { room(); a[at(size)] = e; size++; }
+  void addFirst(E e) { room(); front = (front - 1 + a.length) % a.length; a[front] = e; size++; }
+  E removeFirst() {
+    if (size == 0) return null;
+    E e = a[front];
+    a[front] = null;                                     // let the garbage collector have it
+    front = at(1);
+    size--;
+    return e;
+  }
+  E removeLast() {
+    if (size == 0) return null;
+    size--;
+    E e = a[at(size)];
+    a[at(size)] = null;
+    return e;
+  }
+  @Override public String toString() { String s = ""; for (int i = 0; i &lt; size; i++) s += get(i) + " "; return s.trim(); }
+}</pre></div>
+<h2 id="landing">5 · The landing order</h2>
+<p><span class="small muted">Topics 10 and 11 · hard</span></p><p>Every plane waiting in the air has some fuel left (minutes). <code>land()</code> brings down the one with the least fuel; on a tie the one that came first. After every landing the fuel of <strong>everybody waiting</strong> drops by 5. Do not update all items one by one: keep a shared counter of the time that has passed and use <em>fuel on arrival + time passed until then</em> as the key, that is, the moment the fuel runs out. Then all operations stay O(log n). The text returned: name and fuel at landing.</p>
+<div data-widget="exercise" data-name="landing"><pre class="start">import java.util.*;
+
+class Tower {
+  private static class Plane {
+    final String name; final int empty, order;           // empty: the moment the fuel runs out
+    Plane(String name, int empty, int order) { this.name = name; this.empty = empty; this.order = order; }
+  }
+  private final PriorityQueue&lt;Plane&gt; air = new PriorityQueue&lt;&gt;(Comparator.comparingInt((Plane p) -&gt; p.empty));
+  private int time = 0, count = 0;
+  void arrive(String name, int fuel) {
+  }
+  String land() {
+    return null;
+  }
+}</pre><pre class="tests">    Tower t = new Tower();
+    check("empty", null, () -&gt; t.land());
+    check("A 30, B 12, C 20", "B 12", () -&gt; { t.arrive("A", 30); t.arrive("B", 12); t.arrive("C", 20); return t.land(); });
+    check("+ D 18", "C 15", () -&gt; { t.arrive("D", 18); return t.land(); });
+    check("+ E 13", "D 13", () -&gt; { t.arrive("E", 13); return t.land(); });
+    check("the rest", "E 8, A 10, null", () -&gt; t.land() + ", " + t.land() + ", " + t.land());
+    check("a tie: first come", "p0 9 p1 4 p2 -1", () -&gt; { Tower u = new Tower(); for (int i = 0; i &lt; 3; i++) u.arrive("p" + i, 9); return u.land() + " " + u.land() + " " + u.land(); });</pre><pre class="solution">import java.util.*;
+
+class Tower {
+  private static class Plane {
+    final String name; final int empty, order;
+    Plane(String name, int empty, int order) { this.name = name; this.empty = empty; this.order = order; }
+  }
+  private final PriorityQueue&lt;Plane&gt; air = new PriorityQueue&lt;&gt;(Comparator.comparingInt((Plane p) -&gt; p.empty).thenComparingInt(p -&gt; p.order));
+  private int time = 0, count = 0;
+  void arrive(String name, int fuel) { air.add(new Plane(name, time + fuel, count++)); }
+  String land() {
+    if (air.isEmpty()) return null;
+    Plane p = air.remove();
+    String s = p.name + " " + (p.empty - time);
+    time += 5;                                  // everybody's fuel dropped in one go
+    return s;
+  }
+}</pre></div>
+<h2 id="scheduler">6 · A task scheduler</h2>
+<p><span class="small muted">Topic 11 · hard</span></p><p>Write a heap with the largest on top <strong>yourself, in an array</strong>. The constructor turns the given array into a heap in O(n). <code>raise(name, by)</code> increases the priority of a task: to make it O(log n) keep the place of every task in a <code>HashMap</code> and update it at every swap.</p>
+<div data-widget="exercise" data-name="scheduler"><pre class="start">import java.util.*;
+
+class Task {
+  final String name; int priority;
+  Task(String name, int priority) { this.name = name; this.priority = priority; }
+}
+class Scheduler {
+  private final Task[] a;
+  private int n;
+  private final Map&lt;String, Integer&gt; place = new HashMap&lt;&gt;();
+  int swaps = 0;
+  Scheduler(Task[] tasks) {
+    a = tasks.clone();
+    n = a.length;
+  }
+  String next() {               // take out the most important; null if empty
+    return null;
+  }
+  boolean raise(String name, int by) {
+    return false;
+  }
+}</pre><pre class="tests">    Scheduler s = new Scheduler(new Task[]{new Task("mail", 3), new Task("backup", 9), new Task("video", 5), new Task("log", 1), new Task("alarm", 12)});
+    check("next", "alarm", () -&gt; s.next());
+    check("raise(log, 7)", true, () -&gt; s.raise("log", 7));
+    check("raise(missing)", false, () -&gt; s.raise("alarm", 1));
+    check("order", "backup log video mail null", () -&gt; s.next() + " " + s.next() + " " + s.next() + " " + s.next() + " " + s.next());
+    check("building ≤ n swaps", true, () -&gt; { Task[] t = new Task[1000]; for (int i = 0; i &lt; 1000; i++) t[i] = new Task("t" + i, i); Scheduler b = new Scheduler(t); return b.swaps &gt; 0 &amp;&amp; b.swaps &lt;= 1000; });
+    check("1000 tasks in order", true, () -&gt; { Task[] t = new Task[1000]; for (int i = 0; i &lt; 1000; i++) t[i] = new Task("t" + i, i * 37 % 1000); Scheduler b = new Scheduler(t); for (int k = 999; k &gt;= 0; k--) { String w = b.next(); if (w == null || Integer.parseInt(w.substring(1)) * 37 % 1000 != k) return false; } return true; });</pre><pre class="solution">import java.util.*;
+
+class Task {
+  final String name; int priority;
+  Task(String name, int priority) { this.name = name; this.priority = priority; }
+}
+class Scheduler {
+  private final Task[] a;
+  private int n;
+  private final Map&lt;String, Integer&gt; place = new HashMap&lt;&gt;();
+  int swaps = 0;
+  Scheduler(Task[] tasks) {
+    a = tasks.clone();
+    n = a.length;
+    for (int i = 0; i &lt; n; i++) place.put(a[i].name, i);
+    for (int i = n / 2 - 1; i &gt;= 0; i--) down(i);
+  }
+  String next() {
+    if (n == 0) return null;
+    Task best = a[0];
+    swap(0, --n);
+    place.remove(best.name);
+    down(0);
+    return best.name;
+  }
+  boolean raise(String name, int by) {
+    Integer i = place.get(name);
+    if (i == null) return false;
+    a[i].priority += by;
+    up(i);
+    return true;
+  }
+  private void up(int i) {
+    while (i &gt; 0 &amp;&amp; a[(i - 1) / 2].priority &lt; a[i].priority) { swap(i, (i - 1) / 2); i = (i - 1) / 2; }
+  }
+  private void down(int i) {
+    while (2 * i + 1 &lt; n) {
+      int c = 2 * i + 1;
+      if (c + 1 &lt; n &amp;&amp; a[c + 1].priority &gt; a[c].priority) c++;
+      if (a[i].priority &gt;= a[c].priority) return;
+      swap(i, c);
+      i = c;
+    }
+  }
+  private void swap(int i, int j) {
+    Task t = a[i]; a[i] = a[j]; a[j] = t;
+    place.put(a[i].name, i);
+    place.put(a[j].name, j);
+    swaps++;
+  }
+}</pre></div>
+<h2 id="hash">7 · Your own hash table</h2>
+<p><span class="small muted">Topic 12 · hard</span></p><p>A <code>String → Integer</code> table with linear probing that marks deleted cells. The capacity is always <strong>prime</strong>: 7 at first. If (used + deleted + 1) / capacity would exceed 0.7 <strong>before</strong> an insertion, the table grows to the first prime larger than twice its size, and only the living entries are placed again. <code>distance(k)</code>: how many cells beyond its home cell a key is found (0: in its home cell; -1: not there).</p>
+<div data-widget="exercise" data-name="hashmap"><pre class="start">class Table {
+  private static class Entry { final String key; int value; Entry(String key, int value) { this.key = key; this.value = value; } }
+  private static final Entry DEAD = new Entry(null, 0);
+  private Entry[] t = new Entry[7];
+  private int used = 0, dead = 0;
+  int size() { return used; }
+  int capacity() { return t.length; }
+  private int home(String k) { return Math.floorMod(k.hashCode(), t.length); }
+  Integer get(String k) {
+    return null;
+  }
+  void put(String k, int v) {
+  }
+  boolean remove(String k) {
+    return false;
+  }
+  int distance(String k) {
+    return -1;
+  }
+}</pre><pre class="tests">    Table t = new Table();                    // "a" = 97, "h" = 104, "o" = 111: 97 mod 7 = 104 mod 7 = 111 mod 7 = 6
+    check("put a, h, o", 3, () -&gt; { t.put("a", 1); t.put("h", 2); t.put("o", 3); return t.size(); });
+    check("distance", "0 1 2 -1", () -&gt; t.distance("a") + " " + t.distance("h") + " " + t.distance("o") + " " + t.distance("z"));
+    check("put(h, 20): updates", "20 3", () -&gt; { t.put("h", 20); return t.get("h") + " " + t.size(); });
+    check("remove(h), get(o)", "true 3", () -&gt; t.remove("h") + " " + t.get("o"));
+    check("remove(h) again", false, () -&gt; t.remove("h"));
+    check("put(v): into the deleted cell", "1 7", () -&gt; { t.put("v", 4); return t.distance("v") + " " + t.capacity(); });
+    check("growth", "17 1 3 4", () -&gt; { t.put("b", 5); t.put("c", 6); return t.capacity() + " " + t.get("a") + " " + t.get("o") + " " + t.get("v"); });
+    check("2000 keys", "1000 true", () -&gt; { Table m = new Table(); for (int i = 0; i &lt; 2000; i++) m.put("k" + i, i); for (int i = 0; i &lt; 2000; i += 2) m.remove("k" + i); boolean ok = true; for (int i = 0; i &lt; 2000; i++) ok &amp;= i % 2 == 0 ? m.get("k" + i) == null : m.get("k" + i) == i; return m.size() + " " + ok; });</pre><pre class="solution">class Table {
+  private static class Entry { final String key; int value; Entry(String key, int value) { this.key = key; this.value = value; } }
+  private static final Entry DEAD = new Entry(null, 0);
+  private Entry[] t = new Entry[7];
+  private int used = 0, dead = 0;
+  int size() { return used; }
+  int capacity() { return t.length; }
+  private int home(String k) { return Math.floorMod(k.hashCode(), t.length); }
+  /** the cell of the key; -1 if it is not there */
+  private int find(String k) {
+    for (int i = home(k); t[i] != null; i = (i + 1) % t.length) if (t[i] != DEAD &amp;&amp; t[i].key.equals(k)) return i;
+    return -1;
+  }
+  Integer get(String k) { int i = find(k); return i &lt; 0 ? null : Integer.valueOf(t[i].value); }
+  void put(String k, int v) {
+    int i = find(k);
+    if (i &gt;= 0) { t[i].value = v; return; }
+    i = home(k);
+    while (t[i] != null &amp;&amp; t[i] != DEAD) i = (i + 1) % t.length;
+    if (t[i] == null &amp;&amp; 10 * (used + dead + 1) &gt; 7 * t.length) { grow(); put(k, v); return; }
+    if (t[i] == DEAD) dead--;                         // a deleted cell is used again: the load does not grow
+    t[i] = new Entry(k, v);
+    used++;
+  }
+  boolean remove(String k) {
+    int i = find(k);
+    if (i &lt; 0) return false;
+    t[i] = DEAD;
+    used--;
+    dead++;
+    return true;
+  }
+  int distance(String k) { int i = find(k); return i &lt; 0 ? -1 : Math.floorMod(i - home(k), t.length); }
+  private void grow() {
+    Entry[] old = t;
+    int p = 2 * old.length + 1;
+    while (!prime(p)) p++;
+    t = new Entry[p];
+    used = dead = 0;
+    for (Entry e : old) if (e != null &amp;&amp; e != DEAD) put(e.key, e.value);
+  }
+  private static boolean prime(int p) { for (int d = 2; d * d &lt;= p; d++) if (p % d == 0) return false; return true; }
+}</pre></div>
+<h2 id="agenda">8 · An appointment book</h2>
+<p><span class="small muted">Topic 15 · medium</span></p><p>Appointments are intervals \([start, end)\) and must not overlap. <code>book</code> adds a new one if it overlaps with nobody. Do not go through the whole book: in a <code>TreeMap</code> it is enough to look at <strong>two neighbours</strong>, O(log n). <code>firstGap(from, length)</code>: the start of the first free time of this length, from <code>from</code> on.</p>
+<div data-widget="exercise" data-name="agenda"><pre class="start">import java.util.*;
+
+class Agenda {
+  private final TreeMap&lt;Integer, Integer&gt; end = new TreeMap&lt;&gt;();       // start → end
+  boolean book(int start, int stop) {
+    return false;
+  }
+  int firstGap(int from, int length) {
+    return -1;
+  }
+}</pre><pre class="tests">    Agenda a = new Agenda();
+    check("book 9–10, 13–15", "true true", () -&gt; a.book(9, 10) + " " + a.book(13, 15));
+    check("book 10–11: end to end", true, () -&gt; a.book(10, 11));
+    check("book 12–14", false, () -&gt; a.book(12, 14));
+    check("book 8–20: covers all", false, () -&gt; a.book(8, 20));
+    check("book 14–15: inside", false, () -&gt; a.book(14, 15));
+    check("firstGap(9, 2)", 11, () -&gt; a.firstGap(9, 2));
+    check("firstGap(9, 3)", 15, () -&gt; a.firstGap(9, 3));
+    check("firstGap(5, 4)", 5, () -&gt; a.firstGap(5, 4));</pre><pre class="solution">import java.util.*;
+
+class Agenda {
+  private final TreeMap&lt;Integer, Integer&gt; end = new TreeMap&lt;&gt;();
+  boolean book(int start, int stop) {
+    Map.Entry&lt;Integer, Integer&gt; before = end.floorEntry(start);
+    Integer after = end.ceilingKey(start);
+    if (before != null &amp;&amp; before.getValue() &gt; start || after != null &amp;&amp; after &lt; stop) return false;
+    end.put(start, stop);
+    return true;
+  }
+  int firstGap(int from, int length) {
+    Map.Entry&lt;Integer, Integer&gt; before = end.floorEntry(from);
+    int t = before == null ? from : Math.max(from, before.getValue());
+    for (Integer next = end.ceilingKey(t); next != null &amp;&amp; next &lt; t + length; next = end.ceilingKey(t)) t = end.get(next);
+    return t;
+  }
+}</pre></div>
+<h2 id="friends">9 · Friend suggestions</h2>
+<p><span class="small muted">Topics 21 and 22 · medium</span></p><p>The network is built from edges such as <code>"Ada-Can"</code> (undirected). <code>suggest(v)</code>: those who are not friends of <code>v</code> but share a friend; most common friends first, on a tie alphabetical. <code>steps(a, b)</code>: the fewest introductions to get there (-1: impossible).</p>
+<div data-widget="exercise" data-name="friends"><pre class="start">import java.util.*;
+
+class Network {
+  private final Map&lt;String, Set&lt;String&gt;&gt; adj = new TreeMap&lt;&gt;();
+  Network(String... edges) {
+  }
+  List&lt;String&gt; suggest(String v) {
+    return List.of();
+  }
+  int steps(String a, String b) {
+    return -1;
+  }
+}</pre><pre class="tests">    Network n = new Network("Ada-Can", "Ada-Ece", "Can-Ece", "Can-Mia", "Ece-Mia", "Ece-Leo", "Mia-Zoe", "Tom-Uma");
+    check("suggest(Ada)", "[Mia, Leo]", () -&gt; n.suggest("Ada"));
+    check("suggest(Zoe)", "[Can, Ece]", () -&gt; n.suggest("Zoe"));
+    check("suggest(Tom)", "[]", () -&gt; n.suggest("Tom"));
+    check("steps(Ada, Zoe)", 3, () -&gt; n.steps("Ada", "Zoe"));
+    check("steps(Ada, Ada)", 0, () -&gt; n.steps("Ada", "Ada"));
+    check("steps(Ada, Tom)", -1, () -&gt; n.steps("Ada", "Tom"));</pre><pre class="solution">import java.util.*;
+
+class Network {
+  private final Map&lt;String, Set&lt;String&gt;&gt; adj = new TreeMap&lt;&gt;();
+  Network(String... edges) {
+    for (String e : edges) {
+      String[] p = e.split("-");
+      adj.computeIfAbsent(p[0], k -&gt; new TreeSet&lt;&gt;()).add(p[1]);
+      adj.computeIfAbsent(p[1], k -&gt; new TreeSet&lt;&gt;()).add(p[0]);
+    }
+  }
+  List&lt;String&gt; suggest(String v) {
+    Map&lt;String, Integer&gt; common = new TreeMap&lt;&gt;();
+    for (String w : adj.get(v))
+      for (String x : adj.get(w))
+        if (!x.equals(v) &amp;&amp; !adj.get(v).contains(x)) common.merge(x, 1, Integer::sum);
+    List&lt;String&gt; l = new ArrayList&lt;&gt;(common.keySet());            // alphabetical
+    l.sort((a, b) -&gt; common.get(b) - common.get(a));              // a stable sort keeps ties in order
+    return l;
+  }
+  int steps(String a, String b) {
+    Map&lt;String, Integer&gt; dist = new HashMap&lt;&gt;();
+    Queue&lt;String&gt; q = new ArrayDeque&lt;&gt;();
+    dist.put(a, 0);
+    q.add(a);
+    while (!q.isEmpty()) {
+      String v = q.remove();
+      if (v.equals(b)) return dist.get(v);
+      for (String w : adj.get(v)) if (!dist.containsKey(w)) { dist.put(w, dist.get(v) + 1); q.add(w); }
+    }
+    return -1;
+  }
+}</pre></div>
+
+</div></main>
+</body>
+</html>

@@ -2,7 +2,7 @@
 import { toolLoader } from "../../shared/js/lecture.js";
 
 const FILES = {
-  java: () => import("./tools/java.js"), vary: () => import("./tools/vary.js"), exercise: () => import("./tools/exercise.js"), structures: () => import("./tools/structures.js"),
+  java: () => import("../../shared/java/tools/java.js"), vary: () => import("../../shared/java/tools/vary.js"), exercise: () => import("../../shared/java/tools/exercise.js"), structures: () => import("./tools/structures.js"),
   threads: () => import("./tools/threads.js"), flow: () => import("./tools/flow.js"), practice: () => import("./tools/practice.js"),
 };
 /** Tool name → the file it is in. */

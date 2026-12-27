@@ -1,9 +1,9 @@
 // A program with choices in it: <pre>… ⟪int¦long⟫ x …</pre>. Every choice compiles and runs the program again, so the reader
 // sees which combinations compile, and what they print. ⟪1⟫ repeats the first choice.
-import { h, t, button, show, tool } from "../../../shared/js/ui.js";
-import { compile } from "../lib/java/index.js";
-import { Machine } from "../lib/java/run.js";
-import { highlight } from "../lib/java/highlight.js";
+import { h, t, button, show, tool } from "../../js/ui.js";
+import { compile } from "../index.js";
+import { Machine } from "../run.js";
+import { highlight } from "../highlight.js";
 import { consoleBox, execute, problems } from "./java.js";
 import { windows } from "./window.js";
 

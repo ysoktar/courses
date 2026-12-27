@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compile, run } from "../../../site/java/js/lib/java/index.js";
-import { HAS_JAVA, heads, programs, real } from "./javac.mjs";
+import { compile, run } from "../../../site/shared/java/index.js";
+import { HAS_JAVA, heads, programs, real } from "../../../test/java/javac.mjs";
 
 const RUN = programs(new URL("programs/run.txt", import.meta.url)), ERRORS = programs(new URL("programs/errors.txt", import.meta.url));
 

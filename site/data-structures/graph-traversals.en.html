@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph traversals · Data Structures</title>
+<meta name="description" content="DFS and BFS, shortest-path trees, connected components, nodes two steps away.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="graph-traversals">
+<main><div class="content">
+
+<h1>Graph traversals</h1>
+<p class="lead">Walking a tree you cannot get lost; a graph has cycles, and you may go round for ever. The remedy is to mark where you have been. One question is left: do you keep those waiting on a stack or in a queue? The choice gives two different algorithms.</p>
+<div class="callout goals"><ul>
+<li>write the order of visits of DFS and BFS by hand</li>
+<li>tell tree edges, back edges and cross edges apart</li>
+<li>explain why BFS finds shortest paths</li>
+<li>find components, cycles and paths with one traversal</li>
+</ul></div>
+<h2 id="both">Two explorers</h2>
+<p><strong>DFS</strong> (deep first): takes a path, goes as far as it can, and at a dead end returns to the last crossing. Its memory is a <em>stack</em> (with recursion, the call stack). <strong>BFS</strong> (wide first): spreads like a ring on water; first those one step away, then two. Its memory is a <em>queue</em>.</p>
+<div data-widget="search"></div>
+<div class="callout tip" data-label="In an exam">
+<p>You must be told in which order neighbours are tried; usually alphabetical. With another order the visits and the tree change, but in BFS <strong>the levels do not</strong>.</p>
+</div>
+<h2 id="cost" data-toc="Time: O(n + m)">Time: \(O(n + m)\)</h2>
+<p>Every vertex is marked once. At each vertex its neighbours are looked at: \(\sum \deg(v) = 2m\) in all. This holds <strong>with adjacency lists</strong>. With a matrix, scanning the row of each vertex takes \(n\): \(O(n^2)\). With an edge list all edges are scanned for every vertex: \(O(nm)\).</p>
+<h2 id="edges">What do the edges tell?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Leads to a new vertex</th><th>Leads to a seen vertex (undirected graph)</th></tr></thead><tbody><tr><td>DFS</td><td>tree edge</td><td><strong>back edge</strong>: always leads to an ancestor → there is a cycle</td></tr><tr><td>BFS</td><td>tree edge</td><td><strong>cross edge</strong>: leads to the same or the next level</td></tr></tbody></table></div>
+<h2 id="shortest">BFS finds shortest paths</h2>
+<p>The queue hands out vertices in order of distance: all those at distance \(i\) leave before those at \(i+1\). When a vertex is first seen, no shorter way to it can exist. For the path itself, remember <strong>from whom</strong> each vertex was reached and walk back from the end:</p>
+<div data-widget="java" data-title="The way with fewest changes" data-predict="2"><pre>import java.util.*;
+
+public class Main {
+  static List&lt;String&gt; path(Map&lt;String, List&lt;String&gt;&gt; g, String from, String to) {
+    Map&lt;String, String&gt; parent = new HashMap&lt;&gt;();
+    Queue&lt;String&gt; q = new ArrayDeque&lt;&gt;();
+    parent.put(from, null);
+    q.add(from);
+    while (!q.isEmpty()) {
+      String v = q.remove();
+      if (v.equals(to)) break;
+      for (String w : g.get(v)) if (!parent.containsKey(w)) { parent.put(w, v); q.add(w); }
+    }
+    LinkedList&lt;String&gt; p = new LinkedList&lt;&gt;();
+    if (parent.containsKey(to)) for (String v = to; v != null; v = parent.get(v)) p.addFirst(v);
+    return p;                                          // empty if it cannot be reached
+  }
+  public static void main(String[] args) {
+    Map&lt;String, List&lt;String&gt;&gt; g = Map.of("A", List.of("B", "C"), "B", List.of("A", "C", "D"), "C", List.of("A", "B", "E"),
+        "D", List.of("B", "E", "F"), "E", List.of("C", "D", "F"), "F", List.of("D", "E"), "G", List.of("H"), "H", List.of("G"));
+    System.out.println(path(g, "A", "F"));
+    System.out.println(path(g, "A", "G"));
+  }
+}</pre></div>
+<div class="callout warning" data-label="“Shortest” = fewest edges">
+<p>If edges have lengths (kilometres, prices) BFS is not enough: a path with fewer edges may be longer. That problem is solved by Dijkstra's algorithm with a priority queue, a topic of the algorithms course.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>What happens in BFS if we mark a vertex when it <em>leaves</em> the queue instead of when it <em>enters</em>?</p>
+<ol>
+<li data-why="Think of a vertex with two neighbours in the queue.">Nothing changes</li>
+<li>A vertex may enter the queue several times</li>
+<li data-why="The first time it leaves, the distance is still right; but space and time are wasted.">Shortest paths go wrong</li>
+</ol>
+<div class="explain">Until the vertex leaves, every neighbour that sees it adds it again: the queue may grow to size m. Mark on entry.</div>
+</div>
+<h2 id="uses">What one traversal solves</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Question</th><th>How?</th></tr></thead><tbody><tr><td>connected? how many components?</td><td>start a new traversal from every unseen vertex; the number of starts is the number of components</td></tr><tr><td>is there a path from \(u\) to \(v\)?</td><td>either</td></tr><tr><td>the path with fewest edges</td><td>BFS only</td></tr><tr><td>is there a cycle? (undirected)</td><td>a back edge in DFS, not counting the edge to the parent</td></tr><tr><td>mazes, sudoku</td><td>DFS: try, and go back if it fails</td></tr></tbody></table></div>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> <code>components</code>: the number of connected components. <code>distance</code>: the fewest edges (-1 if it cannot be reached). The vertices are \(0 \dots n-1\), <code>g[v]</code> is the array of neighbours.</p>
+<div data-widget="exercise" data-name="traversals"><pre class="start">import java.util.*;
+
+class Walk {
+  static int components(int[][] g) {
+    return 0;
+  }
+  static int distance(int[][] g, int from, int to) {
+    return -1;
+  }
+}</pre><pre class="tests">    int[][] g = {{1, 2}, {0, 2, 3}, {0, 1, 4}, {1, 4, 5}, {2, 3, 5}, {3, 4}, {7}, {6}, {}};
+    check("components", 3, () -&gt; Walk.components(g));
+    check("components(empty)", 0, () -&gt; Walk.components(new int[0][]));
+    check("distance(0, 5)", 3, () -&gt; Walk.distance(g, 0, 5));
+    check("distance(4, 4)", 0, () -&gt; Walk.distance(g, 4, 4));
+    check("distance(0, 7)", -1, () -&gt; Walk.distance(g, 0, 7));</pre><pre class="solution">import java.util.*;
+
+class Walk {
+  /** distances from `from`; -1 where it does not reach */
+  private static void bfs(int[][] g, int from, int[] dist) {
+    Queue&lt;Integer&gt; q = new ArrayDeque&lt;&gt;();
+    dist[from] = 0;
+    q.add(from);
+    while (!q.isEmpty()) {
+      int v = q.remove();
+      for (int w : g[v]) if (dist[w] &lt; 0) { dist[w] = dist[v] + 1; q.add(w); }
+    }
+  }
+  static int components(int[][] g) {
+    int[] dist = new int[g.length];
+    Arrays.fill(dist, -1);
+    int count = 0;
+    for (int v = 0; v &lt; g.length; v++) if (dist[v] &lt; 0) { count++; bfs(g, v, dist); }
+    return count;
+  }
+  static int distance(int[][] g, int from, int to) {
+    int[] dist = new int[g.length];
+    Arrays.fill(dist, -1);
+    bfs(g, from, dist);
+    return dist[to];
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="graph-traversals"></div>
+
+</div></main>
+</body>
+</html>

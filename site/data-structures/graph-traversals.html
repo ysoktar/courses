@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Çizge dolaşmaları · Veri Yapıları</title>
+<meta name="description" content="DFS ve BFS, en kısa yol ağacı, bağlı bileşenler, iki adım uzaktakiler.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="graph-traversals">
+<main><div class="content">
+
+<h1>Çizge dolaşmaları</h1>
+<p class="lead">Ağaçta dolaşırken kaybolmazsınız; çizgede çevrimler vardır ve dönüp durabilirsiniz. Çözüm, gördüğünüz yeri işaretlemek. Geriye tek bir soru kalır: sırada bekleyenleri yığıtta mı tutacaksınız, kuyrukta mı? Bu seçim iki ayrı algoritma doğurur.</p>
+<div class="callout goals"><ul>
+<li>DFS ve BFS'nin ziyaret sırasını elle yazmak</li>
+<li>Ağaç kenarı, geri kenar ve çapraz kenarı ayırmak</li>
+<li>BFS'nin neden en kısa yolu bulduğunu açıklamak</li>
+<li>Bileşenleri, çevrimi ve yolu bir dolaşmayla bulmak</li>
+</ul></div>
+<h2 id="both">İki kâşif</h2>
+<p><strong>DFS</strong> (derine): bir yola girer, gidebildiği kadar gider, çıkmazda son kavşağa döner. Belleği bir <em>yığıttır</em> (özyinelemede çağrı yığıtı). <strong>BFS</strong> (enine): su halkası gibi yayılır; önce bir adım uzaktakiler, sonra iki. Belleği bir <em>kuyruktur</em>.</p>
+<div data-widget="search"></div>
+<div class="callout tip" data-label="Sınavda">
+<p>Komşuların hangi sırayla deneneceği söylenmelidir; çoğunlukla alfabetik. Sıra değişirse ziyaret sırası ve ağaç da değişir, ama BFS'de <strong>düzeyler değişmez</strong>.</p>
+</div>
+<h2 id="cost" data-toc="Süre: O(n + m)">Süre: \(O(n + m)\)</h2>
+<p>Her düğüm bir kez işaretlenir. Her düğümde komşularına bakılır: toplam \(\sum \deg(v) = 2m\). Bu, <strong>komşuluk listesiyle</strong> geçerlidir. Matriste her düğümün satırını taramak \(n\) sürer: \(O(n^2)\). Kenar listesinde her düğüm için bütün kenarlar taranır: \(O(nm)\).</p>
+<h2 id="edges">Kenarlar ne söyler?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Yeni düğüme götüren</th><th>Görülmüş düğüme götüren (yönsüz çizge)</th></tr></thead><tbody><tr><td>DFS</td><td>ağaç kenarı</td><td><strong>geri kenar</strong>: her zaman bir ataya gider → çevrim var</td></tr><tr><td>BFS</td><td>ağaç kenarı</td><td><strong>çapraz kenar</strong>: aynı ya da bir sonraki düzeye gider</td></tr></tbody></table></div>
+<h2 id="shortest">BFS en kısa yolu bulur</h2>
+<p>Kuyruk düğümleri uzaklık sırasıyla verir: \(i\) uzaklığındakilerin hepsi, \(i+1\) uzaklığındakilerden önce çıkar. Bir düğüm ilk görüldüğünde ona daha kısa yoldan gelinemez. Yolun kendisi için her düğümün <strong>kimden</strong> geldiğini saklayıp sondan başa yürüyün:</p>
+<div data-widget="java" data-title="En az aktarmalı yol" data-predict="2"><pre>import java.util.*;
+
+public class Main {
+  static List&lt;String&gt; path(Map&lt;String, List&lt;String&gt;&gt; g, String from, String to) {
+    Map&lt;String, String&gt; parent = new HashMap&lt;&gt;();
+    Queue&lt;String&gt; q = new ArrayDeque&lt;&gt;();
+    parent.put(from, null);
+    q.add(from);
+    while (!q.isEmpty()) {
+      String v = q.remove();
+      if (v.equals(to)) break;
+      for (String w : g.get(v)) if (!parent.containsKey(w)) { parent.put(w, v); q.add(w); }
+    }
+    LinkedList&lt;String&gt; p = new LinkedList&lt;&gt;();
+    if (parent.containsKey(to)) for (String v = to; v != null; v = parent.get(v)) p.addFirst(v);
+    return p;                                          // ulaşılmıyorsa boş
+  }
+  public static void main(String[] args) {
+    Map&lt;String, List&lt;String&gt;&gt; g = Map.of("A", List.of("B", "C"), "B", List.of("A", "C", "D"), "C", List.of("A", "B", "E"),
+        "D", List.of("B", "E", "F"), "E", List.of("C", "D", "F"), "F", List.of("D", "E"), "G", List.of("H"), "H", List.of("G"));
+    System.out.println(path(g, "A", "F"));
+    System.out.println(path(g, "A", "G"));
+  }
+}</pre></div>
+<div class="callout warning" data-label="“En kısa” = en az kenar">
+<p>Kenarların uzunluğu varsa (kilometre, ücret) BFS yetmez: az kenarlı yol daha uzun olabilir. O problemi öncelikli kuyruk kullanan Dijkstra çözer; Algoritmalar dersinin konusudur.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>İşaretlemeyi kuyruğa <em>girerken</em> değil de kuyruktan <em>çıkarken</em> yapsak BFS'de ne olur?</p>
+<ol>
+<li data-why="İki komşusu olan bir düğümü düşünün.">Hiçbir şey değişmez</li>
+<li>Aynı düğüm kuyruğa birden çok kez girebilir</li>
+<li data-why="İlk çıkışta yine doğru uzaklık bulunur; ama yer ve zaman boşa gider.">En kısa yol bozulur</li>
+</ol>
+<div class="explain">Bir düğüm çıkana dek onu gören her komşu yeniden ekler: kuyruk m büyüklüğüne varabilir. Girerken işaretleyin.</div>
+</div>
+<h2 id="uses">Bir dolaşmayla çözülenler</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Soru</th><th>Nasıl?</th></tr></thead><tbody><tr><td>bağlı mı? kaç bileşen?</td><td>görülmemiş her düğümden yeni bir dolaşma başlat; başlatma sayısı bileşen sayısıdır</td></tr><tr><td>\(u\)'dan \(v\)'ye yol var mı?</td><td>ikisi de</td></tr><tr><td>en az kenarlı yol</td><td>yalnız BFS</td></tr><tr><td>çevrim var mı? (yönsüz)</td><td>DFS'de geri kenar, ebeveyne giden kenar sayılmadan</td></tr><tr><td>labirent, sudoku</td><td>DFS: dene, olmazsa geri dön</td></tr></tbody></table></div>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> <code>components</code>: bağlı bileşen sayısı. <code>distance</code>: en az kaç kenar (ulaşılmıyorsa -1). Düğümler \(0 \dots n-1\), <code>g[v]</code> komşuların dizisi.</p>
+<div data-widget="exercise" data-name="traversals"><pre class="start">import java.util.*;
+
+class Walk {
+  static int components(int[][] g) {
+    return 0;
+  }
+  static int distance(int[][] g, int from, int to) {
+    return -1;
+  }
+}</pre><pre class="tests">    int[][] g = {{1, 2}, {0, 2, 3}, {0, 1, 4}, {1, 4, 5}, {2, 3, 5}, {3, 4}, {7}, {6}, {}};
+    check("components", 3, () -&gt; Walk.components(g));
+    check("components(boş)", 0, () -&gt; Walk.components(new int[0][]));
+    check("distance(0, 5)", 3, () -&gt; Walk.distance(g, 0, 5));
+    check("distance(4, 4)", 0, () -&gt; Walk.distance(g, 4, 4));
+    check("distance(0, 7)", -1, () -&gt; Walk.distance(g, 0, 7));</pre><pre class="solution">import java.util.*;
+
+class Walk {
+  /** from'dan uzaklıklar; ulaşılmayan -1 */
+  private static void bfs(int[][] g, int from, int[] dist) {
+    Queue&lt;Integer&gt; q = new ArrayDeque&lt;&gt;();
+    dist[from] = 0;
+    q.add(from);
+    while (!q.isEmpty()) {
+      int v = q.remove();
+      for (int w : g[v]) if (dist[w] &lt; 0) { dist[w] = dist[v] + 1; q.add(w); }
+    }
+  }
+  static int components(int[][] g) {
+    int[] dist = new int[g.length];
+    Arrays.fill(dist, -1);
+    int count = 0;
+    for (int v = 0; v &lt; g.length; v++) if (dist[v] &lt; 0) { count++; bfs(g, v, dist); }
+    return count;
+  }
+  static int distance(int[][] g, int from, int to) {
+    int[] dist = new int[g.length];
+    Arrays.fill(dist, -1);
+    bfs(g, from, dist);
+    return dist[to];
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="graph-traversals"></div>
+
+</div></main>
+</body>
+</html>

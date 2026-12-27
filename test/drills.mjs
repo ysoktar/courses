@@ -13,11 +13,11 @@ export function questionTests({ course, DRILLS, TOOLS, NAV, look, draws = 120 })
     assert.deepEqual(NAV.flatMap((p) => p.items.filter((it) => it.num && !pages.has(it.id)).map((it) => it.id)), []);
   });
   for (const [i, d] of DRILLS.entries()) test(`practice: ${d.page}, ${d.name}`, () => {
-    const r = randomFrom(lcg(1 + i * 97)), seen = new Set(), places = new Set();
+    const r = randomFrom(lcg(1 + i * 97)), seen = new Set(), shown = new Set(), places = new Set();
     for (let k = 0; k < draws; k++) {
-      const q = d.make(r), key = q.q + (q.code ?? ""); if (!seen.has(key)) look?.(q, `${d.page} ${d.name} ${k}`, k); seen.add(key);
+      const q = d.make(r), key = q.q + (q.code ?? ""); if (!shown.has(key)) look?.(q, `${d.page} ${d.name} ${k}`, k); shown.add(key); seen.add(key + (q.options ?? ""));
       assert.ok(q.steps.length > 0 && q.steps.every(Boolean));
-      assert.doesNotMatch([q.q, ...q.steps, ...(q.options ?? [])].join(), /NaN|undefined|Infinity|\[object/, q.q);
+      assert.doesNotMatch([q.q, ...q.steps, ...(q.options ?? [])].join().replace(/null (\d|false)|[(,] ?null|null dışında|null|new Object/g, ""), /NaN|undefined|Infinity|\[object/, q.q);
       if (q.options) {
         places.add(q.answer);
         assert.ok(q.options[q.answer] && [2, 4].includes(q.options.length), `${q.q}\n${q.code}\n${q.options.join(" | ")}`);
@@ -28,7 +28,7 @@ export function questionTests({ course, DRILLS, TOOLS, NAV, look, draws = 120 })
         assert.ok(q.steps.at(-1).includes(String(q.answer)), `${q.q} → ${q.answer}: ${q.steps.join(" | ")}`);
       }
     }
-    assert.ok(seen.size > 4, `${seen.size} different questions`);
+    assert.ok(seen.size > 5, `${seen.size} different questions`);
     if (places.size) assert.ok(places.size >= 2);
   });
   test("every tool named on a page exists, and every tool is used", () => {

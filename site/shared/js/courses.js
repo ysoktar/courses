@@ -87,6 +87,13 @@ export const COURSES = [
     logo: '<path d="M3.500 22c5.500 0 6-16 10.500-16s5 16 10.500 16" stroke="var(--text-2)" stroke-width="1.800" fill="none" stroke-linecap="round"/><path d="M14 6c4.500 0 5 16 10.500 16H14z" fill="var(--accent)"/>',
   },
   {
+    id: "statistics", code: "END 214", layout: "suffix", accent: ["#4a4fc4", "#a7abf8"],
+    title: "Olasılık ve İstatistik II", title_en: "Probability and Statistics II", brand: "İstatistik II", brand_en: "Statistics II",
+    desc: "Veriyi özetlemekten regresyona yirmi dokuz konu; kendi verinizle tablo, grafik, güven aralığı ve test kuran araçlarla.",
+    desc_en: "Twenty-nine topics from describing data to regression, with tools that build tables, charts, intervals and tests from your own data.",
+    logo: '<path d="M4 4v20h20" stroke="var(--text-2)" stroke-width="1.800" fill="none" stroke-linecap="round"/><path d="M7 21L23 7" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/><g fill="var(--accent)"><circle cx="9" cy="16" r="1.900"/><circle cx="13" cy="19" r="1.900"/><circle cx="16.500" cy="10" r="1.900"/><circle cx="21" cy="12.500" r="1.900"/></g>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

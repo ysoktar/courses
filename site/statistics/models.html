@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model dağılımlar ve momentler · Olasılık ve İstatistik II</title>
+<meta name="description" content="Tahminde kullanacağımız dağılımlar, momentleri, en küçük ve en büyüğün yoğunluğu.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="models">
+<main><div class="content">
+
+<h1>Model dağılımlar ve momentler</h1>
+<p class="lead">Tahmin, “veri şu aileden bir dağılımdan geldi; ama ailenin hangi üyesinden?” sorusudur. Aileleri, her birinin parametresini ve momentlerini elinizin altında tutmanız gerekir.</p>
+<div class="callout goals"><ul>
+<li>Bir durumu uygun dağılım ailesine yerleştirmek</li>
+<li>Bir yoğunluğun k. momentini integralle bulmak</li>
+<li>En küçük ve en büyük gözlemin dağılımını yazmak</li>
+</ul></div>
+<h2 id="families">Sık kullanılan aileler</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Aile</th><th>Olasılık ya da yoğunluk</th><th>Ortalama</th><th>Varyans</th><th>Tipik soru</th></tr></thead><tbody><tr><td>Bernoulli\((p)\)</td><td>\(p^x(1-p)^{1-x},\ x = 0, 1\)</td><td>\(p\)</td><td>\(p(1-p)\)</td><td>parça kusurlu mu?</td></tr><tr><td>Binom\((m, p)\)</td><td>\(\binom mx p^x(1-p)^{m-x}\)</td><td>\(mp\)</td><td>\(mp(1-p)\)</td><td>\(m\) parçada kaç kusurlu?</td></tr><tr><td>Geometrik\((p)\)</td><td>\(p(1-p)^{x-1},\ x \ge 1\)</td><td>\(1/p\)</td><td>\((1-p)/p^2\)</td><td>ilk başarı kaçıncı denemede?</td></tr><tr><td>Poisson\((\lambda)\)</td><td>\(e^{-\lambda}\lambda^x/x!\)</td><td>\(\lambda\)</td><td>\(\lambda\)</td><td>saatte kaç arıza?</td></tr><tr><td>Üstel</td><td>\(\frac1\lambda e^{-x/\lambda},\ x > 0\)</td><td>\(\lambda\)</td><td>\(\lambda^2\)</td><td>iki arıza arası süre?</td></tr><tr><td>Gama\((\alpha, \beta)\)</td><td>\(\dfrac{x^{\alpha-1}e^{-x/\beta}}{\Gamma(\alpha)\beta^\alpha}\)</td><td>\(\alpha\beta\)</td><td>\(\alpha\beta^2\)</td><td>\(\alpha\). arızaya kadar süre?</td></tr><tr><td>Düzgün\((a, b)\)</td><td>\(\dfrac{1}{b - a}\)</td><td>\(\dfrac{a+b}2\)</td><td>\(\dfrac{(b-a)^2}{12}\)</td><td>yuvarlama hatası?</td></tr><tr><td>Normal\((\mu, \sigma^2)\)</td><td>\(\frac{1}{\sigma\sqrt{2\pi}}e^{-(x-\mu)^2/2\sigma^2}\)</td><td>\(\mu\)</td><td>\(\sigma^2\)</td><td>ölçüm, uzunluk, kütle</td></tr></tbody></table></div>
+<div class="callout warning" data-label="Üstelde λ ne demek?">
+<p>Bu derste \(\lambda\) <strong>ortalamadır</strong>: \(f(x) = \frac1\lambda e^{-x/\lambda}\). Birçok kaynakta \(\lambda\) <strong>hızdır</strong>: \(f(x) = \lambda e^{-\lambda x}\), ortalama \(1/\lambda\). Soruda hangisinin yazıldığına bakın; tahmin edici de ona göre \(\bar x\) ya da \(1/\bar x\) çıkar.</p>
+</div>
+<h2 id="moments">Momentler</h2>
+<div class="formula"><div class="formula-name">k. moment</div>
+\[\mu_k = E[X^k] = \int_{-\infty}^{\infty} x^k f(x)\,dx, \qquad \operatorname{Var}(X) = \mu_2 - \mu_1^2\]
+</div>
+<div class="callout example" data-label="Bir güç yoğunluğu">
+<p>\(f(x) = \theta x^{\theta - 1}\), \(0 < x < 1\), \(\theta > 0\).</p>
+\[E[X^k] = \int_0^1 \theta x^{k + \theta - 1}dx = \frac{\theta}{\theta + k}, \qquad E[X] = \frac{\theta}{\theta + 1}, \qquad \operatorname{Var}(X) = \frac{\theta}{\theta + 2} - \frac{\theta^2}{(\theta + 1)^2} = \frac{\theta}{(\theta + 1)^2(\theta + 2)}\]
+<p>Denetim: \(\theta = 1\) düzgün dağılımdır; ortalama \(\frac12\), varyans \(\frac1{4 \cdot 3} = \frac1{12}\). Doğru.</p>
+</div>
+<div class="callout example" data-label="Üstelin momentleri tek hamlede">
+\[E[X^k] = \int_0^\infty x^k\,\tfrac1\lambda e^{-x/\lambda}dx \overset{u = x/\lambda}{=} \lambda^k\int_0^\infty u^k e^{-u}du = \lambda^k\,\Gamma(k + 1) = k!\,\lambda^k\]
+<p>\(E[X] = \lambda\), \(E[X^2] = 2\lambda^2\), \(\operatorname{Var}(X) = \lambda^2\). Gama integrali \(\int_0^\infty u^{a-1}e^{-u}du = \Gamma(a)\), tam sayılarda \((a - 1)!\); bu dersin en çok iş gören integralidir.</p>
+</div>
+<h2 id="extremes">En küçük ve en büyük</h2>
+<p>\(X_1, \dots, X_n\) bağımsız, dağılım fonksiyonu \(F\), yoğunluğu \(f\). En büyüğün \(x\)'ten küçük olması için <em>hepsi</em> küçük olmalı; en küçüğün \(x\)'ten büyük olması için <em>hepsi</em> büyük olmalı:</p>
+<div class="formula"><div class="formula-name">Uçların yoğunluğu</div>
+\[f_{\max}(x) = n\,F(x)^{n-1}f(x), \qquad f_{\min}(x) = n\,\big(1 - F(x)\big)^{n-1}f(x)\]
+</div>
+<div class="callout example" data-label="Düzgün dağılımın en büyüğü">
+<p>\(X_i \sim U(0, \theta)\), \(M = \max X_i\). \(F(x) = x/\theta\) olduğundan</p>
+\[f_M(x) = \frac{n x^{n-1}}{\theta^n}, \qquad E[M] = \int_0^\theta \frac{n x^n}{\theta^n}dx = \frac{n}{n+1}\theta, \qquad \operatorname{Var}(M) = \frac{n\,\theta^2}{(n+1)^2(n+2)}\]
+</div>
+<div data-widget="extremes"></div>
+<p>Üstel dağılımda bir sürpriz var: en küçük yine üsteldir, ortalaması \(\lambda/n\). On ampulden <em>ilkinin</em> sönmesi, tek bir ampulün ömrünün onda biri kadar sürer.</p>
+<div class="quiz" data-answer="2">
+<p>\(X_i\) üstel, ortalaması 600 saat. Beş parça birlikte çalışmaya başlıyor. İlk arızaya kadar beklenen süre?</p>
+<ol>
+<li data-why="Beş aday arasından en erken olan daha erkendir.">600 saat</li>
+<li>120 saat</li>
+<li data-why="n/(n + 1) düzgün dağılımın en büyüğü içindir.">500 saat</li>
+</ol>
+<div class="explain">\(f_{\min}(x) = 5\,e^{-4x/600}\cdot\frac{1}{600}e^{-x/600} = \frac{1}{120}e^{-x/120}\): ortalaması 120 olan üstel.</div>
+</div>
+<div data-widget="drill" data-topic="models"></div>
+
+</div></main>
+</body>
+</html>

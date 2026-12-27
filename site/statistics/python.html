@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veriyi Python'la özetlemek · Olasılık ve İstatistik II</title>
+<meta name="description" content="pandas ve seaborn ile ilk bakış: describe, groupby, histogram, kutu grafiği.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="python">
+<main><div class="content">
+
+<h1>Veriyi Python'la özetlemek</h1>
+<p class="lead">Elle hesap, bir ölçünün ne olduğunu öğretir; altmış satırlık bir tabloda işi kitaplığa bırakırız. pandas tabloyu tutar, seaborn çizer. Zor olan komut değil, çıktıya sorulacak sorudur.</p>
+<div class="callout goals"><ul>
+<li>Bir CSV dosyasını okuyup ilk beş dakikalık denetimi yapmak</li>
+<li>describe, value_counts, groupby çıktısını yorumlamak</li>
+<li>Histogram, kutu ve serpilme grafiğini kodla çizmek</li>
+</ul></div>
+<h2 id="start">Başlangıç</h2>
+<p>Kodu tarayıcıda çalışan herhangi bir defterde (Jupyter, Colab) deneyebilirsiniz.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">import</i> pandas <i class="j-k">as</i> pd</span><span class="jl"><i class="j-k">import</i> seaborn <i class="j-k">as</i> sns</span><span class="jl"><i class="j-k">import</i> matplotlib.pyplot <i class="j-k">as</i> plt</span><span class="jl">​</span><span class="jl">df = pd.<i class="j-m">read_csv</i>(<i class="j-s">"teslimat.csv"</i>)   <i class="j-c"># dosyanın ilk satırı sütun adları</i></span><span class="jl">df.shape                           <i class="j-c"># (satır, sütun)</i></span><span class="jl">df.<i class="j-m">head</i>()                          <i class="j-c"># ilk beş kayıt</i></span></code></pre>
+<h2 id="tour">Dokuz komutta bir veri</h2>
+<p>Sırayla seçin. Her çıktıda, altındaki yorumu okumadan önce “bundan ne öğrendim?” diye sorun.</p>
+<div data-widget="pandas" data-op="head"></div>
+<div class="callout key" data-label="Keşfin sırası">
+<ol><li><strong>Boyut ve tür</strong>: kaç satır, hangi sütun sayı, hangisi metin?</li><li><strong>Eksikler</strong>: <code>df.isna().sum()</code></li><li><strong>Tek değişken</strong>: dağılımın biçimi, merkezi, uçları.</li><li><strong>İki değişken</strong>: grup karşılaştırması ya da serpilme.</li><li><strong>Soru</strong>: gördüğünüz fark rastlantı olabilir mi? Bunun yanıtı <a href="testing.html">testlerde</a>.</li></ol>
+</div>
+<h2 id="same">Elle bulduğum sayı neden farklı?</h2>
+<ul><li><strong>Varyans</strong>: <code>df["sure"].var()</code> \(n - 1\)'e böler (örneklem). NumPy'ın <code>np.var(x)</code>'i ise \(n\)'ye; \(n - 1\) için <code>np.var(x, ddof=1)</code>.</li><li><strong>Çeyrekler</strong>: pandas sıralı verinin \(q(n - 1)\) konumunda <em>aradeğerleme</em> yapar; biz yarıların medyanını alıyoruz. Büyük veride fark kaybolur.</li></ul>
+<div data-widget="quartiles"></div>
+<h2 id="own">Kendi hesabınız, on satırda</h2>
+<p>Hazır fonksiyona güvenmeden önce bir kez kendiniz yazın:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">def</i> <i class="j-m">summary</i>(x):</span><span class="jl">    n = <i class="j-m">len</i>(x)</span><span class="jl">    mean = <i class="j-m">sum</i>(x) / n</span><span class="jl">    s2 = <i class="j-m">sum</i>((v - mean) ** <i class="j-n">2</i> <i class="j-k">for</i> v <i class="j-k">in</i> x) / (n - <i class="j-n">1</i>)</span><span class="jl">    y = <i class="j-m">sorted</i>(x)</span><span class="jl">    mid = n // <i class="j-n">2</i></span><span class="jl">    median = y[mid] <i class="j-k">if</i> n % <i class="j-n">2</i> == <i class="j-n">1</i> <i class="j-k">else</i> (y[mid - <i class="j-n">1</i>] + y[mid]) / <i class="j-n">2</i></span><span class="jl">    <i class="j-k">return</i> {<i class="j-s">"n"</i>: n, <i class="j-s">"mean"</i>: mean, <i class="j-s">"median"</i>: median, <i class="j-s">"s"</i>: s2 ** <i class="j-n">0.5</i>}</span><span class="jl">​</span><span class="jl"><i class="j-m">summary</i>([<i class="j-n">4</i>, <i class="j-n">7</i>, <i class="j-n">8</i>, <i class="j-n">10</i>, <i class="j-n">11</i>, <i class="j-n">15</i>, <i class="j-n">22</i>])   <i class="j-c"># ortalama 11, medyan 10, s ≈ 5.94</i></span></code></pre>
+<div class="callout warning" data-label="Sık yapılan üç hata">
+<ul><li><code>plt.show()</code>'dan önce iki grafik çizmek: üst üste binerler. Araya <code>plt.figure()</code> koyun.</li><li>Metin olarak okunmuş sayı: “12,5” gibi virgüllü dosyalarda <code>pd.read_csv(..., sep=";", decimal=",")</code>.</li><li>Eksik değeri sessizce silmek: <code>dropna()</code> kaç satır götürdü, mutlaka bakın.</li></ul>
+</div>
+<div class="quiz" data-answer="2">
+<p><code>describe()</code> çıktısında bir sütun için mean = 48, 50% = 21, max = 2900. İlk ne yaparsınız?</p>
+<ol>
+<li data-why="Ortalama medyanın iki katından büyük: birkaç değer onu çekiyor.">Ortalamayı rapora yazarım</li>
+<li>En büyük değerlere bakar, dağılımı çizerim</li>
+<li data-why="Neden orada olduğunu bilmeden silinmez.">2900'ü silerim</li>
+</ol>
+<div class="explain"><code>df.nlargest(5, "x")</code> ve bir histogram: hata mı, yoksa doğal bir uzun kuyruk mu?</div>
+</div>
+<div data-widget="drill" data-topic="python"></div>
+
+</div></main>
+</body>
+</html>

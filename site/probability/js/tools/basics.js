@@ -1,9 +1,9 @@
 // Events, counting, conditional probability, Bayes, the three doors, networks, and experiments repeated many times.
 import { h, t, fix, tool, slider, select, choice, field, button, stats, show, chart } from "../../../shared/js/ui.js";
-import { Frac, F, binom, total } from "../lib/num.js";
+import { Frac, F, binom, total } from "../../../shared/js/stats/num.js";
 import { EXPERIMENTS } from "../lib/experiments.js";
 import { NETWORKS, reliability, works } from "../lib/networks.js";
-import { fmt, pr, s } from "./plot.js";
+import { fmt, pr, s } from "../../../shared/js/stats/plot.js";
 
 const PAIRS = Array.from({ length: 36 }, (_, i) => [Math.floor(i / 6) + 1, (i % 6) + 1]);
 export const EVENTS = {

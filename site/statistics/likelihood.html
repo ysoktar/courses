@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>En çok olabilirlik yöntemi · Olasılık ve İstatistik II</title>
+<meta name="description" content="Gözlenen veriyi en olası kılan parametre; dört adım ve türevin yetmediği durum.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="likelihood">
+<main><div class="content">
+
+<h1>En çok olabilirlik yöntemi</h1>
+<p class="lead">Bir para dört atışta üç tura verdi. Turanın olasılığı 0,2 mi, 0,75 mi? İkisi de olabilir, ama ikincisi gördüğünüz şeyi çok daha beklenir kılar. Yöntemin bütün fikri bu: veriyi en iyi açıklayan parametreyi seç.</p>
+<div class="callout goals"><ul>
+<li>Bir model için olabilirlik fonksiyonunu yazmak</li>
+<li>Dört adımda en çok olabilirlik tahminini bulmak</li>
+<li>Türevin işe yaramadığı durumu tanımak</li>
+</ul></div>
+<h2 id="idea">Olabilirlik fonksiyonu</h2>
+<div class="formula"><div class="formula-name">Bağımsız gözlemler için</div>
+\[L(\theta) = f(x_1; \theta)\,f(x_2; \theta)\cdots f(x_n; \theta) = \prod_{i=1}^n f(x_i; \theta)\]
+</div>
+<p>Formül ortak yoğunluğun aynısı, ama bakış tersine dönmüştür: \(x\)'ler artık <em>bilinen sayılar</em>, değişken \(\theta\)'dır. \(L\) bir olasılık dağılımı değildir; \(\theta\) üzerinden alanı 1 olmak zorunda değildir.</p>
+<div class="callout example" data-label="Para">
+<p>Üç tura, bir yazı: \(L(p) = p^3(1 - p)\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>\(p\)</th><th>0,2</th><th>0,4</th><th>0,6</th><th>0,7</th><th>0,75</th><th>0,8</th></tr></thead><tbody><tr><td>\(L(p)\)</td><td>0,0064</td><td>0,0384</td><td>0,0864</td><td>0,1029</td><td><strong>0,1055</strong></td><td>0,1024</td></tr></tbody></table></div>
+</div>
+<h2 id="steps">Dört adım</h2>
+<ol><li>\(L(\theta)\)'yı yazın.</li><li>Logaritmasını alın. \(\ln\) artan olduğu için tepe yer değiştirmez; çarpım toplama döner.</li><li>\(\theta\)'ya göre türevi sıfıra eşitleyip çözün.</li><li>Gerçekten en büyük mü? İkinci türev negatif mi, ya da türev artıdan eksiye mi geçiyor?</li></ol>
+<div class="callout example" data-label="Üstel dağılımın ortalaması">
+<p>\(f(x) = \frac1\lambda e^{-x/\lambda}\):</p>
+\[L(\lambda) = \lambda^{-n}e^{-\sum x_i/\lambda} \;\Rightarrow\; \ln L = -n\ln\lambda - \frac{\sum x_i}{\lambda} \;\Rightarrow\; \frac{d\ln L}{d\lambda} = -\frac n\lambda + \frac{\sum x_i}{\lambda^2} = 0 \;\Rightarrow\; \hat\lambda = \frac{\sum x_i}{n} = \bar x\]
+<p>Türev \(\frac{n}{\lambda^2}(\bar x - \lambda)\) biçiminde yazılır: \(\lambda < \bar x\) iken artı, sonra eksi. Tepe.</p>
+</div>
+<div class="callout example" data-label="Güç yoğunluğu">
+<p>\(f(x) = \theta x^{\theta - 1}\), \(0 < x < 1\). Veri: 0,7; 0,9; 0,5; 0,8.</p>
+\[\ln L = n\ln\theta + (\theta - 1)\sum\ln x_i, \qquad \frac n\theta + \sum\ln x_i = 0 \;\Rightarrow\; \hat\theta = -\frac{n}{\sum\ln x_i} = \frac{4}{1,378} \approx 2,90\]
+<p>\(\ln x_i\)'ler negatif olduğundan sonuç pozitiftir; işareti unutmak en sık hatadır.</p>
+</div>
+<div data-widget="likelihood" data-models="exponential,power,bernoulli,geometric,poisson"></div>
+<details class="disclosure"><summary>Kesikli modeller: Bernoulli, Poisson, geometrik</summary><div class="disclosure-body">
+\[\text{Bernoulli: } \ln L = s\ln p + (n - s)\ln(1 - p),\ s = \textstyle\sum x_i \;\Rightarrow\; \frac sp = \frac{n - s}{1 - p} \;\Rightarrow\; \hat p = \frac sn = \bar x\]
+\[\text{Poisson: } \ln L = -n\lambda + s\ln\lambda - \textstyle\sum\ln x_i! \;\Rightarrow\; \hat\lambda = \bar x\]
+\[\text{Geometrik: } \ln L = n\ln p + (s - n)\ln(1 - p) \;\Rightarrow\; \hat p = \frac ns = \frac1{\bar x}\]
+</div></details>
+<h2 id="two">İki parametre: normal dağılım</h2>
+\[\ln L = -\frac n2\ln(2\pi) - \frac n2\ln\sigma^2 - \frac{1}{2\sigma^2}\sum(x_i - \mu)^2\]
+<p>\(\mu\)'ye göre türev \(\hat\mu = \bar x\) verir. \(\sigma^2\)'ye göre (değişken \(\sigma\) değil \(\sigma^2\)):</p>
+\[-\frac{n}{2\sigma^2} + \frac{\sum(x_i - \bar x)^2}{2\sigma^4} = 0 \;\Rightarrow\; \hat\sigma^2 = \frac1n\sum(x_i - \bar x)^2\]
+<p>Paydada \(n - 1\) değil \(n\) var: en çok olabilirlik <a href="unbiased.html">yansız</a> olmak zorunda değildir.</p>
+<h2 id="edge">Türevin yetmediği yer</h2>
+<p>\(X_i \sim U(0, \theta)\): \(f(x) = \frac1\theta\), ama yalnız \(0 < x < \theta\) iken. O hâlde</p>
+\[L(\theta) = \begin{cases}\theta^{-n}, & \theta \ge \max x_i\\[2pt] 0, & \theta < \max x_i\end{cases}\]
+<p>\(\theta^{-n}\)'nin türevi hiçbir yerde sıfır olmaz. Fonksiyon hep azaldığı için en büyük değer izin verilen <em>en küçük</em> \(\theta\)'dadır: \(\hat\theta = \max x_i\). Kural: <strong>aralığın sınırı parametreye bağlıysa önce çizin</strong>.</p>
+<div data-widget="likelihood" data-models="uniform,triangle"></div>
+<h2 id="invariance">Dönüşüm özelliği</h2>
+<p>\(\hat\theta\), \(\theta\)'nın en çok olabilirlik tahminiyse \(g(\hat\theta)\) de \(g(\theta)\)'nınkidir. Üstel dağılımda ortalama için \(\hat\lambda = \bar x\); öyleyse 100 saatten uzun yaşama olasılığı için tahmin \(e^{-100/\bar x}\)'tir. Yeniden türev almak gerekmez.</p>
+<div class="quiz" data-answer="1">
+<p>\(f(x) = \frac{2x}{\theta^2}\), \(0 < x < \theta\). Veri 3, 5, 2, 4. \(\theta\)'nın en çok olabilirlik tahmini?</p>
+<ol>
+<li>5</li>
+<li data-why="3x̄/2 momentler yönteminin tahminidir.">5.25</li>
+<li data-why="Türev sıfır olmasa da en büyük değer sınırda olabilir.">Yoktur; türev sıfır olmuyor</li>
+</ol>
+<div class="explain">\(L \propto \theta^{-2n}\) azalır ve \(\theta \ge \max x_i = 5\) olmalıdır.</div>
+</div>
+<div data-widget="drill" data-topic="likelihood"></div>
+
+</div></main>
+</body>
+</html>

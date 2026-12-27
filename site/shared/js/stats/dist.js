@@ -1,4 +1,4 @@
-// The distributions of the course. Each is { discrete, lo, hi, p, cdf, mean, var, view: [from, to], draw(random) }; p is the PMF or the PDF.
+// The distributions. Each is { discrete, lo, hi, p, cdf, mean, var, view: [from, to], draw(random) }; p is the PMF or the PDF.
 import { betaI, choose, factorial, gammaP, integral, lgamma, Phi, solve } from "./num.js";
 
 const sum = (f, a, b) => { let s = 0; for (let k = a; k <= b; k++) s += f(k); return s; };

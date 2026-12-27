@@ -15,6 +15,7 @@
 | Sistem Programlama (BİL 214) | [`/systems-programming/`](https://ysoktar.github.io/courses/systems-programming/) | TR, EN |
 | Algoritma Analizi (BİL 331) | [`/algorithms/`](https://ysoktar.github.io/courses/algorithms/) | TR, EN |
 | Olasılık ve İstatistik (BİL 345) | [`/probability/`](https://ysoktar.github.io/courses/probability/) | TR, EN |
+| Olasılık ve İstatistik II (END 214) | [`/statistics/`](https://ysoktar.github.io/courses/statistics/) | TR, EN |
 | İspanyolca (İSP 001–004) | [`/spanish/`](https://ysoktar.github.io/courses/spanish/) | TR |
 
 Bütün derslerde ortak: tek arama (`/`), her sayfada ders menüsü, dersler arasında korunan dil ve tema, kalınan yer,

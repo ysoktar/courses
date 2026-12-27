@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İki ortalamanın farkı için aralık · Olasılık ve İstatistik II</title>
+<meta name="description" content="Bağımsız örneklemler, birleştirilmiş varyans, eşleştirilmiş ölçümler.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="interval-difference">
+<main><div class="content">
+
+<h1>İki ortalamanın farkı için aralık</h1>
+<p class="lead">İki tedarikçi, iki yöntem, önce ve sonra. Soru artık “ne kadar?” değil, “ne kadar <em>fark</em>?”. İlk iş her zaman aynı: ölçümler iki ayrı gruptan mı, yoksa çift çift mi?</p>
+<div class="callout goals"><ul>
+<li>Bağımsız ve eşleştirilmiş örneklemleri ayırt etmek</li>
+<li>Varyans bilgisine göre z, birleştirilmiş t ya da Welch aralığını seçmek</li>
+<li>Aralıkta 0 olup olmadığını yorumlamak</li>
+</ul></div>
+<h2 id="known">Bağımsız örneklemler, varyanslar biliniyor</h2>
+<p>Bağımsız değişkenlerin farkında ortalamalar çıkar, varyanslar <strong>toplanır</strong>:</p>
+<div class="formula"><div class="formula-name">z aralığı</div>
+\[(\bar x_1 - \bar x_2) \pm z_{\alpha/2}\sqrt{\frac{\sigma_1^2}{n_1} + \frac{\sigma_2^2}{n_2}}\]
+</div>
+<div class="callout example" data-label="İki tedarikçinin ipi">
+<p>Kopma kuvveti (kN): birinci tedarikçide \(n_1 = 40\), \(\bar x_1 = 82,4\), \(\sigma_1 = 5\); ikincide \(n_2 = 50\), \(\bar x_2 = 79,1\), \(\sigma_2 = 6\).</p>
+\[3,3 \pm 1,96\sqrt{\tfrac{25}{40} + \tfrac{36}{50}} = 3,3 \pm 1,96\cdot 1,160 = 3,3 \pm 2,27 \;\Rightarrow\; 1,03 < \mu_1 - \mu_2 < 5,57\]
+<p>0 aralıkta değil: birinci ip daha güçlü, farkın 1 ile 5,6 kN arasında olduğunu söyleyebiliriz.</p>
+</div>
+<h2 id="pooled">Bilinmiyor ama eşit: birleştirilmiş varyans</h2>
+<p>İki grup aynı \(\sigma\)'yı paylaşıyorsa iki \(s^2\) aynı sayının iki tahminidir; serbestlik dereceleriyle ağırlıklı ortalamaları daha iyi bir tahmin verir:</p>
+<div class="formula"><div class="formula-name">Birleştirilmiş t aralığı</div>
+\[s^2 = \frac{(n_1 - 1)s_1^2 + (n_2 - 1)s_2^2}{n_1 + n_2 - 2}, \qquad (\bar x_1 - \bar x_2) \pm t_{\alpha/2,\,n_1 + n_2 - 2}\;s\sqrt{\frac1{n_1} + \frac1{n_2}}\]
+</div>
+<div class="callout example" data-label="İki montaj düzeni">
+<p>Montaj süreleri (dakika). Eski: 14,2; 15,1; 13,8; 14,9; 15,4; 14,6. Yeni: 13,1; 14,0; 12,7; 13,9; 13,3.</p>
+<p>\(\bar x_1 = 14,667\), kareler toplamı \(1,753\); \(\bar x_2 = 13,4\), kareler toplamı \(1,200\).</p>
+\[s^2 = \frac{1,753 + 1,200}{6 + 5 - 2} = 0,328, \qquad 1,267 \pm 2,262\sqrt{0,328\big(\tfrac16 + \tfrac15\big)} = 1,267 \pm 0,785\]
+<p>\(0,48 < \mu_1 - \mu_2 < 2,05\): yeni düzen parça başına yarım dakika ile iki dakika arasında kazandırıyor.</p>
+</div>
+<div data-widget="procedure" data-kinds="diffPooled,diffWelch,diffZ,paired" data-mode="interval" data-a="14.2 15.1 13.8 14.9 15.4 14.6" data-b="13.1 14.0 12.7 13.9 13.3"></div>
+<details class="disclosure"><summary>Varyanslar eşit sayılamıyorsa: Welch</summary><div class="disclosure-body">
+\[(\bar x_1 - \bar x_2) \pm t_{\alpha/2,\,\nu}\sqrt{\frac{s_1^2}{n_1} + \frac{s_2^2}{n_2}}, \qquad \nu = \frac{\big(s_1^2/n_1 + s_2^2/n_2\big)^2}{\frac{(s_1^2/n_1)^2}{n_1 - 1} + \frac{(s_2^2/n_2)^2}{n_2 - 1}}\]
+<p>\(\nu\) tam sayı çıkmaz; tabloda aşağı yuvarlanır. Kaba ölçü: büyük \(s^2\) küçüğünün 3–4 katından fazlaysa ve \(n\)'ler farklıysa birleştirmeyin.</p>
+</div></details>
+<h2 id="paired">Eşleştirilmiş ölçümler</h2>
+<p>Aynı sekiz çalışanın eğitimden önceki ve sonraki süreleri iki <em>bağımsız</em> örneklem değildir: hızlı olan önce de hızlıydı sonra da. Her kişinin farkı \(d_i\) alınır ve iki örneklem <strong>teke iner</strong>:</p>
+<div class="formula"><div class="formula-name">Farkların t aralığı</div>
+\[\bar d \pm t_{\alpha/2,\,n - 1}\frac{s_d}{\sqrt n}\]
+</div>
+<div class="callout example" data-label="Eğitim">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Çalışan</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead><tbody><tr><td>Önce (dk)</td><td>62</td><td>71</td><td>58</td><td>66</td><td>75</td><td>69</td><td>60</td><td>64</td></tr><tr><td>Sonra</td><td>58</td><td>66</td><td>57</td><td>61</td><td>68</td><td>67</td><td>57</td><td>60</td></tr><tr><td>\(d\)</td><td>4</td><td>5</td><td>1</td><td>5</td><td>7</td><td>2</td><td>3</td><td>4</td></tr></tbody></table></div>
+\[\bar d = 3,875, \quad s_d = 1,885, \quad 3,875 \pm 2,365\cdot\frac{1,885}{\sqrt 8} = 3,875 \pm 1,576 \;\Rightarrow\; 2,30 < \mu_D < 5,45\]
+<p>Yanlışlıkla bağımsız sayılsaydı standart hata 0,67 yerine 2,61 çıkar, aralık 0'ı içerirdi: kişiler arası fark, eğitimin etkisini gizlerdi.</p>
+</div>
+<div class="callout key" data-label="Nasıl anlaşılır?">
+<p>Sorun: “Birinci listenin 3. sayısı, ikinci listenin 3. sayısıyla <em>özel olarak</em> ilişkili mi?” Aynı kişi, aynı parça, aynı gün, ikizler: eşleştirilmiş. Listelerden birini karıştırmak bir şeyi bozmuyorsa bağımsız.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>On tarlanın her birinin yarısına A, öteki yarısına B gübresi atılıyor ve ürün ölçülüyor. Hangi aralık?</p>
+<ol>
+<li>eşleştirilmiş t, ν = 9</li>
+<li data-why="Aynı tarlanın iki yarısı aynı toprağı ve yağmuru paylaşır.">birleştirilmiş t, ν = 18</li>
+<li data-why="σ'lar bilinmiyor, üstelik ölçümler çift çift.">iki örneklem z</li>
+</ol>
+<div class="explain">Tarla içi fark, toprağın etkisini yok eder. Deney zaten bunun için böyle kurulmuştur.</div>
+</div>
+<div data-widget="drill" data-topic="interval-difference"></div>
+
+</div></main>
+</body>
+</html>

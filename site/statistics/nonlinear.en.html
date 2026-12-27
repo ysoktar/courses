@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nonlinear models · Probability and Statistics II</title>
+<meta name="description" content="Exponential, power, logarithmic and quadratic models; making them linear.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="nonlinear">
+<main><div class="content">
+
+<h1>Nonlinear models</h1>
+<p class="lead">The amount of a drug in the blood does not fall along a line: each hour removes not an amount but a <em>share</em>. Luckily many curves look straight through the glasses of a logarithm, and the method we have works again.</p>
+<div class="callout goals"><ul>
+<li>linearise exponential, power and logarithmic models</li>
+<li>turn the coefficients back and interpret them</li>
+<li>write the normal equations of a quadratic model</li>
+</ul></div>
+<h2 id="linear">Linearising</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Model</th><th>Transformation</th><th>Line</th><th>Back</th><th>Its sign</th></tr></thead><tbody><tr><td>exponential \({y = ae^{bx}}\)</td><td>\({Y = \ln y}\)</td><td>\({Y = \ln a + bx}\)</td><td>\({a = e^{b_0}}\)</td><td>equal steps, equal <em>ratios</em></td></tr><tr><td>power \({y = ax^b}\)</td><td>\({Y = \ln y,\ X = \ln x}\)</td><td>\({Y = \ln a + bX}\)</td><td>\({a = e^{b_0}}\)</td><td>doubling \({x}\) always multiplies \({y}\) by the same factor</td></tr><tr><td>logarithmic \({y = a + b\ln x}\)</td><td>\({X = \ln x}\)</td><td>\({y = a + bX}\)</td><td>–</td><td>starts fast, slows down</td></tr><tr><td>reciprocal \({y = a + b/x}\)</td><td>\({X = 1/x}\)</td><td>\({y = a + bX}\)</td><td>–</td><td>approaches a level</td></tr></tbody></table></div>
+<div class="callout example" data-label="The drug">
+<p>Concentration in the blood (mg/L), hour by hour:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>\(x\)</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody><tr><td>\(y\)</td><td>80</td><td>58</td><td>45</td><td>33</td><td>25</td><td>18</td></tr><tr><td>\(\ln y\)</td><td>4.382</td><td>4.060</td><td>3.807</td><td>3.497</td><td>3.219</td><td>2.890</td></tr></tbody></table></div>
+<p>Least squares on \(\ln y\): \(S_{xx} = 17.5\), \(S_{xY} = -5.147\), \(b = -0.294\); \(\ln a = 3.643 + 0.294\cdot 2.5 = 4.378\), \(a = e^{4.378} = 79.7\).</p>
+\[\hat y = 79.7\,e^{-0.294x}\]
+<p>How to read it: each hour what is left shrinks to \(e^{-0.294} = 0.745\) of itself, a loss of 25.5%. The half-life is \(\ln 2/0.294 = 2.36\) hours. A straight line would say \(\hat y = 73.2 - 12.0x\): its error is 40 times as large, and at hour 7 it predicts a <em>negative</em> concentration.</p>
+</div>
+<div data-widget="curves" data-set="growth" data-model="linear"></div>
+<div class="callout warning" data-label="What is being minimised?">
+<p>After taking logarithms the errors of \(\ln y\) are minimised, not those of \(y\). This treats <em>percentage</em> errors as equal: small values have as much say as large ones. The result differs a little from that of a program doing least squares directly on \(y\). When comparing models, always compute SSE and \(R^2\) <strong>on the original scale of \(y\)</strong>, as the tool does.</p>
+</div>
+<h2 id="quadratic">The quadratic model</h2>
+<p>\(\hat y = b_0 + b_1x + b_2x^2\) is a curve, but linear <em>in its coefficients</em>; no transformation is needed, just one more normal equation:</p>
+\[\begin{aligned}\sum y &= nb_0 + b_1\sum x + b_2\sum x^2\\ \sum xy &= b_0\sum x + b_1\sum x^2 + b_2\sum x^3\\ \sum x^2y &= b_0\sum x^2 + b_1\sum x^3 + b_2\sum x^4\end{aligned}\]
+<p>Its peak or valley is at \(x = -\frac{b_1}{2b_2}\): this is the model for questions such as “the best amount of fertiliser” or “the cheapest production rate”.</p>
+<div data-widget="curves" data-set="yield" data-model="quadratic"></div>
+<h2 id="choose">How to choose a model</h2>
+<ol><li><strong>Think of the subject</strong>: does it grow by a ratio, does it level off, must it pass through zero?</li><li><strong>Draw</strong>: \(y\)–\(x\), \(\ln y\)–\(x\), \(\ln y\)–\(\ln x\). Which one looks straight?</li><li><strong>Look at the residuals</strong>: no shape should be left.</li><li><strong>Prefer the simple one</strong>: do not add terms for a slightly higher \(R^2\). A polynomial of degree five through six points has \(R^2 = 1\) and teaches nothing.</li></ol>
+<div class="quiz" data-answer="2">
+<p>Each time \(x\) doubles, \(y\) grows by a factor of about 2.8. Which model, which exponent?</p>
+<ol>
+<li data-why="In an exponential a constant step, not a doubling, gives a constant factor.">exponential, b ≈ 2.8</li>
+<li>power, b ≈ 1.5</li>
+<li data-why="2 to the power b must be 2.8.">power, b ≈ 2.8</li>
+</ol>
+<div class="explain">\(2^b = 2.8 \Rightarrow b = \ln 2.8/\ln 2 \approx 1.49\).</div>
+</div>
+<div data-widget="drill" data-topic="nonlinear"></div>
+
+</div></main>
+</body>
+</html>

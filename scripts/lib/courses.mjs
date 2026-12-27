@@ -52,6 +52,7 @@ const TERMS = {
   "systems-programming": (lang) => lectureTerms("systems-programming", lang),
   algorithms: (lang) => lectureTerms("algorithms", lang),
   probability: (lang) => lectureTerms("probability", lang),
+  statistics: (lang) => lectureTerms("statistics", lang),
   spanish: async () => {
     const { vocabulary, verbs } = await load("spanish/content.js");
     const seen = new Set(), out = [];

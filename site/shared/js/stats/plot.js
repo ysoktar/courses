@@ -1,5 +1,5 @@
 // Pictures several tools share: a PMF as bars, a density with a shaded part, a histogram under a curve.
-import { h, t, fmt as sig, fix, chart, sample } from "../../../shared/js/ui.js";
+import { h, t, fmt as sig, fix, chart, sample } from "../ui.js";
 
 /** A number with at most `n` significant figures: 0,25 and not 0,2500. */
 export const fmt = (x, n = 3) => sig(x, n).replace(/([.,]\d*?)0+(?=$| ×)/, "$1").replace(/[.,](?=$| ×)/, "");

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import * as N from "../../../site/probability/js/lib/num.js";
-import * as D from "../../../site/probability/js/lib/dist.js";
+import * as N from "../../../site/shared/js/stats/num.js";
+import * as D from "../../../site/shared/js/stats/dist.js";
 
 const near = (a, b, e = 1e-9, m = "") => assert.ok(Math.abs(a - b) <= e * Math.max(1, Math.abs(b)), `${m} ${a} instead of ${b}`);
 test("printed table values", () => {

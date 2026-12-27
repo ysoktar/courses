@@ -1,5 +1,5 @@
 // Functions of a continuous variable: which x have g(x) ≤ y, and the density of g(X).
-import * as D from "./dist.js";
+import * as D from "../../../shared/js/stats/dist.js";
 export const XS = { unit: { name: ["X ~ U(0, 1)", "X ~ U(0, 1)"], d: D.uniform(0, 1) }, both: { name: ["X ~ U(−1, 1)", "X ~ U(−1, 1)"], d: D.uniform(-1, 1) }, exp: { name: ["X ~ Exp(1)", "X ~ Exp(1)"], d: D.exponential(1) }, z: { name: ["X ~ N(0, 1)", "X ~ N(0, 1)"], d: D.normal(0, 1) }, speed: { name: ["X ~ U(1, 3)", "X ~ U(1, 3)"], d: D.uniform(1, 3) } };
 const pos = (d) => d.lo >= 0, any = () => true, NEED = ["Bu g, X'in negatif değerlerinde tanımsız. Başka bir X seçin.", "This g is undefined for negative x. Choose another X."];
 /** inv(y): the pieces [x, |dx/dy|]; set(y): where g(x) ≤ y */

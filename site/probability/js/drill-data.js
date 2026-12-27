@@ -2,9 +2,9 @@
 // out another way (a sum over all cases, an integral, the distribution itself), and the tests compare the two.
 import { t } from "../../shared/js/ui.js";
 import { G, shuffle, choose as oneOf } from "../../shared/js/questions.js";
-import { fmt } from "./tools/plot.js";
-import * as D from "./lib/dist.js";
-import { choose as C, factorial, integral, Phi } from "./lib/num.js";
+import { fmt } from "../../shared/js/stats/plot.js";
+import * as D from "../../shared/js/stats/dist.js";
+import { choose as C, factorial, integral, Phi } from "../../shared/js/stats/num.js";
 import { mean, meanTest, variance } from "./lib/infer.js";
 
 const n4 = (x) => fmt(x, 4), n3 = (x) => fmt(x, 3), T = (tr, en) => t(tr, en);

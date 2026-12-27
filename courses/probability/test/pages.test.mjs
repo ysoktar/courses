@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import * as D from "../../../site/probability/js/lib/dist.js";
-import { choose, integral, Phi, F } from "../../../site/probability/js/lib/num.js";
+import * as D from "../../../site/shared/js/stats/dist.js";
+import { choose, integral, Phi, F } from "../../../site/shared/js/stats/num.js";
 import { errors, meanTest } from "../../../site/probability/js/lib/infer.js";
 import { TOOLS } from "../../../site/probability/js/widgets.js";
 

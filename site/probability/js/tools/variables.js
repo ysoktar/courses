@@ -1,8 +1,8 @@
 // Distributions with sliders, a PMF the reader types in, and a joint table with its margins and slices.
 import { h, t, fix, tool, slider, select, choice, field, stats, show, chart, sample } from "../../../shared/js/ui.js";
-import * as D from "../lib/dist.js";
-import { Frac, F, total } from "../lib/num.js";
-import { bars, density, fmt, pr } from "./plot.js";
+import * as D from "../../../shared/js/stats/dist.js";
+import { Frac, F, total } from "../../../shared/js/stats/num.js";
+import { bars, density, fmt, pr } from "../../../shared/js/stats/plot.js";
 
 const N = (label, min, max, step, value) => ({ label, min, max, step, value });
 export const FAMILIES = {

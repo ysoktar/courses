@@ -1,17 +1,11 @@
 // What the question types of a course with Java are made of: numbers, options, and programs whose answer is found by running them.
 import { t } from "../js/ui.js";
 import { compile, run } from "./index.js";
+import { choose, exact, two } from "../js/questions.js";
 
-/** A question type of the page `page`: make(r) draws one question. */
-export const G = (page, tr, en, make) => ({ page, get name() { return t(tr, en); }, make });
-export const shuffle = (r, list) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = r.num(0, i, 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-export const some = (r, list, n) => shuffle(r, list).slice(0, n);
+export { G, choose, exact, shuffle, some, two } from "../js/questions.js";
+
 export const NO = () => t("Derlenmez", "Does not compile"), YES = () => t("Derlenir", "Compiles"), THROWS = (x) => t(`${x} fırlatır`, `Throws ${x}`);
-/** An exact number. */
-export const exact = (q, code, answer, steps) => ({ q, code, answer, unit: "", steps, tol: 0 });
-/** One right option among three wrong ones, in random order; the solution ends in the right one. */
-export const choose = (r, q, code, right, wrong, steps) => { const others = some(r, new Set(wrong.filter((w) => w !== right)), 3), options = shuffle(r, [right, ...others]); return { q, code, options, answer: options.indexOf(right), steps: [...steps, `→ ${right}`] }; };
-export const two = (q, code, options, first, steps) => ({ q, code, options, answer: first ? 0 : 1, steps });
 
 export const pad = (s, n) => s.split("\n").map((l) => (l ? " ".repeat(n) + l : l)).join("\n");
 /** A whole program: statements of main, classes before it, members of Main beside it. */

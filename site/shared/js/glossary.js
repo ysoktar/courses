@@ -14,7 +14,8 @@ export function glossaryOf(TERMS) {
   const BY_ID = new Map(TERMS.map((x) => [x.id, x]));
 
   // A pattern is the beginning of the term; a Turkish word may carry endings after it ("mol kütlesi" → "mol kütlesinin").
-  const source = TERMS.flatMap((x) => (EN ? x.me : x.m).map((p) => [p, x.id])).sort((a, b) => b[0].length - a[0].length);
+  // İ is not a capital i to a regular expression, so a term with i matches it at the start of a sentence only if told to.
+  const source = TERMS.flatMap((x) => (EN ? x.me : x.m.map((p) => p.replace(/^i/, "[iİ]"))).map((p) => [p, x.id])).sort((a, b) => b[0].length - a[0].length);
   const RE = new RegExp(`(?<![\\p{L}\\p{N}])(?:${source.map(([p]) => `(${p})`).join("|")})${EN ? "(?:e?s)?" : "\\p{L}*"}(?!\\p{L})`, "giu");
 
   /** The ids of the terms found in a piece of text, in order. */

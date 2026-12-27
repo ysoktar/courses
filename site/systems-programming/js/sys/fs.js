@@ -29,7 +29,7 @@ export const byName = (a, b) => { // the order of ls and of wildcards in the C.U
 
 export const USERS = { 0: "root", 1000: "student" };
 export class FileSystem {
-  constructor() { this.nextInode = 2; this.clock = () => 0; this.uid = 1000; this.root = this.make("dir", 0o755, 0); this.root.up = this.root; this.root.nlink = 2; }
+  constructor() { this.nextInode = 2; this.umask = 0o022; this.clock = () => 0; this.uid = 1000; this.root = this.make("dir", 0o755, 0); this.root.up = this.root; this.root.nlink = 2; }
   make(type, mode, uid = this.uid) { const now = this.clock(); return { ino: this.nextInode++, type, mode, uid, nlink: 0, mtime: now, atime: now, ctime: now, ...(type === "dir" ? { kids: new Map() } : { data: "" }) }; }
   /** May the user read (4), write (2) or execute (1) this? */
   may(node, bit) { return this.uid === 0 || Boolean((node.mode >> (node.uid === this.uid ? 6 : 0)) & bit); }
@@ -74,8 +74,8 @@ export class FileSystem {
     dir.kids.delete(name); node.nlink--; dir.mtime = this.clock();
     if (node.type === "dir") dir.nlink--;
   }
-  create(path, cwd, mode = 0o644) { const { dir, name } = this.spot(path, cwd); return this.put(dir, name, this.make("file", mode)); }
-  mkdir(path, cwd, mode = 0o755) {
+  create(path, cwd, mode = 0o666 & ~this.umask) { const { dir, name } = this.spot(path, cwd); return this.put(dir, name, this.make("file", mode)); }
+  mkdir(path, cwd, mode = 0o777 & ~this.umask) {
     if (this.find(path, cwd, { follow: false })) fail("EEXIST");
     const { dir, name } = this.spot(path, cwd);
     return this.put(dir, name, this.make("dir", mode));
@@ -104,7 +104,7 @@ export class FileSystem {
     this.drop(a.dir, a.name); this.put(b.dir, b.name, node);
   }
   link(from, to, cwd) { const node = this.get(from, cwd, { follow: false }); if (node.type === "dir") fail("EPERM"); if (this.find(to, cwd, { follow: false })) fail("EEXIST"); const { dir, name } = this.spot(to, cwd); this.put(dir, name, node); }
-  mkfifo(path, cwd, mode = 0o644) { if (this.find(path, cwd, { follow: false })) fail("EEXIST"); const { dir, name } = this.spot(path, cwd); this.put(dir, name, this.make("fifo", mode)); }
+  mkfifo(path, cwd, mode = 0o666 & ~this.umask) { if (this.find(path, cwd, { follow: false })) fail("EEXIST"); const { dir, name } = this.spot(path, cwd); this.put(dir, name, this.make("fifo", mode)); }
   symlink(target, to, cwd) { if (this.find(to, cwd, { follow: false })) fail("EEXIST"); const { dir, name } = this.spot(to, cwd), n = this.make("link", 0o777); n.target = target; n.data = target; this.put(dir, name, n); }
   read(path, cwd) { const n = this.get(path, cwd); if (n.type === "dir") fail("EISDIR"); if (!this.may(n, 4)) fail("EACCES"); return n.data; }
   /** Writes a whole file, making it and its directories when they are missing. */
@@ -118,11 +118,11 @@ export function newMode(old, text) {
   if (/^[0-7]{1,4}$/.test(text)) return parseInt(text, 8);
   let mode = old;
   for (const part of text.split(",")) {
-    const m = /^([ugoa]*)((?:[-+=][rwxX]*)+)$/.exec(part);
+    const m = /^([ugoa]*)((?:[-+=](?:[ugo]|[rwxX]*))+)$/.exec(part);
     if (!m) return null;
     const who = !m[1] || m[1].includes("a") ? "ugo" : m[1];
-    for (const [, op, perms] of m[2].matchAll(/([-+=])([rwxX]*)/g)) for (const w of new Set(who)) {
-      const shift = { u: 6, g: 3, o: 0 }[w], bits = [...perms].reduce((s, p) => s | (p === "X" ? (old & 0o111 ? 1 : 0) : { r: 4, w: 2, x: 1 }[p]), 0) << shift;
+    for (const [, op, perms] of m[2].matchAll(/([-+=])([ugo]|[rwxX]*)/g)) for (const w of new Set(who)) {
+      const shift = { u: 6, g: 3, o: 0 }[w], bits = (/[ugo]/.test(perms) ? (mode >> { u: 6, g: 3, o: 0 }[perms]) & 7 : [...perms].reduce((s, p) => s | (p === "X" ? (old & 0o111 ? 1 : 0) : { r: 4, w: 2, x: 1 }[p]), 0)) << shift;
       mode = op === "+" ? mode | bits : op === "-" ? mode & ~bits : (mode & ~(7 << shift)) | bits;
     }
   }

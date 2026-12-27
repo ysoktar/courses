@@ -238,3 +238,9 @@ printf "|%10s|%-10s|%.2s|\n" abc abc abc; printf "%5.1f|%e|%g|%g\n" 2.25 1234.5 
 #### fifo
 mkfifo p; ls -l p | cut -c1-10; cat < p > got & echo "through p" > p; wait; cat got; [ -p p ] && echo pipe
 (echo a; echo b) > p & while read x; do echo "<$x>"; done < p; wait
+#### umask1
+umask; umask -S; umask 027; umask; touch a; mkdir d; echo x > b; cp b c; stat -c "%a %n" a b c d; (umask 077; touch e; stat -c %a e); umask; umask g+w; umask; umask u=rwx,g=,o=; umask; umask 999; umask zz; echo $?
+#### chmodcopy
+touch f; chmod 754 f; chmod g=u f; stat -c %a f; chmod o=g f; stat -c %a f; chmod u-g f; stat -c %a f; chmod 640 f; chmod o+g f; stat -c %a f; chmod a=u f; stat -c %a f; chmod g=o,u+x f; stat -c %a f
+#### sortkeys
+printf 'b 3 x\na 10 y\nc 3 a\na 2 z\nd\n' > f; sort -k2,2n f; echo -; sort -k2,2nr -k1,1 f; echo -; sort -k1,1 -k2,2nr f; echo -; sort -k2 f; echo -; sort -r -k1,1 f; echo -; sort -rn -k2,2 -k3 f; echo -; printf 'x:9:b\ny:10:a\nz:9:a\n' > g; sort -t: -k2,2n -k3,3r g; echo -; sort -t: -k3,3 -k1,1r g; sort -k1.2,1.3n <<< $'a12\nb3\nc25'; sort -u -k1,1 f; sort -c -k1,1 f; echo $?

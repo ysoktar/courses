@@ -1,6 +1,6 @@
 // Commands the shell carries out itself: they change its own state (cd, read, export …) or save a process (echo, test).
 /* oxlint-disable require-yield -- all of them have one shape: a generator, even where nothing ever waits */
-import { SysError, absolute, decode } from "./fs.js";
+import { SysError, absolute, decode, newMode } from "./fs.js";
 import { SIGNALS, SIGNAME, gen } from "./kernel.js";
 import { UTILS, kill } from "./commands.js";
 import { Abort, Exit, Jump, Return, exec, statusOf } from "./shell.js";
@@ -129,7 +129,11 @@ export const BUILTINS = {
   *disown(sh, io) { const j = sh.findJob(io.args[0]); if (!j) return yield* io.fail("current: no such job"); sh.jobs = sh.jobs.filter((x) => x !== j); return 0; },
   *history(sh, io) { if (io.args[0] === "-c") { sh.history.length = 0; return 0; } for (const [i, l] of sh.history.entries()) yield* io.out(`${String(i + 1).padStart(5)}  ${l}\n`); return 0; },
   *mapfile(sh, io) { const trim = io.args.includes("-t"), n = io.args.find((a) => a[0] !== "-") ?? "MAPFILE", s = yield* io.all(); sh.home(n).set(n, { arr: new Map((s.match(/[^\n]*\n|[^\n]+$/g) ?? []).map((l, i) => [i, trim ? l.replace(/\n$/, "") : l])) }); return 0; },
-  *umask(sh, io) { yield* io.out("0022\n"); return 0; },
+  *umask(sh, io) {
+    const letters = io.args[0] === "-S", a = io.args[letters ? 1 : 0], { p } = sh; if (a == null) { yield* io.out(letters ? `${["u", "g", "o"].map((w, i) => `${w}=${[..."rwx"].filter((_, k) => !(p.umask & (0o400 >> (3 * i + k)))).join("")}`).join(",")}\n` : `${p.umask.toString(8).padStart(4, "0")}\n`); return 0; }
+    const m = /^[0-9]/.test(a) ? newMode(0, a) : newMode(0o777 & ~p.umask, a); if (m == null) return yield* io.fail(/^[0-9]/.test(a) ? `${a}: octal number out of range` : `\`${a[0]}': invalid symbolic mode operator`);
+    p.umask = /^[0-9]/.test(a) ? m & 0o777 : 0o777 & ~m; sh.k.fs.umask = p.umask; return 0;
+  },
   *getopts(sh, io) {
     const [spec, name, ...rest] = io.args, args = rest.length ? rest : sh.args, quiet = spec[0] === ":"; let i = Number(sh.get("OPTIND") ?? 1); const a = args[i - 1]; sh.optAt ??= 1; if (sh.optFor !== i) { sh.optAt = 1; sh.optFor = i; }
     const end = () => { sh.set(name, "?"); sh.set("OPTIND", String(i)); return 1; }; if (!a || a[0] !== "-" || a === "-") return end(); if (a === "--") { i++; return end(); }

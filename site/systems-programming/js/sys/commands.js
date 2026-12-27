@@ -31,7 +31,7 @@ export class IO {
       for (let j = 1; j < a.length; j++) {
         const c = a[j], at = spec.indexOf(c);
         if (at < 0 || c === ":") { yield* this.fail(`invalid option -- '${c}'\nTry '${this.name} --help' for more information.`, 2); return null; }
-        if (spec[at + 1] === ":") { const v = a.slice(j + 1) || args[++i]; if (v === undefined) { yield* this.fail(`option requires an argument -- '${c}'`, 2); return null; } o[c] = v; if (c === "e") (o.many ??= []).push(v); break; }
+        if (spec[at + 1] === ":") { const v = a.slice(j + 1) || args[++i]; if (v === undefined) { yield* this.fail(`option requires an argument -- '${c}'`, 2); return null; } o[c] = v; if (c === "e" || c === "k") (o.many ??= []).push(v); break; }
         o[c] = true;
       }
     }
@@ -398,12 +398,15 @@ const leading = (s) => { const m = /^\s*(-?\d*\.?\d*)/.exec(s); return Number(m[
 function* sort(io) {
   const o = yield* io.options("nrufbo:t:k:sch", { numeric: "n", "numeric-sort": "n", reverse: "r", unique: "u" }); if (!o) return 2;
   const [f, names] = o, list = yield* io.inputs(names, (n, m) => (m === "Is a directory" ? `read failed: ${n}: ${m}` : `cannot read: ${n}: ${m}`)); if (io.code) return 2;
-  const lines = list.flatMap(([, s]) => linesOf(s)), k = f.k && /^(\d+)(?:\.(\d+))?([nrfb]*)(?:,(\d+)(?:\.(\d+))?([nrfb]*))?$/.exec(f.k); if (f.k && !k) return yield* io.fail(`invalid number at field start: invalid count at start of ‘${f.k}’`, 2);
-  const mods = k ? k[3] + (k[6] ?? "") : "", num = f.n || mods.includes("n"), rev = k && mods ? mods.includes("r") : f.r, fold = f.f || mods.includes("f");
-  const fields = (s) => (f.t ? s.split(unescape(f.t)) : s.match(/\s*\S+/g) ?? [""]), key = (s) => { if (!k) return s; const a = fields(s), from = Number(k[1]) - 1, to = k[4] ? Number(k[4]) : a.length; return a.slice(from, to).join(f.t ?? ""); };
-  const cmp = (a, b) => { let x = key(a), y = key(b); if (fold) { x = x.toUpperCase(); y = y.toUpperCase(); } return num ? leading(x) - leading(y) : byName(x, y); };
-  let out = lines.map((l) => l).sort((a, b) => (rev ? -cmp(a, b) : cmp(a, b)) || (f.u || f.s ? 0 : f.r ? -byName(a, b) : byName(a, b)));
-  if (f.c) { const at = lines.findIndex((l, i) => i && (rev ? -1 : 1) * cmp(lines[i - 1], l) > 0); return at < 0 ? 0 : yield* io.fail(`${names[0] ?? "-"}:${at + 1}: disorder: ${lines[at]}`); }
+  const keys = []; for (const x of f.many ?? []) { const k = /^(\d+)(?:\.(\d+))?([nrfb]*)(?:,(\d+)(?:\.(\d+))?([nrfb]*))?$/.exec(x); if (!k) return yield* io.fail(`invalid number at field start: invalid count at start of ‘${x}’`, 2); if (k[1] === "0") return yield* io.fail(`-: invalid field specification ‘${x}’`, 2); keys.push({ from: Number(k[1]), at: Number(k[2] ?? 1), to: Number(k[4] ?? 0), upto: Number(k[5] ?? 0), own: k[3] + (k[6] ?? "") }); }
+  const lines = list.flatMap(([, s]) => linesOf(s)), sep = f.t && unescape(f.t), all = ["n", "r", "f", "b"].filter((c) => f[c]).join("");
+  /** Where the fields of a line begin and end. */
+  const fields = (s) => { const out = []; if (sep) { let i = 0; for (const x of s.split(sep)) { out.push([i, i + x.length]); i += x.length + 1; } } else for (const m of s.matchAll(/\s*\S+/g)) out.push([m.index, m.index + m[0].length]); return out; };
+  const part = (s, k, mods) => { const w = fields(s), a = w[k.from - 1], b = k.to ? w[k.to - 1] : null; if (!a) return ""; let i = a[0]; if (mods.includes("b")) while (/\s/.test(s[i] ?? "")) i++; return s.slice(i + k.at - 1, b ? (k.upto ? Math.min(b[1], b[0] + k.upto) : b[1]) : s.length); };
+  const one = (x, y, mods) => { if (mods.includes("f")) { x = x.toUpperCase(); y = y.toUpperCase(); } const d = mods.includes("n") ? leading(x) - leading(y) : byName(x, y); return mods.includes("r") ? -d : d; };
+  const cmp = (a, b) => { if (!keys.length) return one(a, b, all); for (const k of keys) { const mods = k.own || all, d = one(part(a, k, mods), part(b, k, mods), mods); if (d) return d; } return 0; };
+  let out = lines.map((l) => l).sort((a, b) => cmp(a, b) || (f.u || f.s ? 0 : f.r ? -byName(a, b) : byName(a, b)));
+  if (f.c) { const at = lines.findIndex((l, i) => i && cmp(lines[i - 1], l) > 0); return at < 0 ? 0 : yield* io.fail(`${names[0] ?? "-"}:${at + 1}: disorder: ${lines[at]}`); }
   if (f.u) out = out.filter((l, i) => !i || cmp(out[i - 1], l) !== 0);
   const text = out.map((l) => `${l}\n`).join(""); if (f.o) io.k.fs.write(f.o, text, io.p.cwd); else yield* io.out(text);
   return 0;

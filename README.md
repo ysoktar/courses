@@ -12,6 +12,7 @@
 | Kombinatorik (BİL 133) | [`/combinatorics/`](https://ysoktar.github.io/courses/combinatorics/) | TR, EN |
 | Nesne Yönelimli Programlama (BİL 211) | [`/java/`](https://ysoktar.github.io/courses/java/) | TR, EN |
 | Veri Yapıları (BİL 212) | [`/data-structures/`](https://ysoktar.github.io/courses/data-structures/) | TR, EN |
+| Sistem Programlama (BİL 214) | [`/systems-programming/`](https://ysoktar.github.io/courses/systems-programming/) | TR, EN |
 | İspanyolca (İSP 001–004) | [`/spanish/`](https://ysoktar.github.io/courses/spanish/) | TR |
 
 Bütün derslerde ortak: tek arama (`/`), her sayfada ders menüsü, dersler arasında korunan dil ve tema, kalınan yer,

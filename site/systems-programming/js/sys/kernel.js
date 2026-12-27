@@ -29,7 +29,7 @@ export class Kernel {
 
   // -------------------------------------------------------------- processes
   spawn(parent, name, more = {}) {
-    const p = { pid: ++this.nextPid, ppid: parent?.pid ?? 1, name, args: [name], state: "run", fds: new Map(), cwd: parent?.cwd ?? "/", env: parent?.env ?? {}, handlers: new Map(parent?.handlers ?? []), pending: [], status: 0, born: this.now, alarm: null, used: 0, ...(parent?.mask ? { mask: new Set(parent.mask) } : {}), ...more };
+    const p = { pid: ++this.nextPid, ppid: parent?.pid ?? 1, name, args: [name], state: "run", fds: new Map(), cwd: parent?.cwd ?? "/", umask: parent?.umask ?? 0o022, env: parent?.env ?? {}, handlers: new Map(parent?.handlers ?? []), pending: [], status: 0, born: this.now, alarm: null, used: 0, ...(parent?.mask ? { mask: new Set(parent.mask) } : {}), ...more };
     p.pgid = more.pgid ?? parent?.pgid ?? p.pid;
     for (const [n, o] of parent?.fds ?? []) { p.fds.set(n, o); o.refs++; }
     this.procs.set(p.pid, p);
@@ -90,13 +90,13 @@ export class Kernel {
   fd(p, n) { return p.fds.get(n) ?? fail("EBADF"); }
   terminal(p) { const o = new Open({ kind: "tty" }); for (const n of [0, 1, 2]) this.install(p, o, n); }
   /** flags: r, w, a, + as in fopen; or { read, write, create, trunc, append, excl } */
-  openFile(p, path, flags, mode = 0o644) {
+  openFile(p, path, flags, mode = 0o666) {
     const abs = absolute(path, p.cwd);
     if (abs === "/dev/null" || abs === "/dev/zero") return new Open({ kind: "null", zero: abs.endsWith("zero") });
     if (abs === "/dev/tty") return new Open({ kind: "tty" });
     let node = this.fs.find(path, p.cwd);
     if (node && flags.excl && flags.create) fail("EEXIST");
-    if (!node) { if (!flags.create) fail("ENOENT"); node = this.fs.create(path, p.cwd, mode & ~0o022); }
+    if (!node) { if (!flags.create) fail("ENOENT"); node = this.fs.create(path, p.cwd, mode & ~this.fs.umask); }
     else if (node.type === "dir" && flags.write) fail("EISDIR");
     else if (node.type === "fifo") fail("EINVAL");
     else if ((flags.read && !this.fs.may(node, 4)) || (flags.write && !this.fs.may(node, 2))) fail("EACCES");
@@ -177,7 +177,7 @@ export class Kernel {
       let p = ready.find((x) => x.pid > last) ?? ready[0];
       if (this.seed) p = ready[this.rand(ready.length)];
       const k = this.seed ? 1 + this.rand(quantum) : quantum;
-      last = p.pid; p.wait = null; this.current = p;
+      last = p.pid; p.wait = null; this.current = p; this.fs.umask = p.umask;
       let r;
       try { r = p.body.run(k); } catch (e) { if (!(e instanceof SysError)) throw e; r = "end"; p.code ??= 1; }
       this.steps += k; p.used += k; this.now += k / 1000;

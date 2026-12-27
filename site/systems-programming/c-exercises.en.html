@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C exercises · Systems Programming</title>
+<meta name="description" content="Pointers, files, memory, lists and processes: tasks with tests and restrictions.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="c-exercises">
+<main><div class="content">
+
+<h1>C exercises</h1>
+<p class="lead">Longer tasks than those at the end of the topics, combining several of them. Besides the result, the tests look at leaks, accesses out of bounds and the restrictions of the task: “no loop”, “open the file once”, “constant extra memory”.</p>
+<h2 id="text">Pointers and text</h2>
+<p><strong>1.</strong> <code>swapCase</code>: turn upper case to lower and lower to upper. <strong>Declare no variable</strong>; the parameter itself can walk.</p>
+<div data-widget="exercise" data-name="ce-case" data-limit="vars:0"><pre class="start">void swapCase(char *s) {
+}</pre><pre class="tests">=== "Hello, C99!"
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = "Hello, C99!"; swapCase(s); puts(s); }
+=== ""
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = ""; swapCase(s); printf("[%s]\n", s); }
+=== "azAZ[`{@"
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = "azAZ[`{@"; swapCase(s); puts(s); }</pre><pre class="solution">void swapCase(char *s) {
+  for (; *s; s++)
+    if (*s &gt;= 'a' &amp;&amp; *s &lt;= 'z') *s += 'A' - 'a';
+    else if (*s &gt;= 'A' &amp;&amp; *s &lt;= 'Z') *s += 'a' - 'A';
+}</pre></div>
+<p><strong>2.</strong> <code>squeeze</code>: reduce runs of spaces to one and drop those at the start and the end. No extra array, a single pass.</p>
+<div data-widget="exercise" data-name="ce-squeeze" data-limit="loops:1"><pre class="start">void squeeze(char *s) {
+}</pre><pre class="tests">=== "  a   bc  d "
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = "  a   bc  d "; squeeze(s); printf("[%s]\n", s); }
+=== "x"
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = "x"; squeeze(s); printf("[%s]\n", s); }
+=== "    "
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = "    "; squeeze(s); printf("[%s]\n", s); }</pre><pre class="solution">void squeeze(char *s) {
+  char *to = s, *start = s;                 // s reads, to writes
+  for (; *s; s++)
+    if (*s != ' ' || (to &gt; start &amp;&amp; to[-1] != ' ')) *to++ = *s;
+  if (to &gt; start &amp;&amp; to[-1] == ' ') to--;
+  *to = '\0';
+}</pre></div>
+<p><strong>3.</strong> <code>pack</code>: “aaabcc” → “a3bc2”. Allocate the new text with exactly the length needed and return it (no more than 9 repetitions).</p>
+<div data-widget="exercise" data-name="ce-pack" data-limit="clean"><pre class="start">#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+char *pack(const char *s) {
+  return NULL;
+}</pre><pre class="tests">=== "aaabcc"
+#include &lt;stdio.h&gt;
+int main(void) { char *p = pack("aaabcc"); if (p) puts(p); free(p); }
+=== "xyz"
+#include &lt;stdio.h&gt;
+int main(void) { char *p = pack("xyz"); if (p) puts(p); free(p); }
+=== ""
+#include &lt;stdio.h&gt;
+int main(void) { char *p = pack(""); if (p) printf("[%s]\n", p); free(p); }</pre><pre class="solution">#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+char *pack(const char *s) {
+  size_t need = 1;
+  for (const char *p = s; *p; ) {           // first measure the length
+    const char *q = p;
+    while (*q == *p) q++;
+    need += q - p &gt; 1 ? 2 : 1;
+    p = q;
+  }
+  char *out = malloc(need), *w = out;
+  if (out == NULL) return NULL;
+  while (*s) {
+    const char *q = s;
+    while (*q == *s) q++;
+    *w++ = *s;
+    if (q - s &gt; 1) *w++ = '0' + (q - s);
+    s = q;
+  }
+  *w = '\0';
+  return out;
+}</pre></div>
+<h2 id="files">Files</h2>
+<p><strong>4.</strong> <code>upperCopy</code>: copy the file <code>from</code> to <code>to</code> in upper case and return the number of <strong>lines</strong>. If <code>from</code> cannot be opened return −1 and do not create <code>to</code>.</p>
+<div data-widget="exercise" data-name="ce-copy" data-limit="clean"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;ctype.h&gt;
+int upperCopy(const char *from, const char *to) {
+  return -1;
+}</pre><pre class="tests">=== two lines
+// file a.txt: Hello|c is 50
+#include &lt;stdlib.h&gt;
+int main(void) { int n = upperCopy("a.txt", "b.txt"), c; printf("%d\n", n); FILE *f = fopen("b.txt", "r"); while (f &amp;&amp; (c = fgetc(f)) != EOF) putchar(c); if (f) fclose(f); return 0; }
+=== no file
+int main(void) { int n = upperCopy("none", "b.txt"); FILE *f = fopen("b.txt", "r"); printf("%d %s\n", n, f ? "made" : "not made"); if (f) fclose(f); return 0; }</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;ctype.h&gt;
+int upperCopy(const char *from, const char *to) {
+  FILE *in = fopen(from, "r"), *out;
+  int c, lines = 0;                         // int: EOF is -1
+  if (in == NULL) return -1;
+  if ((out = fopen(to, "w")) == NULL) { fclose(in); return -1; }
+  while ((c = fgetc(in)) != EOF) {
+    fputc(toupper(c), out);
+    if (c == '\n') lines++;
+  }
+  fclose(in);
+  fclose(out);
+  return lines;
+}</pre></div>
+<p><strong>5.</strong> The binary file <code>stock.bin</code> holds <code>Item</code>s one after another. <code>sell</code>: lower the <code>count</code> of record <code>i</code> (from 0) by <code>n</code>; open the file <strong>once</strong> and do \(O(1)\) work. Return 0 if there is no such record or not enough stock, otherwise 1.</p>
+<div data-widget="exercise" data-name="ce-stock" data-limit="loops:0 clean"><pre class="start">#include &lt;stdio.h&gt;
+typedef struct { char name[12]; int count; } Item;
+int sell(const char *file, int i, int n) {
+  return 0;
+}</pre><pre class="tests">=== sell
+int main(void) { Item a[3] = {{"pen", 10}, {"book", 4}, {"bag", 1}}; FILE *f = fopen("stock.bin", "wb"); fwrite(a, sizeof a[0], 3, f); fclose(f); int r = sell("stock.bin", 1, 3); f = fopen("stock.bin", "rb"); printf("%d:", r); while (fread(a, sizeof a[0], 1, f) == 1) printf(" %s %d", a[0].name, a[0].count); printf("\n"); fclose(f); return 0; }
+=== not possible
+int main(void) { Item a[2] = {{"pen", 10}, {"book", 4}}; FILE *f = fopen("stock.bin", "wb"); fwrite(a, sizeof a[0], 2, f); fclose(f); int r = sell("stock.bin", 1, 5), q = sell("stock.bin", 2, 1), z = sell("stock.bin", 0, 10); f = fopen("stock.bin", "rb"); printf("%d %d %d:", r, q, z); while (fread(a, sizeof a[0], 1, f) == 1) printf(" %s %d", a[0].name, a[0].count); printf("\n"); fclose(f); return 0; }</pre><pre class="solution">#include &lt;stdio.h&gt;
+typedef struct { char name[12]; int count; } Item;
+int sell(const char *file, int i, int n) {
+  Item x;
+  int ok = 0;
+  FILE *f = fopen(file, "rb+");             // read and write, keep the contents
+  if (f == NULL) return 0;
+  if (fseek(f, i * (long) sizeof x, SEEK_SET) == 0 &amp;&amp; fread(&amp;x, sizeof x, 1, f) == 1 &amp;&amp; x.count &gt;= n) {
+    x.count -= n;
+    fseek(f, -(long) sizeof x, SEEK_CUR);   // reading had moved one record on
+    ok = fwrite(&amp;x, sizeof x, 1, f) == 1;
+  }
+  fclose(f);
+  return ok;
+}</pre></div>
+<p><strong>6.</strong> A program: print the lines of file <code>argv[1]</code> that contain <code>argv[2]</code> with their number: <code>3: text</code> (a small <code>grep -n</code>). Lines are shorter than 200 characters. With the wrong number of arguments write a usage message to <code>stderr</code> and leave with 2.</p>
+<div data-widget="exercise" data-name="ce-grep" data-limit="clean"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+int main(int argc, char *argv[]) {
+  return 0;
+}</pre><pre class="tests">=== an | a.txt an
+// file a.txt: banana|cherry|mango|kiwi
+=== not found | a.txt zz
+// file a.txt: banana|cherry
+=== argument missing | a.txt
+// file a.txt: banana</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+int main(int argc, char *argv[]) {
+  char line[200];
+  FILE *f;
+  if (argc != 3) {
+    fprintf(stderr, "usage: %s file text\n", argv[0]);
+    return 2;
+  }
+  if ((f = fopen(argv[1], "r")) == NULL) { perror(argv[1]); return 1; }
+  for (int n = 1; fgets(line, sizeof line, f); n++)
+    if (strstr(line, argv[2])) printf("%d: %s", n, line);
+  fclose(f);
+  return 0;
+}</pre></div>
+<h2 id="memory">Memory and linked structures</h2>
+<p><strong>7.</strong> A dynamic array with three dimensions: <code>make3</code> allocates <code>m × n × k</code> <code>int</code>s, set to zero, so that <code>a[x][y][z]</code> works; <code>free3</code> gives everything back.</p>
+<div data-widget="exercise" data-name="ce-cube" data-limit="clean"><pre class="start">#include &lt;stdlib.h&gt;
+int ***make3(int m, int n, int k) {
+  return NULL;
+}
+void free3(int ***a, int m, int n) {
+}</pre><pre class="tests">=== 2×3×4
+#include &lt;stdio.h&gt;
+int main(void) { int ***a = make3(2, 3, 4), s = 0; if (!a) return 1; a[1][2][3] = 7; a[0][1][0] = 5; for (int x = 0; x &lt; 2; x++) for (int y = 0; y &lt; 3; y++) for (int z = 0; z &lt; 4; z++) s += a[x][y][z] * (x + y + z + 1); printf("%d\n", s); free3(a, 2, 3); return 0; }
+=== 1×1×1
+#include &lt;stdio.h&gt;
+int main(void) { int ***a = make3(1, 1, 1); if (!a) return 1; printf("%d\n", a[0][0][0]); free3(a, 1, 1); return 0; }</pre><pre class="solution">#include &lt;stdlib.h&gt;
+int ***make3(int m, int n, int k) {
+  int ***a = malloc(m * sizeof *a);
+  for (int x = 0; x &lt; m; x++) {
+    a[x] = malloc(n * sizeof *a[x]);
+    for (int y = 0; y &lt; n; y++) a[x][y] = calloc(k, sizeof *a[x][y]);
+  }
+  return a;
+}
+void free3(int ***a, int m, int n) {
+  for (int x = 0; x &lt; m; x++) {
+    for (int y = 0; y &lt; n; y++) free(a[x][y]);
+    free(a[x]);
+  }
+  free(a);
+}</pre></div>
+<p><strong>8.</strong> Remove the node with <code>key</code> from a doubly linked list (1 if there was one, otherwise 0).</p>
+<div data-widget="exercise" data-name="ce-dll" data-limit="clean"><pre class="start">#include &lt;stdlib.h&gt;
+typedef struct node { int key; struct node *next, *prev; } Node;
+int removeKey(Node **head, int key) {
+  return 0;
+}</pre><pre class="tests">=== middle, front, end
+#include &lt;stdio.h&gt;
+static Node *add(Node *h, int k) { Node *n = malloc(sizeof *n); n-&gt;key = k; n-&gt;prev = NULL; n-&gt;next = h; if (h) h-&gt;prev = n; return n; }
+static void show(Node *l) { Node *e = NULL; for (Node *p = l; p; p = p-&gt;next) { printf("%d ", p-&gt;key); e = p; } printf("|"); for (; e; e = e-&gt;prev) printf(" %d", e-&gt;key); printf("\n"); }
+int main(void) { Node *l = NULL; for (int i = 5; i &gt; 0; i--) l = add(l, i); printf("%d ", removeKey(&amp;l, 3)); show(l); printf("%d ", removeKey(&amp;l, 1)); show(l); printf("%d ", removeKey(&amp;l, 5)); show(l); while (l) { Node *n = l-&gt;next; free(l); l = n; } return 0; }
+=== missing; a single node
+#include &lt;stdio.h&gt;
+int main(void) { Node *l = malloc(sizeof *l); l-&gt;key = 4; l-&gt;next = l-&gt;prev = NULL; int a = removeKey(&amp;l, 9), b = removeKey(&amp;l, 4), c = l == NULL; printf("%d %d %d\n", a, b, c); while (l) { Node *n = l-&gt;next; free(l); l = n; } return 0; }</pre><pre class="solution">#include &lt;stdlib.h&gt;
+typedef struct node { int key; struct node *next, *prev; } Node;
+int removeKey(Node **head, int key) {
+  Node *n = *head;
+  while (n != NULL &amp;&amp; n-&gt;key != key) n = n-&gt;next;
+  if (n == NULL) return 0;
+  if (n-&gt;prev != NULL) n-&gt;prev-&gt;next = n-&gt;next;
+  else *head = n-&gt;next;                     // it was the first node
+  if (n-&gt;next != NULL) n-&gt;next-&gt;prev = n-&gt;prev;
+  free(n);
+  return 1;
+}</pre></div>
+<p><strong>9.</strong> Read words from the keyboard (nobody says how many, each shorter than 50 characters) and print them <strong>in reverse order</strong>. Take exactly the room each word needs and give everything back at the end.</p>
+<div data-widget="exercise" data-name="ce-words" data-limit="clean need:malloc"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+int main(void) {
+  char w[50];
+  while (scanf("%49s", w) == 1) printf("%s\n", w);
+  return 0;
+}</pre><pre class="tests">=== four words | | one two¶three¶four
+=== no input</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+typedef struct node { char *word; struct node *next; } Node;
+int main(void) {
+  char w[50];
+  Node *top = NULL;                         // a stack: last in, first out
+  while (scanf("%49s", w) == 1) {
+    Node *n = malloc(sizeof *n);
+    n-&gt;word = malloc(strlen(w) + 1);
+    strcpy(n-&gt;word, w);
+    n-&gt;next = top;
+    top = n;
+  }
+  while (top != NULL) {
+    Node *next = top-&gt;next;
+    printf("%s\n", top-&gt;word);
+    free(top-&gt;word);                        // first the text, then the node
+    free(top);
+    top = next;
+  }
+  return 0;
+}</pre></div>
+<h2 id="processes">Processes, signals, pipes, threads</h2>
+<p><strong>10.</strong> For each file in <code>argv</code> run <code>/bin/head -n 1</code>, each in a child of its own and one after the other. At the end print how many left with a status other than 0 as <code>N failed</code>.</p>
+<div data-widget="exercise" data-name="ce-head"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  printf("0 failed\n");
+  return 0;
+}</pre><pre class="tests">=== a.txt b.txt | a.txt b.txt
+// file a.txt: first|second
+// file b.txt: uno|due
+=== one is missing | none a.txt gone
+// file a.txt: first|second</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  int failed = 0, status;
+  for (int i = 1; i &lt; argc; i++) {
+    pid_t pid = fork();
+    if (pid &lt; 0) { perror("fork"); return 1; }
+    if (pid == 0) {
+      execl("/bin/head", "head", "-n", "1", argv[i], NULL);
+      perror("execl");
+      exit(127);
+    }
+    waitpid(pid, &amp;status, 0);
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) failed++;
+  }
+  printf("%d failed\n", failed);
+  return 0;
+}</pre></div>
+<p><strong>11.</strong> The parent writes each word it reads from the input to a pipe as a block of 64 bytes. The child prints each word <strong>backwards</strong>. When the input ends both finish in an orderly way.</p>
+<div data-widget="exercise" data-name="ce-pipe"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+#define LEN 64
+int main(void) {
+  char w[LEN];
+  int fd[2];
+  pipe(fd);
+  return 0;
+}</pre><pre class="tests">=== three words | | abc hello¶x
+=== no input</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+#define LEN 64
+int main(void) {
+  char w[LEN];
+  int fd[2];
+  if (pipe(fd) &lt; 0) { perror("pipe"); return 1; }
+  pid_t pid = fork();
+  if (pid &lt; 0) { perror("fork"); return 1; }
+  if (pid == 0) {
+    close(fd[1]);
+    while (read(fd[0], w, LEN) == LEN) {
+      for (int i = strlen(w) - 1; i &gt;= 0; i--) putchar(w[i]);
+      putchar('\n');
+    }
+    close(fd[0]);
+    exit(0);
+  }
+  close(fd[0]);
+  memset(w, 0, LEN);
+  while (scanf("%63s", w) == 1) write(fd[1], w, LEN);
+  close(fd[1]);                             // so that the child reads 0
+  wait(NULL);
+  return 0;
+}</pre></div>
+<p><strong>12.</strong> A program that keeps time: whenever <code>SIGUSR1</code> comes print <code>again</code> and start the 3 seconds afresh; after 3 seconds of silence print <code>time is up</code> and leave with status 13. Write only <code>setup</code> and the handlers; the test makes a child that sends some signals.</p>
+<div data-widget="exercise" data-name="ce-timer"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+
+void setup(void) {
+}</pre><pre class="tests">=== two signals
+int main(void) { setup(); if (fork() == 0) { alarm(0); for (int i = 0; i &lt; 2; i++) { sleep(2); kill(getppid(), SIGUSR1); } _exit(0); } for (int i = 0; i &lt; 20; i++) pause(); return 0; }
+=== no signal
+int main(void) { setup(); if (fork() == 0) { alarm(0); for (int i = 0; i &lt; 0; i++) { sleep(1); kill(getppid(), SIGUSR1); } _exit(0); } for (int i = 0; i &lt; 20; i++) pause(); return 0; }
+=== four signals
+int main(void) { setup(); if (fork() == 0) { alarm(0); for (int i = 0; i &lt; 4; i++) { sleep(1); kill(getppid(), SIGUSR1); } _exit(0); } for (int i = 0; i &lt; 20; i++) pause(); return 0; }</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+
+void again(int sig) {
+  printf("again\n");
+  alarm(3);                                 // the old one is cancelled
+}
+void up(int sig) {
+  printf("time is up\n");
+  exit(13);
+}
+void setup(void) {
+  signal(SIGUSR1, again);
+  signal(SIGALRM, up);
+  alarm(3);
+}</pre></div>
+<p><strong>13.</strong> <code>multiply</code>: let <strong>one thread compute each column</strong> of the product <code>C = A·B</code> (\(M\times N\) by \(N\times K\)).</p>
+<div data-widget="exercise" data-name="ce-product" data-limit="need:pthread_create,pthread_join"><pre class="start">#include &lt;pthread.h&gt;
+#define M 2
+#define N 3
+#define K 2
+int A[M][N] = {{1, 2, 3}, {4, 5, 6}}, B[N][K], C[M][K];
+void multiply(void) {
+}</pre><pre class="tests">=== like the identity
+#include &lt;stdio.h&gt;
+int main(void) { B[0][0] = B[1][1] = 1; multiply(); printf("%d %d / %d %d\n", C[0][0], C[0][1], C[1][0], C[1][1]); return 0; }
+=== 1 … 6
+#include &lt;stdio.h&gt;
+int main(void) { for (int i = 0; i &lt; N; i++) for (int j = 0; j &lt; K; j++) B[i][j] = i * K + j + 1; multiply(); printf("%d %d / %d %d\n", C[0][0], C[0][1], C[1][0], C[1][1]); return 0; }</pre><pre class="solution">#include &lt;pthread.h&gt;
+#define M 2
+#define N 3
+#define K 2
+int A[M][N] = {{1, 2, 3}, {4, 5, 6}}, B[N][K], C[M][K];
+static void *column(void *arg) {
+  int j = *(int *) arg;
+  for (int i = 0; i &lt; M; i++) {
+    int s = 0;                              // a local sum: no lock needed
+    for (int n = 0; n &lt; N; n++) s += A[i][n] * B[n][j];
+    C[i][j] = s;
+  }
+  return NULL;
+}
+void multiply(void) {
+  pthread_t t[K];
+  int id[K];
+  for (int j = 0; j &lt; K; j++) {
+    id[j] = j;
+    pthread_create(&amp;t[j], NULL, column, &amp;id[j]);
+  }
+  for (int j = 0; j &lt; K; j++) pthread_join(t[j], NULL);
+}</pre></div>
+<div class="callout note" data-label="Watch the clock">
+<p>In an exam you have 10–15 minutes for a function. Write it on paper, copy it here and count your compile errors. As the number falls, you are getting ready.</p>
+</div>
+
+</div></main>
+</body>
+</html>

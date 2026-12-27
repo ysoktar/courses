@@ -131,7 +131,7 @@ export class Gen {
   }
   access(e) { if (e === this.apart?.to) { const { s } = this.apart; return [this.load(e.ty, e.at), (t, p, x) => { t.tmp[s] = [p, x]; return x; }]; } if (e.k === "member" && e.field.width !== undefined) return this.bits(e.field); return [this.load(e.ty, e.at), this.store(e.ty, e.at)]; }
   // ------------------------------------------------------------ values
-  truth(e) { if (e.k === "logic" && !calls(e)) { const a = this.truth(e.a), b = this.truth(e.b); return e.op === "&&" ? (t) => a(t) && b(t) : (t) => a(t) || b(t); } if (e.k === "un" && e.op === "!") { const a = this.truth(e.e); return (t) => !a(t); } return truth(cls(e.ty), this.x(e)); }
+  truth(e) { if (e.k === "logic" && !calls(e.b)) { const a = this.truth(e.a), b = this.truth(e.b); return e.op === "&&" ? (t) => a(t) && b(t) : (t) => a(t) || b(t); } if (e.k === "un" && e.op === "!") { const a = this.truth(e.e); return (t) => !a(t); } return truth(cls(e.ty), this.x(e)); }
   /** e → a function that gives its value; what has to happen before (calls) is emitted. drop: nobody wants the value */
   x(e, drop = false) {
     switch (e.k) {

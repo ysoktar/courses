@@ -15,72 +15,73 @@
 <main><div class="content">
 
 <h1>C lab</h1>
-<div data-widget="c" data-title="Test" data-args="a bc" data-stdin="3 4"><pre>#include &lt;stdio.h&gt;
+<p class="lead">Write a program of your own, compile it and watch its memory step by step. The compiler talks like <code>gcc -Wall</code>, and it also reports leaks, accesses out of bounds and dangling pointers.</p>
+<div data-widget="c" data-title="Your program" data-keep="lab" data-args="Ada 3" data-stdin="4 7 1" data-files="notes.txt=first line|second line"><pre>#include &lt;stdio.h&gt;
 #include &lt;stdlib.h&gt;
-#include &lt;string.h&gt;
 
-typedef struct node { int v; char name[6]; struct node *next; } Node;
-int count = 0;
-
-Node *push(Node *h, int v) {
-  Node *n = malloc(sizeof(Node));
-  n-&gt;v = v;
-  strcpy(n-&gt;name, "ab");
-  n-&gt;next = h;
-  count++;
-  return n;
-}
+typedef struct node {
+  int v;
+  struct node *next;
+} Node;
 
 int main(int argc, char *argv[]) {
-  int a, b, grid[2][3] = {{1, 2, 3}, {4}};
-  Node *h = NULL;
-  scanf("%d %d", &amp;a, &amp;b);
-  for (int i = a; i &lt;= b; i++) h = push(h, i);
-  int *p = &amp;grid[1][0];
-  char *s = argv[1];
-  printf("%d %s %d\n", count, s, *p);
-  return 0;
-}</pre></div>
-<div data-widget="c" data-title="fork" data-open="timeline"><pre>#include &lt;stdio.h&gt;
-#include &lt;unistd.h&gt;
-#include &lt;stdlib.h&gt;
-#include &lt;sys/wait.h&gt;
-int main() {
-  int fd[2]; char buf[20]; int st;
-  pipe(fd);
-  pid_t p = fork();
-  if (p == 0) {
-    close(fd[0]);
-    write(fd[1], "hello", 6);
-    printf("child\n");
-    exit(3);
+  Node *top = NULL;
+  int x;
+  printf("%s, %d arguments\n", argv[0], argc - 1);
+  while (scanf("%d", &amp;x) == 1) {
+    Node *n = malloc(sizeof *n);
+    n-&gt;v = x;
+    n-&gt;next = top;
+    top = n;
   }
-  close(fd[1]);
-  read(fd[0], buf, 20);
-  sleep(1);
-  wait(&amp;st);
-  printf("parent %s %d\n", buf, WEXITSTATUS(st));
+  for (Node *p = top; p; p = p-&gt;next) printf("%d ", p-&gt;v);
+  printf("\n");
+  return 0;                      // three nodes leaked; repair it
+}</pre></div>
+<h2 id="how">The buttons</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Button</th><th>When?</th></tr></thead><tbody><tr><td>Run</td><td>to see the output and the mistakes</td></tr><tr><td>Step by step</td><td>to watch the stack, the heap and the arrows: most pointer mistakes show here</td></tr><tr><td>Timeline</td><td>if you use <code>fork</code>, signals, pipes or threads</td></tr><tr><td>Other orders</td><td>to check whether the output depends on the order</td></tr></tbody></table></div>
+<h2 id="start">Starting points</h2>
+<p>Copy one of these into the box above, or run it where it is.</p>
+<div data-widget="c" data-title="A two-dimensional array and a pointer" data-open="step" data-at="5"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  int m[2][3] = {{1, 2, 3}, {4, 5, 6}};
+  int (*row)[3] = m;               // points to a row
+  int *cell = &amp;m[0][1];
+  row++;
+  cell += 3;
+  printf("%d %d\n", (*row)[0], *cell);
   return 0;
 }</pre></div>
-<div data-widget="vary"><pre>#include &lt;stdio.h&gt;
-int main() {
-  ⟪int¦char¦unsigned char⟫ x = ⟪300¦-1¦'A'⟫;
-  printf("⟪%d¦%c¦%f⟫\n", x);
+<div data-widget="c" data-title="The longest line of a file" data-files="a.txt=one|three words here|two words"><pre>#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+int main(void) {
+  char line[100], best[100] = "";
+  FILE *f = fopen("a.txt", "r");
+  if (f == NULL) { perror("a.txt"); return 1; }
+  while (fgets(line, sizeof line, f))
+    if (strlen(line) &gt; strlen(best)) strcpy(best, line);
+  fclose(f);
+  printf("%s", best);
   return 0;
 }</pre></div>
-<div data-widget="exercise" data-name="t1" data-limit="vars:0 ban:strlen"><pre class="start">int len(char *s) {
+<div data-widget="c" data-title="ls &#124; wc -l as the shell does it" data-files="a=1;;b=2" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  int fd[2];
+  pipe(fd);
+  if (fork() == 0) {
+    dup2(fd[1], 1); close(fd[0]); close(fd[1]);
+    execlp("ls", "ls", NULL);
+  }
+  if (fork() == 0) {
+    dup2(fd[0], 0); close(fd[0]); close(fd[1]);
+    execlp("wc", "wc", "-l", NULL);
+  }
+  close(fd[0]); close(fd[1]);
+  while (wait(NULL) &gt; 0);
   return 0;
-}</pre><pre class="tests">=== len("abc")
-#include &lt;stdio.h&gt;
-int main() { printf("%d\n", len("abc")); }
-=== len("")
-#include &lt;stdio.h&gt;
-int main() { printf("%d\n", len("")); }</pre><pre class="solution">int len(char *s) { return *s ? 1 + len(s + 1) : 0; }</pre></div>
-<div data-widget="struct"><pre>char grade;
-int id;
-char name[5];
-double average;</pre></div>
-<div data-widget="bits"></div>
+}</pre></div>
 
 </div></main>
 </body>

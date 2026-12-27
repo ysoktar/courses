@@ -67,7 +67,11 @@ export function stepView(source, opts = {}) {
   const r = trace(source, opts); if (!r.ok) return r;
   const { steps, kernel, cut, p } = r, code = codeBlock(source, "c", "numbered"), lines = [...code.querySelectorAll(".jl")], state = h("div", { class: "m-all" }), out = h("div", {}), note = h("p", { class: "small", role: "status" }), fds = h("div", {});
   let boxes = [];
-  const paint = () => { for (const b of boxes) { for (const e of b.querySelectorAll("[data-a]")) { const { a } = e.dataset; if (!e.querySelector(`[data-a="${a}"]`) || e.classList.contains("jobj")) e.dataset.id = a; } arrows(b, { from: (x) => x.closest(".jframe") }); } };
+  const paint = () => {
+    // a picture that does not fit beside the code goes below it, and stays there
+    if (el.isConnected && boxes.some((b) => b.isConnected && b.scrollWidth > b.clientWidth + 2)) grid.classList.add("below");
+    for (const b of boxes) { for (const e of b.querySelectorAll("[data-a]")) { const { a } = e.dataset; if (!e.querySelector(`[data-a="${a}"]`) || e.classList.contains("jobj")) e.dataset.id = a; } arrows(b, { from: (x) => x.closest(".jframe") }); }
+  };
   const draw = (i) => {
     const s = steps[i], many = kernel.nextPid > p.pid;
     for (const l of lines) l.classList.remove("on", "wait");
@@ -80,7 +84,9 @@ export function stepView(source, opts = {}) {
     const w = p.status; show(note, s.end ? [cut ? t("İzleme burada kesildi: program çok uzun.", "The trace is cut off here: the program is very long.") : kernel.status === "input" ? t("Program klavyeden girdi bekliyor.", "The program waits for the keyboard.") : kernel.status === "stuck" ? t("Kilitlendi: bütün süreçler sonsuza dek bekliyor.", "Stuck: every process waits for ever.") : [t("Program bitti: ", "The program has ended: "), h("code", {}, ending(w))]] : [many && [h("b", {}, `PID ${s.pid}`), " · "], t("Sıradaki satır: ", "Next line: "), h("b", {}, String(s.line)), s.file !== (opts.name ?? "main.c") && ` (${s.file})`]);
     paint();
   };
-  const st = stepper(draw, { speed: 900 }), el = h("div", { class: "jsteps" }, st.el, note, h("div", { class: "jgrid" }, h("div", {}, code, out), h("div", { class: "m-right" }, state, fds)));
+  const grid = h("div", { class: "jgrid" }, h("div", {}, code, out), h("div", { class: "m-right" }, state, fds)), st = stepper(draw, { speed: 900 }), el = h("div", { class: "jsteps" }, st.el, note, grid);
+  // the layout is settled by the step that needs the most room, so that it does not jump in the middle
+  const room = (s) => s.procs.reduce((n, q) => n + (q.heap?.length ?? 0), 0), widest = steps.reduce((m, s, i) => (room(s) > room(steps[m]) ? i : m), 0);
   new ResizeObserver(paint).observe(state);
-  return { ok: true, el, start: (at = 0) => st.load(steps.length, at), text: r.text, list: r.list };
+  return { ok: true, el, start: (at = 0) => { draw(widest); st.load(steps.length, at); }, text: r.text, list: r.list };
 }

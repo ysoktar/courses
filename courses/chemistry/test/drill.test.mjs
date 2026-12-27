@@ -1,7 +1,8 @@
 // Every question type, many times: sensible numbers, a solution that ends in the answer, and an answer check that works.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DRILLS, accepts, randomFrom } from "../../../site/chemistry/js/drill-data.js";
+import { DRILLS } from "../../../site/chemistry/js/drill-data.js";
+import { accepts, randomFrom } from "../../../site/shared/js/practice.js";
 import { NAV } from "../../../site/chemistry/js/nav.js";
 import { fmt, fix, parseNum } from "../../../site/chemistry/js/lib/ui.js";
 import { countElectrons, MOLECULES } from "../../../site/chemistry/js/tools/lewis.js";

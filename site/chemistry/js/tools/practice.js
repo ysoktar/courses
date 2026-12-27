@@ -1,66 +1,12 @@
-// The practice generator and the mock exams.
-import { h, t, fmt, tool, select, field, button, stats, show } from "../lib/ui.js";
-import { store } from "../../../shared/js/store.js";
-import { DRILLS, accepts, randomFrom } from "../drill-data.js";
+// The practice generator and the mock exams of this course.
+import { t } from "../lib/ui.js";
+import { practice } from "../../../shared/js/practice.js";
+import { DRILLS } from "../drill-data.js";
 import { NAV } from "../nav.js";
-import { tx } from "../../../shared/js/i18n.js";
 
-const PAGES = NAV.flatMap((p) => p.items), title = (id) => tx(PAGES.find((p) => p.id === id), "title"), link = (id) => `${id}${document.documentElement.lang === "en" ? ".en" : ""}.html`;
-const SCORE = "chem-drill"; // { right, done, streak }
-
-/** <div data-widget="drill" data-topic="gases"></div> keeps to one topic; without it the reader picks. */
-export function drill(host) {
-  const out = h("div", { class: "tool-body" }), r = randomFrom(), only = host.dataset.topic;
-  const score = { right: 0, done: 0, streak: 0, ...store.get(SCORE, {}) }, tally = h("p", { class: "small muted" });
-  let q, last;
-  const paintTally = () => { tally.textContent = score.done ? t(`Toplam: ${score.done} soruda ilk denemede ${score.right} doğru · seri: ${score.streak}`, `Total: ${score.right} of ${score.done} right on the first try · streak: ${score.streak}`) : ""; };
-  const next = () => {
-    const [kind, value] = (topic?.value ?? only).split("#"), list = DRILLS.filter((d, i) => (value != null ? String(i) === value : kind === "all" || d.page === kind)), pool = list.length > 1 ? list.filter((d) => d !== last) : list;
-    last = r.pick(pool);
-    q = last.make(r);
-    let tried = false, over = false;
-    const count = (right) => { if (tried) return; tried = true; score.done++; if (right) { score.right++; score.streak++; } else score.streak = 0; store.set(SCORE, score); paintTally(); };
-    const say = h("p", { class: "say", "aria-live": "polite" }), steps = h("div", {});
-    const solution = () => { over = true; show(steps, h("ol", { class: "steps-out" }, q.steps.map((s) => h("li", {}, s))), h("p", { class: "small" }, h("a", { href: link(last.page) }, t(`Konu: ${title(last.page)}`, `Topic: ${title(last.page)}`)))); };
-    const check = () => {
-      const x = answer.value;
-      if (Number.isNaN(x)) { say.className = "say no"; say.textContent = t("Bir sayı yazın: 0,082 ya da 1,8e-5", "Type a number: 0.082 or 1.8e-5"); return; }
-      const ok = accepts(q, x), ratio = x / q.answer;
-      if (!over) count(ok);
-      say.className = `say ${ok ? "ok" : "no"}`;
-      say.textContent = ok ? t(`✓ Doğru: ${fmt(q.answer)} ${q.unit}`, `✓ Right: ${fmt(q.answer)} ${q.unit}`) : Math.abs(ratio + 1) < 0.03 ? t("✗ Sayı doğru, işareti ters.", "✗ The number is right but the sign is wrong.") : [1000, 0.001].some((k) => Math.abs(ratio / k - 1) < 0.03) ? t("✗ 1000 kat fark var: birimlere bakın (J–kJ, mL–L).", "✗ Off by a factor of 1000: check the units (J–kJ, mL–L).") : t("✗ Değil. Yeniden deneyin ya da çözümü açın.", "✗ Not quite. Try again or open the solution.");
-      if (ok) solution();
-    };
-    const answer = field({ label: q.unit ? t(`Cevap (${q.unit})`, `Answer (${q.unit})`) : t("Cevap", "Answer"), number: true, width: 9 });
-    answer.input.addEventListener("keydown", (e) => { if (e.key === "Enter") check(); });
-    show(out, h("p", { class: "small muted" }, last.name), h("p", { class: "dr-q" }, q.q), h("div", { class: "dr-answer" }, answer.el, button(t("Denetle", "Check"), check, "primary"), button(t("Çözümü göster", "Show the solution"), () => { count(false); solution(); }), button(t("Yeni soru →", "New question →"), next)), say, steps, tally);
-    paintTally();
-  };
-  const topic = only ? null : select({ label: t("Konu", "Topic"), options: [["all", t("karışık", "mixed")], ...[...new Set(DRILLS.map((d) => d.page))].map((p) => [p, title(p)]), ...DRILLS.map((d, i) => [`${d.page}#${i}`, `— ${d.name}`])], value: "all", onChange: next });
-  tool(host, { title: only ? t("Bu konudan sınırsız soru", "Unlimited questions on this topic") : t("Alıştırma üreteci", "Practice generator"), sub: t("Sonuç %2 içinde kabul edilir. Kâğıtta çözün, sonra yazın.", "Answers within 2 % are accepted. Solve on paper first."), controls: topic ? [topic.el] : [], body: [out] });
-  next();
-}
-
-/** A timed exam: <div data-widget="mock" data-exam="midterm"></div>. Multiple choice; marked at the end. */
-export async function mock(host) {
-  const { EXAMS } = await import("../mock-data.js"), exam = EXAMS[host.dataset.exam], key = `chem-mock-${host.dataset.exam}`, out = h("div", { class: "tool-body" });
-  let timer = 0;
-  const best = () => store.get(key, null);
-  const start = () => {
-    const chosen = exam.questions.map(() => null), clock = h("b", {}), end = Date.now() + exam.minutes * 60000, left = h("span", { class: "muted" });
-    const count = () => { left.textContent = t(`${chosen.filter((c) => c != null).length} / ${chosen.length} işaretlendi`, `${chosen.filter((c) => c != null).length} of ${chosen.length} answered`); };
-    const tick = () => { const s = Math.max(0, Math.round((end - Date.now()) / 1000)); clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; if (!s) finish(); };
-    const finish = () => {
-      clearInterval(timer);
-      const right = exam.questions.filter((q, i) => chosen[i] === q.answer).length, pct = Math.round((100 * right) / exam.questions.length), weak = [...new Set(exam.questions.filter((q, i) => chosen[i] !== q.answer).map((q) => q.page))];
-      if (pct > (best() ?? -1)) store.set(key, pct);
-      show(out, stats([[t("Puan", "Score"), `${pct}`, t(`${right} / ${exam.questions.length} doğru`, `${right} of ${exam.questions.length} right`), true], [t("En iyi", "Best"), String(best())]]), weak.length ? h("p", { class: "say" }, t("Yeniden bakın: ", "Look again at: "), weak.map((p, i) => [i ? " · " : "", h("a", { href: link(p) }, title(p))])) : h("p", { class: "say ok" }, t("Hepsi doğru.", "All correct.")),
-        exam.questions.map((q, i) => h("div", { class: "mock-q" }, h("p", {}, h("b", {}, `${i + 1}. `), tx(q, "q")), h("p", { class: `say ${chosen[i] === q.answer ? "ok" : "no"}` }, chosen[i] === q.answer ? "✓ " : `✗ ${chosen[i] == null ? t("boş", "blank") : q.options[chosen[i]][t(0, 1)]} → `, q.options[q.answer][t(0, 1)]), h("p", { class: "small" }, tx(q, "why")))), h("div", {}, button(t("Yeniden başla", "Start again"), start)));
-      host.scrollIntoView({ block: "start" });
-    };
-    show(out, h("div", { class: "mock-bar" }, clock, left, button(t("Bitir ve puanla", "Finish and mark"), finish, "primary small")), exam.questions.map((q, i) => h("fieldset", { class: "mock-q", style: { border: 0, margin: 0, paddingInline: 0, borderBottom: "1px solid var(--border)" } }, h("legend", { style: { padding: 0 } }, h("b", {}, `${i + 1}. `), tx(q, "q")), q.options.map((o, k) => h("label", {}, h("input", { type: "radio", name: `${key}-${i}`, onchange: () => { chosen[i] = k; count(); } }), h("span", {}, o[t(0, 1)]))))), h("div", {}, button(t("Bitir ve puanla", "Finish and mark"), finish, "primary")));
-    count(); tick(); clearInterval(timer); timer = setInterval(tick, 1000);
-  };
-  tool(host, { title: tx(exam, "title"), sub: t(`${exam.questions.length} soru, ${exam.minutes} dakika. Hesap makinesi ve formül kâğıdı serbest.`, `${exam.questions.length} questions, ${exam.minutes} minutes. Calculator and formula sheet allowed.`), body: [out] });
-  show(out, h("div", { class: "btn-row" }, button(t("Sınavı başlat", "Start the exam"), start, "primary"), best() != null && h("span", { class: "muted" }, t(`En iyi puanınız: ${best()}`, `Your best score: ${best()}`))));
-}
+export const { drill, mock } = practice({
+  nav: NAV, prefix: "chem", drills: DRILLS, exams: () => import("../mock-data.js"),
+  hint: (ratio) => ([1000, 0.001].some((k) => Math.abs(ratio / k - 1) < 0.03) ? t("✗ 1000 kat fark var: birimlere bakın (J–kJ, mL–L).", "✗ Off by a factor of 1000: check the units (J–kJ, mL–L).") : undefined),
+  howto: t("Sonuç %2 içinde kabul edilir. Kâğıtta çözün, sonra yazın.", "Answers within 2 % are accepted. Solve on paper first."),
+  allowed: t("Hesap makinesi ve formül kâğıdı serbest.", "Calculator and formula sheet allowed."),
+});

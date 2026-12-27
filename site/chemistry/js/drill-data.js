@@ -137,9 +137,3 @@ export const DRILLS = [
     return { q: t(`Bir tahta parçasındaki ¹⁴C etkinliği canlı ağaçtakinin %${p} kadarı. Kaç yaşındadır? (t½ = 5730 yıl)`, `The ¹⁴C activity of a piece of wood is ${p} % of that of a living tree. How old is it? (t½ = 5730 years)`), answer: T, unit: t("yıl", "years"), steps: [`k = ${fmt(0.693)} / 5730 = ${fmt(Math.LN2 / 5730)} ${t("yıl⁻¹", "yr⁻¹")}`, `t = ln(100/${p}) / k = ${fmt(T)} ${t("yıl", "years")}`] };
   }),
 ];
-/** Is the reader's number right? */
-export const accepts = ({ answer, tol = 0.02, tolAbs = 0 }, x) => Math.abs(x - answer) <= Math.max(Math.abs(answer) * tol, tolAbs);
-/** Random source with a seed, so a test can repeat a question. */
-export function randomFrom(next = Math.random) {
-  return { pick: (list) => list[Math.floor(next() * list.length)], num: (min, max, step) => { const n = Math.round((max - min) / step); return Number((min + Math.floor(next() * (n + 1)) * step).toFixed(6)); } };
-}

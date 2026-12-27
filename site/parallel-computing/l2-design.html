@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PCAM: tasarımın dört adımı · Lecture 2 · Tasarım · Paralel Hesaplama</title>
+<meta name="description" content="Lecture 2: PCAM (partitioning, communication, agglomeration, mapping), ayrıştırma desenleri (task, divide-and-conquer, geometrik, özyinelemeli veri, pipeline, olay tabanlı), program yapısı desenleri (SPMD, MPMD, master-worker, map-reduce, fork/join, loop parallelism).">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+<script type="module" src="js/learning-widgets.js"></script>
+</head>
+<body data-page="l2-design">
+<main><div class="content">
+
+<h1>PCAM: tasarımın dört adımı</h1>
+<p class="lead">Paralel programda komutların hangi sırayla çalışacağı her çalıştırmada değişebilir; dikkatli tasarlanmazsa güncellemeler kaybolur ya da görevler birbirini beklerken kilitlenir. Hedefler: <strong>doğruluk</strong> ve <strong>performans</strong>.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Paralelleştirmeden önce sorulacak soruları (gerekli mi, mümkün mü?) söylemek.</li>
+    <li>PCAM'ın dört adımını (bölümleme, iletişim, birleştirme, eşleme) ve her birinin pratik kuralını açıklamak.</li>
+    <li>Bir problemi (ör. 2D konvolüsyon) PCAM adımlarıyla tasarlamak.</li>
+  </ul>
+</div>
+
+<div class="callout why" data-label="Büyük resim">
+  <p><strong>Bir ev inşaatı düşünün.</strong> İşi parçalara ayırırsınız (temel, duvar, boya), hangisinin hangisini beklediğini belirlersiniz (boya duvardan sonra), sıkı bağlı işleri aynı ekibe verirsiniz ve ekiplere eşit yük dağıtırsınız. Paralel program tasarımı da bu dört adımdır: <strong>PCAM</strong>.</p>
+  <p>PCAM'dan sonra (<a href="l2-patterns.html">2.2</a>) iki "hazır kalıp" ailesi gelir: işi <strong>nasıl böleceğinizi</strong> anlatan ayrıştırma desenleri (geometrik, pipeline, böl ve yönet…) ve programı <strong>nasıl yapılandıracağınızı</strong> anlatan program yapısı desenleri (SPMD, master-worker, fork/join…). CUDA'da yazdığınız her kernel aslında bir geometrik ayrıştırma + SPMD örneğidir.</p>
+</div>
+
+<h2>Önce sor: paralel gerekli ve mümkün mü?</h2>
+<ul>
+  <li>Algoritma paralel uygulamaya izin vermeyebilir; zaman/mühendislik kaynağı olmayabilir.</li>
+  <li>Paralel yürütme tamamen yeni bir algoritma gerektirebilir. GPU'lar program yapısına o kadar çok kısıt koyar ki genelde baştan tasarım gerekir.</li>
+</ul>
+
+<h2>Adım adım PCAM</h2>
+<p>Partitioning, Communication, Agglomeration, Mapping: Ian Foster'ın (1995) dört adımlı tasarım yöntemi. Kabaca: eş zamanlı yapılabilecek iş parçalarını bul, iletişim ihtiyaçlarını gözeterek işlemcilere ata.</p>
+<table class="simple">
+  <thead><tr><th>Adım</th><th>Ne yapılır</th><th>Pratik kural</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Partitioning</strong></td><td>Hesabı olabildiğince çok parçaya böl; paralelliği ortaya çıkar. <em>Functional decomposition</em> (adımlara göre) ya da <em>domain/data decomposition</em> (veriye göre).</td><td>Parça sayısı işlemci sayısının 10–100 katı.</td></tr>
+    <tr><td><strong>Communication</strong></td><td>Görevler arası bağımlılıklar ve aktarılacak veri hacmi belirlenir → <strong>görev bağımlılık grafı</strong> (düğüm = görev, kenar = iletişim hacmi).</td><td>İdeal: tamamen bağımsız görevler.</td></tr>
+    <tr><td><strong>Agglomeration</strong></td><td>İletişimi azaltmak için görevleri grupla; grup içi iletişim yok olur.</td><td>Grup sayısı işlemci sayısının ~10 katı.</td></tr>
+    <tr><td><strong>Mapping</strong></td><td>Grupları düğümlere ata: <strong>yük dengesi</strong> + yoğun iletişimli grupları aynı düğüme koyarak iletişimi azalt (paylaşımlı bellekte iletişim neredeyse bedava).</td><td>En iyi eşlemeyi bulmak genel hâlde NP-complete (verimli bir kesin yöntem bilinmiyor) → sezgisel yöntemler.</td></tr>
+  </tbody>
+</table>
+<p>Bir hesabı birkaç görevde tekrar yapmak (duplicate) bazen daha hızlıdır: sonucu görevler arasında taşımak gerekmez. PCAM'ın iki tipik örneği: matris toplama (görevler tamamen bağımsız) ve 2D konvolüsyon (her görev komşusunun verisine ihtiyaç duyar; aşağıda çözülüyor).</p>
+
+<figure class="memmap" role="img" aria-label="PCAM adımları şeması">
+<p class="fig-label"><span>Şema</span> PCAM'ın dört adımı bir ızgara problemi üzerinde</p>
+<p class="fig-how">Soldan sağa adımlar. Daire = görev, çizgi = iletişim, çerçeve = grup.</p>
+<div class="oc-scroll"><svg viewBox="0 20 760 230" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrpc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<rect class="oc-box" x="10.0" y="30.0" width="170.0" height="210.0" rx="6"/>
+<text class="oc-t" x="20" y="50">1. Partitioning</text>
+<text class="oc-s" x="20" y="68">çok sayıda küçük görev</text>
+<line class="oc-ln" x1="182.0" y1="135.0" x2="196.0" y2="135.0" marker-end="url(#oc-arrpc)"/>
+<circle cx="42" cy="120" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="68" cy="120" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="94" cy="120" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="120" cy="120" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="42" cy="146" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="68" cy="146" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="94" cy="146" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="120" cy="146" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="42" cy="172" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="68" cy="172" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="94" cy="172" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="120" cy="172" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="42" cy="198" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="68" cy="198" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="94" cy="198" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="120" cy="198" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="20" y="228" style="fill:var(--text)">16 görev</text>
+<rect class="oc-box" x="198.0" y="30.0" width="170.0" height="210.0" rx="6"/>
+<text class="oc-t" x="208" y="50">2. Communication</text>
+<text class="oc-s" x="208" y="68">bağımlılık kenarları</text>
+<line class="oc-ln" x1="370.0" y1="135.0" x2="384.0" y2="135.0" marker-end="url(#oc-arrpc)"/>
+<line x1="235.0" y1="120.0" x2="251.0" y2="120.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="230.0" y1="125.0" x2="230.0" y2="141.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="261.0" y1="120.0" x2="277.0" y2="120.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="256.0" y1="125.0" x2="256.0" y2="141.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="287.0" y1="120.0" x2="303.0" y2="120.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="282.0" y1="125.0" x2="282.0" y2="141.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="308.0" y1="125.0" x2="308.0" y2="141.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="235.0" y1="146.0" x2="251.0" y2="146.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="230.0" y1="151.0" x2="230.0" y2="167.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="261.0" y1="146.0" x2="277.0" y2="146.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="256.0" y1="151.0" x2="256.0" y2="167.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="287.0" y1="146.0" x2="303.0" y2="146.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="282.0" y1="151.0" x2="282.0" y2="167.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="308.0" y1="151.0" x2="308.0" y2="167.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="235.0" y1="172.0" x2="251.0" y2="172.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="230.0" y1="177.0" x2="230.0" y2="193.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="261.0" y1="172.0" x2="277.0" y2="172.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="256.0" y1="177.0" x2="256.0" y2="193.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="287.0" y1="172.0" x2="303.0" y2="172.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="282.0" y1="177.0" x2="282.0" y2="193.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="308.0" y1="177.0" x2="308.0" y2="193.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="235.0" y1="198.0" x2="251.0" y2="198.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="261.0" y1="198.0" x2="277.0" y2="198.0" style="stroke:var(--text-2);stroke-width:1"/>
+<line x1="287.0" y1="198.0" x2="303.0" y2="198.0" style="stroke:var(--text-2);stroke-width:1"/>
+<circle cx="230" cy="120" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="256" cy="120" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="282" cy="120" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="308" cy="120" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="230" cy="146" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="256" cy="146" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="282" cy="146" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="308" cy="146" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="230" cy="172" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="256" cy="172" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="282" cy="172" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="308" cy="172" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="230" cy="198" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="256" cy="198" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="282" cy="198" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="308" cy="198" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="208" y="228" style="fill:var(--text)">her görev 4 komşusuyla</text>
+<rect class="oc-box" x="386.0" y="30.0" width="170.0" height="210.0" rx="6"/>
+<text class="oc-t" x="396" y="50">3. Agglomeration</text>
+<text class="oc-s" x="396" y="68">görevleri grupla</text>
+<line class="oc-ln" x1="558.0" y1="135.0" x2="572.0" y2="135.0" marker-end="url(#oc-arrpc)"/>
+<rect class="oc-box" x="405.0" y="107.0" width="52.0" height="52.0" rx="5" style="fill:none;stroke:var(--text-2);stroke-width:2;stroke-dasharray:4 3"/>
+<rect class="oc-box" x="457.0" y="107.0" width="52.0" height="52.0" rx="5" style="fill:none;stroke:var(--text-2);stroke-width:2;stroke-dasharray:4 3"/>
+<rect class="oc-box" x="405.0" y="159.0" width="52.0" height="52.0" rx="5" style="fill:none;stroke:var(--text-2);stroke-width:2;stroke-dasharray:4 3"/>
+<rect class="oc-box" x="457.0" y="159.0" width="52.0" height="52.0" rx="5" style="fill:none;stroke:var(--text-2);stroke-width:2;stroke-dasharray:4 3"/>
+<line x1="423.0" y1="120.0" x2="439.0" y2="120.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="418.0" y1="125.0" x2="418.0" y2="141.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="449.0" y1="120.0" x2="465.0" y2="120.0" style="stroke:var(--s8);stroke-width:2"/>
+<line x1="444.0" y1="125.0" x2="444.0" y2="141.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="475.0" y1="120.0" x2="491.0" y2="120.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="470.0" y1="125.0" x2="470.0" y2="141.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="496.0" y1="125.0" x2="496.0" y2="141.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="423.0" y1="146.0" x2="439.0" y2="146.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="418.0" y1="151.0" x2="418.0" y2="167.0" style="stroke:var(--s8);stroke-width:2"/>
+<line x1="449.0" y1="146.0" x2="465.0" y2="146.0" style="stroke:var(--s8);stroke-width:2"/>
+<line x1="444.0" y1="151.0" x2="444.0" y2="167.0" style="stroke:var(--s8);stroke-width:2"/>
+<line x1="475.0" y1="146.0" x2="491.0" y2="146.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="470.0" y1="151.0" x2="470.0" y2="167.0" style="stroke:var(--s8);stroke-width:2"/>
+<line x1="496.0" y1="151.0" x2="496.0" y2="167.0" style="stroke:var(--s8);stroke-width:2"/>
+<line x1="423.0" y1="172.0" x2="439.0" y2="172.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="418.0" y1="177.0" x2="418.0" y2="193.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="449.0" y1="172.0" x2="465.0" y2="172.0" style="stroke:var(--s8);stroke-width:2"/>
+<line x1="444.0" y1="177.0" x2="444.0" y2="193.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="475.0" y1="172.0" x2="491.0" y2="172.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="470.0" y1="177.0" x2="470.0" y2="193.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="496.0" y1="177.0" x2="496.0" y2="193.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="423.0" y1="198.0" x2="439.0" y2="198.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="449.0" y1="198.0" x2="465.0" y2="198.0" style="stroke:var(--s8);stroke-width:2"/>
+<line x1="475.0" y1="198.0" x2="491.0" y2="198.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<circle cx="418" cy="120" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="444" cy="120" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="470" cy="120" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="496" cy="120" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="418" cy="146" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="444" cy="146" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="470" cy="146" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="496" cy="146" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="418" cy="172" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="444" cy="172" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="470" cy="172" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="496" cy="172" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="418" cy="198" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="444" cy="198" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="470" cy="198" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<circle cx="496" cy="198" r="5" style="fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="396" y="228" style="fill:var(--text)">kırmızı: gruplar arası kalan</text>
+<rect class="oc-box" x="574.0" y="30.0" width="170.0" height="210.0" rx="6"/>
+<text class="oc-t" x="584" y="50">4. Mapping</text>
+<text class="oc-s" x="584" y="68">grupları işlemcilere ata</text>
+<rect class="oc-box" x="593.0" y="107.0" width="52.0" height="52.0" rx="5" style="fill:none;stroke:var(--s1);stroke-width:2"/>
+<rect class="oc-box" x="645.0" y="107.0" width="52.0" height="52.0" rx="5" style="fill:none;stroke:var(--s3);stroke-width:2"/>
+<rect class="oc-box" x="593.0" y="159.0" width="52.0" height="52.0" rx="5" style="fill:none;stroke:var(--s7);stroke-width:2"/>
+<rect class="oc-box" x="645.0" y="159.0" width="52.0" height="52.0" rx="5" style="fill:none;stroke:var(--s2);stroke-width:2"/>
+<line x1="611.0" y1="120.0" x2="627.0" y2="120.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="606.0" y1="125.0" x2="606.0" y2="141.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="637.0" y1="120.0" x2="653.0" y2="120.0" style="stroke:var(--s8);stroke-width:2"/>
+<line x1="632.0" y1="125.0" x2="632.0" y2="141.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="663.0" y1="120.0" x2="679.0" y2="120.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="658.0" y1="125.0" x2="658.0" y2="141.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="684.0" y1="125.0" x2="684.0" y2="141.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="611.0" y1="146.0" x2="627.0" y2="146.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="606.0" y1="151.0" x2="606.0" y2="167.0" style="stroke:var(--s8);stroke-width:2"/>
+<line x1="637.0" y1="146.0" x2="653.0" y2="146.0" style="stroke:var(--s8);stroke-width:2"/>
+<line x1="632.0" y1="151.0" x2="632.0" y2="167.0" style="stroke:var(--s8);stroke-width:2"/>
+<line x1="663.0" y1="146.0" x2="679.0" y2="146.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="658.0" y1="151.0" x2="658.0" y2="167.0" style="stroke:var(--s8);stroke-width:2"/>
+<line x1="684.0" y1="151.0" x2="684.0" y2="167.0" style="stroke:var(--s8);stroke-width:2"/>
+<line x1="611.0" y1="172.0" x2="627.0" y2="172.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="606.0" y1="177.0" x2="606.0" y2="193.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="637.0" y1="172.0" x2="653.0" y2="172.0" style="stroke:var(--s8);stroke-width:2"/>
+<line x1="632.0" y1="177.0" x2="632.0" y2="193.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="663.0" y1="172.0" x2="679.0" y2="172.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="658.0" y1="177.0" x2="658.0" y2="193.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="684.0" y1="177.0" x2="684.0" y2="193.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="611.0" y1="198.0" x2="627.0" y2="198.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<line x1="637.0" y1="198.0" x2="653.0" y2="198.0" style="stroke:var(--s8);stroke-width:2"/>
+<line x1="663.0" y1="198.0" x2="679.0" y2="198.0" style="stroke:var(--text-2);stroke-width:1;opacity:.35"/>
+<circle cx="606" cy="120" r="5" style="fill:color-mix(in srgb,var(--s1) 50%,var(--surface));stroke:var(--s1)"/>
+<circle cx="632" cy="120" r="5" style="fill:color-mix(in srgb,var(--s1) 50%,var(--surface));stroke:var(--s1)"/>
+<circle cx="658" cy="120" r="5" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<circle cx="684" cy="120" r="5" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<circle cx="606" cy="146" r="5" style="fill:color-mix(in srgb,var(--s1) 50%,var(--surface));stroke:var(--s1)"/>
+<circle cx="632" cy="146" r="5" style="fill:color-mix(in srgb,var(--s1) 50%,var(--surface));stroke:var(--s1)"/>
+<circle cx="658" cy="146" r="5" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<circle cx="684" cy="146" r="5" style="fill:color-mix(in srgb,var(--s3) 50%,var(--surface));stroke:var(--s3)"/>
+<circle cx="606" cy="172" r="5" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<circle cx="632" cy="172" r="5" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<circle cx="658" cy="172" r="5" style="fill:color-mix(in srgb,var(--s2) 50%,var(--surface));stroke:var(--s2)"/>
+<circle cx="684" cy="172" r="5" style="fill:color-mix(in srgb,var(--s2) 50%,var(--surface));stroke:var(--s2)"/>
+<circle cx="606" cy="198" r="5" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<circle cx="632" cy="198" r="5" style="fill:color-mix(in srgb,var(--s7) 50%,var(--surface));stroke:var(--s7)"/>
+<circle cx="658" cy="198" r="5" style="fill:color-mix(in srgb,var(--s2) 50%,var(--surface));stroke:var(--s2)"/>
+<circle cx="684" cy="198" r="5" style="fill:color-mix(in srgb,var(--s2) 50%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="584" y="228" style="fill:var(--text)">renk = işlemci (yük dengeli)</text>
+</svg></div>
+<figcaption>Komşusunun verisini isteyen 16 görev (2D konvolüsyon gibi). Gruplama 24 iletişim kenarından 16'sını grup içine alır (grup içi iletişim yok olur); sadece kırmızı 8 kenar gruplar arasında kalır. Son adımda her grup bir işlemciye gider; her işlemciye eşit iş (4 görev) düşer.</figcaption>
+</figure>
+
+<h3>Çözümlü örnek: 2D konvolüsyonu PCAM ile tasarlamak</h3>
+<p>Problem: N×N bir görüntüye 3×3 bir filtre uygulamak (dersin Exercise 2 ve 4 ödevleri: C++ thread'leri ve CUDA ile). Her çıktı pikseli, girdide kendisi ve 8 komşusundan hesaplanır.</p>
+<ol>
+  <li><strong>Partitioning:</strong> en ince parça <strong>bir çıktı pikseli</strong> → N² görev. Görevler bağımsız hesaplanabilir (çıktılar birbirini beklemez): veri ayrıştırması.</li>
+  <li><strong>Communication:</strong> her görev komşularının girdi değerlerini okur. Paylaşımlı bellekte bu "okuma"dır; dağıtık bellekte komşu görevlere mesaj gerekir. Bağımlılık grafında her düğümün 8 komşusuyla kenarı var.</li>
+  <li><strong>Agglomeration:</strong> N² minik görev çok fazla iletişim demek. Pikselleri <strong>şeritler ya da karolar</strong> hâlinde gruplayın: grup içindeki komşuluk bedava olur, sadece <strong>sınırdaki</strong> satır/sütunlar (halo) dışarıdan gerekir. Karo ne kadar büyükse halo/iç oranı o kadar küçük.</li>
+  <li><strong>Mapping:</strong> grupları eşit büyüklükte tutun (yük dengesi) ve her çekirdeğe bir/birkaç grup verin. GPU'da: karo = thread bloğu, halo = karonun etrafındaki fazla satırlar, ve karo shared memory'ye yüklenir.</li>
+</ol>
+<p>Aynı akıl yürütme matris çarpımında da var: bir çıktı elemanı = bir görev, gruplama = blok/karo, iletişimi azaltma = shared memory ile tiling (L5).</p>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="3">
+  <p>PCAM'ın hangi adımında küçük görevler, iletişimi azaltmak için daha büyük görevlerde toplanır?</p>
+  <ol>
+    <li data-why="Partitioning işi mümkün olduğunca küçük görevlere böler.">Partitioning</li>
+    <li data-why="Communication görevler arasındaki veri alışverişini belirler.">Communication</li>
+    <li data-why="Doğru: agglomeration görevleri gruplar; görev içi iletişim bedavadır.">Agglomeration</li>
+    <li data-why="Mapping görevleri işlemcilere atar.">Mapping</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="1">
+  <p>2D konvolüsyonda her çıktı pikseli bir görev olsun. Görevler arasındaki iletişim nereden çıkar?</p>
+  <ol>
+    <li data-why="Doğru: her çıktı komşu giriş piksellerine ihtiyaç duyar; bölge sınırında komşunun verisi (halo) gerekir.">Komşu piksellere ihtiyaç</li>
+    <li data-why="Her pikselin çıktısı ayrı bir yere yazılır; ortak bir çıktı yoktur.">Ortak çıktı dizisine yazma</li>
+    <li data-why="Filtre katsayıları sadece okunur; herkes kopyasını tutabilir.">Filtre katsayılarını değiştirmek</li>
+    <li data-why="Görevler arasında sıra bağımlılığı yoktur; hepsi aynı anda çalışabilir.">Bir pikselin öncekini beklemesi</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

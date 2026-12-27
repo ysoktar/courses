@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CGMA, bellek türleri, shared memory ile tiling · Lecture 5 · CUDA programlama · Paralel Hesaplama</title>
+<meta name="description" content="Lecture 5: vektör/matris toplama, matris çarpımı, cudaMalloc/cudaMemcpy/cudaFree, kernel ve fonksiyon niteleyicileri, blockIdx/threadIdx, __syncthreads, warp ve latency hiding, CGMA, bellek türleri, tiled matmul.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+<script type="module" src="js/widgets.js"></script>
+<script type="module" src="js/learning-widgets.js"></script>
+</head>
+<body data-page="l5-tiling">
+<main><div class="content">
+
+<h1>CGMA, bellek türleri, shared memory ile tiling</h1>
+<p class="lead">5.2'deki kernel doğru çalışır ama yavaştır: her çarpma-toplama için iki global okuma yapar. Bu sayfa bunu bir sayıyla (CGMA) ölçüyor ve shared memory karolarıyla düzeltiyor.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>CGMA oranını hesaplayıp basit matmul kernel'inin neden bellekle sınırlı olduğunu göstermek.</li>
+    <li>CUDA bellek türlerinin kapsamını ve ömrünü söylemek.</li>
+    <li>Tiled matmul'de bir fazda hangi elemanların yüklendiğini izlemek; global trafiğin neden T kat azaldığını açıklamak.</li>
+  </ul>
+</div>
+
+<h2>Bellek erişim verimi: CGMA</h2>
+<ul>
+  <li>5.2'deki basit matmul kernel'i donanımın potansiyelinin küçük bir kısmına ulaşır: thread'ler <strong>örtüşen girdi verisini</strong> tekrar tekrar global bellekten okur.</li>
+  <li>Global bellek = DRAM: yüzlerce saat çevrimi gecikme, sınırlı bant genişliği. Latency hiding iyidir ama herkes sürekli global belleğe gidiyorsa yetmez.</li>
+  <li><strong>CGMA</strong> (compute to global memory access): bir bölgede global bellek erişimi başına yapılan FP işlem sayısı. Matmul iç döngüsünde her turda 2 global okuma, 1 çarpma + 1 toplama → <strong>CGMA = 1</strong>.</li>
+</ul>
+<div class="formula-box">G80: 86,4 GB/s global bant genişliği
+  86,4 / 4 B = 21,6 milyar float/s yüklenebilir
+  CGMA = 1  →  en fazla 21,6 GFLOPS
+  Tepe 367 GFLOPS  →  21,6 / 367 ≈ %6
+Daha yüksek performans için CGMA artırılmalı.</div>
+<p>Aynı oran bayt cinsinden <strong>aritmetik yoğunluk</strong> (FLOP/bayt = CGMA / 4) olarak da verilir; ulaşılabilir hız = min(tepe, yoğunluk × bant genişliği) (roofline). CGMA'yı seçip naive ve tiled matmul'ün nereye düştüğüne bakın; diğer oranlar: <a href="calculations.html#tiling">hesaplama soruları</a>.</p>
+<div class="wgt-mount" data-widget="roofline" data-preset="g80naive"></div>
+
+<h2>CUDA bellek türleri</h2>
+<p>Bütün bellek türlerinin tek bir şemada, tek bir tabloda ve tek bir örnek kernel üzerinde birlikte anlatımı: <a href="l6-memory-map.html">6.2 (GPU belleği: tek resim ve sınırlar)</a>. Burada sadece temel tabloyu veriyoruz.</p>
+<table class="simple">
+  <thead><tr><th>Bildirim</th><th>Bellek</th><th>Kapsam</th><th>Ömür</th><th>Hız / not</th></tr></thead>
+  <tbody>
+    <tr><td>Otomatik skaler değişken (<code>int i;</code>)</td><td>Register</td><td>Thread</td><td>Kernel/thread</td><td>Çok hızlı, on-chip. Sınırlı: aşılırsa spill.</td></tr>
+    <tr><td>Otomatik dizi (<code>float a[N];</code>)</td><td>Local (global'de)</td><td>Thread</td><td>Kernel/thread</td><td>Global kadar yavaş (sabit indeksliyse register'a konabilir).</td></tr>
+    <tr><td><code>__shared__ float s[N];</code></td><td>Shared</td><td>Blok</td><td>Kernel/blok</td><td>Çok hızlı, on-chip, blok içi işbirliği.</td></tr>
+    <tr><td><code>__device__ float g;</code> / <code>cudaMalloc</code></td><td>Global</td><td>Grid (+host API)</td><td>Uygulama</td><td>Büyük, yavaş: DRAM'den bir okuma ≈ 400–600 saat çevrimi sürer.</td></tr>
+    <tr><td><code>__constant__ float c[N];</code> (fonksiyon dışında)</td><td>Constant</td><td>Tüm grid'ler</td><td>Uygulama</td><td>Global'de ama önbellekli; herkes aynı adresi okursa çok hızlı. Toplam ~64 KB. Kernel'den salt okunur.</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>Global, local ve constant bellek host tarafından API çağrılarıyla yazılıp okunabilir. Register ve shared on-chip'tir.</li>
+  <li>Toplam register'lar çalışan thread'lere bölünür. Derlenen kodun thread başına register'ı sınırı aşarsa <strong>register spill</strong>: fazlası local memory'ye, yani thread başına global bellek erişimine gider; çok yavaş.</li>
+  <li><code>__shared__</code> değişkeninin kapsamı blok: bloktaki tüm thread'ler aynı versiyonu görür; kernel bitince içeriği yok olur. Bir yürütme fazında yoğun kullanılan global veri parçasını tutmak için. Algoritmayı küçük global bölgelere odaklanan fazlar oluşturacak şekilde değiştirmek gerekebilir.</li>
+  <li><code>__constant__</code> bildirimi fonksiyonların dışında olmalı; kapsamı tüm grid'ler, ömrü tüm uygulama. Genelde kernel'e girdi değerleri vermek için.</li>
+</ul>
+
+<h2>Tiling ile shared memory</h2>
+<p>Temel ödünleşim: global bellek büyük ama yavaş, shared bellek küçük ama hızlı. Strateji: veriyi her biri shared belleğe sığan <strong>karolara (tile)</strong> böl; karolar üzerindeki hesaplar birbirinden bağımsız yapılabilmeli. (Her veri yapısı her kernel için karolara bölünemez.)</p>
+
+<figure class="memmap" role="img" aria-label="Tiled matris çarpımı şeması">
+<p class="fig-label"><span>Şema</span> Tiled matris çarpımında bir bloğun kullandığı karolar</p>
+<p class="fig-how">P = M × N, matrisler 4×4 karoya bölünmüş. Kırmızı: bu bloğun hesapladığı P karosu; açık mavi: ihtiyaç duyduğu şeritler; yeşil: şu anki fazda shared'a yüklenen karolar.</p>
+<div class="oc-scroll"><svg viewBox="0 14 760 336" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrti" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<rect class="oc-box" x="250.0" y="52.0" width="144.0" height="144.0" rx="2"/>
+<rect class="oc-seg2" x="322.0" y="52.0" width="36.0" height="36.0" rx="0"/>
+<rect class="oc-run" x="322.0" y="88.0" width="36.0" height="36.0" rx="0"/>
+<rect class="oc-seg2" x="322.0" y="124.0" width="36.0" height="36.0" rx="0"/>
+<rect class="oc-seg2" x="322.0" y="160.0" width="36.0" height="36.0" rx="0"/>
+<line x1="286" y1="52" x2="286" y2="196" style="stroke:var(--border)"/><line x1="250" y1="88" x2="394" y2="88" style="stroke:var(--border)"/>
+<line x1="322" y1="52" x2="322" y2="196" style="stroke:var(--border)"/><line x1="250" y1="124" x2="394" y2="124" style="stroke:var(--border)"/>
+<line x1="358" y1="52" x2="358" y2="196" style="stroke:var(--border)"/><line x1="250" y1="160" x2="394" y2="160" style="stroke:var(--border)"/>
+<text class="oc-t" x="322" y="46" text-anchor="middle">N</text>
+<rect class="oc-box" x="90.0" y="200.0" width="144.0" height="144.0" rx="2"/>
+<rect class="oc-seg2" x="90.0" y="236.0" width="36.0" height="36.0" rx="0"/>
+<rect class="oc-run" x="126.0" y="236.0" width="36.0" height="36.0" rx="0"/>
+<rect class="oc-seg2" x="162.0" y="236.0" width="36.0" height="36.0" rx="0"/>
+<rect class="oc-seg2" x="198.0" y="236.0" width="36.0" height="36.0" rx="0"/>
+<line x1="126" y1="200" x2="126" y2="344" style="stroke:var(--border)"/><line x1="90" y1="236" x2="234" y2="236" style="stroke:var(--border)"/>
+<line x1="162" y1="200" x2="162" y2="344" style="stroke:var(--border)"/><line x1="90" y1="272" x2="234" y2="272" style="stroke:var(--border)"/>
+<line x1="198" y1="200" x2="198" y2="344" style="stroke:var(--border)"/><line x1="90" y1="308" x2="234" y2="308" style="stroke:var(--border)"/>
+<text class="oc-t" x="162" y="194" text-anchor="middle">M</text>
+<rect class="oc-box" x="250.0" y="200.0" width="144.0" height="144.0" rx="2"/>
+<rect class="oc-hot" x="322.0" y="236.0" width="36.0" height="36.0" rx="0" style="stroke-width:2.5"/>
+<line x1="286" y1="200" x2="286" y2="344" style="stroke:var(--border)"/><line x1="250" y1="236" x2="394" y2="236" style="stroke:var(--border)"/>
+<line x1="322" y1="200" x2="322" y2="344" style="stroke:var(--border)"/><line x1="250" y1="272" x2="394" y2="272" style="stroke:var(--border)"/>
+<line x1="358" y1="200" x2="358" y2="344" style="stroke:var(--border)"/><line x1="250" y1="308" x2="394" y2="308" style="stroke:var(--border)"/>
+<text class="oc-t" x="322" y="194" text-anchor="middle">P</text>
+<text class="oc-r" x="340.0" y="258.0" text-anchor="middle">P</text>
+<text class="oc-t" x="144.0" y="258.0" text-anchor="middle">M₁</text>
+<text class="oc-t" x="340.0" y="110.0" text-anchor="middle">N₁</text>
+<rect class="oc-sm" x="460.0" y="40.0" width="290.0" height="300.0" rx="10"/>
+<text class="oc-t" x="470" y="60">Bloğun shared memory'si</text>
+<rect class="oc-run" x="470.0" y="72.0" width="57.6" height="57.6" rx="3"/>
+<text class="oc-t" x="498.8" y="104.8" text-anchor="middle">Ns</text>
+<rect class="oc-run" x="550.0" y="72.0" width="57.6" height="57.6" rx="3"/>
+<text class="oc-t" x="578.8" y="104.8" text-anchor="middle">Ms</text>
+<path class="oc-ln" d="M144.0 236 C 144.0 0, 530 -10, 578.8 70" marker-end="url(#oc-arrti)"/>
+<line class="oc-ln" x1="358.0" y1="106.0" x2="468.0" y2="100.0" marker-end="url(#oc-arrti)"/>
+<text class="oc-t" x="470" y="160">faz m = 1 (4 fazdan biri):</text>
+<text class="oc-s" x="470" y="186" style="fill:var(--text)">1) her thread 1 M + 1 N elemanı yükler</text>
+<text class="oc-s" x="470" y="212" style="fill:var(--text)">2) __syncthreads()  (karolar doldu)</text>
+<text class="oc-s" x="470" y="238" style="fill:var(--text)">3) T çarpım-toplam, hepsi shared'dan</text>
+<text class="oc-s" x="470" y="264" style="fill:var(--text)">4) __syncthreads()  (herkes bitirdi)</text>
+<text class="oc-s" x="470" y="290" style="fill:var(--text)">sonra m = 2: karolar sağa / aşağı kayar</text>
+<text class="oc-s" x="470" y="328">P karosu = M satır şeridi × N sütun şeridi</text>
+</svg></div>
+<figcaption>Blok (bx, by) = (2, 1) kırmızı çerçeveli P karosunu hesaplar. Bunun için M'nin 1. satır şeridine ve N'nin 2. sütun şeridine (açık mavi) ihtiyacı var. Her fazda bu şeritlerden birer karo (yeşil) shared'a yüklenir, iki bariyer arasında kullanılır. Her global eleman blok başına bir kez okunur, T kez kullanılır: global okuma T kat azalır.</figcaption>
+</figure>
+
+<h3>Thread'lerin örtüşen global okumaları</h3>
+<p>Slayttaki küçük örnek: dört 2×2 blokla P hesaplanıyor. Blok (0,0)'ın dört thread'i Pd<sub>0,0</sub>, Pd<sub>1,0</sub>, Pd<sub>0,1</sub>, Pd<sub>1,1</sub>'i hesaplar. Her thread Md'den 4, Nd'den 4 eleman okur ve thread(0,0) ile thread(1,0) Md'nin 0. satırının tamamını <strong>ikisi de</strong> okur. Blok (0,0) çalışırken her Md ve Nd elemanı tam iki kez okunur: thread'ler işbirliği yapıp her elemanı bir kez yüklerse global trafik yarıya iner.</p>
+<p>Genel olarak N×N bir blokta her eleman N thread tarafından okunur; thread'ler işbirliği yaparsa olası azalma <strong>N kat</strong>. 16×16 → global trafik 1/16.</p>
+<div class="formula-box">16×16 blok, shared memory YOK:  16·16 thread × (width + width) okuma = 16·16·2·width
+16×16 blok, shared memory VAR:  her eleman bir kez okunur      = 16·width·2
+Oran: (16·16·2·width) / (16·width·2) = 16</div>
+<div class="callout discuss">
+  <p><strong>Slayt 86 ve 88: "16×8 ne olur?", "1024×1024 matris, 32×8 blok?"</strong> BX×BY'lik blok, P'nin BY satır × BX sütunluk karosunu hesaplar.</p><ul><li>Shared memory olmadan: <code>BX·BY·2·width</code> okuma.</li><li>Karolarla: M'den <code>BY·width</code> + N'den <code>BX·width</code>.</li><li>Azalma = <code>2·BX·BY / (BX + BY)</code>: 16×8 → 256/24 ≈ <strong>10,7×</strong>; 32×8 → 512/40 = <strong>12,8×</strong> (matris boyutundan bağımsız). Kare T×T için T.</li></ul>
+</div>
+
+<h3>Sezgi: bir fazı sayılarla izlemek</h3>
+<p>Küçük bir örnek: <code>width = 4</code>, <code>TILE_WIDTH = 2</code>, yani 2×2'lik 4 blok ve her blokta 4 thread. Blok <code>(0,0)</code> P'nin sol üst 2×2 karosunu (P<sub>00</sub>, P<sub>01</sub>, P<sub>10</sub>, P<sub>11</sub>) hesaplar. İç çarpımın uzunluğu 4, bu yüzden <code>width/T = 2</code> faz vardır:</p>
+<table class="simple">
+  <thead><tr><th>Faz</th><th>Mds'ye gelen (M'den)</th><th>Nds'ye gelen (N'den)</th><th>Her thread'in Pvalue'suna eklenen</th></tr></thead>
+  <tbody>
+    <tr><td>m = 0</td><td>M satır 0–1, sütun 0–1</td><td>N satır 0–1, sütun 0–1</td><td>k = 0, 1 terimleri: M[r][0]·N[0][c] + M[r][1]·N[1][c]</td></tr>
+    <tr><td>m = 1</td><td>M satır 0–1, sütun 2–3</td><td>N satır 2–3, sütun 0–1</td><td>k = 2, 3 terimleri: M[r][2]·N[2][c] + M[r][3]·N[3][c]</td></tr>
+  </tbody>
+</table>
+<p>İki fazın sonunda her thread 4 terimin hepsini toplamış olur (CPU versiyonuyla aynı). Fark şurada: M'nin satır 0'ının iki elemanı faz başına <strong>bir kez</strong> global'den okunur ve aynı satırdaki iki thread de onu shared memory'den kullanır. T×T karoda her eleman T thread tarafından kullanılır, yani global trafik T kat azalır.</p>
+<h3>Tiled matmul kernel'i</h3>
+<p>Thread'ler Md ve Nd elemanlarını <strong>işbirliğiyle</strong> shared belleğe yükler, sonra iç çarpımda bunları kullanır. Shared bellek küçük olduğu için Md ve Nd, shared'a sığan karolara bölünür ve iç çarpım <strong>fazlara</strong> ayrılır: faz <code>m</code>'de her thread M karosundan ve N karosundan birer eleman yükler.</p>
+<pre class="code" data-run="matmul_gpu.cu" data-title="Slayt 90">
+// Host: kernel'i başlatan kod
+dim3 dimBlock(TILE_WIDTH, TILE_WIDTH);                 // blockDim = (16, 16, 1): 256 thread
+dim3 dimGrid(width / TILE_WIDTH, width / TILE_WIDTH);  // gridDim  = (width/16, width/16, 1)
+MatrixMulKernel&lt;&lt;&lt;dimGrid, dimBlock&gt;&gt;&gt;(Md, Nd, Pd, width);
+
+// Kernel (device):
+__global__ void MatrixMulKernel(float* Md, float* Nd, float* Pd, int width)
+{
+    __shared__ float Mds[TILE_WIDTH][TILE_WIDTH];
+    __shared__ float Nds[TILE_WIDTH][TILE_WIDTH];
+    int bx = blockIdx.x;
+    int by = blockIdx.y;
+    int tx = threadIdx.x;
+    int ty = threadIdx.y;
+    int Row = by * TILE_WIDTH + ty;     // bu thread'in P satırı
+    int Col = bx * TILE_WIDTH + tx;     // bu thread'in P sütunu
+    float Pvalue = 0;
+    for (int m = 0; m &lt; width / TILE_WIDTH; ++m) {           // faz döngüsü
+        Mds[ty][tx] = Md[Row * width + (m * TILE_WIDTH + tx)];   // M[Row][m*T + tx]
+        Nds[ty][tx] = Nd[(m * TILE_WIDTH + ty) * width + Col];   // N[m*T + ty][Col]
+        __syncthreads();                                      // (1) karolar dolsun
+        for (int k = 0; k &lt; TILE_WIDTH; ++k)
+            Pvalue += Mds[ty][k] * Nds[k][tx];
+        __syncthreads();                                      // (2) herkes kullanmayı bitirsin
+    }
+    Pd[Row * width + Col] = Pvalue;
+}
+</pre>
+<ul>
+  <li><strong>M yükleme:</strong> satır <code>Row</code> sabit (thread'in satırı), sütun <code>m*T + tx</code>: faz m'deki karonun <code>tx</code>. sütunu. Warp'ta <code>tx</code> ardışık → coalesced.</li>
+  <li><strong>N yükleme:</strong> satır <code>m*T + ty</code>, sütun <code>Col</code>: faz m'deki karonun <code>ty</code>. satırı. Yine <code>tx</code> (Col'un içinde) en sağda → coalesced.</li>
+  <li><strong>Hesap:</strong> <code>Mds[ty][k]</code> = P satırının k. elemanı, <code>Nds[k][tx]</code> = P sütununun k. elemanı. Toplam <code>width/T</code> faz × <code>T</code> terim = <code>width</code> terim, CPU versiyonuyla aynı.</li>
+  <li><strong>Neden iki bariyer?</strong> (1) Yazmalardan sonra: diğer thread'lerin yüklediği <code>Mds[ty][k]</code>, <code>Nds[k][tx]</code> okunacak; karo dolmadan okunmamalı. (2) Hesaptan sonra: bir sonraki faz <code>Mds/Nds</code>'nin üzerine yazacak; hızlı bir thread diğerleri hâlâ okurken yazmamalı.</li>
+  <li>Thread başına global okuma: naive <code>2·width</code>, tiled <code>2·width/T</code> → T kat az. Bu kod <code>width</code>'in <code>TILE_WIDTH</code>'in katı olduğunu varsayar.</li>
+</ul>
+<div class="wgt-mount" data-widget="tiling"></div>
+<h3>Uygula: kodla birlikte M, N ve P karo yükleri</h3>
+<div data-learning="tile"></div>
+<h3>Kare olmayan blok: 8×32 blokla tiled matmul</h3>
+<p>Geçmiş bir 2. vize sorusunda <code>&lt;&lt;&lt;dim3(3,3), dim3(8,32)&gt;&gt;&gt;</code> konfigürasyonu verilip aynı kernel'in shared memory'li hâli istendi.</p>
+<p>Slayttaki tiled kernel <code>TILE_WIDTH × TILE_WIDTH</code> kare blok varsayar (<code>Mds[ty][tx]</code>, <code>Nds[ty][tx]</code>, her thread her matristen 1 eleman). 8×32 blokta bu doğrudan çalışmaz; P karosu <strong>32 satır × 8 sütun</strong>. Faz genişliğini (k yönü) <code>TK = 8</code> seçersek:</p>
+<pre class="code" data-run="matmul_rect.cu" data-title="8×32 blok için tiled matmul (P: 96×24, M: 96×K, N: K×24)">
+#define BX 8    // blockDim.x  = P karosunun sütun sayısı
+#define BY 32   // blockDim.y  = P karosunun satır sayısı
+#define TK 8    // her fazda k yönünde alınan genişlik
+
+__global__ void MatMulTiled(const float* M, const float* N, float* P, int K, int Pcols)
+{
+    __shared__ float Mds[BY][TK];   // 32×8 = 256 eleman: her thread 1 tane yükler
+    __shared__ float Nds[TK][BX];   //  8×8 =  64 eleman: sadece ty &lt; 8 olanlar yükler
+    int tx = threadIdx.x;
+    int ty = threadIdx.y;
+    int row = blockIdx.y * BY + ty;
+    int col = blockIdx.x * BX + tx;
+    float sum = 0;
+    for (int m = 0; m &lt; K / TK; ++m) {
+        Mds[ty][tx] = M[row * K + (m * TK + tx)];
+        if (ty &lt; TK)
+            Nds[ty][tx] = N[(m * TK + ty) * Pcols + col];
+        __syncthreads();                  // karolar tamamen dolsun (if'in DIŞINDA!)
+        for (int k = 0; k &lt; TK; ++k)
+            sum += Mds[ty][k] * Nds[k][tx];
+        __syncthreads();                  // herkes bitirmeden bir sonraki faz üzerine yazmasın
+    }
+    P[row * Pcols + col] = sum;
+}
+
+dim3 grid(3, 3);       // 3×3 blok, her biri 8×32 thread
+dim3 block(BX, BY);
+MatMulTiled&lt;&lt;&lt;grid, block&gt;&gt;&gt;(M, N, P, K, C);   // C = 24 sütun
+</pre>
+<ul>
+  <li>Shared bellek/blok: (32·8 + 8·8)·4 B = 1280 B.</li>
+  <li>Global okuma: bir blok M'den 32×K, N'den K×8 eleman okur = 40K; naive versiyonda 256 thread × 2K = 512K. Azalma 512/40 = <strong>12,8×</strong>. Genel formül (BX×BY blok): <code>2·BX·BY / (BX + BY)</code>; kare T×T için bu <code>T</code>'ye iner (slayttaki "16×16 → 16 kat").</li>
+  <li>Alternatif: <code>TK = 32</code> ile <code>Mds[32][32]</code> (her thread 4 eleman yükler) ve <code>Nds[32][8]</code> (her thread 1). Faz sayısı azalır, shared bellek artar. Sınavda hangisini seçerseniz seçin <strong>kim neyi yüklüyor</strong> ve <strong>iki <code>__syncthreads()</code></strong> açıkça yazılmalı.</li>
+</ul>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="2">
+  <p>Basit matmul kernel'inin iç döngüsü her adımda Md'den bir, Nd'den bir eleman okuyup bir çarpma ve bir toplama yapıyor. CGMA nedir?</p>
+  <ol>
+    <li data-why="İki işleme iki okuma düşer.">0,5</li>
+    <li data-why="Doğru: 2 kayan nokta işlemi / 2 global okuma = 1.">1</li>
+    <li data-why="Okuma sayısı 1 değil 2.">2</li>
+    <li data-why="T, tiling&#x27;den sonraki iyileşmedir.">16</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="1">
+  <p>Tiled matmul'de karoyu yükledikten sonra, kullanmadan önce neden <code>__syncthreads()</code> gerekir?</p>
+  <ol>
+    <li data-why="Doğru: her thread karonun başka thread&#x27;lerin yüklediği elemanlarını okuyacak; hepsi yüklenmeden okursa eski veri görür.">Diğer thread'lerin yüklediği elemanlar hazır olmadan okunmasın diye</li>
+    <li data-why="Global yazmalar kernel sonunda görünür olur; bariyer bunun için değil.">Global belleğe yazmaları sıralamak için</li>
+    <li data-why="Bariyer blok içidir; blokları senkronlamaz.">Bütün blokları senkronlamak için</li>
+    <li data-why="Register&#x27;lar thread&#x27;e özeldir, paylaşılmaz.">Register'ları paylaşmak için</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CUDA streams and copy–compute overlap · Lecture 8 · Parallel Computing</title>
+<meta name="description" content="Lecture 8 (class examples): pinned memory, cudaStream_t, cudaMemcpyAsync, overlapping copies and computation, timeline calculations, cudaLaunchHostFunc, managed memory.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+</head>
+<body data-page="l8-streams">
+<main><div class="content">
+
+<h1>CUDA streams and copy–compute overlap</h1>
+<p class="lead">A stream pipeline matters enough to be a whole exam question on its own (<a href="past-exams.html#pipeline">an example from a past exam</a>). This page is based on the example code given in class (<code>streams.cu</code>, <code>overlappedExec.cu</code>, <code>cudalaunchhostfunc.cu</code>, <code>managed.cu</code>): splitting data into chunks to overlap copies and kernels in different streams, chaining the CPU to a stream, and single-pointer managed memory.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Explain how pinned memory, streams and <code>cudaMemcpyAsync</code> overlap copies with computation; fill in multi-stream code blanks.</li>
+    <li>Compute the total time with and without overlap using a timeline.</li>
+    <li>Explain chaining a CPU function to a stream with <code>cudaLaunchHostFunc</code>, and managed (unified) memory.</li>
+  </ul>
+</div>
+
+<h2>The problem: copies and computation in turn</h2>
+<ul>
+<li>The flow so far: <code>cudaMemcpy</code> H2D → kernel → <code>cudaMemcpy</code> D2H. Each waits for the previous one; while copying the GPU's compute units are idle, while computing PCIe is idle.</li>
+<li>Fix: split the data into chunks and give the chunks to different <strong>streams</strong>. While one chunk is copied in, another is computed and a third is copied back.</li>
+</ul>
+
+<h2>Streams, pinned memory, asynchronous copies</h2>
+<ul>
+<li><strong>Stream:</strong> an ordered queue of work given to the GPU. Work in the <em>same</em> stream runs in issue order, one after another; work in <em>different</em> streams may run at the same time (as far as the hardware allows).</li>
+<li><strong>The default stream</strong> (stream 0, when no stream is given): with the classic behaviour it also synchronises with other streams; for overlap use streams created with <code>cudaStreamCreate</code>.</li>
+<li><strong>Pinned (page-locked) host memory:</strong> <code>cudaMallocHost(&amp;p, bytes)</code> or <code>cudaHostAlloc(&amp;p, bytes, cudaHostAllocDefault)</code>, freed with <code>cudaFreeHost</code>. The OS does not page it out, so the GPU's DMA engine can read it directly. A copy from normal (pageable) memory first goes through a hidden pinned buffer and cannot be asynchronous ⇒ for <code>cudaMemcpyAsync</code> to overlap, the host buffer must be <strong>pinned</strong>. Too much pinned memory strains the rest of the system.</li>
+<li><strong>Asynchronous copy:</strong> <code>cudaMemcpyAsync(dst, src, bytes, kind, stream)</code> returns at once; the copy happens in that stream's order.</li>
+<li><strong>Giving a kernel to a stream:</strong> the fourth launch parameter: <code>kernel&lt;&lt;&lt;grid, block, sharedBytes, stream&gt;&gt;&gt;(…)</code> (the third is the dynamic shared memory in bytes, usually 0).</li>
+<li><strong>Waiting:</strong> <code>cudaStreamSynchronize(s)</code> waits for one stream, <code>cudaDeviceSynchronize()</code> for all. When done, <code>cudaStreamDestroy(s)</code>.</li>
+</ul>
+<pre class="code" data-run="stream_pipeline.cu" data-title="The same pattern as the class example (streams.cu): every chunk in its own stream">
+cudaMallocHost((void**)&amp;h_in, bytes);           // pinned host memory
+cudaMallocHost((void**)&amp;h_out, bytes);
+cudaStream_t* s = new cudaStream_t[nStreams];
+for (int i = 0; i &lt; nStreams; i++)
+    cudaStreamCreate(&amp;s[i]);
+for (int i = 0; i &lt; nStreams; i++) {
+    int off = i * chunk;
+    cudaMemcpyAsync(d_in + off, h_in + off, chunkBytes, cudaMemcpyHostToDevice, s[i]);
+    work&lt;&lt;&lt;(chunk + 255) / 256, 256, 0, s[i]&gt;&gt;&gt;(d_in + off, d_out + off, chunk);
+    cudaMemcpyAsync(h_out + off, d_out + off, chunkBytes, cudaMemcpyDeviceToHost, s[i]);
+}
+cudaDeviceSynchronize();                        // wait for all streams
+</pre>
+<p>In the class example <code>streams.cu</code>, 16 M elements are split into 16 chunks of 1 M, dealt round-robin to 4 streams (<code>s = chunk % NUM_STREAMS</code>); every stream has its own device buffers (<code>d_input[s]</code>). Chunks that share a buffer are in the same stream, so they run in order and do not overwrite each other. At the end every stream is waited for with <code>cudaStreamSynchronize</code>.</p>
+
+<h2>Timeline calculation</h2>
+<div class="formula-box">no overlap:  T = H + K + D
+  (H, K, D: the copy in, kernel and copy back of all the data)
+k chunks: h = H/k, c = K/k, d = D/k
+  with three separate engines (H2D copy, compute, D2H copy):
+T ≈ h + c + d + (k − 1) · max(h, c, d)</div>
+<ul>
+<li>Think of it as a pipeline (<a href="l2-patterns.html">2.2</a>): the first chunk's three stages in turn, then one chunk finishes every "longest stage".</li>
+<li><strong>Example:</strong> H = 8 ms, K = 12 ms, D = 8 ms. No overlap: 28 ms. 4 chunks ⇒ h = 2, c = 3, d = 2 ⇒ 2 + 3 + 2 + 3·3 = <strong>16 ms</strong> (1.75× faster). As k → ∞ the bound is the longest stage: max(H, K, D) = 12 ms.</li>
+<li>The gain is large only if the stages are balanced; a very short kernel leaves the copies as the limit, very short copies leave the kernel. Very small chunks hurt because every call has a fixed cost.</li>
+<li>Hardware: for H2D and D2H to run at the same time the GPU needs <strong>two copy engines</strong>; on a single-engine GPU copies in both directions queue up (then the total of the copies, H + D, is a lower bound). <code>cudaDeviceProp::asyncEngineCount</code> gives the number of engines.</li>
+</ul>
+
+<figure class="memmap" role="img" aria-label="Stream timeline: sequential and overlapped">
+<p class="fig-label"><span>Diagram</span> Timeline of copies and the kernel: one stream vs 4 streams</p>
+<p class="fig-how">Rows are the GPU's three jobs (H→D copy, kernel, D→H copy), time runs left to right (ms).</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 310" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrst" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="10" y="44">One stream, no chunks</text>
+<text class="oc-s" x="10" y="72" style="fill:var(--text)">H→D copy</text>
+<rect class="oc-free" x="170.0" y="56.0" width="560.0" height="22.0" rx="3"/>
+<text class="oc-s" x="10" y="102" style="fill:var(--text)">kernel</text>
+<rect class="oc-free" x="170.0" y="86.0" width="560.0" height="22.0" rx="3"/>
+<text class="oc-s" x="10" y="132" style="fill:var(--text)">D→H copy</text>
+<rect class="oc-free" x="170.0" y="116.0" width="560.0" height="22.0" rx="3"/>
+<rect class="oc-blk" x="170.0" y="56.0" width="159.0" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 40%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="250.0" y="72" text-anchor="middle" style="fill:var(--text)">H = 8</text>
+<rect class="oc-blk" x="330.0" y="86.0" width="239.0" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 40%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="450.0" y="102" text-anchor="middle" style="fill:var(--text)">K = 12</text>
+<rect class="oc-blk" x="570.0" y="116.0" width="159.0" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 40%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="650.0" y="132" text-anchor="middle" style="fill:var(--text)">D = 8</text>
+<line x1="730" y1="48" x2="730" y2="146" style="stroke:var(--s8);stroke-width:2;stroke-dasharray:4 3"/>
+<text class="oc-r" x="724" y="52" text-anchor="end">28 ms</text>
+<text class="oc-t" x="10" y="184">4 streams, 4 chunks (colour = stream)</text>
+<text class="oc-s" x="10" y="212" style="fill:var(--text)">H→D copy</text>
+<rect class="oc-free" x="170.0" y="196.0" width="560.0" height="22.0" rx="3"/>
+<text class="oc-s" x="10" y="242" style="fill:var(--text)">kernel</text>
+<rect class="oc-free" x="170.0" y="226.0" width="560.0" height="22.0" rx="3"/>
+<text class="oc-s" x="10" y="272" style="fill:var(--text)">D→H copy</text>
+<rect class="oc-free" x="170.0" y="256.0" width="560.0" height="22.0" rx="3"/>
+<rect class="oc-blk" x="170.0" y="196.0" width="39.0" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 40%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="190.0" y="212" text-anchor="middle" style="fill:var(--text)">H0</text>
+<rect class="oc-blk" x="210.0" y="226.0" width="59.0" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 40%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="240.0" y="242" text-anchor="middle" style="fill:var(--text)">K0</text>
+<rect class="oc-blk" x="270.0" y="256.0" width="39.0" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 40%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="290.0" y="272" text-anchor="middle" style="fill:var(--text)">D0</text>
+<rect class="oc-blk" x="210.0" y="196.0" width="39.0" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s2) 40%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="230.0" y="212" text-anchor="middle" style="fill:var(--text)">H1</text>
+<rect class="oc-blk" x="270.0" y="226.0" width="59.0" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s2) 40%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="300.0" y="242" text-anchor="middle" style="fill:var(--text)">K1</text>
+<rect class="oc-blk" x="330.0" y="256.0" width="39.0" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s2) 40%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="350.0" y="272" text-anchor="middle" style="fill:var(--text)">D1</text>
+<rect class="oc-blk" x="250.0" y="196.0" width="39.0" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="270.0" y="212" text-anchor="middle" style="fill:var(--text)">H2</text>
+<rect class="oc-blk" x="330.0" y="226.0" width="59.0" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="360.0" y="242" text-anchor="middle" style="fill:var(--text)">K2</text>
+<rect class="oc-blk" x="390.0" y="256.0" width="39.0" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="410.0" y="272" text-anchor="middle" style="fill:var(--text)">D2</text>
+<rect class="oc-blk" x="290.0" y="196.0" width="39.0" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s7) 40%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="310.0" y="212" text-anchor="middle" style="fill:var(--text)">H3</text>
+<rect class="oc-blk" x="390.0" y="226.0" width="59.0" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s7) 40%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="420.0" y="242" text-anchor="middle" style="fill:var(--text)">K3</text>
+<rect class="oc-blk" x="450.0" y="256.0" width="39.0" height="22.0" rx="3" style="fill:color-mix(in srgb,var(--s7) 40%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="470.0" y="272" text-anchor="middle" style="fill:var(--text)">D3</text>
+<line x1="490" y1="188" x2="490" y2="286" style="stroke:var(--s8);stroke-width:2;stroke-dasharray:4 3"/>
+<text class="oc-r" x="484" y="192" text-anchor="end">16 ms</text>
+<line x1="170" y1="294" x2="170" y2="299" style="stroke:var(--text-2)"/><text class="oc-s" x="170" y="312" text-anchor="middle">0</text>
+<line x1="250" y1="294" x2="250" y2="299" style="stroke:var(--text-2)"/><text class="oc-s" x="250" y="312" text-anchor="middle">4</text>
+<line x1="330" y1="294" x2="330" y2="299" style="stroke:var(--text-2)"/><text class="oc-s" x="330" y="312" text-anchor="middle">8</text>
+<line x1="410" y1="294" x2="410" y2="299" style="stroke:var(--text-2)"/><text class="oc-s" x="410" y="312" text-anchor="middle">12</text>
+<line x1="490" y1="294" x2="490" y2="299" style="stroke:var(--text-2)"/><text class="oc-s" x="490" y="312" text-anchor="middle">16</text>
+<line x1="570" y1="294" x2="570" y2="299" style="stroke:var(--text-2)"/><text class="oc-s" x="570" y="312" text-anchor="middle">20</text>
+<line x1="650" y1="294" x2="650" y2="299" style="stroke:var(--text-2)"/><text class="oc-s" x="650" y="312" text-anchor="middle">24</text>
+<line x1="730" y1="294" x2="730" y2="299" style="stroke:var(--text-2)"/><text class="oc-s" x="730" y="312" text-anchor="middle">28</text>
+<text class="oc-s" x="730" y="328" text-anchor="end">ms</text>
+<text class="oc-t" x="10" y="328">2 + 3 + 2 + 3 · max(2, 3, 2) = 16</text>
+</svg></div>
+<figcaption>At the top every stage waits for the previous one and the other two engines idle (28 ms). Below, the data is split into 4 chunks, each in its own stream: H1 is copied while K0 computes, K1 runs while D0 comes back. The kernel lane never empties because it is the longest stage (the bottleneck); the total is 16 ms.</figcaption>
+</figure>
+
+<h2>Chaining the CPU to a stream: cudaLaunchHostFunc</h2>
+<pre class="code" data-run="stream_callback.cu" data-title="Summary of the class example (overlappedExec.cu)">
+cudaMemcpyAsync(d_input, h_input, bytes, cudaMemcpyHostToDevice, stream);
+producerKernel&lt;&lt;&lt;(N + 255) / 256, 256, 0, stream&gt;&gt;&gt;(d_input, d_output, N);
+cudaMemcpyAsync(h_output, d_output, bytes, cudaMemcpyDeviceToHost, stream);
+cudaLaunchHostFunc(stream, consumerCallback, &amp;cb);              // the CPU consumer, queued after the copy
+// ... meanwhile the main thread does work that does not depend on the GPU result ...
+cudaStreamSynchronize(stream);                                   // wait only when the result is needed
+</pre>
+<ul>
+<li><code>cudaLaunchHostFunc(stream, function, data)</code>: puts a CPU function into the stream's order; it runs on a runtime CPU thread once everything before it in the stream (here the D2H copy) is done. The GPU produces, the CPU consumes: <strong>producer-consumer</strong>.</li>
+<li>Rules: <strong>no CUDA API calls</strong> inside the callback; the data you pass must live until the callback finishes; the callback holds up the stream's later work (keep it short).</li>
+<li>The main thread submits the GPU work, returns at once, does independent CPU work and calls <code>cudaStreamSynchronize</code> only when it needs the result ⇒ CPU and GPU time overlap.</li>
+</ul>
+
+<h2>Unified (managed) memory</h2>
+<ul>
+<li><code>cudaMallocManaged(&amp;p, bytes)</code>: <strong>one pointer</strong> valid on both the CPU and the GPU; no explicit <code>cudaMemcpy</code>, data moves page by page as needed. Freed with <code>cudaFree</code>.</li>
+<li>Kernels are asynchronous, so <code>cudaDeviceSynchronize()</code> is required before the CPU reads the result.</li>
+<li>Pascal (CC 6.x) and later: on-demand migration through page faults; <strong>oversubscription</strong> is possible (in class, <code>managed_2.cu</code> allocates twice the GPU memory and fills it in a kernel). Cost: page-migration traffic; it can be slower than explicit copies.</li>
+<li>The code gets shorter but you control performance less; explicit copies with streams let you plan the overlap by hand.</li>
+</ul>
+
+<h2 id="class-codes">The codes given in class (by priority)</h2>
+<div class="callout key" data-label="How important?">
+<p>The stream and managed-memory codes are in the course bundle: know their concepts rather than memorising them line by line.</p>
+</div>
+<table class="simple">
+<thead><tr><th>#</th><th>Code</th><th>Priority</th><th>What to know</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>streams.cu</code></td><td>High</td><td>Splitting the data into chunks, the chunk → stream mapping, a buffer per stream, pinned memory, asynchronous copies and the 4th launch parameter</td></tr>
+<tr><td>2</td><td><code>cudalaunchhostfunc.cu</code>, <code>overlappedExec.cu</code></td><td>High</td><td>Order inside a stream, when the CPU callback runs, overlapping CPU and GPU work, when to synchronise</td></tr>
+<tr><td>3</td><td><code>managed.cu</code></td><td>Short review</td><td><code>cudaMallocManaged</code>, the same pointer on the CPU and the GPU, <code>cudaDeviceSynchronize</code> before reading the result</td></tr>
+<tr><td>4</td><td><code>managed_2.cu</code></td><td>Low</td><td>A managed allocation larger than VRAM (Pascal+), VRAM does not grow, the cost of page migration</td></tr>
+</tbody>
+</table>
+
+<h3>1 · streams.cu: 16 chunks, 4 streams</h3>
+<pre class="code" data-run="lecture_streams.cu" data-title="streams.cu: the main loop">
+const int N = 1 &lt;&lt; 24;              // 16M elements
+const int CHUNK_SIZE = 1 &lt;&lt; 20;     // 1M elements
+const int NUM_STREAMS = 4;
+float *d_input[NUM_STREAMS];
+float *d_output[NUM_STREAMS];
+cudaStream_t streams[NUM_STREAMS];
+const int threads = 256;
+const int blocks = (CHUNK_SIZE + threads - 1) / threads;
+for (int chunk = 0; chunk &lt; N / CHUNK_SIZE; chunk++)
+{
+    int s = chunk % NUM_STREAMS;
+    int offset = chunk * CHUNK_SIZE;
+    CUDA_CHECK(cudaMemcpyAsync(d_input[s], h_input + offset, chunkBytes, cudaMemcpyHostToDevice, streams[s]));
+    scaleKernel&lt;&lt;&lt;blocks, threads, 0, streams[s]&gt;&gt;&gt;(d_input[s], d_output[s], CHUNK_SIZE);
+    CUDA_CHECK(cudaMemcpyAsync(h_output + offset, d_output[s], chunkBytes, cudaMemcpyDeviceToHost, streams[s]));
+}
+for (int s = 0; s &lt; NUM_STREAMS; s++)
+    CUDA_CHECK(cudaStreamSynchronize(streams[s]));
+</pre>
+<ul>
+<li>The <strong>host buffers</strong> come from <code>cudaMallocHost</code> (pinned, 2 × 64 MB). From pageable memory <code>cudaMemcpyAsync</code> is not truly asynchronous.</li>
+<li><strong>GPU buffers per stream</strong>: <code>d_input[s]</code>, <code>d_output[s]</code>, one chunk (4 MB) each. 4 · 2 · 4 MB = 32 MB on the GPU is enough; there is no need to allocate all 128 MB.</li>
+<li>Chunks 0, 4, 8, 12 use the same buffer (<code>d_input[0]</code>). That is safe because they are all in the same stream: work in one stream runs in order, so chunk 4's copy cannot start before chunk 0's D2H copy has finished.</li>
+<li>Chunks in different streams overlap: one is copied in while another is computed and a third is copied back.</li>
+<li>The 3rd launch parameter is the dynamic shared memory (0), the 4th is the stream. Without a stream the kernel goes to the default stream and the overlap is lost.</li>
+<li>At the end, <code>cudaStreamSynchronize</code> for every stream; then the CPU checks the result and cleans up with <code>cudaStreamDestroy</code>, <code>cudaFree</code> and <code>cudaFreeHost</code>.</li>
+</ul>
+<table class="simple">
+<thead><tr><th>Chunk</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>…</th><th>15</th></tr></thead>
+<tbody>
+<tr><td>Stream <code>s = chunk % 4</code></td><td>0</td><td>1</td><td>2</td><td>3</td><td>0</td><td>1</td><td>…</td><td>3</td></tr>
+<tr><td><code>offset</code> (elements)</td><td>0</td><td>1M</td><td>2M</td><td>3M</td><td>4M</td><td>5M</td><td>…</td><td>15M</td></tr>
+</tbody>
+</table>
+<p><strong>Q1.</strong> Which stream does chunk 9 go to, what is its <code>offset</code>, and for the how-manyth time does it use that stream's buffer?</p>
+<div class="hint"><p>s = 9 % 4 = <strong>1</strong>. offset = 9 · 2<sup>20</sup> = <strong>9,437,184</strong> elements (36 MB). Stream 1 processes chunks 1, 5, 9, 13 in turn, so <code>d_input[1]</code> is used for the <strong>3rd time</strong>.</p></div>
+<p><strong>Q2.</strong> How many blocks are launched, and how many kernel launches and <code>cudaMemcpyAsync</code> calls are made?</p>
+<div class="hint"><p>blocks = (2<sup>20</sup> + 255) / 256 = <strong>4096</strong> blocks × 256 threads (per launch). The loop runs N / CHUNK_SIZE = <strong>16</strong> times: 16 kernel launches, 16 H2D + 16 D2H = <strong>32</strong> asynchronous copies.</p></div>
+<p><strong>Q3.</strong> What would happen if all the streams shared one <code>d_input</code>/<code>d_output</code> buffer?</p>
+<div class="hint"><p>A <strong>race</strong>: stream 1's H2D copy may overwrite the buffer while stream 0's kernel is still reading it; there is no ordering between different streams. The result can be wrong. The fix is what the class code does, a buffer per stream (or waiting on events, which reduces the overlap).</p></div>
+<p><strong>Q4.</strong> Per chunk, H2D takes 1 ms, the kernel 1 ms, D2H 1 ms (separate H2D and D2H engines). Roughly what is the total without streams and with streams.cu?</p>
+<div class="hint"><p>Without streams: 16 · 3 = <strong>48 ms</strong>. With streams (pipeline formula, k = 16 chunks): h + c + d + (k − 1) · max(h, c, d) = 3 + 15 · 1 = <strong>18 ms</strong>. 4 streams are enough for that: at most 3 chunks are in different stages at a time.</p></div>
+<p><strong>Q5.</strong> If <code>malloc</code> is used instead of <code>cudaMallocHost</code>, is the result still correct, and what happens to the time?</p>
+<div class="hint"><p>The result is <strong>correct</strong>, but the copies come from pageable memory and are not asynchronous (the driver first copies into a pinned staging buffer and the host waits). Most of the overlap is lost and the time approaches the version without streams.</p></div>
+
+<h3>2 · cudalaunchhostfunc.cu and overlappedExec.cu: the CPU callback</h3>
+<p>Both codes issue the same sequence to one stream: H2D → kernel → D2H → <code>cudaLaunchHostFunc</code>. The callback runs on a CPU thread of the runtime once everything before it in the stream has finished.</p>
+<table class="simple">
+<thead><tr><th></th><th><code>cudalaunchhostfunc.cu</code></th><th><code>overlappedExec.cu</code></th></tr></thead>
+<tbody>
+<tr><td>Data</td><td>N = 1024, the kernel squares</td><td>N = 2<sup>22</sup> (≈ 4M), the kernel squares</td></tr>
+<tr><td>Host memory</td><td><code>std::vector</code> (pageable)</td><td><code>cudaHostAlloc</code> (pinned)</td></tr>
+<tr><td>What the callback does</td><td>Prints a message and <code>callbackData = 1234</code></td><td>Computes the sum, minimum and maximum of the output (the CPU consumer)</td></tr>
+<tr><td>Main thread</td><td>Waits at once with <code>cudaStreamSynchronize</code></td><td>First does 50M steps of CPU work unrelated to the GPU, waits only when it needs the result</td></tr>
+<tr><td>What it shows</td><td>That the callback joins the stream order</td><td>CPU and GPU time overlapping with a GPU producer and a CPU consumer</td></tr>
+</tbody>
+</table>
+<pre class="code" data-run="lecture_overlapped.cu" data-title="overlappedExec.cu: the order">
+CUDA_CHECK(cudaMemcpyAsync(d_input, h_input, bytes, cudaMemcpyHostToDevice, stream));
+producerKernel&lt;&lt;&lt;blocks, threads, 0, stream&gt;&gt;&gt;(d_input, d_output, N);
+CUDA_CHECK(cudaMemcpyAsync(h_output, d_output, bytes, cudaMemcpyDeviceToHost, stream));
+CUDA_CHECK(cudaLaunchHostFunc(stream, consumerCallback, &amp;callbackData));
+for (uint64_t i = 0; i &lt; 50000000ULL; i++)
+    cpuChecksum = cpuChecksum * 1664525ULL + i + 1013904223ULL;
+CUDA_CHECK(cudaStreamSynchronize(stream));
+std::cout &lt;&lt; "GPU output checksum = " &lt;&lt; callbackData.checksum &lt;&lt; std::endl;
+</pre>
+<ul>
+<li><strong>No CUDA API calls</strong> inside the callback (the code says so too: <em>Do not call CUDA APIs from this callback</em>).</li>
+<li><code>callbackData</code> must stay alive until the callback has finished; here it lives in <code>main</code>, and <code>main</code> waits for the stream, so it is safe.</li>
+<li><code>printMutex</code>: the main thread and the callback thread may write to <code>std::cout</code> at the same time; without the lock their lines get mixed.</li>
+<li>The callback holds up later work in the stream, so it should be short. <code>cudaStreamSynchronize</code> also waits for the callback to finish.</li>
+</ul>
+<p><strong>Q1.</strong> In the output of overlappedExec.cu, which line orders are <strong>guaranteed</strong> and which can vary?</p>
+<div class="hint"><p>The main thread always prints its own lines in the same order: <em>Submitting</em> → <em>GPU work submitted</em> → <em>Starting unrelated CPU work</em> → <em>Unrelated work completed</em> → <em>Waiting for GPU consumer</em> → <em>Stream synchronization completed</em>. In the callback, <em>CALLBACK: Started</em> → <em>Finished</em> is guaranteed, and both come before <em>Stream synchronization completed</em> (the synchronisation waits for the callback). Where the callback lines fall among the main thread's lines is not guaranteed: usually while the CPU work is running, but after <em>Waiting…</em> if the GPU work takes longer than the CPU work.</p></div>
+<p><strong>Q2.</strong> The GPU chain (H2D + kernel + D2H) takes 30 ms, the callback 20 ms, the main thread's unrelated CPU work 40 ms. What is the total with the overlappedExec.cu layout, and with "synchronise at once, then do the CPU work"?</p>
+<div class="hint"><p>overlappedExec layout: the CPU work runs in parallel with the GPU chain and the callback ⇒ max(40, 30 + 20) = <strong>50 ms</strong>. Synchronising at once: 30 + 20 + 40 = <strong>90 ms</strong>. The difference is the overlap; the bottleneck here is GPU + callback (50 ms).</p></div>
+<p><strong>Q3.</strong> What happens if the <code>cudaStreamSynchronize</code> line is deleted and <code>callbackData.checksum</code> is printed right away?</p>
+<div class="hint"><p>A race: the callback may not have run or finished yet; the initial value (0) or a partial one is read. Also, the cleanup at the end (<code>cudaFree</code>, <code>cudaFreeHost</code>) may happen while the callback is still reading <code>h_output</code>. You must wait where you need the result.</p></div>
+<p><strong>Q4.</strong> cudalaunchhostfunc.cu uses <code>cudaMemcpyAsync</code> with a <code>std::vector</code>. Does the code work? Is there real overlap?</p>
+<div class="hint"><p>It works (the results are correct). But the host memory is pageable, so the copy is not truly asynchronous; the point of this code is not overlap but to show that the callback joins the stream order. With N = 1024 the difference is negligible. For overlap you need pinned memory (<code>cudaHostAlloc</code>/<code>cudaMallocHost</code>), which overlappedExec.cu uses.</p></div>
+<p><strong>Q5.</strong> Who is the producer and who the consumer in these codes? Why is the callback queued <em>after</em> the D2H copy?</p>
+<div class="hint"><p>The producer is the GPU (the kernel produces the output), the consumer is the CPU callback (it processes the output). The callback goes after D2H because it reads <code>h_output</code>: in the same stream it cannot start before D2H has finished, so the data is ready. Queued earlier, it would read stale or empty data.</p></div>
+
+<h3>3 · managed.cu: explicit copies vs managed memory</h3>
+<p>The same vector addition (C[i] = A[i] + B[i], 1M elements) is done three times: on the CPU, on the GPU with explicit memory management, and on the GPU with managed memory.</p>
+<table class="simple">
+<thead><tr><th>Step</th><th>Explicit (<code>runGPUExplicit</code>)</th><th>Managed (<code>runGPUManaged</code>)</th></tr></thead>
+<tbody>
+<tr><td>Allocation</td><td>3 <code>std::vector</code> on the host + 3 <code>cudaMalloc</code> on the GPU</td><td>3 <code>cudaMallocManaged</code> (one pointer)</td></tr>
+<tr><td>Input</td><td>Fill on the CPU, then 2 <code>cudaMemcpy</code> (H2D)</td><td>The CPU writes <code>A</code>, <code>B</code> directly</td></tr>
+<tr><td>Kernel</td><td><code>vectorAddKernel&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;</code></td><td>The same kernel with the same pointers</td></tr>
+<tr><td>Waiting</td><td><code>cudaDeviceSynchronize</code> (the following <code>cudaMemcpy</code> waits anyway)</td><td><code>cudaDeviceSynchronize</code> is <strong>required</strong></td></tr>
+<tr><td>Result</td><td>1 <code>cudaMemcpy</code> (D2H), then the check</td><td>The CPU reads <code>C</code> directly</td></tr>
+<tr><td>Freeing</td><td>3 <code>cudaFree</code></td><td>3 <code>cudaFree</code> (not <code>free</code>)</td></tr>
+</tbody>
+</table>
+<pre class="code" data-run="lecture_managed.cu" data-title="managed.cu: the managed version">
+CUDA_CHECK(cudaMallocManaged((void**)&amp;A, bytes));
+CUDA_CHECK(cudaMallocManaged((void**)&amp;B, bytes));
+CUDA_CHECK(cudaMallocManaged((void**)&amp;C, bytes));
+initializeInputs(A, B, N);
+vectorAddKernel&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;(A, B, C, N);
+CUDA_CHECK(cudaDeviceSynchronize());
+verifyResult(C, N);
+CUDA_CHECK(cudaFree(A));
+</pre>
+<p><strong>Q1.</strong> What happens if <code>cudaDeviceSynchronize</code> is deleted from the managed version? And from the explicit version?</p>
+<div class="hint"><p>Managed: the kernel starts asynchronously, the CPU runs <code>verifyResult(C, N)</code> at once and reads <code>C</code> before the kernel has finished ⇒ a wrong result ("Verification failed"); on GPUs before Pascal, touching managed memory from the CPU while a kernel runs is even an error. Explicit version: the result is still correct, because <code>cudaMemcpy</code> (D2H) in the default stream waits for the kernel; the synchronisation there is redundant.</p></div>
+<p><strong>Q2.</strong> In the managed version, where is the data, in order?</p>
+<div class="hint"><p><code>initializeInputs</code> touches the pages first from the CPU ⇒ A and B are in system memory. When the kernel accesses them (Pascal+), page faults migrate them to the GPU; C is written on the GPU. When <code>verifyResult</code> reads C from the CPU, the pages migrate back. You write no copy code, but data still moves; the runtime does it.</p></div>
+<p><strong>Q3.</strong> How many CUDA memory calls (allocations, copies, frees) does the explicit version have, and how many the managed one?</p>
+<div class="hint"><p>Explicit: 3 <code>cudaMalloc</code> + 3 <code>cudaMemcpy</code> (2 H2D + 1 D2H) + 3 <code>cudaFree</code> = <strong>9</strong>. Managed: 3 <code>cudaMallocManaged</code> + 3 <code>cudaFree</code> = <strong>6</strong>, no copies. The code is shorter, but you no longer control when the data moves.</p></div>
+
+<h3>4 · managed_2.cu: allocating more than the GPU memory</h3>
+<pre class="code" data-run="lecture_managed.cu" data-title="managed_2.cu: oversubscription">
+if (prop.major &lt; 6) {
+size_t gpuMemory = prop.totalGlobalMem;
+size_t allocationSize = 2 * gpuMemory;
+size_t N = allocationSize / sizeof(float);
+CUDA_CHECK(cudaMallocManaged((void**)&amp;data, allocationSize));
+int blocks = (int)((N + threads - 1) / threads);
+initializeKernel&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;(data, N);
+size_t idx = blockIdx.x * (size_t)blockDim.x + threadIdx.x;
+data[idx] = static_cast&lt;float&gt;(idx % 1000);
+</pre>
+<ul>
+<li>On a GPU below CC 6.0 (Pascal) the program stops: on-demand page migration and oversubscription came with Pascal.</li>
+<li>The allocation is <strong>twice</strong> the GPU's physical memory. <code>cudaMallocManaged</code> succeeds; a <code>cudaMalloc</code> of the same size would fail with "out of memory".</li>
+<li>VRAM does not grow: as the kernel writes, pages migrate to the GPU, and once the GPU is full older pages are evicted to host memory. That means many page faults and migrations, so it is slow.</li>
+<li>At the end the CPU reads only 3 elements; only those pages come back to the CPU.</li>
+</ul>
+<p><strong>Q1.</strong> Let the GPU memory be exactly 8 GiB. What are the allocated bytes, N, the block count, and the printed <code>data[0]</code>, <code>data[N/2]</code>, <code>data[N-1]</code>?</p>
+<div class="hint"><p>allocationSize = 16 GiB = 2<sup>34</sup> B. N = 2<sup>34</sup> / 4 = 2<sup>32</sup> = 4,294,967,296 floats. blocks = 2<sup>32</sup> / 256 = 2<sup>24</sup> = <strong>16,777,216</strong>. data[i] = i % 1000: data[0] = <strong>0</strong>; N/2 = 2,147,483,648 ⇒ <strong>648</strong>; N − 1 = 4,294,967,295 ⇒ <strong>295</strong>.</p></div>
+<p><strong>Q2.</strong> Why does the kernel compute the index as <code>blockIdx.x * (size_t)blockDim.x</code>?</p>
+<div class="hint"><p><code>blockIdx.x * blockDim.x</code> is a 32-bit unsigned product and overflows past 2<sup>32</sup>. N here can be around 2<sup>32</sup> or larger (e.g. N = 6 · 2<sup>30</sup> on a 12 GiB GPU), so the overflow would write to the wrong elements. The <code>(size_t)</code> cast makes the product 64-bit. In <code>managed.cu</code>, with 1M elements, this is no problem.</p></div>
+<p><strong>Q3.</strong> Does this program show that the GPU has more memory? When is it used?</p>
+<div class="hint"><p>No. The physical memory is the same; managed memory only moves the data page by page between the GPU and the host. A program whose data does not fit in GPU memory can still run, but it can be very slow because of the migration traffic. For performance, splitting the data into chunks and copying explicitly with streams (as in streams.cu) gives better control.</p></div>
+
+<h2>Open-ended questions for the final</h2>
+<p><strong>1.</strong> Fill the blanks: 4 streams, N/4 elements each; the host buffers are allocated with ____, the copy is ____(d + off, h + off, b, ____, s[i]), the kernel ____&lt;&lt;&lt;g, 256, ____, ____&gt;&gt;&gt;(…), and at the end ____.</p>
+<div class="hint"><p><code>cudaMallocHost</code> (or <code>cudaHostAlloc</code>) · <code>cudaMemcpyAsync</code> · <code>cudaMemcpyHostToDevice</code> · <code>&lt;&lt;&lt;g, 256, 0, s[i]&gt;&gt;&gt;</code> (0 bytes of shared memory, stream s[i]) · <code>cudaDeviceSynchronize()</code> or <code>cudaStreamSynchronize(s[i])</code> for every stream; then <code>cudaStreamDestroy</code> and <code>cudaFreeHost</code>.</p></div>
+<p><strong>2.</strong> H2D 12 ms, kernel 6 ms, D2H 12 ms. (a) Total without streams? (b) With 3 chunks and 3 separate engines? (c) How much does making the kernel 2 times faster change (b), and why?</p>
+<div class="hint"><p>(a) 12 + 6 + 12 = <strong>30 ms</strong>. (b) h = 4, c = 2, d = 4 ⇒ 4 + 2 + 4 + 2·4 = <strong>18 ms</strong>. (c) c = 1 ⇒ 4 + 1 + 4 + 2·4 = <strong>17 ms</strong>: only 1 ms. The copies are the bottleneck (max(h, c, d) = 4); a faster kernel gains very little. Cutting the copies (keeping data on the GPU, moving less data) is more effective.</p></div>
+<p><strong>3.</strong> A student wrote the stream code but sees no overlap at all. Give three possible reasons.</p>
+<div class="hint"><p>(1) The host buffers come from <code>malloc</code>/<code>new</code> (pageable) ⇒ no asynchronous copy. (2) The copies use <code>cudaMemcpy</code> (synchronous), or the kernel is launched without a stream argument (default stream) ⇒ the work queues up. (3) <code>cudaDeviceSynchronize()</code>/<code>cudaStreamSynchronize</code> is called after every chunk ⇒ it waits before issuing the next chunk. Also: one stage is much longer than the others, or the GPU has a single copy engine.</p></div>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="4">
+  <p>What is required for <code>cudaMemcpyAsync</code> to overlap with kernels?</p>
+  <ol>
+    <li data-why="The default stream synchronises with the others.">The copy being in the default stream.</li>
+    <li data-why="Not the order: streams and the memory type decide.">Launching the kernel before the copy.</li>
+    <li data-why="Managed memory makes no explicit copies.">Managed memory.</li>
+    <li data-why="Correct: copies from pageable memory cannot be asynchronous; work in one stream runs in order anyway.">The host buffer being pinned and the work being in different (non-default) streams.</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="2">
+  <p>An H2D copy, a kernel and a D2H copy are issued to the same stream in that order. Which is true?</p>
+  <ol>
+    <li data-why="One stream is ordered.">All three may run at the same time.</li>
+    <li data-why="Correct: overlap happens between work in different streams.">They run in order; the host continues at once (thanks to the asynchronous calls).</li>
+    <li data-why="In the same stream it does.">The kernel does not wait for the copy.</li>
+    <li data-why="Issued last, it runs last.">The D2H copy finishes first.</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="3">
+  <p>What must not be done in a callback queued with <code>cudaLaunchHostFunc</code>?</p>
+  <ol>
+    <li data-why="That is exactly what it is for: it runs after the D2H copy.">Reading the result array.</li>
+    <li data-why="The example uses a mutex to protect its output.">Taking a mutex.</li>
+    <li data-why="Correct: the class example also says &quot;Do not call CUDA APIs from this callback&quot;.">Calling a CUDA API function.</li>
+    <li data-why="It is CPU work; fine with synchronisation if needed.">Updating a global counter.</li>
+  </ol>
+</div>
+
+<div class="quiz" data-answer="2">
+  <p>In streams.cu, chunk 0 and chunk 4 use the same <code>d_input[0]</code> buffer. Why is this not a race?</p>
+  <ol>
+    <li data-why="Pinned memory is about the host side, not the order on the GPU buffer.">Because the host memory is pinned.</li>
+    <li data-why="Correct: work in one stream runs in the order issued; chunk 4&#x27;s copy starts after chunk 0&#x27;s work has finished.">Both are in stream 0; work inside a stream runs in order.</li>
+    <li data-why="The loop has no synchronisation call between chunks.">Because cudaStreamSynchronize is called after every chunk.</li>
+    <li data-why="The kernel reads the buffer; the race would be the copy overwriting it.">Because the kernel does not write the buffer.</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="1">
+  <p>Why is <code>cudaDeviceSynchronize()</code> needed in the managed version of managed.cu?</p>
+  <ol>
+    <li data-why="Correct: the kernel is asynchronous; without it the CPU reads C before the kernel has finished.">The kernel starts asynchronously; the CPU must wait for it before reading <code>C</code>.</li>
+    <li data-why="cudaMallocManaged allocates; allocation does not wait for a synchronisation.">For cudaMallocManaged to finish.</li>
+    <li data-why="Managed memory has no explicit cudaMemcpy.">For cudaMemcpy to start.</li>
+    <li data-why="Managed memory is freed with cudaFree too; the synchronisation is not for that.">So that cudaFree can run.</li>
+  </ol>
+</div>
+</div></main>
+</body>
+</html>

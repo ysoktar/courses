@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ER modeli · Veritabanı Sistemleri</title>
+<meta name="description" content="Elmasri & Navathe Ch 3: ER modeli; varlık tipleri, öznitelik türleri, anahtarlar, ilişki tipleri, derece, roller, recursive ilişkiler, kardinalite oranı, katılım kısıtı, (min,max) gösterimi, zayıf varlıklar, üçlü ilişkiler ve COMPANY ER şeması.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/pages/ch3-er.js"></script>
+</head>
+<body data-page="ch3-er">
+<main><div class="content">
+
+<h1>ER modeli</h1>
+<p class="lead">Entity-Relationship (ER) modeli, gereksinimleri <em>kavramsal şema</em>ya çeviren yüksek düzey bir veri modelidir: gerçek dünyayı varlıklar, onların öznitelikleri ve aralarındaki ilişkilerle anlatır.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Bir gereksinim metninden varlıkları, öznitelikleri (türleriyle) ve anahtarları çıkarmak.</li>
+    <li>İlişkileri bulup her biri için kardinaliteyi (1:1, 1:N, M:N) ve katılımı (total/partial) belirlemek; aynı kısıtı (min,max) ile de yazmak.</li>
+    <li>Zayıf varlığı, partial key'i ve tanımlayıcı ilişkiyi tanıyıp doğru çizmek.</li>
+    <li>Bir ilişki özniteliğinin hangi varlığa taşınabileceğine karar vermek; üçlü ilişkiyi üç ikiliden ayırmak.</li>
+  </ul>
+</div>
+
+<h2>Terimler tek bakışta</h2>
+<p>Sayfadaki terimler, birer cümleyle. Bir terimin yanındaki bağlantı, anlatıldığı bölüme götürür.</p>
+<dl class="term-glance">
+  <dt data-sec="Varlıklar ve öznitelikler">Varlık (entity)</dt><dd>Kendi başına var olan bir nesne; dikdörtgenle çizilir. <span class="ex">Örnek: bir çalışan, bir departman.</span></dd>
+  <dt data-sec="Varlıklar ve öznitelikler">Öznitelik</dt><dd>Bir varlığın özelliği; elipsle çizilir. <span class="ex">Örnek: Salary, Bdate.</span></dd>
+  <dt data-sec="Varlıklar ve öznitelikler">Anahtar öznitelik</dt><dd>Değeri her varlıkta farklı olan öznitelik; altı çizilir. <span class="ex">Örnek: Ssn.</span></dd>
+  <dt data-sec="Varlıklar ve öznitelikler">Bileşik / çok değerli / türetilmiş</dt><dd>Parçalardan oluşan (Name), birden çok değer alan (Locations, çift elips) ya da başkasından hesaplanan (Age, kesik elips) öznitelik.</dd>
+  <dt data-sec="İlişki tipleri">İlişki (relationship)</dt><dd>Varlıkları birbirine bağlar; eşkenar dörtgenle çizilir. <span class="ex">Örnek: WORKS_FOR: çalışan, departmanda çalışır.</span></dd>
+  <dt data-sec="İkili ilişkilerde yapısal kısıtlar">Kardinalite oranı</dt><dd>Bir varlığın karşı taraftan en fazla kaç varlıkla ilişkili olabileceği: 1:1, 1:N, M:N. <span class="ex">Örnek: bir departmanda N çalışan.</span></dd>
+  <dt data-sec="İkili ilişkilerde yapısal kısıtlar">Katılım (participation)</dt><dd>Her varlığın ilişkiye katılmak zorunda olup olmadığı: total (çift çizgi) ya da partial. <span class="ex">Örnek: her çalışan bir departmanda olmak zorunda.</span></dd>
+  <dt data-sec="Zayıf varlıklar (weak entity types)">Zayıf varlık</dt><dd>Kendi anahtarı olmayan, sahibi üzerinden tanınan varlık; çift dikdörtgen. <span class="ex">Örnek: DEPENDENT, çalışanı üzerinden.</span></dd>
+  <dt data-sec="Zayıf varlıklar (weak entity types)">Kısmi anahtar</dt><dd>Zayıf varlığı sahibinin içinde ayırt eden öznitelik; kesik altı çizili. <span class="ex">Örnek: Dependent_name.</span></dd>
+  <dt data-sec="Daha yüksek dereceli ilişkiler">Derece</dt><dd>Bir ilişkiye katılan varlık tipi sayısı: ikili, üçlü … <span class="ex">Örnek: SUPPLY(SUPPLIER, PART, PROJECT) üçlü.</span></dd>
+</dl>
+
+<div class="callout key" data-label="Sınavdan önce 20 saniyelik zihin haritası">
+  <p>ER diyagramı çizerken iki kısıtı karıştırmayın: <strong>kardinalite oranı</strong> (<code>1:1</code>, <code>1:N</code>, <code>M:N</code>) bir varlığın <em>en fazla</em> kaç ilişkiye katılabileceğini, <strong>katılım</strong> (tek çizgi = kısmi, çift çizgi = tam) ise <em>en az</em> 1 ilişkiye katılma zorunluluğunu gösterir. <strong>Zayıf varlık</strong> (weak entity) dört işaretle birlikte gelir: çift çerçeveli kutu, kesikli çizgili <em>partial key</em>, çift çerçeveli belirleyici ilişki ve o ilişkide <strong>tam katılım</strong> (çift çizgi).</p>
+</div>
+
+<h2>Veritabanı tasarım süreci</h2>
+<div id="design-flow"></div>
+<p>Bu sayfa 2. adımı anlatır: gereksinim metnini okuyup bir ER diyagramı çizmek. Sınavda tipik soru budur: bir paragraf verilir, varlıkları, öznitelikleri, ilişkileri ve kısıtlarını diyagramla göstermeniz istenir. Sayfanın sonunda bunu bir hastane örneğiyle kendiniz yapacaksınız.</p>
+
+<h2>Gösterim</h2>
+<p>Kitap Chen gösterimini kullanır. Bu sitenin bütün diyagramları aynı sembollerle çizilir. Sembollerin anlamı aşağıdaki bölümlerde tek tek anlatılıyor; şimdi ezberlemeniz gerekmiyor, okurken bu tabloya geri dönebilirsiniz:</p>
+<div id="legend"></div>
+
+<h2>Varlıklar ve öznitelikler</h2>
+<ul>
+  <li><strong>Entity</strong> (varlık): gerçek dünyada bağımsız var olan bir "şey": fiziksel (bir kişi, bir araba) ya da kavramsal (bir şirket, bir iş, bir ders).</li>
+  <li><strong>Attribute</strong> (öznitelik): varlığı tanımlayan özellik: <code>Name</code>, <code>Ssn</code>, <code>Salary</code>.</li>
+  <li><strong>Entity type</strong>: aynı özniteliklere sahip varlıkların tipi (şema düzeyi: <em>intension</em>). <strong>Entity set</strong> (<em>collection</em>): belli bir anda o tipten olan varlıkların kümesi (<em>extension</em>). Kitapta ikisi de aynı adla anılır: EMPLOYEE.</li>
+</ul>
+<h3>Öznitelik türleri</h3>
+<table class="simple">
+  <thead><tr><th>Tür</th><th>Anlamı</th><th>Örnek</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Simple</strong> (atomic) / <strong>composite</strong></td><td>Bileşik öznitelik daha küçük, anlamlı parçalara bölünebilir; hiyerarşi kurabilir.</td><td><code>Name</code> = (Fname, Minit, Lname); <code>Address</code> = (Street_address(Number, Street, Apartment_number), City, State, Zip)</td></tr>
+    <tr><td><strong>Single-valued</strong> / <strong>multivalued</strong></td><td>Çok değerli öznitelik bir varlık için birden çok değer alabilir; alt/üst sınır konabilir.</td><td><code>Age</code> tek değerli; bir arabanın <code>Colors</code>'ı, bir kişinin <code>College_degrees</code>'i, departmanın <code>Locations</code>'ı çok değerli</td></tr>
+    <tr><td><strong>Stored</strong> / <strong>derived</strong></td><td>Türetilmiş öznitelik başka özniteliklerden ya da ilişkili varlıklardan hesaplanır.</td><td><code>Age</code>, <code>Birth_date</code>'ten; departmanın <code>Number_of_employees</code>'ı WORKS_FOR'dan</td></tr>
+    <tr><td><strong>NULL</strong> değer</td><td>Değer yok: uygulanamaz (<em>not applicable</em>: tek katlı evin <code>Apartment_number</code>'ı) ya da bilinmiyor (<em>unknown</em>: var ama bilinmiyor / var mı bilinmiyor).</td><td><code>College_degrees</code> üniversite mezunu olmayan biri için NULL</td></tr>
+    <tr><td><strong>Complex</strong></td><td>Bileşik ve çok değerli özniteliklerin iç içe hâli. <code>()</code> bileşik, <code>{}</code> çok değerli demektir.</td><td><code>{Address_phone({Phone(Area_code, Phone_number)}, Address(…))}</code></td></tr>
+  </tbody>
+</table>
+
+<h3>Anahtarlar ve değer kümeleri</h3>
+<ul>
+  <li><strong>Key attribute</strong> (anahtar): değeri her varlık için farklı olan öznitelik(ler). Diyagramda <u>altı çizili</u>. Bir anahtar, entity type'ın tüm <em>olası</em> durumları için geçerli bir <strong>kısıttır</strong> (sadece bugünkü veri için değil).</li>
+  <li>Anahtar <strong>bileşik</strong> olabilir: o zaman bileşik öznitelik <em>minimal</em> olmalıdır (ör. arabanın <code>Registration(Number, State)</code>'i).</li>
+  <li>Bir entity type'ın <strong>birden çok anahtarı</strong> olabilir: CAR'ın hem <code>Vehicle_id</code>'si hem <code>Registration</code>'ı. Hiç anahtarı olmayan tip <strong>weak entity type</strong>'tır.</li>
+  <li><strong>Value set</strong> (domain): bir özniteliğin alabileceği değerler kümesi (ör. Age için 16–70 arası tamsayılar). Matematiksel olarak öznitelik A, E'den V'nin kuvvet kümesine bir fonksiyondur: A : E → P(V).</li>
+</ul>
+
+<h2>COMPANY: gereksinimlerden şemaya</h2>
+<p>Kavramları bir örnek üzerinde görelim. Kitaptaki gereksinimler (Section 3.2) aşağıda; diyagram bunlardan çizildi. Diyagramda henüz anlatılmamış yapılar var (ilişkiler, 1/N sayıları, çift çizgiler, zayıf varlık); bunlar <a href="#iliski-tipleri">ilişki tipleri</a>, <a href="#ikili-iliskilerde-yapisal-kisitlar">yapısal kısıtlar</a> ve <a href="#zayif-varliklar-weak-entity-types">zayıf varlıklar</a> bölümlerinde açıklanıyor. Şimdilik varlıklara (dikdörtgenler) ve özniteliklere (elipsler) bakın.</p>
+<ol>
+  <li>Şirket <strong>departmanlara</strong> ayrılmıştır. Her departmanın benzersiz bir adı, benzersiz bir numarası ve onu <strong>yöneten</strong> belirli bir çalışanı vardır; yöneticinin göreve başlama tarihi tutulur. Bir departmanın <strong>birden çok yeri</strong> olabilir.</li>
+  <li>Her departman birkaç <strong>projeyi kontrol eder</strong>. Her projenin benzersiz adı, benzersiz numarası ve tek bir yeri vardır.</li>
+  <li>Her <strong>çalışan</strong> için ad, Ssn, adres, maaş, cinsiyet, doğum tarihi tutulur. Çalışan tek bir departmana atanır ama farklı departmanların kontrol ettiği birkaç projede çalışabilir; her projedeki haftalık saati ve <strong>doğrudan amiri</strong> tutulur.</li>
+  <li>Sigorta için her çalışanın <strong>bağımlıları</strong> (dependent) tutulur: ad, cinsiyet, doğum tarihi, çalışanla akrabalığı.</li>
+</ol>
+<div id="company-er"></div>
+<div class="callout look">
+  <p>Gereksinimdeki sözcükler diyagrama nasıl dönüştü? "benzersiz" → <u>key</u>; "birden çok yeri" → <em>multivalued</em> <code>Locations</code>; "yönetir" → 1:1 MANAGES ve başlama tarihi ilişkinin özniteliği <code>Start_date</code>; "haftalık saat" → WORKS_ON'un özniteliği <code>Hours</code>; "doğrudan amiri" → EMPLOYEE'nin kendisiyle recursive SUPERVISION ilişkisi; "bağımlıları" → DEPENDENT zayıf varlığı (bir bağımlının adı tek başına benzersiz değildir).</p>
+</div>
+
+<h2>İlişki tipleri</h2>
+<ul>
+  <li><strong>Relationship type</strong> R, n entity type (E<sub>1</sub>, …, E<sub>n</sub>) arasında bir ilişkilendirme kümesidir. Her <strong>relationship instance</strong> r<sub>i</sub>, her E<sub>j</sub>'den tam bir varlığı birbirine bağlar. Matematiksel olarak R ⊆ E<sub>1</sub> × E<sub>2</sub> × … × E<sub>n</sub>.</li>
+  <li><strong>Degree</strong> (derece): katılan entity type sayısı: <em>binary</em> (2, en yaygın), <em>ternary</em> (3), <em>n-ary</em>.</li>
+  <li><strong>Öznitelik mi, ilişki mi?</strong> İlk taslakta bir ilişki, öznitelik gibi görünebilir (ör. EMPLOYEE'nin <code>Department</code> özniteliği). ER tasarımında bir varlık tipine referans veren öznitelikler ilişkiye dönüştürülür.</li>
+  <li><strong>Role name</strong>: bir varlığın ilişkideki rolü. Aynı entity type ilişkiye farklı rollerle iki kez katılıyorsa (<strong>recursive</strong> / <em>self-referencing</em> ilişki) rol adları zorunludur: SUPERVISION'da EMPLOYEE hem <em>supervisor</em> hem <em>supervisee</em>.</li>
+</ul>
+
+<h2>İkili ilişkilerde yapısal kısıtlar</h2>
+<p>Bir ilişki tipi iki soruyla kısıtlanır: bir varlık bu ilişkiye <em>en çok</em> kaç kez katılabilir (kardinalite) ve <em>en az</em> kaç kez katılmak zorundadır (katılım)?</p>
+<div class="two-col">
+  <div>
+    <h3>Cardinality ratio (kardinalite oranı)</h3>
+    <p>Bir varlığın katılabileceği <em>en fazla</em> ilişki örneği sayısı: <strong>1:1</strong>, <strong>1:N</strong> (ya da N:1), <strong>M:N</strong>. Diyagramda kenarlara 1, N, M yazılır. COMPANY'nin bütün ilişkileri aşağıdaki tabloda.</p>
+  </div>
+  <div>
+    <h3>Participation constraint (katılım kısıtı)</h3>
+    <p>Bir varlığın var olması, başka bir varlıkla ilişkiye girmesine bağlı mı? Yani <em>en az</em> kaç katılım?</p>
+    <ul>
+      <li><strong>Total</strong> (<em>existence dependency</em>): her varlık en az bir ilişki örneğine katılmak zorunda. Çift çizgi. Ör. her çalışan bir departmanda çalışır.</li>
+      <li><strong>Partial</strong>: bazı varlıklar katılmayabilir. Tek çizgi. Ör. her çalışan bir departman yönetmez.</li>
+    </ul>
+  </div>
+</div>
+<h3>Veride görmek: ilişki örnekleri</h3>
+<p>Aşağıdaki şekiller COMPANY'nin verisinden (sitedeki SQL kutularının kullandığı satırlardan) çizildi: solda bir varlık kümesi, sağda diğeri; ortadaki her küçük eşkenar dörtgen bir ilişki örneğidir ve iki varlığı birbirine bağlar. Bir ilişki tipi seçin ve iki soruyu şekil üzerinde cevaplayın: bir varlıktan en çok kaç çizgi çıkıyor (kardinalite)? Hiç çizgisi olmayan varlık var mı (varsa o taraf partial)?</p>
+<div id="instances"></div>
+<h3>(min, max) gösterimi</h3>
+<p>Kardinalite <em>en çok</em>u, katılım <em>en az</em>ı söyler; ikisi birlikte ilişkinin <strong>yapısal kısıtları</strong>dır. (min, max) ikisini tek gösterimde birleştirir: E'nin R'ye her katılımı için bir (min, max) çifti: 0 ≤ min ≤ max, max ≥ 1. E'deki her varlık, R'nin en az min, en çok max örneğine katılır. <strong>min = 0 → partial</strong>, <strong>min ≥ 1 → total</strong>.</p>
+<div id="minmax"></div>
+<div class="callout gotcha">
+  <p><strong>Okuma yönü tuzağı.</strong> 1:N gösteriminde N, "karşı taraftaki" varlıkların sayısıdır: EMPLOYEE —N— WORKS_FOR —1— DEPARTMENT, "bir departmanda N çalışan, bir çalışan 1 departmanda" diye okunur. (min,max) gösteriminde ise sayı, <em>kendi tarafındaki</em> varlığın katılımıdır: EMPLOYEE (1,1) — WORKS_FOR — (1,N) DEPARTMENT. Bu yüzden N:1 bir ilişkinin (min,max) diyagramında "N" tarafı <em>tersine</em> döner. Sınavda iki gösterim arasında çeviri sorulabilir.</p>
+</div>
+<div class="callout example" data-label="Adım adım: cümleden kısıta">
+  <p>Gereksinim: "Her departman birkaç projeyi kontrol eder; her proje tek bir departman tarafından kontrol edilir. Proje kontrol etmeyen departmanlar olabilir."</p>
+  <ol>
+    <li><strong>Bir PROJECT</strong> kaç CONTROLS örneğine katılır? En az 1 ("her proje"), en çok 1 ("tek bir departman"): <strong>(1,1)</strong>. min = 1 olduğu için PROJECT tarafı <strong>total</strong> (çift çizgi).</li>
+    <li><strong>Bir DEPARTMENT</strong> kaç CONTROLS örneğine katılır? En az 0 ("kontrol etmeyen olabilir"), en çok çok ("birkaç"): <strong>(0,N)</strong>. min = 0 olduğu için DEPARTMENT tarafı <strong>partial</strong>.</li>
+    <li>Kardinalite oranı iki max'tan okunur: departman çok projeye, proje tek departmana bağlı: DEPARTMENT:PROJECT = <strong>1:N</strong>. 1:N gösteriminde "1" DEPARTMENT'ın yanına, "N" PROJECT'in yanına yazılır; (min,max)'ta ise (0,N) DEPARTMENT'ın, (1,1) PROJECT'in yanındadır.</li>
+  </ol>
+</div>
+<table class="simple">
+  <thead><tr><th>İlişki</th><th>Kardinalite</th><th>Katılım</th><th>(min,max)</th></tr></thead>
+  <tbody>
+    <tr><td>EMPLOYEE MANAGES DEPARTMENT</td><td>1:1</td><td>EMPLOYEE partial, DEPARTMENT total</td><td>EMPLOYEE (0,1), DEPARTMENT (1,1)</td></tr>
+    <tr><td>EMPLOYEE WORKS_FOR DEPARTMENT</td><td>N:1</td><td>ikisi de total</td><td>EMPLOYEE (1,1), DEPARTMENT (1,N)</td></tr>
+    <tr><td>DEPARTMENT CONTROLS PROJECT</td><td>1:N</td><td>DEPARTMENT partial, PROJECT total</td><td>DEPARTMENT (0,N), PROJECT (1,1)</td></tr>
+    <tr><td>EMPLOYEE WORKS_ON PROJECT</td><td>M:N</td><td>ikisi de total</td><td>EMPLOYEE (1,N), PROJECT (1,N)</td></tr>
+    <tr><td>SUPERVISION (supervisor / supervisee)</td><td>1:N</td><td>ikisi de partial</td><td>supervisor (0,N), supervisee (0,1)</td></tr>
+    <tr><td>EMPLOYEE DEPENDENTS_OF DEPENDENT</td><td>1:N</td><td>EMPLOYEE partial, DEPENDENT total</td><td>EMPLOYEE (0,N), DEPENDENT (1,1)</td></tr>
+  </tbody>
+</table>
+
+<h3>İlişkilerin öznitelikleri</h3>
+<p>İlişki tiplerinin de öznitelikleri olabilir: WORKS_ON'un <code>Hours</code>'ı, MANAGES'in <code>Start_date</code>'i.</p>
+<ul>
+  <li><strong>1:1</strong> ilişkinin özniteliği iki varlıktan birine taşınabilir (Start_date → DEPARTMENT'a <code>Mgr_start_date</code> olarak; ilişkisel şemada da öyle).</li>
+  <li><strong>1:N</strong> ilişkinin özniteliği yalnızca <strong>N tarafına</strong> taşınabilir (her N-tarafı varlık tek bir ilişki örneğine katılır).</li>
+  <li><strong>M:N</strong> ilişkinin özniteliği hiçbir varlığa taşınamaz; değeri <em>varlıkların birleşimiyle</em> belirlenir (Hours, bir çalışan–proje çiftine aittir). İlişkisel şemada ayrı bir tablo olur: WORKS_ON(Essn, Pno, Hours).</li>
+</ul>
+
+<h2>Zayıf varlıklar (weak entity types)</h2>
+<ul>
+  <li>Kendi anahtarı olmayan entity type. Varlıkları, başka bir entity type'ın (<strong>identifying / owner entity type</strong>) belirli bir varlığıyla ilişkilendirilerek tanımlanır.</li>
+  <li>Bu bağı kuran ilişki <strong>identifying relationship</strong>'tir (çift eşkenar dörtgen). Zayıf varlığın bu ilişkiye katılımı her zaman <strong>total</strong>'dir (sahibi olmadan var olamaz: <em>existence dependency</em>).</li>
+  <li><strong>Partial key</strong> (<em>discriminator</em>): aynı sahibe bağlı zayıf varlıkları birbirinden ayıran öznitelik(ler); kesik çizgiyle altı çizili. DEPENDENT'ın partial key'i <code>Dependent_name</code>: Wong'un da Smith'in de Alice adlı bir kızı var, ama aynı çalışanın iki bağımlısı aynı adı taşımaz. Bir bağımlıyı tam olarak tanımlayan, sahibin anahtarı ile partial key'in birleşimidir: (EMPLOYEE'nin Ssn'i, Dependent_name). İlişkisel şemada bu, DEPENDENT'ın primary key'i (Essn, Dependent_name) olur (Ch 5).</li>
+  <li>Her existence dependency zayıf varlık üretmez: DRIVER_LICENSE, PERSON'a total katılımla bağlıdır ama kendi anahtarı (lisans numarası) olduğu için zayıf değildir.</li>
+  <li>Zayıf varlık bazen bir <em>complex (composite, multivalued)</em> öznitelik olarak da modellenebilir; bağımsız ilişkilere katılıyorsa varlık yapmak gerekir.</li>
+</ul>
+<div id="weak-dep"></div>
+
+<h2>Daha yüksek dereceli ilişkiler</h2>
+<div id="ternary"></div>
+<ul>
+  <li>Üçlü bir ilişki, üç ikili ilişkiyle <em>genellikle aynı bilgiyi taşımaz</em>: CAN_SUPPLY(s,p), USES(j,p), SUPPLIES(s,j) doğru olsa bile s'nin j'ye p'yi sağladığı sonucu çıkmaz.</li>
+  <li>Bazen üçlü ilişki, <em>zayıf bir varlık</em> ve üç tanımlayıcı ilişkiyle gösterilir (SUPPLY'ı bir entity type yapıp üç sahibe bağlamak).</li>
+  <li>Hem üçlü ilişki hem ikili ilişkiler <em>birlikte</em> şemada olabilir: ikili ilişki üçlüye bir kısıt ekleyebilir.</li>
+  <li>Üçlü ilişkilerin kardinalitesi: bir katılımcıya 1 yazmak, diğer ikisinin bir kombinasyonunun o katılımcıdan en fazla bir tanesiyle eşleşmesi demektir. Ör. SUPPLY'da SUPPLIER tarafına 1 yazılırsa: her (proje, parça) çifti için o parçayı o projeye sağlayan en fazla <em>bir</em> tedarikçi vardır. Aynı tedarikçi yine birçok projeye birçok parça sağlayabilir.</li>
+</ul>
+<div class="callout gotcha">
+  <p><strong>Üçlü mü, üç ikili mi?</strong> Karar verirken sorun: bilgi gerçekten üç varlığın <em>birlikte</em> oluşturduğu bir olgu mu? "Tedarikçi s, j projesine p parçasını sağladı" üçlüdür; aynı bilgiyi "s, p'yi sağlayabilir", "j, p'yi kullanır", "s, j ile çalışır" ikililerinden geri elde edemezsiniz: s p'yi sağlayabilir ve j p'yi kullanır, ama j'nin p'yi s'den aldığını söylemez.</p>
+</div>
+
+
+<h2>Adlandırma ve tasarım seçimleri</h2>
+<ul>
+  <li>Entity type ve relationship type adları <strong>tekil</strong> isim ve BÜYÜK harf: EMPLOYEE, WORKS_FOR. Öznitelikler ilk harfi büyük: Fname. Rol adları küçük: supervisor.</li>
+  <li>Gereksinimlerdeki <em>isimler</em> entity type, <em>fiiller</em> relationship type, isimleri niteleyen sözcükler öznitelik adayıdır.</li>
+  <li>Tasarım yinelemelidir: bir öznitelik başka bir varlığa referans veriyorsa ilişkiye dönüşür; birçok varlığın paylaştığı bir öznitelik (ör. DEPARTMENT'ta ve PROJECT'te tekrar eden Location) kendi varlığına dönüşebilir; tek bir varlığa bağlı, tek öznitelikli bir varlık özniteliğe dönüştürülebilir.</li>
+</ul>
+<div class="callout note">
+  <p><strong>Alternatif gösterimler.</strong> Kitap UML sınıf diyagramlarını da gösterir: varlık = sınıf (öznitelikler kutunun içinde), ilişki = <em>association</em>, (min,max) yerine <em>multiplicity</em> (0..1, 1..*, *); zayıf varlık = <em>qualified association</em>; ilişki özniteliği = <em>link attribute</em>. Ayrıca kaz ayağı (crow's foot) gösterimi yaygındır.</p>
+</div>
+
+<h2>Kendiniz çizin: Hastane</h2>
+<p>Gereksinimleri okuyup ER diyagramını aşağıda çizin; <strong>Kontrol et</strong> çiziminizi çözümle karşılaştırır (varlıklar, anahtarlar, öznitelik türleri, kardinalite, katılım).</p>
+<div id="draw-hospital"></div>
+
+<h2>Stüdyoda deneyin</h2>
+<p>Bu sayfadaki şemalar ER stüdyosunda açılıp değiştirilebilir; tablolara dönüşümleri de orada adım adım görünür. Alıştırmalarda gereksinim metninden kendi diyagramınızı çizersiniz ve çiziminiz çözümle otomatik karşılaştırılır.</p>
+<div class="btn-row">
+  <a class="btn" href="er-studio.html#example=company">COMPANY</a>
+  <a class="btn" href="er-studio.html#example=bank">BANK</a>
+  <a class="btn" href="er-studio.html#example=university">UNIVERSITY</a>
+  <a class="btn" href="er-studio.html#example=supply">SUPPLY (üçlü ilişki)</a>
+  <a class="btn primary" href="er-studio.html#exercise=library">Alıştırma: Kütüphane</a>
+  <a class="btn primary" href="er-studio.html#exercise=hospital">Alıştırma: Hastane</a>
+</div>
+
+<h2>Sen karar ver</h2>
+<p>Her soruda bir gereksinim cümlesi var; onu hangi ER yapısıyla modelleyeceğinize siz karar veriyorsunuz. Cevaptan sonra doğru model kitabın gösterimiyle çizilir ve yanında Ch 9 algoritmasının ondan ürettiği tablolar görünür: bir tasarım kararının tabloda neye dönüştüğünü görürsünüz.</p>
+<div id="er-decide"></div>
+
+<h2>Kendinizi sınayın</h2>
+<div class="quiz" data-answer="1">
+  <p>"Her öğrenci en az bir, en çok altı derse kaydolur; bir derse hiç öğrenci kaydolmayabilir ya da birçok öğrenci kaydolabilir." STUDENT —ENROLLS— COURSE için doğru (min,max) çifti hangisidir?</p>
+  <ol>
+    <li data-why="Doğru: her öğrenci 1–6 kayıt örneğine katılır, her ders 0–N.">STUDENT (1,6), COURSE (0,N)</li>
+    <li data-why="(min,max) her varlığın kendi katılımını yazar; sayılar karşı tarafa yazılmış.">STUDENT (0,N), COURSE (1,6)</li>
+    <li data-why="Öğrenci tarafının üst sınırı 6, N değil; (min,max) bunu ifade edebilir, 1:N gösterimi edemez.">STUDENT (1,N), COURSE (0,N)</li>
+    <li data-why="Bir derse hiç öğrenci kaydolmayabilir: COURSE'un min'i 0, yani partial.">STUDENT (1,6), COURSE (1,N)</li>
+  </ol>
+  <div class="explain">Önce bir öğrenciyi düşünün: kaç ENROLLS örneğine katılır? En az 1, en çok 6 → (1,6), total. Sonra bir dersi: en az 0, en çok çok → (0,N), partial. Kardinalite oranı M:N'dir (iki taraf da birden çok).</div>
+</div>
+<div class="quiz" data-answer="2">
+  <p>Bir öğrencinin birden çok telefon numarası olabiliyor. ER diyagramında <code>Phone</code> nasıl çizilmelidir?</p>
+  <ol>
+    <li data-why="Kesik elips türetilmiş (derived) öznitelik içindir.">Kesik çizgili elips</li>
+    <li data-why="Doğru: bir öğrencinin birden çok değeri olabilen öznitelik multivalued'dır.">Çift çizgili elips (multivalued)</li>
+    <li data-why="Bileşik öznitelik parçalara bölünür ama tek bir değer taşır.">Bileşenlere bağlanan bileşik öznitelik</li>
+    <li data-why="Altı çizili elips anahtardır; telefon numarası paylaşılabilir ya da değişebilir.">Altı çizili elips</li>
+  </ol>
+  <div class="explain">Bir varlık için birden çok değer alabilen öznitelik <em>multivalued</em>'dır ve çift elipsle gösterilir. İlişkisel şemaya geçerken ayrı bir tabloya dönüşür (DEPT_LOCATIONS gibi).</div>
+</div>
+<div class="quiz" data-answer="3">
+  <p>"Her proje tam bir departman tarafından kontrol edilir; bir departman hiç proje kontrol etmeyebilir ya da birçok projeyi kontrol edebilir." CONTROLS için (min,max) değerleri nedir?</p>
+  <ol>
+    <li data-why="Sayılar ters yazılmış: bu, '1:N' gösterimini (min,max) gibi okuma hatası. (min,max) her varlığın <em>kendi</em> kaç ilişki örneğine katıldığını yazar; bir departman birçok projeyi kontrol edebilir, yani max'ı 1 olamaz.">DEPARTMENT (1,1), PROJECT (0,N)</li>
+    <li data-why="Min 1, her departmanın en az bir proje kontrol etmesi gerektiği anlamına gelir; metin 'hiç proje kontrol etmeyebilir' diyor, yani min 0.">DEPARTMENT (1,N), PROJECT (1,1)</li>
+    <li data-why="Doğru: departman 0..N projeyi kontrol eder, her proje tam bir departman tarafından kontrol edilir.">DEPARTMENT (0,N), PROJECT (1,1)</li>
+    <li data-why="Bir departmanın en çok bir proje kontrol edebileceğini ve bir projenin birçok departmanca kontrol edildiğini söyler; metnin tam tersi.">DEPARTMENT (0,1), PROJECT (1,N)</li>
+  </ol>
+  <div class="explain">(min,max) her varlığın kendi katılımını yazar. Bir departman 0 ya da daha çok projeyi kontrol eder: (0,N). Her proje tam 1 kez: (1,1). 1:N gösterimindeki DEPARTMENT:PROJECT = 1:N ile karşılaştırın; sayıların yer değiştirdiğine dikkat edin.</div>
+</div>
+<div class="quiz" data-answer="1">
+  <p>WORKS_ON'un <code>Hours</code> özniteliği neden EMPLOYEE'ye ya da PROJECT'e taşınamaz?</p>
+  <ol>
+    <li data-why="Doğru: M:N'de değer tek bir varlığa değil, (çalışan, proje) çiftine aittir.">Çünkü WORKS_ON M:N'dir; Hours bir (çalışan, proje) çiftine aittir.</li>
+    <li data-why="Hours türetilmiş değil, saklanan bir değer.">Çünkü Hours türetilmiş bir özniteliktir.</li>
+    <li data-why="İlişkilerin öznitelikleri olabilir; sorun bu değil.">Çünkü ilişkilerin özniteliği olamaz, bu bir tasarım hatasıdır.</li>
+    <li data-why="Total katılım, özniteliğin nereye taşınabileceğini belirlemez.">Çünkü iki tarafın katılımı da totaldir.</li>
+  </ol>
+  <div class="explain">1:1'de öznitelik iki taraftan birine, 1:N'de N tarafına taşınabilir. M:N'de bir çalışan birçok projede farklı saatler çalışır; tek bir değer hiçbir varlığa ait değildir.</div>
+</div>
+<div class="quiz" data-answer="4" data-tables="EMPLOYEE DEPENDENT">
+  <p>DEPENDENT için hangisi <em>yanlıştır</em>?</p>
+  <ol>
+    <li data-why="Bu ifade doğru (soru yanlış olanı arıyor): DEPENDENT'ın kendi anahtarı yok, EMPLOYEE üzerinden tanımlanır.">DEPENDENT zayıf bir entity type'tır; sahibi EMPLOYEE'dir.</li>
+    <li data-why="Bu ifade doğru (soru yanlış olanı arıyor): zayıf varlık, sahibi olmadan var olamaz; tanımlayıcı ilişkiye katılımı her zaman totaldir.">DEPENDENT'ın DEPENDENTS_OF'a katılımı totaldir.</li>
+    <li data-why="Bu ifade doğru (soru yanlış olanı arıyor): ad yalnızca aynı çalışanın bağımlıları arasında ayırt edicidir, yani partial key."><code>Dependent_name</code> bir partial key'dir.</li>
+    <li data-why="Yanlış olan bu, yani doğru cevap: iki farklı çalışanın aynı adlı bağımlıları olabilir."><code>Dependent_name</code> DEPENDENT'ın anahtarıdır, çünkü her bağımlının adı farklıdır.</li>
+  </ol>
+  <div class="explain">İki farklı çalışanın aynı adlı bağımlıları olabilir (Wong ve Smith'in ikisinin de "Alice" adlı kızı var). Ad, yalnızca <em>aynı çalışanın</em> bağımlıları arasında ayırt edicidir. Tam tanımlayıcı (sahibin anahtarı + partial key) = (Essn, Dependent_name).</div>
+</div>
+<div class="quiz" data-answer="2">
+  <p>Bir hastanede her hastanın tam bir odası vardır; bir odada en fazla 2 hasta yatar ve odalar boş kalabilir. HASTA–KALIR–ODA için doğru kısıtlar hangileri?</p>
+  <ol>
+    <li data-why="1:N, bir hastanın birçok odası olduğunu söylerdi; oysa her hasta tek odada. Katılımlar da ters: her hastanın odası olmak zorunda (total), odalar boş kalabilir (partial).">HASTA:ODA = 1:N; HASTA partial, ODA total</li>
+    <li data-why="Doğru: her hasta tam bir odada (1,1), bir odada 0–2 hasta (0,2).">HASTA:ODA = N:1; HASTA total, ODA partial; (min,max): HASTA (1,1), ODA (0,2)</li>
+    <li data-why="M:N, bir hastanın birden çok odada kalabileceği anlamına gelir; ayrıca 'her hastanın odası vardır' total katılımdır.">HASTA:ODA = M:N; ikisi de partial</li>
+    <li data-why="'Odalar boş kalabilir' denmiş: ODA'nın min'i 0, yani ODA partial. (1,2) her odada en az bir hasta olmasını gerektirirdi.">HASTA:ODA = N:1; ikisi de total; (min,max): HASTA (1,1), ODA (1,2)</li>
+
+  </ol>
+  <div class="explain">Her hasta tam 1 odada → HASTA tarafında max 1, min 1 (total). Bir odada 0–2 hasta → ODA (0,2), partial. Oran N:1 (çok hasta, bir oda). (min,max) gösterimi, kardinaliteden daha fazlasını (en çok 2) ifade edebilir.</div>
+</div>
+
+
+<h3>Açık uçlu alıştırmalar</h3>
+<p>Kitabın bu bölümdeki alıştırmalarıyla aynı tipte, cevabı açık uçlu sorular. Önce kâğıtta çözün, sonra cevabı açın.</p>
+<h4>Problem 1: gereksinimden ER'e</h4>
+<p>Bir araç kiralama şirketi: her <em>şubenin</em> numarası, adresi ve birden çok telefonu var. Her <em>araç</em> plakasıyla tanınır; modeli ve yılı tutulur; her araç tek bir şubeye kayıtlıdır. <em>Müşterilerin</em> ehliyet numarası, adı ve doğum tarihi tutulur; yaşları doğum tarihinden hesaplanır. Bir müşteri bir aracı belirli tarihler arasında kiralar; aynı araç farklı zamanlarda birçok müşteriye kiralanır. Her aracın <em>bakım kayıtları</em> numaralanır (aracın 1., 2., … bakımı) ve bakım tarihi ile tutarı tutulur.</p>
+<ol type="a">
+  <li>Varlık tiplerini, anahtarlarını ve özel öznitelikleri yazın.
+    <div class="hint" data-label="Cevabı göster"><p>BRANCH (anahtar Branch_no; Address; Phones <strong>çok değerli</strong>). CAR (anahtar Plate; Model, Year). CUSTOMER (anahtar License_no; Name, Birth_date; Age <strong>türetilmiş</strong>). SERVICE_RECORD <strong>zayıf varlık</strong>: partial key Service_no; Date, Cost.</p></div></li>
+  <li>İlişkileri, kardinalite oranlarını ve katılım kısıtlarını yazın.
+    <div class="hint" data-label="Cevabı göster"><p>REGISTERED_AT: CAR N : 1 BRANCH; CAR tarafı total (her araç bir şubeye kayıtlı). RENTS: CUSTOMER M : N CAR, öznitelikleri Start_date, End_date; iki taraf partial. HAS_SERVICE (tanımlayıcı ilişki): CAR 1 : N SERVICE_RECORD, SERVICE_RECORD tarafı total. Not: aynı müşteri aynı aracı farklı tarihlerde tekrar kiralayabiliyorsa RENTS'i bir RENTAL varlığına çevirmek gerekir.</p></div></li>
+</ol>
+<h4>Problem 2: (min, max) ile kardinalite oranı</h4>
+<ol type="a">
+  <li>EMPLOYEE (1,1) WORKS_FOR (4,N) DEPARTMENT yazılmışsa kardinalite oranı ve katılımlar nedir?
+    <div class="hint" data-label="Cevabı göster"><p>Her çalışan tam bir departmanda (1,1), her departmanda en az 4 çalışan (4,N): oran <strong>N : 1</strong> (EMPLOYEE : DEPARTMENT). İki taraf da <strong>total</strong>, çünkü iki min değer de 0'dan büyük. (min,max) her çifti kendi varlığının yanına yazar; 1/N gösteriminde ise sayılar karşı tarafa yazılır.</p></div></li>
+</ol>
+<h4>Problem 3: üçlü ilişki</h4>
+<ol type="a">
+  <li>SUPPLY(Supplier, Part, Project) üçlü ilişkisi yerine üç ikili ilişki (SUPPLIES Supplier–Part, CAN_SUPPLY Supplier–Project, USES Project–Part) kullanılabilir mi?
+    <div class="hint" data-label="Cevabı göster"><p>Genel olarak hayır. Üç ikili ilişki "s, j projesine p parçasını sağlıyor" bilgisini taşımaz. Örnek: s1 p1'i sağlıyor, s1 j1'e sağlıyor, j1 p1'i kullanıyor; ama j1'in p1'ini s1 değil s2 sağlıyor olabilir. İkili ilişkilerden (s1, p1, j1) yanlışlıkla çıkarılır. Üçlü ilişkide Quantity gibi üçüne birden ait öznitelikler de doğal olarak yer alır.</p></div></li>
+</ol>
+
+</div></main>
+</body>
+</html>

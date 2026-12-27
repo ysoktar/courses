@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Final study guide · From Graphs to Hubs</title>
+<meta name="description" content="What to know for the BIL489/589 final, weighted to Ch 6–8, GraphML and node embeddings, with exam-style problems and a practice set.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="From Graphs to Hubs">
+<meta property="og:title" content="Final study guide · From Graphs to Hubs">
+<meta property="og:description" content="What to know for the BIL489/589 final, weighted to Ch 6–8, GraphML and node embeddings, with exam-style problems and a practice set.">
+<meta property="og:url" content="https://ysoktar.github.io/courses/graph-theory/exam-final.html">
+<meta property="og:image" content="https://ysoktar.github.io/courses/graph-theory/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../shared/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js" data-lang="runtime"></script>
+<script defer src="../shared/vendor/d3.min.js"></script>
+<script defer src="../shared/vendor/katex/katex.min.js"></script>
+<script defer src="../shared/vendor/katex/auto-render.min.js"></script>
+<script type="module" src="js/pages/exam.js"></script>
+</head>
+<body data-page="exam-final">
+<main><div class="content">
+
+<h1>Final study guide</h1>
+<p class="lead">What came after the midterm: evolving networks and fitness (Ch 6), degree correlations (Ch 7), robustness (Ch 8) and graph learning (graph ML, node embeddings, graph neural networks). Each topic has the formulas you will use, exam-style problems with worked solutions and common mistakes, and the guide ends with a practice set of new exam-style questions.</p>
+
+<div class="callout key">
+  <p><strong>What is tested is use, not memory.</strong> Exam-style questions give you the formulas. What you must be able to do is pick the right formula, put the numbers in, and say what the result means for the network: compare it with a model, predict what changes, or spot a flawed claim.</p>
+</div>
+
+<div class="callout gotcha">
+  <p><strong>Scope:</strong> Chapters 6, 7 and 8 of <em>Network Science</em> and the graph learning content covered in class. Earlier chapters may appear indirectly (a final question can use $\langle k^2\rangle$ or the BA model), but no question is asked on them alone.</p>
+</div>
+
+<h2 id="slides">What the course slides cover</h2>
+<table class="simple">
+  <thead><tr><th>Deck</th><th>Sections in the slides</th><th>Pages</th></tr></thead>
+  <tbody>
+    <tr><td>Ch 6 Evolving networks</td><td>6.1, 6.2 Bianconi–Barabási model, 6.3 measuring fitness, 6.5 evolving networks (initial attractiveness, internal links, node deletion, accelerated growth, aging)</td><td><a href="evolving.html">Fitness</a>, <a href="evolving-measure.html">Measuring fitness</a>, <a href="evolving-processes.html">Other processes</a></td></tr>
+    <tr><td>Ch 7 Degree correlations (pruned)</td><td>7.1, 7.2 the matrix $e_{jk}$, 7.3 $k_{nn}(k)$ and $r$, 7.5 real networks (with the structural cutoff), 7.6 generating correlated networks, 7.7 impact</td><td><a href="correlations.html">Correlations</a> to <a href="correlations-models.html">Models and impact</a></td></tr>
+    <tr><td>Ch 8 Robustness (pruned)</td><td>8.1, 8.2 percolation, 8.3 random failures and Molloy–Reed, 8.4 attacks, 8.8 summary</td><td><a href="robustness.html">Percolation</a>, <a href="robustness-failures.html">Failures</a>, <a href="robustness-attacks.html">Attacks</a></td></tr>
+    <tr><td>ML refresher, GNN intro</td><td>loss, gradient descent, splits, overfitting; graph types and node, link and graph-level tasks</td><td><a href="graphml.html">Graph ML</a>, <a href="gnn.html#ml">ML behind GNNs</a></td></tr>
+    <tr><td>Node embeddings</td><td>encoder–decoder, random-walk embeddings, DeepWalk, node2vec</td><td><a href="embeddings.html">Node embeddings</a></td></tr>
+    <tr><td>GNN 1</td><td>key concepts on slides 43, 48–50, 52, 54, 66: equivariance of the GCN, matrix form, training, model design, CNN vs GNN</td><td><a href="gnn.html">Graph neural networks</a></td></tr>
+  </tbody>
+</table>
+<p class="small">The pruned Ch 7 and Ch 8 decks open with study questions; those on slide material are all answered on the pages above (the Xalvi-Brunet–Sokolov algorithm and the shifted percolation threshold of Fig. 7.15 are on <a href="correlations-models.html">Models and impact</a>).</p>
+
+
+<h2>How to study</h2>
+<ol>
+  <li>For Ch 6–8 and graph learning, read <strong>Must know</strong>: the formulas you will be given, with every symbol explained. Learn when each applies, not the formula itself.</li>
+  <li>Solve the <strong>exam-style problems</strong> on paper before opening the solutions, and finish each with one sentence on what the number tells you.</li>
+  <li>Take the <a href="#practice">practice set</a> until you score 80% or more on a fresh set.</li>
+</ol>
+
+<h2>Formula checklist</h2>
+<table class="simple">
+  <thead><tr><th>Formula</th><th>Meaning</th><th>Page</th></tr></thead>
+  <tbody>
+    <tr><td>$\Pi_i = \eta_ik_i/\sum_j\eta_jk_j$</td><td>fitness-weighted preferential attachment</td><td><a href="evolving.html">Fitness</a></td></tr>
+    <tr><td>$\beta(\eta) = \eta/C$, $\int\rho(\eta)\frac{\eta}{C-\eta}d\eta = 1$</td><td>each node grows at its own rate</td><td><a href="evolving.html">Fitness</a></td></tr>
+    <tr><td>uniform $\rho$: $C = 1.255$, $p_k \sim k^{-2.255}/\ln k$</td><td>fitness lowers $\gamma$ below 3</td><td><a href="evolving.html">Fitness</a></td></tr>
+    <tr><td>$\gamma = 3 + A/m$</td><td>initial attractiveness raises $\gamma$</td><td><a href="#ch6">Ch 6 below</a></td></tr>
+    <tr><td>$q_k = kp_k/\langle k\rangle$</td><td>degree at the end of a random link</td><td><a href="correlations.html">Correlations</a></td></tr>
+    <tr><td>$k_{nn}(k)$; neutral $= \langle k^2\rangle/\langle k\rangle$</td><td>mean neighbour degree; flat if uncorrelated</td><td><a href="correlations.html">Correlations</a></td></tr>
+    <tr><td>$k_{nn}(k) \sim k^\mu$; $r \in [-1,1]$</td><td>sign of $\mu$ or $r$: assortative (+) or disassortative (−)</td><td><a href="correlations.html">Correlations</a></td></tr>
+    <tr><td>$k_s \sim (\langle k\rangle N)^{1/2}$</td><td>structural cutoff: hubs above it cannot link as often as chance requires</td><td><a href="correlations.html">Correlations</a></td></tr>
+    <tr><td>$\kappa = \langle k^2\rangle/\langle k\rangle &gt; 2$</td><td>Molloy–Reed: giant component exists</td><td><a href="robustness.html">Robustness</a></td></tr>
+    <tr><td>$f_c = 1 - 1/(\kappa - 1)$</td><td>random failures needed to break the network</td><td><a href="robustness.html">Robustness</a></td></tr>
+    <tr><td>$f_c^{ER} = 1 - 1/\langle k\rangle$</td><td>same for a random network</td><td><a href="robustness.html">Robustness</a></td></tr>
+    <tr><td>$P(v\mid u) = e^{z_u\cdot z_v}/\sum_n e^{z_u\cdot z_n}$</td><td>skip-gram objective of DeepWalk / node2vec</td><td><a href="embeddings.html">Embeddings</a></td></tr>
+    <tr><td>$h_v^{(l+1)} = \sigma\big(W^{(l)}\cdot\text{agg}\{h_u^{(l)}\}\big)$</td><td>GNN message passing</td><td><a href="embeddings.html">GraphML</a></td></tr>
+  </tbody>
+</table>
+
+<div class="callout connect">
+  <p>One storyline runs through the course:</p>
+  <ol>
+    <li><strong>Fitness</strong> explains why latecomers win and why $\gamma \ne 3$ (Ch 6).</li>
+    <li><strong>Correlations</strong> refine who links to whom, beyond the degrees (Ch 7).</li>
+    <li><strong>Robustness</strong> depends on $\langle k^2\rangle$: hubs make failures harmless and attacks deadly (Ch 8).</li>
+    <li><strong>Embeddings</strong> turn each node's position into a vector, so machine learning can use the structure (GraphML).</li>
+  </ol>
+</div>
+
+<h2 id="sketches">Read an equation, sketch its graph</h2>
+<p>As for the midterm: for each central equation of Chapters 6–8 and graph ML, the mechanism behind it, the graph to draw and the comment to make. Cover the plot, draw your own, then compare.</p>
+
+<div class="eqcard"><div class="eqcard-text">
+  <p><strong>1. Growth with fitness</strong> (Ch 6)</p>
+  <div class="eq">$$k_i(t) = m\left(\frac{t}{t_i}\right)^{\eta_i/C}$$</div>
+  <p><strong>What drives it.</strong> Preferential attachment weighted by fitness, $\Pi_i \propto \eta_i k_i$: fitter nodes grow faster, at a rate fixed for life.</p>
+  <p><strong>What to draw.</strong> Log-log: straight lines with slopes $\eta/C$, no longer parallel. A late but fit node starts lower and crosses older, less fit ones.</p>
+  <p><strong>Comment.</strong> Age alone no longer decides who is largest; fitness can beat a head start. Equal fitness gives back parallel lines of slope ½ (BA).</p>
+</div><div class="sketch" data-sketch="fitness"></div></div>
+
+
+<div class="eqcard"><div class="eqcard-text">
+  <p><strong>3. Elementary processes and γ</strong> (Ch 6)</p>
+  <div class="eq">$$\gamma = 3 + \frac{A}{m}, \qquad 2 + \frac{m}{m+2n}, \qquad 3 + \frac{2r}{1-r}$$</div>
+  <p><strong>What drives it.</strong> Anything random (a constant attraction $A$, deleting random nodes) dilutes preferential attachment and raises $\gamma$; extra preference for hubs (double-preferential internal links) lowers it.</p>
+  <p><strong>What to draw.</strong> $\gamma$ against each parameter: attractiveness rises linearly from 3, deletion curves up and diverges at $r = 1$, internal links fall from 3 towards 2.</p>
+  <p><strong>Comment.</strong> Measured exponents between 2 and about 5 need no new mechanism, only a mix of these processes.</p>
+</div><div class="sketch" data-sketch="gammas"></div></div>
+
+<div class="eqcard"><div class="eqcard-text">
+  <p><strong>4. The degree correlation function</strong> (Ch 7)</p>
+  <div class="eq">$$k_{nn}(k) = a\,k^{\mu}, \qquad \text{neutral: } k_{nn} = \frac{\langle k^2\rangle}{\langle k\rangle}$$</div>
+  <p><strong>What drives it.</strong> Whether hubs link to hubs (homophily, communities) or to small nodes (hub-and-spoke service, structural cutoffs).</p>
+  <p><strong>What to draw.</strong> Log-log: a rising line ($\mu > 0$), a flat line at $\langle k^2\rangle/\langle k\rangle$, a falling line ($\mu &lt; 0$).</p>
+  <p><strong>Comment.</strong> Rising: assortative (social networks). Falling: disassortative (metabolism, proteins, WWW). Always compare with a degree-preserving randomization before blaming a mechanism.</p>
+</div><div class="sketch" data-sketch="knn"></div></div>
+
+<div class="eqcard"><div class="eqcard-text">
+  <p><strong>5. Structural cutoff against natural cutoff</strong> (Ch 7)</p>
+  <div class="eq">$$k_s \sim (\langle k\rangle N)^{1/2} \qquad\text{vs}\qquad k_{\max} \sim N^{1/(\gamma - 1)}$$</div>
+  <p><strong>What drives it.</strong> Chance wiring expects $kk'/(\langle k\rangle N)$ links between two nodes; above $k_s$ that exceeds 1, which a simple network cannot provide.</p>
+  <p><strong>What to draw.</strong> Log-log against $N$: $k_s$ with slope ½; $k_{\max}$ steeper for $\gamma &lt; 3$ (it overtakes $k_s$), flatter for $\gamma > 3$.</p>
+  <p><strong>Comment.</strong> For $\gamma &lt; 3$ the largest hubs are structurally disassortative: correlations without any cause.</p>
+</div><div class="sketch" data-sketch="cutoff"></div></div>
+
+<div class="eqcard"><div class="eqcard-text">
+  <p><strong>6. Correlations and the giant component</strong> (Ch 7)</p>
+  <div class="eq">$$\text{same } p_k, \text{ different } e_{jk} \;\Rightarrow\; \text{different } S(\langle k\rangle)$$</div>
+  <p><strong>What drives it.</strong> In assortative networks the hubs find each other early; in disassortative ones each hub pulls in its own small nodes.</p>
+  <p><strong>What to draw.</strong> $S$ against $\langle k\rangle$: assortative rises first but stays lowest at large $\langle k\rangle$; disassortative starts last and ends highest; neutral in between (simulated values).</p>
+  <p><strong>Comment.</strong> Correlations move the phase transition itself, which matters for epidemics (an assortative hub core sustains a disease) and robustness.</p>
+</div><div class="sketch" data-sketch="corrgiant"></div></div>
+
+<div class="eqcard"><div class="eqcard-text">
+  <p><strong>7. Random failures and attacks</strong> (Ch 8)</p>
+  <div class="eq">$$\kappa = \frac{\langle k^2\rangle}{\langle k\rangle} > 2 \;\Leftrightarrow\; \text{giant component}$$</div>
+  <p><strong>What drives it.</strong> Removing nodes lowers $\kappa$. Random failures hit mostly small nodes and barely touch $\langle k^2\rangle$; attacks remove the hubs, which carry $\langle k^2\rangle$.</p>
+  <p><strong>What to draw.</strong> $S$ against the fraction removed: the scale-free network under failures declines slowly to near $f = 1$; under attack it collapses within a few per cent; a random network fails at $1 - 1/\langle k\rangle$ either way (exact curves, $\gamma = 2.5$).</p>
+  <p><strong>Comment.</strong> Robust yet fragile: the hubs are both the protection and the weak point.</p>
+</div><div class="sketch" data-sketch="robust"></div></div>
+
+<div class="eqcard"><div class="eqcard-text">
+  <p><strong>8. The critical fraction against γ</strong> (Ch 8)</p>
+  <div class="eq">$$f_c = 1 - \frac{1}{\kappa - 1}$$</div>
+  <p><strong>What drives it.</strong> $\kappa$ grows with the size of the hubs, so with smaller $\gamma$.</p>
+  <p><strong>What to draw.</strong> $f_c$ against $\gamma$: failures near 1 for $2 &lt; \gamma &lt; 3$ and falling above 3; attacks low everywhere, at most about 14% near $\gamma = 2.5$ (exact values, $k_{\min} = 2$, $N = 10^5$).</p>
+  <p><strong>Comment.</strong> Below $\gamma = 3$ only an attack can break the network; above it, the network behaves like a random one.</p>
+</div><div class="sketch" data-sketch="fcgamma"></div></div>
+
+
+
+<div class="eqcard"><div class="eqcard-text">
+  <p><strong>11. Message passing</strong> (graph ML)</p>
+  <div class="eq">$$h_v^{(l+1)} = \sigma\Big(W^{(l)} \cdot \operatorname{mean}\{h_u^{(l)} : u \in \{v\} \cup N(v)\}\Big)$$</div>
+  <p><strong>What drives it.</strong> Every layer averages each node with its neighbours: information travels one step per layer.</p>
+  <p><strong>What to draw.</strong> Node values against the number of layers: the two signals first reach their neighbours, one step per layer, then every value converges to the same number.</p>
+  <p><strong>Comment.</strong> A few layers suffice in small-world networks; many layers over-smooth. See the message-passing figure on the <a href="embeddings.html#fig-gnn">node embeddings page</a>.</p>
+</div><div class="sketch" data-sketch="smooth"></div></div>
+
+
+<!-- ============================== CH 6 ============================== -->
+<section id="ch6">
+<h2>Ch 6 · Evolving networks</h2>
+<p>Why we need it: in the BA model age alone decides success, so the oldest node is always the largest and $\gamma = 3$. Real networks have late winners (Google was a latecomer to search) and exponents from 2 to 5. Chapter 6 adds the missing processes.</p>
+<h3>Must know</h3>
+<p><strong>Bianconi–Barabási (fitness) model.</strong> Each new node gets a fitness $\eta$ drawn from $\rho(\eta)$, fixed for life. Links attach with</p>
+<div class="eq">$$\Pi_i = \frac{\eta_ik_i}{\sum_j \eta_jk_j}$$</div>
+<dl class="symbols">
+  <dt>$\eta_i$</dt><dd>fitness of node $i$: its intrinsic attractiveness</dd>
+  <dt>$\rho(\eta)$</dt><dd>fitness distribution</dd>
+  <dt>$\sum_j \eta_jk_j$</dt><dd>normalisation over all nodes</dd>
+</dl>
+<p><strong>Degree dynamics.</strong></p>
+<div class="eq">$$k_i(t) = m\Big(\frac{t}{t_i}\Big)^{\beta(\eta_i)}, \qquad \beta(\eta) = \frac{\eta}{C}, \qquad \int\rho(\eta)\,\frac{\eta}{C - \eta}\,d\eta = 1$$</div>
+<dl class="symbols">
+  <dt>$\beta(\eta)$</dt><dd>dynamical exponent, now different for each node: fitter nodes grow faster</dd>
+  <dt>$C$</dt><dd>constant fixed by $\rho(\eta)$; it makes the total $\sum_j\eta_jk_j$ grow like $Cmt$</dd>
+  <dt>$t_i$</dt><dd>arrival time of node $i$</dd>
+</dl>
+<ul>
+  <li>Equal fitness: $C = 2$, $\beta = \frac12$: back to BA.</li>
+  <li>Uniform $\rho$ on $[0,1]$: $e^{-2/C} = 1 - 1/C$, so $C = 1.255$ and $p_k \sim k^{-(1+C)}/\ln k$: $\gamma = 2.255$ with a log correction.</li>
+  <li>In general $p_k$ is a mixture of power laws, one per fitness: $p_k \approx C\int d\eta\,\frac{\rho(\eta)}{\eta}\big(\frac mk\big)^{C/\eta+1}$.</li>
+</ul>
+<p><strong>Measuring fitness.</strong> Take logs: $\ln k_i(t) = \beta(\eta_i)\ln t + B_i$. The slope of $\ln k$ against $\ln t$ gives $\beta$, hence $\eta$ up to the factor $C$. On the Web, $\rho(\eta)$ is exponential: fitness differences are small, and growth amplifies them, $\frac{k_2-k_1}{k_1} \sim t^{(\eta_2-\eta_1)/C}$.</p>
+<p><strong>Other elementary processes</strong> (Section 6.5; each extends BA):</p>
+<table class="simple">
+  <thead><tr><th>Process</th><th>Exponent</th><th>Effect</th></tr></thead>
+  <tbody>
+    <tr><td>Initial attractiveness $\Pi \sim A + k$</td><td>$\gamma = 3 + A/m$</td><td>raises $\gamma$; small-degree saturation $p_k \sim (k+A)^{-\gamma}$</td></tr>
+    <tr><td>$n$ internal links per step, double preferential</td><td>$\gamma = 2 + \frac{m}{m+2n}$</td><td>lowers $\gamma$ to between 2 and 3</td></tr>
+    <tr><td>$n$ internal links per step, random</td><td>$\gamma = 3 + 2n/m$</td><td>raises $\gamma$</td></tr>
+    <tr><td>Accelerated growth $m(t) = m_0t^\theta$</td><td>$\gamma = 3 + \frac{2\theta}{1-\theta}$</td><td>raises $\gamma$</td></tr>
+    <tr><td>Node deletion at rate $r &lt; 1$</td><td>$\gamma = 3 + \frac{2r}{1-r}$</td><td>exponential $p_k$ at $r = 1$</td></tr>
+    <tr><td>Aging $\Pi \sim k\,(t - t_i)^{-\nu}$</td><td>$\gamma &lt; 3$ for $\nu &lt; 0$</td><td>$\gamma \to \infty$ as $\nu \to 1$; no power law for $\nu &gt; 1$</td></tr>
+  </tbody>
+</table>
+<dl class="symbols">
+  <dt>$A$</dt><dd>initial attractiveness: lets nodes with $k = 0$ get links</dd>
+  <dt>$n$</dt><dd>links added between existing nodes per new node</dd>
+  <dt>$\theta$</dt><dd>acceleration: links per new node grow like $t^\theta$</dd>
+  <dt>$r$</dt><dd>node removal rate (nodes removed per node added)</dd>
+  <dt>$\nu$</dt><dd>aging exponent: attractiveness falls with age $t - t_i$</dd>
+</dl>
+<div class="callout fix" data-book="B12"></div>
+<p>What this lets you do: predict $p_k$ from the processes that build the network. The book's lesson: get the dynamics right, and the topology follows.</p>
+
+<h3>Exam-style problems</h3>
+<div class="callout try">
+  <p><strong>Problem.</strong> Half the nodes have $\eta = 1$, half $\eta = 0.5$. Find $C$, both dynamical exponents and the exponent of the tail.</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>Condition: $\frac12\cdot\frac{1}{C-1} + \frac12\cdot\frac{0.5}{C-0.5} = 1$.</li>
+      <li>Multiply out: $0.5(C-0.5) + 0.25(C-1) = (C-1)(C-0.5)$, i.e. $C^2 - 2.25C + 1 = 0$.</li>
+      <li>Roots 1.640 and 0.610. $C$ must exceed $\eta_{\max} = 1$ (else $\beta &gt; 1$), so $C = 1.640$.</li>
+      <li>$\beta(1) = 1/1.640 = 0.61$; $\beta(0.5) = 0.30$.</li>
+      <li>Each fitness class gives $p_k \sim k^{-(1 + C/\eta)}$; the fit class dominates the tail: $\gamma = 1 + 1/0.61 = 2.64$. Between BA (3) and uniform fitness (2.255).</li>
+    </ol>
+  </div>
+</div>
+<div class="callout try">
+  <p><strong>Problem.</strong> Same network, $m = 2$. Node A arrives at $t = 100$ with $\eta = 0.5$; node B at $t = 2{,}000$ with $\eta = 1$. When does B overtake A?</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>$k_A = 2(t/100)^{0.305}$, $k_B = 2(t/2000)^{0.610}$.</li>
+      <li>Equal when $0.305\ln(t/100) = 0.610\ln(t/2000)$, i.e. $\ln(t/100) = 2\ln(t/2000)$.</li>
+      <li>$t/100 = (t/2000)^2 \Rightarrow t = 2000^2/100 = 40{,}000$.</li>
+      <li>After that B leads forever. In BA ($\beta$ equal) this never happens.</li>
+    </ol>
+  </div>
+</div>
+<div class="callout try">
+  <p><strong>Problem.</strong> In a network with uniform fitness ($C = 1.255$), three pages have $\ln k$ against $\ln t$ slopes 0.4, 0.6 and 0.8. Find their fitness. What if $C$ were unknown?</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>$\eta = C\beta$: $1.255 \times 0.4 = 0.50$, $0.75$, $1.00$.</li>
+      <li>Without $C$ only ratios are known: $\eta$'s are in ratio 2 : 3 : 4. Ranking and relative fitness are what matter for prediction.</li>
+    </ol>
+  </div>
+</div>
+<div class="callout try">
+  <p><strong>Problem.</strong> Compute $\gamma$ for (a) $m = 2$, $A = 2$; (b) $m = 1$ with $n = 1$ double-preferential internal link; (c) $m = 2$, $n = 1$ random internal link; (d) $\theta = 0.2$. Which can explain the WWW's $\gamma \approx 2.1$?</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>(a) $3 + 2/2 = 4$. (b) $2 + 1/3 = 2.33$. (c) $3 + 2/2 = 4$. (d) $3 + 0.4/0.8 = 3.5$.</li>
+      <li>Only (b) lowers $\gamma$ below 3. Extra advantage for the already-large (double preference, $\nu &lt; 0$, uniform fitness) lowers $\gamma$; random ingredients raise it.</li>
+      <li>Most new Web links join existing pages (Section 6.5). If they follow double preference, $\gamma$ falls toward 2.</li>
+    </ol>
+  </div>
+</div>
+<h3>Common mistakes</h3>
+<ul>
+  <li>Taking the root $C &lt; \eta_{\max}$: then the fittest node would grow faster than $t$.</li>
+  <li>"Fitness makes everything scale-free with $\gamma = 1 + C$": that is for uniform $\rho$ only, with a $1/\ln k$ correction.</li>
+  <li>Expecting every extension to lower $\gamma$: most random ingredients raise it.</li>
+</ul>
+<p class="small">Pages: <a href="evolving.html">Fitness</a>, <a href="evolving-measure.html">Measuring fitness</a>, <a href="evolving-processes.html">Elementary processes</a>.</p>
+</section>
+
+<!-- ============================== CH 7 ============================== -->
+<section id="ch7">
+<h2>Ch 7 · Degree correlations</h2>
+<p>Why we need it: the degree distribution counts hubs but not whom they link to. Networks with the same degrees can differ here and behave differently (giant component, distances, robustness).</p>
+<h3>Must know</h3>
+<p><strong>Three types.</strong> Assortative: hubs link to hubs. Disassortative: hubs link to small nodes. Neutral: as random wiring given the degrees.</p>
+<p><strong>Who sits at the end of a link.</strong></p>
+<div class="eq">$$q_k = \frac{kp_k}{\langle k\rangle}, \qquad \text{neutral: } e_{jk} = q_jq_k$$</div>
+<dl class="symbols">
+  <dt>$q_k$</dt><dd>probability that a random link end sits at a degree-$k$ node: hubs are reached $k$ times more often</dd>
+  <dt>$e_{jk}$</dt><dd>probability that a random link joins degrees $j$ and $k$ (degree correlation matrix)</dd>
+</dl>
+<p><strong>Degree correlation function.</strong></p>
+<div class="eq">$$\begin{gathered} k_{nn}(k_i) = \frac{1}{k_i}\sum_j A_{ij}k_j, \\ k_{nn}(k) = \sum_{k'}k'P(k'\mid k), \\ \text{neutral: } k_{nn}(k) = \frac{\langle k^2\rangle}{\langle k\rangle} \end{gathered}$$</div>
+<dl class="symbols">
+  <dt>$k_{nn}(k_i)$</dt><dd>average degree of node $i$'s neighbours</dd>
+  <dt>$k_{nn}(k)$</dt><dd>its average over all nodes of degree $k$</dd>
+  <dt>$P(k'\mid k)$</dt><dd>probability that a neighbour of a degree-$k$ node has degree $k'$; neutral: $q_{k'}$</dd>
+</dl>
+<p>Neutral value $\langle k^2\rangle/\langle k\rangle &gt; \langle k\rangle$: your friends have more friends than you (friendship paradox). Fit</p>
+<div class="eq">$$k_{nn}(k) \approx a\,k^{\mu}$$</div>
+<dl class="symbols">
+  <dt>$\mu$</dt><dd>correlation exponent: $&gt; 0$ assortative, $= 0$ neutral, $&lt; 0$ disassortative</dd>
+  <dt>$a$</dt><dd>prefactor</dd>
+</dl>
+<p><strong>Degree correlation coefficient</strong> (Newman): the Pearson correlation of the degrees at the two ends of a link.</p>
+<div class="eq">$$r = \sum_{jk}\frac{jk\,(e_{jk} - q_jq_k)}{\sigma^2}, \qquad \sigma^2 = \sum_k k^2q_k - \Big(\sum_k kq_k\Big)^2$$</div>
+<dl class="symbols">
+  <dt>$r$</dt><dd>between $-1$ and $1$; sign as for $\mu$</dd>
+  <dt>$e_{jk} - q_jq_k$</dt><dd>excess of $j$–$k$ links over the neutral expectation</dd>
+  <dt>$\sigma^2$</dt><dd>variance of $q_k$, normalises $r$</dd>
+</dl>
+<p>By hand, from the link list (each link counted once, $j, k$ its end degrees):</p>
+<div class="eq">$$r = \frac{\overline{jk} - \overline{\tfrac{j+k}{2}}^{\,2}}{\overline{\tfrac{j^2+k^2}{2}} - \overline{\tfrac{j+k}{2}}^{\,2}}$$</div>
+<dl class="symbols">
+  <dt>$\overline{\,\cdot\,}$</dt><dd>average over the $L$ links</dd>
+</dl>
+<p>Measured on the book's networks (undirected): collaboration $+0.13$, phone calls $+0.21$; metabolism $-0.25$, email $-0.08$; power grid $\approx 0$.</p>
+<p><strong>Structural cutoff.</strong> Random wiring expects $kk'/(\langle k\rangle N)$ links between two nodes of degrees $k$ and $k'$. A simple network allows at most 1. Two hubs of degree $k_s$ already expect one link:</p>
+<div class="eq">$$k_s \sim (\langle k\rangle N)^{1/2}$$</div>
+<dl class="symbols">
+  <dt>$k_s$</dt><dd>structural cutoff: where the expected number of links between two equal hubs reaches 1</dd>
+  <dt>$\langle k\rangle N$</dt><dd>$= 2L$, the number of link ends</dd>
+</dl>
+<p>Above $k_s$, links between hubs are missing: <strong>structural disassortativity</strong>. It occurs when $k_{\max} &gt; k_s$, i.e. for $\gamma &lt; 3$. Test: degree-preserving randomization with simple links (R-S). If the randomized $k_{nn}(k)$ matches the real one, the correlations are structural; if it is flat, a real mechanism made them.</p>
+<p><strong>Models.</strong> ER and BA are neutral; with scale-free degrees, the simple configuration model and the hidden-parameter model are structurally disassortative ($k_{nn} \sim k^{-1}$ for the latter); the fitness model (uniform) is disassortative. Xalvi-Brunet–Sokolov rewiring tunes correlations at fixed degrees.</p>
+<p><strong>Impact.</strong> Assortative: giant component appears at lower $\langle k\rangle$ but is smaller for large $\langle k\rangle$; shorter $\langle d\rangle$, larger $d_{\max}$. Disassortative: the opposite.</p>
+
+<h3>Exam-style problems</h3>
+<div class="callout try">
+  <p><strong>Problem.</strong> Triangle a–b–c plus a pendant d linked to a. Find every $k_{nn}(k_i)$, the function $k_{nn}(k)$, the neutral value and $r$. Classify.</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>Degrees: a 3, b 2, c 2, d 1. $k_{nn}$: a $(2+2+1)/3 = 1.67$; b, c $(3+2)/2 = 2.5$; d $3$.</li>
+      <li>$k_{nn}(1) = 3$, $k_{nn}(2) = 2.5$, $k_{nn}(3) = 1.67$: falling, disassortative.</li>
+      <li>Neutral: $\langle k^2\rangle/\langle k\rangle = (18/4)/(8/4) = 2.25$.</li>
+      <li>Links $(j,k)$: (3,2), (3,2), (2,2), (3,1). $\overline{jk} = 19/4 = 4.75$; $\overline{(j+k)/2} = 9/4 = 2.25$ (equal to the neutral value, as it must be); $\overline{(j^2+k^2)/2} = 22/4 = 5.5$.</li>
+      <li>$r = (4.75 - 5.0625)/(5.5 - 5.0625) = -0.3125/0.4375 = -0.71$.</li>
+    </ol>
+  </div>
+</div>
+<div class="callout try">
+  <p><strong>Problem.</strong> Metabolism: $N = 1{,}039$, $\langle k\rangle = 9.13$, $k_{\max} = 638$. Power grid: $N = 4{,}941$, $\langle k\rangle = 2.67$, $k_{\max} = 19$. Which can show structural disassortativity? For metabolism's two top hubs (638 and 460), how many links does random wiring expect?</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>Metabolism: $k_s = \sqrt{9.13 \times 1{,}039} = \sqrt{9{,}482} \approx 97 &lt; 638$: yes.</li>
+      <li>Power grid: $k_s = \sqrt{2.67 \times 4{,}941} \approx 115 &gt; 19$: no conflict; it is neutral ($r \approx 0.003$).</li>
+      <li>Expected links: $638 \times 460/9{,}482 \approx 31$. A simple network allows 1, so the hubs' other links go to small nodes.</li>
+    </ol>
+  </div>
+</div>
+<div class="callout try">
+  <p><strong>Problem.</strong> Phone calls: $\langle k\rangle = 3.11$, $\langle k^2\rangle = 17.30$. What is the mean degree of a random person's contact if the network were neutral? Why does this matter for vaccination?</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>$\langle k^2\rangle/\langle k\rangle = 17.30/3.11 = 5.57$, almost twice $\langle k\rangle$.</li>
+      <li>Following a link reaches a high-degree node with probability $\propto k$ ($q_k$).</li>
+    </ol>
+  </div>
+</div>
+<div class="callout try">
+  <p><strong>Problem.</strong> A network has $k_{nn}(2) = 20$ and $k_{nn}(200) = 6$ on a straight log–log line. Find $\mu$ and classify.</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>$\mu = \ln(6/20)/\ln(200/2) = \ln 0.3/\ln 100 = -1.204/4.605 = -0.26$.</li>
+      <li>$\mu &lt; 0$: disassortative. Next step: compare with R-S randomization to see if it is structural.</li>
+    </ol>
+  </div>
+</div>
+<div class="callout try">
+  <p><strong>Problem.</strong> Suppose network X has $r = 0.15$ and its R-S randomization $r \approx 0$; network Y has $r = -0.25$ and its randomization $r = -0.20$. What do you conclude about each?</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>X: the correlation disappears when only the degrees are kept, so it comes from how links were formed (homophily, communities). Typical of social networks.</li>
+      <li>Y: most of the disassortativity survives randomization, so it is structural: forced by hubs above $k_s$ in a simple network. Typical of biological networks.</li>
+    </ol>
+  </div>
+</div>
+<h3>Common mistakes</h3>
+<ul>
+  <li>Comparing $k_{nn}(k)$ with $\langle k\rangle$: the neutral reference is $\langle k^2\rangle/\langle k\rangle$.</li>
+  <li>Calling every negative $r$ a "mechanism": check structural disassortativity first.</li>
+  <li>Counting each link twice in the by-hand $r$ formula and then dividing by $L$.</li>
+</ul>
+<p class="small">Pages: <a href="correlations.html">Degree correlations</a>, <a href="correlations-measure.html">Measuring correlations</a>, <a href="correlations-cutoffs.html">Structural cutoffs</a>, <a href="correlations-models.html">Models and impact</a>.</p>
+</section>
+
+<!-- ============================== CH 8 ============================== -->
+<section id="ch8">
+<h2>Ch 8 · Network robustness</h2>
+<p>Why we need it: a network works while its nodes can reach each other. Robustness theory predicts, from the degrees alone, how much damage breaks the giant component, and why hubs make networks robust to accidents but fragile to attacks.</p>
+<h3>Must know</h3>
+<p><strong>Percolation.</strong> Occupy each site of a lattice with probability $p$. At a critical $p_c$ a spanning cluster appears (square lattice: $p_c \approx 0.593$). Near $p_c$:</p>
+<p>Removing a fraction $f$ of nodes is percolation in reverse: at $f_c$ the giant component falls apart.</p>
+<p><strong>Molloy–Reed criterion.</strong> A node reached along a link must have, on average, at least one more link to pass the path on:</p>
+<div class="eq">$$\kappa = \frac{\langle k^2\rangle}{\langle k\rangle} &gt; 2$$</div>
+<dl class="symbols">
+  <dt>$\kappa$</dt><dd>mean degree of a node reached by following a random link</dd>
+  <dt>$2$</dt><dd>one link in, at least one out</dd>
+</dl>
+<p>Assumes random wiring (no correlations). Random network: $\kappa = 1 + \langle k\rangle$, so $\kappa &gt; 2 \iff \langle k\rangle &gt; 1$ (Ch 3).</p>
+<p><strong>Random failures.</strong> Remove a fraction $f$ at random. A degree-$k$ node keeps each link with probability $1 - f$, so</p>
+<div class="eq">$$\begin{aligned}\langle k\rangle_f &= (1-f)\langle k\rangle\\ \langle k^2\rangle_f &= (1-f)^2\langle k^2\rangle + f(1-f)\langle k\rangle\\ \kappa_f &= (1-f)\kappa + f\end{aligned}$$</div>
+<p>Set $\kappa_f = 2$:</p>
+<div class="eq">$$f_c = 1 - \frac{1}{\kappa - 1}, \qquad f_c^{ER} = 1 - \frac{1}{\langle k\rangle}$$</div>
+<dl class="symbols">
+  <dt>$f_c$</dt><dd>critical fraction of randomly removed nodes</dd>
+  <dt>$f_c^{ER}$</dt><dd>for a random network, using $\kappa = 1 + \langle k\rangle$</dd>
+</dl>
+<p><strong>Scale-free networks.</strong> For $2 &lt; \gamma &lt; 3$:</p>
+<div class="eq">$$\kappa \approx \frac{\gamma-2}{3-\gamma}\,k_{\min}^{\gamma-2}\,k_{\max}^{3-\gamma}, \qquad f_c \approx 1 - \frac{C}{N^{(3-\gamma)/(\gamma-1)}}$$</div>
+<dl class="symbols">
+  <dt>$k_{\max}$</dt><dd>grows with $N$, so $\kappa \to \infty$ and $f_c \to 1$: random failures cannot break a large scale-free network</dd>
+  <dt>$C$</dt><dd>a constant (finite-size formula)</dd>
+</dl>
+<p>For $\gamma = 3$: $\kappa \approx k_{\min}\ln(k_{\max}/k_{\min})$ still grows, slowly, so $f_c \to 1$ as well. For $\gamma &gt; 3$: $\kappa = \frac{\gamma-2}{\gamma-3}k_{\min}$, finite; $f_c &lt; 1$.</p>
+<p><strong>Attacks</strong> (remove hubs first). The threshold solves (book Eq. 8.12)</p>
+<div class="eq">$$f_c^{\frac{2-\gamma}{1-\gamma}} = 2 + \frac{2-\gamma}{3-\gamma}\,k_{\min}\Big(f_c^{\frac{3-\gamma}{1-\gamma}} - 1\Big)$$</div>
+<dl class="symbols">
+  <dt>$f_c$</dt><dd>here the fraction of highest-degree nodes removed; only a few per cent to some tens of per cent</dd>
+</dl>
+<p>Removing hubs cuts $\langle k^2\rangle$ fast, so $\kappa$ reaches 2 quickly. <strong>Robust yet fragile</strong>.</p>
+
+<h3>Exam-style problems</h3>
+<div class="callout try">
+  <p><strong>Problem.</strong> Derive $f_c = 1 - 1/(\kappa - 1)$ from $\kappa_f = (1-f)\kappa + f$. Apply it to a random network with $\langle k\rangle = 4$ and check that the survivors have $\langle k\rangle_f = 1$.</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>$(1-f)\kappa + f = 2 \Rightarrow \kappa - 2 = f(\kappa - 1) \Rightarrow f_c = \frac{\kappa-2}{\kappa-1} = 1 - \frac{1}{\kappa-1}$.</li>
+      <li>Random: $\kappa = 1 + 4 = 5$, $f_c = 1 - 1/4 = 0.75$.</li>
+      <li>Check: $\kappa_f = 0.25 \times 5 + 0.75 = 2$ ✓; $\langle k\rangle_f = 0.25 \times 4 = 1$ ✓, the Ch 3 threshold.</li>
+    </ol>
+  </div>
+</div>
+<div class="callout try">
+  <p><strong>Problem.</strong> Internet: $\langle k\rangle = 6.34$, $\langle k^2\rangle = 240.1$. Power grid: $\langle k\rangle = 2.67$, $\langle k^2\rangle = 10.33$. Compute $f_c$ for each and for random networks with the same $\langle k\rangle$. Interpret.</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>Internet: $\kappa = 37.9$, $f_c = 1 - 1/36.9 = 97.3\%$. Random: $1 - 1/6.34 = 84.2\%$.</li>
+      <li>Power grid: $\kappa = 3.87$, $f_c = 1 - 1/2.87 = 65.2\%$. Random: $62.5\%$.</li>
+      <li>Hubs (large $\langle k^2\rangle$) give the Internet its extra robustness; the grid has no hubs and gains almost nothing.</li>
+      <li>The real grid breaks earlier than 65%: it is spatial, not randomly wired, which Molloy–Reed assumes.</li>
+    </ol>
+  </div>
+</div>
+<div class="callout try">
+  <p><strong>Problem.</strong> Scale-free network, $\gamma = 2.5$, $k_{\min} = 1$. Find $\kappa$ and $f_c$ for $N = 10^4$ and $N = 10^6$.</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>$k_{\max} = N^{1/1.5}$: 464 and $10^4$.</li>
+      <li>$\kappa \approx \frac{0.5}{0.5}\,k_{\max}^{0.5}$: 21.5 and 100.</li>
+      <li>$f_c = 1 - 1/(\kappa - 1)$: 95.1% and 99.0%.</li>
+      <li>$f_c \to 1$ as $N$ grows: the larger the network, the harder to break by random failures.</li>
+    </ol>
+  </div>
+</div>
+<div class="callout try">
+  <p><strong>Problem.</strong> For a targeted attack on a scale-free network, the critical fraction $f_c$ of removed hubs solves (book Eq. 8.12) $$f_c^{\frac{2-\gamma}{1-\gamma}} = 2 + \frac{2-\gamma}{3-\gamma}\,k_{\min}\Big(f_c^{\frac{3-\gamma}{1-\gamma}} - 1\Big).$$ Solve it for $\gamma = 2.5$ and $k_{\min} = 2$ (hint: set $x = f_c^{1/3}$). Compare with the random-failure threshold $f_c = 1 - 1/(\kappa - 1)$ at $N = 10^6$, where $\kappa \approx \sqrt{k_{\min} k_{\max}}$ for $\gamma = 2.5$ (from $\langle k^2\rangle/\langle k\rangle$ with the natural cutoff $k_{\max} = k_{\min}N^{1/(\gamma-1)}$). What does the comparison say about how to defend such a network?</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>Exponents: $\frac{2-\gamma}{1-\gamma} = \frac13$, $\frac{3-\gamma}{1-\gamma} = -\frac13$; $\frac{2-\gamma}{3-\gamma} = -1$.</li>
+      <li>$x = 2 - 2(1/x - 1) = 4 - 2/x \Rightarrow x^2 - 4x + 2 = 0 \Rightarrow x = 2 - \sqrt2 = 0.586$ (need $x &lt; 1$).</li>
+      <li>$f_c = x^3 = 0.20$: removing the top 20% of nodes destroys it.</li>
+      <li>Random: $k_{\max} = 2 \times 10^4$, $\kappa \approx \sqrt2 \times \sqrt{2\times10^4} = 200$, $f_c = 1 - 1/199 = 99.5\%$.</li>
+      <li>Interpretation: the network survives the random loss of 99.5% of its nodes but not the loss of its top 20%. Defence means protecting the hubs.</li>
+    </ol>
+  </div>
+</div>
+<h3>Common mistakes</h3>
+<ul>
+  <li>Using $\kappa = \langle k^2\rangle/\langle k\rangle^2$ or $\langle k\rangle$ in Molloy–Reed: it is $\langle k^2\rangle/\langle k\rangle$.</li>
+  <li>"Scale-free networks are robust": only to random failures; they are fragile to attacks.</li>
+  <li>Applying $f_c = 1 - 1/(\kappa-1)$ to correlated or spatial networks without saying it assumes random wiring.</li>
+  <li>Expecting $f_c = 1$ exactly in a finite network: $f_c \to 1$ only as $N \to \infty$.</li>
+</ul>
+<p class="small">Pages: <a href="robustness.html">Percolation</a>, <a href="robustness-failures.html">Random failures</a>, <a href="robustness-attacks.html">Attacks</a>.</p>
+</section>
+
+<!-- ============================== GRAPHML ============================== -->
+<section id="graphml">
+<h2>Intro to graph machine learning</h2>
+<p>Why we need it: earlier chapters describe whole networks with a few numbers. Prediction tasks need a description of every node or pair, learned from the links.</p>
+<h3>Must know</h3>
+<ul>
+  <li><strong>Tasks</strong>: node classification (label nodes from a few known labels), link prediction (find missing or future links), community detection, graph classification.</li>
+  <li><strong>Features</strong>: hand-made (degree, clustering, distances) or learned (embeddings, GNNs).</li>
+  <li><strong>Graphlet degree vector</strong> (the slides' example of a hand-made node feature): how many times each small rooted subgraph (graphlet) occurs at the node. Hand-made features must be redesigned for every task; embeddings learn them.</li>
+  <li><strong>Transductive</strong> methods embed only the nodes seen in training; <strong>inductive</strong> ones (GNNs) apply to new nodes.</li>
+</ul>
+<p><strong>Graph neural networks</strong>: each layer mixes a node's vector with its neighbours' (message passing):</p>
+<div class="eq">$$h_v^{(l+1)} = \sigma\Big(W^{(l)}\cdot\operatorname{mean}\{h_u^{(l)} : u \in \{v\}\cup N(v)\}\Big)$$</div>
+<dl class="symbols">
+  <dt>$h_v^{(l)}$</dt><dd>vector of node $v$ after layer $l$; $h_v^{(0)}$ are input features</dd>
+  <dt>$W^{(l)}$</dt><dd>learned weight matrix</dd>
+  <dt>$\sigma$</dt><dd>non-linearity, e.g. ReLU</dd>
+</dl>
+<p>GCN (Kipf &amp; Welling 2017) in matrix form: $H^{(l+1)} = \sigma\big(\tilde D^{-1/2}\tilde A\tilde D^{-1/2}H^{(l)}W^{(l)}\big)$ with $\tilde A = A + I$ and $\tilde D$ its degree matrix. After $l$ layers a node sees its $l$-hop neighbourhood. Many layers: all vectors become alike (over-smoothing).</p>
+
+<h3>Exam-style problems</h3>
+<div class="callout try">
+  <p><strong>Problem.</strong> Path 1–2–3–4, input $h^{(0)} = (1, 0, 0, 0)$. Apply two mean-aggregation layers (no $W$, no $\sigma$). Which nodes have a non-zero value? What happens after many layers?</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>Layer 1 (mean over self + neighbours): $h_1 = (1+0)/2 = 0.5$, $h_2 = (0+1+0)/3 = 0.33$, $h_3 = 0$, $h_4 = 0$.</li>
+      <li>Layer 2: $h_1 = (0.5+0.33)/2 = 0.42$, $h_2 = (0.33+0.5+0)/3 = 0.28$, $h_3 = (0+0.33+0)/3 = 0.11$, $h_4 = 0$.</li>
+      <li>After 2 layers the signal reached distance 2 only (node 4 is at distance 3).</li>
+      <li>Many layers: values converge to a common constant; differences vanish (over-smoothing).</li>
+    </ol>
+  </div>
+</div>
+<h3>Common mistakes</h3>
+<ul>
+  <li>Stacking many GNN layers "to see more": over-smoothing erases the information.</li>
+</ul>
+<p class="small">Pages: <a href="graphml.html">Intro to graph ML</a>.</p>
+</section>
+
+<!-- ============================== EMBEDDINGS ============================== -->
+<section id="embeddings">
+<h2>Node embeddings</h2>
+<p>Why we need it: a classifier needs a fixed-length vector per node. An embedding $z_v \in \mathbb R^d$ places nodes so that nodes close in the network are close in space; any standard ML method can then use them.</p>
+<h3>Must know</h3>
+<p><strong>Random-walk embeddings.</strong> DeepWalk (Perozzi et al. 2014): run short uniform random walks, treat them as sentences and nodes as words, train word2vec's skip-gram:</p>
+<div class="eq">$$\max \sum_{u}\sum_{v \in \mathcal N_w(u)}\log P(v\mid u), \qquad P(v\mid u) = \frac{e^{z_u\cdot z_v}}{\sum_{n}e^{z_u\cdot z_n}}$$</div>
+<dl class="symbols">
+  <dt>$\mathcal N_w(u)$</dt><dd>nodes within $w$ steps of $u$ on the walks (the context window)</dd>
+  <dt>$z_u\cdot z_v$</dt><dd>dot product: similarity of the two vectors</dd>
+  <dt>$\sum_n$</dt><dd>over all nodes; too costly, so approximated (hierarchical softmax in DeepWalk, negative sampling in node2vec)</dd>
+</dl>
+<p><strong>node2vec</strong> (Grover &amp; Leskovec 2016) biases the walk. Having stepped $t \to v$, the next step to $x$ gets weight</p>
+<div class="eq">$$\alpha_{pq}(t,x) = \begin{cases}1/p & d_{tx} = 0 \ (\text{back to } t)\\ 1 & d_{tx} = 1\\ 1/q & d_{tx} = 2\end{cases}$$</div>
+<dl class="symbols">
+  <dt>$p$</dt><dd>return parameter: small $p$ = walks backtrack, stay local</dd>
+  <dt>$q$</dt><dd>in–out parameter: small $q$ = move outward (depth-first, finds communities); large $q$ = stay near $t$ (breadth-first, finds structural roles)</dd>
+  <dt>$d_{tx}$</dt><dd>distance from the previous node $t$ to the candidate $x$</dd>
+</dl>
+<p>$p = q = 1$ gives DeepWalk. Embeddings are transductive: a new node needs retraining.</p>
+
+<h3>Exam-style problems</h3>
+<div class="callout try">
+  <p><strong>Problem.</strong> node2vec with $p = 4$, $q = 0.5$. The walk went $t \to v$. $v$'s neighbours: $t$, $x_1$ (also linked to $t$), $x_2$ (not linked to $t$). Give the transition probabilities. Local or exploratory walk?</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>Weights: back to $t$: $1/p = 0.25$; $x_1$ ($d = 1$): 1; $x_2$ ($d = 2$): $1/q = 2$.</li>
+      <li>Sum 3.25. Probabilities: 0.08, 0.31, 0.62.</li>
+      <li>Rarely returns, prefers moving away: exploratory (depth-first-like). Embeddings then reflect communities.</li>
+    </ol>
+  </div>
+</div>
+<h3>Common mistakes</h3>
+<ul>
+  <li>Mixing up $p$ and $q$: $p$ controls returning, $q$ controls moving outward.</li>
+  <li>Comparing embedding coordinates across separate training runs: they are defined only up to rotation.</li>
+</ul>
+<p class="small">Pages: <a href="embeddings.html">Node embeddings</a>.</p>
+</section>
+
+<section id="gnn">
+<h2>Graph neural networks</h2>
+<p>Why we need it: shallow embeddings need $O(|V|\,d)$ parameters, ignore node attributes and cannot embed a node that was not there during training. A GNN learns a function of the neighbourhood instead, with weights shared by all nodes.</p>
+<h3>Must know</h3>
+<p><strong>The GCN layer</strong> (course slides, Kipf and Welling 2017): average the neighbours, add the node's own vector, apply a non-linearity.</p>
+<div class="eq">$$h_v^{(0)} = \mathbf x_v, \qquad h_v^{(k+1)} = \sigma\Big(W_k \sum_{u \in N(v)} \frac{h_u^{(k)}}{|N(v)|} + B_k h_v^{(k)}\Big), \qquad \mathbf z_v = h_v^{(K)}$$</div>
+<dl class="symbols">
+  <dt>$W_k$, $B_k$</dt><dd>trainable matrices for the neighbours and for the node itself, the same for every node</dd>
+  <dt>$K$</dt><dd>number of layers = number of hops a node can see</dd>
+  <dt>$\sigma$</dt><dd>non-linearity (ReLU); without it the layers collapse into one linear map</dd>
+</dl>
+<p><strong>Matrix form:</strong> $H^{(k+1)} = \sigma(\tilde A H^{(k)} W_k^\top + H^{(k)} B_k^\top)$ with $\tilde A = D^{-1}A$; row $v$ of $\tilde A H$ is the average of $v$'s neighbours.</p>
+<p><strong>Permutation symmetry.</strong> Renumbering the nodes, $A \to PAP^\top$, $X \to PX$:</p>
+<div class="eq">$$\text{invariant (graph-level): } f(PAP^\top, PX) = f(A, X), \qquad \text{equivariant (node-level): } f(PAP^\top, PX) = P f(A, X)$$</div>
+<ul>
+  <li>Sum and mean over neighbours are invariant, so the GCN is equivariant. An MLP on $[A, X]$ is neither.</li>
+  <li><strong>Inductive:</strong> shared weights give a parameter count independent of $|V|$ and embeddings for new nodes or new graphs without retraining.</li>
+  <li><strong>Training:</strong> supervised, $\min \mathcal L(y_v, f(\mathbf z_v))$ with cross-entropy for classes or squared error for numbers; unsupervised, similar nodes (random walks, proximity) should get similar embeddings.</li>
+  <li><strong>CNN = special GNN</strong> on a grid: a CNN learns one weight per neighbour position because pixel neighbours are ordered; graph neighbours are not, so a GNN shares one $W_k$.</li>
+</ul>
+
+<h3>Exam-style problems</h3>
+<div class="callout try">
+  <p><strong>Problem.</strong> Graph with links A–B, A–C, A–D, B–C, C–E, C–F, E–F. Draw the 2-layer computation graph of node D and of node C. How many leaves (input features) does each use, and which nodes can affect each embedding?</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>D has one neighbour, A; A's neighbours are B, C, D. Tree: D ← A ← {B, C, D}: 3 leaves. Nodes that matter: D, A, B, C.</li>
+      <li>C's neighbours are A, B, E, F. Their neighbours: A: B, C, D; B: A, C; E: C, F; F: C, E. Tree: 9 leaves; all 6 nodes matter.</li>
+      <li>Comment: the computation graph grows with the degrees along the way, so hubs have large ones; the target reappears as a leaf after two steps. The weights at each level are the same in both trees.</li>
+    </ol>
+  </div>
+</div>
+<div class="callout try">
+  <p><strong>Problem.</strong> Path 1–2–3 with features $x = (2, 0, 4)$, scalar weights $W = 1$, $B = 0.5$, $\sigma = $ ReLU. Compute layer 1 for all nodes, then $h_1^{(2)}$. When does $x_3$ first affect node 1?</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>$h_1^{(1)} = \text{ReLU}(1 \cdot 0 + 0.5 \cdot 2) = 1$; $h_2^{(1)} = \text{ReLU}(1 \cdot \frac{2 + 4}{2} + 0.5 \cdot 0) = 3$; $h_3^{(1)} = \text{ReLU}(1 \cdot 0 + 0.5 \cdot 4) = 2$.</li>
+      <li>$h_1^{(2)} = \text{ReLU}(1 \cdot h_2^{(1)} + 0.5\, h_1^{(1)}) = 3 + 0.5 = 3.5$.</li>
+      <li>$x_3$ is 2 hops from node 1: it enters $h_1$ only at layer 2, through $h_2^{(1)}$. One layer = one hop.</li>
+    </ol>
+  </div>
+</div>
+<div class="callout try">
+  <p><strong>Problem.</strong> Classify each function as permutation invariant, equivariant or neither: (a) $f = A^2X$; (b) $f = \mathbf 1^\top AX$; (c) $f = $ the first row of $X$.</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>(a) $PAP^\top PAP^\top PX = PA^2X$: equivariant (row $v$ sums over walks of length 2).</li>
+      <li>(b) $\mathbf 1^\top PAP^\top PX = \mathbf 1^\top AX$: invariant, a single vector for the whole graph.</li>
+      <li>(c) Neither: which node is "first" depends on the numbering, so renumbering changes the output arbitrarily.</li>
+    </ol>
+  </div>
+</div>
+<div class="callout try">
+  <p><strong>Problem.</strong> A network has $|V| = 10^5$ nodes with 50 input features. Compare the parameters of a 128-dimensional shallow embedding with a 3-layer GCN of width 128.</p>
+  <div class="hint" data-label="Show solution">
+    <ol>
+      <li>Shallow: $128 \times 10^5 = 1.28 \times 10^7$, one vector per node, and it ignores the 50 features.</li>
+      <li>GCN: layer 0 has $W_0, B_0$ of size $128 \times 50$; layers 1 and 2 have $128 \times 128$ matrices. Total $2 \cdot 128 \cdot 50 + 4 \cdot 128^2 = 12{,}800 + 65{,}536 = 78{,}336$.</li>
+      <li>The GCN is about 160 times smaller and its size would not change for $10^7$ nodes: that is what makes it inductive.</li>
+    </ol>
+  </div>
+</div>
+<h3>Common mistakes</h3>
+<ul>
+  <li>"$K$ layers reach $K$ nodes": they reach every node within $K$ <em>hops</em>.</li>
+  <li>Calling node2vec or DeepWalk inductive: they store one vector per training node.</li>
+  <li>Mixing up invariant (one output per graph, unchanged) and equivariant (one output per node, reordered with the nodes).</li>
+  <li>Thinking a GNN's parameter count grows with $|V|$: it depends only on $K$ and the dimensions.</li>
+  <li>Dropping $\sigma$: a stack of linear layers is one linear layer.</li>
+</ul>
+<p class="small">Pages: <a href="gnn.html">Graph neural networks</a>, <a href="embeddings.html">Node embeddings</a>.</p>
+</section>
+
+<h2 id="practice">Practice set</h2>
+<div id="bank" class="bank" data-pages="evolving, evolving-measure, evolving-processes, correlations, correlations-measure, correlations-cutoffs, correlations-models, robustness, robustness-failures, robustness-attacks, graphml, embeddings, gnn"></div>
+<p class="small muted">These questions are new: none repeats the midterm guide's or the chapter pages'. Each gives the formulas it needs and asks you to use them. Tick "Add review questions from the pages" to mix in the pages' own quizzes.</p>
+<template id="exam-questions">
+
+<div class="quiz" data-topic="Ch 6 · Evolving networks" data-answer="2">
+  <p>In the Bianconi–Barabási model a new link attaches to node $i$ with probability $\Pi_i = \eta_i k_i / \sum_j \eta_j k_j$, where $\eta_i$ is its fitness. Node A has fitness 1 and 100 links; node B has fitness 2 and 60 links. Which gains links faster now?</p>
+  <ol>
+    <li data-why="A has more links, but attraction is fitness times degree: 100 against 120.">A, because it has more links.</li>
+    <li>B: $\eta k = 120$ against 100, so fitness outweighs A's head start.</li>
+    <li data-why="The products differ, 100 against 120.">Both equally.</li>
+    <li data-why="Fitness and degree multiply; neither alone decides.">B, because fitness counts and degree does not.</li>
+  </ol>
+  <div class="explain">Attraction is $\eta_i k_i$: $1\cdot100 = 100$ for A and $2\cdot60 = 120$ for B. A fitter latecomer can out-grow an older hub, which the BA model forbids.</div>
+</div>
+<div class="quiz" data-topic="Ch 6 · Evolving networks" data-answer="4">
+  <p>In the fitness model each node's degree grows as $k_i(t) = m\,(t/t_i)^{\beta_i}$ with $\beta_i = \eta_i / C$; for uniformly distributed fitness $C \approx 1.255$. Node A ($\eta = 0.5$) arrived at $t = 1$; node B ($\eta = 1$) arrived at $t = 1{,}000$. What happens?</p>
+  <ol>
+    <li data-why="That is the BA model, where all nodes share β = 1/2.">A always stays ahead, as in the BA model.</li>
+    <li data-why="B's exponent is twice A's, so B catches up eventually.">They grow in parallel and never cross.</li>
+    <li data-why="B starts with m links, the same as A did; only its growth rate is higher.">B overtakes A immediately.</li>
+    <li>B's exponent is about 0.80 against A's 0.40, so B overtakes A, at around $t \approx 10^6$.</li>
+  </ol>
+  <div class="explain">$\beta_A = 0.5/1.255 \approx 0.40$, $\beta_B \approx 0.80$. Setting $t^{0.40} = (t/1000)^{0.80}$ gives $t \approx 10^6$. Fitness, not age, decides the long-run winner.</div>
+</div>
+<div class="quiz" data-topic="Ch 6 · Evolving networks" data-answer="1">
+  <p>In the fitness model, the relative growth rate $\beta_i = d\ln k_i / d\ln t$ is constant for each node and proportional to its fitness. Page A's degree grew from 10 to 40 while time went from 100 to 1,600; page B's grew from 10 to 20 over the same period. Compare their fitness.</p>
+  <ol>
+    <li>$\beta_A = \ln 4/\ln 16 = 0.5$ and $\beta_B = 0.25$: A is twice as fit as B.</li>
+    <li data-why="Fitness is measured by the growth exponent, not by the number of links gained: ln 4/ln 16 = 0.5 against ln 2/ln 16 = 0.25.">A is three times as fit as B, because it gained 30 links against 10.</li>
+    <li data-why="Both started at 10 links, but they grew at different rates.">They are equally fit, since both started at 10 links.</li>
+    <li data-why="The exponents are ln 4/ln 16 and ln 2/ln 16.">B is twice as fit as A.</li>
+  </ol>
+  <div class="explain">$\beta = \ln(k_2/k_1)/\ln(t_2/t_1)$: $\ln 4/\ln 16 = 0.5$ and $\ln 2/\ln 16 = 0.25$. This is how fitness is measured from data: on a log–log plot of $k_i(t)$, fitter nodes have steeper lines.</div>
+</div>
+<div class="quiz" data-topic="Ch 6 · Evolving networks" data-answer="2">
+  <p>With initial attractiveness, $\Pi(k) \propto A + k$ and the exponent becomes $\gamma = 3 + A/m$. A network grows with $m = 2$ links per new node and has $\gamma = 3.5$. What is $A$, and what does it do?</p>
+  <ol>
+    <li data-why="3.5 = 3 + A/2 gives A = 1, not 0.5.">$A = 0.5$: new nodes are ignored.</li>
+    <li>$A = 1$: even nodes with no links get some attention, which raises $\gamma$ and makes the network less hub-dominated.</li>
+    <li data-why="A > 0 makes γ larger, not smaller.">$A = 1$: it lowers $\gamma$ and creates more hubs.</li>
+    <li data-why="A is set by the exponent and m, which are given.">It cannot be found from $\gamma$.</li>
+  </ol>
+  <div class="explain">$3.5 = 3 + A/2 \Rightarrow A = 1$. Initial attractiveness weakens the rich-get-richer effect for small nodes.</div>
+</div>
+<div class="quiz" data-topic="Ch 6 · Evolving networks" data-answer="4">
+  <p>If, besides the $m$ links of each new node, $n$ links are also added between existing nodes, chosen preferentially at both ends, then $\gamma = 2 + m/(m + 2n)$. With $m = 1$ and $n = 2$, what is $\gamma$, and what does it say about the WWW's exponent near 2.2?</p>
+  <ol>
+    <li data-why="Internal preferential links lower γ below 3.">$\gamma = 3$: internal links change nothing.</li>
+    <li data-why="m/(m + 2n) = 1/5, so γ = 2.2.">$\gamma = 2.5$.</li>
+    <li data-why="γ stays above 2 for any finite n.">$\gamma = 2$ exactly.</li>
+    <li>$\gamma = 2.2$: many preferential links between existing nodes push the exponent towards 2, as observed for the WWW.</li>
+  </ol>
+  <div class="explain">$2 + 1/(1 + 4) = 2.2$. Internal links concentrate even more on hubs, which is one way real exponents fall below the BA value.</div>
+</div>
+<div class="quiz" data-topic="Ch 6 · Evolving networks" data-answer="1">
+  <p>With random node deletion at rate $r$ (nodes removed per node added, $r &lt; 1$), the exponent is $\gamma = 3 + 2r/(1 - r)$ (the book's Eq. 6.29, corrected). Removing one node for every five added gives what $\gamma$, and why?</p>
+  <ol>
+    <li>$\gamma = 3.5$: deletion removes links from hubs as well and makes the network more homogeneous.</li>
+    <li data-why="r = 0.2 gives 2·0.2/0.8 = 0.5, not 2.">$\gamma = 5$.</li>
+    <li data-why="Deletion raises γ; it does not lower it.">$\gamma = 2.5$.</li>
+    <li data-why="The network still grows, since r < 1, so it stays scale-free.">The power law disappears.</li>
+  </ol>
+  <div class="explain">$3 + 0.4/0.8 = 3.5$. At $r = 0$ the formula gives the BA value 3; as $r \to 1$ the network stops growing and $\gamma \to \infty$.</div>
+</div>
+<div class="quiz" data-topic="Ch 6 · Evolving networks" data-answer="3">
+  <p>With aging, attractiveness falls with a node's age: $\Pi \propto k\,(t - t_i)^{-\nu}$. In a network where it falls quickly (large $\nu$), what happens to the hubs?</p>
+  <ol>
+    <li data-why="Aging penalizes old nodes, which are the ones with many links.">They grow even larger, since they are old.</li>
+    <li data-why="Aging changes who gets new links, so it changes the degree distribution.">Nothing changes.</li>
+    <li>Old nodes stop collecting links before they become hubs; the power-law tail disappears.</li>
+    <li data-why="Young nodes start with few links and age quickly too; no node keeps attracting long enough.">The youngest node becomes a giant hub.</li>
+  </ol>
+  <div class="explain">Strong aging cuts off the rich-get-richer feedback. It fits systems where items lose relevance, such as news stories or old papers.</div>
+</div>
+
+<div class="quiz" data-topic="Ch 7 · Degree correlations" data-answer="2">
+  <p>The degree correlation function $k_{nn}(k)$ is the average degree of the neighbours of degree-$k$ nodes, and often $k_{nn}(k) \sim k^\mu$. In a co-authorship network, $k_{nn}(k)$ rises with $k$ ($\mu &gt; 0$). Interpret.</p>
+  <ol>
+    <li data-why="Falling k_nn(k) would mean hubs avoid hubs; rising means they seek them.">Hubs link mostly to small nodes.</li>
+    <li>The network is assortative: well-connected scientists tend to collaborate with other well-connected scientists.</li>
+    <li data-why="Neutral networks have a flat k_nn(k).">The network is neutral.</li>
+    <li data-why="k_nn(k) describes who links to whom, not the degree distribution.">The degree distribution is a power law.</li>
+  </ol>
+  <div class="explain">Rising $k_{nn}(k)$: hubs connect to hubs. Social networks are typically assortative; technological and biological ones typically disassortative.</div>
+</div>
+<div class="quiz" data-topic="Ch 7 · Degree correlations" data-answer="4">
+  <p>The degree correlation coefficient $r \in [-1, 1]$ is the correlation between the degrees at the two ends of a link. In a star with 10 leaves, every link joins the degree-10 hub to a degree-1 leaf. What is $r$, and what does it mean?</p>
+  <ol>
+    <li data-why="r = 0 means no relation; here the degrees at the two ends are perfectly opposed.">$r = 0$: the star is neutral.</li>
+    <li data-why="Positive r would mean big links to big; here big always links to small.">$r = 1$: perfectly assortative.</li>
+    <li data-why="r has a definite value here, the extreme one.">$r$ is undefined.</li>
+    <li>$r = -1$: perfectly disassortative, since the hub links only to the smallest nodes.</li>
+  </ol>
+  <div class="explain">Each link pairs the highest degree with the lowest, the most negative correlation possible.</div>
+</div>
+<div class="quiz" data-topic="Ch 7 · Degree correlations" data-answer="1">
+  <p>In a simple network, the number of links between two hubs cannot exceed one, which forces disassortativity above the structural cutoff $k_s \approx \sqrt{\langle k\rangle N}$. The WWW sample has $\langle k\rangle = 6.69$, $N = 325{,}729$ and a largest hub of 10,721 links. What follows?</p>
+  <ol>
+    <li>$k_s \approx 1{,}480$, far below its largest hubs, so some of its disassortativity may come from this structural limit rather than from a real preference.</li>
+    <li data-why="√(6.69·325,729) ≈ 1,476, not 476,000.">$k_s \approx 476{,}000$: no hub reaches it.</li>
+    <li data-why="The cutoff is a limit on simple networks; hubs above it are common.">The WWW cannot have hubs above $k_s$.</li>
+    <li data-why="k_s concerns links between hubs, not distances.">The WWW's distances must be long.</li>
+  </ol>
+  <div class="explain">$\sqrt{6.69 \cdot 325{,}729} \approx 1{,}476$. Above $k_s$ random wiring would expect several links between two hubs, but a simple network allows one, so hubs look as if they avoid each other.</div>
+</div>
+<div class="quiz" data-topic="Ch 7 · Degree correlations" data-answer="3">
+  <p>You measure $r = -0.25$ for a network, then apply degree-preserving randomization (which keeps every degree) to a simple version of it and get $r = -0.22$. What do you conclude?</p>
+  <ol>
+    <li data-why="If r survives randomization, the preference is not needed to explain it.">The nodes have a strong preference to avoid hubs.</li>
+    <li data-why="The randomization keeps every degree exactly.">The randomization changed the degrees.</li>
+    <li>Most of the disassortativity follows from the degrees themselves (structural), not from a preference in who links to whom.</li>
+    <li data-why="Both values are clearly negative.">The network is neutral.</li>
+  </ol>
+  <div class="explain">A null model that keeps the degrees tells you what the degrees alone imply. Only the difference ($-0.25$ against $-0.22$) needs another explanation.</div>
+</div>
+<div class="quiz" data-topic="Ch 7 · Degree correlations" data-answer="2">
+  <p>In a neutral network $k_{nn}(k) = \langle k^2\rangle/\langle k\rangle$ for every $k$. In a network with $\langle k^2\rangle/\langle k\rangle = 40$, nodes of degree 2 have $k_{nn} = 120$ and nodes of degree 500 have $k_{nn} = 8$. Which kind of network is it?</p>
+  <ol>
+    <li data-why="Assortative networks have k_nn rising with k; here it falls.">Assortative.</li>
+    <li>Disassortative: small nodes attach to hubs and hubs to small nodes, far from the neutral value 40.</li>
+    <li data-why="Neutral would give k_nn ≈ 40 for all degrees.">Neutral.</li>
+    <li data-why="k_nn(k) depends on the wiring, not on randomness alone.">Random.</li>
+  </ol>
+  <div class="explain">$k_{nn}$ falls from 120 to 8 as $k$ grows: hubs sit among small nodes. This is the typical pattern of the Internet and of protein networks.</div>
+</div>
+<div class="quiz" data-topic="Ch 7 · Degree correlations" data-answer="4">
+  <p>The book reports $r = 0.13$ for the collaboration network and $r = -0.04$ for the protein network. (Book errata B13: the book's sentence after Eq. 7.12 swaps the signs; the convention is $r &gt; 0$ assortative.) Interpret both values.</p>
+  <ol>
+    <li data-why="That uses the book's swapped sentence; its own examples contradict it.">Collaboration disassortative, proteins assortative.</li>
+    <li data-why="0.13 is weak but clearly positive.">Both are neutral.</li>
+    <li data-why="Positive and negative r cannot both be assortative.">Both are assortative.</li>
+    <li>Collaboration is assortative (prolific scientists co-author with each other); proteins are weakly disassortative (hub proteins bind mostly to small partners).</li>
+  </ol>
+  <div class="explain">The sign of $r$ gives the type, its size the strength. Both values are modest: degree correlations refine, rather than replace, the picture from the degree distribution.</div>
+</div>
+<div class="quiz" data-topic="Ch 7 · Degree correlations" data-answer="1">
+  <p>For a large BA network, $k_{nn}(k)$ is nearly flat. Real social networks show a rising $k_{nn}(k)$ and technological ones a falling one. What does this say about the BA model?</p>
+  <ol>
+    <li>It is essentially neutral, so it cannot explain the correlations of real networks; generating them needs extra rules.</li>
+    <li data-why="A flat curve is neutral, neither rising nor falling.">It is strongly assortative.</li>
+    <li data-why="BA has hubs; flat k_nn says only that they connect without preference.">It has no hubs.</li>
+    <li data-why="The degree distribution and the correlations are separate properties.">Its degree distribution is wrong.</li>
+  </ol>
+  <div class="explain">Matching the degree distribution is not enough: the same degrees can be wired with or without correlations. Models that tune correlations rewire links while keeping degrees.</div>
+</div>
+<div class="quiz" data-topic="Ch 7 · Degree correlations" data-answer="3">
+  <p>In an assortative network the hubs link to each other and form a core. Newman (2002) found that such networks keep a giant component more easily when high-degree nodes are removed. Why?</p>
+  <ol>
+    <li data-why="In a core of interlinked hubs, removing one hub leaves the others still connected.">Removing a hub always disconnects its neighbours.</li>
+    <li data-why="Assortativity concerns the wiring among the same degrees.">Assortative networks have no hubs.</li>
+    <li>The hubs are redundant with each other: removing some leaves the rest of the core connected, while in a disassortative network each hub holds its own set of small nodes.</li>
+    <li data-why="Degree correlations change robustness even at fixed degrees.">Degree correlations do not affect robustness.</li>
+  </ol>
+  <div class="explain">Correlations change robustness at fixed degree distribution, a link between Ch 7 and Ch 8.</div>
+</div>
+
+<div class="quiz" data-topic="Ch 8 · Robustness" data-answer="2">
+  <p>The Molloy–Reed criterion: a giant component exists if $\kappa = \langle k^2\rangle/\langle k\rangle &gt; 2$. A network has $\langle k\rangle = 1.5$ and $\langle k^2\rangle = 4$. Does it have a giant component?</p>
+  <ol>
+    <li data-why="⟨k⟩ alone is not the test; κ = 4/1.5 ≈ 2.67.">No, because $\langle k\rangle &lt; 2$.</li>
+    <li>Yes: $\kappa \approx 2.67 &gt; 2$; the spread of degrees lets nodes reach the rest even though the average is low.</li>
+    <li data-why="κ = 2.67, which is above 2.">Exactly at the threshold.</li>
+    <li data-why="The criterion needs only the two moments, which are given.">It cannot be decided without $N$.</li>
+  </ol>
+  <div class="explain">$4/1.5 \approx 2.67$. On average, a node reached along a link has more than one other link to continue, so the network percolates.</div>
+</div>
+<div class="quiz" data-topic="Ch 8 · Robustness" data-answer="4">
+  <p>Removing a random fraction $f$ of nodes destroys the giant component at $f_c = 1 - 1/(\kappa - 1)$. For a random network $\kappa = \langle k\rangle + 1$. Compare a random network with $\langle k\rangle = 4$ and the Internet sample with $\kappa \approx 37.9$.</p>
+  <ol>
+    <li data-why="κ = 5 for the random network gives f_c = 1 − 1/4 = 0.75.">Both break at $f_c \approx 0.5$.</li>
+    <li data-why="The Internet's large κ makes it harder, not easier, to break.">The Internet breaks first.</li>
+    <li data-why="f_c is defined for random removal; it depends on κ.">Both break at the same point.</li>
+    <li>The random network breaks after removing about 75% of nodes; the Internet only after about 97%.</li>
+  </ol>
+  <div class="explain">Random: $1 - 1/4 = 0.75$. Internet: $1 - 1/36.9 \approx 0.973$. The broader the degrees, the larger $\kappa$ and the more random failures a network survives.</div>
+</div>
+<div class="quiz" data-topic="Ch 8 · Robustness" data-answer="1">
+  <p>Two networks have the same $\langle k\rangle = 4$: one random ($\sigma_k = 2$), one heavy-tailed ($\sigma_k = 10$). Using $\langle k^2\rangle = \sigma_k^2 + \langle k\rangle^2$ and $f_c = 1 - 1/(\kappa - 1)$, which survives the random removal of 80% of its nodes?</p>
+  <ol>
+    <li>Only the heavy-tailed one: its $f_c \approx 0.96$, while the random one breaks at 0.75.</li>
+    <li data-why="With the same ⟨k⟩, the random network has the smaller κ = 5 and breaks at 0.75.">Only the random one.</li>
+    <li data-why="80% exceeds the random network's f_c = 0.75.">Both survive.</li>
+    <li data-why="80% is below the heavy-tailed network's f_c ≈ 0.96.">Neither survives.</li>
+  </ol>
+  <div class="explain">Random: $\langle k^2\rangle = 20$, $\kappa = 5$, $f_c = 0.75$. Heavy-tailed: $\langle k^2\rangle = 116$, $\kappa = 29$, $f_c = 1 - 1/28 \approx 0.964$. Random failures mostly hit small nodes; the hubs keep the network together.</div>
+</div>
+<div class="quiz" data-topic="Ch 8 · Robustness" data-answer="3">
+  <p>The same formula gives the US power grid ($\langle k\rangle = 2.67$, $\langle k^2\rangle = 10.3$) $f_c \approx 0.65$. In simulations on the real grid, random failures break it at about 30–40% removal. Why the gap?</p>
+  <ol>
+    <li data-why="κ = 10.3/2.67 ≈ 3.86, so f_c ≈ 0.65 is computed correctly.">The arithmetic is wrong.</li>
+    <li data-why="The grid's degrees are narrow; it has no large hubs.">The grid's hubs are failing first.</li>
+    <li>The formula assumes the links are otherwise random; the grid is lattice-like and long-chained, so it falls apart earlier than a random network with the same degrees.</li>
+    <li data-why="The grid is fully connected before any removal.">The grid was disconnected to begin with.</li>
+  </ol>
+  <div class="explain">$\kappa = 10.3/2.67 \approx 3.86$ gives $f_c = 1 - 1/2.86 \approx 0.65$. Molloy–Reed uses only the degrees. Geometry and long chains, which it ignores, make real infrastructure more fragile.</div>
+</div>
+<div class="quiz" data-topic="Ch 8 · Robustness" data-answer="2">
+  <p>A scale-free network with $2 &lt; \gamma &lt; 3$ has a second moment $\langle k^2\rangle$ that keeps growing with $N$. What happens to its random-failure threshold $f_c = 1 - 1/(\kappa - 1)$ as the network grows from $10^3$ to $10^6$ nodes?</p>
+  <ol>
+    <li data-why="κ grows with N, so f_c rises, not falls.">It falls: larger networks are more fragile.</li>
+    <li>It approaches 1: in the limit of a large network almost all nodes must be removed at random to break it.</li>
+    <li data-why="f_c depends on κ, which changes with N.">It stays the same.</li>
+    <li data-why="f_c can only be between 0 and 1.">It exceeds 1.</li>
+  </ol>
+  <div class="explain">Growing $\langle k^2\rangle$ means growing $\kappa$, so $1/(\kappa - 1) \to 0$. This is the robustness of scale-free networks to random failures.</div>
+</div>
+<div class="quiz" data-topic="Ch 8 · Robustness" data-answer="4">
+  <p>A targeted attack removes nodes in order of decreasing degree. A scale-free network that survives 90% random failures falls apart after the removal of a few percent of its hubs. You must protect a scale-free communication network with a limited budget. What do you protect?</p>
+  <ol>
+    <li data-why="Random nodes are mostly small and matter little.">A random sample of nodes.</li>
+    <li data-why="The many small nodes are what random failures hit, and the network already tolerates that.">The nodes with the fewest links.</li>
+    <li data-why="Removing the hubs is exactly what breaks the network; adding links elsewhere does not stop that.">Add more small nodes.</li>
+    <li>The hubs: they hold the network together, and their loss is what fragments it.</li>
+  </ol>
+  <div class="explain">The same hubs that make scale-free networks robust to random failure make them fragile to attack: robust yet fragile.</div>
+</div>
+<div class="quiz" data-topic="Ch 8 · Robustness" data-answer="3">
+  <p>Removing a fraction $f$ of nodes at random from a network with $\kappa = \langle k^2\rangle/\langle k\rangle$ is like percolation. Two airline networks have the same number of airports and routes. In A, three hubs each serve 40% of the airports; in B, routes are spread evenly. Which disruption hurts which network most?</p>
+  <ol>
+    <li data-why="Random closures mostly hit small airports, which A tolerates well.">Random closures hurt A most.</li>
+    <li data-why="B has no hubs to target, so attacks on it are like random failures.">Closing the three busiest airports hurts B most.</li>
+    <li>Closing the three hubs devastates A; random closures barely affect A but hurt B more.</li>
+    <li data-why="Same N and L, but different degree spreads give different κ and different vulnerabilities.">Both react the same way, since they have the same number of routes.</li>
+  </ol>
+  <div class="explain">A has a large $\kappa$ (high $f_c$ to random failures) but depends on three nodes. B has a smaller $\kappa$ but no single point of failure.</div>
+</div>
+
+<div class="quiz" data-topic="GraphML · node embeddings" data-answer="2">
+  <p>DeepWalk runs short random walks and treats each walk as a sentence, then trains word2vec so that nodes appearing near each other in walks get similar vectors. Two nodes are never directly linked but often appear within two steps of each other on walks. What will their embeddings be like?</p>
+  <ol>
+    <li data-why="DeepWalk uses co-occurrence on walks, not only direct links.">Very different, because they are not linked.</li>
+    <li>Similar: they share a neighbourhood, which is what the walks capture.</li>
+    <li data-why="Walks are random, but the embedding learns from many walks and is not random.">Random, because the walks are random.</li>
+    <li data-why="Embeddings are learned from the walks, not from degree alone.">Identical to every other node of the same degree.</li>
+  </ol>
+  <div class="explain">Random-walk embeddings encode "who appears near whom", so nodes in the same region or community end up close in vector space.</div>
+</div>
+<div class="quiz" data-topic="GraphML · node embeddings" data-answer="4">
+  <p>node2vec biases its walks with a parameter $q$: $q &lt; 1$ makes walks move outward (depth-first-like), which groups nodes of the same community; $q &gt; 1$ keeps walks local (breadth-first-like), which groups nodes with similar structural roles. You want to find nodes that act as bridges in different parts of a network. Which do you choose?</p>
+  <ol>
+    <li data-why="Outward walks group nodes by community, not by role.">$q &lt; 1$, to explore far.</li>
+    <li data-why="q = 1 does not favour structural roles.">$q = 1$, the unbiased walk.</li>
+    <li data-why="q does change what the embedding captures.">It makes no difference.</li>
+    <li>$q &gt; 1$: local, breadth-first-like walks capture each node's role in its neighbourhood, so bridges in different places look alike.</li>
+  </ol>
+  <div class="explain">The walk strategy decides what "similar" means: same community (homophily) or same role (structural equivalence).</div>
+</div>
+<div class="quiz" data-topic="GraphML · node embeddings" data-answer="1">
+  <p>A graph neural network layer updates each node from its neighbours: $h_i^{(l+1)} = \sigma\big(W \cdot \text{mean}_{j \in N(i)\cup\{i\}}\, h_j^{(l)}\big)$. After two layers, which nodes can influence node $i$'s vector?</p>
+  <ol>
+    <li>Nodes up to distance 2 from $i$.</li>
+    <li data-why="Each layer adds one step, so two layers reach two steps.">Only its direct neighbours.</li>
+    <li data-why="Information travels one step per layer, not to every node at once.">Every node in the network.</li>
+    <li data-why="The mean includes i itself, but also its neighbours and their neighbours.">Only node $i$ itself.</li>
+  </ol>
+  <div class="explain">Each layer passes messages one step. The number of layers sets how far a GNN can see; too many layers make all vectors alike (over-smoothing).</div>
+</div>
+<div class="quiz" data-topic="GraphML · node embeddings" data-answer="3">
+  <p>To test link prediction, you hide 10% of the links, but compute the node embeddings on the full network and only then score the hidden pairs. What is wrong?</p>
+  <ol>
+    <li data-why="10% is a standard test size; the problem is elsewhere.">10% is too few links to hide.</li>
+    <li data-why="Any embedding method has the same problem here.">The embedding method is the wrong one.</li>
+    <li>Information leaks: the embeddings were trained with the hidden links present, so the test score is too optimistic.</li>
+    <li data-why="The issue is in the procedure, not the network.">Nothing; this is the standard procedure.</li>
+  </ol>
+  <div class="explain">Train only on the visible links. The test set must be invisible to everything that is learned, or the reported accuracy is not a prediction.</div>
+</div>
+<div class="quiz" data-topic="GraphML · node embeddings" data-answer="2">
+  <p>Standard machine-learning models (logistic regression, random forests) take a fixed-length vector of numbers per item. What do node embeddings add?</p>
+  <ol>
+    <li data-why="Embeddings do not change the network; they describe it.">They make the network smaller.</li>
+    <li>They turn each node's position in the network into a fixed-length vector, so standard models can classify nodes or predict links.</li>
+    <li data-why="Embeddings use the structure; they do not replace the need for data.">They replace the need for any network data.</li>
+    <li data-why="Degree is one number; embeddings capture much more than degree.">They are just the node degrees.</li>
+  </ol>
+  <div class="explain">Embeddings are the bridge from network science to machine learning: structure in, vectors out.</div>
+</div>
+<div class="quiz" data-topic="Graph neural networks" data-answer="3">
+  <p>A 2-layer GCN runs on the path 1–2–3–4–5. Can the feature of node 5 affect the embedding of node 1?</p>
+  <ol>
+    <li data-why="Messages travel only along links, one hop per layer.">Yes, every feature reaches every node</li>
+    <li data-why="Node 5 is not a neighbour of node 1.">Yes, through the self term $B_k$</li>
+    <li>No: node 5 is 4 hops away and 2 layers reach only 2 hops</li>
+    <li data-why="Node 2 is 1 hop and node 3 is 2 hops away; both matter.">No, only node 1's own feature matters</li>
+  </ol>
+  <div class="explain">The computation graph of node 1 holds nodes 1, 2 and 3. Node 5 would need 4 layers.</div>
+</div>
+<div class="quiz" data-topic="Graph neural networks" data-answer="2">
+  <p>What does the number of trainable parameters of a GCN depend on?</p>
+  <ol>
+    <li data-why="That is a shallow embedding, with one vector per node.">The number of nodes $|V|$</li>
+    <li>The number of layers and the vector dimensions, not the number of nodes</li>
+    <li data-why="The weights are shared by all links and nodes.">The number of links $L$</li>
+    <li data-why="The degrees decide the size of each computation graph, not the number of weights.">The largest degree $k_{\max}$</li>
+  </ol>
+  <div class="explain">Each layer has two matrices, $W_k$ and $B_k$, shared by every node: that is why a GCN can embed unseen nodes.</div>
+</div>
+<div class="quiz" data-topic="Graph neural networks" data-answer="1">
+  <p>$f(A, X) = \mathbf 1^\top X$ adds up the feature vectors of all nodes. Under a renumbering of the nodes it is:</p>
+  <ol>
+    <li>Permutation invariant: $\mathbf 1^\top PX = \mathbf 1^\top X$</li>
+    <li data-why="Equivariant outputs have one row per node; this is one vector for the graph.">Permutation equivariant</li>
+    <li data-why="A sum does not depend on the order of its terms.">Neither</li>
+    <li data-why="It ignores A entirely, but that does not change its symmetry.">Undefined, because it ignores $A$</li>
+  </ol>
+  <div class="explain">A graph-level readout must be invariant; a sum (or mean, or max) over all nodes is.</div>
+</div>
+<div class="quiz" data-topic="Graph neural networks" data-answer="4">
+  <p>In the matrix form $H^{(k+1)} = \sigma(\tilde A H^{(k)} W_k^\top + H^{(k)} B_k^\top)$ with $\tilde A = D^{-1}A$, what is row $v$ of $\tilde A H^{(k)}$?</p>
+  <ol>
+    <li data-why="That is row v of H itself, the self term.">Node $v$'s own vector</li>
+    <li data-why="A alone gives the sum; D⁻¹ divides by the degree.">The sum of $v$'s neighbours' vectors</li>
+    <li data-why="A has non-zero entries only for neighbours.">The average over all nodes</li>
+    <li>The average of $v$'s neighbours' vectors</li>
+  </ol>
+  <div class="explain">$(AH)_v = \sum_{u \in N(v)} h_u$, and $D^{-1}$ divides row $v$ by $|N(v)|$.</div>
+</div>
+<div class="quiz" data-topic="Graph neural networks" data-answer="2">
+  <p>A GCN classifies drugs in a drug–drug interaction network as safe or toxic. Which loss is natural?</p>
+  <ol>
+    <li data-why="Squared error suits a numeric label.">Squared error</li>
+    <li>Cross-entropy on $\sigma(\mathbf z_v^\top \theta)$</li>
+    <li data-why="A random-walk similarity loss is the unsupervised option, used when there are no labels.">A random-walk co-occurrence loss</li>
+    <li data-why="Modularity measures communities, not label errors.">Modularity</li>
+  </ol>
+  <div class="explain">The label is a class (safe/toxic), so binary cross-entropy on the predicted probability is the supervised loss.</div>
+</div>
+<div class="quiz" data-topic="Graph neural networks" data-answer="3">
+  <p>Why does a GNN layer average the neighbours' vectors instead of concatenating them into one long input vector?</p>
+  <ol>
+    <li data-why="Concatenation would be just as fast; the issue is order and length.">Averaging is faster to compute</li>
+    <li data-why="Both would be trained with gradients.">Concatenation cannot be trained</li>
+    <li>Neighbours have no natural order and their number varies; an average gives the same fixed-length result for any order</li>
+    <li data-why="Averaging loses some information; it is chosen for its symmetry.">Averaging keeps more information</li>
+  </ol>
+  <div class="explain">An order-independent aggregation makes the layer permutation equivariant and lets it handle any degree.</div>
+</div>
+</template>
+
+</div></main>
+</body>
+</html>

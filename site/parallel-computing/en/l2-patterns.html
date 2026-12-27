@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decomposition and program patterns · Lecture 2 · Design · Parallel Computing</title>
+<meta name="description" content="Lecture 2: PCAM (partitioning, communication, agglomeration, mapping), decomposition patterns (task, divide-and-conquer, geometric, recursive data, pipeline, event-based), program structure patterns (SPMD, MPMD, master-worker, map-reduce, fork/join, loop parallelism).">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+<script type="module" src="../js/learning-widgets.js"></script>
+</head>
+<body data-page="l2-patterns">
+<main><div class="content">
+
+<h1>Decomposition and program patterns</h1>
+<p class="lead">PCAM tells you which steps to take; patterns are ready answers for common problems: how to split the work and how to structure the program.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Tell apart task parallelism, divide and conquer, geometric decomposition and pipeline.</li>
+    <li>Choose a decomposition pattern for a problem and spot the need for halo cells.</li>
+    <li>Recognise program structure patterns such as SPMD, master-worker and fork/join.</li>
+  </ul>
+</div>
+
+<h2>Decomposition patterns</h2>
+<p>The six decomposition patterns of Mattson, Sanders and Massingill's book <em>Patterns for Parallel Programming</em>. The functional and data decomposition of PCAM are joined by a third kind: <strong>data flow</strong> decomposition (pipeline, event-based). There is no strict separation; a problem can be decomposed in several ways.</p>
+<h3>Task parallelism</h3>
+<p>Different modules (functions) of the program go to different nodes (processors or cores): e.g. a game loop's <code>readUserInput</code>, <code>drawScreen</code>, <code>playSounds</code>, <code>strategize</code> as separate tasks, with a <code>barrier()</code> at the end of each iteration. Works without complex dependencies but <strong>does not scale</strong>: the number of nodes cannot exceed the number of tasks.</p>
+<h3>Divide-and-conquer</h3>
+<pre class="code" data-run="mergesort_dnc.cpp" data-run-note="Pseudocode; the runnable version: a merge sort whose two halves are sorted as separate tasks (std::async).">
+DnC(A) {
+    if (A is a base case) {
+        return solution(A);
+    }
+    split A into N subproblems B[N];
+    for (int i = 0; i &lt; N; i++) {
+        sol[i] = DnC(B[i]);
+    }
+    return mergeSolution(sol);
+}
+</pre>
+<ul>
+  <li>Example: merge sort. <strong>The dependency graph is not the call graph.</strong> For an 8-element merge sort the maximum concurrency is 4 tasks (size-1 calls do no work).</li>
+  <li>Tasks are generated dynamically at run time (for a long time a GPU kernel could not start new work by itself). Splitting stops when subproblems reach a given size or the number of tasks reaches the number of processors. Instead of idling, the parent can solve one subproblem itself: splitting into N parts needs only N − 1 new tasks.</li>
+</ul>
+<figure class="memmap" role="img" aria-label="Merge sort task tree">
+<p class="fig-label"><span>Diagram</span> Divide-and-conquer: the task tree of merge sort</p>
+<p class="fig-how">Time runs top to bottom. The top half splits the problem in two, the bottom half merges the results. On the right, the number of tasks at each level.</p>
+<div class="oc-scroll"><svg viewBox="0 12 760 348" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrdc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<rect class="oc-blk" x="276.0" y="50.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="288.0" y="67" text-anchor="middle" style="fill:var(--text)">7</text>
+<rect class="oc-blk" x="302.0" y="50.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="314.0" y="67" text-anchor="middle" style="fill:var(--text)">3</text>
+<rect class="oc-blk" x="328.0" y="50.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="340.0" y="67" text-anchor="middle" style="fill:var(--text)">8</text>
+<rect class="oc-blk" x="354.0" y="50.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="366.0" y="67" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="380.0" y="50.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="392.0" y="67" text-anchor="middle" style="fill:var(--text)">6</text>
+<rect class="oc-blk" x="406.0" y="50.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="418.0" y="67" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="432.0" y="50.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="444.0" y="67" text-anchor="middle" style="fill:var(--text)">5</text>
+<rect class="oc-blk" x="458.0" y="50.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="470.0" y="67" text-anchor="middle" style="fill:var(--text)">4</text>
+<text class="oc-s" x="752" y="67" text-anchor="end">1 task</text>
+<rect class="oc-blk" x="148.0" y="96.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="160.0" y="113" text-anchor="middle" style="fill:var(--text)">7</text>
+<rect class="oc-blk" x="174.0" y="96.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="186.0" y="113" text-anchor="middle" style="fill:var(--text)">3</text>
+<rect class="oc-blk" x="200.0" y="96.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="212.0" y="113" text-anchor="middle" style="fill:var(--text)">8</text>
+<rect class="oc-blk" x="226.0" y="96.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="238.0" y="113" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="508.0" y="96.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="520.0" y="113" text-anchor="middle" style="fill:var(--text)">6</text>
+<rect class="oc-blk" x="534.0" y="96.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="546.0" y="113" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="560.0" y="96.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="572.0" y="113" text-anchor="middle" style="fill:var(--text)">5</text>
+<rect class="oc-blk" x="586.0" y="96.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="598.0" y="113" text-anchor="middle" style="fill:var(--text)">4</text>
+<line class="oc-ln" x1="380.0" y1="76.0" x2="200.0" y2="93.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="380.0" y1="76.0" x2="560.0" y2="93.0" marker-end="url(#oc-arrdc)"/>
+<text class="oc-s" x="752" y="113" text-anchor="end">2 tasks</text>
+<rect class="oc-blk" x="84.0" y="142.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="96.0" y="159" text-anchor="middle" style="fill:var(--text)">7</text>
+<rect class="oc-blk" x="110.0" y="142.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="122.0" y="159" text-anchor="middle" style="fill:var(--text)">3</text>
+<rect class="oc-blk" x="264.0" y="142.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="276.0" y="159" text-anchor="middle" style="fill:var(--text)">8</text>
+<rect class="oc-blk" x="290.0" y="142.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="302.0" y="159" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="444.0" y="142.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="456.0" y="159" text-anchor="middle" style="fill:var(--text)">6</text>
+<rect class="oc-blk" x="470.0" y="142.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="482.0" y="159" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="624.0" y="142.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="636.0" y="159" text-anchor="middle" style="fill:var(--text)">5</text>
+<rect class="oc-blk" x="650.0" y="142.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="662.0" y="159" text-anchor="middle" style="fill:var(--text)">4</text>
+<line class="oc-ln" x1="200.0" y1="122.0" x2="110.0" y2="139.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="200.0" y1="122.0" x2="290.0" y2="139.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="560.0" y1="122.0" x2="470.0" y2="139.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="560.0" y1="122.0" x2="650.0" y2="139.0" marker-end="url(#oc-arrdc)"/>
+<text class="oc-s" x="752" y="159" text-anchor="end">4 tasks</text>
+<rect class="oc-blk" x="52.0" y="188.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="64.0" y="205" text-anchor="middle" style="fill:var(--text)">7</text>
+<rect class="oc-blk" x="142.0" y="188.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="154.0" y="205" text-anchor="middle" style="fill:var(--text)">3</text>
+<rect class="oc-blk" x="232.0" y="188.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="244.0" y="205" text-anchor="middle" style="fill:var(--text)">8</text>
+<rect class="oc-blk" x="322.0" y="188.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="334.0" y="205" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="412.0" y="188.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="424.0" y="205" text-anchor="middle" style="fill:var(--text)">6</text>
+<rect class="oc-blk" x="502.0" y="188.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="514.0" y="205" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="592.0" y="188.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="604.0" y="205" text-anchor="middle" style="fill:var(--text)">5</text>
+<rect class="oc-blk" x="682.0" y="188.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 22%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="694.0" y="205" text-anchor="middle" style="fill:var(--text)">4</text>
+<line class="oc-ln" x1="110.0" y1="168.0" x2="65.0" y2="185.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="110.0" y1="168.0" x2="155.0" y2="185.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="290.0" y1="168.0" x2="245.0" y2="185.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="290.0" y1="168.0" x2="335.0" y2="185.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="470.0" y1="168.0" x2="425.0" y2="185.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="470.0" y1="168.0" x2="515.0" y2="185.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="650.0" y1="168.0" x2="605.0" y2="185.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="650.0" y1="168.0" x2="695.0" y2="185.0" marker-end="url(#oc-arrdc)"/>
+<text class="oc-s" x="752" y="205" text-anchor="end">8 tasks</text>
+<text class="oc-s" x="752" y="221" text-anchor="end" style="font-size:10.5px">base case: no work</text>
+<rect class="oc-blk" x="84.0" y="234.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="96.0" y="251" text-anchor="middle" style="fill:var(--text)">3</text>
+<rect class="oc-blk" x="110.0" y="234.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="122.0" y="251" text-anchor="middle" style="fill:var(--text)">7</text>
+<rect class="oc-blk" x="264.0" y="234.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="276.0" y="251" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="290.0" y="234.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="302.0" y="251" text-anchor="middle" style="fill:var(--text)">8</text>
+<rect class="oc-blk" x="444.0" y="234.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="456.0" y="251" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="470.0" y="234.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="482.0" y="251" text-anchor="middle" style="fill:var(--text)">6</text>
+<rect class="oc-blk" x="624.0" y="234.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="636.0" y="251" text-anchor="middle" style="fill:var(--text)">4</text>
+<rect class="oc-blk" x="650.0" y="234.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="662.0" y="251" text-anchor="middle" style="fill:var(--text)">5</text>
+<line class="oc-ln" x1="65.0" y1="214.0" x2="110.0" y2="231.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="155.0" y1="214.0" x2="110.0" y2="231.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="245.0" y1="214.0" x2="290.0" y2="231.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="335.0" y1="214.0" x2="290.0" y2="231.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="425.0" y1="214.0" x2="470.0" y2="231.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="515.0" y1="214.0" x2="470.0" y2="231.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="605.0" y1="214.0" x2="650.0" y2="231.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="695.0" y1="214.0" x2="650.0" y2="231.0" marker-end="url(#oc-arrdc)"/>
+<text class="oc-s" x="752" y="251" text-anchor="end" style="fill:var(--text)">4 tasks</text>
+<rect class="oc-blk" x="148.0" y="280.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="160.0" y="297" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="174.0" y="280.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="186.0" y="297" text-anchor="middle" style="fill:var(--text)">3</text>
+<rect class="oc-blk" x="200.0" y="280.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="212.0" y="297" text-anchor="middle" style="fill:var(--text)">7</text>
+<rect class="oc-blk" x="226.0" y="280.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="238.0" y="297" text-anchor="middle" style="fill:var(--text)">8</text>
+<rect class="oc-blk" x="508.0" y="280.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="520.0" y="297" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="534.0" y="280.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="546.0" y="297" text-anchor="middle" style="fill:var(--text)">4</text>
+<rect class="oc-blk" x="560.0" y="280.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="572.0" y="297" text-anchor="middle" style="fill:var(--text)">5</text>
+<rect class="oc-blk" x="586.0" y="280.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="598.0" y="297" text-anchor="middle" style="fill:var(--text)">6</text>
+<line class="oc-ln" x1="110.0" y1="260.0" x2="200.0" y2="277.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="290.0" y1="260.0" x2="200.0" y2="277.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="470.0" y1="260.0" x2="560.0" y2="277.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="650.0" y1="260.0" x2="560.0" y2="277.0" marker-end="url(#oc-arrdc)"/>
+<text class="oc-s" x="752" y="297" text-anchor="end">2 tasks</text>
+<rect class="oc-blk" x="276.0" y="326.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="288.0" y="343" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="302.0" y="326.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="314.0" y="343" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="328.0" y="326.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="340.0" y="343" text-anchor="middle" style="fill:var(--text)">3</text>
+<rect class="oc-blk" x="354.0" y="326.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="366.0" y="343" text-anchor="middle" style="fill:var(--text)">4</text>
+<rect class="oc-blk" x="380.0" y="326.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="392.0" y="343" text-anchor="middle" style="fill:var(--text)">5</text>
+<rect class="oc-blk" x="406.0" y="326.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="418.0" y="343" text-anchor="middle" style="fill:var(--text)">6</text>
+<rect class="oc-blk" x="432.0" y="326.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="444.0" y="343" text-anchor="middle" style="fill:var(--text)">7</text>
+<rect class="oc-blk" x="458.0" y="326.0" width="24.0" height="24.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="470.0" y="343" text-anchor="middle" style="fill:var(--text)">8</text>
+<line class="oc-ln" x1="200.0" y1="306.0" x2="380.0" y2="323.0" marker-end="url(#oc-arrdc)"/>
+<line class="oc-ln" x1="560.0" y1="306.0" x2="380.0" y2="323.0" marker-end="url(#oc-arrdc)"/>
+<text class="oc-s" x="752" y="343" text-anchor="end">1 task</text>
+<text class="oc-t" x="20" y="30">Merge sort of 8 elements; blue: split, green: merge</text>
+</svg></div>
+<figcaption>Tasks on the same level are independent and can run at the same time. The busiest level that does real work is the 4 merges (size-1 calls do no work), so 8 elements give at most 4-way concurrency. The final merge is a single task and stays serial.</figcaption>
+</figure>
+
+<h3>Geometric decomposition</h3>
+<p>Arrays/matrices are split along one or more dimensions and assigned to tasks. With no dependencies between data: <strong>embarrassingly parallel</strong>. Example: the 5-point Laplace filter <code>[0 1 0; 1 −4 1; 0 1 0]</code>: each output needs 5 values → neighbour (halo) rows are needed at region borders. This is the block/tile approach on GPUs.</p>
+<h3>Apply: partitions and halo cells</h3>
+<div data-learning="halo"></div>
+<h3>Recursive data decomposition</h3>
+<p>Trees, lists, graphs are decomposed into elements assigned to nodes. The serial algorithm usually does not parallelise as it is; it is rewritten into a form that combines results step by step. Example: partial sums (prefix sum) <code>S[i] = S[i−1] + A[i]</code>: sums of groups of 2, then 4, then 8.</p>
+<h3>Pipeline</h3>
+<ul>
+  <li>An assembly line: each stage applies an operation to an item. CPU instruction pipelines, signal processing (FFT → coefficient manipulation → inverse FFT), graphics pipelines, Unix shell pipes.</li>
+  <li>A benefit only if the stages run <strong>concurrently on different items</strong>. Stage durations should be close: <strong>the slowest stage dictates the pipeline's speed</strong> (throughput ≤ 1 / longest stage duration).</li>
+</ul>
+<figure class="memmap" role="img" aria-label="Pipeline timeline">
+<p class="fig-label"><span>Diagram</span> Pipeline: stages working on different data blocks at once</p>
+<p class="fig-how">Rows are stages, time runs left to right. The number in a box is the data block.</p>
+<div class="oc-scroll"><svg viewBox="0 8 760 188" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrpl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="10" y="26">Stage times 1, 2, 1 units; 5 data blocks (colour = block)</text>
+<rect class="oc-blk" x="150.0" y="40.0" width="32.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 42%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="166.0" y="58" text-anchor="middle" style="fill:var(--text)">0</text>
+<rect class="oc-blk" x="184.0" y="74.0" width="66.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 42%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="217.0" y="92" text-anchor="middle" style="fill:var(--text)">0</text>
+<rect class="oc-blk" x="252.0" y="108.0" width="32.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 42%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="268.0" y="126" text-anchor="middle" style="fill:var(--text)">0</text>
+<rect class="oc-blk" x="184.0" y="40.0" width="32.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="200.0" y="58" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="252.0" y="74.0" width="66.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="285.0" y="92" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="320.0" y="108.0" width="32.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 42%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="336.0" y="126" text-anchor="middle" style="fill:var(--text)">1</text>
+<rect class="oc-blk" x="218.0" y="40.0" width="32.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s7) 42%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="234.0" y="58" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="320.0" y="74.0" width="66.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s7) 42%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="353.0" y="92" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="388.0" y="108.0" width="32.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s7) 42%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="404.0" y="126" text-anchor="middle" style="fill:var(--text)">2</text>
+<rect class="oc-blk" x="252.0" y="40.0" width="32.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s2) 42%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="268.0" y="58" text-anchor="middle" style="fill:var(--text)">3</text>
+<rect class="oc-blk" x="388.0" y="74.0" width="66.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s2) 42%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="421.0" y="92" text-anchor="middle" style="fill:var(--text)">3</text>
+<rect class="oc-blk" x="456.0" y="108.0" width="32.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s2) 42%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="472.0" y="126" text-anchor="middle" style="fill:var(--text)">3</text>
+<rect class="oc-blk" x="286.0" y="40.0" width="32.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s4) 42%,var(--surface));stroke:var(--s4)"/>
+<text class="oc-s" x="302.0" y="58" text-anchor="middle" style="fill:var(--text)">4</text>
+<rect class="oc-blk" x="456.0" y="74.0" width="66.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s4) 42%,var(--surface));stroke:var(--s4)"/>
+<text class="oc-s" x="489.0" y="92" text-anchor="middle" style="fill:var(--text)">4</text>
+<rect class="oc-blk" x="524.0" y="108.0" width="32.0" height="26.0" rx="3" style="fill:color-mix(in srgb,var(--s4) 42%,var(--surface));stroke:var(--s4)"/>
+<text class="oc-s" x="540.0" y="126" text-anchor="middle" style="fill:var(--text)">4</text>
+<text class="oc-s" x="10" y="58" style="fill:var(--text)">FFT (1)</text>
+<text class="oc-s" x="10" y="92" style="fill:var(--text)">coefficients (2)</text>
+<text class="oc-s" x="10" y="126" style="fill:var(--text)">inverse FFT (1)</text>
+<line x1="150.0" y1="142.0" x2="150.0" y2="147.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="150" y="160" text-anchor="middle">0</text>
+<line x1="184.0" y1="142.0" x2="184.0" y2="147.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="184" y="160" text-anchor="middle">1</text>
+<line x1="218.0" y1="142.0" x2="218.0" y2="147.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="218" y="160" text-anchor="middle">2</text>
+<line x1="252.0" y1="142.0" x2="252.0" y2="147.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="252" y="160" text-anchor="middle">3</text>
+<line x1="286.0" y1="142.0" x2="286.0" y2="147.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="286" y="160" text-anchor="middle">4</text>
+<line x1="320.0" y1="142.0" x2="320.0" y2="147.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="320" y="160" text-anchor="middle">5</text>
+<line x1="354.0" y1="142.0" x2="354.0" y2="147.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="354" y="160" text-anchor="middle">6</text>
+<line x1="388.0" y1="142.0" x2="388.0" y2="147.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="388" y="160" text-anchor="middle">7</text>
+<line x1="422.0" y1="142.0" x2="422.0" y2="147.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="422" y="160" text-anchor="middle">8</text>
+<line x1="456.0" y1="142.0" x2="456.0" y2="147.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="456" y="160" text-anchor="middle">9</text>
+<line x1="490.0" y1="142.0" x2="490.0" y2="147.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="490" y="160" text-anchor="middle">10</text>
+<line x1="524.0" y1="142.0" x2="524.0" y2="147.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="524" y="160" text-anchor="middle">11</text>
+<line x1="558.0" y1="142.0" x2="558.0" y2="147.0" style="stroke:var(--text-2);stroke-width:1.5"/><text class="oc-s" x="558" y="160" text-anchor="middle">12</text>
+<line x1="558.0" y1="34.0" x2="558.0" y2="142.0" style="stroke:var(--s8);stroke-width:2;stroke-dasharray:4 3"/>
+<text class="oc-r" x="564" y="56">12</text>
+<text class="oc-s" x="564" y="74">units</text>
+<text class="oc-t" x="10" y="184">Without a pipeline: 5 · (1 + 2 + 1) = 20 units.  Pipelined: 4 + (5 − 1) · 2 = 12 units; a block finishes every 2 units.</text>
+</svg></div>
+<figcaption>Once the first block has passed all stages (4 units) the pipeline is full; after that the slowest stage (2 units) sets the pace and the faster stages wait for it (the gaps). Throughput = 1 / longest stage = one block per 2 units. The stream timeline in Lecture 8 works the same way.</figcaption>
+</figure>
+
+<h3>Event-based coordination</h3>
+<p>The communication flow is not fixed; tasks interact dynamically at run time; the execution profile cannot be known in advance. Example: discrete-event simulation (event = time-stamped message).</p>
+
+<h3>Which pattern when?</h3>
+<table class="simple">
+  <thead><tr><th>Problem</th><th>Suitable pattern</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Image filtering, matrix addition/multiplication</td><td>Geometric</td><td>The data is a regular grid; regions are independent (a halo if there are neighbours).</td></tr>
+    <tr><td>Merge sort, quicksort, tree search</td><td>Divide-and-conquer</td><td>The problem splits into self-similar subproblems; tasks are dynamic.</td></tr>
+    <tr><td>Video decoding: read → decode → filter → display</td><td>Pipeline</td><td>The data flows through fixed stages; the stages work on different frames at the same time.</td></tr>
+    <tr><td>Partial sums, linked-list operations</td><td>Recursive data</td><td>The structure is irregular; the algorithm is turned into binary-tree-like steps.</td></tr>
+    <tr><td>Game loop (input, drawing, sound, AI)</td><td>Task parallelism</td><td>A few different tasks; does not scale but is simple.</td></tr>
+    <tr><td>Traffic, network, factory simulation</td><td>Event-based</td><td>Interactions are only known at run time.</td></tr>
+  </tbody>
+</table>
+<h2>Program structure patterns</h2>
+<div class="two-col">
+  <div>
+    <p><strong>GPLS</strong> (Globally Parallel, Locally Sequential): many tasks concurrently, each sequential.</p>
+    <ul><li>SPMD</li><li>MPMD</li><li>Master-worker</li><li>Map-reduce</li></ul>
+  </div>
+  <div>
+    <p><strong>GSLP</strong> (Globally Sequential, Locally Parallel): the program runs sequentially, requested parts in parallel.</p>
+    <ul><li>Fork/join</li><li>Loop parallelism</li></ul>
+  </div>
+</div>
+<table class="simple">
+  <thead><tr><th>Pattern</th><th>Essence</th></tr></thead>
+  <tbody>
+    <tr><td><strong>SPMD</strong></td><td>All nodes run the same program; different data and/or different paths. Steps: initialisation → <strong>obtain a unique ID</strong> (a vector in CUDA: <code>blockIdx/threadIdx</code>) → run according to the ID → shut down and combine results. CUDA and MPI follow this pattern.</td></tr>
+    <tr><td><strong>MPMD</strong></td><td>With a heterogeneous platform or tight memory, different programs are assembled into one application.</td></tr>
+    <tr><td><strong>Master-worker</strong></td><td>The master hands out work, collects results, does I/O and user interaction. A single master can be a bottleneck → hierarchical masters. Feeding idle workers gives <strong>implicit load balancing</strong>.</td></tr>
+    <tr><td><strong>Map-reduce</strong></td><td>A master-worker derivative (Google). Apply a function to independent data (map), combine partial results with a second function (reduce). Automated tools handle deployment and load balancing.</td></tr>
+    <tr><td><strong>Fork/join</strong></td><td>Tasks are created dynamically at run time (fork) and finish before the parent resumes (join). New threads or a <strong>thread pool</strong> (reduces creation overhead).</td></tr>
+    <tr><td><strong>Loop parallelism</strong></td><td>Parallelise the loops that dominate an existing sequential code (OpenMP directives). Little effort, usually small gains.</td></tr>
+  </tbody>
+</table>
+<p>Platforms impose patterns: MPI (a message-passing library for distributed memory) → SPMD/MPMD, OpenMP (directives that parallelise loops on shared memory) → loop parallelism, CUDA → SPMD (every thread the same kernel, different IDs).</p>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="2">
+  <p>An image is split into four horizontal strips, one per thread, and a 3×3 filter is applied. Which pattern is this and what is needed?</p>
+  <ol>
+    <li data-why="A pipeline is data flowing between stages; there are no stages here.">Pipeline; queues between stages</li>
+    <li data-why="Correct: geometric decomposition; at strip borders a row of the neighbouring strip (halo) is needed.">Geometric decomposition; halo rows at the borders</li>
+    <li data-why="Divide and conquer splits the problem recursively and merges the results.">Divide and conquer; merging results</li>
+    <li data-why="Event-based coordination is for irregular interactions.">Event-based coordination</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="1">
+  <p>A CUDA kernel is an example of which program structure pattern?</p>
+  <ol>
+    <li data-why="Correct: all threads run the same program and process different data according to their ID (blockIdx/threadIdx).">SPMD</li>
+    <li data-why="In master-worker the roles differ; all kernel threads run the same code.">Master-worker</li>
+    <li data-why="In a pipeline each stage does different work.">Pipeline</li>
+    <li data-why="Fork/join creates and joins threads dynamically; a kernel&#x27;s threads are fixed from the start.">Fork/join</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

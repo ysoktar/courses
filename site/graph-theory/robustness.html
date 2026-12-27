@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robustness and percolation · From Graphs to Hubs</title>
+<meta name="description" content="How many nodes can a network lose? Random failures against attacks, and percolation theory: the critical point and its universal exponents.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="From Graphs to Hubs">
+<meta property="og:title" content="Robustness and percolation · From Graphs to Hubs">
+<meta property="og:description" content="How many nodes can a network lose? Random failures against attacks, and percolation theory: the critical point and its universal exponents.">
+<meta property="og:url" content="https://ysoktar.github.io/courses/graph-theory/robustness.html">
+<meta property="og:image" content="https://ysoktar.github.io/courses/graph-theory/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../shared/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js" data-lang="runtime"></script>
+<script defer src="../shared/vendor/d3.min.js"></script>
+<script defer src="../shared/vendor/katex/katex.min.js"></script>
+<script defer src="../shared/vendor/katex/auto-render.min.js"></script>
+<script type="module" src="js/pages/robustness.js"></script>
+</head>
+<body data-page="robustness">
+<main><div class="content">
+
+<h1>Robustness and percolation</h1>
+<p class="lead">How many nodes can a network lose before it falls apart? It depends on <em>which</em> nodes: scale-free networks are very hard to break by accident and very easy to break on purpose (Chapter 8).</p>
+<div class="callout why">
+  <ul>
+    <li>A network works only while its nodes can reach each other; we measure that by the <strong>giant component</strong> (<a href="ch3-evolution.html">Ch 3</a>).</li>
+    <li>The theory predicts the damage needed to destroy it from the degrees alone.</li>
+    <li>It tells engineers which designs survive failures and which nodes to protect, and why one failure can sometimes start a blackout.</li>
+  </ul>
+</div>
+
+<div data-fig id="fig-break"></div>
+
+<h2>Removing nodes is percolation</h2>
+<p>Percolation theory asks the same question on a lattice. Occupy each site of a square lattice with probability $p$; neighbouring occupied sites form clusters. Nothing changes gradually: below a <strong>critical value</strong> $p_c$ there are only small clusters, and at $p_c$ one cluster suddenly spans the lattice.</p>
+<div data-beyond="not in the pruned Ch 8 slides">
+<p>Near $p_c$ three quantities follow power laws:</p>
+<div class="eq">$$\langle s\rangle \sim |p - p_c|^{-\gamma_p}, \qquad P_\infty \sim (p - p_c)^{\beta_p}, \qquad \xi \sim |p - p_c|^{-\nu}.$$</div>
+<dl class="symbols">
+  <dt>$p_c$</dt><dd>critical occupation probability; $p_c \approx 0.593$ for sites on a square lattice</dd>
+  <dt>$\langle s\rangle$</dt><dd>average size of the finite clusters; it diverges at $p_c$</dd>
+  <dt>$P_\infty$</dt><dd>probability that a site belongs to the spanning (largest) cluster, the order parameter</dd>
+  <dt>$\xi$</dt><dd>correlation length, the typical distance inside a cluster</dd>
+  <dt>$\gamma_p, \beta_p, \nu$</dt><dd>critical exponents; in two dimensions $43/18$, $5/36$ and $4/3$. They are universal (the same on any 2-D lattice), while $p_c$ is not</dd>
+</dl>
+</div>
+<div data-fig id="fig-lattice"></div>
+<div class="callout example" data-beyond="not in the pruned Ch 8 slides">
+  <p><strong>Worked example 1: what the exponents say.</strong> Take the square lattice, $p_c = 0.593$.</p>
+  <ol>
+    <li>Just above the threshold, at $p - p_c = 0.01$, doubling the distance to $0.02$ raises $P_\infty$ only by $2^{5/36} = 1.10$: the spanning cluster appears abruptly, then grows slowly.</li>
+    <li>At $|p - p_c| = 0.01$ the finite clusters are $0.01^{-43/18} \approx 6 \times 10^4$ times larger (in units of the constant in front) than far from the threshold, and the correlation length is $0.01^{-4/3} \approx 460$ times larger.</li>
+    <li>Meaning: near $p_c$ everything depends sensitively on $p$. A network close to its breaking point gives no warning in its size; the warning is in its cluster sizes.</li>
+  </ol>
+</div>
+
+<p>Removing a fraction $f$ of the nodes is the same process run backwards, with $p = 1 - f$: at a <strong>critical fraction</strong> $f_c = 1 - p_c$ the giant component breaks up.</p>
+<ul>
+  <li><strong>Random failures:</strong> every node is equally likely to fail.</li>
+  <li><strong>Targeted attacks:</strong> nodes are removed in order of degree, largest first.</li>
+</ul>
+
+<div data-beyond="Book Advanced Topic 8.B; not in the pruned Ch 8 slides">
+<h3>From lattices to networks</h3>
+<p>Networks have no lattice, but the same reasoning works on a tree. Suppose every node has $z$ neighbours and each node is kept with probability $p$. Follow a path from a kept node: the next node has $z - 1$ onward neighbours, each kept with probability $p$. The cluster can grow without end only if, on average, at least one of them is kept:</p>
+<div class="eq">$$p\,(z - 1) = 1 \quad\Rightarrow\quad p_c = \frac{1}{z - 1}.$$</div>
+<p>In a network the node at the end of a link has, on average, $\kappa - 1 = \langle k^2\rangle/\langle k\rangle - 1$ onward links (high-degree nodes are reached more often). Replacing $z - 1$ by $\kappa - 1$ gives $p_c = 1/(\kappa - 1)$, that is $f_c = 1 - 1/(\kappa - 1)$: the Molloy–Reed result of the <a href="robustness-failures.html">next page</a>.</p>
+<div class="callout example">
+  <p><strong>Worked example 2: tree, lattice and random network.</strong></p>
+  <ol>
+    <li>A tree with $z = 4$: $p_c = 1/3$. The square lattice also has 4 neighbours per site but $p_c = 0.593$: its loops make paths overlap, so more sites are needed.</li>
+    <li>A random network with $\langle k\rangle = 4$: $\langle k^2\rangle = \langle k\rangle(1 + \langle k\rangle) = 20$, so $\kappa - 1 = 4$, $p_c = 1/4$ and $f_c = 3/4$, the same as $1 - 1/\langle k\rangle$.</li>
+  </ol>
+</div>
+</div>
+
+
+<div class="quiz" data-answer="4">
+  <p>Each site of a large square lattice is occupied with probability $p = 0.55$ ($p_c \approx 0.593$). What do you see?</p>
+  <ol>
+    <li data-why="A spanning cluster appears only at p ≥ p_c.">One cluster spanning the lattice</li>
+    <li data-why="Even above p_c, some occupied sites sit in small isolated clusters.">Every occupied site in one cluster</li>
+    <li data-why="More than half the sites are occupied, so neighbouring occupied sites do form clusters.">No clusters at all</li>
+    <li>Only finite clusters; they are large, because $p$ is close to $p_c$, where the average cluster size diverges</li>
+  </ol>
+  <div class="explain">Below $p_c$ there is no spanning cluster. As $p$ approaches $p_c$ the average size of the finite clusters grows, and it diverges at $p_c$: the transition announces itself.</div>
+</div>
+<div class="quiz" data-answer="2" data-beyond="not in the pruned Ch 8 slides">
+  <p>Site percolation on a triangular lattice has $p_c = 0.5$, not the square lattice's $0.593$. What is its exponent $\beta_p$ in $P_\infty \sim (p - p_c)^{\beta_p}$?</p>
+  <ol>
+    <li data-why="Exponents do not follow p_c; they depend only on the dimension.">Larger, because $p_c$ is smaller</li>
+    <li>The same $5/36$: critical exponents are universal in two dimensions, while $p_c$ depends on the lattice</li>
+    <li data-why="Universality: every two-dimensional lattice shares γ_p, β_p and ν.">It depends on the lattice, like $p_c$</li>
+    <li data-why="Every lattice percolates at its own p_c.">It has no exponent: triangular lattices do not percolate</li>
+  </ol>
+  <div class="explain">Universality is why percolation theory carries over to networks: the details change where the transition happens, not how.</div>
+</div>
+</div></main>
+</body>
+</html>

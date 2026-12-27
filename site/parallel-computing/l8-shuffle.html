@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warp shuffle ve warp düzeyi işlemler · Lecture 8 · Paralel Hesaplama</title>
+<meta name="description" content="Lecture 8: __shfl_sync, __shfl_up/down/xor_sync, mask, warp içi toplama, slayttaki blok reduction&#x27;ı, __ballot_sync, __activemask, __syncwarp.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="l8-shuffle">
+<main><div class="content">
+
+<h1>Warp shuffle ve warp düzeyi işlemler</h1>
+<p class="lead"><a href="l8-reduction.html">8.1</a>'deki ağacın son 5 adımı tek bir warp'ta geçer ve verimsizdir. Warp shuffle, bir warp'ın thread'lerinin register değerlerini shared memory ve bariyer olmadan doğrudan değiştirmesini sağlar.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Dört shuffle fonksiyonunun (<code>__shfl_sync</code>, <code>_up</code>, <code>_down</code>, <code>_xor</code>) hangi lane'den değer aldığını söylemek.</li>
+    <li>Bir <code>__shfl_down_sync</code> toplamasını lane lane izlemek; aralık dışı lane'in ne aldığını bilmek.</li>
+    <li>Slayttaki blok reduction'ında shuffle'ın, shared memory'nin ve <code>__syncthreads()</code>'in nerede, neden kullanıldığını açıklamak.</li>
+  </ul>
+</div>
+
+<h2>Neden warp düzeyinde?</h2>
+<ul>
+<li>Reduction ağacının son 5 adımında (stride &lt; 32) tek bir warp kalır ve gittikçe boşalır; her adımda shared memory'ye yazıp <code>__syncthreads()</code> ile beklemek pahalıdır.</li>
+<li><strong>Warp-level primitives:</strong> Kepler (2014) ile geldi, CUDA 9 (2018) ile <code>_sync</code> sürümleri. Bir warp'ın thread'leri <strong>register değerlerini doğrudan</strong> değiştirir: shared memory yok, ekstra register yok, tek komut.</li>
+<li><strong>Lane</strong> = thread'in warp içindeki sırası (0–31) = <code>threadIdx.x % warpSize</code> (1D blokta).</li>
+<li><strong>Mask:</strong> katılan lane'leri gösteren 32 bitlik maske; hepsi için <code>0xffffffff</code>. Kaynak ve hedef lane ikisi de katılmalı; koşullu bir dalda shuffle sadece aynı (aktif) daldaki lane'ler arasında çalışır, maske ona göre verilmelidir. Volta ve sonrasında diverge eden dallarda da kullanılabilir.</li>
+</ul>
+
+<h2>Shuffle fonksiyonları</h2>
+<table class="simple"><thead><tr><th>Fonksiyon</th><th>Lane i neyi alır?</th><th>Tipik kullanım</th></tr></thead><tbody>
+<tr><td><code>__shfl_sync(mask, var, srcLane)</code></td><td>srcLane'in <code>var</code>'ı (herkes aynı lane'den okuyabilir)</td><td>yayın (broadcast): <code>__shfl_sync(m, v, 0)</code></td></tr>
+<tr><td><code>__shfl_up_sync(mask, var, delta)</code></td><td>lane i − delta'nın değeri; i − delta &lt; 0 ise kendi değeri</td><td>prefix sum (scan)</td></tr>
+<tr><td><code>__shfl_down_sync(mask, var, delta)</code></td><td>lane i + delta'nın değeri; i + delta ≥ 32 ise kendi değeri</td><td>reduction (sonuç lane 0'da)</td></tr>
+<tr><td><code>__shfl_xor_sync(mask, var, laneMask)</code></td><td>lane i XOR laneMask'in değeri</td><td>butterfly reduction (sonuç her lane'de)</td></tr>
+</tbody></table>
+<p>Hepsinin son isteğe bağlı parametresi <code>width</code> (varsayılan <code>warpSize</code> = 32). Aktif olmayan bir lane'den okunan değer tanımsızdır.</p>
+<p><strong>Diğer ilkel işlemler:</strong> <code>__ballot_sync(mask, pred)</code> predicate'i doğru olan lane'lerin bitleri 1 olan maskeyi döndürür; <code>__activemask()</code> o an aynı komutu yürüten lane'lerin maskesi; <code>__syncwarp()</code> sadece warp içinde bariyer (<code>__syncthreads()</code>'in warp düzeyindeki karşılığı).</p>
+
+<h2>Warp içi toplama adım adım</h2>
+<pre class="code" data-run="warp_shuffle.cu" data-title="Warp toplamı: 5 shuffle, sonuç lane 0&#x27;da">
+int lane = threadIdx.x % 32;
+int v = lane;
+for (int offset = 16; offset &gt; 0; offset /= 2)
+    v += __shfl_down_sync(FULL, v, offset);   // lane i, lane i + offset'in değerini ekler
+if (lane == 0) {
+    out[0] = v;
+}
+</pre>
+<ul>
+<li>Slayttaki örnek (8 lane, hepsi 1): offset 4 ⇒ lane 0–3'te 2; offset 2 ⇒ lane 0–1'de 4; offset 1 ⇒ lane 0'da 8. 32 lane için offset 16, 8, 4, 2, 1 ⇒ <strong>log<sub>2</sub>32 = 5 adım</strong>.</li>
+<li>v = lane ile başlarsa: offset 16'dan sonra lane 0 = 0 + 16 = 16, lane 5 = 5 + 21 = 26; lane 20 için 20 + 16 = 36 ≥ 32 ⇒ <strong>kendi değerini</strong> alır: 20 + 20 = 40 (anlamsız ama zararsız; sadece lane 0'ın sonucu kullanılır). Sonunda lane 0 = 0 + 1 + … + 31 = <strong>496</strong>.</li>
+<li><code>__shfl_xor_sync(FULL, v, mask)</code> ile mask = 16, 8, 4, 2, 1 kullanılırsa her lane eşiyle (i ^ mask) toplar ve sonunda <strong>32 lane'in hepsinde</strong> 496 olur.</li>
+<li>Shared memory sürümüyle farkı: dizi yok, adımlar arasında <code>__syncthreads()</code> yok (warp zaten birlikte yürür ve <code>_sync</code> lane'leri eşitler), bank conflict yok, adım başına tek komut.</li>
+</ul>
+
+<figure class="memmap" role="img" aria-label="Warp shuffle ile indirgeme şeması">
+<p class="fig-label"><span>Şema</span> Warp shuffle ile warp içi toplam</p>
+<p class="fig-how">Sütunlar lane'ler (warp'ın thread'leri), satırlar adımlar. Oklar register'dan register'a giden değerler.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 322" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrsh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-s" x="197.0" y="46" text-anchor="middle">lane 0</text>
+<text class="oc-s" x="259.0" y="46" text-anchor="middle">lane 1</text>
+<text class="oc-s" x="321.0" y="46" text-anchor="middle">lane 2</text>
+<text class="oc-s" x="383.0" y="46" text-anchor="middle">lane 3</text>
+<text class="oc-s" x="445.0" y="46" text-anchor="middle">lane 4</text>
+<text class="oc-s" x="507.0" y="46" text-anchor="middle">lane 5</text>
+<text class="oc-s" x="569.0" y="46" text-anchor="middle">lane 6</text>
+<text class="oc-s" x="631.0" y="46" text-anchor="middle">lane 7</text>
+<text class="oc-t" x="10" y="74">başta v = lane</text>
+<rect class="oc-blk" x="170.0" y="56.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="197.0" y="74" text-anchor="middle">0</text>
+<rect class="oc-blk" x="232.0" y="56.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="259.0" y="74" text-anchor="middle">1</text>
+<rect class="oc-blk" x="294.0" y="56.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="321.0" y="74" text-anchor="middle">2</text>
+<rect class="oc-blk" x="356.0" y="56.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="383.0" y="74" text-anchor="middle">3</text>
+<rect class="oc-blk" x="418.0" y="56.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="445.0" y="74" text-anchor="middle">4</text>
+<rect class="oc-blk" x="480.0" y="56.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="507.0" y="74" text-anchor="middle">5</text>
+<rect class="oc-blk" x="542.0" y="56.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="569.0" y="74" text-anchor="middle">6</text>
+<rect class="oc-blk" x="604.0" y="56.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="631.0" y="74" text-anchor="middle">7</text>
+<text class="oc-t" x="10" y="146">offset 4</text>
+<rect class="oc-run" x="170.0" y="128.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="197.0" y="146" text-anchor="middle">4</text>
+<rect class="oc-run" x="232.0" y="128.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="259.0" y="146" text-anchor="middle">6</text>
+<rect class="oc-run" x="294.0" y="128.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="321.0" y="146" text-anchor="middle">8</text>
+<rect class="oc-run" x="356.0" y="128.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="383.0" y="146" text-anchor="middle">10</text>
+<rect class="oc-free" x="418.0" y="128.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="445.0" y="146" text-anchor="middle">8</text>
+<rect class="oc-free" x="480.0" y="128.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="507.0" y="146" text-anchor="middle">10</text>
+<rect class="oc-free" x="542.0" y="128.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="569.0" y="146" text-anchor="middle">12</text>
+<rect class="oc-free" x="604.0" y="128.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="631.0" y="146" text-anchor="middle">14</text>
+<line class="oc-ln" x1="445.0" y1="84.0" x2="197.0" y2="126.0" marker-end="url(#oc-arrsh)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="507.0" y1="84.0" x2="259.0" y2="126.0" marker-end="url(#oc-arrsh)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="569.0" y1="84.0" x2="321.0" y2="126.0" marker-end="url(#oc-arrsh)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="631.0" y1="84.0" x2="383.0" y2="126.0" marker-end="url(#oc-arrsh)" style="stroke:var(--s2)"/>
+<text class="oc-t" x="10" y="218">offset 2</text>
+<rect class="oc-run" x="170.0" y="200.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="197.0" y="218" text-anchor="middle">12</text>
+<rect class="oc-run" x="232.0" y="200.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="259.0" y="218" text-anchor="middle">16</text>
+<rect class="oc-free" x="294.0" y="200.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="321.0" y="218" text-anchor="middle">16</text>
+<rect class="oc-free" x="356.0" y="200.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="383.0" y="218" text-anchor="middle">20</text>
+<rect class="oc-free" x="418.0" y="200.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="445.0" y="218" text-anchor="middle">20</text>
+<rect class="oc-free" x="480.0" y="200.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="507.0" y="218" text-anchor="middle">24</text>
+<rect class="oc-free" x="542.0" y="200.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="569.0" y="218" text-anchor="middle">24</text>
+<rect class="oc-free" x="604.0" y="200.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="631.0" y="218" text-anchor="middle">28</text>
+<line class="oc-ln" x1="321.0" y1="156.0" x2="197.0" y2="198.0" marker-end="url(#oc-arrsh)" style="stroke:var(--s2)"/>
+<line class="oc-ln" x1="383.0" y1="156.0" x2="259.0" y2="198.0" marker-end="url(#oc-arrsh)" style="stroke:var(--s2)"/>
+<text class="oc-t" x="10" y="290">offset 1</text>
+<rect class="oc-run" x="170.0" y="272.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-t" x="197.0" y="290" text-anchor="middle">28</text>
+<rect class="oc-free" x="232.0" y="272.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="259.0" y="290" text-anchor="middle">32</text>
+<rect class="oc-free" x="294.0" y="272.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="321.0" y="290" text-anchor="middle">36</text>
+<rect class="oc-free" x="356.0" y="272.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="383.0" y="290" text-anchor="middle">40</text>
+<rect class="oc-free" x="418.0" y="272.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="445.0" y="290" text-anchor="middle">44</text>
+<rect class="oc-free" x="480.0" y="272.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="507.0" y="290" text-anchor="middle">48</text>
+<rect class="oc-free" x="542.0" y="272.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="569.0" y="290" text-anchor="middle">52</text>
+<rect class="oc-free" x="604.0" y="272.0" width="54.0" height="26.0" rx="3"/>
+<text class="oc-s" x="631.0" y="290" text-anchor="middle">56</text>
+<line class="oc-ln" x1="259.0" y1="228.0" x2="197.0" y2="270.0" marker-end="url(#oc-arrsh)" style="stroke:var(--s2)"/>
+<text class="oc-ok" x="170" y="340">lane 0 = 0 + 1 + … + 7 = 28</text>
+</svg></div>
+<figcaption>8 lane'lik slayt örneği, v = lane numarası. Her adımda lane i, i + offset'teki lane'in değerini register'dan doğrudan alır (shared memory yok, bariyer yok). Yeşil lane'ler işe yarar toplamı taşır; gri lane'ler de toplar ama sonuçları kullanılmaz (aralık dışından kendi değerini alırlar). Gerçek warp'ta 32 lane vardır ve offset 16, 8, 4, 2, 1 ile 5 adım sürer.</figcaption>
+</figure>
+
+<h2>Slayttaki blok reduction'ı</h2>
+<pre class="code" data-run="warp_shuffle.cu" data-title="Slayt: reduce_warpShuffle (N parametre olarak eklendi)">
+// Host: kernel'i başlatan kod
+dim3 grid(64);    // gridDim  = (64, 1, 1)
+dim3 block(256);  // blockDim = (256, 1, 1): 8 warp
+reduce_warpShuffle&lt;&lt;&lt;grid, block&gt;&gt;&gt;(dv, dout, N);
+
+// Kernel (device):
+__global__ void reduce_warpShuffle(float *gdata, float *out, int N) {
+    __shared__ float sdata[32];                  // blokta en fazla 32 warp
+    int tid = threadIdx.x;
+    int idx = threadIdx.x + blockDim.x * blockIdx.x;
+    float val = 0.0f;
+    unsigned mask = 0xFFFFFFFFU;                 // bütün lane'ler katılır
+    int lane = threadIdx.x % warpSize;
+    int warpID = threadIdx.x / warpSize;
+    while (idx &lt; N) {                            // grid-stride döngüsü: her thread'in özel toplamı
+        val += gdata[idx];
+        idx += gridDim.x * blockDim.x;
+    }
+    for (int offset = warpSize / 2; offset &gt; 0; offset &gt;&gt;= 1)
+        val += __shfl_down_sync(mask, val, offset);
+    if (lane == 0) {  // her warp'tan bir değer
+        sdata[warpID] = val;
+    }
+    __syncthreads();                             // bütün warp'lar yazdı
+    if (warpID == 0) {
+        val = (tid &lt; blockDim.x / warpSize) ? sdata[lane] : 0;
+        for (int offset = warpSize / 2; offset &gt; 0; offset &gt;&gt;= 1)
+            val += __shfl_down_sync(mask, val, offset);
+        if (tid == 0) {
+            atomicAdd(out, val);
+        }
+    }
+}
+</pre>
+<ol>
+<li><strong>Grid-stride döngüsü:</strong> her thread <code>gridDim.x · blockDim.x</code> adımla birçok elemanı kendi <code>val</code>'ına toplar (thread coarsening gibi); grid N'den küçük olabilir.</li>
+<li><strong>Warp içi shuffle:</strong> her warp'ın toplamı kendi lane 0'ında.</li>
+<li><strong>Shared memory + <code>__syncthreads()</code>:</strong> warp'lar arası veri gerekir (farklı warp'lar); her warp'ın lane 0'ı <code>sdata[warpID]</code>'ye yazar, bariyerle herkes bekler. En fazla 32 warp olduğu için <code>sdata[32]</code> statik.</li>
+<li><strong>Warp 0 toplar:</strong> warp sayısından fazla lane'ler 0 alır (256 thread ⇒ 8 warp ⇒ lane 8–31 sıfır), yine shuffle ile.</li>
+<li><strong>Thread 0, <code>atomicAdd</code></strong> ile blok sonucunu global çıktıya ekler.</li>
+</ol>
+<p><strong>Faydalar (slayt):</strong> shared memory kullanımı azalır ya da kalkar; iki ya da daha fazla komut yerine tek komut; açık senkronizasyon azalır. Başka kullanımlar: yayın, warp düzeyinde prefix sum, atomik toplama (atomic aggregation: bir warp'ın atomiklerini tek atomiğe indirmek).</p>
+
+<h2>Final için açık uçlu sorular</h2>
+<p><strong>1.</strong> 32 lane, başlangıçta <code>v = 2·lane</code>. <code>v += __shfl_down_sync(0xffffffff, v, 16);</code> ve ardından <code>v += __shfl_down_sync(0xffffffff, v, 8);</code> çalışıyor. Lane 0, 3 ve 28'de v kaç olur?</p>
+<div class="hint"><p>1. adım (offset 16): lane i &lt; 16 ⇒ 2i + 2(i+16) = 4i + 32; lane i ≥ 16 ⇒ kendi değeri ⇒ 2i + 2i = 4i. 2. adım (offset 8): lane 0 ⇒ 32 + (lane 8: 4·8 + 32 = 64) = <strong>96</strong>; lane 3 ⇒ (12 + 32) + (lane 11: 44 + 32 = 76) = <strong>120</strong>; lane 28 ⇒ 28 + 8 = 36 ≥ 32 ⇒ kendi değeri: 112 + 112 = <strong>224</strong>. Tuzak: aralık dışı lane 0 almaz, kendi değerini alır.</p></div>
+<p><strong>2.</strong> <code>reduce_warpShuffle</code> 512 thread'lik bloklarla çalışıyor. Blok başına kaç shuffle komutu (warp başına sayın), <code>sdata</code>'nın kaç elemanı dolu? <code>__syncthreads()</code> kaldırılırsa ne olur?</p>
+<div class="hint"><p>16 warp × 5 = 80 warp-shuffle, sonra warp 0'da 5 tane daha ⇒ <strong>85</strong>. <code>sdata[0..15]</code> dolu; warp 0'da lane 16–31 0 kullanır. Bariyer kaldırılırsa warp 0, diğer warp'lar <code>sdata</code>'ya yazmadan okuyabilir (farklı warp'lar, sıra garantisi yok) ⇒ yanlış/eksik toplam. Warp içi shuffle bariyer istemez, warp'lar arası shared erişimi ister.</p></div>
+<p><strong>3. Shuffle'lı ve shuffle'sız reduction.</strong> Bir warp'ın 32 değerini (a) shared memory ile, (b) <code>__shfl_down_sync</code> ile toplamayı karşılaştırın: shared memory kullanımı, bariyer, bellek trafiği. Hangisi neden hızlı?</p>
+<div class="hint"><p>(a) Her adımda değerler shared'a yazılıp komşudan okunur: 32 float shared alan, her adımda shared okuma/yazma ve warp'lar arasında paylaşılıyorsa <code>__syncthreads()</code> (tek warp içinde <code>__syncwarp()</code>). (b) Değer register'dan register'a doğrudan geçer: shared alan yok, bariyer yok (mask senkronize eder), adım başına tek komut. İkisi de 5 adım ama shuffle bellek gecikmesini ve bariyerleri ortadan kaldırır; shared memory başka işe kalır. Bloklar arası toplam için yine shared (warp başına bir değer) ve atomic gerekir.</p></div>
+<p><strong>4. Eski GPU'lar.</strong> Shuffle hangi GPU'larda yok? Eski kodda <code>__shfl_down(v, d)</code> görürseniz ne değiştirmeniz gerekir, neden?</p>
+<div class="hint"><p>Shuffle Kepler (CC 3.0) ile geldi; daha eski GPU'larda (Fermi ve öncesi) shared memory ile yapılır. CUDA 9'dan beri mask'siz <code>__shfl_down</code> kullanımdan kalktı: <code>__shfl_down_sync(0xffffffff, v, d)</code> yazılır. Volta'dan itibaren warp'ın thread'leri bağımsız ilerleyebildiği için (independent thread scheduling) hangi lane'lerin katıldığı mask ile açıkça söylenmeli ve hepsi çağrıya ulaşmalı.</p></div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="2">
+  <p><code>__shfl_down_sync(0xffffffff, v, 4)</code> çağrısında lane 30 hangi değeri alır?</p>
+  <ol>
+    <li data-why="Sıfır gelmez.">0</li>
+    <li data-why="Doğru: kaynak lane aralık dışındaysa değer değişmez.">Kendi v değerini (30 + 4 = 34 ≥ 32)</li>
+    <li data-why="shfl_down sarmaz; sarma __shfl_sync ile srcLane hesaplanarak yapılır.">Lane 2'nin değerini (sarar)</li>
+    <li data-why="Tanımlıdır: kendi değeri.">Tanımsız</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="3">
+  <p>Warp shuffle için hangisi doğru?</p>
+  <ol>
+    <li data-why="Sadece aynı warp&#x27;ın lane&#x27;leri arasında.">Farklı warp'lar arasında veri taşır.</li>
+    <li data-why="Warp içi; _sync ve mask yeter.">Her adımdan sonra __syncthreads() gerekir.</li>
+    <li data-why="Doğru: aktif olmayan lane&#x27;den okunan değer tanımsızdır.">Register'ları shared memory kullanmadan lane'ler arasında paylaştırır; kaynak lane de katılmalıdır.</li>
+    <li data-why="float ve diğer türlerle de çalışır.">Sadece int türüyle çalışır.</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

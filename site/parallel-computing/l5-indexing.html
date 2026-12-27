@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thread indeksleme, senkronizasyon, warp'lar · Lecture 5 · CUDA programlama · Paralel Hesaplama</title>
+<meta name="description" content="Lecture 5: vektör/matris toplama, matris çarpımı, cudaMalloc/cudaMemcpy/cudaFree, kernel ve fonksiyon niteleyicileri, blockIdx/threadIdx, __syncthreads, warp ve latency hiding, CGMA, bellek türleri, tiled matmul.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+<script type="module" src="js/widgets.js"></script>
+<script type="module" src="js/learning-widgets.js"></script>
+</head>
+<body data-page="l5-indexing">
+<main><div class="content">
+
+<h1>Thread indeksleme, senkronizasyon, warp'lar</h1>
+<p class="lead">5.1'deki kernel tek blokla sınırlıydı. Bu sayfa birden çok bloğa geçişi, her thread'in kendi satır/sütununu bulmasını ve bir bloğun thread'lerinin birbirini beklemesini anlatıyor.</p>
+
+<div class="callout goals">
+  <ul>
+    <li><code>blockIdx</code>, <code>blockDim</code>, <code>threadIdx</code>'ten satır ve sütun hesaplamak.</li>
+    <li><code>__syncthreads()</code>'in kurallarını ve bir koşulun içine konursa ne olacağını söylemek.</li>
+    <li>Blokların SM'lere atanmasını, warp'ları ve latency hiding'i açıklamak.</li>
+  </ul>
+</div>
+
+<h2>Thread blokları ve indeksleme</h2>
+<ul>
+  <li>Bir kernel başlatılınca paralel thread'lerden oluşan bir <strong>grid</strong> olarak çalışır (binlerce-milyonlarca hafif thread).</li>
+  <li>İki seviyeli hiyerarşi: grid → bir veya daha fazla <strong>thread bloğu</strong>; grid'deki tüm blokların thread sayısı aynıdır. Her bloğun <code>blockIdx</code> koordinatı var (compute 1.x'te 2D, 2.0+ 3D).</li>
+  <li>Her blok en fazla 512 (compute 1.x) / <strong>1024</strong> (2.0+) thread'lik 3D bir dizi; thread'in blok içindeki koordinatı <code>threadIdx</code>.</li>
+  <li>1D örnek (slayt 31–33): N blok, her biri M thread → toplam N·M thread. Blok 0'ın 3. thread'i: <code>0·M + 3</code>; Blok 5'in 3. thread'i: <code>5·M + 3</code>. Genel: <code>blockIdx.x * blockDim.x + threadIdx.x</code>.</li>
+  <li>Girdi ve çıktı eşlemesi farklı olabilir: veriyi bir eşlemeyle okuyup başka bir eşlemeyle işleyip üçüncü bir eşlemeyle yazabilirsiniz (farklı girdi/çıktı oranları, shared memory hazırlığı, sınır koşulları).</li>
+</ul>
+<pre class="code" data-run="matmul_gpu.cu" data-title="Bloklu matmul (slayt 39): her thread P'nin bir elemanı">
+// Host: kernel'i başlatan kod
+dim3 dimBlock(TILE_WIDTH, TILE_WIDTH);                 // blockDim = (16, 16, 1): 256 thread
+dim3 dimGrid(width / TILE_WIDTH, width / TILE_WIDTH);  // gridDim  = (width/16, width/16, 1)
+MatMulKernel&lt;&lt;&lt;dimGrid, dimBlock&gt;&gt;&gt;(Md, Nd, Pd, width);
+
+// Kernel (device):
+__global__ void MatMulKernel(float* Md, float* Nd, float* Pd, int width)
+{
+    int row = blockIdx.y * TILE_WIDTH + threadIdx.y;
+    int col = blockIdx.x * TILE_WIDTH + threadIdx.x;
+    float sum = 0;
+    for (int i = 0; i < width; i++)
+        sum += Md[row * width + i] * Nd[i * width + col];
+    Pd[row * width + col] = sum;
+}
+</pre>
+<p>Bu kernel'de <code>TILE_WIDTH = blockDim.x = blockDim.y</code> (kare bloklar). Kendi konfigürasyonunuzla deneyin: <a href="lab.html">laboratuvar</a>.</p>
+<div class="callout discuss">
+  <p><strong>Slayt 40'ın soruları.</strong> (1) Blokların çalışma sırasını zorlayabilir miyiz? <strong>Hayır.</strong> (2) Küçük ID'li bloğun büyük ID'liden önce başlayacağını varsayabilir miyiz? <strong>Hayır.</strong> (3) Bunun ölçeklenebilirlikle ilgisi? Bloklar bağımsız olduğu için çalışma zamanı onları istediği SM'ye, istediği sırada (round-robin) dağıtabilir; aynı program 2 SM'li GPU'da da 80 SM'li GPU'da da çalışır.</p>
+</div>
+<p>Dikkate alınması gereken sınırlar: blok başına en fazla thread, SM başına en fazla blok, <strong>SM başına en fazla thread</strong>. Genelde SM'lerde mümkün olduğunca çok thread'in yerleşik olması (occupancy) hedeflenir.</p>
+
+<h3>Uygula: thread kodu ve matris hücresi</h3>
+<div data-learning="cuda-index"></div>
+<h3>İndeks formülünü adım adım kurmak</h3>
+<p>Bir kitap düşünün: her sayfada 10 satır var. 3. sayfanın 7. satırı, kitabın baştan kaçıncı satırıdır? <code>3·10 + 7 = 37</code> (sayfalar ve satırlar 0'dan başlıyor). CUDA'da sayfa = blok, satır = thread:</p>
+<div class="formula-box">global indeks = blockIdx.x · blockDim.x + threadIdx.x
+              (kaçıncı blok) · (blok başına thread) + (blok içindeki sıra)
+<<<4, 256>>>: blok 2'nin 37. thread'i → 2·256 + 37 = 549</div>
+<p>2D'de aynı şeyi iki eksende ayrı ayrı yaparız: x ekseni sütunları, y ekseni satırları verir; row-major bellekte eleman <code>A[row·width + col]</code>'dadır.</p>
+<div class="formula-box">col = blockIdx.x · blockDim.x + threadIdx.x
+row = blockIdx.y · blockDim.y + threadIdx.y
+if (row &lt; height &amp;&amp; col &lt; width)  A[row·width + col] = …</div>
+<p><strong>Neden sınır kontrolü?</strong> Grid blok sayısı yukarı yuvarlanır: 1000 elemana 256'lık bloklarla <code>(1000 + 255)/256 = 4</code> blok = 1024 thread başlar. Son 24 thread'in elemanı yok; <code>if</code> olmazsa dizinin dışına yazarlar.</p>
+<div class="callout key" data-label="Kaç blok? 1D, 2D, 3D aynı kural">
+<p>Grid boyutu <strong>her eksende ayrı</strong> hesaplanır: o eksendeki veri uzunluğu ÷ bloğun o eksendeki boyu, <strong>yukarı yuvarlanmış</strong>. Tamsayı bölmede ⌈a/b⌉ = <code>(a + b − 1) / b</code>: b − 1 eklemek, kalan varsa bir blok daha çıkarır.</p>
+<div class="formula-box">1D: dim3 block(256);         dim3 grid((n + 255) / 256);
+2D: dim3 block(bx, by);      dim3 grid((W + bx - 1) / bx, (H + by - 1) / by);
+3D: dim3 block(bx, by, bz);  dim3 grid((W + bx - 1) / bx, (H + by - 1) / by, (D + bz - 1) / bz);
+W = 1000, bx = 16: (1000 + 15) / 16 = 63 blok (62,5 → 63);  1000 / 16 = 62 olsaydı son 8 sütun işlenmezdi</div>
+<p>Bazı örnekler farklı görünür ama kural aynı; payda her zaman <strong>bir bloğun kapsadığı eleman sayısı</strong>:</p>
+<ul>
+<li><code>width / TILE_WIDTH</code> (matris çarpımı): veri blok boyuna <strong>tam bölünüyor</strong> varsayılır (width 16'nın katı), yuvarlamaya gerek yok. Bölünmezse kenarlar işlenmez; o zaman yukarı yuvarla + sınır kontrolü.</li>
+<li><code>&lt;&lt;&lt;1, N&gt;&gt;&gt;</code>, <code>gridDim(1, 1)</code>: bütün veri tek bloğa sığıyor (≤ 1024 thread), grid tek blok.</li>
+<li><code>n / (2 · BLOCK_DIM)</code> (reduction): her thread 2 eleman toplar, yani bir blok 2 · 512 = 1024 elemanı kapsar; payda blok başına thread değil, blok başına eleman.</li>
+<li><code>&lt;&lt;&lt;64, 256&gt;&gt;&gt;</code> (warp shuffle): sabit grid + grid-stride döngüsü; thread sayısı veriden bağımsız, her thread <code>i += gridDim.x · blockDim.x</code> ile birden çok eleman işler.</li>
+</ul>
+</div>
+<figure class="memmap" role="img" aria-label="Grid ve blok içinde 2D indeks hesabı şeması">
+<p class="fig-label"><span>Şema</span> 2D grid'de bir thread'in hangi elemanı işlediği</p>
+<p class="fig-how">Büyük dikdörtgen bütün veri (96 satır × 24 sütun); her kutu bir blok (8 × 32 thread). Sağda indeks hesabı.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 336" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrgi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="70" y="44">x → sütun (col), 24 sütun</text>
+<text class="oc-t" x="56" y="214" text-anchor="middle" style="transform-box:fill-box;transform-origin:center;transform:rotate(-90deg)">y ↓ satır (row), 96 satır</text>
+<rect class="oc-free" x="70.0" y="64.0" width="64.0" height="96.0" rx="2"/>
+<text class="oc-s" x="102.0" y="80" text-anchor="middle">(0,0)</text>
+<rect class="oc-free" x="134.0" y="64.0" width="64.0" height="96.0" rx="2"/>
+<text class="oc-s" x="166.0" y="80" text-anchor="middle">(1,0)</text>
+<rect class="oc-free" x="198.0" y="64.0" width="64.0" height="96.0" rx="2"/>
+<text class="oc-s" x="230.0" y="80" text-anchor="middle">(2,0)</text>
+<rect class="oc-free" x="70.0" y="160.0" width="64.0" height="96.0" rx="2"/>
+<text class="oc-s" x="102.0" y="176" text-anchor="middle">(0,1)</text>
+<rect class="oc-free" x="134.0" y="160.0" width="64.0" height="96.0" rx="2"/>
+<text class="oc-s" x="166.0" y="176" text-anchor="middle">(1,1)</text>
+<rect class="oc-blk" x="198.0" y="160.0" width="64.0" height="96.0" rx="2" style="stroke-width:2.5"/>
+<text class="oc-s" x="230.0" y="176" text-anchor="middle" style="fill:var(--text)">(2,1)</text>
+<rect class="oc-free" x="70.0" y="256.0" width="64.0" height="96.0" rx="2"/>
+<text class="oc-s" x="102.0" y="272" text-anchor="middle">(0,2)</text>
+<rect class="oc-free" x="134.0" y="256.0" width="64.0" height="96.0" rx="2"/>
+<text class="oc-s" x="166.0" y="272" text-anchor="middle">(1,2)</text>
+<rect class="oc-free" x="198.0" y="256.0" width="64.0" height="96.0" rx="2"/>
+<text class="oc-s" x="230.0" y="272" text-anchor="middle">(2,2)</text>
+<line x1="206" y1="160" x2="206" y2="256" style="stroke:var(--s1);stroke-width:0.5;opacity:.6"/>
+<line x1="214" y1="160" x2="214" y2="256" style="stroke:var(--s1);stroke-width:0.5;opacity:.6"/>
+<line x1="222" y1="160" x2="222" y2="256" style="stroke:var(--s1);stroke-width:0.5;opacity:.6"/>
+<line x1="230" y1="160" x2="230" y2="256" style="stroke:var(--s1);stroke-width:0.5;opacity:.6"/>
+<line x1="238" y1="160" x2="238" y2="256" style="stroke:var(--s1);stroke-width:0.5;opacity:.6"/>
+<line x1="246" y1="160" x2="246" y2="256" style="stroke:var(--s1);stroke-width:0.5;opacity:.6"/>
+<line x1="254" y1="160" x2="254" y2="256" style="stroke:var(--s1);stroke-width:0.5;opacity:.6"/>
+<rect class="oc-hot" x="238.0" y="190.0" width="8.0" height="4.0" rx="0" style="fill:var(--s8)"/>
+<path class="oc-ln" d="M246 192 L 300 192" marker-end="url(#oc-arrgi)"/>
+<text class="oc-s" x="310" y="70">Blok (8, 32) = 256 thread; grid (3, 3) = 9 blok</text>
+<text class="oc-t" x="310" y="104">blockIdx = (2, 1),  threadIdx = (5, 10)</text>
+<text class="oc-s" x="310" y="130">col = blockIdx.x · blockDim.x + threadIdx.x</text>
+<text class="oc-t" x="310" y="156">&#160;&#160;&#160;&#160;&#160;=&#160;2&#160;·&#160;8&#160;+&#160;5&#160;=&#160;21</text>
+<text class="oc-s" x="310" y="182">row = blockIdx.y · blockDim.y + threadIdx.y</text>
+<text class="oc-t" x="310" y="208">&#160;&#160;&#160;&#160;&#160;=&#160;1&#160;·&#160;32&#160;+&#160;10&#160;=&#160;42</text>
+<text class="oc-s" x="310" y="242">W = 24 (satır uzunluğu, row-major):</text>
+<text class="oc-t" x="310" y="268">P[row · W + col] = P[42 · 24 + 21] = P[1029]</text>
+<text class="oc-s" x="310" y="348">Kırmızı nokta: bu thread. Mavi blok: blockIdx (2, 1).</text>
+</svg></div>
+<figcaption>Önce bloğun başlangıcına git (blockIdx · blockDim), sonra blok içinde threadIdx kadar ilerle; x sütunu, y satırı verir. Satırlar bellekte art arda durduğu için 2D konum <code>row · W + col</code> ile tek indekse çevrilir.</figcaption>
+</figure>
+
+<h2>Senkronizasyon: <code>__syncthreads()</code></h2>
+<h3>Uygula: bariyeri kodla ve thread'lerle izle</h3>
+<div data-learning="barrier"></div>
+<ul>
+  <li>Aynı bloktaki thread'ler faaliyetlerini bariyer senkronizasyonuyla koordine eder. Çağıran her thread, bloktaki tüm thread'ler o noktaya gelene kadar orada tutulur. Böylece bir sonraki faza geçmeden herkes önceki fazı bitirmiş olur. Tipik örnek: shared memory'yi doldurmak.</li>
+  <li>Gerçek hayat: işe aynı arabayla giden dört kişi. Masalarında paralel çalışırlar; dönüşte herkes arabaya gelene kadar beklenir (bariyer).</li>
+  <li><strong>Bloktaki tüm thread'ler tarafından çalıştırılmalı.</strong> <code>if/else</code> içinde kullanmak tanımsız davranış; tek istisna koşulun bloktaki tüm thread'ler için aynı sonucu vermesi.</li>
+  <li>Gerçekte thread'leri değil, <strong>warp'ları</strong> senkronize eder.</li>
+  <li>Bekleme süreleri uzamasın diye çalışma zamanı bir bloğun <strong>tüm</strong> thread'lerini aynı SM'ye birlikte atar.</li>
+  <li>Bloklar arası senkronizasyon CUDA 9 öncesi neredeyse imkânsızdı (<code>__threadfence()</code> ile hileler: thread'i önceki shared/global yazmaları diğerlerine görünür olana kadar durdurur). CUDA 9 (Pascal) ile gelen <strong>cooperative groups</strong> bloklar arası, hatta bütün grid düzeyinde senkronizasyonu mümkün kılar.</li>
+</ul>
+
+<h2>Blok atama, warp'lar, latency hiding</h2>
+<ul>
+  <li>Kernel başlayınca çalışma zamanı grid'i oluşturur; thread'ler SM'lere <strong>blok blok</strong> atanır. GT200: 30 SM, SM başına en fazla 8 blok → aynı anda 240 blok; biten bloğun yerine listeden yenisi gelir.</li>
+  <li>SM başına izlenebilen thread sayısı da sınırlı: GT200'de SM başına 1024 thread (ör. 4 × 256 veya 8 × 128) → 30 · 1024 = 30.720 yerleşik thread.</li>
+  <li><strong>Warp:</strong> ardışık <code>threadIdx</code>'li 32 thread; SM'de zamanlama birimi. Thread 0–31 ilk warp, 32–63 ikinci… Eşleme deterministik. 256 thread'lik blok = 8 warp; SM'de 3 blok = 24 warp.</li>
+  <li>"CUDA kodu yazmak için warp'ı bilmeniz gerekmez; <strong>yüksek performanslı</strong> CUDA kodu yazmak için gerekir."</li>
+  <li><strong>Latency hiding:</strong> bir warp uzun gecikmeli bir işlemin (global bellek erişimi, pipeline'lı FP aritmetiği, dallanma) sonucunu beklerken seçilmez; hazır olan başka bir warp çalıştırılır. Warp değiştirmek ek süre almaz: <strong>sıfır maliyetli thread zamanlaması</strong>. Yeterince warp varsa donanım her an çalıştıracak bir warp bulur.</li>
+  <li>Bu yüzden GPU'lar büyük önbelleklere ve dallanma tahminine CPU'lar kadar alan ayırmaz; o alanı FP birimlerine verir.</li>
+</ul>
+<div class="callout example">
+  <p><strong>GT200 için matmul blok boyutu</strong> (1024 thread/SM, 8 blok/SM, 512 thread/blok):</p>
+  <ul>
+    <li><strong>8×8</strong> = 64 thread → SM'yi doldurmak için 16 blok gerekir ama sınır 8 → 8·64 = 512 thread: kaynaklar yarı boş, gecikmeyi gizleyecek warp az.</li>
+    <li><strong>16×16</strong> = 256 thread → 1024/256 = 4 blok (8 sınırının altında) → tam kapasite ✓.</li>
+    <li><strong>32×32</strong> = 1024 thread → blok başına 512 sınırını aşar ✗.</li>
+  </ul>
+  <p>Sonuç: 16×16. (Henüz shared memory yok; olunca hesap karmaşıklaşır.)</p>
+</div>
+
+<figure class="memmap" role="img" aria-label="Latency hiding zaman çizelgesi">
+<p class="fig-label"><span>Şema</span> Latency hiding: SM'nin warp'lar arasında geçişi (zaman çizelgesi)</p>
+<p class="fig-how">Her satır bir warp, soldan sağa zaman. En alttaki şerit, SM'nin her an hangi warp'ı çalıştırdığını gösterir.</p>
+<div class="oc-scroll"><svg viewBox="0 28 760 226" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrf2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="10" y="51">warp 0</text>
+<rect class="oc-run" x="150" y="36" width="48" height="20" rx="3"/>
+<rect class="oc-mem" x="198" y="36" width="192" height="20" rx="3"/>
+<rect class="oc-run" x="390" y="36" width="48" height="20" rx="3"/>
+<text class="oc-t" x="10" y="81">warp 1</text>
+<rect class="oc-run" x="198" y="66" width="48" height="20" rx="3"/>
+<rect class="oc-mem" x="246" y="66" width="192" height="20" rx="3"/>
+<rect class="oc-run" x="438" y="66" width="48" height="20" rx="3"/>
+<text class="oc-t" x="10" y="111">warp 2</text>
+<rect class="oc-run" x="246" y="96" width="48" height="20" rx="3"/>
+<rect class="oc-mem" x="294" y="96" width="192" height="20" rx="3"/>
+<rect class="oc-run" x="486" y="96" width="48" height="20" rx="3"/>
+<text class="oc-t" x="10" y="141">warp 3</text>
+<rect class="oc-run" x="294" y="126" width="48" height="20" rx="3"/>
+<rect class="oc-mem" x="342" y="126" width="192" height="20" rx="3"/>
+<rect class="oc-run" x="534" y="126" width="48" height="20" rx="3"/>
+<text class="oc-t" x="10" y="171">warp 4</text>
+<rect class="oc-run" x="342" y="156" width="48" height="20" rx="3"/>
+<rect class="oc-mem" x="390" y="156" width="192" height="20" rx="3"/>
+<rect class="oc-run" x="582" y="156" width="48" height="20" rx="3"/>
+<line class="oc-ln" x1="150" y1="192" x2="726" y2="192" style="stroke-dasharray:2 3"/>
+<text class="oc-t" x="10" y="213">SM'nin yürüttüğü</text>
+<rect class="oc-run" x="150" y="198" width="48" height="22" rx="3"/><text class="oc-s" x="174" y="213" text-anchor="middle" style="fill:var(--text)">w0</text>
+<rect class="oc-run" x="198" y="198" width="48" height="22" rx="3"/><text class="oc-s" x="222" y="213" text-anchor="middle" style="fill:var(--text)">w1</text>
+<rect class="oc-run" x="246" y="198" width="48" height="22" rx="3"/><text class="oc-s" x="270" y="213" text-anchor="middle" style="fill:var(--text)">w2</text>
+<rect class="oc-run" x="294" y="198" width="48" height="22" rx="3"/><text class="oc-s" x="318" y="213" text-anchor="middle" style="fill:var(--text)">w3</text>
+<rect class="oc-run" x="342" y="198" width="48" height="22" rx="3"/><text class="oc-s" x="366" y="213" text-anchor="middle" style="fill:var(--text)">w4</text>
+<rect class="oc-run" x="390" y="198" width="48" height="22" rx="3"/><text class="oc-s" x="414" y="213" text-anchor="middle" style="fill:var(--text)">w0</text>
+<rect class="oc-run" x="438" y="198" width="48" height="22" rx="3"/><text class="oc-s" x="462" y="213" text-anchor="middle" style="fill:var(--text)">w1</text>
+<rect class="oc-run" x="486" y="198" width="48" height="22" rx="3"/><text class="oc-s" x="510" y="213" text-anchor="middle" style="fill:var(--text)">w2</text>
+<rect class="oc-run" x="534" y="198" width="48" height="22" rx="3"/><text class="oc-s" x="558" y="213" text-anchor="middle" style="fill:var(--text)">w3</text>
+<rect class="oc-run" x="582" y="198" width="48" height="22" rx="3"/><text class="oc-s" x="606" y="213" text-anchor="middle" style="fill:var(--text)">w4</text>
+<rect class="oc-run" x="630" y="198" width="48" height="22" rx="3"/><text class="oc-s" x="654" y="213" text-anchor="middle" style="fill:var(--text)">w0</text>
+<rect class="oc-run" x="678" y="198" width="48" height="22" rx="3"/><text class="oc-s" x="702" y="213" text-anchor="middle" style="fill:var(--text)">w1</text>
+<rect class="oc-run" x="150" y="232" width="22" height="14" rx="3"/><text class="oc-s" x="180" y="244">hesap</text>
+<rect class="oc-mem" x="260" y="232" width="22" height="14" rx="3"/><text class="oc-s" x="290" y="244">global bellek bekleniyor (yüzlerce çevrim)</text>
+<text class="oc-s" x="726" y="244" text-anchor="end">zaman →</text>
+</svg></div>
+<figcaption>Warp 0 bellek beklerken SM boş durmaz, hazır olan warp 1'i çalıştırır; warp'lar arası geçiş bedavadır (her warp'ın register'ları SM'de hazır durur). Alttaki şerit hiç boşalmıyorsa gecikme gizlenmiştir. Bunun için SM'de yeterince warp olmalı; occupancy'nin önemi bu.</figcaption>
+</figure>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="3">
+  <p><code>&lt;&lt;&lt;(3,3),(8,32)&gt;&gt;&gt;</code> başlatmasında blok (2,1)'deki <code>threadIdx = (5,10)</code> thread'inin sütunu (x) ve satırı (y) nedir?</p>
+  <ol>
+    <li data-why="Sütunda blockDim.x = 8 kullanılır, 32 değil.">col = 69, row = 42</li>
+    <li data-why="x ve y karıştırılmış.">col = 42, row = 21</li>
+    <li data-why="Doğru: col = 2·8 + 5 = 21, row = 1·32 + 10 = 42.">col = 21, row = 42</li>
+    <li data-why="Blok ofseti eklenmemiş.">col = 5, row = 10</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="2">
+  <p><code>if (threadIdx.x &lt; 16) __syncthreads();</code> neden yanlıştır?</p>
+  <ol>
+    <li data-why="__syncthreads() koşul içinde derlenir; sorun çalışma anındadır.">Derleme hatası verir</li>
+    <li data-why="Doğru: bloğun bütün thread&#x27;leri bariyere ulaşmalıdır; ulaşmayanlar olursa kernel kilitlenebilir ya da tanımsız davranır.">Bloğun bütün thread'leri bariyere ulaşmaz; kilitlenme ya da tanımsız davranış</li>
+    <li data-why="Bariyer blok içindir; diğer blokları hiç beklemez.">Diğer blokları gereksiz yere bekletir</li>
+    <li data-why="Warp sayısı bariyerin doğruluğunu belirlemez.">Sadece 16 thread'lik warp'larda çalışır</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

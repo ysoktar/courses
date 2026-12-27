@@ -1,0 +1,142 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Düğüm gömmeleri · Çizgelerden Merkez Düğümlere</title>
+<meta name="description" content="Düğüm vektörlerini öğrenmek: kodlayıcı–kod çözücü çerçevesi, Laplasyen öz haritaları, negatif örneklemeyle DeepWalk ve node2vec ve çizge sinir ağları."></head><body>
+<div class="content">
+
+<h1>Düğüm gömmeleri ve çizge sinir ağları</h1>
+<p class="lead">Elle yapılan öznitelikler her görev için ayrıca tasarlanmalıdır. Bir düğüm gömmesi bunun yerine her düğüm için bir vektör öğrenir, öyle ki ağda benzer düğümler uzayda yakın olur; çizge sinir ağları onu eldeki görev için öğrenir.</p>
+
+<div class="callout why">
+  <ul>
+    <li>Tek bir çerçeve her yöntemi kapsar: bir kodlayıcı, bir kod çözücü ve “benzer”in ne demek olduğunun seçimi.</li>
+    <li>Rastgele yürüyüş gömmeleri yürüyüşler üzerinde word2vec'tir; spektral gömmeler Laplasyenin özvektörleridir.</li>
+    <li>Çizge sinir ağları sığ gömmelerin sınırlarını giderir: ağırlık paylaşır, düğüm özniteliklerini kullanır ve yeni düğümlerle başa çıkar.</li>
+  </ul>
+</div>
+
+<h2>Düğüm gömmeleri: öznitelikleri öğrenmek</h2>
+<p>Elle yapılan öznitelikler her görev için ayrıca tasarlanmalıdır. Bir <strong>düğüm gömmesi</strong> her düğüm için küçük bir $d$ (2'den birkaç yüze) ile bir $\mathbf z_v \in \mathbb R^d$ vektörü öğrenir; öyle ki benzer düğümler benzer vektörler alır. Her yöntemin aynı üç parçası vardır:</p>
+<ol>
+  <li><strong>Kodlayıcı</strong> $\text{ENC}(v) = \mathbf z_v$. “Sığ” gömmeler için bu, öğrenilmiş bir tabloda bakmadır: $\mathbf z_v = Z\mathbf e_v$; $Z$'nin her düğüm için bir sütunu vardır.</li>
+  <li><strong>Kod çözücü</strong> $\text{DEC}(\mathbf z_u, \mathbf z_v)$, genellikle iç çarpım $\mathbf z_u^{T}\mathbf z_v$.</li>
+  <li><strong>Ağda bir benzerlik kavramı</strong>, kod çözücünün yeniden üretmesi gereken: $\mathbf z_u^{T}\mathbf z_v \approx \text{benzerlik}(u, v)$. Yöntemleri ayıran, benzerliğin seçimidir.</li>
+</ol>
+
+<div data-beyond="çizge öğrenmesi slaytlarında yok">
+<h3>Spektral gömme: benzerlik = bağlı olmak</h3>
+<p>Bağlı düğümleri yakına koyun: bağlantılar üzerinden $\sum_{(u,v)} \lVert\mathbf z_u - \mathbf z_v\rVert^2$'yi, tüm vektörlerin tek noktaya çökmesini önleyen bir kısıtla küçültün. Çözümü, normalleştirilmiş Laplasyenin en küçük özdeğerli özvektörleri verir (<em>Laplasyen öz haritaları</em>):</p>
+<div class="eq">$$\mathcal L = I - D^{-1/2} A D^{-1/2}.$$</div>
+<dl class="symbols">
+  <dt>$A$</dt><dd>komşuluk matrisi (<a href="ch2-adjacency.html">2. Bölüm</a>)</dd>
+  <dt>$D$</dt><dd>derecelerin köşegen matrisi</dd>
+  <dt>$I$</dt><dd>birim matris</dd>
+</dl>
+<p>İlk özvektör önemsizdir (yeniden ölçeklemeden sonra sabit). İkincisi, <em>Fiedler vektörü</em>, gerçel değerlere gevşetilmiş en iyi iki gruplu kesimdir: işareti ağı böler (<a href="communities.html">spektral ikiye bölme</a>). Sonraki özvektörler koordinat ekler.</p>
+</div>
+<h3>Rastgele yürüyüş gömmeleri: benzerlik = aynı yürüyüşlerde görünmek</h3>
+<p>DeepWalk (Perozzi, Al-Rfou ve Skiena 2014) ve node2vec (Grover ve Leskovec 2016) her düğümden kısa rastgele yürüyüşler başlatır ve bir yürüyüşte $u$'nun bir penceresi içinde görünen $v$'ye $u$'nun <em>bağlamı</em> der. Sonra gözlenen bağlamların olasılığını en büyütürler:</p>
+<div class="eq">$$\max_Z \sum_u \sum_{v \in N_R(u)} \log P(v \mid \mathbf z_u), \qquad P(v \mid \mathbf z_u) = \frac{e^{\mathbf z_u^{T}\mathbf z_v}}{\sum_{n} e^{\mathbf z_u^{T}\mathbf z_n}}.$$</div>
+<dl class="symbols">
+  <dt>$N_R(u)$</dt><dd>yürüyüşlerden toplanan $u$'nun bağlamları (tekrarlarla)</dd>
+  <dt>softmax</dt><dd>iç çarpımları olasılıklara çevirir; paydası tüm $N$ düğüm üzerinden toplar</dd>
+</dl>
+<p>Payda her çift için $O(N)$ tutar, çok yavaş. <strong>Negatif örnekleme</strong> onun yerine geçer: gerçek bağlamı ödüllendirin ve $k$ rastgele düğümü cezalandırın (genellikle 5 ile 20 arası, yüksek dereceliler daha sık çekilir):</p>
+<div class="eq">$$\log \sigma(\mathbf z_u^{T}\mathbf z_v) + \sum_{i=1}^{k}\log \sigma(-\mathbf z_u^{T}\mathbf z_{n_i}), \qquad \sigma(x) = \frac{1}{1 + e^{-x}}.$$</div>
+<p>Bu, cümle olarak yürüyüşler ve sözcük olarak düğümlerle word2vec'tir.</p>
+<div data-fig id="fig-embed"></div>
+<div class="callout look">
+  <p>Kulüp Mr. Hi (düğüm 0) ile yönetici (düğüm 33) arasında bölündü. İki gömme de bunu yalnızca bağlantılardan bulur: bir koordinatın işareti neredeyse herkesi doğru yere koyar; istisnalar ağda da iki grubun arasında durur.</p>
+</div>
+<div data-fig id="fig-walk"></div>
+<p><strong>node2vec'in yanlı yürüyüşü.</strong> $t$'den $v$'ye yeni geçmiş bir yürüyüş, bir sonraki $x$ düğümünü şu ağırlıkla seçer:</p>
+<div class="eq">$$\alpha_{pq}(t, x) = \begin{cases} 1/p & d_{tx} = 0 \ (t\text{'ye geri}) \\ 1 & d_{tx} = 1 \ (t \text{ ile } v\text{'nin ortak komşusu}) \\ 1/q & d_{tx} = 2 \ (\text{daha uzağa}) \end{cases}$$</div>
+<p>Küçük $q$ yürüyüşü dışa iter (derinlik öncelikli): gömmeler toplulukları yakalar. Büyük $q$ onu yerel tutar (genişlik öncelikli): gömmeler nerede olurlarsa olsunlar “bir merkez düğüm” ya da “bir köprü” gibi yapısal rolleri yakalar. Küçük $p$ geri dönmesini sağlar. $p = q = 1$ DeepWalk'tur.</p>
+<div class="callout example">
+  <p><strong>Çözümlü örnek 5: tek bir node2vec adımı.</strong> Yürüyüş $t$'den $v$'ye geldi. $v$'nin komşuları $t$, $x_1$ ($t$'ye de bağlı) ile $x_2$, $x_3$ ($t$'ye bağlı değil). $p = 2$, $q = 0.5$ alın.</p>
+  <ol>
+    <li>Ağırlıklar: $t$: $1/p = 0.5$; $x_1$: 1; $x_2$, $x_3$: her biri $1/q = 2$. Toplam 5.5.</li>
+    <li>Olasılıklar: $t$'ye geri %9, $x_1$'e %18, $x_2$'ye ya da $x_3$'e her biri %36. Yürüyüş geldiği yerden uzaklaşır: derinlik öncelikli.</li>
+  </ol>
+</div>
+
+<h3>Gömmeleri kullanmak ve sınırları</h3>
+<ul>
+  <li><strong>Düğüm sınıflandırma:</strong> etiketli düğümlerin $\mathbf z_v$'si üzerinde bir sınıflandırıcı eğitin, gerisini tahmin edin.</li>
+  <li><strong>Bağlantı tahmini:</strong> bir çifti $\mathbf z_u^{T}\mathbf z_v$ ile puanlayın ya da $\mathbf z_u \odot \mathbf z_v$ (eleman eleman çarpım) veya uç uca eklenmiş iki vektör üzerinde bir sınıflandırıcı eğitin.</li>
+  <li><strong>Çizge sınıflandırma:</strong> düğüm vektörlerini toplayın ya da ortalayın.</li>
+</ul>
+<p>Sığ gömmelerin üç sınırı vardır: düğüm başına öğrenilen bir vektör ($O(Nd)$ parametre, düğümler arasında hiçbir şey paylaşılmaz); <em>dönüştürücüdürler</em> (yeni bir düğümün, her şey yeniden eğitilene kadar vektörü olmaz); düğüm özniteliklerini yok sayarlar. Çizge sinir ağları üçünü de giderir.</p>
+
+<h2>Çizge sinir ağları</h2>
+<p>Bir ÇSA katmanı <em>mesaj</em> iletir: her düğüm kendi vektörünü komşularınınkiyle birleştirir (çizge evrişimli ağ, Kipf ve Welling 2017):</p>
+<div class="eq">$$h_v^{(l+1)} = \sigma\Big(W^{(l)} \cdot \operatorname{mean}\{h_u^{(l)} : u \in \{v\} \cup N(v)\}\Big).$$</div>
+<dl class="symbols">
+  <dt>$h_v^{(l)}$</dt><dd>$l$. katmandan sonra $v$ düğümünün vektörü; $h_v^{(0)}$ düğümün öznitelikleridir</dd>
+  <dt>$N(v)$</dt><dd>$v$'nin komşuları</dd>
+  <dt>$W^{(l)}$</dt><dd>öğrenilen, tüm düğümlerce paylaşılan ağırlık matrisi</dd>
+  <dt>$\sigma$</dt><dd>doğrusal olmayan fonksiyon (ör. ReLU)</dd>
+</dl>
+<ul>
+  <li><strong>Paylaşılan ağırlıklar:</strong> her düğüm için aynı $W^{(l)}$; bu yüzden model <em>tümevarımlıdır</em>: hiç görmediği bir düğüm için de vektör hesaplar.</li>
+  <li><strong>Derinlik = erişim:</strong> $l$ katmandan sonra bir düğüm $l$ uzaklığına kadarki düğümleri görür. 3. Bölüm'ün küçük dünya uzaklıklarıyla birkaç katman ağın çoğunu kapsar.</li>
+  <li><strong>Aşırı düzleşme:</strong> çok sayıda katman her şeyi aynı vektöre ortalar (aşağıdaki şekil).</li>
+  <li><strong>İfade gücü:</strong> mesaj ileten bir ÇSA, WL testinin ayıramadığı iki çizgeyi ayıramaz; GIN mimarisi WL'ye tam olarak denktir (Xu ve ark. 2019).</li>
+</ul>
+<p>Bu, düğümün komşularıyla birlikte ortalandığı en basit sürümdür. Dersin GCN katmanı düğümün kendisi için ayrı bir ağırlık tutar; bu katman, matris biçimi, eğitimi ve tümevarımsal kullanımı <a href="gnn.html">Çizge sinir ağları</a> sayfasındadır. Şekil, yalnızca ortalamayı göstermek için $W$ ve $\sigma$'yı atar.</p>
+<div data-fig id="fig-gnn"></div>
+
+<h2>Özet</h2>
+<table class="simple">
+  <thead><tr><th>Yöntem</th><th>Yakaladığı benzerlik</th><th>Düğüm özniteliklerini kullanır</th><th>Yeni düğümler</th></tr></thead>
+  <tbody>
+    <tr><td>merkezilikler, OK, Katz, WL</td><td>elle tasarlanır</td><td>elle, mümkün</td><td>evet</td></tr>
+    <tr><td>spektral (Laplasyen öz haritaları)</td><td>bağlı düğümler</td><td>hayır</td><td>hayır</td></tr>
+    <tr><td>DeepWalk, node2vec</td><td>rastgele yürüyüşlerde birlikte görünme</td><td>hayır</td><td>hayır</td></tr>
+    <tr><td>çizge sinir ağları</td><td>görev için öğrenilir</td><td>evet</td><td>evet</td></tr>
+  </tbody>
+</table>
+
+<div class="callout connect">
+  <ul>
+    <li><strong>Genelleştirir:</strong> <a href="communities.html">spektral ikiye bölmeyi</a>; bir özvektör böler, birkaçı gömer.</li>
+    <li><strong>Ortak komşular</strong> <a href="ch2-clustering.html">kümelenmeye</a> dayanır: yalnızca üçgenlerin kapandığı yerde işe yarar.</li>
+    <li><strong>Tercihli bağlanma puanı</strong> <a href="ch5-preview.html">BA kuralını</a> tahmine uygular; <strong>PageRank</strong>, DeepWalk'unki gibi bir rastgele yürüyüştür.</li>
+    <li><strong>Aşırı düzleşme</strong>, DeepWalk'un örneklediği aynı yürüyüşün dengeye ulaşmasıdır.</li>
+  </ul>
+</div>
+
+<div class="callout discuss" data-beyond="Kitapta yok: Kovács ve ark. 2019">
+  <p>Ortak komşu puanları, arkadaşların arkadaşlarının arkadaş olduğunu varsayar. Bu nerede başarısız olmalı?</p>
+  <div class="hint">Kümelenmiş sosyal ağlara (iş birliği, telefon aramaları) uyar. Bir eşi paylaşan proteinler çoğu zaman aynı bağlanma bölgesi için yarışır ve birbirine bağlanmaz; Kovács ve ark. (Nat. Commun. 2019) bunun yerine üç uzunluklu yolları sayar. Elektrik şebekesinde neredeyse hiç üçgen yoktur.</div>
+</div>
+
+<div class="quiz" data-answer="2">
+  <p>Basit bir çizge sinir ağının her katmanı bir düğümün değerini komşularınınkiyle ortalar. Çok sayıda katmandan sonra her düğümün değeri neredeyse aynıdır. Bu etkinin adı nedir?</p>
+  <ol>
+    <li data-why="Aşırı uyum eğitim verisiyle ilgilidir, ortalamanın derinliğiyle değil.">Aşırı uyum</li>
+    <li>Aşırı düzleşme</li>
+    <li data-why="Perkolasyon silme altında bağlılıkla ilgilidir.">Perkolasyon</li>
+    <li data-why="Asortatiflik bir derece korelasyonudur.">Asortatiflik</li>
+  </ol>
+  <div class="explain">Tekrarlanan ortalama bir sabite yakınsar; başlangıç etiketleri kaybolur. Artık bağlantılar ve dikkat (attention) buna karşı koyar.</div>
+</div>
+<div class="quiz" data-answer="1">
+  <p>İki katmanlı bir çizge sinir ağında hangi düğümler $v$ düğümünün çıktısını etkileyebilir?</p>
+  <ol>
+    <li>2 uzaklık içindeki düğümler</li>
+    <li data-why="Her katman bir adım daha uzağa ulaşır.">Yalnızca komşular</li>
+    <li data-why="İki katman iki adıma ulaşır.">Tüm düğümler</li>
+    <li data-why="Her katman komşuları karıştırır.">Yalnızca $v$</li>
+  </ol>
+  <div class="explain">Her katman komşuluğa bir adım ekler.</div>
+</div>
+<div class="quiz" data-answer="4">
+  <p>Ağın farklı bölgelerindeki iki merkez düğümün benzer vektörler aldığı (yapısal roller), aynı topluluktaki düğümlerin değil, node2vec gömmeleri istiyorsunuz. Geri dönüş ve iç-dış parametrelerini nasıl ayarlarsınız?</p>
+  <ol>
+    <li data-why="Küçük q yürüyüşü dışa gönderir (derinlik öncelikli); bu toplulukları yakalar.">Küçük $q$</li>
+    <li data-why="p geri dönmeyi denetler, yürüyüşün yerel kalıp kalmadığını değil; p = q = 1 sade DeepWalk'tur.">$p = q = 1$</li>
+    <li data-why="Büyük p yalnızca geri dönmeyi caydırır; dışa çekişi q belirler.">Büyük $p$ ve küçük $q$</li>
+    <li>Büyük $q$, böylece yürüyüşler başladıkları yere yakın kalır (genişlik öncelikli) ve her düğümün yerel yapısını betimler</li>
+  </ol>
+  <div class="explain">Genişlik öncelikli yürüyüşler bir düğümün yakın komşuluğunu örnekler; bu yüzden yerel yapısı benzer düğümler, nerede olurlarsa olsunlar, benzer bağlamlar alır. Derinlik öncelikli yürüyüşler bir bölgeyi örnekler; bu toplulukları yakalar.</div>
+</div>
+</div></body></html>

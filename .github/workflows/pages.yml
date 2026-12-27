@@ -1,0 +1,93 @@
+name: Test, build and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04 # the pinned Playwright has no Chromium for newer images
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The MySQL engine of the database course is rebuilt only when its sources change. Reusing the same bytes keeps its
+      # content hash (vendor/mysql/engine.json) the same, so visitors keep the copy they already downloaded.
+      - name: Restore the MySQL engine built from the same sources
+        id: engine
+        uses: actions/cache@v4
+        with:
+          path: |
+            courses/database-systems/engine/dist/mysql.wasm
+            courses/database-systems/engine/dist/wasm_exec.js
+          key: engine-${{ hashFiles('courses/database-systems/engine/main.go', 'courses/database-systems/engine/go.*', 'courses/database-systems/engine/build.sh', 'courses/database-systems/engine/patches/**') }}
+
+      - uses: actions/setup-go@v6
+        if: steps.engine.outputs.cache-hit != 'true'
+        with:
+          go-version-file: courses/database-systems/engine/go.mod
+          cache-dependency-path: courses/database-systems/engine/go.sum
+
+      - name: Build the MySQL engine (go-mysql-server to WebAssembly)
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: npm run engine
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Walk through the built site in Chromium
+        run: |
+          npm install --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+          node scripts/journeys.mjs
+          node scripts/verify.mjs
+
+      - name: Keep the screenshots of failed walks
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-output
+          path: verify-output/
+          if-no-files-found: ignore
+
+      - name: Upload the site
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

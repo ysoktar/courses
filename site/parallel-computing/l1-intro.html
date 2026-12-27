@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neden paralel? Paralel makine türleri · Lecture 1 · Giriş · Paralel Hesaplama</title>
+<meta name="description" content="Lecture 1: Moore yasası, güç duvarı, çok çekirdek, GPGPU, Flynn taksonomisi, paylaşımlı ve dağıtık bellek MIMD, CPU vs GPU, Blackwell, speedup, verim, Amdahl ve Gustafson-Barsis, gecikme ve throughput.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+<script type="module" src="js/learning-widgets.js"></script>
+</head>
+<body data-page="l1-intro">
+<main><div class="content">
+
+<h1>Neden paralel? Paralel makine türleri</h1>
+<p class="lead">Neden artık her şey çok çekirdekli? Paralel makineler nasıl sınıflandırılır, ve paralel bir programın ne kadar hızlanabileceğini ne sınırlar?</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Frekans artışının neden durduğunu (güç duvarı) ve çok çekirdeğe geçişi açıklamak.</li>
+    <li>Flynn taksonomisindeki dört sınıfı ve paylaşımlı/dağıtık bellek MIMD farkını söylemek.</li>
+    <li>CPU ile GPU'nun aynı silikonu neden farklı harcadığını özetlemek.</li>
+  </ul>
+</div>
+
+<div class="callout why" data-label="Büyük resim">
+  <p><strong>Bir mutfak düşünün.</strong> Yıllarca yemekler, aşçı her yıl daha hızlı çalıştığı için hızlandı (saat frekansı). Sonra aşçı hızlanamaz oldu: mutfak fazla ısınıyor (güç duvarı). Çözüm <strong>daha çok aşçı</strong> (çok çekirdek); bedeli de şu: tarifin bazı adımları sıralıdır ve aşçılar birbirini bekleyip malzeme paylaşır.</p>
+  <p>Bu ders bu hikâyenin üç sorusunu cevaplar: <strong>neden</strong> çok çekirdeğe geçtik (Moore, güç duvarı), paralel makineler <strong>nasıl sınıflanır</strong> (Flynn, paylaşımlı/dağıtık bellek, CPU/GPU) ve aşçı sayısını artırınca <strong>ne kadar hızlanırız</strong> (speedup, verim, Amdahl, Gustafson). İlk ikisi bu sayfada, üçüncüsü <a href="l1-performance.html">1.2</a>'de.</p>
+</div>
+
+<h2>Moore yasası ve güç duvarı</h2>
+<ul>
+  <li><strong>Moore yasası</strong> (Gordon Moore, 1970'ler): entegre devredeki transistör sayısı yaklaşık <strong>iki yılda bir iki katına</strong> çıkar. Frekans değil, transistör sayısı.</li>
+  <li>Frekans tek başına karşılaştırma ölçütü değil: işlemler farklı sayıda saat çevrimi sürer (x86-64'te 32-bit tamsayı toplama 1, 32-bit FP çarpma 4 saat çevrimi).</li>
+  <li>Uzun süre transistör artışına frekans artışı eşlik etti; ama yüksek frekans = daha çok ısı. Isıyı azaltmak için işlemcinin çalışma voltajı düşürüldü (~1,29 V'a kadar) ama yetmedi. <strong>2004–2005 civarında frekans 2–4 GHz'de tavan yaptı</strong>: Intel'den Pat Gelsinger'in önceden uyardığı <strong>güç duvarı</strong>.</li>
+  <li>Geriye kalan yol: yongaya daha çok mantık ve <strong>çekirdek</strong> koymak. İlk çift çekirdekli tek yonga: IBM Power 4 (2001). Bu, anakarta birden çok işlemci takılan (çok soketli) sistemlerin tek yongaya taşınmış hâlidir.</li>
+  <li><strong>GPGPU</strong>: tek GPU çekirdeği CPU çekirdeğinden zayıf ama yüzlerce/binlerce çekirdek + yüksek bant genişlikli bellek → kat kat hız. Ayrıca watt başına daha çok iş (<strong>GFLOP/Watt</strong>). Bu önemlidir, çünkü sunucu ve bulutta bir işlemcinin ömrü boyunca harcadığı elektriğin parası, işlemcinin kendi fiyatını aşabilir.</li>
+  <li>Bedava değil: çok çekirdek <strong>çok thread'li, paralel kod</strong> ister; algoritmaların yeniden tasarlanması ve yeni API'ler (CUDA, OpenCL) gerekir.</li>
+</ul>
+
+<h2>Flynn taksonomisi</h2>
+<p>Michael Flynn (1966): makineler (1) aynı anda kaç veri öğesi işleyebildiklerine ve (2) aynı anda kaç farklı komut çalıştırabildiklerine göre sınıflanır.</p>
+<table class="simple">
+  <thead><tr><th>Sınıf</th><th>Açıklama</th></tr></thead>
+  <tbody>
+    <tr><td><strong>SISD</strong></td><td>Basit sıralı makine: bir anda tek komut, tek veri.</td></tr>
+    <tr><td><strong>SIMD</strong></td><td>Her komut bir veri kümesine uygulanır; ilk örnekler vektör işlemciler.</td></tr>
+    <tr><td><strong>MISD</strong></td><td>Normalde anlamsız; hata toleransı gereken sistemlerde (askerî, havacılık) aynı veri birden çok makinede işlenip çoğunluk kararı verilir.</td></tr>
+    <tr><td><strong>MIMD</strong></td><td>En çok yönlü sınıf. GPU'lar dahil çok çekirdekli makineler.</td></tr>
+  </tbody>
+</table>
+<figure class="memmap" role="img" aria-label="Flynn taksonomisi şeması">
+<p class="fig-label"><span>Şema</span> Flynn taksonomisi: 2 × 2 tablo</p>
+<p class="fig-how">Yatay eksen aynı anda işlenen veri akışı, dikey eksen aynı anda çalışan komut akışı sayısı. Her hücrede o sınıfın küçük bir modeli.</p>
+<div class="oc-scroll"><svg viewBox="0 10 760 328" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrfl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="450" y="30" text-anchor="middle">veri akışı sayısı →</text>
+<text class="oc-s" x="310.0" y="52" text-anchor="middle">tek veri</text>
+<text class="oc-s" x="590.0" y="52" text-anchor="middle">çok veri</text>
+<text class="oc-s" x="20" y="124.0">tek komut</text>
+<text class="oc-s" x="20" y="244.0">çok komut</text>
+<text class="oc-t" x="0" y="0" transform="translate(150 184) rotate(-90)" text-anchor="middle">komut akışı sayısı →</text>
+<rect class="oc-box" x="174.0" y="68.0" width="272.0" height="112.0" rx="6" style="fill:color-mix(in srgb,var(--s1) 10%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-h" x="186" y="92">SISD</text>
+<text class="oc-s" x="186" y="112">tek çekirdekli sıralı CPU</text>
+<rect class="oc-blk" x="190.0" y="136.0" width="30.0" height="12.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 45%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="205" y="146" text-anchor="middle" style="font-size:10px;fill:var(--text)">I</text>
+<rect class="oc-free" x="380.0" y="136.0" width="30.0" height="12.0" rx="2"/>
+<text class="oc-s" x="395" y="146" text-anchor="middle" style="font-size:10px">D</text>
+<line x1="222.0" y1="142.0" x2="378.0" y2="142.0" style="stroke:var(--s1);stroke-width:1.2"/>
+<rect class="oc-box" x="454.0" y="68.0" width="272.0" height="112.0" rx="6" style="fill:color-mix(in srgb,var(--s3) 10%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-h" x="466" y="92">SIMD</text>
+<text class="oc-s" x="466" y="112">vektör birimi, GPU warp'ı</text>
+<rect class="oc-blk" x="470.0" y="136.0" width="30.0" height="12.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="485" y="146" text-anchor="middle" style="font-size:10px;fill:var(--text)">I</text>
+<rect class="oc-free" x="660.0" y="115.0" width="30.0" height="12.0" rx="2"/>
+<text class="oc-s" x="675" y="125" text-anchor="middle" style="font-size:10px">D</text>
+<rect class="oc-free" x="660.0" y="130.0" width="30.0" height="12.0" rx="2"/>
+<text class="oc-s" x="675" y="140" text-anchor="middle" style="font-size:10px">D</text>
+<rect class="oc-free" x="660.0" y="145.0" width="30.0" height="12.0" rx="2"/>
+<text class="oc-s" x="675" y="155" text-anchor="middle" style="font-size:10px">D</text>
+<rect class="oc-free" x="660.0" y="160.0" width="30.0" height="12.0" rx="2"/>
+<text class="oc-s" x="675" y="170" text-anchor="middle" style="font-size:10px">D</text>
+<line x1="502.0" y1="142.0" x2="658.0" y2="121.0" style="stroke:var(--s3);stroke-width:1.2"/>
+<line x1="502.0" y1="142.0" x2="658.0" y2="136.0" style="stroke:var(--s3);stroke-width:1.2"/>
+<line x1="502.0" y1="142.0" x2="658.0" y2="151.0" style="stroke:var(--s3);stroke-width:1.2"/>
+<line x1="502.0" y1="142.0" x2="658.0" y2="166.0" style="stroke:var(--s3);stroke-width:1.2"/>
+<rect class="oc-box" x="174.0" y="188.0" width="272.0" height="112.0" rx="6" style="fill:color-mix(in srgb,var(--s7) 10%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-h" x="186" y="212">MISD</text>
+<text class="oc-s" x="186" y="232">nadir: yedekli sistemler</text>
+<rect class="oc-blk" x="190.0" y="242.0" width="30.0" height="12.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 45%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="205" y="252" text-anchor="middle" style="font-size:10px;fill:var(--text)">I</text>
+<rect class="oc-blk" x="190.0" y="257.0" width="30.0" height="12.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 45%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="205" y="267" text-anchor="middle" style="font-size:10px;fill:var(--text)">I</text>
+<rect class="oc-blk" x="190.0" y="272.0" width="30.0" height="12.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 45%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="205" y="282" text-anchor="middle" style="font-size:10px;fill:var(--text)">I</text>
+<rect class="oc-free" x="380.0" y="256.0" width="30.0" height="12.0" rx="2"/>
+<text class="oc-s" x="395" y="266" text-anchor="middle" style="font-size:10px">D</text>
+<line x1="222.0" y1="248.0" x2="378.0" y2="262.0" style="stroke:var(--s7);stroke-width:1.2"/>
+<line x1="222.0" y1="263.0" x2="378.0" y2="262.0" style="stroke:var(--s7);stroke-width:1.2"/>
+<line x1="222.0" y1="278.0" x2="378.0" y2="262.0" style="stroke:var(--s7);stroke-width:1.2"/>
+<rect class="oc-box" x="454.0" y="188.0" width="272.0" height="112.0" rx="6" style="fill:color-mix(in srgb,var(--s2) 10%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-h" x="466" y="212">MIMD</text>
+<text class="oc-s" x="466" y="232">çok çekirdekli CPU, kümeler</text>
+<rect class="oc-blk" x="470.0" y="242.0" width="30.0" height="12.0" rx="2" style="fill:color-mix(in srgb,var(--s2) 45%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="485" y="252" text-anchor="middle" style="font-size:10px;fill:var(--text)">I</text>
+<rect class="oc-blk" x="470.0" y="257.0" width="30.0" height="12.0" rx="2" style="fill:color-mix(in srgb,var(--s2) 45%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="485" y="267" text-anchor="middle" style="font-size:10px;fill:var(--text)">I</text>
+<rect class="oc-blk" x="470.0" y="272.0" width="30.0" height="12.0" rx="2" style="fill:color-mix(in srgb,var(--s2) 45%,var(--surface));stroke:var(--s2)"/>
+<text class="oc-s" x="485" y="282" text-anchor="middle" style="font-size:10px;fill:var(--text)">I</text>
+<rect class="oc-free" x="660.0" y="242.0" width="30.0" height="12.0" rx="2"/>
+<text class="oc-s" x="675" y="252" text-anchor="middle" style="font-size:10px">D</text>
+<rect class="oc-free" x="660.0" y="257.0" width="30.0" height="12.0" rx="2"/>
+<text class="oc-s" x="675" y="267" text-anchor="middle" style="font-size:10px">D</text>
+<rect class="oc-free" x="660.0" y="272.0" width="30.0" height="12.0" rx="2"/>
+<text class="oc-s" x="675" y="282" text-anchor="middle" style="font-size:10px">D</text>
+<line x1="502.0" y1="248.0" x2="658.0" y2="248.0" style="stroke:var(--s2);stroke-width:1.2"/>
+<line x1="502.0" y1="263.0" x2="658.0" y2="263.0" style="stroke:var(--s2);stroke-width:1.2"/>
+<line x1="502.0" y1="278.0" x2="658.0" y2="278.0" style="stroke:var(--s2);stroke-width:1.2"/>
+<text class="oc-s" x="170" y="326">I = komut akışı, D = veri öğesi, çizgi = hangi komut hangi veriye uygulanır</text>
+</svg></div>
+<figcaption>Bir GPU'nun tek warp'ı SIMD'dir (aynı komut, 32 veri); birden çok bağımsız SM'si olan bütün GPU ise MIMD gibi davranır.</figcaption>
+</figure>
+
+<h3>Paylaşımlı ve dağıtık bellek MIMD</h3>
+<ul>
+  <li><strong>Paylaşımlı bellek MIMD:</strong> herkesin eriştiği ortak bellek. İletişim ucuz, ama bellek ölçeklenmeyi sınırlar.<ul><li><strong>NUMA:</strong> bellek CPU'lar arasında bölünür; yerel hızlı, uzak yavaş, adresleme ortak (birkaç on CPU'ya kadar).</li><li><strong>SMP:</strong> tüm CPU'lar eşdeğer. <strong>Master-worker:</strong> bazı işlemciler yardımcı işlemci gibi özel iş yapar (GPU'lu sistemler buna benzer, ama çoğunda CPU ve GPU bellekleri ayrı).</li></ul></li>
+  <li><strong>Dağıtık bellek (shared-nothing) MIMD:</strong> her işlemcinin özel belleği var, <strong>mesajlaşarak</strong> iletişim kurarlar. İletişim pahalı, ama tek bir paylaşılan ortam olmadığı için pratikte (alan ve enerji dışında) sınırsız ölçeklenir.</li>
+</ul>
+<table class="simple">
+  <thead><tr><th>Özellik</th><th>Paylaşımlı bellek</th><th>Dağıtık bellek</th></tr></thead>
+  <tbody>
+    <tr><td>Bellek modeli</td><td>Ortak adres uzayı</td><td>Her işlemcide özel yerel bellek</td></tr>
+    <tr><td>İletişim</td><td>Paylaşılan değişkenler</td><td>Mesajlaşma (MPI vb.)</td></tr>
+    <tr><td>Örnek</td><td>Çok çekirdekli CPU, SMP sunucu</td><td>HPC ve bulut kümeleri, veri merkezleri</td></tr>
+    <tr><td>Ölçeklenebilirlik</td><td>Sınırlı (onlar–yüzler çekirdek)</td><td>Çok yüksek (binler–milyonlar)</td></tr>
+    <tr><td>Programlama</td><td>Daha kolay</td><td>Daha zor (veriyi açıkça dağıtmak)</td></tr>
+    <tr><td>Darboğaz</td><td>Bellek bant genişliği, önbellek tutarlılığı</td><td>Ağ gecikmesi, iletişim maliyeti</td></tr>
+  </tbody>
+</table>
+
+<figure class="memmap" role="img" aria-label="Paylaşımlı ve dağıtık bellek şeması">
+<p class="fig-label"><span>Şema</span> Paylaşımlı ve dağıtık bellek MIMD</p>
+<p class="fig-how">Solda bütün CPU'lar tek belleğe bağlı; sağda her CPU'nun kendi belleği var ve başkasının verisine ancak ağ üzerinden mesajla ulaşır.</p>
+<div class="oc-scroll"><svg viewBox="0 10 760 234" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrsd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="10" y="30">Paylaşımlı bellek</text>
+<rect class="oc-blk" x="20.0" y="50.0" width="64.0" height="34.0" rx="4"/>
+<text class="oc-t" x="52" y="72" text-anchor="middle">CPU 0</text>
+<line x1="52.0" y1="84.0" x2="52.0" y2="112.0" style="stroke:var(--text-2);stroke-width:1.5"/>
+<rect class="oc-blk" x="104.0" y="50.0" width="64.0" height="34.0" rx="4"/>
+<text class="oc-t" x="136" y="72" text-anchor="middle">CPU 1</text>
+<line x1="136.0" y1="84.0" x2="136.0" y2="112.0" style="stroke:var(--text-2);stroke-width:1.5"/>
+<rect class="oc-blk" x="188.0" y="50.0" width="64.0" height="34.0" rx="4"/>
+<text class="oc-t" x="220" y="72" text-anchor="middle">CPU 2</text>
+<line x1="220.0" y1="84.0" x2="220.0" y2="112.0" style="stroke:var(--text-2);stroke-width:1.5"/>
+<rect class="oc-blk" x="272.0" y="50.0" width="64.0" height="34.0" rx="4"/>
+<text class="oc-t" x="304" y="72" text-anchor="middle">CPU 3</text>
+<line x1="304.0" y1="84.0" x2="304.0" y2="112.0" style="stroke:var(--text-2);stroke-width:1.5"/>
+<rect class="oc-free" x="20.0" y="112.0" width="316.0" height="22.0" rx="3"/>
+<text class="oc-s" x="178" y="127" text-anchor="middle">ortak veri yolu / ağ</text>
+<line x1="178.0" y1="134.0" x2="178.0" y2="152.0" style="stroke:var(--text-2);stroke-width:1.5"/>
+<rect class="oc-mem" x="20.0" y="152.0" width="316.0" height="40.0" rx="4" style="fill:color-mix(in srgb,var(--s4) 18%,var(--surface));stroke:var(--s4);stroke-dasharray:none"/>
+<text class="oc-t" x="178" y="177" text-anchor="middle">tek bellek, ortak adres uzayı</text>
+<text class="oc-s" x="20" y="214" style="fill:var(--text)">iletişim: paylaşılan değişkenler (ucuz)</text>
+<text class="oc-s" x="20" y="232">darboğaz: bellek yolu → ölçek sınırlı</text>
+<text class="oc-t" x="400" y="30">Dağıtık bellek</text>
+<rect class="oc-blk" x="400.0" y="50.0" width="64.0" height="34.0" rx="4"/>
+<text class="oc-t" x="432" y="72" text-anchor="middle">CPU 0</text>
+<line x1="432.0" y1="84.0" x2="432.0" y2="96.0" style="stroke:var(--text-2);stroke-width:1.5"/>
+<rect class="oc-mem" x="400.0" y="96.0" width="64.0" height="30.0" rx="4" style="fill:color-mix(in srgb,var(--s4) 18%,var(--surface));stroke:var(--s4);stroke-dasharray:none"/>
+<text class="oc-s" x="432" y="116" text-anchor="middle" style="fill:var(--text)">bellek</text>
+<line x1="432.0" y1="126.0" x2="432.0" y2="152.0" style="stroke:var(--text-2);stroke-width:1.5"/>
+<rect class="oc-blk" x="488.0" y="50.0" width="64.0" height="34.0" rx="4"/>
+<text class="oc-t" x="520" y="72" text-anchor="middle">CPU 1</text>
+<line x1="520.0" y1="84.0" x2="520.0" y2="96.0" style="stroke:var(--text-2);stroke-width:1.5"/>
+<rect class="oc-mem" x="488.0" y="96.0" width="64.0" height="30.0" rx="4" style="fill:color-mix(in srgb,var(--s4) 18%,var(--surface));stroke:var(--s4);stroke-dasharray:none"/>
+<text class="oc-s" x="520" y="116" text-anchor="middle" style="fill:var(--text)">bellek</text>
+<line x1="520.0" y1="126.0" x2="520.0" y2="152.0" style="stroke:var(--text-2);stroke-width:1.5"/>
+<rect class="oc-blk" x="576.0" y="50.0" width="64.0" height="34.0" rx="4"/>
+<text class="oc-t" x="608" y="72" text-anchor="middle">CPU 2</text>
+<line x1="608.0" y1="84.0" x2="608.0" y2="96.0" style="stroke:var(--text-2);stroke-width:1.5"/>
+<rect class="oc-mem" x="576.0" y="96.0" width="64.0" height="30.0" rx="4" style="fill:color-mix(in srgb,var(--s4) 18%,var(--surface));stroke:var(--s4);stroke-dasharray:none"/>
+<text class="oc-s" x="608" y="116" text-anchor="middle" style="fill:var(--text)">bellek</text>
+<line x1="608.0" y1="126.0" x2="608.0" y2="152.0" style="stroke:var(--text-2);stroke-width:1.5"/>
+<rect class="oc-blk" x="664.0" y="50.0" width="64.0" height="34.0" rx="4"/>
+<text class="oc-t" x="696" y="72" text-anchor="middle">CPU 3</text>
+<line x1="696.0" y1="84.0" x2="696.0" y2="96.0" style="stroke:var(--text-2);stroke-width:1.5"/>
+<rect class="oc-mem" x="664.0" y="96.0" width="64.0" height="30.0" rx="4" style="fill:color-mix(in srgb,var(--s4) 18%,var(--surface));stroke:var(--s4);stroke-dasharray:none"/>
+<text class="oc-s" x="696" y="116" text-anchor="middle" style="fill:var(--text)">bellek</text>
+<line x1="696.0" y1="126.0" x2="696.0" y2="152.0" style="stroke:var(--text-2);stroke-width:1.5"/>
+<rect class="oc-free" x="400.0" y="152.0" width="328.0" height="40.0" rx="4"/>
+<text class="oc-t" x="564" y="177" text-anchor="middle">ağ: mesajlar (MPI)</text>
+<text class="oc-s" x="400" y="214" style="fill:var(--text)">iletişim: açık mesaj (pahalı)</text>
+<text class="oc-s" x="400" y="232">ortak ortam yok → binlerce düğüme ölçeklenir</text>
+</svg></div>
+<figcaption>CPU ile GPU'su olan bir bilgisayar ikisinin karışımıdır: CPU çekirdekleri ana belleği paylaşır, GPU'nun ise ayrı belleği vardır ve veri PCIe üzerinden açıkça kopyalanır (Lecture 4–5).</figcaption>
+</figure>
+
+<h2>Modern işlemciler: CPU ve GPU</h2>
+<div class="two-col">
+  <div><p><strong>CPU:</strong> (1) büyük, çok seviyeli önbellekler, (2) az sayıda karmaşık (pipeline'lı) ALU, (3) ana bellekten veri beklerken durmamak için karmaşık komut çözme ve tahmin donanımı. <strong>Gecikme</strong> odaklı.</p></div>
+  <div><p><strong>GPU:</strong> (1) küçük önbellekler, (2) paralel çalışan çok sayıda basit ALU (grafikte veri yeniden kullanımı az, programlar basit), (3) çekirdekleri beslemek için çok geniş, hızlı bellek yolları. <strong>Throughput</strong> odaklı.</p></div>
+</div>
+<figure class="memmap" role="img" aria-label="CPU ve GPU yonga alanı şeması">
+<p class="fig-label"><span>Şema</span> CPU ve GPU silikonu nasıl harcar?</p>
+<p class="fig-how">İki yonganın alanı aynı. Renk, alanın neye ayrıldığını gösterir.</p>
+<div class="oc-scroll"><svg viewBox="0 10 760 270" width="100%">
+  <style>
+    .oc-box{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}
+    .oc-grid{fill:color-mix(in srgb,var(--s1) 8%,var(--surface));stroke:var(--s1);stroke-width:1.5}
+    .oc-sm{fill:color-mix(in srgb,var(--accent) 7%,var(--surface));stroke:var(--accent);stroke-width:1.5}
+    .oc-blk{fill:color-mix(in srgb,var(--s1) 28%,var(--surface));stroke:var(--s1)}
+    .oc-wait{fill:none;stroke:var(--text-3,var(--text-2));stroke-dasharray:4 3}
+    .oc-run{fill:color-mix(in srgb,var(--s3) 55%,var(--surface));stroke:var(--s3)}
+    .oc-mem{fill:color-mix(in srgb,var(--s4) 16%,var(--surface));stroke:var(--s4);stroke-dasharray:3 2}
+    .oc-seg{fill:color-mix(in srgb,var(--s1) 30%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-seg2{fill:color-mix(in srgb,var(--s1) 18%,var(--surface));stroke:var(--surface);stroke-width:1.5}
+    .oc-free{fill:var(--surface-2);stroke:var(--border)}
+    .oc-hot{fill:none;stroke:var(--s8);stroke-width:2}
+    .oc-ln{stroke:var(--text-2);stroke-width:1.5;fill:none}
+    .oc-t{font:600 13px var(--font);fill:var(--text)}
+    .oc-s{font:12px var(--font);fill:var(--text-2)}
+    .oc-h{font:700 14px var(--font);fill:var(--text)}
+    .oc-r{font:700 13px var(--font);fill:var(--s8)}
+    .oc-ok{font:700 13px var(--font);fill:var(--s3)}
+  </style>
+  <defs><marker id="oc-arrcg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs>
+<text class="oc-t" x="20" y="30">CPU</text>
+<text class="oc-s" x="350" y="30" text-anchor="end">gecikme odaklı</text>
+<rect class="oc-box" x="20.0" y="40.0" width="330.0" height="200.0" rx="6"/>
+<rect class="oc-blk" x="28.0" y="48.0" width="150.0" height="80.0" rx="3" style="fill:color-mix(in srgb,var(--s7) 30%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-t" x="103" y="92" text-anchor="middle">kontrol</text>
+<rect class="oc-blk" x="186.0" y="48.0" width="72.0" height="36.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="222" y="71" text-anchor="middle" style="fill:var(--text)">ALU</text>
+<rect class="oc-blk" x="186.0" y="90.0" width="72.0" height="36.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="222" y="113" text-anchor="middle" style="fill:var(--text)">ALU</text>
+<rect class="oc-blk" x="264.0" y="48.0" width="72.0" height="36.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="300" y="71" text-anchor="middle" style="fill:var(--text)">ALU</text>
+<rect class="oc-blk" x="264.0" y="90.0" width="72.0" height="36.0" rx="3" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="300" y="113" text-anchor="middle" style="fill:var(--text)">ALU</text>
+<rect class="oc-blk" x="28.0" y="136.0" width="314.0" height="96.0" rx="3" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-t" x="185" y="189" text-anchor="middle">büyük önbellek (L1/L2/L3)</text>
+<text class="oc-t" x="410" y="30">GPU</text>
+<text class="oc-s" x="740" y="30" text-anchor="end">throughput odaklı</text>
+<rect class="oc-box" x="410.0" y="40.0" width="330.0" height="200.0" rx="6"/>
+<rect class="oc-blk" x="418.0" y="48.0" width="22.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 30%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="442.0" y="48.0" width="14.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1)"/>
+<rect class="oc-blk" x="460.0" y="48.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="479.6" y="48.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="499.2" y="48.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="518.8" y="48.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="538.4" y="48.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="558.0" y="48.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="577.6" y="48.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="597.2" y="48.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="616.8" y="48.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="636.4" y="48.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="656.0" y="48.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="675.6" y="48.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="695.2" y="48.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="714.8" y="48.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="418.0" y="71.5" width="22.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 30%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="442.0" y="71.5" width="14.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1)"/>
+<rect class="oc-blk" x="460.0" y="71.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="479.6" y="71.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="499.2" y="71.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="518.8" y="71.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="538.4" y="71.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="558.0" y="71.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="577.6" y="71.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="597.2" y="71.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="616.8" y="71.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="636.4" y="71.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="656.0" y="71.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="675.6" y="71.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="695.2" y="71.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="714.8" y="71.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="418.0" y="95.0" width="22.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 30%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="442.0" y="95.0" width="14.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1)"/>
+<rect class="oc-blk" x="460.0" y="95.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="479.6" y="95.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="499.2" y="95.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="518.8" y="95.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="538.4" y="95.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="558.0" y="95.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="577.6" y="95.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="597.2" y="95.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="616.8" y="95.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="636.4" y="95.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="656.0" y="95.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="675.6" y="95.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="695.2" y="95.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="714.8" y="95.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="418.0" y="118.5" width="22.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 30%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="442.0" y="118.5" width="14.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1)"/>
+<rect class="oc-blk" x="460.0" y="118.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="479.6" y="118.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="499.2" y="118.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="518.8" y="118.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="538.4" y="118.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="558.0" y="118.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="577.6" y="118.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="597.2" y="118.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="616.8" y="118.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="636.4" y="118.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="656.0" y="118.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="675.6" y="118.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="695.2" y="118.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="714.8" y="118.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="418.0" y="142.0" width="22.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 30%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="442.0" y="142.0" width="14.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1)"/>
+<rect class="oc-blk" x="460.0" y="142.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="479.6" y="142.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="499.2" y="142.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="518.8" y="142.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="538.4" y="142.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="558.0" y="142.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="577.6" y="142.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="597.2" y="142.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="616.8" y="142.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="636.4" y="142.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="656.0" y="142.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="675.6" y="142.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="695.2" y="142.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="714.8" y="142.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="418.0" y="165.5" width="22.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 30%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="442.0" y="165.5" width="14.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1)"/>
+<rect class="oc-blk" x="460.0" y="165.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="479.6" y="165.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="499.2" y="165.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="518.8" y="165.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="538.4" y="165.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="558.0" y="165.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="577.6" y="165.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="597.2" y="165.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="616.8" y="165.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="636.4" y="165.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="656.0" y="165.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="675.6" y="165.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="695.2" y="165.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="714.8" y="165.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="418.0" y="189.0" width="22.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 30%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="442.0" y="189.0" width="14.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1)"/>
+<rect class="oc-blk" x="460.0" y="189.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="479.6" y="189.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="499.2" y="189.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="518.8" y="189.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="538.4" y="189.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="558.0" y="189.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="577.6" y="189.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="597.2" y="189.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="616.8" y="189.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="636.4" y="189.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="656.0" y="189.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="675.6" y="189.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="695.2" y="189.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="714.8" y="189.0" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="418.0" y="212.5" width="22.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 30%,var(--surface));stroke:var(--s7)"/>
+<rect class="oc-blk" x="442.0" y="212.5" width="14.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 25%,var(--surface));stroke:var(--s1)"/>
+<rect class="oc-blk" x="460.0" y="212.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="479.6" y="212.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="499.2" y="212.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="518.8" y="212.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="538.4" y="212.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="558.0" y="212.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="577.6" y="212.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="597.2" y="212.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="616.8" y="212.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="636.4" y="212.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="656.0" y="212.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="675.6" y="212.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="695.2" y="212.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="714.8" y="212.5" width="17.0" height="19.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 45%,var(--surface));stroke:var(--s3)"/>
+<rect class="oc-blk" x="20.0" y="256.0" width="14.0" height="14.0" rx="2" style="fill:color-mix(in srgb,var(--s7) 40%,var(--surface));stroke:var(--s7)"/>
+<text class="oc-s" x="40" y="268" style="fill:var(--text)">kontrol (komut çözme, dal tahmini)</text>
+<rect class="oc-blk" x="284.4" y="256.0" width="14.0" height="14.0" rx="2" style="fill:color-mix(in srgb,var(--s3) 40%,var(--surface));stroke:var(--s3)"/>
+<text class="oc-s" x="304.4" y="268" style="fill:var(--text)">ALU</text>
+<rect class="oc-blk" x="344.2" y="256.0" width="14.0" height="14.0" rx="2" style="fill:color-mix(in srgb,var(--s1) 40%,var(--surface));stroke:var(--s1)"/>
+<text class="oc-s" x="364.2" y="268" style="fill:var(--text)">önbellek</text>
+</svg></div>
+<figcaption>CPU alanının çoğunu tek bir thread'i hızlı bitirmeye (önbellek, dal tahmini, sırasız yürütme) ayırır. GPU aynı alanı binlerce basit ALU'ya verir; bellek gecikmesini önbellekle değil, beklemekte olan thread'lerin yerine başkalarını çalıştırarak gizler (latency hiding).</figcaption>
+</figure>
+
+<h3>NVIDIA Blackwell</h3>
+<ul>
+  <li>NVIDIA'nın Hopper ve Ada Lovelace mimarilerinin ardılı; yapay zekâ ve yüksek başarımlı hesap (HPC) için. Çekirdekler <strong>SM</strong>'lerde gruplanır; her SM'de <strong>128 CUDA çekirdeği</strong> (SIMT) vardır ve her SM kendi programını çalıştırabilir (bloklar farklı SM'lerde bağımsız zamanlanır).</li>
+  <li>Hiyerarşi: GPU → <strong>GPC</strong> → <strong>TPC</strong> (her biri 2 SM) → SM. SM başına: 128 CUDA çekirdeği, 1 RT çekirdeği (ışın izleme), 4 Tensor çekirdeği (küçük matris çarpımları), 4 SFU (sin, exp gibi özel fonksiyonlar), 4 texture birimi, <strong>256 KB register dosyası</strong>, <strong>128 KB L1/shared</strong>, zamanlayıcılar. 64-bit FP throughput 32-bit'in yaklaşık yarısı.</li>
+  <li>B200 (Blackwell'in veri merkezi GPU'su): iki yonga, aralarında 10 TB/s'lik bağlantı (NV-HBI), 208 milyar transistör, 148 aktif SM = 18.944 CUDA çekirdeği, 592 Tensor çekirdeği.</li>
+</ul>
+<p>Diğer örnekler: <strong>AMD APU</strong> (CPU ve GPU aynı yongada, <strong>ortak bellek uzayı</strong> → veri aktarımı yok; AMD'nin HSA mimarisi gecikme odaklı birimleri (LCU, CPU çekirdekleri) ve throughput odaklı birimleri (TCU, GPU çekirdekleri) birlikte kullanır), Cell BE (PlayStation 3'ün işlemcisi), çok çekirdekli CPU'lar (72 çekirdekli TILE-Gx8072, Intel Xeon Phi).</p>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="2">
+  <p>2004–2005 civarında saat frekansının 2–4 GHz'de durmasının ana nedeni nedir?</p>
+  <ol>
+    <li data-why="Moore yasası transistör sayısı içindir ve o yıllarda da sürdü.">Moore yasası sona erdi.</li>
+    <li data-why="Doğru: yüksek frekans daha çok ısı demek; voltaj düşürmek de yetmedi (güç duvarı).">Güç ve ısı: güç duvarı.</li>
+    <li data-why="Bellek yavaşlığı ayrı bir sorundur; frekansı durduran ısıdır.">Bellek frekansı düştü.</li>
+    <li data-why="Çok çekirdek frekans durduktan sonra gelen çözümdür, nedeni değil.">Çok çekirdekli yongalar frekansı düşürmeyi zorunlu kıldı.</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="3">
+  <p>Bir GPU'nun warp'ı aynı komutu 32 thread'e farklı verilerle uyguluyor. Flynn taksonomisinde buna en yakın sınıf hangisi?</p>
+  <ol>
+    <li data-why="SISD tek komut, tek veri: sıralı tek çekirdek.">SISD</li>
+    <li data-why="MISD pratikte nadirdir (farklı komutlar, aynı veri).">MISD</li>
+    <li data-why="Doğru: tek komut, çok veri. GPU&#x27;nun SIMT modeli SIMD&#x27;nin thread&#x27;li hâlidir.">SIMD</li>
+    <li data-why="Bütün GPU birden çok bağımsız SM ile MIMD gibi davranabilir, ama tek warp SIMD&#x27;dir.">MIMD</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

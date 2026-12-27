@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Barabási–Albert model · From Graphs to Hubs</title>
+<meta name="description" content="Growth plus preferential attachment: how a node's degree grows and why the BA model gives γ = 3.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="From Graphs to Hubs">
+<meta property="og:title" content="The Barabási–Albert model · From Graphs to Hubs">
+<meta property="og:description" content="Growth plus preferential attachment: how a node's degree grows and why the BA model gives γ = 3.">
+<meta property="og:url" content="https://ysoktar.github.io/courses/graph-theory/ch5-preview.html">
+<meta property="og:image" content="https://ysoktar.github.io/courses/graph-theory/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../shared/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js" data-lang="runtime"></script>
+<script defer src="../shared/vendor/d3.min.js"></script>
+<script defer src="../shared/vendor/katex/katex.min.js"></script>
+<script defer src="../shared/vendor/katex/auto-render.min.js"></script>
+<script type="module" src="js/pages/ch5-preview.js"></script>
+</head>
+<body data-page="ch5-preview">
+<main><div class="content">
+
+<h1>The Barabási–Albert model</h1>
+<p class="lead">Chapter 4 showed that real networks have hubs, but not <em>why</em> they have them. The random network has no hubs, and the configuration model only reproduces the hubs we put into it. What simple process, repeated while a network grows, creates hubs on its own?</p>
+
+<div class="callout why">
+  <ul>
+    <li>The random network and the configuration model are <strong>descriptive</strong>: they tell us what a network with given properties looks like.</li>
+    <li>The Barabási–Albert (BA) model is <strong>mechanistic</strong>: it tells us how a network came to look that way.</li>
+    <li>A mechanism can predict how a network will grow, explain why unrelated systems share the same pattern, and show which change in the rules would remove it.</li>
+  </ul>
+</div>
+
+<h2>Growth and preferential attachment (Section 5.3)</h2>
+<ul>
+  <li><strong>Growth:</strong> new nodes keep arriving, such as new web pages, papers or users.</li>
+  <li><strong>Preferential attachment:</strong> newcomers link more often to nodes that already have many links.</li>
+</ul>
+<p>The model starts with $m_0$ linked nodes. At each step one new node arrives with $m \le m_0$ links, and each link attaches to an existing node $i$ with probability</p>
+<div class="eq">$$\Pi(k_i) = \frac{k_i}{\sum_j k_j}.$$</div>
+<dl class="symbols">
+  <dt>$\Pi(k_i)$</dt><dd>probability that one new link lands on node $i$</dd>
+  <dt>$k_i$</dt><dd>current degree of node $i$</dd>
+  <dt>$\sum_j k_j$</dt><dd>sum of all degrees, about $2mt$ after $t$ steps</dd>
+  <dt>$m$</dt><dd>number of links each new node brings</dd>
+</dl>
+<div class="callout example">
+  <p><strong>Worked example: who gets the next link?</strong></p>
+  <ol>
+    <li>Given: $m = 2$, after $t = 1{,}000$ steps.</li>
+    <li>Each step adds $m$ links and each link adds 2 to the total degree, so $\sum_j k_j \approx 2mt = 4{,}000$.</li>
+    <li>A node with 40 links: $\Pi = 40/4{,}000 = 1\%$ per new link. A node with 2 links: $2/4{,}000 = 0.05\%$.</li>
+    <li>Meaning: the hub is twenty times more likely to win each link, so it pulls further ahead: the rich get richer.</li>
+  </ol>
+</div>
+<p class="small"><strong>Time in networks</strong> (Box 5.2). The WWW added a page about every millisecond; the cell added a gene about every 200,000 years. To compare them we count <em>event time</em>: $t$ advances by one each time a node arrives, so $t = N$ in the BA model.</p>
+<div data-fig id="fig-grow"></div>
+<h3>Making the model precise: the linearized chord diagram (Box 5.1)</h3>
+<p>The definition above leaves details open: how the first $m_0$ nodes are linked, and whether a new node's $m$ links are added together (then two could land on the same node) or one by one. Bollobás and collaborators fixed this with the <strong>linearized chord diagram</strong> (LCD). For $m = 1$, start from an empty graph; at step $t$ add node $v_t$ and one link from it to node $v_i$ with probability</p>
+<div class="eq">$$P(i) = \begin{cases} \dfrac{k_i}{2t - 1} & 1 \le i \le t - 1 \\[2mm] \dfrac{1}{2t - 1} & i = t \ (\text{a self-loop}) \end{cases}$$</div>
+<p>The new link already counts towards $v_t$'s own degree, so the normalisation is $2t - 1$. Self-loops and multi-links are allowed, but their share vanishes as $t \to \infty$. For $m > 1$ the $m$ links are added one at a time in the same way.</p>
+<div class="callout example">
+  <p><strong>Worked example: the first three steps</strong> ($m = 1$).</p>
+  <ol>
+    <li>$t = 1$: node 1 can only link to itself, a self-loop, so $k_1 = 2$.</li>
+    <li>$t = 2$: node 2 links to node 1 with probability $k_1/3 = 2/3$, or to itself with $1/3$.</li>
+    <li>$t = 3$, if node 2 chose node 1 ($k_1 = 3$, $k_2 = 1$): node 3 links to node 1 with probability $3/5$, to node 2 with $1/5$, to itself with $1/5$. The hub is already three times as attractive.</li>
+  </ol>
+</div>
+
+
+<h2>Why the result is a power law (Sections 5.4–5.5)</h2>
+<p>Treat time $t$ and degree $k$ as continuous numbers (the continuum approximation). Then:</p>
+<ol>
+    <li>Each step brings $m$ links, each landing on $i$ with probability $\Pi(k_i)$, and the degrees add up to $\sum_j k_j = 2mt - m \approx 2mt$. So node $i$ grows at the rate $\dfrac{dk_i}{dt} = m\,\Pi(k_i) = \dfrac{m\,k_i}{2mt} = \dfrac{k_i}{2t}$.</li>
+  <li>Separate the variables, $\dfrac{dk_i}{k_i} = \dfrac{dt}{2t}$, and integrate from the arrival time $t_i$, when $k_i = m$: $\ln\dfrac{k_i}{m} = \tfrac12\ln\dfrac{t}{t_i}$, that is $k_i(t) = m\,(t/t_i)^{1/2}$. Its growth rate $dk_i/dt = m/(2\sqrt{t\,t_i})$ falls with time: fewer and fewer new links go to any one node.</li>
+  <li>A node has fewer than $k$ links if it arrived after $t_i = m^2 t/k^2$. Nodes arrive at a steady rate, so $P(K &lt; k) = 1 - m^2/k^2$.</li>
+  <li>Differentiating this with respect to $k$ gives $p_k \approx 2m^2 k^{-3}$.</li>
+</ol>
+<dl class="symbols">
+  <dt>$t$</dt><dd>time, counted as the number of nodes added</dd>
+  <dt>$t_i$</dt><dd>arrival time of node $i$</dd>
+  <dt>$1/2$</dt><dd>the dynamical exponent $\beta$: every degree grows like $\sqrt{t}$</dd>
+  <dt>$p_k$</dt><dd>fraction of nodes with degree $k$</dd>
+  <dt>$k^{-3}$</dt><dd>a power law with degree exponent $\gamma = 3$</dd>
+</dl>
+<p>Older nodes are further ahead, which is called the <em>first-mover advantage</em>. The exact solution (Eq. 5.11, Section 5.5; derived in Advanced Topic 5.A) is</p>
+<div class="eq">$$p_k = \frac{2m(m+1)}{k(k+1)(k+2)} \qquad (k \ge m).$$</div>
+<ul>
+  <li>The exponent is $\gamma = 3$ for every $m$ and every starting network.</li>
+  <li>The largest hub grows like $k_{\max} \sim m N^{1/2}$, the natural cutoff of a power law with $\gamma = 3$ (<a href="ch4-hubs.html">The largest hub</a>).</li>
+</ul>
+<div class="callout example">
+  <p>For $m = 2$, the exact formula gives $p_2 = \frac{2\cdot2\cdot3}{2\cdot3\cdot4} = \frac12$; in general $p_m = 2/(m+2)$. For $k = 10$ it gives $p_{10} = 0.009$, against $0.008$ from the continuum formula.</p>
+</div>
+<div data-fig id="fig-pk"></div>
+
+<p>Two more properties follow. The distribution is <strong>stationary</strong>: it does not depend on $t$ or $N$, which is why networks of very different age and size can share it. And its prefactor grows like $m(m+1) \approx m^2$, so $p_k/2m^2$ falls on a single curve for every $m$.</p>
+
+<div class="quiz" data-answer="2">
+  <p>In a BA network, node A arrived at $t = 100$ and node B at $t = 10{,}000$. At $t = 10^6$, about how many times more links does A have than B?</p>
+  <ol>
+    <li data-why="That is the ratio of the arrival times, but degrees grow only like the square root of time.">100 times</li>
+    <li>10 times</li>
+    <li data-why="The ratio is (t_B/t_A)^½ = 100^½, not 2.">2 times</li>
+    <li data-why="In the BA model the older node stays ahead forever.">The same number</li>
+  </ol>
+  <div class="explain">Since $k_i \propto (t/t_i)^{1/2}$, the ratio is $k_A/k_B = (t_B/t_A)^{1/2} = 10$ at every time $t$.</div>
+</div>
+<div class="quiz" data-answer="3">
+  <p>A growing network has 5,000 links, and a newcomer arrives with $m = 3$ links. What is the probability that one particular link of the newcomer lands on a given node with 50 links?</p>
+  <ol>
+    <li data-why="That would hold if every node were equally likely, but attachment favours high degree.">$1/N$</li>
+    <li data-why="Each link has two ends, so the degrees add up to 2L = 10,000, not 5,000.">1%</li>
+    <li>0.5%</li>
+    <li data-why="That is roughly the chance that any of three links lands there, not one particular link.">1.5%</li>
+  </ol>
+  <div class="explain">The degrees add up to $2L = 10{,}000$, so $\Pi = 50/10{,}000 = 0.5\%$.</div>
+</div>
+<div class="quiz" data-answer="1">
+  <p>In a large BA network where each new node brings $m = 2$ links, what share of the nodes have exactly 2 links, the minimum?</p>
+  <ol>
+    <li>About half</li>
+    <li data-why="A power law puts most of its weight on the smallest degrees, not almost none.">Almost none</li>
+    <li data-why="Then every node would have the same degree and there would be no hubs.">All of them</li>
+    <li data-why="The exact formula gives p_2 = 2·2·3/(2·3·4) = 1/2.">About 1%</li>
+  </ol>
+  <div class="explain">$p_2 = 1/2$: most nodes stay small, and only a few early nodes become hubs.</div>
+</div>
+<div class="quiz" data-answer="4">
+  <p>Why does the BA model give $\gamma = 3$ whatever the value of $m$?</p>
+  <ol>
+    <li data-why="The exponent is derived from the growth rule, not set by definition.">Because the exponent is defined to be 3</li>
+    <li data-why="The derivation never uses the size of the starting network.">Because the starting network has three nodes</li>
+    <li data-why="Degrees keep growing without limit in the BA model.">Because no node can have more than three links</li>
+    <li>Because $m$ cancels in the growth rate, $dk_i/dt = k_i/(2t)$</li>
+  </ol>
+  <div class="explain">More links per newcomer also means a proportionally larger total degree to compete with. Every node therefore grows with $\beta = 1/2$, and $\gamma = 1 + 1/\beta = 3$.</div>
+</div>
+<div class="quiz" data-answer="4">
+  <p>The BA model has $\gamma = 3$. How does its second moment $\langle k^2\rangle$ grow with the network size $N$?</p>
+  <ol>
+    <li data-why="A finite ⟨k²⟩ needs γ &gt; 3.">It stays finite</li>
+    <li data-why="Growth proportional to N would need γ close to 2.">Like $N$</li>
+    <li data-why="That is how the largest hub k_max grows, not ⟨k²⟩.">Like $N^{1/2}$</li>
+    <li>Like $\ln N$</li>
+  </ol>
+  <div class="explain">At $\gamma = 3$, $\langle k^2\rangle \sim \ln k_{\max} \sim \ln N$: the border case (<a href="ch4-exponent.html">The role of γ</a>).</div>
+</div>
+<div class="quiz" data-answer="1">
+  <p>In a large BA network where each new node brings $m = 3$ links, what fraction of the nodes have exactly 3 links?</p>
+  <ol>
+    <li>40%</li>
+    <li data-why="That is the share of nodes with more than 3 links.">60%</li>
+    <li data-why="That is the value of p_m for m = 2.">50%</li>
+    <li data-why="Most nodes keep only the m links they arrived with, so the share is large.">About $3/N$</li>
+  </ol>
+  <div class="explain">The exact formula gives $p_m = 2/(m+2) = 2/5$.</div>
+</div>
+<div class="quiz" data-answer="2">
+  <p>A BA network has $N = 10^6$ nodes, and each new node arrives with $m = 2$ links. Roughly how many links does its largest hub have?</p>
+  <ol>
+    <li data-why="That is about ln N, the size of hubs in a Poisson-like network.">20</li>
+    <li>2,000</li>
+    <li data-why="No node is linked to every other node.">1,000,000</li>
+    <li data-why="That is the minimum degree, not the maximum.">2</li>
+  </ol>
+  <div class="explain">Node $i$ grows as $k_i(t) = m\,(t/t_i)^{1/2}$. The largest hub is the oldest node, $t_i \approx 1$, and at $t = N$ it has $k_{\max} \sim m N^{1/2} = 2 \times 1{,}000 = 2{,}000$. Here $m$ is both the number of links a new node brings and the smallest degree in the network.</div>
+</div>
+</div></main>
+</body>
+</html>

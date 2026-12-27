@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mimari ve veri modelleri · Veritabanı Sistemleri</title>
+<meta name="description" content="Elmasri & Navathe Ch 2: veri modeli kategorileri, şema ve veritabanı durumu, üç-şema mimarisi, mantıksal ve fiziksel veri bağımsızlığı, DBMS dilleri, arayüzler, istemci-sunucu mimarileri, DBMS sınıflandırması.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/pages/ch2-architecture.js"></script>
+</head>
+<body data-page="ch2-architecture">
+<main><div class="content">
+
+<h1>Mimari ve veri modelleri</h1>
+<p class="lead">Bir DBMS veriyi kullanıcıya hangi soyutlama düzeylerinde gösterir? Şema ile veri neden ayrıdır ve bu ayrım programları değişikliklerden nasıl korur?</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Şema ile durumu (intension/extension) bir örnek üzerinde ayırmak.</li>
+    <li>Üç-şema mimarisini çizip düzeyleri ve mapping'leri açıklamak.</li>
+    <li>Bir değişikliğin mantıksal mı fiziksel mi veri bağımsızlığı örneği olduğunu söylemek.</li>
+    <li>Bir komutun hangi dile (DDL, SDL, VDL, DML) ait olduğunu ve 2-tier / 3-tier farkını söylemek.</li>
+  </ul>
+</div>
+
+<h2>Terimler tek bakışta</h2>
+<p>Sayfadaki terimler, birer cümleyle. Bir terimin yanındaki bağlantı, anlatıldığı bölüme götürür.</p>
+<dl class="term-glance">
+  <dt data-sec="Veri modelleri">Veri modeli</dt><dd>Verinin yapısını, kısıtlarını ve işlemlerini anlatan kavramlar. <span class="ex">Örnek: ilişkisel model: tablolar ve satırlar.</span></dd>
+  <dt data-sec="Şema, durum (state), örnek (instance)">Şema</dt><dd>Veritabanının tanımı; seyrek değişir. <span class="ex">Örnek: EMPLOYEE(Fname, Lname, Ssn, …).</span></dd>
+  <dt data-sec="Şema, durum (state), örnek (instance)">Durum (state, instance)</dt><dd>Belirli bir andaki verinin kendisi; her güncellemeyle değişir. <span class="ex">Örnek: EMPLOYEE'nin bugünkü 8 satırı.</span></dd>
+  <dt data-sec="Üç-şema mimarisi (three-schema architect">İç seviye</dt><dd>Verinin diskte nasıl saklandığı: dosyalar, indeksler.</dd>
+  <dt data-sec="Üç-şema mimarisi (three-schema architect">Kavramsal seviye</dt><dd>Bütün veritabanının yapısı: tablolar, sütunlar, kısıtlar.</dd>
+  <dt data-sec="Üç-şema mimarisi (three-schema architect">Dış seviye (view)</dt><dd>Bir kullanıcı grubunun gördüğü kısım. <span class="ex">Örnek: bordro biriminin gördüğü ad ve maaş.</span></dd>
+  <dt data-sec="Veri bağımsızlığı (data independence)">Mantıksal veri bağımsızlığı</dt><dd>Kavramsal şema değişince dış şemanın ve programların değişmemesi. <span class="ex">Örnek: EMPLOYEE'ye Email eklemek.</span></dd>
+  <dt data-sec="Veri bağımsızlığı (data independence)">Fiziksel veri bağımsızlığı</dt><dd>İç şema değişince kavramsal şemanın değişmemesi. <span class="ex">Örnek: Lname'e indeks eklemek.</span></dd>
+  <dt data-sec="DBMS dilleri">DDL / DML</dt><dd>DDL şemayı tanımlar (CREATE, ALTER); DML veriyi sorgular ve değiştirir (SELECT, INSERT).</dd>
+  <dt data-sec="Merkezi ve istemci/sunucu mimariler">İstemci/sunucu mimarisi</dt><dd>Kullanıcı programı (istemci) ile DBMS (sunucu) ayrı makinelerde çalışır. <span class="ex">Örnek: üç katman: tarayıcı, web sunucusu, veritabanı.</span></dd>
+</dl>
+
+<h2>Veri modelleri</h2>
+<p><strong>Data model</strong> (veri modeli): bir veritabanının yapısını tanımlamak için kullanılan kavramlar topluluğu: veri tipleri, ilişkiler ve kısıtlar. Çoğu model ayrıca temel işlemleri (<em>basic operations</em>) ve kullanıcı tanımlı işlemleri (<em>dynamic aspect / behavior</em>) içerir.</p>
+<table class="simple">
+  <thead><tr><th>Kategori</th><th>Ne kadar soyut?</th><th>Örnek</th></tr></thead>
+  <tbody>
+    <tr><td><strong>High-level / conceptual</strong></td><td>Kullanıcıların algıladığı biçime yakın: <em>entity</em>, <em>attribute</em>, <em>relationship</em>.</td><td>ER modeli (Ch 3), EER (Ch 4)</td></tr>
+    <tr><td><strong>Representational / implementation</strong></td><td>Kullanıcının anlayabileceği ama bilgisayardaki düzenlemeden de çok uzak olmayan; ticari DBMS'lerin kullandığı.</td><td>İlişkisel model (Ch 5); eskiden ağ ve hiyerarşik modeller; object-relational</td></tr>
+    <tr><td><strong>Low-level / physical</strong></td><td>Verinin bilgisayarda nasıl saklandığı: kayıt biçimleri, sıralama, erişim yolları (<em>access path</em>, ör. index).</td><td>Dosya organizasyonları, B+-tree index'ler</td></tr>
+    <tr><td><strong>Self-describing</strong></td><td>Veri ve tanımı bir arada.</td><td>XML, JSON, key-value NoSQL sistemleri</td></tr>
+  </tbody>
+</table>
+
+<h2>Şema, durum (state), örnek (instance)</h2>
+<div class="two-col">
+  <div>
+    <ul>
+      <li><strong>Database schema</strong>: veritabanının <em>tanımı</em>. Tasarım sırasında belirlenir, nadiren değişir. Şemanın çizilmiş hâline <em>schema diagram</em>, her nesnesine <em>schema construct</em> denir.</li>
+      <li><strong>Database state</strong> (<em>snapshot</em>, <em>current set of occurrences/instances</em>): belli bir andaki <em>veri</em>. Her güncellemeyle değişir.</li>
+      <li><strong>Empty state</strong>: şema tanımlandı ama veri yok. <strong>Initial state</strong>: ilk yükleme. <strong>Valid state</strong>: şemanın yapısına ve kısıtlarına uyan durum.</li>
+      <li>Şema = <strong>intension</strong>, durum = <strong>extension</strong>.</li>
+      <li><strong>Schema evolution</strong>: gereksinimler değişince şemanın değişmesi (ör. EMPLOYEE'ye bir sütun eklemek). DBMS'lerin çoğu bunu destekler: <code>ALTER TABLE</code> (Ch 7).</li>
+    </ul>
+  </div>
+  <div class="callout example">
+    <p><strong>COMPANY'de:</strong> <code>EMPLOYEE(Fname, …, Ssn, …, Dno)</code> tanımı şemadır. Bugün 8 çalışan var: bu bir <em>state</em>. Yeni bir çalışan eklemek (<code>INSERT</code>) şemayı değil durumu değiştirir. <code>Email</code> sütunu eklemek (<code>ALTER TABLE</code>) ise şemayı değiştirir.</p>
+  </div>
+</div>
+<p>Aşağıdaki kutu farkı COMPANY üzerinde gösteriyor (SQL komutlarını Ch 6'da ayrıntılı göreceksiniz; burada yorum satırlarını okumanız yeterli). Önce EMPLOYEE'deki satırları sayar (8), sonra bir çalışan ekler (<code>INSERT</code>) ve yeniden sayar (9): <em>durum</em> değişti. Ardından katalogdan EMPLOYEE'nin sütunlarını okur: hâlâ aynı on sütun, yani <em>şema</em> değişmedi. Son komut eklenen satırı siler, böylece COMPANY ilk hâline döner ve kutu tekrar çalıştırılabilir.</p>
+<pre class="sql run" data-title="Durum (state) değişir, şema değişmez">
+-- the current state: 8 employees
+SELECT COUNT(*) AS employees FROM EMPLOYEE;
+-- an update changes the state ...
+INSERT INTO EMPLOYEE (Fname, Lname, Ssn, Dno) VALUES ('Ayşe', 'Yılmaz', '111222333', 5);
+SELECT COUNT(*) AS employees FROM EMPLOYEE;
+-- ... the schema (the columns, read from the catalog) is still the same
+SELECT COLUMN_NAME FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = 'company' AND TABLE_NAME = 'EMPLOYEE' ORDER BY ORDINAL_POSITION;
+-- undo the insert, so that the box can be run again
+DELETE FROM EMPLOYEE WHERE Ssn = '111222333';
+</pre>
+
+<h2>Üç-şema mimarisi (three-schema architecture)</h2>
+<p>Amaç: kullanıcı uygulamalarını fiziksel veritabanından ayırmak. Şema üç düzeyde tanımlanır:</p>
+<div id="three-schema"></div>
+<ol>
+  <li><strong>Internal level</strong> (iç düzey) → <strong>internal schema</strong>: fiziksel depolama yapısı; <em>physical data model</em> ile tam ayrıntı: dosyalar, kayıt biçimleri, erişim yolları.</li>
+  <li><strong>Conceptual level</strong> (kavramsal düzey) → <strong>conceptual schema</strong>: tüm veritabanının, bütün kullanıcılar için yapısı. Fiziksel ayrıntıyı gizler; varlıkları, tipleri, ilişkileri, işlemleri ve kısıtları anlatır. Genellikle bir <em>representational</em> modelle (ör. ilişkisel) uygulanır.</li>
+  <li><strong>External level</strong> (dış düzey, <em>view level</em>) → birden çok <strong>external schema</strong> (<em>user view</em>): her biri bir kullanıcı grubunun ilgilendiği kısmı gösterir, gerisini gizler.</li>
+</ol>
+<p>Düzeyler arasındaki istek ve sonuç dönüşümlerine <strong>mapping</strong> denir: external/conceptual mapping ve conceptual/internal mapping. Mapping'ler ek yük getirir; bu yüzden bazı DBMS'ler external düzeyi tam desteklemez.</p>
+
+<h2>Veri bağımsızlığı (data independence)</h2>
+<p><strong>Tanım:</strong> bir düzeydeki şemayı, bir üst düzeydeki şemayı değiştirmek zorunda kalmadan değiştirebilmek.</p>
+<div class="two-col">
+  <div class="callout key">
+    <p><strong>Logical data independence</strong> (mantıksal): <em>conceptual</em> şemayı external şemaları ve uygulama programlarını değiştirmeden değiştirebilmek. Ör. bir tabloya sütun eklemek, bir kayıt tipini kaldırmak, bir kısıt eklemek; sadece view tanımları ve mapping'ler değişir. <em>Gerçekleştirmesi daha zordur</em>, çünkü programlar mantıksal yapıya bağlıdır.</p>
+  </div>
+  <div class="callout key">
+    <p><strong>Physical data independence</strong> (fiziksel): <em>internal</em> şemayı conceptual şemayı değiştirmeden değiştirebilmek. Ör. bir index eklemek, dosyayı yeniden düzenlemek, farklı bir depolama aygıtına taşımak. Sorgular aynı sonucu (belki daha hızlı) verir. Çoğu DBMS'te iyi desteklenir.</p>
+  </div>
+</div>
+<p>İki bağımsızlığı da COMPANY üzerinde deneyebilirsiniz. İlk kutuda <code>EXPLAIN</code>, DBMS'in bir sorguyu <em>nasıl</em> çalıştıracağını (yürütme planını) gösterir; sonucu değil. Index eklenmeden önce plan tablonun tamamını tarayıp satırları süzer (<code>Filter</code> + <code>Table</code>). <code>CREATE INDEX</code> internal şemaya yeni bir erişim yolu ekler; plan artık index'i kullanır (<code>IndexedTableAccess</code>). Sorgunun kendisi ve sonucu ise aynıdır.</p>
+<pre class="sql run" data-title="Fiziksel bağımsızlık: index eklemek sorgunun sonucunu değiştirmez">
+-- the query plan before: scan the whole table, keep the rows with Lname = 'Wong'
+EXPLAIN FORMAT=TREE SELECT * FROM EMPLOYEE WHERE Lname = 'Wong';
+-- a change to the internal schema (a new access path)
+CREATE INDEX emp_lname_idx ON EMPLOYEE (Lname);
+-- the query plan after: the new index is used
+EXPLAIN FORMAT=TREE SELECT * FROM EMPLOYEE WHERE Lname = 'Wong';
+-- the same query still gives the same answer
+SELECT Fname, Lname FROM EMPLOYEE WHERE Lname = 'Wong';
+-- undo, so that the box can be run again
+DROP INDEX emp_lname_idx ON EMPLOYEE;
+</pre>
+<p class="small muted">Plan metnini bu sitedeki motor (go-mysql-server) üretir; gerçek MySQL'in <code>EXPLAIN FORMAT=TREE</code> çıktısı farklı biçimdedir ama aynı şeyi anlatır: önce tam tarama, sonra index ile erişim.</p>
+<p>İkinci kutuda bir kullanıcı grubu için bir <em>external şema</em>, yani bir <strong>view</strong> tanımlanıyor (Ch 7'de ayrıntılı): bu grup yalnızca çalışan adını ve departman adını görür. Sonra kavramsal şema değişiyor: EMPLOYEE'ye bir sütun ekleniyor (<code>ALTER TABLE</code>). View'u kullanan sorgu hiç değişmeden aynı sonucu vermeye devam ediyor.</p>
+<pre class="sql run" data-title="Mantıksal bağımsızlık: view, kavramsal şemadaki değişikliği gizler">
+-- an external schema for a user group: name and department name only
+CREATE OR REPLACE VIEW EMP_DEPT AS
+  SELECT E.Fname, E.Lname, D.Dname
+  FROM   EMPLOYEE E JOIN DEPARTMENT D ON E.Dno = D.Dnumber;
+SELECT * FROM EMP_DEPT WHERE Dname = 'Research';
+-- the conceptual schema changes: a new column
+ALTER TABLE EMPLOYEE ADD COLUMN Email VARCHAR(40);
+-- programs that use the view do not notice
+SELECT * FROM EMP_DEPT WHERE Dname = 'Research';
+-- undo, so that the box can be run again
+ALTER TABLE EMPLOYEE DROP COLUMN Email;
+DROP VIEW EMP_DEPT;
+</pre>
+
+<h2>DBMS dilleri</h2>
+<table class="simple">
+  <thead><tr><th>Dil</th><th>Ne tanımlar?</th></tr></thead>
+  <tbody>
+    <tr><td><strong>DDL</strong> (data definition language)</td><td>Conceptual (ve iç/dış ayrımı net olmayan sistemlerde hepsi) şemayı. SQL'de <code>CREATE</code>, <code>ALTER</code>, <code>DROP</code>.</td></tr>
+    <tr><td><strong>SDL</strong> (storage definition language)</td><td>Internal şemayı. Günümüz ilişkisel DBMS'lerinde ayrı bir dil yoktur; parametreler ve komutlarla (ör. <code>CREATE INDEX</code>) yapılır.</td></tr>
+    <tr><td><strong>VDL</strong> (view definition language)</td><td>External şemaları. SQL'de <code>CREATE VIEW</code>.</td></tr>
+    <tr><td><strong>DML</strong> (data manipulation language)</td><td>Erişim ve güncelleme: retrieval, insertion, deletion, modification. SQL'de <code>SELECT</code>, <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>.</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>High-level / nonprocedural DML</strong> (<em>set-at-a-time</em>, <em>declarative</em>): <em>ne</em> istendiğini söyler, <em>nasıl</em> bulunacağını değil. Tek komut birçok kaydı döndürür. Ör. SQL. Tek başına etkileşimli kullanılabilir ya da bir programa gömülebilir (<em>embedded</em>; o zaman program dili <em>host language</em>, DML <em>data sublanguage</em> olur).</li>
+  <li><strong>Low-level / procedural DML</strong> (<em>record-at-a-time</em>): kayıtları tek tek getirir; döngü gibi programlama yapılarıyla birlikte kullanılmak zorundadır. Ör. eski ağ modeli DML'i (DL/1).</li>
+  <li><strong>Query language</strong>: etkileşimli kullanılan high-level DML.</li>
+  <li>SQL, DDL + VDL + DML'i (ve kısıt, yetki tanımlarını) tek dilde birleştirir.</li>
+</ul>
+
+<h2>DBMS arayüzleri</h2>
+<p>Menü tabanlı (web) arayüzler, apps for mobile devices, formlar, grafik arayüzler (GUI), doğal dil arayüzleri, keyword-based search, konuşma girdisi/çıktısı, <em>parametric users</em> için arayüzler (az tuşla hazır işlemler) ve DBA için arayüzler (hesap oluşturma, yetki, şema değişikliği gibi ayrıcalıklı komutlar).</p>
+
+<h2>DBMS ortamı ve bileşenleri</h2>
+<p>Kitaptaki Figure 2.3'ün özeti: üstte kullanıcılar (DBA, casual, programmer, parametric), ortada derleyiciler ve işlemciler, altta depolama:</p>
+<div id="dbms-comp"></div>
+<ul>
+  <li><strong>DDL compiler</strong>: şema tanımlarını işler, meta-data'yı <strong>system catalog</strong>'a yazar.</li>
+  <li><strong>Interactive query interface → query compiler → query optimizer</strong>: sorguyu ayrıştırır, doğrular, verimli bir yürütme planına çevirir.</li>
+  <li><strong>Precompiler</strong>: uygulama programına gömülü DML komutlarını ayıklar; <strong>DML compiler</strong> bunları derler; geri kalan kod host dil derleyicisine gider. Hepsi <em>canned transaction</em>'lara bağlanır.</li>
+  <li><strong>Runtime database processor</strong>: planları ve canned transaction'ları çalıştırır; <strong>stored data manager</strong> ve <strong>buffer management</strong> üzerinden diske erişir.</li>
+  <li><strong>Concurrency control / backup / recovery subsystems</strong> runtime işlemciyle birlikte çalışır.</li>
+  <li><strong>Database system utilities</strong>: loading (dosyaları veritabanına yükleme), backup, database storage reorganization, performance monitoring; ayrıca sorting, data compression, user monitoring.</li>
+  <li>Diğer araçlar: CASE araçları, <em>data dictionary / repository</em> sistemleri (tasarım kararları, kullanım standartları da saklanır), uygulama geliştirme ortamları, iletişim yazılımı.</li>
+</ul>
+
+<h2>Merkezi ve istemci/sunucu mimariler</h2>
+<div class="two-col">
+  <div>
+    <ul>
+      <li><strong>Centralized</strong>: tüm DBMS işlevleri, uygulamalar ve arayüz tek bir sistemde (eskiden mainframe; terminaller sadece ekran).</li>
+      <li><strong>Basic client/server</strong>: <em>specialized servers</em> (file server, printer server, web server, DBMS server …) ve bunlara bağlanan <em>client</em>'lar.</li>
+      <li><strong>Two-tier client/server</strong>: kullanıcı arayüzü ve uygulama programları istemcide; sorgu ve transaction işlevleri sunucuda (<em>query server / transaction server</em>; ilişkisel DBMS'te <em>SQL server</em>). Bağlantı <strong>ODBC</strong> ya da <strong>JDBC</strong> gibi bir API ile.</li>
+      <li><strong>Three-tier / n-tier</strong> (web uygulamaları): istemci (GUI, web tarayıcı) ↔ <strong>application server / web server</strong> (iş kuralları, ara katman) ↔ <strong>database server</strong>. Ara katman güvenliği artırır (istemci doğrudan veritabanına erişmez). n-tier'da iş mantığı daha çok katmana bölünür.</li>
+    </ul>
+  </div>
+  <div id="tiers"></div>
+</div>
+
+<h2>DBMS sınıflandırması</h2>
+<ul>
+  <li><strong>Veri modeline göre</strong>: relational (en yaygın), object, object-relational, NoSQL (key-value, document, column-based, graph), hiyerarşik ve ağ (legacy), XML.</li>
+  <li><strong>Kullanıcı sayısına göre</strong>: single-user ve multiuser.</li>
+  <li><strong>Dağıtıma göre</strong>: centralized (veri tek yerde) ve distributed (DDBMS; veri ağdaki birçok sitede). Homogeneous (her yerde aynı DBMS) ya da heterogeneous; <em>federated</em> (multidatabase) sistemler bağımsız DBMS'leri gevşekçe birleştirir.</li>
+  <li><strong>Maliyete göre</strong>: açık kaynak (MySQL, PostgreSQL), ticari (Oracle, SQL Server, DB2), farklı lisans türleri.</li>
+  <li><strong>Erişim yolu tipine ve amaca göre</strong>: general-purpose ve special-purpose (ör. eski hava yolu rezervasyon sistemleri: OLTP, online transaction processing).</li>
+</ul>
+
+<h2>Sen karar ver</h2>
+<p>Bir değişiklik hangi seviyede oluyor ve kimi etkiliyor? Her soruda üç-şema mimarisi ve veri bağımsızlığı üzerine bir karar veriyorsunuz; cevaptan sonra gerekçe adım adım açılır ve indeks sorusunda değişiklik MySQL'de gerçekten yapılır.</p>
+<div id="arch-decide"></div>
+
+<h2>Kendinizi sınayın</h2>
+<div class="quiz" data-answer="2">
+  <p>Bir şirket EMPLOYEE tablosunu ikiye böldü: kişisel bilgiler EMP_PERSONAL'a, maaş bilgileri EMP_PAY'e taşındı. Eski programlar <code>EMPLOYEE</code> adlı bir view üzerinden hiç değişmeden çalışmaya devam ediyor. Bu hangisinin örneğidir?</p>
+  <ol>
+    <li data-why="Fiziksel bağımsızlık internal şemadaki (depolama, index) değişikliklerle ilgilidir; burada tabloların kendisi, yani kavramsal şema değişti.">Physical data independence</li>
+    <li data-why="Doğru: kavramsal şema değişti, external şema (view) ve programlar aynı kaldı.">Logical data independence</li>
+    <li data-why="Program-operation independence, nesne yönelimli sistemlerde işlem arayüzünün gerçekleştirimden ayrılmasıdır.">Program-operation independence</li>
+    <li data-why="Bu bir şema değişikliğidir (schema evolution) ama soru, programların neden etkilenmediğini soruyor: view'un sağladığı bağımsızlık.">Hiçbiri; bu yalnızca bir veri güncellemesidir</li>
+  </ol>
+  <div class="explain">Tabloları bölmek conceptual şemayı değiştirir. Programlar external şemaya (view) bağlı olduğu için yalnızca external/conceptual mapping (view tanımı) güncellenir: mantıksal veri bağımsızlığı. Ch 2'deki EMP_DEPT kutusu aynı fikri gösteriyor.</div>
+</div>
+<div class="quiz" data-answer="2">
+  <p>EMPLOYEE tablosuna yeni bir index eklendi; tüm uygulamalar hiç değiştirilmeden aynı sonuçları vermeye devam ediyor. Bu, hangisinin örneğidir?</p>
+  <ol>
+    <li data-why="Mantıksal bağımsızlık, kavramsal şema (tablolar, sütunlar) değişince external şemaların değişmemesidir.">Logical data independence</li>
+    <li data-why="Doğru: index bir erişim yoludur (internal şema); conceptual şema aynı kaldı.">Physical data independence</li>
+    <li data-why="Self-describing, meta-data'nın veritabanında saklanmasıdır.">Self-describing nature</li>
+    <li data-why="Program-operation independence, nesne yönelimli sistemlerde işlem arayüzünün gerçekleştirimden ayrılmasıdır.">Program-operation independence</li>
+  </ol>
+  <div class="explain">Index bir erişim yoludur, yani <em>internal</em> şemanın parçasıdır. Internal şema değişti, conceptual şema aynı kaldı: bu fiziksel veri bağımsızlığıdır.</div>
+</div>
+<div class="quiz" data-answer="3">
+  <p>Hangisi <em>intension</em> ile <em>extension</em>'ı doğru eşleştirir?</p>
+  <ol>
+    <li data-why="Tam tersi: şema tanımdır (intension), durum o tanıma uyan o anki veridir (extension).">Intension = veritabanı durumu; extension = şema</li>
+    <li data-why="Internal ve external, üç-şema mimarisinin düzeyleridir; ikisi de birer şemadır, yani ikisi de intension'dır.">Intension = internal şema; extension = external şema</li>
+    <li data-why="Doğru: şema veritabanının tanımı (intension), durum belli bir andaki veri (extension).">Intension = şema; extension = veritabanı durumu</li>
+    <li data-why="DDL ve DML diller; DDL şemayı (intension) tanımlar, DML durumu (extension) değiştirir ama kendileri intension/extension değildir.">Intension = DDL; extension = DML</li>
+  </ol>
+  <div class="explain">Şema veritabanının tanımıdır (intension) ve nadiren değişir. Durum (state), belirli bir andaki veridir (extension) ve her güncellemeyle değişir.</div>
+</div>
+<div class="quiz" data-answer="1">
+  <p><code>CREATE VIEW</code> hangi dil kategorisine ve hangi şema düzeyine karşılık gelir?</p>
+  <ol>
+    <li data-why="Doğru: view bir kullanıcı grubunun görünümüdür (external düzey), onu VDL tanımlar.">VDL, external şema</li>
+    <li data-why="Internal şema fiziksel depolamadır (dosyalar, index'ler); view fiziksel bir şey saklamaz.">DDL, internal şema</li>
+    <li data-why="SDL internal şemayı tanımlar (ör. CREATE INDEX); conceptual şema ise DDL ile tanımlanır. İkisi de view değildir.">SDL, conceptual şema</li>
+    <li data-why="DML veriyi sorgular ve günceller (SELECT, INSERT …); bir view'un <em>tanımı</em> veri değil, şemadır.">DML, external şema</li>
+  </ol>
+  <div class="explain">View, kullanıcı grubuna özel bir görünümdür: external düzey. Onu tanımlayan dil VDL'dir. SQL'de VDL, DDL'in bir parçası gibi görünse de kavramsal olarak ayrıdır.</div>
+</div>
+<div class="quiz" data-answer="4">
+  <p>Bir web uygulamasında tarayıcı → uygulama sunucusu → veritabanı sunucusu düzeni hangi mimaridir?</p>
+  <ol>
+    <li data-why="Centralized'da her şey tek sistemdedir; burada üç ayrı katman var.">Centralized</li>
+    <li data-why="İki katmanlıda istemci (uygulama programı) veritabanı sunucusuna ODBC/JDBC ile doğrudan bağlanır; arada uygulama sunucusu yoktur.">Two-tier client/server</li>
+    <li data-why="Distributed, <em>verinin</em> birden çok siteye dağıtılmasıdır; burada katmanlar var ama veri tek bir veritabanı sunucusunda.">Distributed (DDBMS)</li>
+    <li data-why="Doğru: istemci (tarayıcı), ara katman (uygulama sunucusu), veritabanı sunucusu.">Three-tier client/server</li>
+
+  </ol>
+  <div class="explain">Ara katman (application/web server) iş kurallarını çalıştırır ve veritabanına istemci adına erişir. İki katmanlıda ise istemci, ODBC/JDBC ile doğrudan veritabanı sunucusuna bağlanır.</div>
+</div>
+
+
+<h3>Açık uçlu alıştırmalar</h3>
+<p>Kitabın bu bölümdeki alıştırmalarıyla aynı tipte, cevabı açık uçlu sorular. Önce kâğıtta çözün, sonra cevabı açın.</p>
+<h4>Problem 1: hangi veri bağımsızlığı?</h4>
+<p>Her değişiklik için: hangi düzeydeki şema değişir, hangi bağımsızlık sayesinde programlar etkilenmez?</p>
+<ol type="a">
+  <li>EMPLOYEE.Lname üzerine bir indeks eklemek.
+    <div class="hint" data-label="Cevabı göster"><p>İç şema değişir. <strong>Fiziksel veri bağımsızlığı</strong>: kavramsal şema ve programlar aynı kalır, yalnızca erişim hızlanır.</p></div></li>
+  <li>EMPLOYEE'yi EMP_PERSONAL ve EMP_JOB olarak ikiye bölmek; uygulamalar eski EMPLOYEE görünümünü kullanmaya devam ediyor.
+    <div class="hint" data-label="Cevabı göster"><p>Kavramsal şema değişir. <strong>Mantıksal veri bağımsızlığı</strong>: dış şema (EMPLOYEE view'ı) iki tablonun join'iyle yeniden tanımlanır, programlar değişmez.</p></div></li>
+  <li>Veritabanı dosyalarını manyetik diskten SSD'ye taşımak.
+    <div class="hint" data-label="Cevabı göster"><p>Yalnızca iç düzey (depolama) değişir: <strong>fiziksel veri bağımsızlığı</strong>.</p></div></li>
+</ol>
+<h4>Problem 2: dilleri sınıflandırın</h4>
+<ol type="a">
+  <li>CREATE TABLE, CREATE VIEW, CREATE INDEX, SELECT ve UPDATE hangi dil kategorisindedir?
+    <div class="hint" data-label="Cevabı göster"><p>CREATE TABLE: <strong>DDL</strong> (kavramsal şema). CREATE VIEW: <strong>VDL</strong> (dış şema; SQL'de DDL'in parçası). CREATE INDEX: <strong>SDL</strong> (iç şema; SQL standardında yok, DBMS'lere özgü). SELECT ve UPDATE: <strong>DML</strong>; SQL'inki yüksek düzeyli ve küme odaklıdır (set-at-a-time).</p></div></li>
+</ol>
+<h4>Problem 3: şema mı durum mu?</h4>
+<ol type="a">
+  <li>Şunlardan hangileri veritabanı durumunu, hangileri şemayı değiştirir: INSERT INTO EMPLOYEE …, ALTER TABLE EMPLOYEE ADD Email …, DELETE FROM PROJECT WHERE …, DROP VIEW …?
+    <div class="hint" data-label="Cevabı göster"><p>INSERT ve DELETE <strong>durumu</strong> (extension) değiştirir; bu sık olur. ALTER TABLE ve DROP VIEW <strong>şemayı</strong> (intension) değiştirir: <em>şema evrimi</em>; nadir olur ve katalogda kaydedilir.</p></div></li>
+</ol>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CUDA'da hata kontrolü · Lecture 7 · Hata ve dallanma · Paralel Hesaplama</title>
+<meta name="description" content="Lecture 7: CUDA hata kontrolü (cudaGetLastError, cudaPeekAtLastError, asenkron hatalar), branching ve divergence, branch predication ve prediction, pipelining, loop unrolling, signed ve unsigned döngü sayaçları.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="l7-cuda-control">
+<main><div class="content">
+
+<h1>CUDA'da hata kontrolü</h1>
+<p class="lead">Kernel'iniz sessizce hiçbir şey yapmadıysa hatayı nasıl yakalarsınız? Bir <code>if</code> bir warp'ı neden yavaşlatır, GPU neden "tahmin" (prediction) yerine "maskeleme" (predication) yapar? Döngüler nasıl hızlanır? Hata kontrolü bu sayfada; dallanma ve döngüler <a href="l7-branching.html">7.2</a>'de.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Senkron hataları (başlatma anında) asenkron hatalardan (kernel çalışırken) ayırt etmek.</li>
+    <li>Bir kernel başlatmasını <code>cudaGetLastError()</code> ve <code>cudaDeviceSynchronize()</code> ile doğru sırada kontrol etmek.</li>
+    <li><code>cudaPeekAtLastError()</code> ile <code>cudaGetLastError()</code> farkını söylemek.</li>
+  </ul>
+</div>
+
+<div class="callout why" data-label="Büyük resim">
+  <p><strong>GPU, siparişi alıp hemen "tamam" diyen bir mutfaktır.</strong> Kernel başlatınca CPU beklemez (asenkron); kernel içindeki bir hatayı ancak sonra, "bitti mi?" diye sorunca (<code>cudaDeviceSynchronize()</code>) öğrenirsiniz. Bu dersin ilk yarısı (bu sayfa) hataları doğru yerde yakalamak. İkinci yarısı (<a href="l7-branching.html">7.2</a>) performans: warp'ın 32 thread'i tek komut sayacını paylaştığı için dallanmalar dikkat ister; döngüler de unrolling ve doğru sayaç tipiyle hızlanır.</p>
+</div>
+
+<h2>Hatalar nerede ve ne zaman yakalanır?</h2>
+<ul>
+  <li>Tüm runtime fonksiyonları bir hata kodu (<code>cudaError_t</code>) döndürür.</li>
+  <li>Ama <strong>asenkron</strong> bir fonksiyon, cihaz işi bitirmeden döner; bu yüzden döndürdüğü kod cihazda <em>sonradan</em> olacak hataları bildiremez. Sadece iş başlamadan önce host'ta olan hataları (genelde parametre doğrulama) bildirir.</li>
+  <li>Asenkron bir hata olursa, <strong>sonraki, ilgisiz bir runtime çağrısı</strong> tarafından bildirilir. (Hata "yanlış satırda" görünür!)</li>
+  <li>Bir asenkron çağrıdan hemen sonra hata kontrolünün tek yolu, hemen ardından <code>cudaDeviceSynchronize()</code> çağırıp <strong>onun</strong> dönüş değerine bakmaktır.</li>
+</ul>
+<h3>Hata değişkeni: Peek ve Get</h3>
+<ul>
+  <li>Runtime her host thread'i için bir hata değişkeni tutar: başta <code>cudaSuccess</code>, her hata oluştuğunda (parametre hatası ya da asenkron hata) üzerine yazılır.</li>
+  <li><code>cudaPeekAtLastError()</code>: bu değişkeni <strong>döndürür</strong> (sıfırlamaz).</li>
+  <li><code>cudaGetLastError()</code>: değişkeni döndürür ve <strong><code>cudaSuccess</code>'a sıfırlar</strong>.</li>
+  <li><strong>Kernel başlatmaları hata kodu döndürmez.</strong> Başlatma öncesi hataları (geçersiz konfigürasyon gibi) almak için başlatmadan hemen sonra Peek/Get çağrılmalı.</li>
+  <li>Dönen hatanın başlatmadan <em>önceki</em> çağrılardan gelmediğinden emin olmak için değişken başlatmadan hemen önce <code>cudaSuccess</code> olmalı: ör. başlatmadan önce bir <code>cudaGetLastError()</code>.</li>
+  <li>Başlatma asenkron olduğu için asenkron hataları görmek isteyen uygulama başlatma ile Peek/Get arasında senkronize olmalıdır.</li>
+</ul>
+<pre class="code" data-run="errors.cu" data-title="Önerilen desen">
+cudaGetLastError();                               // önceki hataları temizle: başlatmadan önce hata değişkeni cudaSuccess olsun
+k&lt;&lt;&lt;(n + 255) / 256, 256&gt;&gt;&gt;(d, n);
+cudaError_t launchErr = cudaGetLastError();       // başlatma / konfigürasyon hataları
+cudaError_t runErr = cudaDeviceSynchronize();     // çalışma sırasında oluşan hatalar
+</pre>
+<table class="simple">
+  <thead><tr><th>Hata türü</th><th>Örnek</th><th>Nerede yakalanır?</th></tr></thead>
+  <tbody>
+    <tr><td>Parametre / konfigürasyon (senkron)</td><td>blok başına 2048 thread, geçersiz pointer argümanı, çok fazla shared memory</td><td>Başlatmadan hemen sonra <code>cudaGetLastError()</code></td></tr>
+    <tr><td>Yürütme (asenkron)</td><td>kernel içinde sınır dışı/null pointer erişimi</td><td><code>cudaDeviceSynchronize()</code>'ın dönüşü (ya da sonraki ilgisiz bir çağrı)</td></tr>
+  </tbody>
+</table>
+<div class="callout gotcha">
+  <p>Hata kontrolsüz bir programda kernel çökse bile program "başarılı" görünür, sonuçlar çöp çıkar; hata ancak bir sonraki <code>cudaMemcpy</code>'de, alakasız bir satırda raporlanır. Sınavda istenen: launch'tan sonra <code>cudaGetLastError()</code>, ardından <code>cudaDeviceSynchronize()</code> ve ikisinin de dönüşünü kontrol etmek.</p>
+</div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="1">
+  <p>Blok başına 2048 thread ile başlatılan bir kernel'in hatası ne zaman ve nasıl yakalanır?</p>
+  <ol>
+    <li data-why="Doğru: geçersiz başlatma yapılandırması senkron bir hatadır; başlatmadan hemen sonra cudaGetLastError() onu döndürür.">Hemen, başlatmadan sonra cudaGetLastError() ile</li>
+    <li data-why="Kernel hiç çalışmaz; çalışma sırasında hata oluşmaz.">Sadece cudaDeviceSynchronize() sonrasında</li>
+    <li data-why="CUDA bu hatayı sessizce düzeltmez.">Hiç; CUDA blok boyutunu otomatik düşürür</li>
+    <li data-why="Blok boyutu çalışma zamanı parametresidir; derleyici yakalamaz.">Derleme sırasında</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="3">
+  <p><code>cudaPeekAtLastError()</code> ile <code>cudaGetLastError()</code> arasındaki fark nedir?</p>
+  <ol>
+    <li data-why="İkisi de son hatayı döndürür.">Peek sadece senkron hataları görür</li>
+    <li data-why="İkisi de host&#x27;tan çağrılır.">Get sadece kernel içinden çağrılabilir</li>
+    <li data-why="Doğru: Get hata değişkenini cudaSuccess&#x27;e sıfırlar, Peek sıfırlamaz.">Get hatayı sıfırlar, Peek sıfırlamaz</li>
+    <li data-why="Senkronizasyon cudaDeviceSynchronize&#x27;ın işidir.">Peek GPU'yu bekler, Get beklemez</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Past exams · Parallel Computing</title>
+<meta name="description" content="Question types asked in the 5 December 2026 final (from students' notes): threads per SM and shared memory with the RTX 3060 table, pinned memory, 2- and 3-stage stream pipelines, max reduction without shuffle and making it atomic and faster, active passes and efficiency in a kernel with for and if. Each with its solution.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+</head>
+<body data-page="past-exams">
+<main><div class="content">
+
+<h1>Past exams</h1>
+<p class="lead">Questions from the course's past exams, with solutions. The exam on this page is the <strong>Fall 2026 final</strong> (5 December 2026, 2 hours): entirely CUDA (Lectures 4–8; no CPU threads or texture), cheat sheet one A4, both sides, handwritten; no calculator. Midterm 2 of the same term covered everything from the start of term to 10 November, weighted towards CUDA (Lectures 4–6); one of its questions is solved in <a href="l5-tiling.html">5.3</a>. The final had 4 questions with sub-parts; below, the sub-parts are solved one by one, grouped by topic. The questions were <strong>reconstructed</strong> from what students told after the exam: the numbers and wording are not identical, but the question type and the way to solve it are. Under every question you find its solution and where the topic is on the site.</p>
+
+<div class="callout key" data-label="Short list">
+<ol>
+  <li><a href="#sm-resources">With the RTX 3060 table: how many threads land on an SM, what happens if shared memory exceeds the SM</a> (registers and shared memory given; shared sometimes 0)</li>
+  <li><a href="#pinned">Pinned memory</a> (32 GB RAM, 2 TB NVMe given; a sub-part of the same question as item 6)</li>
+  <li><a href="#pipeline">All of question 4: drawing the H2D → kernel → D2H pipeline, 2 or 3 stages?</a> (copies 5 ms with kernel 10 ms, and everything 5 ms)</li>
+  <li><a href="#reduction-direction">Max reduction without shuffle</a>: one question, with sub-parts on reversing it (left to right instead of right to left), <a href="#atomic">making it atomic and improving it</a></li>
+  <li><a href="#divergence">Question 2: active passes and percentage in a kernel with for and if</a> (many sub-parts on a line-numbered code)</li>
+  <li><a href="#why-shared">Why is there shared memory if there is an L1 cache?</a> (list the reasons, explain one with an example)</li>
+</ol>
+</div>
+
+<h2 id="sm-resources">1 · How many threads land on an SM, what if shared memory is exceeded?</h2>
+<p>A block always runs on <strong>a single SM</strong>: its threads, registers and shared memory are taken from that SM, and a block is never split across two SMs. So each resource limits separately how many blocks fit on an SM at the same time, and the smallest one wins:</p>
+<div class="formula-box">blocks/SM = min( threads/SM ÷ threads/block,
+                 maxBlocks/SM,
+                 registers/SM ÷ (registers/thread · threads/block),
+                 shared/SM ÷ shared/block )        (floor every division)
+threads/SM = blocks/SM · threads/block
+if shared/block = 0 there is no shared limit; skip that term</div>
+<p><strong>If shared memory is exceeded:</strong></p>
+<ul>
+  <li>If <strong>a single block</strong> asks for more shared memory than the SM has (or than a block is allowed), the kernel <strong>does not start at all</strong>: the launch fails (seen with <code>cudaGetLastError</code>, e.g. "too many resources requested"). The block is not split across two SMs.</li>
+  <li>If every block fits on its own but <strong>all blocks together</strong> do not, there is no problem: only as many blocks as fit are placed on the SM, the rest wait and run when earlier blocks finish (waves). The program is correct, there are just fewer warps at a time (lower occupancy).</li>
+</ul>
+<p><strong>Question.</strong> The exam gave a long RTX 3060 spec table (about half a page), and the multiple-choice questions were based on it. The table below was compiled from <code>deviceQuery</code> output and NVIDIA's specifications; it may not match the exam's table row by row. Most rows are not needed for a given question: first find which rows the question uses.</p>
+<table class="simple">
+<thead><tr><th>Property</th><th>RTX 3060</th></tr></thead>
+<tbody>
+<tr><td>Name / architecture</td><td>NVIDIA GeForce RTX 3060, Ampere (GA106)</td></tr>
+<tr><td>Compute capability</td><td>8.6</td></tr>
+<tr><td>Global memory</td><td>12 GB GDDR6, 192-bit bus</td></tr>
+<tr><td>Memory bandwidth</td><td>360 GB/s (15 Gbps)</td></tr>
+<tr><td>L2 cache</td><td>3 MB</td></tr>
+<tr><td>Number of SMs (multiprocessors)</td><td>28</td></tr>
+<tr><td>CUDA cores per SM</td><td>128 (3584 in total)</td></tr>
+<tr><td>GPU clock (boost)</td><td>about 1.78 GHz</td></tr>
+<tr><td>FP32 peak</td><td>about 12.7 TFLOPS (3584 · 2 · 1.78 GHz)</td></tr>
+<tr><td>Warp size</td><td>32</td></tr>
+<tr><td>Max threads per SM</td><td>1536 (48 warps)</td></tr>
+<tr><td>Max blocks per SM</td><td>16</td></tr>
+<tr><td>Max threads per block</td><td>1024</td></tr>
+<tr><td>Max block dimensions (x, y, z)</td><td>1024 × 1024 × 64</td></tr>
+<tr><td>Max grid dimensions (x, y, z)</td><td>2,147,483,647 × 65,535 × 65,535</td></tr>
+<tr><td>Registers per SM</td><td>65,536 (32-bit)</td></tr>
+<tr><td>Registers per block</td><td>65,536</td></tr>
+<tr><td>Max registers per thread</td><td>255</td></tr>
+<tr><td>L1 + shared per SM (same SRAM)</td><td>128 KB</td></tr>
+<tr><td>Shared memory per SM</td><td>up to 100 KB</td></tr>
+<tr><td>Shared memory per block</td><td>48 KB (default), up to 99 KB (opt-in)</td></tr>
+<tr><td>Constant memory</td><td>64 KB</td></tr>
+<tr><td>Concurrent copy and kernel execution</td><td>Yes, 2 copy engines</td></tr>
+<tr><td>Unified addressing / managed memory</td><td>Yes / Yes</td></tr>
+</tbody>
+</table>
+<p>For each case, how many blocks and threads land on one SM?</p>
+<ol type="a">
+  <li>Block of 256 threads, 32 registers per thread, no shared memory.</li>
+  <li>Block of 256 threads, 64 registers per thread, no shared memory.</li>
+  <li>Block of 256 threads, 32 registers, 40 KB shared memory per block.</li>
+  <li>Block of 256 threads, 32 registers, 128 KB shared memory per block.</li>
+  <li>Block of 1024 threads, 32 registers, no shared memory.</li>
+  <li>If the kernel of (a) is launched with 1000 blocks, how many waves does it take?</li>
+  <li>How many stages can the H2D → kernel → D2H pipeline have on this GPU? If a kernel's arithmetic intensity is 8 FLOP/B, is it limited by memory or compute?</li>
+</ol>
+<div class="hint">
+<p>(a) Thread limit ⌊1536 / 256⌋ = 6; block limit 16; register limit ⌊65,536 / (32 · 256)⌋ = 8; no shared limit (0). min = <strong>6 blocks = 1536 threads</strong>, occupancy 100%. The bottleneck is the thread limit.</p>
+<p>(b) Register limit ⌊65,536 / (64 · 256)⌋ = 4 ⇒ <strong>4 blocks = 1024 threads</strong> (66.7%). The bottleneck is registers.</p>
+<p>(c) Shared limit ⌊100 / 40⌋ = 2 ⇒ <strong>2 blocks = 512 threads</strong> (33.3%). The bottleneck is shared memory.</p>
+<p>(d) 128 KB per block is more than the SM's 100 KB (and the 99 KB per-block limit): not even one block fits on any SM, the kernel <strong>cannot be launched</strong> and the launch returns an error. The block is not split across two SMs. (One of the options was this: shared memory exceeded what the SM has.)</p>
+<p>(e) Thread limit ⌊1536 / 1024⌋ = <strong>1 block = 1024 threads</strong> (66.7%). A second block does not fit because 2048 &gt; 1536: the big block leaves 512 thread slots of the SM empty. Doing the same work with blocks of 512 gives 3 blocks = 1536 threads.</p>
+<p>(f) 6 blocks/SM · 28 SMs = 168 blocks run at a time ⇒ ⌈1000 / 168⌉ = <strong>6 waves</strong> (5 full waves = 840 blocks, 160 blocks in the last one).</p>
+<p>(g) The table says "2 copy engines": H2D and D2H can run at the same time, so a <strong>3-stage</strong> pipeline is possible. The ridge point is 12.7 TFLOPS / 360 GB/s ≈ <strong>35 FLOP/B</strong>; 8 &lt; 35, so the kernel is <strong>memory-bound</strong>: attainable ≈ 8 · 360 = 2.9 TFLOPS (~23% of the peak).</p>
+</div>
+<p>Topic: <a href="calculations.html#occupancy">calculation questions, occupancy</a>.</p>
+
+<h2 id="pinned">2 · Pinned memory</h2>
+<p>This sub-part was in the same question as the <a href="#why-shared">L1 and shared memory</a> one (question 3).</p>
+<p>Ordinary (<strong>pageable</strong>) host memory can be moved to disk (swap, here the NVMe) by the operating system when needed; its physical address is not fixed. The GPU's copy engine (DMA), however, reads from a fixed physical address. So:</p>
+<ul>
+  <li><strong>Pinned (page-locked)</strong> memory is allocated with <code>cudaMallocHost</code> / <code>cudaHostAlloc</code>. The operating system does not move these pages to disk; they always stay in physical RAM. The GPU copies straight from them, <code>cudaMemcpyAsync</code> is truly asynchronous and the copy is faster.</li>
+  <li>When copying from pageable memory, the driver first copies the data into its own pinned staging buffer, then sends it to the GPU: an extra copy, and the host waits.</li>
+  <li>Pinned memory <strong>is taken from physical RAM</strong> and cannot go to swap. So its total cannot exceed the physical RAM; however big the NVMe (swap) is, the pinned limit does not change. Pinning too much takes RAM away from the operating system and other programs, and the system slows down.</li>
+</ul>
+<p><strong>Question.</strong> A computer has 32 GB of RAM and a 2 TB NVMe disk. (a) Can 40 GB of pinned memory be allocated? (b) 40 GB of pageable memory? (c) Is pinning 28 GB a good idea?</p>
+<div class="hint">
+<p>(a) <strong>No.</strong> Pinned pages cannot be moved to disk, they all have to be in physical RAM at once; 40 GB &gt; 32 GB. The 2 TB NVMe does not help. (In practice the limit is below 32 GB, since the operating system and other programs use RAM too.)</p>
+<p>(b) <strong>Yes</strong> (thanks to virtual memory). Pages that do not fit go to the swap space on the NVMe. But copying this data to the GPU is slow: pages go from disk to RAM, then to the driver's pinned buffer, then to the GPU.</p>
+<p>(c) Usually <strong>no</strong>. 4 GB is left for the system; the operating system and other programs swap all the time and everything slows down. Pin only the buffers copied to the GPU often, and only as much as needed (e.g. the input and output buffers in streams.cu).</p>
+</div>
+<p>Topic: <a href="l8-streams.html">8.x streams</a>.</p>
+
+<h2 id="pipeline">3 · Is the pipeline 2 or 3 stages? (all of question 4)</h2>
+<p>Question 4 and all its sub-parts were about the pipeline: drawing the timeline, comparing 2- and 3-stage pipelines, and saying which one makes sense in each of two cases.</p>
+<p>When the data is split into k chunks and each chunk does H2D copy → kernel → D2H copy in its own stream, the stages of different chunks overlap. How many stages can run at the same time depends on the GPU's number of <strong>copy engines</strong>:</p>
+<ul>
+  <li><strong>2 copy engines</strong> (one H2D, one D2H) + compute: H2D, kernel and D2H can all run at once ⇒ a <strong>3-stage</strong> pipeline.</li>
+  <li><strong>1 copy engine</strong>: H2D and D2H share the engine and cannot run at the same time. Copies overlap with the kernel ⇒ a <strong>2-stage</strong> pipeline: one stage is "the copies" (H2D + D2H), the other the kernel.</li>
+</ul>
+<div class="formula-box">3 stages:  T ≈ h + c + d + (k − 1) · max(h, c, d)
+2 stages:  T ≈ max( k · (h + d),  h + k · c + d )        (single copy engine or kernel is the bottleneck)
+no streams: T = k · (h + c + d)
+(h, c, d = one chunk's H2D, kernel, D2H time)</div>
+<p><strong>Question.</strong> There are 4 chunks. The question <strong>gave case A as an example, already drawn</strong> as a 2-stage pipeline (per chunk H2D 5 ms, kernel 10 ms, D2H 5 ms); the A drawings below show that example and the other options. Then case B was asked: H2D, kernel and D2H all 5 ms. For B, <strong>draw the timeline</strong> without streams, with a 2-stage and with a 3-stage pipeline, and find the time. In which case do 2 stages make sense, and in which 3?</p>
+<div class="hint">
+<p><strong>How to draw it:</strong> one row per engine (3 stages: H2D, kernel, D2H; 2 stages: a single "copy" row and the kernel), time on the horizontal axis. Start each chunk's box once its own previous stage has finished <em>and</em> that engine is free. Below, 1 character = 1 ms; Hi/Ki/Di = chunk i's H2D, kernel, D2H.</p>
+<p><strong>A (5, 10, 5):</strong> without streams 4 · 20 = <strong>80 ms</strong>. Each chunk starts when the previous one's D2H has finished; only one of the three engines works at any time.</p>
+<div class="formula-box">ms     0         10        20        30        40        50        60        70        80
+H2D    [H0·]               [H1·]               [H2·]               [H3·]
+kernel      [K0······]          [K1······]          [K2······]          [K3······]
+D2H                   [D0·]               [D1·]               [D2·]               [D3·]</div>
+<p>3 stages: 20 + 3 · max(5, 10, 5) = <strong>50 ms</strong>. The kernel row is never idle (the bottleneck); H2D finishes early, D2H waits for the kernel.</p>
+<div class="formula-box">ms     0         10        20        30        40        50
+H2D    [H0·][H1·][H2·][H3·]
+kernel      [K0······][K1······][K2······][K3······]
+D2H                   [D0·]     [D1·]     [D2·]     [D3·]</div>
+<p><strong>This was the example drawing given in the question.</strong> 2 stages (one copy engine): max(4 · 10, 5 + 4 · 10 + 5) = <strong>50 ms</strong>. The two copies take 10 ms together, as long as the kernel: the copy engine keeps up. <strong>2 stages are enough</strong>; a second copy engine gains nothing.</p>
+<div class="formula-box">ms     0         10        20        30        40        50
+copy   [H0·][H1·][H2·][D0·][H3·][D1·]     [D2·]     [D3·]
+kernel      [K0······][K1······][K2······][K3······]</div>
+<p><strong>B (5, 5, 5):</strong> without streams 4 · 15 = <strong>60 ms</strong>.</p>
+<div class="formula-box">ms     0         10        20        30        40        50        60
+H2D    [H0·]          [H1·]          [H2·]          [H3·]
+kernel      [K0·]          [K1·]          [K2·]          [K3·]
+D2H              [D0·]          [D1·]          [D2·]          [D3·]</div>
+<p>3 stages: 15 + 3 · 5 = <strong>30 ms</strong>. All three rows advance one chunk every 5 ms.</p>
+<div class="formula-box">ms     0         10        20        30
+H2D    [H0·][H1·][H2·][H3·]
+kernel      [K0·][K1·][K2·][K3·]
+D2H              [D0·][D1·][D2·][D3·]</div>
+<p>2 stages: max(4 · 10, 5 + 4 · 5 + 5) = <strong>40 ms</strong>. The copy engine does the 8 copies (4 H2D + 4 D2H) back to back and is never idle (the bottleneck); the kernel waits in between. Here <strong>the 3rd stage really makes a difference</strong> (30 instead of 40 ms).</p>
+<div class="formula-box">ms     0         10        20        30        40
+copy   [H0·][H1·][D0·][H2·][D1·][H3·][D2·][D3·]
+kernel      [K0·][K1·]     [K2·]     [K3·]</div>
+<p>Rule: if the kernel time ≥ H2D + D2H, 2 stages are enough; if the copies together take longer than the kernel, 3 stages (two copy engines) are needed. A pipeline is always limited by the per-chunk time of its slowest engine.</p>
+</div>
+<p><strong>More sub-parts</strong> (same numbers):</p>
+<ol type="a" start="2">
+  <li>What is the speedup of the best pipeline in each case?</li>
+  <li>If the number of chunks k becomes very large (same data, smaller chunks), what does the time approach?</li>
+  <li>What does the code need for the pipeline to really overlap?</li>
+</ol>
+<div class="hint">
+<p>(b) A: 80 / 50 = <strong>1.6×</strong> (2 or 3 stages). B: 60 / 30 = <strong>2×</strong> (3 stages); with one copy engine 60 / 40 = 1.5×.</p>
+<p>(c) The total times stay the same (A: H = 20, K = 40, D = 20 ms; B: 20, 20, 20 ms) and the per-chunk times become H/k, K/k, D/k. The leading h + c + d in the formula goes to zero and the time approaches <strong>the total work of the slowest engine</strong>: with 3 stages max(H, K, D), A: 40 ms, B: 20 ms; with one copy engine max(H + D, K), A: 40 ms, B: 40 ms. In practice every copy and kernel launch has a fixed cost, so chunks are not made too small.</p>
+<p>(d) <strong>Pinned</strong> host buffers (<code>cudaMallocHost</code>); copies with <code>cudaMemcpyAsync</code>; every chunk in a <strong>non-default</strong> stream (the stream is the kernel's 4th parameter); no synchronisation between chunks, only <code>cudaStreamSynchronize</code>/<code>cudaDeviceSynchronize</code> at the end; 2 copy engines on the GPU for 3 stages.</p>
+</div>
+<p>Topic: <a href="l8-streams.html#class-codes">8.x streams, the codes given in class</a>.</p>
+
+<h2 id="reduction-direction">4 · Max reduction without shuffle: reversing it, making it atomic, improving it</h2>
+<p>This was <strong>one question</strong> whose sub-parts all built on the same max reduction: (a) an in-block max reduction with shared memory and no shuffles, with the direction reversed; (b) turning it into atomics to collect the whole array's max in one global variable; (c) improving the atomic version.</p>
+<h3 id="reduction-reverse">4a · In-block max reduction, direction reversed</h3>
+<p>The question asked for a <strong>max</strong> reduction done <strong>without</strong> shuffles, with shared memory, and reversed the direction used in class. In the class's convergent kernel values flow <strong>right to left</strong>: the active threads are the left half (<code>t &lt; s</code>), each reads its partner on the right, and the result ends up in <strong>s_m[0]</strong>. In the reversed version values flow <strong>left to right</strong>: the active threads are the right half (<code>t &gt;= B - s</code>), each reads its partner on the left, and the result ends up in <strong>s_m[B − 1]</strong>.</p>
+<div class="formula-box">// common: blocks of B threads, each block handles a chunk of 2B elements
+__shared__ float s_m[B];
+int t = threadIdx.x;
+int i = 2 * B * blockIdx.x + t;
+s_m[t] = fmaxf(in[i], in[i + B]);
+
+// class direction (right to left): result in s_m[0]
+for (int s = B / 2; s &gt;= 1; s /= 2) {
+    __syncthreads();
+    if (t &lt; s)
+        s_m[t] = fmaxf(s_m[t], s_m[t + s]);
+}
+
+// reversed direction (left to right): result in s_m[B - 1]
+for (int s = B / 2; s &gt;= 1; s /= 2) {
+    __syncthreads();
+    if (t &gt;= B - s)
+        s_m[t] = fmaxf(s_m[t], s_m[t - s]);
+}</div>
+<ul>
+  <li>The only difference from a sum is the operator: <code>fmaxf</code> (<code>max</code> for ints) instead of <code>+</code>. Max is associative and commutative too; its identity is <strong>−∞</strong>: threads padding the end of the array must write <code>-FLT_MAX</code>, not 0 (0 gives a wrong result if all values are negative).</li>
+  <li>In the reversed version the active threads are still a <strong>contiguous</strong> range (B − s … B − 1), so every warp is either fully active or fully idle. Divergence happens only when s &lt; 32, in the last 5 steps and in the <strong>last warp</strong> (the first warp in the class version). Shared memory accesses are contiguous too, so there are no bank conflicts.</li>
+  <li>The <code>s_m[t - s]</code> read in each step is in the range that was active in the previous step (B − 2s … B − s − 1), so it is always an up-to-date partial result. That is why <code>__syncthreads()</code> at the top of the loop is required.</li>
+  <li>Combining the blocks' results into one value was the next sub-part: <a href="#atomic">4b</a>.</li>
+  <li>The same mirror works with shuffles: <code>v = fmaxf(v, __shfl_down_sync(m, v, o))</code> gathers the result in lane 0, <code>__shfl_up_sync</code> in lane 31 (o = 16 … 1).</li>
+</ul>
+<p><strong>Question.</strong> B = 4 threads, chunk [3, 1, 7, 0, 4, 1, 6, 3]. (a) What is s_m after the load? (b) Trace every step in both directions. (c) With B = 256, which threads are active in each step of the reversed version, and in how many steps is there divergence?</p>
+<div class="hint">
+<p>(a) s_m[t] = max(in[t], in[t + 4]) ⇒ [max(3,4), max(1,1), max(7,6), max(0,3)] = <strong>[4, 1, 7, 3]</strong>.</p>
+<table class="simple">
+<thead><tr><th>Step</th><th>Class direction (t &lt; s)</th><th>Reversed direction (t ≥ B − s)</th></tr></thead>
+<tbody>
+<tr><td>load</td><td>[4, 1, 7, 3]</td><td>[4, 1, 7, 3]</td></tr>
+<tr><td>s = 2</td><td>t = 0, 1: s_m[0] = max(4, 7) = 7, s_m[1] = max(1, 3) = 3 ⇒ [7, 3, 7, 3]</td><td>t = 2, 3: s_m[2] = max(7, 4) = 7, s_m[3] = max(3, 1) = 3 ⇒ [4, 1, 7, 3]</td></tr>
+<tr><td>s = 1</td><td>t = 0: s_m[0] = max(7, 3) = <strong>7</strong></td><td>t = 3: s_m[3] = max(3, 7) = <strong>7</strong></td></tr>
+<tr><td>result</td><td>s_m[0] = 7</td><td>s_m[3] = 7</td></tr>
+</tbody>
+</table>
+<p>(c) s = 128: threads 128–255 (warps 4–7); s = 64: 192–255 (warps 6–7); s = 32: 224–255 (warp 7); s = 16: 240–255; s = 8: 248–255; s = 4, 2, 1: the last 4, 2, 1 threads. In the first 3 steps the active warps are full; at s = 16, 8, 4, 2, 1 warp 7 is partly active ⇒ <strong>5 divergent warp-steps</strong>, the same as the class's convergent version. log2(256) = 8 steps in total.</p>
+</div>
+<h3 id="atomic">4b · Making it atomic and improving it (the same max reduction)</h3>
+<p>In 4a each block found the max of its own chunk; the question wanted the max of <strong>the whole array</strong> in one global variable (<code>*out</code>). <code>atomicMax</code> takes integers, so the array is <code>int</code> here.</p>
+<div class="formula-box">// wrong: race (compare and write are separate steps)
+if (i &lt; n &amp;&amp; in[i] &gt; *out)
+    *out = in[i];
+
+// correct but slow: N atomics, all queue on the same address
+if (i &lt; n)
+    atomicMax(out, in[i]);
+
+// improved: in-block shared max reduction first (4a), 1 atomic per block
+s_m[t] = (i &lt; n) ? in[i] : INT_MIN;
+for (int s = blockDim.x / 2; s &gt; 0; s /= 2) {
+    __syncthreads();
+    if (t &lt; s)
+        s_m[t] = max(s_m[t], s_m[t + s]);
+}
+if (t == 0)
+    atomicMax(out, s_m[0]);
+// reversed direction: if (t == B - 1) atomicMax(out, s_m[B - 1]);</div>
+<ul>
+  <li><strong>Why there is a race:</strong> say <code>*out = 5</code>, thread A holds 9 and thread B holds 7. Both read 5, both pass the test; A writes 9, then B writes 7 ⇒ the result is <strong>7</strong>, the right answer is 9. Another thread can slip in between the compare and the write.</li>
+  <li><code>atomicMax(address, v)</code> reads the old value, writes <code>max(old, v)</code> and returns the old value, as one indivisible operation, so the result is correct. But atomics on the same address are done <strong>one after another</strong>: N threads ⇒ N serialised operations.</li>
+  <li><strong>The improvement:</strong> fewer atomics. Each block first finds its own max with the shared-memory tree (4a), then does a single <code>atomicMax</code> per block. With warp shuffles (<code>v = max(v, __shfl_down_sync(m, v, o))</code>) you can also do one atomic per warp.</li>
+  <li><code>*out</code> must be set to <code>INT_MIN</code> before the kernel (with <code>cudaMemcpy</code>; leaving it 0 gives a wrong result if every value is negative). Threads past the end of the array also write <code>INT_MIN</code> into shared memory.</li>
+  <li><code>atomicMax</code> exists only for integers (int, unsigned int, unsigned long long), not for float. For floats: if the values are non-negative, <code>atomicMax((int*)out, __float_as_int(v))</code> (the bit patterns sort like the numbers); in general an <code>atomicCAS</code> loop, or each block writes its result to <code>out[blockIdx.x]</code> and a second kernel (or the CPU) takes their max.</li>
+  <li><code>__syncthreads()</code> does not prevent the race: it only synchronises inside one block and does not order writes from different blocks.</li>
+</ul>
+<p><strong>Question.</strong> N = 2<sup>20</sup> ints, blocks of 256 threads. (a) How many atomic operations does the naive <code>atomicMax</code> version do? (b) After the in-block shared max reduction? (c) With one atomic per warp after a warp shuffle? (d) If 2 blocks (B = 2, 4 elements per block) process the array [3, 1, 7, 0, 4, 1, 6, 3] from 4a, how does <code>*out</code> change?</p>
+<div class="hint">
+<p>(a) One per thread: <strong>1,048,576</strong> atomics, all on the same address. (b) The number of blocks, 2<sup>20</sup> / 256 = <strong>4096</strong> atomics (256 times fewer). (c) The number of warps, 2<sup>20</sup> / 32 = <strong>32,768</strong> atomics. One atomic per block is the fewest; one per warp cuts them 32 times without shared memory or <code>__syncthreads</code>.</p>
+<p>(d) Block 0 [3, 1, 7, 0] ⇒ load max(3, 7) = 7, max(1, 0) = 1 ⇒ block max 7. Block 1 [4, 1, 6, 3] ⇒ 6, 3 ⇒ 6. <code>*out</code> starts at INT_MIN; whichever block comes first, the result is 7: atomicMax(7) then atomicMax(6) ⇒ 7, or 6 then 7 ⇒ 7. Max is associative and commutative, so the order does not matter; the atomic only stops two updates from overwriting each other.</p>
+</div>
+<p>Topic: <a href="l8-reduction.html">8.x reduction</a>, <a href="l8-shuffle.html">8.x warp shuffle</a>.</p>
+
+<h2 id="divergence">5 · A kernel with for and if: active passes and percentage (question 2)</h2>
+<p>Whenever the threads of a warp go to different branches, the warp runs the branches <strong>one after another</strong>; in each pass only the threads taking that branch are active, the others are masked and wait. With an <code>if</code> inside a loop this repeats every iteration.</p>
+<div class="formula-box">pass = the warp running a branch body once
+efficiency = total active threads / (number of passes · 32)
+if iteration counts differ: the warp loops as often as its busiest thread</div>
+<p><strong>Question (question 2).</strong> The exam gave a kernel with line numbers, and most sub-parts referred to line numbers ("how many warps does the if on line X split", "in how many passes does line Y run, what is the efficiency"). A similar code:</p>
+<div class="formula-box">1  __global__ void k(float* a, int n) {
+2      int t = threadIdx.x;
+3      int i = blockIdx.x * blockDim.x + t;
+4      if (i &lt; n) {
+5          for (int j = 0; j &lt; 4; j++) {
+6              if (t % 4 &lt;= j)
+7                  a[i] += 1.0f;
+8          }
+9          if (t &lt; 64)
+10             a[i] *= 2.0f;
+11         else
+12             a[i] *= 3.0f;
+13         if (t % 2 == 0)
+14             a[i] -= 1.0f;
+15     }
+16 }
+// k&lt;&lt;&lt;8, 128&gt;&gt;&gt;(a, 1000);   128 threads per block = 4 warps</div>
+<ol type="a">
+  <li>How many warps in the grid does the <code>if</code> on line 4 split (make divergent)?</li>
+  <li>In a full warp, in how many passes does line 7 run, how many threads are active in each, and what is the efficiency?</li>
+  <li>How many warps does the if/else on lines 9–12 split? How many passes does a warp make for these lines?</li>
+  <li>How many warps diverge on lines 13–14, and what is the efficiency?</li>
+  <li>What is the efficiency of line 7 in the last warp of the last block?</li>
+</ol>
+<div class="hint">
+<p><strong>First write down the warps:</strong> blocks of 128 threads ⇒ warp 0 = t 0–31, warp 1 = t 32–63, warp 2 = t 64–95, warp 3 = t 96–127. The grid has 8 · 128 = 1024 threads and n = 1000 ⇒ in the last block (blockIdx.x = 7, i = 896 … 1023) only t &lt; 104 satisfies i &lt; n.</p>
+<p>(a) In the first 7 blocks every thread has i &lt; 1000 ⇒ no split. In the last block warps 0–2 are fully inside (t ≤ 95); in warp 3, t 96–103 are inside and 104–127 outside ⇒ <strong>1 divergent warp</strong> in the grid.</p>
+<p>(b) The lanes' <code>t % 4</code> values are 0, 1, 2, 3, with 8 lanes each. j = 0: 8 active, j = 1: 16, j = 2: 24, j = 3: 32 ⇒ <strong>4 passes</strong>, 80 active in total out of 4 · 32 = 128 ⇒ <strong>62.5%</strong>.</p>
+<p>(c) The condition t &lt; 64 falls on a warp boundary: all of warps 0 and 1 take the then branch (line 10), all of warps 2 and 3 the else branch (line 12) ⇒ <strong>0 divergent warps</strong>; each warp runs one branch, 1 pass. (With t &lt; 48, warp 1 would split and run both branches one after the other, in 2 passes.)</p>
+<p>(d) In every warp the even lanes enter and the odd ones do not ⇒ <strong>every warp</strong> diverges (4 per block, warp 3 of the last block included). Line 14 runs in one pass with 16 active threads ⇒ <strong>50%</strong>.</p>
+<p>(e) In warp 3 of the last block only t 96–103 (8 threads) pass line 4. Their <code>t % 4</code> values are 0, 1, 2, 3, 0, 1, 2, 3 ⇒ j = 0: 2 active, j = 1: 4, j = 2: 6, j = 3: 8 ⇒ 20 / (4 · 32) = <strong>15.6%</strong>.</p>
+</div>
+<p><strong>Short example</strong> (same idea, one line):</p>
+<p><strong>Question.</strong> For one warp:</p>
+<div class="formula-box">for (int k = 0; k &lt; 4; k++) {
+    if (threadIdx.x % 4 &lt;= k)
+        work();
+}</div>
+<p>(a) In how many passes does the body <code>work()</code> run, and how many threads are active in each? (b) What is the efficiency? (c) What if the condition were <code>threadIdx.x / 8 &lt;= k</code>?</p>
+<div class="hint">
+<p>(a) The lanes' <code>% 4</code> values are 0, 1, 2, 3, with 8 lanes each. k = 0: value ≤ 0 ⇒ 8 active; k = 1: ≤ 1 ⇒ 16; k = 2: 24; k = 3: 32. At least one lane is active every iteration, so the body runs in <strong>4 passes</strong>.</p>
+<p>(b) Active in total 8 + 16 + 24 + 32 = 80; possible 4 · 32 = 128 ⇒ 80 / 128 = <strong>62.5%</strong>.</p>
+<p>(c) <code>threadIdx.x / 8</code> also takes the values 0, 1, 2, 3 with 8 lanes each (in consecutive groups). The active counts are again 8, 16, 24, 32 ⇒ again 4 passes and <strong>62.5%</strong>. Which lanes are active changes, not how many. (The difference appears only for groups larger than a warp: if the condition splits along multiples of 32, the whole warp either enters or not, and there is no divergence.)</p>
+</div>
+<p>Topic: <a href="calculations.html#divergence">calculation questions, divergence</a>.</p>
+
+<h2 id="why-shared">6 · Why is there shared memory if there is an L1 cache?</h2>
+<p>A sub-part of <strong>the same question</strong> as pinned memory (<a href="#pinned">2</a>), question 3: <em>"Why is there shared memory even though there is an L1 cache? List the reasons (mostly hardware, one or two software) and explain one with an example."</em> On newer GPUs L1 and shared memory are the same on-chip SRAM, so their raw speed is similar. The difference is <strong>who manages it</strong>: L1 is managed by the hardware, shared memory by the programmer.</p>
+<table class="simple">
+<thead><tr><th>#</th><th>Reason</th><th>Explanation</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Programmer control, guarantee</td><td>Data stays in shared memory until you overwrite it. In L1 a line can be evicted at any time because of other accesses; reuse is not guaranteed and timing is unpredictable.</td></tr>
+<tr><td>2</td><td>Communication inside a block</td><td>What one thread writes, another thread of the same block can read after <code>__syncthreads()</code> (reduction, scan, tiling). L1 is not designed for communication between threads.</td></tr>
+<tr><td>3</td><td>Data reuse, less global traffic</td><td>With tiling an element is read from global memory once and used T times; CGMA grows T times. The programmer plans this.</td></tr>
+<tr><td>4</td><td>Fixing the access pattern (coalescing)</td><td>The scattered access moves into shared memory: in a transpose the global read and write are coalesced and the column access happens in shared. Shared memory has no segments, works at word (4 B) granularity, and its 32 banks work in parallel.</td></tr>
+<tr><td>5</td><td>No tag check, fixed latency</td><td>A cache compares the address tag on every access and fetches 128 B lines; shared memory is addressed directly with a fixed latency. Atomics in shared memory are also much faster than in global memory (histogram privatisation).</td></tr>
+</tbody>
+</table>
+<p>There is a historical reason too: the first CUDA GPUs (G80, GT200) had no L1 cache for global loads; shared memory was the only way to reuse data. L1 came with Fermi.</p>
+<p><strong>Example (reason 3, tiled matmul):</strong> with tiles of T = 16, each block loads a 16×16 tile of M and of N into shared memory once, then every thread does 16 multiply-adds from that tile. The naive kernel reads 2 floats from global memory per multiply-add (CGMA = 1); the tiled kernel uses every loaded element 16 times (CGMA = 16), so global traffic drops 16 times. On the G80 with 86.4 GB/s, the naive kernel is stuck at ~21.6 GFLOPS while the tiled kernel gets close to the compute limit. If we left the same reuse to L1, the tile's lines could be evicted by other warps' accesses before being used; in shared memory the tile is guaranteed to stay between the two <code>__syncthreads()</code>.</p>
+<p>Topic: <a href="l5-tiling.html">5.3 CGMA and tiling</a>, <a href="l6-memory-types.html">6.3 memory types</a>.</p>
+
+</div></main>
+</body>
+</html>

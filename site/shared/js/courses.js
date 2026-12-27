@@ -1,0 +1,70 @@
+// The courses of the platform. Everything that lists them (hub page, course menu, search, build, tests) reads this file.
+// Nothing here touches the DOM, so the build and the tests import it too.
+
+/**
+ * layout: where the pages of the two languages live
+ *   "folder"  x.html (Turkish) and en/x.html
+ *   "suffix"  x.html (Turkish) and x.en.html
+ *   "runtime" one x.html that switches language in the browser (?lang=tr | en)
+ *   "app"     a single page with #/routes, Turkish only
+ */
+export const COURSES = [
+  {
+    id: "graph-theory", code: "BIL489/589", layout: "runtime", accent: ["#15803d", "#2fb36b"],
+    title: "Çizge Kuramı ve Ağ Bilimi", title_en: "Graph Theory and Network Science", brand: "Çizge Kuramı", brand_en: "Graph Theory",
+    desc: "Rastgele ve ölçekten bağımsız ağlar, derece korelasyonları, dayanıklılık, düğüm gömmeleri ve GNN'ler; kitabın gerçek verisiyle.",
+    desc_en: "Random and scale-free networks, degree correlations, robustness, node embeddings and GNNs, on the book's own data.",
+    logo: '<g stroke="var(--axis)" stroke-width="1.6"><path d="M14 14 5 6M14 14l9-9M14 14l10 5M14 14l-8 8M14 14l1 11M5 6l18-1"/></g><circle cx="14" cy="14" r="5.2" fill="var(--accent)"/><circle cx="5" cy="6" r="2.6" fill="var(--s2)"/><circle cx="23" cy="5" r="2.6" fill="var(--s1)"/><circle cx="24" cy="19" r="2.3" fill="var(--accent)"/><circle cx="6" cy="22" r="2.3" fill="var(--accent)"/><circle cx="15" cy="25" r="2" fill="var(--accent)"/>',
+  },
+  {
+    id: "database-systems", code: "BIL372/BIL071", layout: "folder", accent: ["#c2410c", "#f0793f"],
+    title: "Veritabanı Sistemleri", title_en: "Database Systems", brand: "Veritabanı", brand_en: "Databases",
+    desc: "ER modelinden SQL'e, normalizasyondan transaction'lara; her sorgu tarayıcıda gerçek bir MySQL motorunda çalışır.",
+    desc_en: "From the ER model to SQL, normalization and transactions; every query runs on a real MySQL engine in the browser.",
+    logo: '<ellipse cx="14" cy="6.5" rx="9" ry="3.5" fill="var(--accent)"/><path d="M5 6.5v15c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5v-15" fill="none" stroke="var(--accent)" stroke-width="2"/><path d="M5 11.5c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5M5 16.5c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5" fill="none" stroke="var(--text-2)" stroke-width="1.8"/>',
+  },
+  {
+    id: "parallel-computing", code: "BİL 455/533", layout: "folder", accent: ["#4d7c0f", "#84cc16"],
+    title: "Paralel Hesaplama", title_en: "Parallel Computing", brand: "Paralel", brand_en: "Parallel",
+    desc: "Thread'ler, kilitler, CUDA, bellek hiyerarşisi, coalescing, reduction ve stream'ler; canlandırmalar ve deneme sınavıyla.",
+    desc_en: "Threads, locks, CUDA, the memory hierarchy, coalescing, reductions and streams, with animations and a mock exam.",
+    logo: '<rect x="3" y="3" width="22" height="22" rx="4" fill="none" stroke="var(--accent)" stroke-width="2"/><path fill="var(--accent)" d="M7 7h4v4H7zM12 7h4v4h-4zM17 7h4v4h-4zM7 12h4v4H7zM12 12h4v4h-4zM17 12h4v4h-4z"/><path fill="var(--text-2)" d="M7 17h4v4H7zM12 17h4v4h-4zM17 17h4v4h-4z"/>',
+  },
+  {
+    id: "machine-learning", code: "BİL/YAP 470 · BİL 570", layout: "suffix", accent: ["#0f766e", "#2bb3a3"],
+    title: "Yapay Öğrenme", title_en: "Machine Learning", brand: "Yapay Öğrenme", brand_en: "ML",
+    desc: "On iki haftalık ders: karar ağaçlarından Transformer'a, elle hesap araçları, soru bankası ve alıştırma üreteciyle.",
+    desc_en: "The twelve-week course, from decision trees to Transformers, with hand-calculation tools, a question bank and a practice generator.",
+    logo: '<path d="M6 8l9-2M6 8l9 6M6 8l9 14M6 20l9-14M6 20l9-6M6 20l9 2M15 6l8.5 8M15 14h8.5M15 22l8.5-8" stroke="var(--text-2)" stroke-width=".9" opacity=".6"/><circle cx="6" cy="8" r="3" fill="var(--accent)"/><circle cx="6" cy="20" r="3" fill="var(--accent)"/><circle cx="15" cy="6" r="2.6" fill="var(--text-2)"/><circle cx="15" cy="14" r="2.6" fill="var(--text-2)"/><circle cx="15" cy="22" r="2.6" fill="var(--text-2)"/><circle cx="23.5" cy="14" r="3" fill="var(--accent)"/>',
+  },
+  {
+    id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
+    title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
+    desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",
+    desc_en: "A1–A2 lessons, verb conjugations, vocabulary, tests and writing practice (explanations in Turkish).",
+    logo: '<circle cx="14" cy="14" r="11" fill="var(--accent)"/><circle cx="14" cy="8.5" r="2" fill="var(--accent-ink)"/><path d="M12.6 12h2.800l.6 8.5h-4z" fill="var(--accent-ink)"/>',
+  },
+];
+export const courseOf = (id) => COURSES.find((c) => c.id === id);
+export const courseLogo = (c, size = 28) => `<svg class="course-logo" width="${size}" height="${size}" viewBox="0 0 28 28" aria-hidden="true">${c.logo}</svg>`;
+
+/** The languages a course is written in. */
+export const languagesOf = (c) => (c.layout === "app" ? ["tr"] : ["tr", "en"]);
+
+/** A page's file inside its course folder. */
+export function pageFile(course, id, lang) {
+  switch (course.layout) {
+    case "folder": return `${lang === "en" ? "en/" : ""}${id}.html`;
+    case "suffix": return `${id}${lang === "en" ? ".en" : ""}.html`;
+    case "app": return id === "index" ? "index.html" : `index.html#/${id}`;
+    default: return `${id}.html`;
+  }
+}
+/** The same page from outside the course: a path from the site root that opens in the given language. */
+export function pagePath(course, id, lang, hash = "") {
+  return `${course.id}/${pageFile(course, id, lang)}${course.layout === "runtime" ? `?lang=${lang}` : ""}${hash ? `#${hash}` : ""}`;
+}
+/** Every page of a course's site map in order, each with its part's title, in one language. */
+export function flattenNav(nav, pick) {
+  return nav.flatMap((p) => p.items.map((it) => ({ ...it, title: pick(it, "title"), desc: pick(it, "desc"), part: pick(p, "part"), short: p.short })));
+}

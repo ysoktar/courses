@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPUs, SIMT and the CUDA approach · Lecture 4 · Introduction to CUDA · Parallel Computing</title>
+<meta name="description" content="Lecture 4: GPU vs CPU, SIMD/SIMT, why multi-core, the general CUDA approach, terminology (host, device, SM, warp, block), the thread hierarchy and linear thread index, blocks and scalability, thread block clusters, the memory hierarchy, compute capability.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+<script type="module" src="../js/learning-widgets.js"></script>
+</head>
+<body data-page="l4-cuda-intro">
+<main><div class="content">
+
+<h1>GPUs, SIMT and the CUDA approach</h1>
+<p class="lead">Why does a GPU have so many FLOPs, and how do we program it for general-purpose computing? The basic concepts: host/device, SIMT, grid → block → thread, warps, the memory hierarchy.</p>
+
+<div class="callout goals">
+  <ul>
+    <li>Explain why CPUs and GPUs spend their silicon differently.</li>
+    <li>Tell SIMD from SIMT; state the cost of warp divergence.</li>
+    <li>Use the general CUDA approach (the host prepares, the device computes) and the basic terms.</li>
+  </ul>
+</div>
+
+<div class="callout why" data-label="The big picture">
+  <p><strong>A CPU is a handful of masters, a GPU thousands of apprentices.</strong> A master (CPU core) finishes complex jobs fast; big caches and branch prediction mean it rarely waits. Apprentices (GPU threads) are slow one by one, but in groups of 32 (<strong>warps</strong>) they apply the same instruction to different data. The foreman (the SM) runs whichever group is ready: while one waits for memory another runs, hiding the wait.</p>
+  <p>This lecture builds CUDA's skeleton: the <strong>host</strong> (CPU) prepares the work and sends it to the <strong>device</strong> (GPU); the work is split over thousands of threads in a <strong>grid → block → thread</strong> hierarchy; each thread finds its own data with <code>blockIdx</code>/<code>threadIdx</code>. Blocks are independent, which is why the same program runs on a 2-SM GPU and on a 100-SM GPU. GPUs, SIMT and the general approach are on this page; the grid → block → thread hierarchy is on <a href="l4-hierarchy.html">4.2</a>.</p>
+</div>
+
+<h2>GPUs and CUDA</h2>
+<ul>
+  <li><strong>GPU</strong>: designed for visual tasks (2D/3D graphics, games, CAD, effects); thanks to the size of the games market it offers very high FP throughput and memory bandwidth cheaply. Its drawing stages (shaders) have been programmable since around 2001.</li>
+  <li><strong>CUDA</strong> (Compute Unified Device Architecture): the hardware + software that make GPUs programmable; there are versions for C, C++ and Fortran. CUDA C/C++ extends C with a small group of keywords. <strong>GPGPU</strong>: general-purpose computing on GPUs (CUDA / OpenCL).</li>
+  <li>Before CUDA: to run a general computation, the data was wrapped into the texture and vertex structures of OpenGL (a graphics API) and the computation was disguised as a drawing operation. It worked because most graphics operations are FP matrix/vector operations.</li>
+  <li>GPU cores are called <strong>Streaming Multiprocessors (SMs)</strong>: a combination of scalar processors (SPs), local cache and special function units. An SM executes thread blocks, an SP one thread of a block.</li>
+</ul>
+<h3>Why CPUs and GPUs differ</h3>
+<div class="two-col">
+  <div><p><strong>CPU:</strong> very complicated control logic + large multilevel caches. Ideal for random-access, independent-task parallel execution; latency-oriented.</p></div>
+  <div><p><strong>GPU:</strong> data-level parallelism. Simple control logic, small caches → more transistors for computation. The memory path is wider and faster (high-bandwidth memory). Suited to SIMD/SIMT execution; throughput-oriented.</p></div>
+</div>
+<p>Ways the CPU and GPU are connected: a discrete GPU (a separate card, over the PCIe bus), systems with the memory controller moved onto the CPU chip (AMD Athlon 64, Intel Nehalem; the GPU still on PCIe), and CPU+GPU on one chip (AMD APU; with AMD's hUMA, a unified memory space and cache coherence).</p>
+
+<h2>SIMD and SIMT</h2>
+<ul>
+  <li><strong>SIMD</strong> (Single Instruction Multiple Data): the same instruction is applied to many data elements in parallel (vector processors).</li>
+  <li><strong>SIMT</strong> (Single Instruction Multiple Thread): the same instruction is executed by many threads in parallel. A more flexible version of SIMD. <strong>CUDA is SIMT</strong>: you can give threads different tasks, but as <strong>thread divergence</strong> increases, performance drops.</li>
+  <li>Since the same instruction is applied to everyone, flow control stays simple. With high arithmetic intensity (compute instructions per memory access), memory waits are hidden behind other threads' computation instead of big caches.</li>
+  <li>Data-parallel programming: data elements → parallel threads. 3D rendering, image/video processing, encoding, stereo vision, object recognition, physics simulation, finance, biology…</li>
+</ul>
+
+<h3>Thread divergence: how does a warp run an <code>if/else</code>?</h3>
+<p>The 32 threads of a warp execute <strong>one instruction</strong> at a time. If threads take different paths at an <code>if</code> (divergence), the warp runs the two paths <strong>one after the other</strong>: first the <code>if</code> branch (the others wait, masked off), then the <code>else</code> branch. The time is the sum of both branches.</p>
+<pre class="code" data-run="divergence.cu">
+// Host: the code that launches the kernel
+dim3 block(256);     // blockDim = (256, 1, 1)
+dim3 grid(n / 256);  // gridDim  = (n / 256, 1, 1)
+divergent&lt;&lt;&lt;grid, block&gt;&gt;&gt;(a);
+
+// Kernel (device):
+__global__ void divergent(float* a) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (threadIdx.x % 2 == 0)      // even and odd threads are in the SAME warp → both branches in turn
+        a[i] = sinf(a[i]);
+    else
+        a[i] = cosf(a[i]);
+}
+__global__ void uniform(float* a) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if ((threadIdx.x / 32) % 2 == 0)  // the condition is the same for the whole warp → no divergence
+        a[i] = sinf(a[i]);
+    else
+        a[i] = cosf(a[i]);
+}
+</pre>
+<table class="simple">
+  <thead><tr><th>Kernel</th><th>Within one warp</th><th>Cost</th></tr></thead>
+  <tbody>
+    <tr><td><code>divergent</code></td><td>16 threads want <code>sinf</code>, 16 want <code>cosf</code></td><td>a <code>sinf</code> pass + a <code>cosf</code> pass (half idle in each)</td></tr>
+    <tr><td><code>uniform</code></td><td>all 32 threads take the same branch</td><td>one pass</td></tr>
+  </tbody>
+</table>
+<p>Rule: try to write conditions that are <strong>the same across a warp</strong> (e.g. based on <code>threadIdx.x / 32</code>). Divergence does not give wrong results, it only slows down. For the same reason, putting <code>__syncthreads()</code> in an <code>if</code> that only some threads enter is undefined (<a href="l5-indexing.html">5.2</a>).</p>
+<h2>Why multi-core?</h2>
+<ul>
+  <li><strong>Moore's law</strong>: the number of transistors on an integrated circuit doubles every ~2 years (in recent years this growth has slowed).</li>
+  <li>Raising the frequency is no longer possible: power scales with the cube of frequency (P ∝ f³), high clocks are hard to generate and distribute; heat and waveform degradation.</li>
+  <li><strong>Multi-core</strong>: more power-efficient at lower frequencies; performance by running several operations at once. The catch: performance needs <strong>parallelised software</strong>.</li>
+  <li>Some tasks are inherently serial; the CPU suits them better. No single processor is best for everything → <strong>heterogeneous</strong> multi-core platforms (OpenCL programs different processors, such as CPUs, GPUs and FPGAs, with one API). Power limits in mobile/embedded systems also force multi-core.</li>
+</ul>
+
+<h2>The general CUDA approach</h2>
+<ol>
+  <li>Analyse the code, find the bottlenecks (profiling): parts that take most of the time and are compute-heavy and/or bandwidth-hungry (not disk, user input, network waits).</li>
+  <li>Find the data-parallel parts (some algorithms are serial: Newton's method, most compression algorithms).</li>
+  <li>Copy the required inputs from CPU memory to GPU memory (over the PCIe bus; exceptions: zero-copy, where the GPU reads CPU memory directly, and systems where the CPU and GPU share the same DRAM).</li>
+  <li>Compute on the GPU: find a good <strong>thread → data mapping</strong>, write the kernels.</li>
+  <li>Copy the results back to the CPU.</li>
+  <li>Check that GPU results match CPU results (within tolerance). Careful: FP operations are <strong>commutative but not associative</strong>: <code>(a + b) + c ≠ a + (b + c)</code> is possible.</li>
+  <li>Iterate: how close are we to the theoretical peak GFLOPS and GB/s? If not, optimise.</li>
+</ol>
+<p>Where to expect good gains: code applying the same operation to all data points; mostly <code>float</code> code (double is supported but slow, especially on old architectures); code where the data to move is small compared to the computation per element.</p>
+
+<h2>CUDA terminology</h2>
+<table class="simple">
+  <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>Host / device</td><td>CPU = host (controller: prepares the device, submits work); GPU = device (coprocessor: executes the work, returns the result).</td></tr>
+    <tr><td>SM</td><td>The building block of the GPU, similar to a CPU core.</td></tr>
+    <tr><td>Thread</td><td>Work element. No need to spawn/schedule explicitly; the hardware manages it.</td></tr>
+    <tr><td>Warp</td><td>32 threads created, scheduled and executed together.</td></tr>
+    <tr><td>Block (CTA)</td><td>A group of threads executing on the same SM (Cooperative/Concurrent Thread Array).</td></tr>
+    <tr><td>Kernel</td><td>A <code>__global__</code> GPU function; called with <code>&lt;&lt;&lt;numberOfBlocks, threadsPerBlock&gt;&gt;&gt;</code>.</td></tr>
+  </tbody>
+</table>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="3">
+  <p>Half of a warp takes the <code>if</code> branch, half the <code>else</code> branch. What is the time?</p>
+  <ol>
+    <li data-why="The branches do not run at the same time; the warp shares one program counter.">The time of the longer branch</li>
+    <li data-why="That would need the branches to run in parallel.">The time of the shorter branch</li>
+    <li data-why="Correct: the branches run one after the other (the other half masked off); the time is the sum of both.">The sum of both branches</li>
+    <li data-why="Divergence is not a compile error.">The kernel does not compile</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="2">
+  <p>How does a GPU hide the time a thread spends waiting for memory?</p>
+  <ol>
+    <li data-why="GPU caches are small compared with a CPU&#x27;s; that is not the main method.">With large caches</li>
+    <li data-why="Correct: the SM immediately runs another ready warp (latency hiding); this needs many warps.">By switching to another ready warp</li>
+    <li data-why="GPUs do not rely on branch prediction.">With branch prediction</li>
+    <li data-why="A higher frequency does not hide waiting.">By raising the clock frequency</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

@@ -1,7 +1,5 @@
 // The tools of the course, by name. A page writes <div data-widget="name"></div>; only the files it needs are loaded.
-import { tools } from "./lib/ui.js";
-import { h } from "../../shared/js/dom.js";
-import { t } from "../../shared/js/i18n.js";
+import { toolLoader } from "../../shared/js/lecture.js";
 
 const FILES = {
   matter: () => import("./tools/matter.js"), reactions: () => import("./tools/reactions.js"), gas: () => import("./tools/gas.js"), atom: () => import("./tools/atom.js"),
@@ -25,12 +23,4 @@ export const TOOLS = {
   drill: "practice", mock: "practice",
 };
 
-export async function mountAll(root) {
-  await Promise.all(tools(root).map(async (host) => {
-    const name = host.dataset.widget;
-    try { await (await FILES[TOOLS[name]]())[name](host); } catch (e) {
-      host.append(h("p", { class: "tool-failed" }, t("Bu araç yüklenemedi. Sayfayı yenileyin.", "This tool could not be loaded. Reload the page.")));
-      console.error(`tool ${name}:`, e);
-    }
-  }));
-}
+export const mountAll = toolLoader(TOOLS, FILES);

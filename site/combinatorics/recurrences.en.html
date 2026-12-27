@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solving recurrences · Combinatorics</title>
+<meta name="description" content="The substitution method, a stronger hypothesis, the recursion tree and changing variables.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="recurrences">
+<main><div class="content">
+
+<h1>Solving recurrences</h1>
+<p class="lead">The running time of an algorithm that calls itself is given by an equation that calls itself. Here we get from an equation such as T(n) = 2T(n/2) + n to the answer Θ(n lg n).</p>
+<div class="callout goals"><ul>
+<li>show a bound by substitution (guess, then prove by induction)</li><li>strengthen the hypothesis when the induction gets stuck</li><li>draw a recursion tree and add its levels</li><li>solve recurrences with √n by changing the variable</li>
+</ul></div>
+<div class="callout note" data-label="Two silent agreements">
+<p>We leave out the base case: for small n, T(n) is a constant and does not change the Θ result. We write n/2 for ⌊n/2⌋: again the result stays the same.</p>
+</div>
+<h2>The recursion tree</h2>
+<p>Every node is the <em>own</em> work of a call, its sub-calls are the children. Three steps: the work of a node, the total of a level, the total over the levels.</p>
+<div data-widget="rectree"></div>
+<div class="callout example" data-label="T(n) = 8T(n/2) + n">
+<details class="disclosure"><summary>Step by step</summary><div class="disclosure-body"><ol>
+<li>Level i has 8ⁱ nodes, each with work n/2ⁱ. Level total: 8ⁱ · n/2ⁱ = 4ⁱn.</li>
+<li>The tree ends when n/2ⁱ = 1, that is at i = lg n.</li>
+<li>\( \displaystyle\sum_{i=0}^{\lg n}4^i n = n\cdot\frac{4^{\lg n+1}-1}{3}=n\cdot\frac{4n^2-1}{3}=\Theta(n^3) \)</li></ol>
+<p>4<sup>lg n</sup> = n<sup>lg 4</sup> = n². The leaves dominate: there are 8<sup>lg n</sup> = n³ of them.</p>
+</div></details></div>
+<div class="callout example" data-label="Uneven branches: T(n) = T(n/4) + T(n/2) + n²">
+<figure class="draw">
+<svg viewBox="0 0 600 190" role="img" aria-label="The tree of T(n) = T(n/4) + T(n/2) + n²">
+<path d="M210 34L110 74M210 34L320 74M110 96L60 134M110 96L160 134M320 96L270 134M320 96L372 134" class="ln thin"/><g text-anchor="middle"><text x="210" y="28">n²</text><text x="110" y="90">(n/4)²</text><text x="320" y="90">(n/2)²</text><text x="58" y="150">(n/16)²</text><text x="162" y="150">(n/8)²</text><text x="268" y="150">(n/8)²</text><text x="374" y="150">(n/4)²</text><text x="210" y="178">⋮</text></g>
+<path d="M400 24H470M400 86H470M430 146H470" class="ln thin dash"/><text x="482" y="29">n²</text><text x="482" y="91">(5/16) n²</text><text x="482" y="151">(5/16)² n²</text>
+</svg>
+<figcaption>The row totals shrink geometrically; the first row decides the result.</figcaption>
+</figure>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>If a node costs m², its children together cost (m/4)² + (m/2)² = (5/16)m². So every level is 5/16 of the one above:</p>
+\[ T(n)\le n^2\Bigl(1+\tfrac5{16}+\bigl(\tfrac5{16}\bigr)^2+\cdots\Bigr)=n^2\cdot\frac1{1-5/16}=\frac{16}{11}n^2 \]
+<p>The root alone costs n², so T(n) = Θ(n²). The branches end at different depths, which does not matter since the infinite sum is an upper bound.</p>
+</div></details></div>
+<div class="callout key" data-label="Three behaviours"><ul><li>Levels <strong>shrink</strong>: the root wins, T(n) = Θ(f(n)).</li><li>Levels <strong>equal</strong>: multiply by their number, Θ(f(n) lg n).</li><li>Levels <strong>grow</strong>: the leaves win, Θ(number of leaves).</li></ul></div>
+
+<h2>The substitution method</h2>
+<p>The tree gives a good guess, the proof comes from <a href="induction.en.html#strong">strong induction</a>: (1) guess the form of the answer, (2) write it with constants and show it by induction.</p>
+<div class="callout example" data-label="T(n) = 4T(n/2) + n: T(n) = O(n³)">
+<p>Let T(k) ≤ ck³ for k &lt; n. The goal is T(n) ≤ cn³. Write the result as <strong>desired − residual</strong>:</p>
+\[ T(n)\le 4c\Bigl(\frac n2\Bigr)^3+n=\frac c2n^3+n=\underbrace{cn^3}_{\text{desired}}-\underbrace{\Bigl(\frac c2n^3-n\Bigr)}_{\text{residual}}\le cn^3 \]
+<p>The residual is non-negative for c ≥ 2 and n ≥ 1. For the base case choose c large enough. True, but not tight.</p>
+</div>
+<h3>Stuck? A stronger hypothesis</h3>
+<p>Try O(n²) for the same recurrence, T(k) ≤ ck²: T(n) ≤ 4c(n/2)² + n = cn² + n. This does <strong>not</strong> give cn² + n ≤ cn². Nor may you say “cn² + n = O(n²)”: induction demands that the hypothesis comes back <em>with the same c</em>.</p>
+<p>The surprising cure is to claim <em>less</em>: T(k) ≤ c₁k² − c₂k.</p>
+\[ T(n)\le 4\Bigl(c_1\frac{n^2}4-c_2\frac n2\Bigr)+n=c_1n^2-2c_2n+n=c_1n^2-c_2n-(c_2-1)\,n\le c_1n^2-c_2n \]
+<p>c₂ ≥ 1 is enough. A stronger claim also gives a stronger hypothesis to work with, and that makes the proof easier.</p>
+<div class="quiz" data-answer="4">
+<p>“T(n) = 2T(n/2) + n. Assume T(k) ≤ ck. Then T(n) ≤ cn + n = O(n).” Where is the mistake?</p>
+<ol>
+<li data-why="Even with a base case the result stays wrong.">The base case is missing.</li>
+<li data-why="The right answer is Θ(n lg n).">There is none.</li>
+<li data-why="The proof would be circular.">The hypothesis should include n.</li>
+<li data-why="c grows with every step.">cn + n ≤ cn was not shown.</li>
+</ol>
+<div class="explain">The constant grows by 1 on each level; after lg n levels it is c + lg n. That is no constant, and the result is n lg n.</div>
+</div>
+
+<h2>Changing the variable</h2>
+<div class="callout example" data-label="T(n) = 2T(√n) + lg n">
+<p>A root is not a fraction, but in exponents it becomes one. Let n = 2ᵐ, m = lg n:</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+\[ T(2^m)=2T(2^{m/2})+m \]
+<p>With S(m) = T(2ᵐ) this is S(m) = 2S(m/2) + m. We know it: S(m) = Θ(m lg m). Going back, T(n) = Θ(lg n · lg lg n).</p>
+</div></details></div>
+<div data-widget="drill" data-topic="recurrences"></div>
+<div class="callout key" data-label="Take this with you"><ul>
+<li>First guess with the tree, then prove by induction.</li><li>Do not hide an O in the induction: carry the constant.</li><li>If the residual has the wrong sign, subtract a lower term.</li><li>When you see √n, put n = 2ᵐ.</li>
+</ul></div>
+
+</div></main>
+</body>
+</html>

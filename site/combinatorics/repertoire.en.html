@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The repertoire method · Combinatorics</title>
+<meta name="description" content="Solving a general recurrence with simple functions; Josephus in binary.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="repertoire">
+<main><div class="content">
+
+<h1>The repertoire method</h1>
+<p class="lead">Instead of solving a general recurrence in one go, you build its solution from a few simple cases whose answers you already know.</p>
+<div class="callout goals"><ul>
+<li>write the solution of a general recurrence as A(n)α + B(n)β + C(n)γ</li><li>choose simple f(n) and get equations for the coefficients</li><li>read Josephus in binary</li>
+</ul></div>
+<h2>Generalizing the question</h2>
+<p>Replace the numbers in the Josephus recurrence by letters. For J: α = 1, β = −1, γ = 1:</p>
+\[ f(1)=\alpha,\qquad f(2n)=2f(n)+\beta,\qquad f(2n+1)=2f(n)+\gamma \]
+<table class="simple"><thead><tr><th>n</th><th>f(n)</th></tr></thead><tbody><tr><td>1</td><td>α</td></tr><tr><td>2</td><td>2α + β</td></tr><tr><td>3</td><td>2α + γ</td></tr><tr><td>4</td><td>4α + 3β</td></tr><tr><td>5</td><td>4α + 2β + γ</td></tr><tr><td>6</td><td>4α + β + 2γ</td></tr><tr><td>7</td><td>4α + 3γ</td></tr></tbody></table>
+<p>The pattern: f(n) = A(n)α + B(n)β + C(n)γ. With n = 2ᵐ + l: A(n) = 2ᵐ, B(n) = 2ᵐ − 1 − l, C(n) = l. Showing this by induction is long and dull; there is something smarter.</p>
+
+<h2>The idea of the method</h2>
+<p>A, B, C <em>do not depend on α, β, γ</em>. So whichever α, β, γ we choose we see the same A, B, C. Make easy choices and set up three equations. We go backwards: first choose a simple <strong>f(n)</strong>, then find the constants that produce it.</p>
+<div class="callout example" data-label="Three choices"><ul>
+<li><strong>f(n) = 1.</strong> 1 = α; 1 = 2 + β, β = −1; 1 = 2 + γ, γ = −1. So <strong>A − B − C = 1</strong>.</li>
+<li><strong>f(n) = n.</strong> 1 = α; 2n = 2n + β, β = 0; 2n + 1 = 2n + γ, γ = 1. So <strong>A + C = n</strong>.</li>
+<li><strong>α = 1, β = γ = 0.</strong> f doubles with every doubling: f(n) = 2ᵐ. So <strong>A = 2ᵐ</strong>.</li></ul>
+<p>C = n − A = l and B = A − 1 − C = 2ᵐ − 1 − l. Done. J(n) = A − B + C = 2ᵐ − (2ᵐ − 1 − l) + l = 2l + 1. ✓</p>
+</div>
+<div data-widget="repertoire"></div>
+<ol class="rule-list"><li>See that the recurrence is <strong>linear</strong> in f; write the solution as a sum over the letters.</li><li>Choose as many <strong>independent</strong> f as there are letters: 1, n, n², 2ⁿ, (−1)ⁿ and the like.</li><li>Find the constants for each f. If they come out depending on n, that f is no use; choose another.</li><li>Solve the system and test it with a small n.</li></ol>
+<div class="callout example" data-label="f(1) = α, f(n) = 4f(n/2) + βn² + γ (n = 2ᵏ)">
+<details class="disclosure"><summary>Try it yourself, then open</summary><div class="disclosure-body">
+<ul><li>f(n) = 1: 1 = α; 1 = 4 + βn² + γ → β = 0, γ = −3. <strong>A − 3C = 1</strong></li><li>f(n) = n²: α = 1; n² = n² + βn² + γ → β = γ = 0. <strong>A = n²</strong></li><li>f(n) = n² lg n: α = 0; n² lg n = 4(n²/4)(lg n − 1) + βn² + γ → β = 1, γ = 0. <strong>B = n² lg n</strong></li></ul>
+\[ f(n)=\alpha n^2+\beta n^2\lg n+\gamma\,\frac{n^2-1}3 \]
+</div></details></div>
+<div class="callout fix" data-label="What is wrong with this argument?">
+<p>The recurrence T(0) = α, T(n) = βT(n−1) + γ also has three letters. “So I write T(n) = A(n)α + B(n)β + C(n)γ and use the repertoire method.”</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>T(2) = β²α + βγ + γ contains β² and βγ: T is <strong>not linear in β</strong>, because β multiplies the unknown T. The letters may stand only in the <em>added</em> terms and in the starting value. Here β can be treated as a fixed number and T(n) = A(n)α + C(n)γ written for α and γ only: A = βⁿ, C = (βⁿ − 1)/(β − 1).</p>
+</div></details></div>
+
+<h2>Josephus in binary</h2>
+<p>Let n = 2ᵐ + l and write l in binary as b<sub>m−1</sub>…b₀. Then n = (1 b<sub>m−1</sub> … b₀)₂. What is 2l + 1? Shift l to the left and write 1 at the end:</p>
+\[ J\bigl((1\,b_{m-1}\ldots b_1b_0)_2\bigr)=(b_{m-1}\ldots b_1b_0\,1)_2 \]
+<p><strong>The leading 1 moves to the end.</strong> n = 100 = (1100100)₂ → (1001001)₂ = 73. This is an algorithm: a single shift, no recursion at all.</p>
+<div class="callout beyond" data-label="Applying J again and again">
+<p>J(J(…J(n)…)) comes to rest somewhere. Zeros that arrive at the front while shifting are dropped, and in the end only 1's are left. If n has ν(n) ones in binary, the fixed value is 2<sup>ν(n)</sup> − 1. J(n) = n exactly when n = 2ᵏ − 1.</p>
+</div>
+<div class="callout beyond" data-label="J(n) = n/2">
+<p>When is our first guess right? 2l + 1 = (2ᵐ + l)/2, so l = (2ᵐ − 2)/3, a whole number when m is odd: n = 2, 10, 42, 170, … In binary (10)₂, (1010)₂, (101010)₂: a cyclic shift to the left and to the right give the same.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>For R(0) = α, R(n) = R(n−1) + β + γn, which equation does f(n) = n give?</p>
+<ol>
+<li data-why="α = R(0) = 0.">A(n) = n</li>
+<li data-why="n = (n − 1) + β + γn gives γ = 0.">C(n) = n</li>
+<li data-why="α = 0, β = 1, γ = 0.">B(n) = n</li>
+<li data-why="α = 0, so A does not appear.">A(n) + B(n) = n</li>
+</ol>
+<div class="explain">n = n − 1 + β + γn holds for all n only with β = 1, γ = 0.</div>
+</div>
+<div data-widget="drill" data-topic="repertoire"></div>
+<div class="callout key" data-label="Take this with you"><ul>
+<li>Choose f first, then find the constants.</li><li>You need as many independent equations as letters.</li><li>It works only for linear recurrences.</li><li>J(n): move the leading binary 1 to the end.</li>
+</ul></div>
+
+</div></main>
+</body>
+</html>

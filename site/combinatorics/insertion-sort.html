@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yerleştirmeli sıralama ve çözümleme · Kombinatorik</title>
+<meta name="description" content="Sözde kod, döngü değişmezi, en iyi ve en kötü durum, satır satır maliyet.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="insertion-sort">
+<main><div class="content">
+
+<h1>Yerleştirmeli sıralama ve çözümleme</h1>
+<p class="lead">Bir algoritmayı anlamak iki soruyu yanıtlamaktır: Her zaman doğru sonuç veriyor mu? Ne kadar sürüyor? Bu konuda ikisini de basit bir algoritma üzerinde yanıtlıyoruz.</p>
+<div class="callout goals"><ul>
+<li>Sözde kodu okuyup bir girdi üzerinde elle yürütmek</li><li>Doğruluğu döngü değişmeziyle kanıtlamak</li><li>En iyi ve en kötü durumda satır satır maliyeti toplamak</li>
+</ul></div>
+<h2>Problem ve algoritma</h2>
+<p><strong>Girdi:</strong> n sayı ⟨a₁, …, aₙ⟩. <strong>Çıktı:</strong> aynı sayıların a₁′ ≤ a₂′ ≤ … ≤ aₙ′ olacak bir dizilişi. İyi tanımlanmış bir problem, hangi girdiye izin verildiğini ve çıktının girdiyle ilişkisini söyler.</p>
+<p><strong>Yerleştirmeli sıralama</strong>, elinizdeki iskambil kâğıtlarını dizmek gibidir: soldakiler sıralıdır, sıradaki kâğıdı alıp yerine kaydırırsınız.</p>
+<div data-widget="insertion"></div>
+<div class="callout try" data-label="Çalıştırmadan önce">
+<p>⟨6, 5, 4, 3, 2, 1⟩ için kaç kaydırma olacak? Tahmininizi yazın, sonra “Ters”e basın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>1 + 2 + 3 + 4 + 5 = 15. Her eleman, solundaki daha büyük elemanların sayısı kadar kaydırma yaptırır. Bu sayı dizinin <a href="divide-conquer.html">ters ikililerinin</a> sayısıdır.</p>
+</div></details></div>
+
+<h2>Neden doğru?</h2>
+<p><strong>Döngü değişmezi:</strong> dış döngünün j. turunun başında A[1 .. j−1], baştaki j − 1 elemanın sıralı hâlidir. <a href="induction.html">Tümevarımla</a> aynı düzende gösterilir:</p>
+<ol><li><strong>Başlangıç.</strong> j = 2: A[1 .. 1] tek elemandır, sıralıdır.</li><li><strong>Koruma.</strong> İç döngü key'den büyükleri birer sağa kaydırır, key'i açılan yere koyar. A[1 .. j] sıralı olur.</li><li><strong>Bitiş.</strong> Döngü j = n + 1 iken biter: A[1 .. n], yani bütün dizi sıralıdır.</li></ol>
+<div class="callout note">
+<p>Tümevarımdan farkı üçüncü adımdır. Döngü durur ve değişmez, tam durduğu anda istediğimiz şeyi söyler.</p>
+</div>
+
+<h2>Ne kadar sürer?</h2>
+<p>Süre üç şeye bağlıdır: girdinin <strong>boyutu</strong>, girdinin <strong>kendisi</strong> (sıralı dizi daha çabuk) ve <strong>makine</strong>. Makineyi bir kenara koymak için her satıra bir sabit maliyet verip kaç kez çalıştığını sayarız. tⱼ, j. turda while koşulunun kaç kez sınandığı olsun.</p>
+<table class="simple"><thead><tr><th>Satır</th><th>Maliyet</th><th>Kaç kez</th></tr></thead><tbody>
+<tr><td>for j ← 2 to n</td><td>c₁</td><td>n</td></tr><tr><td>key ← A[j]</td><td>c₂</td><td>n − 1</td></tr><tr><td>i ← j − 1</td><td>c₃</td><td>n − 1</td></tr><tr><td>while i &gt; 0 and A[i] &gt; key</td><td>c₄</td><td>\( \sum_{j=2}^{n} t_j \)</td></tr><tr><td>A[i+1] ← A[i]</td><td>c₅</td><td>\( \sum_{j=2}^{n} (t_j-1) \)</td></tr><tr><td>i ← i − 1</td><td>c₆</td><td>\( \sum_{j=2}^{n} (t_j-1) \)</td></tr><tr><td>A[i+1] ← key</td><td>c₇</td><td>n − 1</td></tr></tbody></table>
+<p><strong>En iyi durum: sıralı dizi.</strong> Her turda koşul bir kez sınanır, tⱼ = 1. Toplam an + b biçimindedir: <strong>doğrusal</strong>.</p>
+<p><strong>En kötü durum: ters sıralı dizi.</strong> key soldakilerin hepsiyle karşılaştırılır, tⱼ = j. \( \sum_{j=2}^{n} j = \frac{n(n+1)}2-1 \) olduğundan toplam an² + bn + c biçimindedir: <strong>karesel</strong>.</p>
+<p><strong>Ortalama durum:</strong> key ortalama olarak soldakilerin yarısını geçer, tⱼ ≈ j/2. Sonuç yine kareseldir.</p>
+<div class="callout why" data-label="Neden çoğunlukla en kötü duruma bakılır?">
+<p>Her girdi için bir güvence verir. Ayrıca en kötü durum nadir olmayabilir, örneğin bir veri tabanında bulunmayan kaydı aramak. “Yavaş bir algoritma bazı girdilerde hızlıdır” demek pek bir şey anlatmaz.</p>
+</div>
+<h3>Sabitleri neden atarız?</h3>
+<p>Sabitler makineye bağlıdır, büyüme hızı bağlı değildir. n büyüdükçe an² terimi ötekileri ezer, bu yüzden “en kötü durumda Θ(n²)” demek yeter. Bu gösterimin kesin tanımı <a href="asymptotics.html">bir sonraki konuda</a>.</p>
+<div class="quiz" data-answer="2">
+<p>⟨1, 2, …, n⟩ dizisinin yalnızca son iki elemanı yer değiştirmiş. Yerleştirmeli sıralama ne kadar sürer?</p>
+<ol>
+<li data-why="Sıralı olduğunu görmek için bile her elemana bakmak gerekir.">Sabit sürede</li>
+<li data-why="Toplam kaydırma 1; geri kalan tek geçiş.">Doğrusal sürede</li>
+<li data-why="Bunun için kaydırma sayısı n² ile büyümeli.">Karesel sürede</li>
+<li data-why="En kötü durum ters sıralı dizidir.">En kötü durum</li>
+</ol>
+<div class="explain">Süre n + (ters ikili sayısı) ile orantılıdır. Neredeyse sıralı dizilerde yerleştirmeli sıralama çok iyidir.</div>
+</div>
+<div data-widget="drill" data-topic="insertion-sort"></div>
+<div class="callout key" data-label="Bu konudan aklınızda kalsın"><ul>
+<li>Doğruluk: başlangıç, koruma, bitiş.</li><li>Maliyet: her satırı kaç kez çalıştığıyla çarpıp toplayın.</li><li>Yerleştirmeli sıralama: en iyi Θ(n), en kötü Θ(n²).</li>
+</ul></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Divide and conquer · Combinatorics</title>
+<meta name="description" content="Merge sort, binary search, powers, matrix multiplication and counting inversions.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="divide-conquer">
+<main><div class="content">
+
+<h1>Divide and conquer</h1>
+<p class="lead">Split a problem into smaller ones of the same kind, solve them, combine the results. All the art lies in few parts and cheap combining.</p>
+<div class="callout goals"><ul>
+<li>run and analyse merge sort</li><li>write the recurrence of an algorithm</li><li>count inversions in Θ(n lg n)</li><li>explain Strassen's idea</li>
+</ul></div>
+<h2>Merge sort</h2>
+<ol><li><strong>Divide:</strong> cut the array in the middle.</li><li><strong>Conquer:</strong> sort both halves recursively.</li><li><strong>Combine:</strong> merge the two sorted halves in one pass.</li></ol>
+<div data-widget="mergetool"></div>
+<p>Merging puts one element in place per step: Θ(n). Hence</p>
+\[ T(n)=2T(n/2)+\Theta(n)=\Theta(n\lg n) \]
+<p>n lg n grows more slowly than n², so on large arrays merge sort beats <a href="insertion-sort.en.html">insertion sort</a>. In practice insertion sort is faster below n ≈ 30. There is a price: merging needs Θ(n) extra memory, so it does not work <strong>in place</strong>.</p>
+<div class="callout example" data-label="What if we merged with insertion sort?">
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The combining step becomes Θ(n²) in the worst case: if all n/2 elements on the left are larger than those on the right, n²/4 shifts are needed. T(n) = 2T(n/2) + Θ(n²). Case 3 of the master theorem (2(n/2)² = ½n²): Θ(n²). All the gain of dividing is lost. In the best case, a sorted input, merging takes Θ(n) and the total is Θ(n lg n): worse even than insertion sort alone.</p>
+</div></details></div>
+
+<h2>Binary search and powers</h2>
+<div data-widget="bsearch"></div>
+<p>One subproblem, no combining: T(n) = T(n/2) + Θ(1) = Θ(lg n).</p>
+<div class="callout example" data-label="aⁿ with about lg n multiplications">
+\[ a^n=\begin{cases}a^{n/2}\cdot a^{n/2} & n\ \text{even}\\ a^{(n-1)/2}\cdot a^{(n-1)/2}\cdot a & n\ \text{odd}\end{cases} \]
+<p>a<sup>n/2</sup> is worked out once and multiplied by itself, so again there is one subproblem: Θ(lg n). For a¹³: a → a³ → a⁶ → a¹³, 5 multiplications instead of 12. With matrices the same method gives Fibonacci numbers in Θ(lg n):</p>
+\[ \begin{pmatrix}F_{n+1}&F_n\\F_n&F_{n-1}\end{pmatrix}=\begin{pmatrix}1&1\\1&0\end{pmatrix}^n \]
+</div>
+
+<h2>Counting inversions</h2>
+<p>If i &lt; j but A[i] &gt; A[j], then (i, j) is an <strong>inversion</strong>. Their number measures how far the array is from being sorted: 0 when sorted, n(n−1)/2 when reversed.</p>
+<p>Looking at every pair takes Θ(n²). Divide and conquer: an inversion lies wholly on the left, wholly on the right, or across. Recursion counts the first two. The third comes free while merging: <strong>when an element is taken from the right, every element still waiting on the left is larger</strong>.</p>
+<div class="callout why" data-label="Why is that right?">
+<p>The left half is sorted, so those waiting are no smaller than the current left head, and that is larger than the element taken from the right. Those already taken from the left are not larger than it. Sorting a half does not change the inversions across the halves, since nobody changes sides. ∎</p>
+</div>
+<p>The time is that of merge sort: Θ(n lg n). The tool above shows this count too.</p>
+
+<h2>Matrix multiplication</h2>
+<p>Multiplying two n×n matrices by definition takes n³ multiplications. Cutting the matrices into four leaves 8 smaller products and some additions:</p>
+\[ T(n)=8T(n/2)+\Theta(n^2)=\Theta(n^3) \]
+<p>Dividing alone gained nothing. <strong>Strassen</strong> (1969) did the same with more additions but only <strong>7</strong> products:</p>
+\[ T(n)=7T(n/2)+\Theta(n^2)=\Theta(n^{\lg 7})\approx\Theta(n^{2.81}) \]
+<p>The additions disappear in Θ(n²); what counts is the number of subproblems, since it sits in the exponent.</p>
+<div class="quiz" data-answer="1">
+<p>If the number of half-size subproblems fell from 8 to 4 (combining still Θ(n²)), what would the time be?</p>
+<ol>
+<li data-why="n<sup>lg 4</sup> = n², case 2.">Θ(n² lg n)</li>
+<li data-why="The levels are equal, and there are lg n of them.">Θ(n²)</li>
+<li data-why="The exponent changes, not a constant.">Θ(n³/2)</li>
+<li data-why="Even writing the output takes n².">Θ(n<sup>1.5</sup>)</li>
+</ol>
+<div class="explain">T(n) = 4T(n/2) + Θ(n²) = Θ(n² lg n).</div>
+</div>
+<div data-widget="drill" data-topic="divide-conquer"></div>
+<div class="callout key" data-label="Take this with you"><ul>
+<li>Recurrence = (number of subproblems) · T(their size) + (splitting and combining).</li><li>Sorting n lg n, searching and powers lg n.</li><li>Never solve the same subproblem twice.</li>
+</ul></div>
+
+</div></main>
+</body>
+</html>

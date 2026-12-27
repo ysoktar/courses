@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Master teoremi · Kombinatorik</title>
+<meta name="description" content="Üç durum, neden doğru olduğu, uygulanamadığı yerler ve Akra–Bazzi.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="master">
+<main><div class="content">
+
+<h1>Master teoremi</h1>
+<p class="lead">Böl ve yönet algoritmalarının çoğu T(n) = aT(n/b) + f(n) biçiminde bir yineleme verir. Bu teorem yanıtı tek bir karşılaştırmayla söyler.</p>
+<div class="callout goals"><ul>
+<li>Üç durumu ayırıp sonucu yazmak</li><li>3. durumda düzenlilik koşulunu denetlemek</li><li>Teoremin uygulanamadığını fark etmek</li>
+</ul></div>
+<h2>Yarış: yapraklar ile kök</h2>
+<p>a ≥ 1 alt problem, her biri n/b boyutunda (b &gt; 1), bölüp birleştirmek f(n). <a href="recurrences.html">Özyineleme ağacının</a> derinliği log<sub>b</sub> n, yaprak sayısı</p>
+\[ a^{\log_b n}=n^{\log_b a} \]
+<p>Teorem kökün işi f(n) ile yaprakların işini, n<sup>log<sub>b</sub> a</sup>'yı karşılaştırır.</p>
+<div class="callout key" data-label="Üç durum">
+<table class="simple"><thead><tr><th></th><th>f(n)</th><th>T(n)</th></tr></thead><tbody>
+<tr><td>1</td><td>\( O(n^{\log_b a-\varepsilon}) \)<br><span class="small">polinomca yavaş</span></td><td>\( \Theta(n^{\log_b a}) \)</td></tr>
+<tr><td>2</td><td>\( \Theta(n^{\log_b a}\lg^k n),\ k\ge0 \)<br><span class="small">aynı hız</span></td><td>\( \Theta(n^{\log_b a}\lg^{k+1}n) \)</td></tr>
+<tr><td>3</td><td>\( \Omega(n^{\log_b a+\varepsilon}) \)<br><span class="small">polinomca hızlı, <em>ve</em> a·f(n/b) ≤ c·f(n), c &lt; 1</span></td><td>\( \Theta(f(n)) \)</td></tr></tbody></table>
+</div>
+<div data-widget="mastertool"></div>
+<h2>Uygulama reçetesi</h2>
+<ol class="rule-list"><li>a, b ve f(n)'yi yazın.</li><li>n<sup>log<sub>b</sub> a</sup>'yı hesaplayın.</li><li>f(n) ile oranına bakın: aralarında n<sup>ε</sup> kadar fark var mı?</li><li>3. durumsa düzenliliği gösterin.</li></ol>
+<div class="callout example" data-label="Dört yineleme, tek a ve b">
+<table class="simple"><thead><tr><th>T(n) =</th><th>Karşılaştırma</th><th>Sonuç</th></tr></thead><tbody>
+<tr><td>4T(n/2) + n</td><td>n², n'den n kat büyük: 1. durum</td><td>Θ(n²)</td></tr><tr><td>4T(n/2) + n²</td><td>eşit: 2. durum, k = 0</td><td>Θ(n² lg n)</td></tr><tr><td>4T(n/2) + n³</td><td>n³, n kat büyük; 4(n/2)³ = ½n³: 3. durum</td><td>Θ(n³)</td></tr><tr><td>4T(n/2) + n²/lg n</td><td>yalnızca lg n fark</td><td>teorem yanıt vermez</td></tr></tbody></table>
+</div>
+<div class="callout gotcha" data-label="1. durum ile 2. durum arasındaki boşluk">
+<p>n²/lg n, n²'den yavaştır ama <em>polinomca</em> yavaş değildir: hiçbir ε &gt; 0 için O(n<sup>2−ε</sup>) olmaz, çünkü lg n her n<sup>ε</sup>'dan yavaş büyür. Ağaç bu yinelemede Θ(n² lg lg n) verir.</p>
+</div>
+<div class="callout example" data-label="T(n) = 3T(2n/5) + n lg n">
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>a = 3, b = 5/2. log₂,₅ 3 = ln 3 / ln 2,5 ≈ 1,199. f(n) = n lg n, n<sup>1,1</sup>'den bile yavaş büyür, dolayısıyla ε = 0,05 ile O(n<sup>1,199−ε</sup>): 1. durum. T(n) = Θ(n<sup>log₂,₅ 3</sup>) ≈ Θ(n<sup>1,2</sup>).</p>
+</div></details></div>
+
+<h2>Neden doğru?</h2>
+<p>i. düzeyde aⁱ düğüm ve her birinde f(n/bⁱ) iş var. f(n) = nᵖ ise düzeyin toplamı:</p>
+\[ a^i\Bigl(\frac n{b^i}\Bigr)^p=n^p\Bigl(\frac a{b^p}\Bigr)^i \]
+<p>Yani bir <strong>geometrik toplam</strong>. Oran a/bᵖ &gt; 1 ise (p &lt; log<sub>b</sub> a) son terim, yapraklar belirler. Oran 1 ise bütün düzeyler eşittir ve lg n ile çarpılır. Oran &lt; 1 ise ilk terim, kök belirler. Yukarıdaki araçta çubuklar tam olarak budur.</p>
+<div class="callout beyond" data-label="Farklı boyutlu parçalar: Akra–Bazzi">
+<p>T(n) = Σ aᵢT(n/bᵢ) + f(n) için Σ aᵢ/bᵢᵖ = 1 denkleminin p çözümü, n<sup>log<sub>b</sub> a</sup>'nın yerini alır; gerisi aynıdır. T(n) = T(n/2) + T(n/3) + n için 1/2ᵖ + 1/3ᵖ = 1, p ≈ 0,788 &lt; 1, dolayısıyla f kazanır: Θ(n). <a href="recurrences.html">Ağaçla</a>: düzeyler 5/6 oranıyla küçülür, toplam en çok 6n.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>T(n) = 8T(n/3) + Θ(n²)</p>
+<ol>
+<li data-why="log₃ 8 ≈ 1,893 &amp;lt; 2: yapraklar kaybeder.">Θ(n<sup>log₃ 8</sup>)</li>
+<li data-why="3. durum; 8/9 &amp;lt; 1 düzenliliği verir.">Θ(n²)</li>
+<li data-why="Bunun için a = 9 gerekirdi.">Θ(n² lg n)</li>
+<li data-why="Hiçbir durum vermez.">Θ(n³)</li>
+</ol>
+<div class="explain">ε = 2 − 1,893 ≈ 0,1. Düzenlilik: 8(n/3)² = (8/9)n².</div>
+</div>
+<div data-widget="drill" data-topic="master"></div>
+<div class="callout key" data-label="Bu konudan aklınızda kalsın"><ul>
+<li>n<sup>log<sub>b</sub> a</sup> ile f(n)'yi karşılaştırın: büyük olan kazanır, eşitse × lg n.</li><li>Fark n<sup>ε</sup> kadar olmalı, lg n yetmez.</li><li>Alt problemler farklı boydaysa ağaç ya da Akra–Bazzi.</li>
+</ul></div>
+
+</div></main>
+</body>
+</html>

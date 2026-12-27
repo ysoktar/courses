@@ -20,6 +20,12 @@ export async function pagesOf(course, lang) {
   return flattenNav((await load(`${course.id}/js/nav.js`)).NAV, pick(lang));
 }
 
+/** The glossary of a lecture course (js/glossary-data.js: { id, tr, en, d, e }). */
+async function lectureTerms(id, lang) {
+  const { TERMS: terms } = await load(`${id}/js/glossary-data.js`);
+  return terms.map((x) => (lang === "en" ? [x.en, x.tr, x.e] : [x.tr, x.en, x.d]).concat("glossary", x.id));
+}
+
 /** Glossary entries for the search: [name, name in the other language, definition, page, hash]. */
 const TERMS = {
   "graph-theory": async (lang) => {
@@ -39,10 +45,8 @@ const TERMS = {
     const { TERMS: terms } = await load("machine-learning/js/glossary-data.js");
     return terms.map((x) => (lang === "en" ? [x.termEn ?? x.term, x.term, x.defEn ?? x.def] : [x.term, x.en ?? "", x.def]).concat("sozluk", x.id));
   },
-  chemistry: async (lang) => {
-    const { TERMS: terms } = await load("chemistry/js/glossary-data.js");
-    return terms.map((x) => (lang === "en" ? [x.en, x.tr, x.e] : [x.tr, x.en, x.d]).concat("glossary", x.id));
-  },
+  chemistry: (lang) => lectureTerms("chemistry", lang),
+  combinatorics: (lang) => lectureTerms("combinatorics", lang),
   spanish: async () => {
     const { vocabulary, verbs } = await load("spanish/content.js");
     const seen = new Set(), out = [];

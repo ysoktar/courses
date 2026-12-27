@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heapsort · Combinatorics</title>
+<meta name="description" content="The heap property, HEAPIFY, building a heap in linear time, sorting and priority queues.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="heapsort">
+<main><div class="content">
+
+<h1>Heapsort</h1>
+<p class="lead">Merge sort is fast but needs extra memory, insertion sort works in place but is slow. Heapsort has the best of both: Θ(n lg n) and in place.</p>
+<div class="callout goals"><ul>
+<li>read an array as a tree and a tree as an array</li><li>run HEAPIFY, BUILD-HEAP and HEAPSORT by hand</li><li>explain why building a heap takes Θ(n)</li><li>carry out priority queue operations</li>
+</ul></div>
+<h2>What is a heap?</h2>
+<p>An array is seen as a <strong>binary tree</strong> filled level by level from the left. No pointers are needed, the positions suffice:</p>
+\[ \text{PARENT}(i)=\lfloor i/2\rfloor\qquad \text{LEFT}(i)=2i\qquad \text{RIGHT}(i)=2i+1 \]
+<figure class="draw">
+<svg viewBox="0 0 600 236" role="img" aria-label="A heap: tree and array">
+<path d="M300 24L170 70M300 24L430 70M170 70L100 118M170 70L240 118M430 70L365 118M430 70L495 118M100 118L62 164M100 118L138 164M240 118L212 164" class="ln"/>
+<g class="node"><circle cx="300" cy="24" r="17"/><circle cx="170" cy="70" r="17"/><circle cx="430" cy="70" r="17"/><circle cx="100" cy="118" r="17"/><circle cx="240" cy="118" r="17"/><circle cx="365" cy="118" r="17"/><circle cx="495" cy="118" r="17"/><circle cx="62" cy="164" r="17"/><circle cx="138" cy="164" r="17"/><circle cx="212" cy="164" r="17"/></g>
+<g text-anchor="middle"><text x="300" y="29">16</text><text x="170" y="75">14</text><text x="430" y="75">10</text><text x="100" y="123">8</text><text x="240" y="123">7</text><text x="365" y="123">9</text><text x="495" y="123">3</text><text x="62" y="169">2</text><text x="138" y="169">4</text><text x="212" y="169">1</text></g>
+<g class="fl"><rect x="100" y="196" width="40" height="24"/><rect x="140" y="196" width="40" height="24"/><rect x="180" y="196" width="40" height="24"/><rect x="220" y="196" width="40" height="24"/><rect x="260" y="196" width="40" height="24"/><rect x="300" y="196" width="40" height="24"/><rect x="340" y="196" width="40" height="24"/><rect x="380" y="196" width="40" height="24"/><rect x="420" y="196" width="40" height="24"/><rect x="460" y="196" width="40" height="24"/></g>
+<g text-anchor="middle"><text x="120" y="213">16</text><text x="160" y="213">14</text><text x="200" y="213">10</text><text x="240" y="213">8</text><text x="280" y="213">7</text><text x="320" y="213">9</text><text x="360" y="213">3</text><text x="400" y="213">2</text><text x="440" y="213">4</text><text x="480" y="213">1</text></g><g text-anchor="middle"><text x="120" y="234" class="mut">1</text><text x="160" y="234" class="mut">2</text><text x="200" y="234" class="mut">3</text><text x="240" y="234" class="mut">4</text><text x="280" y="234" class="mut">5</text><text x="320" y="234" class="mut">6</text><text x="360" y="234" class="mut">7</text><text x="400" y="234" class="mut">8</text><text x="440" y="234" class="mut">9</text><text x="480" y="234" class="mut">10</text></g>
+</svg>
+<figcaption>The same heap in two forms. The 14 at place 2 has its children at places 4 and 5: 8 and 7.</figcaption>
+</figure>
+<p><strong>Max-heap property:</strong> A[PARENT(i)] ≥ A[i] for every i except the root. So the largest element is at the root. Nothing is said about nodes side by side: a heap is not a sorted array. With n nodes the height is ⌊lg n⌋; all places after ⌊n/2⌋ are leaves.</p>
+<div class="quiz" data-answer="3">
+<p>Is ⟨23, 17, 14, 6, 13, 10, 1, 5, 7, 12⟩ a max-heap?</p>
+<ol>
+<li data-why="Look at the children of place 4.">Yes.</li>
+<li data-why="There is no rule between siblings.">No, 14 &lt; 17.</li>
+<li data-why="A[9] = 7, its parent is A[4] = 6.">No, 7 is larger than its parent 6.</li>
+<li data-why="A heap need not be sorted.">No, it is not sorted.</li>
+</ol>
+<div class="explain">Check A[⌊i/2⌋] ≥ A[i] for every i ≥ 2. It breaks at i = 9.</div>
+</div>
+
+<h2>HEAPIFY</h2>
+<p>The situation: both subtrees of i are heaps, but A[i] may be smaller than its children. A[i] <strong>floats down</strong>, swapping with the largest of the three; when it stops, everything below i is a heap.</p>
+<pre class="code"><span>HEAPIFY(A, i, n)</span><span>    l ← 2i,  r ← 2i + 1,  largest ← i</span><span>    if l ≤ n and A[l] &gt; A[largest] then largest ← l</span><span>    if r ≤ n and A[r] &gt; A[largest] then largest ← r</span><span>    if largest ≠ i then</span><span>        A[i] ↔ A[largest]</span><span>        HEAPIFY(A, largest, n)</span></pre>
+<p>Every step goes down one level: O(h) for a node of height h, at worst O(lg n).</p>
+<h2>Building a heap</h2>
+<p>The leaves already are heaps of one element. Starting from the nodes before them, HEAPIFY is called <strong>from back to front</strong>:</p>
+<pre class="code"><span>BUILD-HEAP(A, n)</span><span>    for i ← ⌊n/2⌋ downto 1</span><span>        HEAPIFY(A, i, n)</span></pre>
+<div data-widget="heap" data-mode="build"></div>
+<div class="callout why" data-label="n/2 calls × O(lg n): is it not O(n lg n)?">
+<p>True but not tight: most calls are near the bottom of the tree and short. At height h there are at most ⌈n/2ʰ⁺¹⌉ nodes:</p>
+\[ \sum_{h=0}^{\lfloor\lg n\rfloor}\Bigl\lceil\frac n{2^{h+1}}\Bigr\rceil O(h)=O\Bigl(n\sum_{h=0}^{\infty}\frac h{2^h}\Bigr)=O(2n)=O(n) \]
+<p>You will find the sum \( \sum h/2^h = 2 \) yourself in <a href="manipulation.en.html">topic 19</a>.</p>
+</div>
+<h2>Sorting</h2>
+<ol><li>Build the heap: Θ(n).</li><li>The maximum is at the root. Swap it with the last element; it is now where it belongs. Shorten the heap by one.</li><li>Float the new root down with HEAPIFY. Go back to 2, n − 1 times.</li></ol>
+<div data-widget="heap" data-mode="sort"></div>
+<p>In total Θ(n) + (n − 1)·O(lg n) = O(n lg n), with constant extra memory.</p>
+<h2>Priority queues</h2>
+<p>Where heaps are used even more than for sorting: a waiting line that quickly gives the most important job. Processes in an operating system and events in a game wait like this.</p>
+<table class="simple"><tbody><tr><td>MAXIMUM</td><td>read A[1] off</td><td>Θ(1)</td></tr><tr><td>EXTRACT-MAX</td><td>take A[1], move the last element to the root, HEAPIFY</td><td>O(lg n)</td></tr><tr><td>INCREASE-KEY(i, k)</td><td>raise the key and move it up while it is larger than its parent</td><td>O(lg n)</td></tr><tr><td>INSERT(k)</td><td>append, then move up</td><td>O(lg n)</td></tr></tbody></table>
+<p>Try EXTRACT-MAX and INSERT in the tool above as well. One floats down, the other moves up.</p>
+<div data-widget="drill" data-topic="heapsort"></div>
+<div class="callout key" data-label="Take this with you"><ul>
+<li>Children 2i and 2i + 1, parent ⌊i/2⌋.</li><li>HEAPIFY works only if the subtrees already are heaps; that is why building goes from back to front.</li><li>Building Θ(n), sorting O(n lg n), queue operations O(lg n).</li>
+</ul></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Insertion sort and its analysis · Combinatorics</title>
+<meta name="description" content="Pseudo-code, the loop invariant, best and worst case, the cost line by line.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="insertion-sort">
+<main><div class="content">
+
+<h1>Insertion sort and its analysis</h1>
+<p class="lead">Understanding an algorithm means answering two questions: Is its result always right? How long does it take? Here we answer both for a simple algorithm.</p>
+<div class="callout goals"><ul>
+<li>read pseudo-code and run it by hand on an input</li><li>prove correctness with a loop invariant</li><li>add the cost line by line in the best and the worst case</li>
+</ul></div>
+<h2>The problem and the algorithm</h2>
+<p><strong>Input:</strong> n numbers ⟨a₁, …, aₙ⟩. <strong>Output:</strong> a rearrangement a₁′ ≤ a₂′ ≤ … ≤ aₙ′ of the same numbers. A well-defined problem says which inputs are allowed and how the output relates to the input.</p>
+<p><strong>Insertion sort</strong> works like arranging playing cards in your hand: those on the left are in order; you pick up the next one and slide it into place.</p>
+<div data-widget="insertion"></div>
+<div class="callout try" data-label="Before you run it">
+<p>How many shifts will ⟨6, 5, 4, 3, 2, 1⟩ take? Write down a guess, then press “Reversed”.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>1 + 2 + 3 + 4 + 5 = 15. Every element causes as many shifts as there are larger elements to its left. This is the number of <a href="divide-conquer.en.html">inversions</a> of the array.</p>
+</div></details></div>
+
+<h2>Why is it right?</h2>
+<p><strong>Loop invariant:</strong> at the start of round j of the outer loop, A[1 .. j−1] holds the original first j − 1 elements in sorted order. It is shown on the same plan as <a href="induction.en.html">induction</a>:</p>
+<ol><li><strong>Initialization.</strong> j = 2: A[1 .. 1] is a single element, so it is sorted.</li><li><strong>Maintenance.</strong> The inner loop shifts what is larger than key one to the right and puts key into the gap. A[1 .. j] is now sorted.</li><li><strong>Termination.</strong> The loop ends with j = n + 1: A[1 .. n], the whole array, is sorted.</li></ol>
+<div class="callout note">
+<p>What differs from induction is the third step. The loop stops, and at that very moment the invariant says what we wanted.</p>
+</div>
+
+<h2>How long does it take?</h2>
+<p>The time depends on three things: the <strong>size</strong> of the input, the <strong>input itself</strong> (a sorted array is quicker) and the <strong>machine</strong>. To set the machine aside, give every line a constant cost and count how often it runs. Let tⱼ be the number of times the while test is made in round j.</p>
+<table class="simple"><thead><tr><th>Line</th><th>Cost</th><th>Times</th></tr></thead><tbody>
+<tr><td>for j ← 2 to n</td><td>c₁</td><td>n</td></tr><tr><td>key ← A[j]</td><td>c₂</td><td>n − 1</td></tr><tr><td>i ← j − 1</td><td>c₃</td><td>n − 1</td></tr><tr><td>while i &gt; 0 and A[i] &gt; key</td><td>c₄</td><td>\( \sum_{j=2}^{n} t_j \)</td></tr><tr><td>A[i+1] ← A[i]</td><td>c₅</td><td>\( \sum_{j=2}^{n} (t_j-1) \)</td></tr><tr><td>i ← i − 1</td><td>c₆</td><td>\( \sum_{j=2}^{n} (t_j-1) \)</td></tr><tr><td>A[i+1] ← key</td><td>c₇</td><td>n − 1</td></tr></tbody></table>
+<p><strong>Best case: a sorted array.</strong> The test is made once per round, tⱼ = 1. The total has the form an + b: <strong>linear</strong>.</p>
+<p><strong>Worst case: a reversed array.</strong> key is compared with everything to its left, tⱼ = j. Since \( \sum_{j=2}^{n} j = \frac{n(n+1)}2-1 \), the total has the form an² + bn + c: <strong>quadratic</strong>.</p>
+<p><strong>Average case:</strong> on average key passes half of what is on its left, tⱼ ≈ j/2. The result is still quadratic.</p>
+<div class="callout why" data-label="Why mostly the worst case?">
+<p>It is a guarantee for every input. And the worst case need not be rare: think of searching a database for a record that is not there. That a slow algorithm is fast on some inputs says little.</p>
+</div>
+<h3>Why drop the constants?</h3>
+<p>The constants depend on the machine, the rate of growth does not. As n grows, the an² term dwarfs the others, so “Θ(n²) in the worst case” is enough. The <a href="asymptotics.en.html">next topic</a> defines this notation exactly.</p>
+<div class="quiz" data-answer="2">
+<p>In ⟨1, 2, …, n⟩ only the last two elements are swapped. How long does insertion sort take?</p>
+<ol>
+<li data-why="Even to see that it is sorted every element must be looked at.">constant time</li>
+<li data-why="One shift in all; the rest is a single pass.">linear time</li>
+<li data-why="That needs a number of shifts growing like n².">quadratic time</li>
+<li data-why="The worst case is the reversed array.">the worst case</li>
+</ol>
+<div class="explain">The time is proportional to n + (number of inversions). On nearly sorted arrays insertion sort is excellent.</div>
+</div>
+<div data-widget="drill" data-topic="insertion-sort"></div>
+<div class="callout key" data-label="Take this with you"><ul>
+<li>Correctness: initialization, maintenance, termination.</li><li>Cost: multiply each line by how often it runs and add.</li><li>Insertion sort: best Θ(n), worst Θ(n²).</li>
+</ul></div>
+
+</div></main>
+</body>
+</html>

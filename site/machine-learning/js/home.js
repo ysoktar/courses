@@ -1,7 +1,7 @@
 // The home page: where the reader left off, progress over the twelve weeks, the page cards, and moving the progress
 // to another device. Everything is read from this browser's own storage.
 import { h, $, store, L } from "./lib/ui.js";
-import { lastPlace } from "../../shared/js/progress.js";
+import { lastPlace, placeHash } from "../../shared/js/progress.js";
 
 const weekKey = (w) => `check-w${w}${L("", "-en")}`;
 /** Keys that are progress (not appearance), for the progress file. */
@@ -17,7 +17,7 @@ export function buildHome({ nav, pages, href, course }) {
     const next = weeks.find((w) => !studied(w.id));
     const drill = store.get("drill-stats", { ok: 0, all: 0 });
     resume.append(h("div", { class: "resume" },
-      lastPage ? h("a", { class: "resume-go", href: href(lastPage.id) + (last.hash ? `#${last.hash}` : "") }, h("span", { class: "small muted" }, L("Kaldığınız yerden devam edin", "Continue where you left off")), h("b", {}, lastPage.title), last.head ? h("span", { class: "small" }, last.head) : null) : null,
+      lastPage ? h("a", { class: "resume-go", href: href(lastPage.id) + placeHash(last) }, h("span", { class: "small muted" }, L("Kaldığınız yerden devam edin", "Continue where you left off")), h("b", {}, lastPage.title), last.head ? h("span", { class: "small" }, last.head) : null) : null,
       h("div", { class: "resume-sum" },
         h("div", { class: "small" }, L(`12 haftanın ${n} tanesini çalıştınız.`, `You have studied ${n} of the 12 weeks.`), next && next.id !== lastPage?.id ? [" ", L("Sıradaki: ", "Next: "), h("a", { href: href(next.id) }, next.title), "."] : null),
         h("div", { class: "weekbar", role: "img", "aria-label": L(`12 haftanın ${n} tanesi çalışıldı`, `${n} of 12 weeks studied`) }, weeks.map((w) => h("span", { class: studied(w.id) ? "on" : null, title: w.title }))),

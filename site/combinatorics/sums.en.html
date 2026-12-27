@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sums and recurrences · Combinatorics</title>
+<meta name="description" content="Σ notation, Iverson brackets, moving between sums and recurrences, the summation factor.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="sums">
+<main><div class="content">
+
+<h1>Sums and recurrences</h1>
+<p class="lead">A sum and a recurrence are two ways of writing the same thing. Being able to turn one into the other puts even the average running time of quicksort within reach of pencil and paper.</p>
+<div class="callout goals"><ul>
+<li>use Σ notation and Iverson brackets</li><li>turn a sum into a recurrence and back</li><li>solve aₙTₙ = bₙTₙ₋₁ + cₙ with a summation factor</li>
+</ul></div>
+<h2>Notation</h2>
+<p>In 1 + 2 + … + 2ⁿ⁻¹, what do the three dots hide? Three ways to write it without doubt:</p>
+\[ \sum_{k=1}^{n}2^{k-1}\qquad\sum_{1\le k\le n}2^{k-1}\qquad\sum_{0\le k<n}2^{k} \]
+<p>k lives only inside the sum, just like a <a href="variables.en.html">bound variable</a>: you may rename it. The form with a condition (the middle one) is safer when changing the index:</p>
+\[ \sum_{\substack{1\le k\le n\\k\ \text{odd}}}k^2=\sum_{k=0}^{\lfloor (n-1)/2\rfloor}(2k+1)^2 \]
+<h3>Iverson brackets</h3>
+<p>It turns a condition into a number: <strong>[p]</strong> is 1 if p is true and 0 if false. So the bounds move into the summand:</p>
+\[ \sum_{0\le k\le n}k=\sum_k k\,[0\le k\le n]\qquad\sum_{p\le N}\frac1p=\sum_p\frac{[p\ \text{prime}]\,[p\le N]}p \]
+<p>In the second the term p = 0 looks like a division by zero; when [p prime] = 0 the whole term counts as 0.</p>
+
+<h2>From sum to recurrence</h2>
+\[ S_n=\sum_{k=0}^n a_k\quad\Longleftrightarrow\quad S_0=a_0,\;\; S_n=S_{n-1}+a_n \]
+<p>So everything learned about recurrences works for sums, the <a href="repertoire.en.html">repertoire method</a> included. For aₖ = a + bk the recurrence has the form R₀ = α, Rₙ = Rₙ₋₁ + β + γn, with solution Rₙ = α + βn + γn(n+1)/2. Put α = β = a, γ = b:</p>
+\[ \sum_{k=0}^n(a+bk)=a(n+1)+b\,\frac{n(n+1)}2 \]
+
+<h2>From recurrence to sum</h2>
+<p>Hanoi: Tₙ = 2Tₙ₋₁ + 1. Were it not for the factor 2, it would be a sum. Divide both sides by 2ⁿ:</p>
+\[ \frac{T_n}{2^n}=\frac{T_{n-1}}{2^{n-1}}+\frac1{2^n}\quad\Rightarrow\quad S_n=\frac{T_n}{2^n}=\sum_{k=1}^n\frac1{2^k}=1-\frac1{2^n}\quad\Rightarrow\quad T_n=2^n-1 \]
+<div class="callout key" data-label="The summation factor">
+<p>For aₙTₙ = bₙTₙ₋₁ + cₙ multiply both sides by an sₙ such that sₙbₙ = sₙ₋₁aₙ₋₁:</p>
+\[ s_n=\frac{a_{n-1}a_{n-2}\cdots a_1}{b_nb_{n-1}\cdots b_2},\qquad T_n=\frac1{s_na_n}\Bigl(s_1b_1T_0+\sum_{k=1}^n s_kc_k\Bigr) \]
+</div>
+<div class="callout why" data-label="Why does it work?">
+<p>Let Sₙ = sₙaₙTₙ. The multiplied equation reads Sₙ = sₙbₙTₙ₋₁ + sₙcₙ = sₙ₋₁aₙ₋₁Tₙ₋₁ + sₙcₙ = Sₙ₋₁ + sₙcₙ: a pure sum. Any constant multiple of sₙ does as well.</p>
+</div>
+<div class="callout example" data-label="2Tₙ = nTₙ₋₁ + 3·n!, T₀ = 5">
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>aₙ = 2, bₙ = n. sₙ = 2ⁿ⁻¹/(n(n−1)…2) = 2ⁿ⁻¹/n!. Multiplying:</p>
+\[ \underbrace{\frac{2^nT_n}{n!}}_{S_n}=\underbrace{\frac{2^{n-1}T_{n-1}}{(n-1)!}}_{S_{n-1}}+3\cdot2^{n-1},\qquad S_0=5 \]
+\[ S_n=5+3(2^n-1)=3\cdot2^n+2\quad\Rightarrow\quad T_n=n!\,\bigl(3+2^{1-n}\bigr) \]
+<p>Check: T₁ = 1·(3 + 1) = 4; from the recurrence 2T₁ = 5 + 3 = 8. ✓</p>
+</div></details></div>
+
+<h2>The average of quicksort</h2>
+<p>Quicksort picks an element (the pivot), splits the array into smaller and larger ones and sorts both sides recursively. If the pivot is equally likely to have any rank, the average number of comparisons is</p>
+\[ C_0=0,\qquad C_n=n+1+\frac2n\sum_{k=0}^{n-1}C_k \]
+<p>A recurrence that depends on the whole past. It is solved in three steps.</p>
+<div class="callout example" data-label="1. Get rid of the past">
+<p>Multiply by n, write the same for n − 1 and subtract (n ≥ 2):</p>
+\[ nC_n-(n-1)C_{n-1}=2n+2C_{n-1}\quad\Rightarrow\quad nC_n=(n+1)C_{n-1}+2n \]
+</div>
+<div class="callout example" data-label="2. The summation factor">
+<p>aₙ = n, bₙ = n + 1: sₙ = (n−1)!/((n+1)n…3) = 2/(n(n+1)). Drop the 2 and multiply by 1/(n(n+1)):</p>
+\[ \frac{C_n}{n+1}=\frac{C_{n-1}}n+\frac2{n+1} \]
+</div>
+<div class="callout example" data-label="3. Add up">
+<p>C₁ = 2 satisfies this recurrence too, so add from 1 to n:</p>
+\[ \frac{C_n}{n+1}=2\sum_{k=1}^n\frac1{k+1}=2\Bigl(H_n-1+\frac1{n+1}\Bigr)=2\Bigl(H_n-\frac n{n+1}\Bigr) \]
+\[ C_n=2(n+1)H_n-2n \]
+<p>Hₙ = 1 + 1/2 + … + 1/n is a <strong>harmonic number</strong>, about ln n + 0.577. So Cₙ ≈ 2n ln n ≈ 1.39 n lg n: Θ(n lg n) on average.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>What do we multiply Tₙ = 3Tₙ₋₁ + 2 by to turn it into a sum?</p>
+<ol>
+<li data-why="Tₙ/3ⁿ = Tₙ₋₁/3ⁿ⁻¹ + 2/3ⁿ.">1/3ⁿ</li>
+<li data-why="3ⁿTₙ = 3ⁿ⁺¹Tₙ₋₁ + …: the terms do not match.">3ⁿ</li>
+<li data-why="Tₙ/3 and Tₙ₋₁ do not have the same form.">1/3</li>
+<li data-why="That is for bₙ = n.">1/n!</li>
+</ol>
+<div class="explain">aₙ = 1, bₙ = 3 → sₙ = 1/3ⁿ⁻¹; a constant factor does not matter.</div>
+</div>
+<div data-widget="sumcheck" data-term="1/(k(k+1))" data-form="n/(n+1)" data-from="1"></div>
+<div data-widget="drill" data-topic="sums"></div>
+<div class="callout key" data-label="Take this with you"><ul>
+<li>Sₙ = Sₙ₋₁ + aₙ and Σaₖ are the same thing.</li><li>Summation factor: sₙbₙ = sₙ₋₁aₙ₋₁.</li><li>If a recurrence uses the whole past, subtract the cases n and n − 1.</li>
+</ul></div>
+
+</div></main>
+</body>
+</html>

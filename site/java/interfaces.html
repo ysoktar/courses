@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arayüzler · Nesne Yönelimli Programlama</title>
+<meta name="description" content="Sözleşme olarak arayüz, default metotlar, Comparable ve Comparator, strateji kalıbı.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="interfaces">
+<main><div class="content">
+
+<h1>Arayüzler</h1>
+<p class="lead">Arayüz bir sözleşmedir: “bunları yapabilen herkes gelsin, nasıl yaptığı beni ilgilendirmez”. Bir sınıfın tek bir üst sınıfı olur, ama istediği kadar sözleşme imzalayabilir.</p>
+<div class="callout goals"><ul>
+<li>Arayüz yazmak, uygulamak ve tür olarak kullanmak</li><li>default ve static metotları, çakışma kuralını bilmek</li><li>Comparable ve Comparator ile sıralamak</li><li>Arayüz mü soyut sınıf mı sorusunu yanıtlamak</li>
+</ul></div>
+<h2>Sözleşme</h2>
+<div data-widget="java" data-title="Ördek, uçak ve sincap"><pre>public class Main {
+  interface Flyer {
+    int MAX_HEIGHT = 12000;          // kendiliğinden public static final
+    int fly(int meters);             // kendiliğinden public abstract
+  }
+  interface Swimmer { void swim(); }
+
+  static class Duck implements Flyer, Swimmer {
+    @Override public int fly(int m) { return Math.min(m, 100); }
+    @Override public void swim() { System.out.println("paddle"); }
+  }
+  static class Plane implements Flyer {
+    @Override public int fly(int m) { return Math.min(m, MAX_HEIGHT); }
+  }
+
+  static void race(Flyer[] all) {    // Flyer olan herkesle çalışır
+    for (Flyer f : all) System.out.println(f.getClass().getSimpleName() + " " + f.fly(20000));
+  }
+
+  public static void main(String[] args) {
+    race(new Flyer[] {new Duck(), new Plane()});
+  }
+}</pre></div>
+<p><code>race</code>, ördek ile uçağın ortak bir atası olmasını istemez. İkisi ancak <strong>yapabildikleri</strong> bakımından benzerdir ve arayüz tam bunu anlatır.</p>
+<div data-widget="vary" data-title="Arayüz uygulamanın tuzakları"><pre>public class Main {
+  interface Speaker {
+    String speak();
+    ⟪¦default String greet() { return "Hi, " + speak(); }¦static String greet() { return "Hi"; }¦String greet();⟫
+  }
+  static ⟪class¦abstract class⟫ Robot implements Speaker {
+    ⟪@Override public String speak()¦@Override String speak()¦public String speak(int times)⟫ { return "beep"; }
+  }
+  static class Toy extends Robot {}
+
+  public static void main(String[] args) {
+    Speaker s = new Toy();
+    System.out.println(⟪s.speak()¦s.greet()¦Speaker.greet()⟫);
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="public unutulursa">
+<p>Arayüz metotları <code>public</code>'tir; siz yazmasanız da. Uygulayan sınıfta <code>public</code> yazmazsanız erişimi daraltmış olursunuz: <em>“attempting to assign weaker access privileges; was public”</em>.</p>
+</div>
+
+<h2>default ve static metotlar</h2>
+<p>Yüzlerce sınıfın uyguladığı bir arayüze yeni bir metot eklerseniz hepsi derlenmez olur. Java 8 bunun için <code>default</code> metodu getirdi: arayüz hazır bir gövde verir, isteyen ezer. <code>List.forEach</code> yıllar sonra böyle eklendi.</p>
+<p>İki arayüz aynı default metodu verirse derleyici seçim yapmaz; <strong>siz ezmek zorundasınız</strong>. İstediğinizi adıyla çağırabilirsiniz:</p>
+<div data-widget="java" data-title="İki default çakışırsa"><pre>public class Main {
+  interface Camera { default String start() { return "camera on"; } }
+  interface Phone { default String start() { return "phone on"; } }
+
+  static class SmartPhone implements Camera, Phone {
+    @Override public String start() {
+      return Phone.super.start() + ", " + Camera.super.start();
+    }
+  }
+
+  public static void main(String[] args) {
+    System.out.println(new SmartPhone().start());
+  }
+}</pre></div>
+<div class="callout key" data-label="Üst sınıf arayüzü yener">
+<p>Metot hem üst sınıftan hem bir arayüzün default'undan geliyorsa üst sınıfınki geçerlidir, çakışma sayılmaz.</p>
+</div>
+
+<h2 id="compare">Sıralamak: Comparable ve Comparator</h2>
+<p>Kitaplık <code>Arrays.sort</code>'u yıllar önce, sizin sınıfınızı görmeden yazdı. Nasıl çalışıyor? Sözleşmeyle: <code>compareTo</code> negatif, 0 ya da pozitif bir sayı döndürür.</p>
+<div data-widget="java" data-title="Tek doğal sıra, istediğiniz kadar başka sıra" data-predict="3"><pre>import java.util.*;
+
+public class Main {
+  static class City implements Comparable&lt;City&gt; {
+    final String name; final int people;
+    City(String name, int people) { this.name = name; this.people = people; }
+    @Override public int compareTo(City o) { return Integer.compare(people, o.people); }
+    @Override public String toString() { return name; }
+  }
+  static class ByLength implements Comparator&lt;City&gt; {
+    @Override public int compare(City a, City b) { return a.name.length() - b.name.length(); }
+  }
+
+  public static void main(String[] args) {
+    List&lt;City&gt; c = new ArrayList&lt;&gt;(List.of(new City("Ankara", 58), new City("Van", 11), new City("Konya", 23)));
+    Collections.sort(c);
+    System.out.println(c);
+    c.sort(new ByLength().reversed());
+    System.out.println(c);
+    c.sort(Comparator.comparing((City x) -&gt; x.name));
+    System.out.println(c);
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="Çıkarma tuzağı">
+<p><code>return a - b;</code> kısa ama büyük sayılarda taşar: <code>2000000000 - (-2000000000)</code> negatif çıkar. Uzunluk gibi küçük ve negatif olmayan sayılar dışında <code>Integer.compare(a, b)</code> yazın.</p>
+</div>
+
+<h2 id="strategy">Strateji kalıbı</h2>
+<p>Bir davranışı <strong>değiştirilebilir bir parça</strong> yapmak istiyorsanız onu arayüze koyun ve nesneye alan olarak verin. Çalar aynı kalır, çalma sırası çalışırken değişir:</p>
+<div data-widget="java" data-title="Çalar ve sıraları"><pre>import java.util.*;
+
+public class Main {
+  interface Order { List&lt;String&gt; arrange(List&lt;String&gt; songs); }
+  static class InOrder implements Order {
+    public List&lt;String&gt; arrange(List&lt;String&gt; s) { return s; }
+  }
+  static class Backwards implements Order {
+    public List&lt;String&gt; arrange(List&lt;String&gt; s) {
+      List&lt;String&gt; r = new ArrayList&lt;&gt;(s);
+      Collections.reverse(r);
+      return r;
+    }
+  }
+  static class Player {
+    private Order order = new InOrder();
+    void setOrder(Order o) { order = o; }
+    void play(List&lt;String&gt; songs) { System.out.println(order.arrange(songs)); }
+  }
+
+  public static void main(String[] args) {
+    Player p = new Player();
+    List&lt;String&gt; songs = List.of("A", "B", "C");
+    p.play(songs);
+    p.setOrder(new Backwards());
+    p.play(songs);
+  }
+}</pre></div>
+<p>Kalıtımla yapsaydık her sıra için ayrı bir <code>Player</code> alt sınıfı gerekirdi ve çalışan bir çaların sırası değiştirilemezdi.</p>
+
+<h2>Arayüz mü, soyut sınıf mı?</h2>
+<table class="simple"><thead><tr><th></th><th>Soyut sınıf</th><th>Arayüz</th></tr></thead><tbody><tr><td>Anlattığı</td><td>ne <em>olduğu</em>: ortak kimlik</td><td>ne <em>yapabildiği</em>: yetenek</td></tr><tr><td>Alanlar</td><td>her türlü</td><td>yalnızca sabit</td></tr><tr><td>Yapıcı</td><td>var</td><td>yok</td></tr><tr><td>Kaç tane?</td><td>1</td><td>istediğiniz kadar</td></tr><tr><td>Metotlar</td><td>soyut + somut</td><td>soyut + default + static</td></tr></tbody></table>
+<p>Ortak <strong>durum</strong> (alan) paylaşılacaksa soyut sınıf, yalnızca ortak <strong>davranış</strong> istiyorsanız arayüz. Sık görülen çözüm ikisi birden: <code>List</code> arayüzü ve ortak kodu tutan <code>AbstractList</code>.</p>
+<div class="quiz" data-answer="2">
+<p><code>interface A {}</code>, <code>interface B {}</code>, <code>class C {}</code>. Hangisi <strong>derlenmez</strong>?</p>
+<ol>
+<li data-why="Arayüz birden çok arayüzü extends edebilir."><code>interface D extends A, B {}</code></li>
+<li data-why="Doğru: önce extends, sonra implements yazılır."><code>class D implements A extends C {}</code></li>
+<li data-why="Soyut sınıf arayüz uygulayabilir, metotları yazmasa da olur."><code>abstract class D implements A {}</code></li>
+<li data-why="Tam doğru biçim."><code>class D extends C implements A, B {}</code></li>
+</ol>
+<div class="explain">Sıra sabittir: class X extends Y implements P, Q.</div>
+</div>
+<div class="callout note" data-label="Özel arayüzler"><ul><li><strong>İşaret arayüzü:</strong> içi boş, yalnızca izin belirtir: <code>Cloneable</code>, <code>Serializable</code>.</li><li><strong>Fonksiyonel arayüz:</strong> tek soyut metodu var; lambda ile yazılabilir (<a href="streams.html">17. konu</a>).</li></ul></div>
+<h2>Alıştırma</h2>
+<div data-widget="drill" data-topic="interfaces"></div>
+
+</div></main>
+</body>
+</html>

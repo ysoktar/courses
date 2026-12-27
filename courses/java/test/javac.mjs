@@ -1,6 +1,6 @@
 // The real Java, when the machine has it: the tests compare the compiler and the machine of the site with it.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -22,6 +22,7 @@ export function real(list, { run = true } = {}) {
   try {
     writeFileSync(join(dir, "Batch.java"), BATCH);
     const files = list.map(([, src], i) => { const f = join(dir, `p${i}.txt`); writeFileSync(f, src); return f; });
+    list.forEach(([, , o], i) => { mkdirSync(join(dir, `p${i}.txt.d`)); writeFileSync(join(dir, `p${i}.txt.in`), o?.stdin ?? ""); for (const [n, text] of Object.entries(o?.files ?? {})) writeFileSync(join(dir, `p${i}.txt.d`, n), text); });
     const r = spawnSync("java", ["-Dstdout.encoding=UTF-8", "-Dfile.encoding=UTF-8", "Batch.java", run ? "run" : "check", ...files], { cwd: dir, encoding: "utf8", env, maxBuffer: 1 << 28 });
     if (r.status !== 0) throw new Error(r.stderr);
     const text = r.stdout.split("\u0001").slice(1);
@@ -35,7 +36,8 @@ import java.io.*; import java.net.URI; import java.nio.charset.StandardCharsets;
 public class Batch {
   public static void main(String[] a) throws Exception {
     JavaCompiler c = ToolProvider.getSystemJavaCompiler(); PrintStream out = new PrintStream(System.out, false, "UTF-8");
-    for (int i = 1; i < a.length; i++) {
+    var pool = java.util.concurrent.Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors()); var jobs = new ArrayList<java.util.concurrent.Future<String>>();
+    for (int n = 1; n < a.length; n++) { final int i = n; jobs.add(pool.submit(() -> {
       String src = Files.readString(Path.of(a[i])); Path dir = Path.of(a[i] + ".d"); Files.createDirectories(dir); DiagnosticCollector<JavaFileObject> d = new DiagnosticCollector<>();
       JavaFileObject f = new SimpleJavaFileObject(URI.create("string:///Main.java"), JavaFileObject.Kind.SOURCE) { public CharSequence getCharContent(boolean b) { return src; } };
       c.getTask(null, null, d, List.of("-g", "-Xlint:none", "-d", dir.toString()), null, List.of(f)).call();
@@ -43,12 +45,13 @@ public class Batch {
       String so = "", se = ""; int st = 0;
       if (e.length() == 0 && a[0].equals("run")) {
         File fo = new File(dir + ".out"), fe = new File(dir + ".err");
-        ProcessBuilder pb = new ProcessBuilder("java", "-XX:TieredStopAtLevel=1", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8", "-cp", ".", "Main").directory(dir.toFile()).redirectOutput(fo).redirectError(fe); pb.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
+        ProcessBuilder pb = new ProcessBuilder("java", "-XX:TieredStopAtLevel=1", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8", "-cp", ".", "Main").directory(dir.toFile()).redirectOutput(fo).redirectError(fe); pb.redirectInput(ProcessBuilder.Redirect.from(new File(a[i] + ".in")));
         Process p = pb.start(); if (!p.waitFor(20, TimeUnit.SECONDS)) p.destroyForcibly(); st = p.waitFor(); so = Files.readString(fo.toPath()); se = Files.readString(fe.toPath());
       }
-      out.print('\u0001' + e.toString() + '\u0002' + st + '\u0002' + so + '\u0002' + se);
-    }
-    out.flush();
+      return '\u0001' + e.toString() + '\u0002' + st + '\u0002' + so + '\u0002' + se;
+    })); }
+    for (var j : jobs) out.print(j.get());
+    out.flush(); pool.shutdown();
   }
 }`;
 /** An error stream without the lines of the stack trace: line numbers inside the library differ. */

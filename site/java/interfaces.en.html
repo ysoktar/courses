@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interfaces · Object-Oriented Programming</title>
+<meta name="description" content="The interface as a contract, default methods, Comparable and Comparator, the strategy pattern.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="interfaces">
+<main><div class="content">
+
+<h1>Interfaces</h1>
+<p class="lead">An interface is a contract: “anyone who can do these things is welcome; how is none of my business”. A class has a single superclass but may sign as many contracts as it likes.</p>
+<div class="callout goals"><ul>
+<li>write, implement and use an interface as a type</li><li>know default and static methods and the rule for clashes</li><li>sort with Comparable and Comparator</li><li>answer “interface or abstract class?”</li>
+</ul></div>
+<h2>The contract</h2>
+<div data-widget="java" data-title="A duck, a plane and a squirrel"><pre>public class Main {
+  interface Flyer {
+    int MAX_HEIGHT = 12000;          // implicitly public static final
+    int fly(int meters);             // implicitly public abstract
+  }
+  interface Swimmer { void swim(); }
+
+  static class Duck implements Flyer, Swimmer {
+    @Override public int fly(int m) { return Math.min(m, 100); }
+    @Override public void swim() { System.out.println("paddle"); }
+  }
+  static class Plane implements Flyer {
+    @Override public int fly(int m) { return Math.min(m, MAX_HEIGHT); }
+  }
+
+  static void race(Flyer[] all) {    // works with anyone who is a Flyer
+    for (Flyer f : all) System.out.println(f.getClass().getSimpleName() + " " + f.fly(20000));
+  }
+
+  public static void main(String[] args) {
+    race(new Flyer[] {new Duck(), new Plane()});
+  }
+}</pre></div>
+<p><code>race</code> does not ask that ducks and planes share an ancestor. They are alike only in <strong>what they can do</strong>, and that is exactly what an interface says.</p>
+<div data-widget="vary" data-title="Traps when implementing"><pre>public class Main {
+  interface Speaker {
+    String speak();
+    ⟪¦default String greet() { return "Hi, " + speak(); }¦static String greet() { return "Hi"; }¦String greet();⟫
+  }
+  static ⟪class¦abstract class⟫ Robot implements Speaker {
+    ⟪@Override public String speak()¦@Override String speak()¦public String speak(int times)⟫ { return "beep"; }
+  }
+  static class Toy extends Robot {}
+
+  public static void main(String[] args) {
+    Speaker s = new Toy();
+    System.out.println(⟪s.speak()¦s.greet()¦Speaker.greet()⟫);
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="Forgetting public">
+<p>Interface methods are <code>public</code> even if you do not write it. Leave <code>public</code> out in the class and you have narrowed the access: <em>“attempting to assign weaker access privileges; was public”</em>.</p>
+</div>
+
+<h2>default and static methods</h2>
+<p>Add a method to an interface that hundreds of classes implement, and none of them compiles any more. Java 8 brought <code>default</code> methods for this: the interface offers a body, and anyone may override it. That is how <code>List.forEach</code> was added years later.</p>
+<p>If two interfaces offer the same default method, the compiler does not choose; <strong>you must override it</strong>. You can call the one you want by name:</p>
+<div data-widget="java" data-title="When two defaults clash"><pre>public class Main {
+  interface Camera { default String start() { return "camera on"; } }
+  interface Phone { default String start() { return "phone on"; } }
+
+  static class SmartPhone implements Camera, Phone {
+    @Override public String start() {
+      return Phone.super.start() + ", " + Camera.super.start();
+    }
+  }
+
+  public static void main(String[] args) {
+    System.out.println(new SmartPhone().start());
+  }
+}</pre></div>
+<div class="callout key" data-label="The superclass beats the interface">
+<p>If a method comes both from the superclass and from an interface default, the superclass wins and there is no clash.</p>
+</div>
+
+<h2 id="compare">Sorting: Comparable and Comparator</h2>
+<p>The library's <code>Arrays.sort</code> was written long before your class existed. How can it work? By contract: <code>compareTo</code> returns a negative number, 0 or a positive number.</p>
+<div data-widget="java" data-title="One natural order, any number of others" data-predict="3"><pre>import java.util.*;
+
+public class Main {
+  static class City implements Comparable&lt;City&gt; {
+    final String name; final int people;
+    City(String name, int people) { this.name = name; this.people = people; }
+    @Override public int compareTo(City o) { return Integer.compare(people, o.people); }
+    @Override public String toString() { return name; }
+  }
+  static class ByLength implements Comparator&lt;City&gt; {
+    @Override public int compare(City a, City b) { return a.name.length() - b.name.length(); }
+  }
+
+  public static void main(String[] args) {
+    List&lt;City&gt; c = new ArrayList&lt;&gt;(List.of(new City("Ankara", 58), new City("Van", 11), new City("Konya", 23)));
+    Collections.sort(c);
+    System.out.println(c);
+    c.sort(new ByLength().reversed());
+    System.out.println(c);
+    c.sort(Comparator.comparing((City x) -&gt; x.name));
+    System.out.println(c);
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="The subtraction trap">
+<p><code>return a - b;</code> is short but overflows for large numbers: <code>2000000000 - (-2000000000)</code> comes out negative. Except for small non-negative numbers such as lengths, write <code>Integer.compare(a, b)</code>.</p>
+</div>
+
+<h2 id="strategy">The strategy pattern</h2>
+<p>To make a behaviour an <strong>exchangeable part</strong>, put it into an interface and give it to the object as a field. The player stays the same while the order of play changes at run time:</p>
+<div data-widget="java" data-title="A player and its orders"><pre>import java.util.*;
+
+public class Main {
+  interface Order { List&lt;String&gt; arrange(List&lt;String&gt; songs); }
+  static class InOrder implements Order {
+    public List&lt;String&gt; arrange(List&lt;String&gt; s) { return s; }
+  }
+  static class Backwards implements Order {
+    public List&lt;String&gt; arrange(List&lt;String&gt; s) {
+      List&lt;String&gt; r = new ArrayList&lt;&gt;(s);
+      Collections.reverse(r);
+      return r;
+    }
+  }
+  static class Player {
+    private Order order = new InOrder();
+    void setOrder(Order o) { order = o; }
+    void play(List&lt;String&gt; songs) { System.out.println(order.arrange(songs)); }
+  }
+
+  public static void main(String[] args) {
+    Player p = new Player();
+    List&lt;String&gt; songs = List.of("A", "B", "C");
+    p.play(songs);
+    p.setOrder(new Backwards());
+    p.play(songs);
+  }
+}</pre></div>
+<p>With inheritance every order would need its own subclass of <code>Player</code>, and a running player could not change its order.</p>
+
+<h2>Interface or abstract class?</h2>
+<table class="simple"><thead><tr><th></th><th>Abstract class</th><th>Interface</th></tr></thead><tbody><tr><td>Expresses</td><td>what it <em>is</em>: a shared identity</td><td>what it <em>can do</em>: an ability</td></tr><tr><td>Fields</td><td>any</td><td>constants only</td></tr><tr><td>Constructor</td><td>yes</td><td>no</td></tr><tr><td>How many</td><td>1</td><td>any number</td></tr><tr><td>Methods</td><td>abstract + concrete</td><td>abstract + default + static</td></tr></tbody></table>
+<p>Choose an abstract class to share <strong>state</strong> (fields), an interface if you only ask for <strong>behaviour</strong>. Often you see both: the interface <code>List</code> and <code>AbstractList</code> with the shared code.</p>
+<div class="quiz" data-answer="2">
+<p><code>interface A {}</code>, <code>interface B {}</code>, <code>class C {}</code>. Which one does <strong>not</strong> compile?</p>
+<ol>
+<li data-why="An interface may extend several interfaces."><code>interface D extends A, B {}</code></li>
+<li data-why="Right: extends comes before implements."><code>class D implements A extends C {}</code></li>
+<li data-why="An abstract class may implement an interface, even without its methods."><code>abstract class D implements A {}</code></li>
+<li data-why="Exactly the right form."><code>class D extends C implements A, B {}</code></li>
+</ol>
+<div class="explain">The order is fixed: class X extends Y implements P, Q.</div>
+</div>
+<div class="callout note" data-label="Special interfaces"><ul><li><strong>Marker interface:</strong> empty, it only gives permission: <code>Cloneable</code>, <code>Serializable</code>.</li><li><strong>Functional interface:</strong> has a single abstract method and can be written as a lambda (<a href="streams.en.html">topic 17</a>).</li></ul></div>
+<h2>Practice</h2>
+<div data-widget="drill" data-topic="interfaces"></div>
+
+</div></main>
+</body>
+</html>

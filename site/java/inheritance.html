@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalıtım · Nesne Yönelimli Programlama</title>
+<meta name="description" content="extends, super, ezme, erişim düzeyleri ve yapıcı zinciri.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="inheritance">
+<main><div class="content">
+
+<h1>Kalıtım</h1>
+<p class="lead">Bir sınıfı sıfırdan yazmak yerine var olan bir sınıftan türetebilirsiniz: “köpek bir hayvandır, ayrıca havlar”. Ortak kod bir yerde durur, farklar alt sınıflarda.</p>
+<div class="callout goals"><ul>
+<li>extends ile alt sınıf yazmak ve “-dır” sınamasını uygulamak</li><li>super ile üst sınıfın yapıcısını ve metodunu çağırmak</li><li>Ezme kurallarını saymak: imza, dönüş türü, erişim</li><li>Dört erişim düzeyini doğru seçmek</li>
+</ul></div>
+<h2>Ortak olanı yukarı taşımak</h2>
+<div data-widget="java" data-title="Bir çalışan ailesi"><pre>public class Main {
+  static class Employee {
+    private final String name;
+    private final double base;
+    Employee(String name, double base) { this.name = name; this.base = base; }
+    String getName() { return name; }
+    double pay() { return base; }
+    void print() { System.out.println(getName() + ": " + pay()); }
+  }
+
+  static class Manager extends Employee {        // her Manager bir Employee'dir
+    private final double bonus;
+    Manager(String name, double base, double bonus) {
+      super(name, base);                         // önce Employee kısmı kurulur
+      this.bonus = bonus;
+    }
+    @Override double pay() { return super.pay() + bonus; }
+  }
+
+  public static void main(String[] args) {
+    new Employee("Ece", 1000).print();
+    new Manager("Can", 1000, 400).print();
+  }
+}</pre></div>
+<p><code>print()</code> yalnızca <code>Employee</code>'de yazıldı ama <code>Manager</code> için de çalışıyor. Üstelik içinden çağırdığı <code>pay()</code>, nesne <code>Manager</code> olduğunda <code>Manager</code>'ınki. Kalıtımın asıl gücü budur; <a href="polymorphism.html">5. konuda</a> ayrıntısına gireceğiz.</p>
+<div class="callout key" data-label="“-dır” sınaması">
+<p>“Yönetici bir çalışandır”: kalıtım. “Araba bir motordur”: yanlış, araba bir motora <em>sahiptir</em>; motoru alan yapın. Kalıtımı kod paylaşmak için değil, bu cümle doğru olduğu için kullanın.</p>
+</div>
+<h3>Ne devralınır?</h3>
+<p>Alt sınıf nesnesi üst sınıfın <strong>bütün</strong> alanlarını taşır, <code>private</code> olanları da. Ama onlara <em>adıyla ulaşamaz</em>: <code>Manager</code> içinde <code>name</code> yazmak derlenmez, <code>getName()</code> yazılır. Yapıcılar devralınmaz. Java'da bir sınıfın tek bir üst sınıfı olur.</p>
+
+<h2>Yapıcı zinciri</h2>
+<p>Bir alt sınıf nesnesi yukarıdan aşağıya kurulur: önce en üstteki sınıf. Alt sınıf yapıcısının ilk satırında <code>super(…)</code> ya da <code>this(…)</code> yoksa derleyici oraya <code>super();</code> ekler.</p>
+<div data-widget="java" data-title="Kim önce yazar?" data-predict="6"><pre>public class Main {
+  static class A {
+    int a = say("A field");
+    A() { System.out.println("A()"); }
+    static int say(String s) { System.out.println(s); return 1; }
+  }
+  static class B extends A {
+    int b = say("B field");
+    B() { System.out.println("B()"); }
+    B(int x) { this(); System.out.println("B(int)"); }
+  }
+  static class C extends B {
+    C() { super(5); System.out.println("C()"); }
+  }
+
+  public static void main(String[] args) {
+    new C();
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="En sık alınan hata">
+<p>Üst sınıfın parametresiz yapıcısı yoksa eklenen <code>super();</code> derlenmez: <em>“constructor Employee in class Employee cannot be applied to given types”</em>. Hata alt sınıfın satırını gösterir, çare de oradadır: <code>super(name, base);</code> yazın.</p>
+</div>
+
+<h2>Ezme (override)</h2>
+<p>Alt sınıf, üst sınıfın bir metodunu <strong>aynı imzayla</strong> yeniden yazarsa onu ezer. Kurallar:</p>
+<ul><li>Ad ve parametre türleri aynı olmalı. Farklıysa bu ezme değil, <strong>aşırı yüklemedir</strong>: iki ayrı metot olur.</li><li>Dönüş türü aynı ya da onun bir <strong>alt türü</strong> olmalı (eşdeğişken dönüş).</li><li>Erişim <strong>daraltılamaz</strong>: üst sınıfta herkese açık olan alt sınıfta da açık kalır.</li><li><code>static</code>, <code>private</code> ve <code>final</code> metotlar ezilmez.</li></ul>
+<div data-widget="vary" data-title="Hangi ezme derlenir?"><pre>public class Main {
+  static class Animal {
+    ⟪protected¦public¦private¦static¦final⟫ Animal twin() { return new Animal(); }
+    public String toString() { return "Animal"; }
+  }
+  static class Dog extends Animal {
+    ⟪protected¦public¦private¦⟫ ⟪Animal¦Dog¦Object¦void⟫ twin() { ⟪return new Dog();¦⟫ }
+    public String toString() { return "Dog"; }
+  }
+
+  public static void main(String[] args) {
+    Animal a = new Dog();
+    System.out.println(a.twin());
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="@Override yazın">
+<p><code>public boolean equals(Point p)</code> ya da <code>public String tostring()</code> sessizce yeni bir metot tanımlar, hiçbir şey ezmez. Başına <code>@Override</code> koyarsanız derleyici sizi uyarır: “method does not override or implement a method from a supertype”.</p>
+</div>
+<h3>super.metot()</h3>
+<p>Ezdiğiniz metodun eski hâline <code>super.pay()</code> ile ulaşırsınız. Yalnızca bir üst düzeye gidilir: <code>super.super.pay()</code> yazılamaz.</p>
+<div class="quiz" data-answer="3">
+<p><code>Manager.pay()</code> içinde <code>super.pay()</code> yerine <code>pay()</code> yazılırsa?</p>
+<ol>
+<li data-why="pay() bu nesnenin metodudur, o da Manager'ınki.">Aynı sonuç: ikisi de Employee'ninkini çağırır.</li>
+<li data-why="Tamamen geçerli bir özyinelemedir.">Derlenmez.</li>
+<li data-why="Doğru: metot kendini çağırır.">Sonsuz özyineleme ve StackOverflowError.</li>
+</ol>
+<div class="explain">super, “yukarıdaki sürüm” demektir ve çalışma anında değişmez.</div>
+</div>
+
+<h2>Erişim düzeyleri</h2>
+<table class="simple"><thead><tr><th></th><th>aynı sınıf</th><th>aynı paket</th><th>başka paketteki alt sınıf</th><th>herkes</th></tr></thead><tbody>
+<tr><td><code>private</code></td><td>✓</td><td>–</td><td>–</td><td>–</td></tr><tr><td>(yazılmazsa)</td><td>✓</td><td>✓</td><td>–</td><td>–</td></tr><tr><td><code>protected</code></td><td>✓</td><td>✓</td><td>✓</td><td>–</td></tr><tr><td><code>public</code></td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr></tbody></table>
+<p>Seçme kuralı: <strong>işe yarayan en dar olanı</strong>. Alanlar <code>private</code>; dışarıya açtığınız metotlar <code>public</code>; yalnızca alt sınıfların kullanması ya da ezmesi için yazdığınız metotlar <code>protected</code>.</p>
+<div class="callout why" data-label="Ezen metot neden erişimi daraltamaz?">
+<p><code>Animal a = new Dog(); a.eat();</code> satırında derleyici yalnızca <code>Animal</code>'a bakar ve “herkes çağırabilir” der. <code>Dog</code> bunu gizleyebilseydi verilen söz tutulmamış olurdu. Bir köpek, hayvan olarak <em>her yerde</em> kullanılabilmelidir.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>Üst sınıfta <code>public int size</code>, alt sınıfta da <code>public int size</code> alanı var. <code>Parent p = new Child();</code> ise <code>p.size</code> hangisidir?</p>
+<ol>
+<li data-why="Doğru: alanlar ezilmez, gizlenir; bildirilen tür seçer.">Parent'ınki</li>
+<li data-why="Bu davranış yalnızca metotlar içindir.">Child'ınki</li>
+<li data-why="Derlenir; bu yüzden tehlikelidir.">Derlenmez</li>
+</ol>
+<div class="explain">Nesnede iki ayrı size alanı vardır. Alt sınıfta aynı adla alan bildirmeyin; zaten private alanlarla bu sorun doğmaz.</div>
+</div>
+<h2>Alıştırma</h2>
+<div data-widget="drill" data-topic="inheritance"></div>
+
+</div></main>
+</body>
+</html>

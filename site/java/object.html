@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Object, equals ve final · Nesne Yönelimli Programlama</title>
+<meta name="description" content="Her sınıfın atası, doğru bir equals ve hashCode, toString, final ve değişmezlik.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="object">
+<main><div class="content">
+
+<h1>Object, equals ve final</h1>
+<p class="lead">Java'da her sınıf sonunda <code>Object</code>'ten türer. Bu yüzden her nesnenin <code>toString</code>, <code>equals</code> ve <code>hashCode</code> metotları vardır. Asıl soru, sizin sınıfınız için doğru şeyi yapıp yapmadıklarıdır.</p>
+<div class="callout goals"><ul>
+<li>== ile equals farkını açıklamak</li><li>Kurallara uyan bir equals ve hashCode yazmak</li><li>getClass ile instanceof arasında seçim yapmak</li><li>final'ın üç anlamını ve değişmez sınıf yazmayı bilmek</li>
+</ul></div>
+<h2>Her sınıfın atası</h2>
+<table class="simple"><thead><tr><th>Metot</th><th>Ezmezseniz ne yapar?</th></tr></thead><tbody><tr><td><code>toString()</code></td><td>sınıf adı + @ + onaltılık hash: <code>Product@1c4af82c</code></td></tr><tr><td><code>equals(Object o)</code></td><td><code>this == o</code>: aynı nesne mi?</td></tr><tr><td><code>hashCode()</code></td><td>nesnenin kimliğine bağlı bir sayı</td></tr><tr><td><code>getClass()</code></td><td>nesnenin gerçek sınıfı; <code>final</code>, ezilemez</td></tr><tr><td><code>clone()</code></td><td>alan alan kopya; bkz. <a href="polymorphism.html#clone">5. konu</a></td></tr></tbody></table>
+<p><code>println(x)</code> ve <code>"" + x</code> <code>toString()</code>'i çağırır. Yazdığınız her sınıfa bir <code>toString</code> ekleyin; hata ararken kendinize teşekkür edersiniz.</p>
+
+<h2>Aynı nesne mi, eşit nesne mi?</h2>
+<p><code>==</code> iki başvurunun <strong>aynı nesneyi</strong> gösterip göstermediğine bakar. <code>equals</code> ise “içerikleri eşit mi?” sorusunun yeridir; cevabı sınıf verir. <code>String</code> bu metodu ezdiği için karakterleri karşılaştırır.</p>
+<div data-widget="java" data-open="step" data-strings data-title="String'ler ve =="><pre>public class Main {
+  public static void main(String[] args) {
+    String a = "java";
+    String b = "java";              // aynı sabit: havuzdaki tek nesne
+    String c = new String("java");  // her zaman yeni nesne
+    String d = "ja";
+    d = d + "va";                   // çalışırken kurulur: yeni nesne
+    System.out.println(a == b);
+    System.out.println(a == c);
+    System.out.println(a == d);
+    System.out.println(a.equals(c) &amp;&amp; a.equals(d));
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="“Bende == çalıştı”">
+<p>Sabit metinlerde çalışır, dosyadan ya da kullanıcıdan gelen metinde çalışmaz. <code>Integer</code> için de böyledir: −128…127 arasındaki kutular ortak kullanılır, 128 ve üstü için <code>==</code> genellikle <code>false</code> verir. Nesneler için her zaman <code>equals</code> kullanın.</p>
+</div>
+
+<h2 id="equals">Doğru bir equals</h2>
+<div data-widget="java" data-title="Book"><pre>import java.util.*;
+
+public class Main {
+  static class Book {
+    private final String title;
+    private final int year;
+    Book(String title, int year) { this.title = title; this.year = year; }
+
+    @Override public boolean equals(Object o) {      // parametre Object olmalı
+      if (this == o) return true;                    // kısa yol
+      if (o == null || getClass() != o.getClass()) return false;
+      Book b = (Book) o;                             // artık güvenli
+      return year == b.year &amp;&amp; title.equals(b.title);
+    }
+    @Override public int hashCode() { return Objects.hash(title, year); }
+    @Override public String toString() { return title + " (" + year + ")"; }
+  }
+
+  public static void main(String[] args) {
+    Book a = new Book("Kürk Mantolu Madonna", 1943), b = new Book("Kürk Mantolu Madonna", 1943);
+    System.out.println(a.equals(b) + " " + a.equals(null) + " " + a.equals("Madonna"));
+    Set&lt;Book&gt; shelf = new HashSet&lt;&gt;(List.of(a));
+    System.out.println(shelf.contains(b));
+  }
+}</pre></div>
+<p>Java'nın kitaplığı <code>equals</code>'tan şunları bekler; uymazsa <code>contains</code>, <code>remove</code>, <code>indexOf</code> yanlış çalışır:</p>
+<ul><li><strong>Yansıma:</strong> <code>a.equals(a)</code> doğrudur.</li><li><strong>Bakışım:</strong> <code>a.equals(b)</code> ile <code>b.equals(a)</code> aynıdır.</li><li><strong>Geçişme:</strong> a = b ve b = c ise a = c.</li><li><code>a.equals(null)</code> <code>false</code> verir, hata fırlatmaz.</li><li><strong>Eşit nesnelerin hashCode'u da eşittir.</strong> equals'ı ezen hashCode'u da ezer.</li></ul>
+<div class="callout try" data-label="hashCode'u silin">
+<p>Yukarıdaki programdan <code>hashCode</code> satırını çıkarıp çalıştırın. İlk satır değişmez ama kitap artık rafta bulunmaz: <code>HashSet</code> yanlış kovaya bakar. Nedeni <a href="hashing.html">15. konuda</a>.</p>
+</div>
+<div class="callout fix" data-label="Sık yapılan yanlış: equals(Book b)">
+<p>Parametre <code>Object</code> değilse bu bir <strong>aşırı yüklemedir</strong>. Doğrudan çağırınca çalışır görünür, ama kitaplık <code>equals(Object)</code>'i çağırır ve eski davranışla karşılaşırsınız. <code>@Override</code> bu hatayı derlerken yakalar.</p>
+</div>
+<h3>getClass mı, instanceof mu?</h3>
+<p><code>o instanceof Book</code>, <code>Book</code>'un alt sınıflarını da kabul eder; <code>getClass()</code> tam aynı sınıfı ister. Alt sınıf <code>equals</code>'a yeni alan ekliyorsa <code>instanceof</code> bakışımı bozar: “kitap = e-kitap” doğru, “e-kitap = kitap” yanlış çıkar. Alt sınıfların eşitliği değiştirmesi olası ise <code>getClass()</code> kullanın.</p>
+<div class="quiz" data-answer="1">
+<p><code>class Point { int x, y; … }</code> equals'ı ezmiyor. <code>new Point(1, 2).equals(new Point(1, 2))</code> nedir?</p>
+<ol>
+<li data-why="Doğru: Object'teki equals == demektir.">false</li>
+<li data-why="Bunun için ezmek gerekirdi.">true</li>
+<li data-why="Her nesnenin equals'ı vardır.">Derlenmez</li>
+<li data-why="null yok.">NullPointerException</li>
+</ol>
+<div class="explain">Alanları karşılaştırmak sizin işiniz. record bunu sizin yerinize yazar: <code>record Point(int x, int y) {}</code>.</div>
+</div>
+
+<h2>final</h2>
+<table class="simple"><tbody><tr><td><code>final</code> değişken</td><td>bir kez değer alır</td></tr><tr><td><code>final</code> metot</td><td>alt sınıf ezemez</td></tr><tr><td><code>final</code> sınıf</td><td>türetilemez (<code>String</code> böyledir)</td></tr></tbody></table>
+<div data-widget="vary" data-title="final neyi engeller?"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    ⟪final ¦⟫List&lt;String&gt; names = new ArrayList&lt;&gt;();
+    ⟪names.add("Ada");¦names = List.of("Ada");¦names.clear();⟫
+    System.out.println(names);
+  }
+}</pre></div>
+<p><code>final</code> <strong>başvuruyu</strong> dondurur, nesneyi değil: liste değişebilir, ama değişken başka bir listeyi gösteremez.</p>
+<h3 id="immutable">Değişmez sınıf</h3>
+<p>Kurulduktan sonra hiç değişmeyen nesneyi herkesle korkusuzca paylaşabilirsiniz: kopya gerekmez, hash tablosunda kaybolmaz, iki iş parçacığı onu bozamaz. Tarifi:</p>
+<ol><li>Sınıfı <code>final</code>, bütün alanları <code>private final</code> yapın.</li><li>set metodu yazmayın; “değiştiren” metot <strong>yeni nesne</strong> döndürsün.</li><li>Değişebilen bir nesneyi (dizi, liste) alırken de verirken de kopyalayın.</li></ol>
+<div data-widget="java" data-title="Yeterince değişmez mi?" data-predict="2"><pre>import java.util.*;
+
+public class Main {
+  static final class Scores {
+    private final int[] s;
+    Scores(int[] s) { this.s = s; }                 // tuzak: aynı dizi
+    int best() { return Arrays.stream(s).max().getAsInt(); }
+  }
+
+  public static void main(String[] args) {
+    int[] mine = {60, 85, 70};
+    Scores sc = new Scores(mine);
+    System.out.println(sc.best());
+    mine[0] = 100;
+    System.out.println(sc.best());
+  }
+}</pre></div>
+<p>Düzeltmek için yapıcıda <code>this.s = s.clone();</code> yazın ve yeniden deneyin.</p>
+<h2>Alıştırma</h2>
+<div data-widget="drill" data-topic="object"></div>
+
+</div></main>
+</body>
+</html>

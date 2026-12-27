@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Object, equals and final · Object-Oriented Programming</title>
+<meta name="description" content="The ancestor of every class, a correct equals and hashCode, toString, final and immutability.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="object">
+<main><div class="content">
+
+<h1>Object, equals and final</h1>
+<p class="lead">Every class in Java finally descends from <code>Object</code>. So every object has <code>toString</code>, <code>equals</code> and <code>hashCode</code>. The question is whether they do the right thing for your class.</p>
+<div class="callout goals"><ul>
+<li>explain the difference between == and equals</li><li>write an equals and hashCode that follow the rules</li><li>choose between getClass and instanceof</li><li>know the three meanings of final and write an immutable class</li>
+</ul></div>
+<h2>The ancestor of every class</h2>
+<table class="simple"><thead><tr><th>Method</th><th>What it does unless overridden</th></tr></thead><tbody><tr><td><code>toString()</code></td><td>class name + @ + hash in hexadecimal: <code>Product@1c4af82c</code></td></tr><tr><td><code>equals(Object o)</code></td><td><code>this == o</code>: is it the same object?</td></tr><tr><td><code>hashCode()</code></td><td>a number that depends on the identity of the object</td></tr><tr><td><code>getClass()</code></td><td>the actual class of the object; <code>final</code>, cannot be overridden</td></tr><tr><td><code>clone()</code></td><td>a field-by-field copy; see <a href="polymorphism.en.html#clone">topic 5</a></td></tr></tbody></table>
+<p><code>println(x)</code> and <code>"" + x</code> call <code>toString()</code>. Give every class you write a <code>toString</code>; you will be grateful when you hunt for a bug.</p>
+
+<h2>The same object or an equal one?</h2>
+<p><code>==</code> asks whether two references point to the <strong>same object</strong>. <code>equals</code> is the place for “do they have equal contents?”, and the class gives the answer. <code>String</code> overrides it and compares characters.</p>
+<div data-widget="java" data-open="step" data-strings data-title="Strings and =="><pre>public class Main {
+  public static void main(String[] args) {
+    String a = "java";
+    String b = "java";              // same literal: one object in the pool
+    String c = new String("java");  // always a new object
+    String d = "ja";
+    d = d + "va";                   // built at run time: a new object
+    System.out.println(a == b);
+    System.out.println(a == c);
+    System.out.println(a == d);
+    System.out.println(a.equals(c) &amp;&amp; a.equals(d));
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="“But == worked for me”">
+<p>It works for literals and fails for text that comes from a file or the user. The same holds for <code>Integer</code>: boxes from −128 to 127 are shared, from 128 on <code>==</code> usually gives <code>false</code>. For objects always use <code>equals</code>.</p>
+</div>
+
+<h2 id="equals">A correct equals</h2>
+<div data-widget="java" data-title="Book"><pre>import java.util.*;
+
+public class Main {
+  static class Book {
+    private final String title;
+    private final int year;
+    Book(String title, int year) { this.title = title; this.year = year; }
+
+    @Override public boolean equals(Object o) {      // the parameter must be Object
+      if (this == o) return true;                    // short cut
+      if (o == null || getClass() != o.getClass()) return false;
+      Book b = (Book) o;                             // safe now
+      return year == b.year &amp;&amp; title.equals(b.title);
+    }
+    @Override public int hashCode() { return Objects.hash(title, year); }
+    @Override public String toString() { return title + " (" + year + ")"; }
+  }
+
+  public static void main(String[] args) {
+    Book a = new Book("Kürk Mantolu Madonna", 1943), b = new Book("Kürk Mantolu Madonna", 1943);
+    System.out.println(a.equals(b) + " " + a.equals(null) + " " + a.equals("Madonna"));
+    Set&lt;Book&gt; shelf = new HashSet&lt;&gt;(List.of(a));
+    System.out.println(shelf.contains(b));
+  }
+}</pre></div>
+<p>The Java library expects the following from <code>equals</code>; if it is broken, <code>contains</code>, <code>remove</code> and <code>indexOf</code> go wrong:</p>
+<ul><li><strong>Reflexive:</strong> <code>a.equals(a)</code> is true.</li><li><strong>Symmetric:</strong> <code>a.equals(b)</code> and <code>b.equals(a)</code> agree.</li><li><strong>Transitive:</strong> if a = b and b = c then a = c.</li><li><code>a.equals(null)</code> is <code>false</code> and throws nothing.</li><li><strong>Equal objects have equal hash codes.</strong> Whoever overrides equals overrides hashCode too.</li></ul>
+<div class="callout try" data-label="Delete hashCode">
+<p>Remove the <code>hashCode</code> line from the program above and run it. The first line stays the same, but the book is no longer found on the shelf: the <code>HashSet</code> looks in the wrong bucket. <a href="hashing.en.html">Topic 15</a> tells why.</p>
+</div>
+<div class="callout fix" data-label="A common mistake: equals(Book b)">
+<p>If the parameter is not <code>Object</code>, this is <strong>overloading</strong>. It seems to work when you call it yourself, but the library calls <code>equals(Object)</code> and gets the old behaviour. <code>@Override</code> catches this at compile time.</p>
+</div>
+<h3>getClass or instanceof?</h3>
+<p><code>o instanceof Book</code> also accepts subclasses of <code>Book</code>; <code>getClass()</code> wants exactly the same class. When a subclass adds a field to <code>equals</code>, <code>instanceof</code> breaks symmetry: “book = e-book” is true but “e-book = book” is false. Use <code>getClass()</code> when subclasses may change what equality means.</p>
+<div class="quiz" data-answer="1">
+<p><code>class Point { int x, y; … }</code> does not override equals. What is <code>new Point(1, 2).equals(new Point(1, 2))</code>?</p>
+<ol>
+<li data-why="Right: the equals of Object means ==.">false</li>
+<li data-why="That would need an override.">true</li>
+<li data-why="Every object has an equals.">It does not compile</li>
+<li data-why="There is no null.">NullPointerException</li>
+</ol>
+<div class="explain">Comparing the fields is up to you. A record writes it for you: <code>record Point(int x, int y) {}</code>.</div>
+</div>
+
+<h2>final</h2>
+<table class="simple"><tbody><tr><td><code>final</code> variable</td><td>gets a value once</td></tr><tr><td><code>final</code> method</td><td>cannot be overridden</td></tr><tr><td><code>final</code> class</td><td>cannot be extended (<code>String</code> is one)</td></tr></tbody></table>
+<div data-widget="vary" data-title="What does final prevent?"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    ⟪final ¦⟫List&lt;String&gt; names = new ArrayList&lt;&gt;();
+    ⟪names.add("Ada");¦names = List.of("Ada");¦names.clear();⟫
+    System.out.println(names);
+  }
+}</pre></div>
+<p><code>final</code> freezes the <strong>reference</strong>, not the object: the list may change, but the variable cannot point to another one.</p>
+<h3 id="immutable">An immutable class</h3>
+<p>An object that never changes after it is built can be shared with anyone without fear: no copies, never lost in a hash table, and two threads cannot spoil it. The recipe:</p>
+<ol><li>Make the class <code>final</code> and all fields <code>private final</code>.</li><li>Write no setters; a method that “changes” something returns a <strong>new object</strong>.</li><li>Copy mutable objects (arrays, lists) both when you receive them and when you hand them out.</li></ol>
+<div data-widget="java" data-title="Is it really immutable?" data-predict="2"><pre>import java.util.*;
+
+public class Main {
+  static final class Scores {
+    private final int[] s;
+    Scores(int[] s) { this.s = s; }                 // trap: the same array
+    int best() { return Arrays.stream(s).max().getAsInt(); }
+  }
+
+  public static void main(String[] args) {
+    int[] mine = {60, 85, 70};
+    Scores sc = new Scores(mine);
+    System.out.println(sc.best());
+    mine[0] = 100;
+    System.out.println(sc.best());
+  }
+}</pre></div>
+<p>To fix it, write <code>this.s = s.clone();</code> in the constructor and try again.</p>
+<h2>Practice</h2>
+<div data-widget="drill" data-topic="object"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polymorphism · Object-Oriented Programming</title>
+<meta name="description" content="Declared type and actual type, late binding, overloading, casts, instanceof and clone.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="polymorphism">
+<main><div class="content">
+
+<h1>Polymorphism</h1>
+<p class="lead">One line, <code>shape.area()</code>, runs different code for a circle and for a square. Who chooses which code runs, when, and based on what? Most exam questions come down to this.</p>
+<div class="callout goals"><ul>
+<li>separate declared from actual type and apply the two-stage rule</li><li>solve questions that mix overloading and overriding</li><li>predict upcasts, downcasts and ClassCastExceptions</li><li>tell a shallow from a deep copy</li>
+</ul></div>
+<h2>Two types</h2>
+<p>The line <code>Animal a = new Dog();</code> has two types. The <strong>declared (static) type</strong> is <code>Animal</code>: what the compiler knows. The <strong>actual (dynamic) type</strong> is <code>Dog</code>: what the object carries at run time. A method call is settled in two stages:</p>
+<div class="callout key" data-label="The two-stage rule"><ol>
+<li><strong>At compile time:</strong> look at the methods of that name in the declared type and pick the best <em>signature</em> for the declared types of the arguments. If none fits, it does not compile.</li>
+<li><strong>At run time:</strong> for that signature start at the actual type and go upwards; the first body found runs.</li></ol></div>
+<div data-widget="vary" data-title="Which type decides what?"><pre>public class Main {
+  static class Animal {
+    String name = "animal";
+    String speak() { return "..."; }
+    static String kind() { return "Animal"; }
+  }
+  static class Dog extends Animal {
+    String name = "dog";
+    @Override String speak() { return "woof"; }
+    static String kind() { return "Dog"; }
+    String fetch() { return "ball"; }
+  }
+
+  public static void main(String[] args) {
+    ⟪Animal¦Dog¦Object⟫ a = new ⟪Dog¦Animal⟫();
+    System.out.println(⟪a.speak()¦a.name¦a.kind()¦a.fetch()¦a.toString().length() &gt; 0⟫);
+  }
+}</pre></div>
+<p>Try three outcomes in particular: <code>a.fetch()</code> does not compile through an <code>Animal</code> variable even if the object is a <code>Dog</code>. <code>a.name</code> and <code>a.kind()</code> follow the declared type. Only <strong>instance methods</strong> are bound late.</p>
+<table class="simple"><thead><tr><th></th><th>Chosen when</th><th>Based on</th></tr></thead><tbody><tr><td>instance method (overriding)</td><td>run time: late binding</td><td>actual type</td></tr><tr><td>overloading (which signature)</td><td>compile time: early binding</td><td>declared types</td></tr><tr><td><code>static</code>, <code>private</code>, <code>final</code>, fields</td><td>compile time</td><td>declared type</td></tr></tbody></table>
+
+<h2>What is it good for?</h2>
+<div data-widget="java" data-title="A new shape, the old loop"><pre>public class Main {
+  static class Shape {
+    double area() { return 0; }
+    @Override public String toString() { return String.format("%s %.2f", getClass().getSimpleName(), area()); }
+  }
+  static class Circle extends Shape {
+    double r; Circle(double r) { this.r = r; }
+    @Override double area() { return Math.PI * r * r; }
+  }
+  static class Rect extends Shape {
+    double w, h; Rect(double w, double h) { this.w = w; this.h = h; }
+    @Override double area() { return w * h; }
+  }
+
+  static double total(Shape[] all) {          // does not change when a new shape arrives
+    double t = 0;
+    for (Shape s : all) t += s.area();
+    return t;
+  }
+
+  public static void main(String[] args) {
+    Shape[] all = {new Circle(1), new Rect(2, 3)};
+    for (Shape s : all) System.out.println(s);
+    System.out.printf("%.2f%n", total(all));
+  }
+}</pre></div>
+<div class="callout why" data-label="How this beats if (type == …)">
+<p><code>if (s instanceof Circle) … else if (s instanceof Rect) …</code> works too, but every new shape makes you find and change all those ifs. With polymorphism you write the new class and <code>total</code> stays as it is.</p>
+</div>
+
+<h2>Overloading and overriding together</h2>
+<p>Now the question that really tests the two-stage rule. For each line ask first “which signature?”, then “whose body?”.</p>
+<div data-widget="java" data-title="Five lines" data-predict="5"><pre>public class Main {
+  static class A {
+    void f(Object o) { System.out.println("A.f(Object)"); }
+    void f(String s) { System.out.println("A.f(String)"); }
+  }
+  static class B extends A {
+    @Override void f(Object o) { System.out.println("B.f(Object)"); }
+    void f(Integer i) { System.out.println("B.f(Integer)"); }
+  }
+
+  public static void main(String[] args) {
+    A x = new B();
+    B y = new B();
+    Object o = "text";
+    x.f(o);
+    x.f("text");
+    x.f(5);
+    y.f(5);
+    y.f((Object) 5);
+  }
+}</pre></div>
+<details class="disclosure"><summary>Line by line</summary><div class="disclosure-body"><ol>
+<li><code>x.f(o)</code>: the declared type of o is Object → f(Object). B overrides it → <strong>B.f(Object)</strong>. That it holds a String does not matter.</li>
+<li><code>x.f("text")</code>: the most specific match is f(String). B does not override it → <strong>A.f(String)</strong>.</li>
+<li><code>x.f(5)</code>: the declared type is A, which has <em>no</em> f(Integer). 5 is boxed to an Object → f(Object) → <strong>B.f(Object)</strong>.</li>
+<li><code>y.f(5)</code>: B has f(Integer) → <strong>B.f(Integer)</strong>.</li>
+<li>The cast makes the declared type Object → <strong>B.f(Object)</strong>.</li></ol></div></details>
+<div class="callout gotcha" data-label="Calling an overridden method from a constructor">
+<p>Late binding also works inside constructors. If the superclass constructor calls <code>init()</code>, the subclass's <code>init()</code> runs while the subclass's fields are <strong>still 0 / null</strong>. From a constructor call only <code>private</code> or <code>final</code> methods.</p>
+</div>
+
+<h2>Casts</h2>
+<p>An <strong>upcast</strong> (Dog → Animal) happens by itself and is always safe. A <strong>downcast</strong> (Animal → Dog) must be written: you tell the compiler “trust me”, and the JVM checks at run time. A cast does not change the object, only the type through which you look at it.</p>
+<div data-widget="vary" data-title="Compile error, run-time error or fine?"><pre>public class Main {
+  interface Pet {}
+  static class Animal {}
+  static class Dog extends Animal implements Pet {}
+  static class Cat extends Animal {}
+  static final class Rock {}
+
+  public static void main(String[] args) {
+    Animal a = new ⟪Dog¦Cat¦Animal⟫();
+    if (⟪true¦a instanceof Dog⟫) {
+      ⟪Dog¦Cat¦Pet¦Rock¦Object⟫ x = (⟪3⟫) a;
+      System.out.println("ok: " + (x != null));
+    }
+  }
+}</pre></div>
+<p>A short form: <code>if (a instanceof Dog d) d.fetch();</code> asks and casts at once. <code>null instanceof T</code> is always <code>false</code>.</p>
+<div class="quiz" data-answer="2">
+<p>Why does <code>(Rock) a</code> fail to compile while <code>(Pet) a</code> compiles?</p>
+<ol>
+<li data-why="It is checked at run time: a Cat gives a ClassCastException.">Pet is an interface, and casts to interfaces are never checked.</li>
+<li data-why="Right: a Dog is one.">No object can be both an Animal and a Rock, but one can be an Animal and a Pet.</li>
+<li data-why="Even without final it would not compile, since the classes are unrelated.">Rock is final, so nothing can be cast to it.</li>
+</ol>
+<div class="explain">The compiler refuses only <em>impossible</em> casts and leaves the possible ones to run time.</div>
+</div>
+
+<h2 id="clone">Copying: clone</h2>
+<p><code>b = a</code> makes no copy, only a second reference. A copy constructor (<code>new Dog(old)</code>) works but needs the actual type: if you do not know what your <code>Animal</code> really is, you cannot copy it that way. <code>clone()</code> is bound late.</p>
+<div data-widget="java" data-open="step" data-title="Shallow or deep?"><pre>public class Main {
+  static class Team implements Cloneable {
+    String name;
+    int[] points = {3, 1};
+    Team(String name) { this.name = name; }
+    @Override public Team clone() {
+      try {
+        Team t = (Team) super.clone();      // copies the fields as they are
+        // t.points = points.clone();       // uncomment for a deep copy
+        return t;
+      } catch (CloneNotSupportedException e) {
+        throw new AssertionError(e);
+      }
+    }
+  }
+
+  public static void main(String[] args) {
+    Team a = new Team("A");
+    Team b = a.clone();
+    b.name = "B";
+    b.points[0] = 99;
+    System.out.println(a.name + " " + a.points[0]);
+  }
+}</pre></div>
+<p><code>Object.clone()</code> copies <strong>shallowly</strong>: the reference to the array is copied, not the array, so the two teams share their points. For a <strong>deep</strong> copy copy the mutable fields as well. Without <code>Cloneable</code> it throws <code>CloneNotSupportedException</code>.</p>
+<h2>Practice</h2>
+<p>The generator builds a new family of classes and new calls every time. Draw two columns on paper: declared type, actual type.</p>
+<div data-widget="drill" data-topic="polymorphism"></div>
+
+</div></main>
+</body>
+</html>

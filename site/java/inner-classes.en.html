@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inner classes · Object-Oriented Programming</title>
+<meta name="description" content="Member, static, local and anonymous classes; the link to the outer object; the builder pattern.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="inner-classes">
+<main><div class="content">
+
+<h1>Inner classes</h1>
+<p class="lead">A node makes sense only for its list, an iterator only for its collection. Java lets you write a class where it belongs: inside another class. There are four kinds, and one question separates them: <em>is it tied to an outer object?</em></p>
+<div class="callout goals"><ul>
+<li>write and tell apart member, static, local and anonymous classes</li><li>draw the reference from the inner to the outer object</li><li>explain why captured local variables must not change</li><li>write a builder instead of a constructor with many parameters</li>
+</ul></div>
+<h2>Member inner class</h2>
+<p>Without <code>static</code> every inner object carries <strong>a hidden reference to the outer object that made it</strong>. Through it, it even reaches the outer object's <code>private</code> fields. Step through and look for the line <code>Bank.this</code> in the object boxes.</p>
+<div data-widget="java" data-open="step" data-title="Bank.this"><pre>public class Main {
+  static class Bank {
+    private double rate;
+    Bank(double rate) { this.rate = rate; }
+
+    class Account {
+      private double money;
+      void grow() { money += money * rate; }     // rate means Bank.this.rate
+    }
+    Account open(double x) {
+      Account a = new Account();
+      a.money = x;
+      return a;
+    }
+  }
+
+  public static void main(String[] args) {
+    Bank b1 = new Bank(0.5), b2 = new Bank(0.1);
+    Bank.Account a = b1.open(100);
+    Bank.Account c = b2.new Account();           // from outside: of which bank?
+    a.grow();
+    b1.rate = 1;
+    a.grow();
+    System.out.println(a.money);
+  }
+}</pre></div>
+<h2>Static nested class</h2>
+<p>With <code>static</code> the hidden reference is gone. It can be created without an outer object and may use only the <code>static</code> members of the outer class by name. <strong>If an inner class does not use the outer object, make it static:</strong> you save memory and can create it from static methods such as <code>main</code>.</p>
+<div data-widget="vary" data-title="static or not?"><pre>public class Main {
+  private int x = 1;
+  private static int s = 2;
+
+  ⟪static ¦⟫class In {
+    int read() { return ⟪s¦x⟫; }
+  }
+
+  public static void main(String[] args) {
+    In i = ⟪new In()¦new Main().new In()¦new Main.In()⟫;
+    System.out.println(i.read());
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>Why is the <code>Node</code> class of a linked list usually <code>private static</code>?</p>
+<ol>
+<li data-why="A static class does not make its fields static; every node has its own.">So that all nodes share one value.</li>
+<li data-why="Right: private hides it, static removes the useless reference.">Outsiders do not need it, and a node does not use the list object.</li>
+<li data-why="It compiles, but every node carries one more reference.">The list would not compile otherwise.</li>
+</ol>
+<div class="explain">For a million nodes that means several megabytes.</div>
+</div>
+<h2>Local and anonymous classes</h2>
+<p>If you need a class at one place and only once, it needs no name. An <strong>anonymous class</strong> extends a class or implements an interface on the spot and makes its only object:</p>
+<div data-widget="java" data-title="The same job, written three ways"><pre>import java.util.*;
+
+public class Main {
+  static class ByLength implements Comparator&lt;String&gt; {               // 1. a named class
+    @Override public int compare(String a, String b) { return a.length() - b.length(); }
+  }
+
+  public static void main(String[] args) {
+    List&lt;String&gt; w = new ArrayList&lt;&gt;(List.of("ccc", "a", "bb"));
+    w.sort(new ByLength());
+
+    w.sort(new Comparator&lt;String&gt;() {                                 // 2. an anonymous class
+      @Override public int compare(String a, String b) { return b.length() - a.length(); }
+    });
+    System.out.println(w);
+
+    w.sort((a, b) -&gt; a.length() - b.length());                        // 3. a lambda (topic 17)
+    System.out.println(w);
+  }
+}</pre></div>
+<p>An anonymous class has no constructor; use a <code>{ }</code> block if you must initialize. Extra methods you add cannot be reached from outside, since the variable's type only knows the supertype.</p>
+<h3>Captured variables</h3>
+<p>Local and anonymous classes may read the variables of the method around them. But the object may outlive the method, and then the local variable is long gone. So Java <strong>copies</strong> the value into the object and forbids changes, lest copy and original drift apart: the variable must be <em>effectively final</em>.</p>
+<div data-widget="vary" data-title="What may be captured?"><pre>public class Main {
+  interface Job { void run(); }
+  static int total = 0;
+
+  public static void main(String[] args) {
+    int n = 10;
+    int[] box = {10};
+    ⟪¦n = 11;⟫
+    Job j = new Job() {
+      @Override public void run() { ⟪System.out.println(n);¦n++;¦box[0]++;¦total++;¦int n = 5; System.out.println(n);⟫ }
+    };
+    ⟪¦n = 12;¦box[0] = 12;⟫
+    j.run();
+    System.out.println(box[0] + " " + total);
+  }
+}</pre></div>
+
+<h2 id="builder">The builder pattern</h2>
+<p>For a class with many optional fields, <code>new Pizza(12, true, false, true, false, 2)</code> is unreadable and easy to mix up. Setters are readable, but the object can be used half finished and cannot be immutable. The solution: a static nested class collects the parts, and <code>build()</code> checks them all at once.</p>
+<div data-widget="java" data-title="Pizza.Builder"><pre>import java.util.*;
+
+public class Main {
+  static final class Pizza {
+    private final int size;
+    private final boolean cheese;
+    private final List&lt;String&gt; toppings;
+    private Pizza(Builder b) { size = b.size; cheese = b.cheese; toppings = List.copyOf(b.toppings); }
+    @Override public String toString() { return size + " cm, " + (cheese ? "cheese, " : "") + toppings; }
+
+    static class Builder {
+      private final int size;                         // required
+      private boolean cheese = true;                  // optional, with a default
+      private final List&lt;String&gt; toppings = new ArrayList&lt;&gt;();
+      Builder(int size) { this.size = size; }
+      Builder noCheese() { cheese = false; return this; }   // returns this: can be chained
+      Builder add(String t) { toppings.add(t); return this; }
+      Pizza build() {
+        if (size &lt; 20) throw new IllegalStateException("too small: " + size);
+        return new Pizza(this);
+      }
+    }
+  }
+
+  public static void main(String[] args) {
+    Pizza p = new Pizza.Builder(30).add("olive").add("corn").noCheese().build();
+    System.out.println(p);
+  }
+}</pre></div>
+<div class="callout why" data-label="Why is Builder static?">
+<p>If it were not, you would need a <code>Pizza</code> to create a <code>Builder</code>, and the builder is what makes the pizza.</p>
+</div>
+<h2>All four in a table</h2>
+<table class="simple"><thead><tr><th></th><th>Written</th><th>Tied to an outer object?</th><th>When</th></tr></thead><tbody><tr><td>member</td><td>inside a class</td><td>yes</td><td>a helper that uses the outer fields (an iterator)</td></tr><tr><td>static</td><td>inside a class</td><td>no</td><td>nodes, builders, small data classes</td></tr><tr><td>local</td><td>inside a method</td><td>if the method is not static</td><td>a class needed in this method only</td></tr><tr><td>anonymous</td><td>inside an expression</td><td>if the method is not static</td><td>a one-off object: a listener</td></tr></tbody></table>
+<h2>Practice</h2>
+<div data-widget="drill" data-topic="inner-classes"></div>
+
+</div></main>
+</body>
+</html>

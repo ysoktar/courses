@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İç sınıflar · Nesne Yönelimli Programlama</title>
+<meta name="description" content="Üye, static, yerel ve adsız sınıflar; dıştaki nesneye bağ; builder kalıbı.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="inner-classes">
+<main><div class="content">
+
+<h1>İç sınıflar</h1>
+<p class="lead">Bir düğüm yalnızca liste için, bir yineleyici yalnızca o koleksiyon için anlamlıdır. Java, sınıfı ait olduğu yere, başka bir sınıfın içine yazmanıza izin verir. Dört çeşidi var ve farkları tek soruda toplanır: <em>dıştaki nesneye bağlı mı?</em></p>
+<div class="callout goals"><ul>
+<li>Üye, static, yerel ve adsız sınıfı yazmak ve ayırt etmek</li><li>İç nesnenin dıştaki nesneye başvurusunu çizmek</li><li>Yakalanan yerel değişkenlerin neden değişemeyeceğini açıklamak</li><li>Çok parametreli yapıcı yerine builder yazmak</li>
+</ul></div>
+<h2>Üye iç sınıf</h2>
+<p><code>static</code> yazmazsanız her iç nesne, <strong>onu üreten dış nesneye gizli bir başvuru</strong> taşır. Bu sayede dıştakinin <code>private</code> alanlarına bile doğrudan ulaşır. Adım adım izleyin; nesne kutusunda <code>Bank.this</code> satırını arayın.</p>
+<div data-widget="java" data-open="step" data-title="Bank.this"><pre>public class Main {
+  static class Bank {
+    private double rate;
+    Bank(double rate) { this.rate = rate; }
+
+    class Account {
+      private double money;
+      void grow() { money += money * rate; }     // rate: Bank.this.rate
+    }
+    Account open(double x) {
+      Account a = new Account();
+      a.money = x;
+      return a;
+    }
+  }
+
+  public static void main(String[] args) {
+    Bank b1 = new Bank(0.5), b2 = new Bank(0.1);
+    Bank.Account a = b1.open(100);
+    Bank.Account c = b2.new Account();           // dışarıdan: hangi bankanın?
+    a.grow();
+    b1.rate = 1;
+    a.grow();
+    System.out.println(a.money);
+  }
+}</pre></div>
+<h2>Static iç sınıf</h2>
+<p><code>static</code> yazınca gizli başvuru kalkar. Dış nesne olmadan üretilir, dıştakinin yalnızca <code>static</code> üyelerini adıyla kullanabilir. <strong>İç sınıf dıştaki nesneyi kullanmıyorsa static yapın:</strong> bellek kazanırsınız ve <code>main</code> gibi static metotlardan da üretebilirsiniz.</p>
+<div data-widget="vary" data-title="static olsun mu?"><pre>public class Main {
+  private int x = 1;
+  private static int s = 2;
+
+  ⟪static ¦⟫class In {
+    int read() { return ⟪s¦x⟫; }
+  }
+
+  public static void main(String[] args) {
+    In i = ⟪new In()¦new Main().new In()¦new Main.In()⟫;
+    System.out.println(i.read());
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>Bağlı listenin <code>Node</code> sınıfı neden genellikle <code>private static</code> yapılır?</p>
+<ol>
+<li data-why="static sınıf, static alan demek değildir; her düğümün kendi alanları vardır.">Düğümler arasında tek bir değer paylaşılsın diye.</li>
+<li data-why="Doğru: private gizler, static gereksiz başvuruyu kaldırır.">Dışarıya gerekmez ve düğüm liste nesnesini kullanmaz.</li>
+<li data-why="Derlenir, ama her düğüm bir başvuru fazla taşır.">static olmazsa liste derlenmez.</li>
+</ol>
+<div class="explain">Bir milyon düğümde bu, birkaç megabayt demektir.</div>
+</div>
+<h2>Yerel ve adsız sınıflar</h2>
+<p>Bir sınıfı yalnızca tek bir yerde, tek bir kez kullanacaksanız ad vermeniz gerekmez. <strong>Adsız sınıf</strong>, bir sınıfı ya da arayüzü o anda genişletip tek nesnesini üretir:</p>
+<div data-widget="java" data-title="Aynı iş, üç yazılış"><pre>import java.util.*;
+
+public class Main {
+  static class ByLength implements Comparator&lt;String&gt; {               // 1. adlı sınıf
+    @Override public int compare(String a, String b) { return a.length() - b.length(); }
+  }
+
+  public static void main(String[] args) {
+    List&lt;String&gt; w = new ArrayList&lt;&gt;(List.of("ccc", "a", "bb"));
+    w.sort(new ByLength());
+
+    w.sort(new Comparator&lt;String&gt;() {                                 // 2. adsız sınıf
+      @Override public int compare(String a, String b) { return b.length() - a.length(); }
+    });
+    System.out.println(w);
+
+    w.sort((a, b) -&gt; a.length() - b.length());                        // 3. lambda (17. konu)
+    System.out.println(w);
+  }
+}</pre></div>
+<p>Adsız sınıfın yapıcısı olmaz; başlatma gerekiyorsa <code>{ }</code> bloğu yazılır. Eklediğiniz yeni metotlara dışarıdan ulaşılamaz, çünkü değişkenin türü yalnızca üst türü bilir.</p>
+<h3>Yakalanan değişkenler</h3>
+<p>Yerel ve adsız sınıflar, içinde bulundukları metodun değişkenlerini okuyabilir. Ama nesne, metot bittikten sonra da yaşayabilir; o zaman yerel değişken çoktan gitmiştir. Bu yüzden Java değeri nesneye <strong>kopyalar</strong> ve kopya ile asıl birbirinden kopmasın diye değişmesini yasaklar: değişken <em>fiilen final</em> olmalıdır.</p>
+<div data-widget="vary" data-title="Hangisi yakalanabilir?"><pre>public class Main {
+  interface Job { void run(); }
+  static int total = 0;
+
+  public static void main(String[] args) {
+    int n = 10;
+    int[] box = {10};
+    ⟪¦n = 11;⟫
+    Job j = new Job() {
+      @Override public void run() { ⟪System.out.println(n);¦n++;¦box[0]++;¦total++;¦int n = 5; System.out.println(n);⟫ }
+    };
+    ⟪¦n = 12;¦box[0] = 12;⟫
+    j.run();
+    System.out.println(box[0] + " " + total);
+  }
+}</pre></div>
+
+<h2 id="builder">Builder kalıbı</h2>
+<p>Çok sayıda isteğe bağlı alanı olan bir sınıfta <code>new Pizza(12, true, false, true, false, 2)</code> okunmaz ve sırayı karıştırmak kolaydır. set metotları okunur, ama nesne yarım hâldeyken de kullanılabilir ve değişmez olamaz. Çözüm: static bir iç sınıf parçaları toplar, <code>build()</code> hepsini bir kerede denetler.</p>
+<div data-widget="java" data-title="Pizza.Builder"><pre>import java.util.*;
+
+public class Main {
+  static final class Pizza {
+    private final int size;
+    private final boolean cheese;
+    private final List&lt;String&gt; toppings;
+    private Pizza(Builder b) { size = b.size; cheese = b.cheese; toppings = List.copyOf(b.toppings); }
+    @Override public String toString() { return size + " cm, " + (cheese ? "cheese, " : "") + toppings; }
+
+    static class Builder {
+      private final int size;                         // zorunlu
+      private boolean cheese = true;                  // isteğe bağlı, varsayılanı var
+      private final List&lt;String&gt; toppings = new ArrayList&lt;&gt;();
+      Builder(int size) { this.size = size; }
+      Builder noCheese() { cheese = false; return this; }   // this döner: zincirlenir
+      Builder add(String t) { toppings.add(t); return this; }
+      Pizza build() {
+        if (size &lt; 20) throw new IllegalStateException("too small: " + size);
+        return new Pizza(this);
+      }
+    }
+  }
+
+  public static void main(String[] args) {
+    Pizza p = new Pizza.Builder(30).add("olive").add("corn").noCheese().build();
+    System.out.println(p);
+  }
+}</pre></div>
+<div class="callout why" data-label="Builder neden static?">
+<p>Static olmasaydı <code>Builder</code> üretmek için önce bir <code>Pizza</code> gerekirdi; oysa pizzayı üretecek olan odur.</p>
+</div>
+<h2>Dördü bir tabloda</h2>
+<table class="simple"><thead><tr><th></th><th>Yazıldığı yer</th><th>Dış nesneye bağlı?</th><th>Ne zaman?</th></tr></thead><tbody><tr><td>üye</td><td>sınıfın içinde</td><td>evet</td><td>dıştakinin alanlarını kullanan yardımcı (yineleyici)</td></tr><tr><td>static</td><td>sınıfın içinde</td><td>hayır</td><td>düğüm, builder, küçük veri sınıfı</td></tr><tr><td>yerel</td><td>metodun içinde</td><td>metot static değilse</td><td>yalnızca bu metotta gereken sınıf</td></tr><tr><td>adsız</td><td>ifadenin içinde</td><td>metot static değilse</td><td>tek kullanımlık nesne: dinleyici</td></tr></tbody></table>
+<h2>Alıştırma</h2>
+<div data-widget="drill" data-topic="inner-classes"></div>
+
+</div></main>
+</body>
+</html>

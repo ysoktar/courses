@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inheritance · Object-Oriented Programming</title>
+<meta name="description" content="extends, super, overriding, access levels and the chain of constructors.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="inheritance">
+<main><div class="content">
+
+<h1>Inheritance</h1>
+<p class="lead">Instead of writing a class from scratch you can derive it from an existing one: “a dog is an animal that also barks”. Shared code lives in one place, the differences in the subclasses.</p>
+<div class="callout goals"><ul>
+<li>write a subclass with extends and apply the “is a” test</li><li>call the superclass's constructor and methods with super</li><li>list the rules of overriding: signature, return type, access</li><li>choose among the four access levels</li>
+</ul></div>
+<h2>Moving what is shared upwards</h2>
+<div data-widget="java" data-title="A family of employees"><pre>public class Main {
+  static class Employee {
+    private final String name;
+    private final double base;
+    Employee(String name, double base) { this.name = name; this.base = base; }
+    String getName() { return name; }
+    double pay() { return base; }
+    void print() { System.out.println(getName() + ": " + pay()); }
+  }
+
+  static class Manager extends Employee {        // every Manager is an Employee
+    private final double bonus;
+    Manager(String name, double base, double bonus) {
+      super(name, base);                         // the Employee part is built first
+      this.bonus = bonus;
+    }
+    @Override double pay() { return super.pay() + bonus; }
+  }
+
+  public static void main(String[] args) {
+    new Employee("Ece", 1000).print();
+    new Manager("Can", 1000, 400).print();
+  }
+}</pre></div>
+<p><code>print()</code> is written only in <code>Employee</code>, yet it works for a <code>Manager</code>. And the <code>pay()</code> it calls is the one of <code>Manager</code> when the object is a manager. That is the real power of inheritance; <a href="polymorphism.en.html">topic 5</a> looks into it.</p>
+<div class="callout key" data-label="The “is a” test">
+<p>“A manager is an employee”: inheritance. “A car is an engine”: wrong, a car <em>has</em> an engine; make it a field. Use inheritance because that sentence is true, not to share some code.</p>
+</div>
+<h3>What is inherited?</h3>
+<p>An object of the subclass carries <strong>all</strong> fields of the superclass, the <code>private</code> ones too. But it cannot <em>reach them by name</em>: <code>name</code> inside <code>Manager</code> does not compile, you write <code>getName()</code>. Constructors are not inherited. A class in Java has exactly one superclass.</p>
+
+<h2>The chain of constructors</h2>
+<p>An object of a subclass is built from the top down, the topmost class first. If the first line of a subclass constructor is neither <code>super(…)</code> nor <code>this(…)</code>, the compiler puts <code>super();</code> there.</p>
+<div data-widget="java" data-title="Who prints first?" data-predict="6"><pre>public class Main {
+  static class A {
+    int a = say("A field");
+    A() { System.out.println("A()"); }
+    static int say(String s) { System.out.println(s); return 1; }
+  }
+  static class B extends A {
+    int b = say("B field");
+    B() { System.out.println("B()"); }
+    B(int x) { this(); System.out.println("B(int)"); }
+  }
+  static class C extends B {
+    C() { super(5); System.out.println("C()"); }
+  }
+
+  public static void main(String[] args) {
+    new C();
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="The most common error">
+<p>If the superclass has no parameterless constructor, the added <code>super();</code> does not compile: <em>“constructor Employee in class Employee cannot be applied to given types”</em>. The error points at the subclass, and so does the cure: write <code>super(name, base);</code>.</p>
+</div>
+
+<h2>Overriding</h2>
+<p>A subclass overrides a method of its superclass when it writes it again <strong>with the same signature</strong>. The rules:</p>
+<ul><li>Name and parameter types must be the same. If not, it is <strong>overloading</strong>: two separate methods.</li><li>The return type is the same or a <strong>subtype</strong> of it (covariant return).</li><li>Access must <strong>not get narrower</strong>: what everybody could call in the superclass stays callable.</li><li><code>static</code>, <code>private</code> and <code>final</code> methods are not overridden.</li></ul>
+<div data-widget="vary" data-title="Which override compiles?"><pre>public class Main {
+  static class Animal {
+    ⟪protected¦public¦private¦static¦final⟫ Animal twin() { return new Animal(); }
+    public String toString() { return "Animal"; }
+  }
+  static class Dog extends Animal {
+    ⟪protected¦public¦private¦⟫ ⟪Animal¦Dog¦Object¦void⟫ twin() { ⟪return new Dog();¦⟫ }
+    public String toString() { return "Dog"; }
+  }
+
+  public static void main(String[] args) {
+    Animal a = new Dog();
+    System.out.println(a.twin());
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="Write @Override">
+<p><code>public boolean equals(Point p)</code> or <code>public String tostring()</code> silently define new methods and override nothing. With <code>@Override</code> in front the compiler tells you: “method does not override or implement a method from a supertype”.</p>
+</div>
+<h3>super.metot()</h3>
+<p><code>super.pay()</code> reaches the version you have overridden. It goes up one level only: <code>super.super.pay()</code> is not allowed.</p>
+<div class="quiz" data-answer="3">
+<p>What if <code>Manager.pay()</code> says <code>pay()</code> instead of <code>super.pay()</code>?</p>
+<ol>
+<li data-why="pay() is the method of this object, and that is Manager's.">The same: both call the one of Employee.</li>
+<li data-why="It is a perfectly legal recursion.">It does not compile.</li>
+<li data-why="Right: the method calls itself.">Endless recursion and a StackOverflowError.</li>
+</ol>
+<div class="explain">super means “the version above” and does not depend on the object.</div>
+</div>
+
+<h2>Access levels</h2>
+<table class="simple"><thead><tr><th></th><th>same class</th><th>same package</th><th>subclass elsewhere</th><th>everyone</th></tr></thead><tbody>
+<tr><td><code>private</code></td><td>✓</td><td>–</td><td>–</td><td>–</td></tr><tr><td>(nothing)</td><td>✓</td><td>✓</td><td>–</td><td>–</td></tr><tr><td><code>protected</code></td><td>✓</td><td>✓</td><td>✓</td><td>–</td></tr><tr><td><code>public</code></td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr></tbody></table>
+<p>The rule for choosing: <strong>the narrowest that works</strong>. Fields are <code>private</code>; methods you offer to others are <code>public</code>; methods written for subclasses to use or override are <code>protected</code>.</p>
+<div class="callout why" data-label="Why may an override not narrow access?">
+<p>For <code>Animal a = new Dog(); a.eat();</code> the compiler looks at <code>Animal</code> only and says “anyone may call this”. If <code>Dog</code> could hide it, that promise would be broken. A dog must be usable <em>everywhere</em> an animal is.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>Parent has a field <code>public int size</code> and Child has another one with the same name. With <code>Parent p = new Child();</code>, which one is <code>p.size</code>?</p>
+<ol>
+<li data-why="Right: fields are not overridden but hidden; the declared type decides.">Parent's</li>
+<li data-why="Only methods behave that way.">Child's</li>
+<li data-why="It compiles, which makes it dangerous.">It does not compile</li>
+</ol>
+<div class="explain">The object has two separate size fields. Do not repeat a field name in a subclass; with private fields the problem never comes up.</div>
+</div>
+<h2>Practice</h2>
+<div data-widget="drill" data-topic="inheritance"></div>
+
+</div></main>
+</body>
+</html>

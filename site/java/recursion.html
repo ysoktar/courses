@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Özyineleme · Nesne Yönelimli Programlama</title>
+<meta name="description" content="Taban durumu, çağrı yığını, kuyruk özyinelemesi, ikili arama ve parantez denetimi.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="recursion">
+<main><div class="content">
+
+<h1>Özyineleme</h1>
+<p class="lead">Kendini çağıran bir metot, büyük bir işi aynı işin daha küçük hâline indirger. Bu konuda böyle metotları yazmayı, çağrı yığınında izlemeyi ve ne zaman pahalıya mal olduklarını öğreniyoruz.</p>
+<div class="callout goals"><ul>
+<li>Taban durumu, küçültme ve birleştirme adımlarını ayırt etmek</li><li>Çağrı yığınını çizmek ve StackOverflowError'ı açıklamak</li><li>Üs almayı ve aramayı “ikiye böl” ile hızlandırmak</li><li>Kuyruk özyinelemesini döngüye çevirmek</li>
+</ul></div>
+<h2>Üç parça</h2>
+<p>n! = n · (n−1)! ve 0! = 1. Bu tanım kendini kullanıyor, ama her seferinde daha küçük bir sayıyla. Java'ya olduğu gibi yazılır:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">static</i> <i class="j-k">int</i> <i class="j-m">factorial</i>(<i class="j-k">int</i> n) {</span><span class="jl">  <i class="j-k">if</i> (n == <i class="j-n">0</i>) <i class="j-k">return</i> <i class="j-n">1</i>;            <i class="j-c">// 1. taban: özyinelemesiz cevap</i></span><span class="jl">  <i class="j-k">int</i> rest = <i class="j-m">factorial</i>(n - <i class="j-n">1</i>);     <i class="j-c">// 2. küçült: aynı iş, daha küçük girdi</i></span><span class="jl">  <i class="j-k">return</i> n * rest;                 <i class="j-c">// 3. birleştir: küçük cevaptan büyüğünü kur</i></span><span class="jl">}</span></code></pre>
+<div class="callout key" data-label="Nasıl düşünmeli?">
+<p>Çağrıların içine dalmayın. <strong>“factorial(n−1) doğru cevabı veriyor”</strong> diye kabul edin ve yalnızca şunu sorun: bununla n'in cevabını nasıl kurarım? Bu, tümevarımla kanıt yapmanın aynısıdır: taban doğruysa ve n−1'den n'e geçiş doğruysa, hepsi doğrudur.</p>
+</div>
+<h2>Çağrı yığını</h2>
+<p>Her çağrı, yığına kendi parametreleri ve yerel değişkenleriyle yeni bir <strong>çerçeve</strong> koyar. Çerçeve, metot dönünce kalkar. Aşağıda → tuşuna basarak ilerleyin: önce çerçeveler birikir, sonra cevaplar aşağıya doğru taşınır.</p>
+<div data-widget="java" data-open="step" data-title="factorial(4)"><pre>public class Main {
+  static int factorial(int n) {
+    if (n == 0) return 1;
+    int rest = factorial(n - 1);
+    return n * rest;
+  }
+
+  public static void main(String[] args) {
+    int f = factorial(4);
+    System.out.println("4! = " + f);
+  }
+}</pre></div>
+<div class="callout try" data-label="Taban durumu silin">
+<p>“Düzenle”ye basın, 3. satırı silin ve çalıştırın. Çerçeveler hiç kalkmadığı için yığın dolar: <code>StackOverflowError</code>. Aynı hatayı taban durum varken <code>factorial(-1)</code> ile de alırsınız: −1, −2, −3… sıfıra hiç uğramaz.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>Çağrıdan <em>sonra</em> yapılan iş hangi sırayla yürür? <code>void f(int n) { if (n == 0) return; f(n - 1); System.out.print(n + " "); }</code> için <code>f(3)</code> ne yazdırır?</p>
+<ol>
+<li data-why="Bu, print çağrıdan önce olsaydı çıkardı.">3 2 1</li>
+<li data-why="Doğru: yazdırma, içerideki çağrı bitince yapılır; en derindeki önce biter.">1 2 3</li>
+<li data-why="Her çerçevenin kendi n'i vardır; bir çağrı başkasının n'ini değiştirmez.">3 3 3</li>
+<li data-why="n == 0 olunca yazdırmadan döner.">0 1 2 3</li>
+</ol>
+<div class="explain">Çağrıdan önceki satırlar inerken, sonrakiler dönerken çalışır. Bir metni ters çevirmenin en kısa yolu da budur.</div>
+</div>
+
+<h2>Küçültmenin yolları</h2>
+<p>Zor olan genellikle “daha küçük girdi nedir?” sorusudur. Sık kullanılan üç cevap:</p>
+<div data-widget="java" data-title="Metin, dizi, basamak"><pre>public class Main {
+  // metin: ilk harf + kalanı
+  static String reverse(String s) {
+    if (s.isEmpty()) return "";
+    return reverse(s.substring(1)) + s.charAt(0);
+  }
+
+  // dizi: a[i] + a[i+1..]; i ek parametredir
+  static int sum(int[] a, int i) {
+    if (i == a.length) return 0;
+    return a[i] + sum(a, i + 1);
+  }
+  static int sum(int[] a) { return sum(a, 0); }
+
+  // sayı: son basamak + kalan basamaklar
+  static int digits(int n) {
+    if (n &lt; 10) return 1;
+    return 1 + digits(n / 10);
+  }
+
+  public static void main(String[] args) {
+    System.out.println(reverse("java"));
+    System.out.println(sum(new int[] {4, 8, 15}));
+    System.out.println(digits(2025));
+  }
+}</pre></div>
+<p><code>sum(int[] a)</code> gibi parametresi temiz bir metot dışarıya açılır, ek parametreli olan yardımcı olarak kalır. Bu kalıbı çok göreceksiniz.</p>
+
+<h2>Böl ve yönet</h2>
+<p>Girdiyi bir azaltmak n çağrı ister. <strong>Yarıya</strong> indirmek ise yaklaşık log₂ n çağrı. Üs almada fark şudur:</p>
+<div data-widget="java" data-title="xⁿ"><pre>public class Main {
+  static int calls = 0;
+
+  static double slow(double x, int n) {
+    calls++;
+    if (n == 0) return 1;
+    return x * slow(x, n - 1);
+  }
+
+  static double fast(double x, int n) {
+    calls++;
+    if (n == 0) return 1;
+    double half = fast(x, n / 2);          // bir kez hesapla, iki kez kullan
+    return n % 2 == 0 ? half * half : half * half * x;
+  }
+
+  public static void main(String[] args) {
+    System.out.println(slow(2, 30) + "  " + calls);
+    calls = 0;
+    System.out.println(fast(2, 30) + "  " + calls);
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="Yarıya bölüp iki kez çağırmak">
+<p><code>return fast(x, n/2) * fast(x, n/2);</code> doğru sonucu verir ama hiçbir şey kazandırmaz: her düzeyde çağrı sayısı ikiye katlanır, toplam yine n civarıdır. Kazanç, sonucu <code>half</code>'ta saklamaktan gelir.</p>
+</div>
+<h3>İkili arama</h3>
+<p>Sıralı bir dizide ortadakine bakın: aradığınız küçükse sol yarıda, büyükse sağ yarıdadır. Bir milyon öğede en çok 20 bakış yeter. Adım adım izleyin ve <code>lo</code>, <code>hi</code> değerlerine dikkat edin.</p>
+<div data-widget="java" data-title="İkili arama"><pre>public class Main {
+  static int search(int[] a, int key, int lo, int hi) {
+    if (lo &gt; hi) return -1;                 // boş aralık: yok
+    int mid = lo + (hi - lo) / 2;
+    if (a[mid] == key) return mid;
+    if (key &lt; a[mid]) return search(a, key, lo, mid - 1);
+    return search(a, key, mid + 1, hi);
+  }
+
+  public static void main(String[] args) {
+    int[] a = {3, 7, 11, 18, 24, 31, 42, 56};
+    System.out.println(search(a, 31, 0, a.length - 1));
+    System.out.println(search(a, 10, 0, a.length - 1));
+  }
+}</pre></div>
+<div class="quiz" data-answer="3">
+<p><code>search(a, key, mid + 1, hi)</code> yerine <code>search(a, key, mid, hi)</code> yazılırsa ne olur?</p>
+<ol>
+<li data-why="lo = 6, hi = 7 iken mid = 6'dır ve aralık hiç değişmez.">Yalnızca biraz yavaşlar.</li>
+<li data-why="Aralık fazla geniş kalır, öğe kaybolmaz.">Bazı öğeleri bulamaz.</li>
+<li data-why="Doğru: aralık küçülmeyi bırakır.">Bazı girdilerde StackOverflowError olur.</li>
+</ol>
+<div class="explain">Her özyinelemeli çağrı tabana <strong>kesinlikle</strong> yaklaşmalıdır. “Genellikle yaklaşır” yetmez.</div>
+</div>
+
+<h2>Ağaç gibi dallanan özyineleme</h2>
+<p>Fibonacci tanımı iki çağrı içerir: fib(n) = fib(n−1) + fib(n−2). Kısa ve doğrudur, ama aynı alt problemi defalarca çözer.</p>
+<div data-widget="calltree"></div>
+<div class="callout key" data-label="Üç çare"><ul>
+<li><strong>Hatırlamak:</strong> bulunan sonucu bir dizide sakla (memoization).</li>
+<li><strong>Biriktirmek:</strong> iki komşu değeri parametre olarak taşı; tek çağrı kalır.</li>
+<li><strong>Döngü:</strong> aynı iki değeri iki değişkende tut.</li></ul></div>
+<h2>Kuyruk özyinelemesi</h2>
+<p>Özyinelemeli çağrı metodun yaptığı <strong>son iş</strong> ise buna kuyruk özyinelemesi denir. Dönünce yapılacak iş kalmadığı için çerçeveyi saklamanın anlamı yoktur ve metot mekanik olarak döngüye çevrilir.</p>
+<div class="jpair"><div><p>Kuyruk özyinelemeli</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">static</i> <i class="j-k">int</i> <i class="j-m">fib</i>(<i class="j-k">int</i> n, <i class="j-k">int</i> a, <i class="j-k">int</i> b) {</span><span class="jl">  <i class="j-k">if</i> (n == <i class="j-n">0</i>) <i class="j-k">return</i> a;</span><span class="jl">  <i class="j-k">return</i> <i class="j-m">fib</i>(n - <i class="j-n">1</i>, b, a + b);</span><span class="jl">}</span><span class="jl"><i class="j-c">// fib(n, 0, 1)</i></span></code></pre>
+</div><div><p>Aynısı döngüyle</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">static</i> <i class="j-k">int</i> <i class="j-m">fib</i>(<i class="j-k">int</i> n) {</span><span class="jl">  <i class="j-k">int</i> a = <i class="j-n">0</i>, b = <i class="j-n">1</i>;</span><span class="jl">  <i class="j-k">while</i> (n != <i class="j-n">0</i>) {</span><span class="jl">    <i class="j-k">int</i> c = a + b;</span><span class="jl">    a = b; b = c; n--;</span><span class="jl">  }</span><span class="jl">  <i class="j-k">return</i> a;</span><span class="jl">}</span></code></pre>
+</div></div>
+<p>Bazı dillerde bu dönüşümü derleyici yapar. <strong>Java yapmaz:</strong> kuyruk özyinelemesi de derinlik kadar çerçeve kullanır. Birkaç bin düzeyden derin olabilecek işlerde döngü yazın.</p>
+<div class="quiz" data-answer="1">
+<p>Hangisi kuyruk özyinelemelidir?</p>
+<ol>
+<li data-why="Doğru: çağrının sonucu olduğu gibi döndürülür."><code>return gcd(b, a % b);</code></li>
+<li data-why="Dönünce çarpma kalır."><code>return n * factorial(n - 1);</code></li>
+<li data-why="Dönünce toplama kalır."><code>return 1 + digits(n / 10);</code></li>
+<li data-why="Dönünce yazdırma kalır."><code>f(n - 1); System.out.println(n);</code></li>
+</ol>
+<div class="explain">“return çağrı;” biçiminde ve çağrının çevresinde başka işlem yoksa kuyruk özyinelemesidir.</div>
+</div>
+
+<h2>Bütün olasılıkları üretmek</h2>
+<p>Özyineleme, döngüyle yazması zor olan bir şeyi kolaylaştırır: <strong>seçenekleri denemek</strong>. n çift parantezin bütün geçerli dizilişlerini üretelim. Her adımda en çok iki seçenek var:</p>
+<ul><li><code>(</code> ekle: henüz n tane açılmadıysa</li><li><code>)</code> ekle: açılan sayısı kapanandan fazlaysa</li></ul>
+<div data-widget="java" data-title="Dengeli parantezler"><pre>public class Main {
+  static void build(String s, int open, int close, int n) {
+    if (close == n) {
+      System.out.println(s);
+      return;
+    }
+    if (open &lt; n) build(s + "(", open + 1, close, n);
+    if (close &lt; open) build(s + ")", open, close + 1, n);
+  }
+
+  public static void main(String[] args) {
+    build("", 0, 0, 3);
+  }
+}</pre></div>
+<div class="callout why" data-label="Neden hiç geçersiz dizi üretmiyor?">
+<p>Kurallar her adımda denetlenir, sonunda değil. Önce 2²ⁿ dizinin hepsini üretip sonra elemek de olurdu; n = 10 için bu 1 048 576 dizi demektir. Yukarıdaki yöntem yalnızca 16 796 geçerli diziye ulaşır.</p>
+</div>
+<div class="callout try" data-label="Kendiniz yazın">
+<p><a href="projects.html#recursion">Programlama ödevlerinde</a> bu konudan üç iş var: palindrom, bütün alt kümeler ve Hanoi. Üçünde de önce şu cümleyi tamamlayın: “Cevabın daha küçüğünü bilsem, …”</p>
+</div>
+<h2>Özyineleme mi, döngü mü?</h2>
+<table class="simple"><thead><tr><th>Döngü seçin</th><th>Özyineleme seçin</th></tr></thead><tbody><tr><td>iş düz bir sıra: topla, say, ara</td><td>yapı kendini içeriyor: ağaç, klasör, iç içe ifade</td></tr><tr><td>derinlik girdiyle birlikte binlere çıkabilir</td><td>derinlik log n ya da küçük: böl ve yönet</td></tr><tr><td>tek değişkenle durum tutulabiliyor</td><td>geri dönüp başka bir seçenek denemek gerekiyor</td></tr></tbody></table>
+<h2>Alıştırma</h2>
+<div data-widget="drill" data-topic="recursion"></div>
+
+</div></main>
+</body>
+</html>

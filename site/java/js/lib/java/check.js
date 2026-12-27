@@ -917,7 +917,8 @@ export class Checker {
         const good = args.every((a, i) => {
           const f = this.T.subst(formals[i], any);
           if (this.deferred(a)) { const r = this.fitsShape(a, f, vars); if (!r) why ??= { i, f, shape: true }; return r; }
-          const r = this.T.fits(a.ty, f, phase === 1) || (strip(a).generic && !isPrim(f) && this.T.sub(this.T.erase(a.ty), this.T.erase(f)));
+          const prims = formals[i].k === "a" && vars.has(formals[i].e) && a.ty.k === "a" && isPrim(a.ty.e); // int[] is no T[]
+          const r = !prims && (this.T.fits(a.ty, f, phase === 1) || (strip(a).generic && !isPrim(f) && this.T.sub(this.T.erase(a.ty), this.T.erase(f))));
           if (!r) why ??= { i, f };
           return r;
         }) && [...vars].every((v) => { const x = s.get(v); return !x || v.bounds.every((b) => { const r = this.T.sub(x, this.T.subst(b, any)); if (!r) why = { bound: v, x, b: this.T.subst(b, any) }; return r; }); });
@@ -982,8 +983,10 @@ export class Checker {
     if (!reach.length) this.mustReach({ ...cands[0].m, name: this.sig(cands[0].m) }, site, e);
     const r = this.resolve(reach, e.args, e.line, scope, { name: e.name, want, targs }), { m } = r, st = m.mods.has("static");
     e.m = m; e.va = r.va; e.generic = m.tparams.length > 0;
-    if (st) e.mode = "static";
-    else if (!e.e) {
+    if (st) {
+      e.mode = "static";
+      if (m.owner.kind === "interface" && e.e && !e.onType) err(e.line, `illegal static interface method call\n  the receiver expression should be replaced with the type qualifier '${m.owner.path}'`, "ifacestatic");
+    } else if (!e.e) {
       const o = this.outerPath(d);
       if (this.cx.pre && o.hops === 0) err(e.line, `cannot reference this before supertype constructor has been called`, "ctorfirst");
       if (o.static) err(e.line, `non-static method ${this.sig(m)} cannot be referenced from a static context`, "static");

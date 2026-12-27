@@ -49,6 +49,7 @@ const EXPLAIN = {
   mref: ["Metot başvurusunun parametreleri ve static olup olmadığı arayüzün tek metoduna uymalı.", "The parameters of a method reference, and whether it is static, must fit the single method of the interface."],
   outer: ["Dış.this yalnızca o sınıfın static olmayan bir iç sınıfında geçerlidir.", "Outer.this works only in a non-static inner class of that class."],
   assignvalue: ["Atamanın solunda bir değişken olmalı.", "The left side of an assignment must be a variable."],
+  ifacestatic: ["Arayüzün static metodu nesneyle değil, arayüzün adıyla çağrılır; uygulayan sınıflara da geçmez.", "A static method of an interface is called through the name of the interface, not through an object, and classes do not inherit it."],
   notstatement: ["Yalnızca atama, ++/--, metot çağrısı ve new tek başına deyim olabilir.", "Only an assignment, ++/--, a method call or new can stand as a statement."],
   noreturntype: ["Her metodun dönüş türü yazılır. Yapıcı ise adı sınıfla aynı olmalıdır.", "Every method states its return type. A constructor has the same name as its class."],
   toolarge: ["int en çok 2 147 483 647 olabilir. Daha büyük sabitlerin sonuna L yazın.", "An int is at most 2 147 483 647. Write L after larger constants."],

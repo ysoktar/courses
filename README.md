@@ -1,6 +1,6 @@
 # Dersler · Courses
 
-Beş dersin etkileşimli çalışma siteleri, tek platformda: **https://ysoktar.github.io/courses/**
+Üniversite derslerinin etkileşimli çalışma siteleri, tek platformda: **https://ysoktar.github.io/courses/**
 
 | Ders | Adres | Diller |
 |---|---|---|
@@ -8,6 +8,7 @@ Beş dersin etkileşimli çalışma siteleri, tek platformda: **https://ysoktar.
 | Veritabanı Sistemleri (BIL372/BIL071) | [`/database-systems/`](https://ysoktar.github.io/courses/database-systems/) | TR, EN |
 | Paralel Hesaplama (BİL 455/533) | [`/parallel-computing/`](https://ysoktar.github.io/courses/parallel-computing/) | TR, EN |
 | Yapay Öğrenme (BİL/YAP 470, BİL 570) | [`/machine-learning/`](https://ysoktar.github.io/courses/machine-learning/) | TR, EN |
+| Genel Kimya (KİM 101) | [`/chemistry/`](https://ysoktar.github.io/courses/chemistry/) | TR, EN |
 | İspanyolca (İSP 001–004) | [`/spanish/`](https://ysoktar.github.io/courses/spanish/) | TR |
 
 Bütün derslerde ortak: tek arama (`/`), her sayfada ders menüsü, dersler arasında korunan dil ve tema, kalınan yer,
@@ -53,11 +54,13 @@ The shared core, in `site/shared/js`:
 | `chrome.js`, `toc.js`, `pager.js` | header, side menu, contents, previous/next |
 | `search.js` | search in one course or all |
 | `quiz.js`, `callouts.js`, `terms.js` | self-test questions, boxes, glossary pop-ups |
+| `studied.js` | the “I have studied this page” tick |
+| `tex.js` | formulas in tools, typeset in the browser |
 | `progress.js`, `store.js`, `theme.js`, `i18n.js` | last place, local storage, theme, language |
 | `app.js` | installing and offline use |
 
 Shared code never imports from a course (a test checks it). `scripts/lib/site.mjs` lists every address of the site; the dev
-server and the build both use it. The build stamps heading ids, typesets the machine-learning formulas, builds the search
+server and the build both use it. The build stamps heading ids, typesets the machine-learning and chemistry formulas, builds the search
 data, puts a content version into every script and style address, and writes the offline lists and the two ZIP copies
 (parallel computing, machine learning). Nothing generated is committed.
 
@@ -65,7 +68,7 @@ data, puts a content version into every script and style address, and writes the
 
 1. Add it to `site/<course>/js/nav.js`.
 2. Copy an existing page, set `data-page` to its id, and do the same for the other language
-   (`en/<id>.html`; machine learning `<id>.en.html`; graph theory `i18n/tr/pages/<id>.html`).
+   (`en/<id>.html`; machine learning and chemistry `<id>.en.html`; graph theory `i18n/tr/pages/<id>.html`).
 3. `npm test && npm run verify`.
 
 When renaming a page, add the old name to `MOVED` in `site/404.html`.
@@ -77,7 +80,7 @@ Add an entry to `site/shared/js/courses.js`, its glossary to `scripts/lib/course
 
 ## Origin
 
-Merged from five repositories, at these commits; their history stays there:
+The first five courses were merged from five repositories, at these commits; their history stays there:
 [graph-theory](https://github.com/ysoktar/graph-theory) `2df6c2e`,
 [database-systems](https://github.com/ysoktar/database-systems) `5446e7e`,
 [parallel-computing](https://github.com/ysoktar/parallel-computing) `8753b99`,

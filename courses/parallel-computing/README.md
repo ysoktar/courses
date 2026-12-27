@@ -1,6 +1,6 @@
 # Paralel Hesaplama: ders notları ve sınav hazırlığı
 
-BİL 455/533 Paralel Hesaplama (TOBB ETÜ) için iki dilli (Türkçe/İngilizce) etkileşimli bir çalışma sitesi. Ders
+BİL 455/533 Paralel Hesaplama için iki dilli (Türkçe/İngilizce) etkileşimli bir çalışma sitesi. Ders
 slaytlarını (Lecture 1–8), alıştırmaları ve ders notlarını sırasıyla izler.
 
 **Site:** https://ysoktar.github.io/courses/parallel-computing/ (İngilizcesi: `/en/`)

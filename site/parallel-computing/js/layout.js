@@ -44,9 +44,9 @@ const { content, h1 } = mountChrome(site, {
   badge: (it) => it.num || it.lec,
   kicker: (info) => [h("span", {}, info.part)],
   footer: [EN
-    ? `An unofficial study site for BİL 455/533 Parallel Computing (TOBB ETÜ), following the course slides (Lectures 1–8),
+    ? `An unofficial study site for BİL 455/533 Parallel Computing, following the course slides (Lectures 1–8),
       the exercises and class notes. Where the site goes beyond the slides it says so.`
-    : `BİL 455/533 Paralel Hesaplama (TOBB ETÜ) için hazırlanmış gayriresmî bir çalışma sitesi: ders slaytları (Lecture 1–8),
+    : `BİL 455/533 Paralel Hesaplama için hazırlanmış gayriresmî bir çalışma sitesi: ders slaytları (Lecture 1–8),
       alıştırmalar ve ders notları. Slaytların dışına çıkılan yerler ayrıca belirtilir.`],
 });
 const steps = lectureSteps();

@@ -10,6 +10,7 @@ import { fromRoot, OFFLINE_COPY } from "./paths.js";
 
 const MAX = 40;
 const PLAIN = { ı: "i", ğ: "g", ü: "u", ş: "s", ö: "o", ç: "c", â: "a", î: "i", û: "u", á: "a", é: "e", í: "i", ó: "o", ú: "u", ñ: "n", "-": " ", "–": " ", "—": " ", "’": "'" };
+for (const small of ["₀₁₂₃₄₅₆₇₈₉", "⁰¹²³⁴⁵⁶⁷⁸⁹"]) [...small].forEach((c, i) => { PLAIN[c] = String(i); }); // "H2SO4" finds "H₂SO₄"
 /** Lower case without accents, letter by letter: "agac" finds "ağaç", and positions stay those of the original text. */
 export const fold = (s) => [...String(s)].map((c) => {
   const l = c === "I" || c === "İ" ? "i" : c.toLowerCase();

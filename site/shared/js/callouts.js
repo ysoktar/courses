@@ -41,9 +41,9 @@ export function enhanceCallouts(root, { labels = {}, hint = t("İpucunu göster"
   }
 }
 
-/** On phones, tables become stacked cards: every cell carries its column name (CSS shows it). */
+/** On phones, tables become stacked cards: every cell carries its column name (CSS shows it); class="wide" keeps a long table with short cells as it is. */
 export function labelTables(root) {
-  for (const table of $$("table.simple", root)) {
+  for (const table of $$("table.simple:not(.wide)", root)) {
     const heads = $$("thead th", table).map((th) => th.textContent.trim());
     if (!heads.length) continue;
     table.classList.add("stack");

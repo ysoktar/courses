@@ -1,7 +1,7 @@
 // Numbered practice (question bank) and the full-length practice final, in the five sections of the final: A next step, B tables and code, C term list,
 // D ordering and matching, E word bank. A page places <div data-widget="qbank" data-set="next|read|terms|order|words">.
 import { h, L, LANG, frame, button, store } from "./lib/ui.js";
-import { typesetLater } from "./lib/tex.js";
+import { typesetLater } from "../../shared/js/tex.js";
 import { SOL_NEXT, SOL_READ, SOL_MOCK_A, SOL_MOCK_B, TERM_WHY, solHtml, autoSolHtml } from "./qsol.js";
 
 const T = (tr, en) => L(tr, en);

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decisions and loops · Systems Programming</title>
+<meta name="description" content="Truth values, short circuit, = and ==, switch, the getchar loop, break and continue.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="c-control">
+<main><div class="content">
+
+<h1>Control structures in C</h1>
+<p class="lead">The spelling is Java's, the meaning differs in one point: in C, <code>if</code> asks for a number. Zero is false, everything else is true. This small freedom gives C both its shortest loops and its most famous mistake.</p>
+<div class="callout goals"><ul>
+<li>use truth as zero / not zero and short circuits</li>
+<li>explain what happens when = and == are mixed up</li>
+<li>use falling through in a switch on purpose</li>
+<li>read the pattern of an assignment inside while</li>
+<li>trace nested loops by hand</li>
+</ul></div>
+<h2 id="truth">Truth is a number</h2>
+<p>Comparisons produce an <code>int</code>: 1 if true, 0 if false. <code>if (n)</code> means “if n is not zero”. For <code>bool</code>, <code>true</code> and <code>false</code> you need <code>&lt;stdbool.h&gt;</code>.</p>
+<div data-widget="vary" data-title="Which branch?"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  int x = ⟪5¦0¦-3⟫;
+  if (⟪x¦x = 4¦x == 4¦0 &lt; x &lt; 3¦!x⟫) printf("yes");
+  else printf("no");
+  printf(", x = %d\n", x);
+  return 0;
+}</pre></div>
+<ul><li><code>x = 4</code> is an <strong>assignment</strong>; its value is 4, so it is always true, and it spoils x. <code>-Wall</code> warns. Writing the constant on the left (<code>4 == x</code>) turns the slip into a compile error.</li><li><code>0 &lt; x &lt; 3</code> is not what it is in mathematics: first <code>0 &lt; x</code> is computed (0 or 1), and that is always less than 3. Right is <code>0 &lt; x &amp;&amp; x &lt; 3</code>.</li></ul>
+<h3 id="short">Short circuit</h3>
+<p><code>&amp;&amp;</code> <strong>never looks</strong> at the right side if the left is 0, <code>||</code> if the left is not 0. It is a pattern for safety: <code>if (b != 0 &amp;&amp; a / b &gt; 2)</code>, <code>if (p != NULL &amp;&amp; p-&gt;v == 3)</code>. Swap the two sides and the program crashes.</p>
+<div data-widget="c" data-title="How often was it called?" data-open="run" data-predict="0 1 1"><pre>#include &lt;stdio.h&gt;
+int calls = 0;
+int t(void) { calls++; return 1; }
+int f(void) { calls++; return 0; }
+int main(void) {
+  int a = f() &amp;&amp; t();        printf("%d ", a);
+  int b = t() || f();        printf("%d ", b);
+  int c = t() &amp;&amp; !f();       printf("%d\n", c);
+  printf("calls: %d\n", calls);
+  return 0;
+}</pre></div>
+<h2 id="switch">switch</h2>
+<p><code>switch</code> works only with <strong>integers</strong> (characters included) and <em>jumps</em> to the matching label. From there it flows down, straight through the following labels until it meets a <code>break</code>. Sometimes that is what you want, mostly it is a forgotten <code>break</code>.</p>
+<div data-widget="vary" data-title="Take the break away"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  char g = ⟪'a'¦'b'¦'c'¦'z'⟫;
+  switch (g) {
+    case 'a': case 'A': printf("top ");⟪ break;¦⟫
+    case 'b': printf("good ");⟪2⟫
+    case 'c': printf("fair ");⟪2⟫
+    default:  printf("? ");
+  }
+  printf("\n");
+  return 0;
+}</pre></div>
+<h2 id="loops">Loops</h2>
+<p><code>for (start; condition; step)</code>, <code>while (condition)</code> and <code>do { } while (condition);</code>, whose body runs at least once, are as in Java. What belongs to C is the <strong>assignment inside the condition</strong>:</p>
+<div data-widget="c" data-title="A copy, character by character" data-stdin="ab1c2|x" data-open="run"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  int c, digits = 0;                       // int and not char: EOF has to fit
+  while ((c = getchar()) != EOF) {         /*!*/
+    if (c &gt;= '0' &amp;&amp; c &lt;= '9') digits++;
+    putchar(c);
+  }
+  printf("digits: %d\n", digits);
+  return 0;
+}</pre></div>
+<p>Read it from the inside out: read a character → put it in <code>c</code> → compare what was put with <code>EOF</code>. The inner brackets are needed; without them the comparison is done first and <code>c</code> becomes 0 or 1. At the keyboard the end of input is <kbd>Ctrl</kbd>+<kbd>D</kbd>.</p>
+<div class="quiz" data-answer="3">
+<p>What may happen with <code>char c;</code> and <code>while ((c = getchar()) != EOF)</code>?</p>
+<ol>
+<li data-why="EOF is not a character.">Nothing, a char is enough</li>
+<li data-why="The conversion from int to char is silent.">It does not compile</li>
+<li>A byte of value 255 is taken for the end (or the loop never ends)</li>
+</ol>
+<div class="explain">getchar returns 0–255 or −1: 257 values. A char has room for only 256. In a signed char 255 becomes −1 = EOF.</div>
+</div>
+<h3 id="nested">break, continue, nested loops</h3>
+<p><code>break</code> leaves only the <strong>innermost</strong> loop (or switch). <code>continue</code> skips the rest of the body; in a <code>for</code> the step is still done, in a <code>while</code> you may skip the counter and never end.</p>
+<div data-widget="c" data-title="Primes" data-open="step"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  for (int n = 2; n &lt;= 9; n++) {
+    int prime = 1;
+    for (int d = 2; d * d &lt;= n; d++)
+      if (n % d == 0) { prime = 0; break; }
+    if (!prime) continue;
+    printf("%d ", n);
+  }
+  printf("\n");
+  return 0;
+}</pre></div>
+<div class="callout warning" data-label="One semicolon too many">
+<p><code>for (i = 0; i &lt; 5; i++);</code> is a loop with an <em>empty</em> body; the block below runs once. Adding a second line under an <code>if</code> without braces is the same kind of trap: C does not look at the indent. Use <code>{ }</code> even for bodies of one line.</p>
+</div>
+<h2 id="conditional">The conditional expression</h2>
+<p><code>condition ? a : b</code> is a <em>value</em>, so it can stand inside an expression: <code>max = a &gt; b ? a : b;</code>, <code>printf("%d file%s\n", n, n == 1 ? "" : "s");</code>.</p>
+<h2>Practice</h2>
+<p><strong>1.</strong> <code>digitSum</code>: return the sum of the digits of a number that is not negative.</p>
+<div data-widget="exercise" data-name="cc-digitsum"><pre class="start">int digitSum(int n) {
+  return 0;
+}</pre><pre class="tests">=== digitSum(4071)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%d\n", digitSum(4071)); }
+=== digitSum(9)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%d\n", digitSum(9)); }
+=== digitSum(1000000000)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%d\n", digitSum(1000000000)); }</pre><pre class="solution">int digitSum(int n) {
+  int sum = 0;
+  while (n &gt; 0) {
+    sum += n % 10;       // the last digit
+    n /= 10;             // drop it
+  }
+  return sum;
+}</pre></div>
+<p><strong>2.</strong> <code>triangle</code>: print a triangle of stars of <code>n</code> lines, aligned right. n = 3:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">  *</span><span class="jl"> **</span><span class="jl">***</span></code></pre>
+<div data-widget="exercise" data-name="cc-triangle"><pre class="start">#include &lt;stdio.h&gt;
+void triangle(int n) {
+  for (int i = 1; i &lt;= n; i++) {
+    printf("\n");
+  }
+}</pre><pre class="tests">=== triangle(3)
+int main(void) { triangle(3); }
+=== triangle(1)
+int main(void) { triangle(1); }
+=== triangle(6)
+int main(void) { triangle(6); }</pre><pre class="solution">#include &lt;stdio.h&gt;
+void triangle(int n) {
+  for (int i = 1; i &lt;= n; i++) {
+    for (int j = 1; j &lt;= n; j++) printf("%c", j &lt;= n - i ? ' ' : '*');
+    printf("\n");
+  }
+}</pre></div>
+<p><strong>3.</strong> Write a program that prints the number of lines, words and characters of its input: the little brother of <code>wc</code>. A word is a run of characters that are not space, tab or newline.</p>
+<div data-widget="exercise" data-name="cc-wc"><pre class="start">#include &lt;stdio.h&gt;
+int main(void) {
+  int c, lines = 0, words = 0, chars = 0;
+  while ((c = getchar()) != EOF) chars++;
+  printf("%d %d %d\n", lines, words, chars);
+  return 0;
+}</pre><pre class="tests">=== one two¶three | | one two¶three
+=== several spaces | |   a   b  ¶¶c
+=== one letter | | x</pre><pre class="solution">#include &lt;stdio.h&gt;
+int main(void) {
+  int c, lines = 0, words = 0, chars = 0, inside = 0;
+  while ((c = getchar()) != EOF) {
+    chars++;
+    if (c == '\n') lines++;
+    if (c == ' ' || c == '\t' || c == '\n') inside = 0;
+    else if (!inside) { inside = 1; words++; }      // a word begins now
+  }
+  printf("%d %d %d\n", lines, words, chars);
+  return 0;
+}</pre></div>
+<div data-widget="drill" data-topic="c-control"></div>
+
+</div></main>
+</body>
+</html>

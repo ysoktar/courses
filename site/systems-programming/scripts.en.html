@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell scripts · Systems Programming</title>
+<meta name="description" content="PATH and export, variables, expr, printf and read; why a script does not change your directory.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="scripts">
+<main><div class="content">
+
+<h1>Scripts and variables</h1>
+<p class="lead">Put the commands you have typed three times into a file: now you have a new command. The hard part of scripts is not programming but that the shell <em>rewrites</em> every line before running it. In this topic you learn to read that rewriting.</p>
+<div class="callout goals"><ul>
+<li>tell how the shell finds and runs a command</li>
+<li>write a script, give it permission and run it in two ways</li>
+<li>use variables, quotes and $( ), and say what export does</li>
+<li>calculate with expr and $(( ))</li>
+<li>print with printf and read with read</li>
+</ul></div>
+<h2 id="path">How is a command found?</h2>
+<p><code>ls</code> is really the file <code>/bin/ls</code>. The shell looks in the directories of the variable <code>PATH</code> <strong>in order</strong> and runs the first one it finds; a name with a <code>/</code> in it is not searched for but tried as a path. The directory you are in is not on the PATH: that is why you call your own program with <code>./program</code>.</p>
+<div data-widget="terminal" data-files="hi=#!/bin/bash|echo hi from $0" data-try="echo $PATH;;type ls cd;;hi;;chmod u+x hi;;hi;;./hi;;PATH=$PATH:$HOME;;hi" data-rows="13"></div>
+<p><code>PATH=…</code> holds only in this shell and in what it starts. To keep it, write the line into <code>.bashrc</code> in your home directory; every new shell reads it.</p>
+<h2 id="run">Two ways to run</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-c">#!/bin/bash</i></span><span class="jl"><i class="j-c"># a line beginning with # is a comment</i></span><span class="jl"><i class="j-m">cd</i> /tmp</span><span class="jl"><i class="j-m">echo</i> <i class="j-s">"</i><i class="j-s">now</i><i class="j-s"> </i><i class="j-s">in</i><i class="j-s"> </i><i class="j-a">$P</i><i class="j-s">WD</i><i class="j-s">"</i></span></code></pre>
+<p>The first line (the <em>shebang</em>) says which program reads the file. <code>chmod u+x script</code> gives the permission to run it. Then:</p>
+<figure class="draw">
+<svg viewBox="0 0 560 200" role="img" aria-label="Two ways to run a script"><g fill="none" stroke-width="2.4"><path d="M130 45H190M400 45H520" stroke="var(--accent)"/><path d="M190 45H400" stroke="var(--accent)" stroke-dasharray="3 6"/><path d="M190 45C215 45 205 95 230 95H360C385 95 375 45 400 45" stroke="var(--text-2)"/><path d="M130 160H520" stroke="var(--accent)"/></g><g fill="var(--accent)"><circle cx="190" cy="45" r="5"/><circle cx="400" cy="45" r="5"/></g><g font-size="14" fill="var(--text)"><text x="10" y="50" font-family="var(--mono)">./go</text><text x="10" y="165" font-family="var(--mono)">. ./go</text><g font-size="12.5" text-anchor="middle"><text x="295" y="35" fill="var(--text-2)">your shell waits</text><text x="295" y="115">child shell: cd /tmp · x=5 · ends</text><text x="190" y="26">fork</text><text x="400" y="26">wait</text><text x="465" y="66" fill="var(--text-2)">same directory</text><text x="295" y="150">cd /tmp · x=5</text><text x="465" y="182" fill="var(--text-2)">directory /tmp</text></g></g></svg>
+<figcaption><code>./go</code> runs in a child process, <code>. ./go</code> in the shell itself.</figcaption>
+</figure>
+<div data-widget="terminal" data-files="go=#!/bin/bash|cd /tmp|x=5|echo now in $PWD" data-try="chmod +x go;;./go;;pwd;;echo x=$x;;. ./go;;pwd;;echo x=$x" data-side="none" data-rows="13" data-title="Where does a script take you?"></div>
+<div class="quiz" data-answer="1">
+<p>Why are you still in the old directory after <code>./go</code>?</p>
+<ol>
+<li>The script ran in a process of its own, and the working directory belongs to a process</li>
+<li data-why="Nothing is undone; it never happened in your shell."><code>cd</code> is undone when a script ends</li>
+<li data-why="The script itself did move to /tmp."><code>cd</code> does not work in scripts</li>
+</ol>
+<div class="explain">A child process cannot change the directory or the variables of its parent. <code>.</code> (or <code>source</code>) starts no process; it runs the lines in your own shell.</div>
+</div>
+<h2 id="variables">Variables</h2>
+<ul><li>Assignment: <code>name=value</code>. There are <strong>no spaces</strong> around the equals sign; if you write <code>x = 5</code> the shell looks for a command called <code>x</code>.</li><li>Use: <code>"$name"</code>. When the name would run into other letters, <code>"${name}s"</code>.</li><li>All values are <strong>text</strong>. An undefined variable is no error, it is empty text.</li><li><code>$(command)</code> is replaced by the output of the command, without the newlines at the end.</li></ul>
+<div data-widget="expand" data-line="echo &quot;$HAT ${HAT}s $HATs&quot; $(date +%Y) $((2 + 3))" data-vars="HAT=hat" data-title="How the line is rewritten"></div>
+<h3 id="export">export</h3>
+<p>An ordinary variable is known to that shell only. <code>export name</code> makes it an <em>environment variable</em>: every process started from then on gets <strong>a copy</strong>. Since it is a copy, changes by the child do not come back.</p>
+<div data-widget="terminal" data-files="show=#!/bin/bash|echo &quot;child sees: [$color]&quot;|color=blue" data-try="chmod +x show;;color=red;;./show;;export color;;./show;;echo $color;;color=green ./show;;echo $color" data-side="none" data-rows="12"></div>
+<h2 id="arithmetic">Arithmetic</h2>
+<p>If you write <code>x=2+3</code>, x is the text <code>2+3</code>. There are two ways to calculate:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th><code>expr</code></th><th><code>$(( ))</code></th></tr></thead><tbody><tr><td>What is it?</td><td>a separate command</td><td>the shell itself</td></tr><tr><td>Written</td><td><code>x=$(expr $x + 1)</code></td><td><code>x=$((x + 1))</code></td></tr><tr><td>Spaces</td><td><strong>required</strong>: each part is an argument</td><td>do not matter</td></tr><tr><td>Times, brackets</td><td><code>expr \( 5 + 9 \) \* 2</code></td><td><code>$(((5 + 9) * 2))</code></td></tr></tbody></table></div>
+<p>Both know only <strong>integers</strong> and cut a division towards zero: <code>expr -17 / 3</code> → <code>-5</code>. If you do not escape <code>*</code>, the shell expands it to file names; that is the cause of the famous “syntax error”.</p>
+<div data-widget="expand" data-line="expr 5 * 2" data-files="a.txt b.txt" data-title="What did expr get?"></div>
+<h2 id="io">Writing and reading</h2>
+<p><code>printf</code> takes the format from its first argument: <code>%s</code> text, <code>%d</code> integer, <code>%f</code> decimal, <code>%x</code> hexadecimal. <code>%05d</code> fills up to five digits with zeros, <code>%.2f</code> rounds to two places, <code>%-10s</code> aligns left. If there are more arguments, the format is <strong>used again</strong>. You write the newline yourself.</p>
+<div data-widget="terminal" data-try="printf '%s is %d years old.\n' Ada 36;;printf '%d\t%d\n' 1 2 3 4;;printf '%05d|%.2f|%x\n' 42 1.266 255;;printf '%-8s|%8s|\n' left right;;read a b;;echo &quot;[$a] [$b]&quot;" data-side="none" data-rows="12"></div>
+<p><code>read a b</code> reads one line; the first word goes to <code>a</code>, <strong>all the rest</strong> to <code>b</code>. <code>read -p "Name: " name</code> shows a message first.</p>
+<div class="quiz" data-answer="2">
+<p>read x; echo "$x"</code> neden bash'te boş satır yazdırır?|Why does <code>echo 5 7 9 | read x; echo "$x"</code> print an empty line in bash?</p>
+<ol>
+<li data-why="It can; what matters is where it does.">read cannot read from a pipe</li>
+<li>Each part of a pipe runs in a process of its own, and x stayed there</li>
+<li data-why="The last variable takes all the rest.">x cannot take three words</li>
+</ol>
+<div class="explain">The same reason as <code>cd</code> in a script: a child's variable does not come back to the parent.</div>
+</div>
+<h2>Practice</h2>
+<p><strong>1.</strong> Read two integers from one line; print their sum and product as in the example.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">6 + 7 = 13</span><span class="jl">6 * 7 = 42</span></code></pre>
+<div data-widget="exercise" data-name="scr-sum" data-kind="sh"><pre class="start">#!/bin/bash
+read a b</pre><pre class="tests">=== 6 7 | | 6 7
+=== -4 10 | | -4 10
+=== 0 5 | | 0 5</pre><pre class="solution">#!/bin/bash
+read a b
+echo "$a + $b = $((a + b))"
+echo "$a * $b = $((a * b))"</pre></div>
+<p><strong>2.</strong> Print the seconds in the input as <code>hh:mm:ss</code>: 3725 → <code>01:02:05</code>.</p>
+<div data-widget="exercise" data-name="scr-time" data-kind="sh"><pre class="start">#!/bin/bash
+read s</pre><pre class="tests">=== 3725 | | 3725
+=== 59 | | 59
+=== 86399 | | 86399
+=== 0 | | 0</pre><pre class="solution">#!/bin/bash
+read s
+printf '%02d:%02d:%02d\n' $((s / 3600)) $((s % 3600 / 60)) $((s % 60))</pre></div>
+<p><strong>3.</strong> Print in one sentence how many files and directories there are where you are: <code>4 entries in /home/student</code>. Use <code>$( )</code>.</p>
+<div data-widget="exercise" data-name="scr-count" data-kind="sh"><pre class="start">#!/bin/bash
+echo "? entries in $PWD"</pre><pre class="tests">=== three files, one directory
+touch a b c; mkdir d
+=== in a subdirectory
+mkdir w; cd w; touch 1 2</pre><pre class="solution">#!/bin/bash
+n=$(ls | wc -l)
+echo "$n entries in $PWD"</pre></div>
+<div data-widget="drill" data-topic="scripts"></div>
+
+</div></main>
+</body>
+</html>

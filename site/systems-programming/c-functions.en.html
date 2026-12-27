@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Functions and storage classes · Systems Programming</title>
+<meta name="description" content="Prototypes, the call stack, scope and lifetime, static and extern, random numbers.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="c-functions">
+<main><div class="content">
+
+<h1>Functions and storage classes</h1>
+<p class="lead">Where can a variable be seen? When does it vanish? In Java you hardly asked. In C these are two separate questions, and the word <code>static</code> can change the answer to either.</p>
+<div class="callout goals"><ul>
+<li>write prototypes and organise a header file</li>
+<li>trace a program by drawing the call stack</li>
+<li>tell scope from lifetime</li>
+<li>know the effect of static, extern and global variables</li>
+</ul></div>
+<h2 id="prototype">Declare first, then use</h2>
+<p>The compiler reads the file from top to bottom <strong>once</strong>. When it meets a call it has to know the types of the function. Either you put the definition above, or its <strong>prototype</strong>: the first line without a body, ending in a semicolon.</p>
+<div data-widget="vary" data-title="What does a prototype prevent?" data-any><pre>#include &lt;stdio.h&gt;
+⟪double half(int n);¦// no prototype⟫
+int main(void) {
+  printf("%.1f\n", half(⟪7¦"7"¦7.9⟫));
+  return 0;
+}
+double half(int n) { return n / 2.0; }</pre></div>
+<p><code>7.9</code> was silently cut to 7: the prototype <em>makes</em> the conversion and gives no warning. Empty brackets are a trap too: in C <code>int f()</code> means “I am not telling the arguments”; if there are none, write <code>int f(void)</code>.</p>
+<h3 id="headers">Header files</h3>
+<p>Prototypes go into the <code>.h</code>, bodies into the <code>.c</code>; everyone who uses them includes the <code>.h</code>. <code>&lt;…&gt;</code> searches the system directories, <code>"…"</code> your own first. This pattern keeps a header from coming in twice:</p>
+<div data-widget="c" data-title="Three files" data-open="run"><pre>#include &lt;stdio.h&gt;
+#include "counter.h"
+int main(void) {
+  add(5); add(2);
+  printf("%d\n", total());
+  return 0;
+}
+--- counter.h
+#ifndef COUNTER_H
+#define COUNTER_H
+void add(int n);
+int total(void);
+#endif
+--- counter.c
+#include "counter.h"
+static int sum = 0;           // the secret of this file
+void add(int n) { sum += n; }
+int total(void) { return sum; }</pre></div>
+<h2 id="stack">The call stack</h2>
+<p>Every call puts a <strong>frame</strong> on the stack: parameters, local variables and the place to return to. When the function ends the frame goes, and what was in it <em>is gone</em>. Step through the program below and see the same name <code>n</code> in three separate boxes.</p>
+<div data-widget="c" data-title="Recursion" data-open="step" data-at="8"><pre>#include &lt;stdio.h&gt;
+int fact(int n) {
+  if (n &lt;= 1) return 1;
+  int rest = fact(n - 1);
+  return n * rest;
+}
+int main(void) {
+  int r = fact(3);
+  printf("%d\n", r);
+  return 0;
+}</pre></div>
+<p>The stack is limited (usually 8 MB on Linux). Recursion without a stopping case fills it: a <strong>stack overflow</strong>; the message you see is “Segmentation fault”.</p>
+<h3 id="by-value">Everything is passed by value</h3>
+<div data-widget="c" data-title="Why did it not change?" data-open="step" data-at="4"><pre>#include &lt;stdio.h&gt;
+void grow(int x) {
+  x = x * 10;
+}
+int main(void) {
+  int a = 4;
+  grow(a);
+  printf("%d\n", a);
+  return 0;
+}</pre></div>
+<p><code>x</code> is a <strong>copy</strong> of <code>a</code>. To change a variable of the caller you must hand over its address; that is the business of <a href="pointers.en.html">topic 11</a>.</p>
+<h2 id="scope">Scope and lifetime</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Where is it defined?</th><th>Who sees it? (scope)</th><th>How long does it live? (lifetime)</th><th>First value</th></tr></thead><tbody><tr><td>in a block: <code>int x;</code></td><td>that block</td><td>until the block ends</td><td><strong>rubbish</strong></td></tr><tr><td>in a block: <code>static int x;</code></td><td>that block</td><td>the whole program</td><td>0</td></tr><tr><td>in the file: <code>int x;</code></td><td>all files (with <code>extern</code>)</td><td>the whole program</td><td>0</td></tr><tr><td>in the file: <code>static int x;</code></td><td>this file only</td><td>the whole program</td><td>0</td></tr></tbody></table></div>
+<p><code>static</code> has two different jobs: inside a block it <strong>lengthens the lifetime</strong>, at file level it <strong>narrows the scope</strong>. <code>register</code> suggests “try to keep it in a processor register”, which today's compilers know by themselves; <code>auto</code> is the default and is not written.</p>
+<div data-widget="vary" data-title="What does static do?"><pre>#include &lt;stdio.h&gt;
+int x = 10;
+void count(void) {
+  ⟪int x = 0;¦static int x = 0;¦// no local x⟫
+  x++;
+  printf("%d ", x);
+}
+int main(void) {
+  count(); count(); count();
+  printf("| %d\n", x);
+  return 0;
+}</pre></div>
+<div class="quiz" data-answer="4">
+<p>How often does <code>static int n = 5;</code> assign 5 when the function is called 3 times?</p>
+<ol>
+<li data-why="Then static would be pointless.">3</li>
+<li data-why="It is done once, before the program begins.">0</li>
+<li>At each call, if it is 0</li>
+<li>1</li>
+</ol>
+<div class="explain">A static variable gets its first value when the program is loaded; the line is not an assignment that runs. That is why it has to be a constant expression.</div>
+</div>
+<div class="callout note" data-label="Shadowing">
+<p>If you define a new variable with the same name in an inner block, the outer one cannot be seen there, but it lives on. The compiler says nothing. Avoid global variables: it is hard to find who changed them.</p>
+</div>
+<h2 id="random">Two examples from the library</h2>
+<p><code>&lt;math.h&gt;</code>: <code>sqrt</code>, <code>pow</code>, <code>fabs</code>, <code>ceil</code>, <code>floor</code> are all <code>double</code>; it needs <code>-lm</code> when compiling. <code>&lt;stdlib.h&gt;</code>: <code>rand()</code> gives a number from 0 to <code>RAND_MAX</code>; you fit it into a range with <code>a + rand() % n</code>. The same seed (<code>srand</code>) makes the same sequence: good for finding mistakes, bad for games; there write <code>srand(time(NULL))</code>, but only <strong>once</strong>.</p>
+<div data-widget="c" data-title="A die" data-any data-open="run"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;math.h&gt;
+int main(void) {
+  srand(214);
+  double sum = 0;
+  for (int i = 0; i &lt; 6; i++) {
+    int d = 1 + rand() % 6;
+    sum += d;
+    printf("%d ", d);
+  }
+  printf("\naverage %.2f, square root %.3f\n", sum / 6, sqrt(sum));
+  return 0;
+}</pre></div>
+<h2>Practice</h2>
+<p><strong>1.</strong> <code>power(b, n)</code>: compute \(b^n\) with recursion and <strong>\(O(\log n)\)</strong> multiplications (\(n \ge 0\)). Hint: \(b^{2k} = (b^k)^2\). No loops.</p>
+<div data-widget="exercise" data-name="cf-power" data-limit="loops:0"><pre class="start">long power(long b, int n) {
+  return b;
+}</pre><pre class="tests">=== power(2, 10)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%ld\n", power(2, 10)); }
+=== power(3, 0)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%ld\n", power(3, 0)); }
+=== power(-3, 7)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%ld\n", power(-3, 7)); }
+=== power(1, 2000000000)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%ld\n", power(1, 2000000000)); }</pre><pre class="solution">long power(long b, int n) {
+  if (n == 0) return 1;
+  long half = power(b, n / 2);            // call once, use twice
+  return n % 2 ? half * half * b : half * half;
+}</pre></div>
+<p><strong>2.</strong> <code>nextId()</code>: return 1, 2, 3 … at each call. Use no global variable.</p>
+<div data-widget="exercise" data-name="cf-nextid" data-limit="need:static"><pre class="start">int nextId(void) {
+  int id = 0;
+  return ++id;
+}</pre><pre class="tests">=== three calls
+#include &lt;stdio.h&gt;
+int main(void) { int a = nextId(), b = nextId(), c = nextId(); printf("%d %d %d\n", a, b, c); }
+=== a hundred calls
+#include &lt;stdio.h&gt;
+int main(void) { for (int i = 0; i &lt; 99; i++) nextId(); printf("%d\n", nextId()); }</pre><pre class="solution">int nextId(void) {
+  static int id = 0;
+  return ++id;
+}</pre></div>
+<div data-widget="drill" data-topic="c-functions"></div>
+
+</div></main>
+</body>
+</html>

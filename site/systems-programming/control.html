@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kabukta koşul, döngü ve dizi · Sistem Programlama</title>
+<meta name="description" content="Çıkış kodu, test, case, for ve while, argümanlar, (( )), diziler.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="control">
+<main><div class="content">
+
+<h1>Kararlar ve döngüler</h1>
+<p class="lead">Java'da <code>if</code> bir doğruluk değeri sorar. Kabukta ise bir <em>komut çalıştırır</em> ve “başardın mı?” diye sorar. Bu tek farkı kavrarsanız <code>[</code> işaretinin neden boşluk istediği, <code>=</code> ile <code>-eq</code>'nin neden ayrı olduğu kendiliğinden anlaşılır.</p>
+<div class="callout goals"><ul>
+<li>Çıkış kodunu okumak ve if içinde kullanmak</li>
+<li>Metin, sayı ve dosya sınamalarını karıştırmamak</li>
+<li>for, while ve case ile betik yazmak</li>
+<li>Betiğin argümanlarını $1, $#, "$@" ve shift ile işlemek</li>
+<li>Kabuk dizileri kullanmak</li>
+</ul></div>
+<h2 id="status">Çıkış kodu</h2>
+<p>Her komut bitince 0–255 arası bir sayı bırakır; <code>$?</code> onu tutar. <strong>0 başarı</strong>, ötekiler hatadır: başarmanın tek yolu, başaramamanın çok yolu vardır. <code>a &amp;&amp; b</code>: a başarırsa b'yi de çalıştır. <code>a || b</code>: a başaramazsa b'yi çalıştır.</p>
+<div data-widget="terminal" data-setup="words" data-try="grep -c cat words.txt;;echo $?;;grep dog words.txt;;echo $?;;echo $?;;grep -q cat words.txt && echo found;;cd nowhere || echo staying;;[ 3 -lt 5 ];;echo $?" data-side="none" data-rows="13"></div>
+<div class="quiz" data-answer="2">
+<p>Yukarıda art arda iki <code>echo $?</code> neden farklı sayı verir?</p>
+<ol>
+<li data-why="Okumak değiştirmez."><code>$?</code> her okunduğunda sıfırlanır</li>
+<li>İkincisi, birinci <code>echo</code>'nun çıkış kodudur</li>
+<li data-why="Hayır, yalnız echo çalışır.">grep ikinci kez çalışır</li>
+</ol>
+<div class="explain"><code>$?</code> hep en son komutundur. İleride gerekecekse hemen saklayın: <code>code=$?</code></div>
+</div>
+<h2 id="if">if ve [ komutu</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">if</i> <i class="j-m">[</i> <i class="j-s">"</i><i class="j-a">$a</i><i class="j-s">ge</i><i class="j-s">"</i> <i class="j-t">-ge</i> <i class="j-n">18</i> ]; <i class="j-k">then</i></span><span class="jl">  <i class="j-m">echo</i> adult</span><span class="jl"><i class="j-k">elif</i> <i class="j-m">[</i> <i class="j-t">-z</i> <i class="j-s">"</i><i class="j-a">$a</i><i class="j-s">ge</i><i class="j-s">"</i> ]; <i class="j-k">then</i></span><span class="jl">  <i class="j-m">echo</i> <i class="j-s">"</i><i class="j-s">no</i><i class="j-s"> </i><i class="j-s">age</i><i class="j-s"> </i><i class="j-s">given</i><i class="j-s">"</i></span><span class="jl"><i class="j-k">else</i></span><span class="jl">  <i class="j-m">echo</i> child</span><span class="jl"><i class="j-k">fi</i></span></code></pre>
+<p><code>[</code> bir <strong>komuttur</strong> (öteki adı <code>test</code>); son argümanı <code>]</code> olmalıdır. Komut olduğu için her parçanın arasında boşluk gerekir. Değişkenleri tırnaklayın: boş bir değişken tırnaksız kalırsa argüman eksilir.</p>
+<div data-widget="expand" data-line="[ $x = yes ]" data-vars="x=''" data-title="Boş değişken"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Sayı</th><th>Metin</th><th>Dosya</th></tr></thead><tbody><tr><td><code>-eq -ne</code> eşit, değil</td><td><code>= !=</code> aynı, değil</td><td><code>-e</code> var</td></tr><tr><td><code>-lt -le</code> küçük, küçük-eşit</td><td><code>-z</code> boş</td><td><code>-f -d</code> dosya, dizin</td></tr><tr><td><code>-gt -ge</code> büyük, büyük-eşit</td><td><code>-n</code> boş değil</td><td><code>-r -w -x</code> okunur, yazılır, çalışır</td></tr></tbody></table></div>
+<p>Birleştirmek için <code>[ … ] &amp;&amp; [ … ]</code>, <code>[ … ] || [ … ]</code>; tersi <code>! [ … ]</code> ya da <code>[ ! -f x ]</code>. Bash'in <code>&#91;&#91; … &#93;&#93;</code> yazımı kelimeleri bölmez ve içinde <code>&amp;&amp;</code>, <code>&lt;</code> doğrudan çalışır. Sayılar için en okunaklısı <code>(( x &gt; 5 &amp;&amp; x % 2 == 0 ))</code>'dır; içinde <code>$</code> gerekmez.</p>
+<div class="callout warning" data-label="> ve = tuzağı">
+<p><code>[ 5 &gt; 3 ]</code> hata vermez: kabuk <code>&gt; 3</code>'ü yönlendirme sayar ve <strong><code>3</code> adlı bir dosya</strong> oluşturur. <code>[ 05 = 5 ]</code> yanlıştır, çünkü metin karşılaştırır; <code>[ 05 -eq 5 ]</code> doğrudur.</p>
+</div>
+<h2 id="case">case</h2>
+<p>Bir değeri <strong>joker desenleriyle</strong> karşılaştırır; ilk uyan dal çalışır. <code>|</code> “ya da”, <code>*)</code> “geri kalan” demektir.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">case</i> <i class="j-s">"</i><i class="j-a">$1</i><i class="j-s">"</i> <i class="j-k">in</i></span><span class="jl">  <i class="j-m">*.c</i> <i class="j-k">|</i> <i class="j-m">*.h</i>)  echo <i class="j-s">"</i><i class="j-s">C</i><i class="j-s"> </i><i class="j-s">source</i><i class="j-s">"</i> <i class="j-k">;;</i></span><span class="jl">  <i class="j-m">[0-9]*</i>)     echo <i class="j-s">"</i><i class="j-s">rakamla</i><i class="j-s"> </i><i class="j-s">başlıyor</i><i class="j-s">"</i> <i class="j-k">;;</i></span><span class="jl">  <i class="j-s">"</i><i class="j-s">"</i>)         echo <i class="j-s">"</i><i class="j-s">boş</i><i class="j-s">"</i> <i class="j-k">;;</i></span><span class="jl">  <i class="j-m">*</i>)          echo <i class="j-s">"</i><i class="j-s">başka</i><i class="j-s"> </i><i class="j-s">bir</i><i class="j-s"> </i><i class="j-s">şey</i><i class="j-s">"</i> <i class="j-k">;;</i></span><span class="jl"><i class="j-k">esac</i></span></code></pre>
+<h2 id="loops">Döngüler</h2>
+<ul><li><code>for x in liste</code>: listenin her <strong>kelimesi</strong> için bir kez. Liste çoğu zaman bir joker, <code>{1..5}</code> ya da <code>$(komut)</code>'tur.</li><li><code>for (( i = 0; i &lt; 5; i++ ))</code>: C'deki gibi.</li><li><code>while komut</code>: komut başardıkça. <code>until</code> tersidir. <code>break</code> ve <code>continue</code> bildiğiniz gibidir.</li></ul>
+<div data-widget="terminal" data-setup="marks" data-try="for f in *; do echo &quot;$f: $(wc -l < &quot;$f&quot;) lines&quot;; done;;for i in {1..3} x; do echo $i; done;;n=1; while (( n < 100 )); do n=$((n * 3)); done; echo $n;;while read name mid fin; do echo &quot;$name $(( (mid * 4 + fin * 6) / 10 ))&quot;; done < marks.txt" data-rows="14" data-side="none"></div>
+<p>Son satırdaki kalıp betiklerin en yararlısıdır: <code>while read …; do …; done &lt; dosya</code>. <code>read</code> satır bulamayınca başarısız olur ve döngü biter. <code>for satir in $(cat dosya)</code> ise satır satır değil <em>kelime kelime</em> döner.</p>
+<h2 id="args">Betiğin argümanları</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yazım</th><th>Anlamı</th></tr></thead><tbody><tr><td><code>$0</code></td><td>betiğin adı</td></tr><tr><td><code>$1</code> … <code>$9</code>, <code>${10}</code></td><td>argümanlar; 10'dan sonra süslü ayraç gerekir</td></tr><tr><td><code>$#</code></td><td>argüman sayısı</td></tr><tr><td><code>"$@"</code></td><td>bütün argümanlar, her biri ayrı ve bozulmadan</td></tr><tr><td><code>"$*"</code></td><td>bütün argümanlar tek bir metin olarak</td></tr><tr><td><code>shift</code></td><td>$1'i at, ötekileri bir sola kaydır</td></tr><tr><td><code>$$</code>, <code>$?</code></td><td>kabuğun PID'si, son çıkış kodu</td></tr></tbody></table></div>
+<div data-widget="terminal" data-files="args=#!/bin/bash|echo &quot;count: $#&quot;|for a in &quot;$@&quot;; do echo &quot;[$a]&quot;; done|shift|echo &quot;after shift: $1 ($#)&quot;" data-try="chmod +x args;;./args a b;;./args 'a b' c;;./args *;;./args" data-side="none" data-rows="13"></div>
+<div class="quiz" data-answer="3">
+<p><code>for a in $@</code> (tırnaksız) ile <code>./args 'a b' c</code> kaç kez döner?</p>
+<ol>
+<li data-why="Bu &quot;$*&quot; ile olurdu.">1</li>
+<li data-why="Doğru yazım &quot;$@&quot; iki kez dönerdi.">2</li>
+<li>3</li>
+<li>Hata verir</li>
+</ol>
+<div class="explain">Tırnaksız değerler yeniden boşluklardan bölünür: a, b, c. Argümanları dolaşırken her zaman <code>"$@"</code>.</div>
+</div>
+<h2 id="arrays">Diziler</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-c">$ </i><i class="j-a">a=</i>(<i class="j-m">red</i> green <i class="j-s">"</i><i class="j-s">light</i><i class="j-s"> </i><i class="j-s">blue</i><i class="j-s">"</i>)</span><span class="jl"><i class="j-c">$ </i><i class="j-m">echo</i> <i class="j-s">"</i><i class="j-a">${a[0]}</i><i class="j-s"> </i><i class="j-s">/</i><i class="j-s"> </i><i class="j-a">${#a[@]}</i><i class="j-s">"</i></span><span class="jl"><i class="j-o">red / 3</i></span><span class="jl"><i class="j-c">$ </i><i class="j-a">a[1]=</i>yellow; <i class="j-a">a+=</i>(<i class="j-m">black</i>)</span><span class="jl"><i class="j-c">$ </i><i class="j-k">for</i> c <i class="j-k">in</i> <i class="j-s">"</i><i class="j-a">${a[@]}</i><i class="j-s">"</i>; <i class="j-k">do</i> <i class="j-m">echo</i> <i class="j-s">"</i><i class="j-s">&lt;</i><i class="j-a">$c</i><i class="j-s">&gt;</i><i class="j-s">"</i>; <i class="j-k">done</i></span><span class="jl"><i class="j-o">&lt;red&gt;</i></span><span class="jl"><i class="j-o">&lt;yellow&gt;</i></span><span class="jl"><i class="j-o">&lt;light blue&gt;</i></span><span class="jl"><i class="j-o">&lt;black&gt;</i></span><span class="jl"><i class="j-c">$ </i><i class="j-m">echo</i> <i class="j-a">$a</i></span><span class="jl"><i class="j-o">red</i></span></code></pre>
+<p>Eleman <code>${a[i]}</code>, hepsi <code>"${a[@]}"</code>, sayısı <code>${#a[@]}</code>. Süslü ayracı unutursanız <code>$a[1]</code>, “<code>$a</code> ve ardından [1]” demektir: <code>red[1]</code>. Metnin uzunluğu <code>${#s}</code>, parçası <code>${s:2:3}</code>'tür (2. konumdan 3 karakter).</p>
+<div class="callout example" data-label="Bir betiği sıfırdan kurmak">
+<p><em>Argüman olarak verilen her dosya için satır sayısını, olmayanlar için bir ileti yazan; en sonda toplamı veren betik.</em> Sıra hep aynıdır: argüman var mı → dolaş → her birini sına → topla → bildir.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-c">#!/bin/bash</i></span><span class="jl"><i class="j-k">if</i> <i class="j-m">[</i> <i class="j-a">$#</i> <i class="j-t">-eq</i> <i class="j-n">0</i> ]; <i class="j-k">then</i></span><span class="jl">  <i class="j-m">echo</i> <i class="j-s">"</i><i class="j-s">usage:</i><i class="j-s"> </i><i class="j-a">$0</i><i class="j-s"> </i><i class="j-s">file...</i><i class="j-s">"</i> <i class="j-n">&gt;&amp;2</i>      <i class="j-c"># hata iletisi 2 numaraya</i></span><span class="jl">  <i class="j-m">exit</i> <i class="j-n">1</i>                            <i class="j-c"># 0 olmayan kod: başarısız</i></span><span class="jl"><i class="j-k">fi</i></span><span class="jl"><i class="j-a">total=</i>0</span><span class="jl"><i class="j-k">for</i> f <i class="j-k">in</i> <i class="j-s">"</i><i class="j-a">$@</i><i class="j-s">"</i>; <i class="j-k">do</i></span><span class="jl">  <i class="j-k">if</i> <i class="j-m">[</i> <i class="j-t">-f</i> <i class="j-s">"</i><i class="j-a">$f</i><i class="j-s">"</i> ]; <i class="j-k">then</i></span><span class="jl">    <i class="j-a">n=</i><i class="j-a">$</i>(<i class="j-m">wc</i> <i class="j-t">-l</i> <i class="j-n">&lt;</i> <i class="j-s">"</i><i class="j-a">$f</i><i class="j-s">"</i>)</span><span class="jl">    <i class="j-m">echo</i> <i class="j-s">"</i><i class="j-a">$f</i><i class="j-s">:</i><i class="j-s"> </i><i class="j-a">$n</i><i class="j-s">"</i></span><span class="jl">    <i class="j-a">total=</i><i class="j-a">$((</i><i class="j-m">total</i> + n))</span><span class="jl">  <i class="j-k">else</i></span><span class="jl">    <i class="j-m">echo</i> <i class="j-s">"</i><i class="j-a">$f</i><i class="j-s">:</i><i class="j-s"> </i><i class="j-s">not</i><i class="j-s"> </i><i class="j-s">a</i><i class="j-s"> </i><i class="j-s">file</i><i class="j-s">"</i> <i class="j-n">&gt;&amp;2</i></span><span class="jl">  <i class="j-k">fi</i></span><span class="jl"><i class="j-k">done</i></span><span class="jl"><i class="j-m">echo</i> <i class="j-s">"</i><i class="j-s">total:</i><i class="j-s"> </i><i class="j-a">$t</i><i class="j-s">otal</i><i class="j-s">"</i></span></code></pre>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>1.</strong> Argümanların en büyüğünü yazdırın. Argüman yoksa <code>no arguments</code> yazıp 1 koduyla çıkın.</p>
+<div data-widget="exercise" data-name="ctl-max" data-kind="sh"><pre class="start">#!/bin/bash
+echo $1</pre><pre class="tests">=== 3 9 4 | 3 9 4
+=== -5 -2 -9 | -5 -2 -9
+=== 7 | 7
+=== argümansız</pre><pre class="solution">#!/bin/bash
+if [ $# -eq 0 ]; then
+  echo "no arguments"
+  exit 1
+fi
+max=$1
+for x in "$@"; do
+  if [ "$x" -gt "$max" ]; then max=$x; fi
+done
+echo $max</pre></div>
+<p><strong>2.</strong> Bulunduğunuz dizindeki her öğe için adını ve türünü yazın: <code>name: file</code>, <code>name: directory</code>. Boş dosyalarda <code>name: empty file</code>. (<code>-s</code>: dosya var ve boş değil.)</p>
+<div data-widget="exercise" data-name="ctl-kinds" data-kind="sh"><pre class="start">#!/bin/bash
+for f in *; do
+  echo "$f"
+done</pre><pre class="tests">=== karışık
+echo x &gt; a.txt; touch b; mkdir c
+=== boşluklu ad
+echo x &gt; 'my file'; mkdir 'my dir'; touch z</pre><pre class="solution">#!/bin/bash
+for f in *; do
+  if [ -d "$f" ]; then
+    echo "$f: directory"
+  elif [ -s "$f" ]; then
+    echo "$f: file"
+  else
+    echo "$f: empty file"
+  fi
+done</pre></div>
+<p><strong>3.</strong> <code>marks.txt</code>'de her satırda ad, vize (%40), final (%60) var. Ortalaması 60 ve üzeri olanların adını ve ortalamasını yazın; sonunda <code>passed: N</code>.</p>
+<div data-widget="exercise" data-name="ctl-marks" data-kind="sh" data-setup="marks"><pre class="start">#!/bin/bash
+while read name mid fin; do
+  echo "$name"
+done &lt; marks.txt</pre><pre class="tests">=== marks.txt
+true
+=== kimse geçmedi
+printf 'a 10 20\nb 59 60\n' &gt; marks.txt
+=== sınırda
+printf 'x 60 60\ny 100 33\n' &gt; marks.txt</pre><pre class="solution">#!/bin/bash
+passed=0
+while read name mid fin; do
+  avg=$(((mid * 40 + fin * 60) / 100))
+  if [ $avg -ge 60 ]; then
+    echo "$name $avg"
+    passed=$((passed + 1))
+  fi
+done &lt; marks.txt
+echo "passed: $passed"</pre></div>
+<div data-widget="drill" data-topic="control"></div>
+
+</div></main>
+</body>
+</html>

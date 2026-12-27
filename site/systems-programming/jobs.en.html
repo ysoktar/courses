@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Functions and background jobs · Systems Programming</title>
+<meta name="description" content="return and exit, local variables, &amp;, jobs, wait and kill.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="jobs">
+<main><div class="content">
+
+<h1>Functions and job control</h1>
+<p class="lead">A command that takes long does not have to lock your terminal: you send it to the back, stop it, call it to the front or kill it. First we split scripts into functions, then we learn to give orders to processes.</p>
+<div class="callout goals"><ul>
+<li>write shell functions and know return from echo</li>
+<li>use local variables and recursion</li>
+<li>run a command in the background, stop it, bring it forward</li>
+<li>use ps, kill, wait and $!</li>
+</ul></div>
+<h2 id="functions">Functions</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-m">greet</i>() {</span><span class="jl">  <i class="j-m">echo</i> <i class="j-s">"</i><i class="j-s">Hello</i><i class="j-s"> </i><i class="j-a">$1</i><i class="j-s">,</i><i class="j-s"> </i><i class="j-a">$#</i><i class="j-s"> </i><i class="j-s">argument</i><i class="j-s">(</i><i class="j-s">s</i><i class="j-s">)</i><i class="j-s">"</i></span><span class="jl">}</span><span class="jl"><i class="j-m">greet</i> Ada          <i class="j-c"># no brackets, no commas: called like a command</i></span></code></pre>
+<p>A function gets its arguments just as a script does: <code>$1</code>, <code>$#</code>, <code>"$@"</code>. Inside, these are the function's and not the script's. It has to be defined <strong>before</strong> it is called.</p>
+<h3 id="return">return does not return a value</h3>
+<p><code>return n</code> only leaves an <strong>exit status</strong> (0–255): “did I succeed?” To give a <em>result</em> you print it with <code>echo</code> and collect it at the call with <code>$( )</code>.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-m">is_even</i>() { <i class="j-m">return</i> <i class="j-a">$((</i><i class="j-a">$1</i> % <i class="j-n">2</i>)); }        <i class="j-c"># 0 = yes</i></span><span class="jl"><i class="j-m">square</i>()  { <i class="j-m">echo</i> <i class="j-a">$((</i><i class="j-a">$1</i> * <i class="j-a">$1</i>)); }         <i class="j-c"># the result: the text printed</i></span><span class="jl">​</span><span class="jl"><i class="j-k">if</i> <i class="j-m">is_even</i> <i class="j-n">6</i>; <i class="j-k">then</i> <i class="j-m">echo</i> even; <i class="j-k">fi</i></span><span class="jl"><i class="j-a">s=</i><i class="j-a">$</i>(<i class="j-m">square</i> <i class="j-n">12</i>)</span><span class="jl"><i class="j-m">echo</i> <i class="j-a">$s</i></span></code></pre>
+<div class="quiz" data-answer="1">
+<p>What does <code>f() { return 300; }; f; echo $?</code> print?</p>
+<ol>
+<li>44</li>
+<li data-why="An exit status is one byte.">300</li>
+<li data-why="Bash gives no error, it cuts.">1</li>
+<li data-why="It is not clamped to the largest.">255</li>
+</ol>
+<div class="explain">The status has 8 bits: 300 mod 256 = 44. That is why we do not use return to give back numbers.</div>
+</div>
+<h3 id="local">local</h3>
+<p>Shell variables are <strong>open to everybody</strong> by default. Without <code>local</code> inside a function you overwrite a variable of the caller. In recursion this is deadly.</p>
+<div data-widget="terminal" data-files="fact=#!/bin/bash|fact() {|  local n=$1|  if [ $n -le 1 ]; then echo 1; return; fi|  local rest=$(fact $((n - 1)))|  echo $((n * rest))|}|n=5|fact $n|echo n=$n" data-try="bash fact;;sed -i 's/local //' fact;;bash fact;;cat fact" data-side="none" data-rows="13" data-title="When local goes away"></div>
+<p>Here the result is still right, by luck, because <code>$( )</code> runs each call in <strong>a process of its own</strong>; but look at <code>n</code> in the main script. In a script that calls functions inside a loop, the same slip breaks the loop.</p>
+<div class="quiz" data-answer="2">
+<p>What does <code>f() { i=9; }; for i in 1 2; do f; echo $i; done</code> print?</p>
+<ol>
+<li data-why="There is no local, i is shared."><code>1 2</code></li>
+<li><code>9 9</code></li>
+<li data-why="for fixes its list at the start; changing i does not shorten the loop."><code>9</code></li>
+</ol>
+<div class="explain">In each round i first becomes 1 or 2, then f makes it 9. The list itself does not change, so there are two rounds.</div>
+</div>
+<h2 id="jobs">Foreground, background</h2>
+<p>Normally the shell waits for the command to end: the command is in the <em>foreground</em> and owns the keyboard. Put <code>&amp;</code> at the end and it does not wait.</p>
+<figure class="draw">
+<svg viewBox="0 0 560 190" role="img" aria-label="The three states of a job"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.6"><rect x="200" y="125" width="160" height="50" rx="10"/><rect x="390" y="22" width="160" height="50" rx="10"/></g><rect x="10" y="22" width="160" height="50" rx="10" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.8"/><g fill="none" stroke="var(--text-2)" stroke-width="1.8"><path d="M95 72C100 115 140 145 196 148m-9-4 9 4-8 6"/><path d="M364 148C420 145 460 115 465 76m-5 9 5-9 5 9"/><path d="M390 38H174m8-5-8 5 8 5"/><path d="M240 125C225 100 190 85 145 78m9-3-9 3 7 6"/></g><g font-size="14" text-anchor="middle" fill="var(--text)"><text x="90" y="52" font-weight="650">foreground</text><text x="280" y="155" font-weight="650">stopped</text><text x="470" y="52" font-weight="650">background</text><g font-size="13" font-family="var(--mono)"><text x="85" y="135">Ctrl-Z</text><text x="460" y="135">bg</text><text x="282" y="31">fg</text><text x="228" y="92">fg</text></g></g></svg>
+<figcaption>A command with <code>&amp;</code> starts in the background at once. <code>kill</code> leads out of all three states.</figcaption>
+</figure>
+<div data-widget="terminal" data-try="sleep 100 &;;jobs;;ps;;echo $!;;sleep 50;;jobs;;bg;;jobs;;kill %1;;jobs;;fg" data-side="none" data-rows="15" data-title="Jobs"></div>
+<p>While <code>sleep 50</code> is running, press the button <kbd>Ctrl-Z</kbd> below the terminal: the process does not die, it <strong>stops</strong>. <code>bg</code> lets it go on in the background, <code>fg</code> brings it forward, <kbd>Ctrl-C</kbd> ends it. With several jobs you choose with <code>%1</code>, <code>%2</code>.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>ps</code>, <code>ps -ef</code></td><td>the processes of this terminal, all processes</td></tr><tr><td><code>jobs</code></td><td>the jobs of this shell</td></tr><tr><td><code>kill PID</code>, <code>kill %1</code></td><td>sends SIGTERM: “please end”</td></tr><tr><td><code>kill -9 PID</code></td><td>sends SIGKILL: cannot be refused, and no tidying up either</td></tr><tr><td><code>wait</code>, <code>wait PID</code></td><td>waits until the background jobs (or that process) have ended</td></tr><tr><td><code>nohup cmd &amp;</code></td><td>goes on when the terminal closes; its output goes to <code>nohup.out</code></td></tr></tbody></table></div>
+<h2 id="wait">Working in parallel: $! and wait</h2>
+<p><code>$!</code> is the PID of the process last sent to the background. You start your jobs and gather them all with <code>wait</code>: three jobs of three seconds take three seconds, not nine.</p>
+<div data-widget="terminal" data-files="par=#!/bin/bash|work() { sleep $1; echo &quot;$1 done&quot;; return $1; }|work 3 & a=$!|work 1 & b=$!|echo started|wait $a; echo &quot;a: $?&quot;|wait $b; echo &quot;b: $?&quot;" data-try="cat par;;bash par;;time sleep 1" data-side="none" data-rows="14"></div>
+<div class="quiz" data-answer="3">
+<p>What is the order of the output of the script above?</p>
+<ol>
+<li data-why="The job of 1 second ends first."><code>started, 3 done, a: 3, 1 done, b: 1</code></li>
+<li data-why="Those started with &amp; are not waited for."><code>3 done, 1 done, started, …</code></li>
+<li><code>started, 1 done, 3 done, a: 3, b: 1</code></li>
+<li data-why="The script waits for a first."><code>started, 1 done, b: 1, 3 done, a: 3</code></li>
+</ol>
+<div class="explain">The jobs print when they finish; the script keeps to the order of its waits. b has long ended, but its status was kept and wait gives it at once.</div>
+</div>
+<h2>Practice</h2>
+<p><strong>1.</strong> Write the function <code>gcd a b</code> with recursion (Euclid: <code>gcd(a, b) = gcd(b, a mod b)</code>, and a when b = 0) and print the greatest common divisor of the two arguments of the script.</p>
+<div data-widget="exercise" data-name="job-gcd" data-kind="sh"><pre class="start">#!/bin/bash
+gcd() {
+  echo $1
+}
+gcd "$1" "$2"</pre><pre class="tests">=== 12 18 | 12 18
+=== 17 5 | 17 5
+=== 0 9 | 0 9
+=== 1071 462 | 1071 462</pre><pre class="solution">#!/bin/bash
+gcd() {
+  if [ $2 -eq 0 ]; then
+    echo $1
+  else
+    gcd $2 $(($1 % $2))
+  fi
+}
+gcd "$1" "$2"</pre></div>
+<p><strong>2.</strong> Let the function <code>walk directory indent</code> print each entry of the directory with its indent; if it is a directory, go into it with two more spaces. The script starts at <code>$1</code>.</p>
+<div data-widget="exercise" data-name="job-walk" data-kind="sh" data-setup="lab"><pre class="start">#!/bin/bash
+walk() {
+  local f
+  for f in "$1"/*; do
+    echo "$2${f##*/}"        # ${f##*/}: what follows the last /
+  done
+}
+walk "$1" ""</pre><pre class="tests">=== .. | ..
+=== new | new
+=== ../blue | ../blue</pre><pre class="solution">#!/bin/bash
+walk() {
+  local f
+  for f in "$1"/*; do
+    echo "$2${f##*/}"
+    if [ -d "$f" ]; then
+      walk "$f" "$2  "
+    fi
+  done
+}
+walk "$1" ""</pre></div>
+<p><strong>3.</strong> Let every duration given as an argument be waited for with <code>sleep</code> <strong>at the same time</strong>, and print <code>all done</code> when all have ended. Each job prints its duration at the end, so the output comes out sorted.</p>
+<div data-widget="exercise" data-name="job-sleepsort" data-kind="sh"><pre class="start">#!/bin/bash
+for s in "$@"; do
+  sleep $s
+  echo $s
+done
+echo all done</pre><pre class="tests">=== 2 1 0.5 | 2 1 0.5
+=== 0.3 1.5 0.9 | 0.3 1.5 0.9</pre><pre class="solution">#!/bin/bash
+for s in "$@"; do
+  { sleep $s; echo $s; } &amp;
+done
+wait
+echo all done</pre></div>
+<div data-widget="drill" data-topic="jobs"></div>
+
+</div></main>
+</body>
+</html>

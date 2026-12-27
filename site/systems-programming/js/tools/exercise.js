@@ -42,7 +42,7 @@ export async function attempt(kind, src, k, { setup = "", loose = false, clean =
   }
   const before = `${setup}\n${k.body}\n`, mark = "\u0001";
   // the shell of the test makes the files; then a script gets a process of its own, commands go on in the same shell
-  const text = kind === "sh" ? `${before}cat > ./script.sh <<'${mark}'\n${src}\n${mark}\nprintf '${mark}'; bash ./script.sh ${k.args.map((a) => `'${a}'`).join(" ")}; code=$?; rm script.sh; exit $code` : `${before}printf '${mark}'\n${src}\n`;
+  const text = kind === "sh" ? `${before}cat > /tmp/script.sh <<'${mark}'\n${src}\n${mark}\nprintf '${mark}'; bash /tmp/script.sh ${k.args.map((a) => `'${a}'`).join(" ")}; code=$?; rm /tmp/script.sh; exit $code` : `${before}printf '${mark}'\n${src}\n`;
   const r = await script(text, { input: k.input, name: "bash" }, { alive }), from = (s) => { const i = s.indexOf(mark); return i < 0 ? s : s.slice(i + 1); }, whole = r.screen, at = whole.findIndex((o) => o.s.includes(mark)), own = whole.slice(Math.max(0, at)).map((o, i) => (i ? o : { ...o, s: from(o.s) })), out = own.filter((o) => o.fd !== 2).map((o) => o.s).join(""), err = own.filter((o) => o.fd === 2).map((o) => o.s).join("");
   const files = new Map([...tree(r.fs)].map(([n, x]) => [n, x.type === "dir" ? "/" : loose ? sorted(x.text) : x.text]));
   return { out: loose ? sorted(out) : out, err, code: r.code, files, bad: r.limit ? [t("Çok uzun sürdü: sonsuz döngü ya da bekleyen bir komut olabilir.", "It ran too long: maybe an endless loop or a command that waits.")] : [], screen: own };

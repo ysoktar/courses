@@ -85,7 +85,7 @@ export class Machine {
         if (p.pending.length) this.signal();
         const live = this.threads.filter((t) => !t.wait || t.wait.until()); if (!live.length) { if (!this.threads.length) { this.over(); return "end"; } const w = this.threads.map((t) => t.wait), at = w.map((x) => x.at).filter((x) => x != null); return { until: () => w.some((x) => x.until()), at: at.length ? Math.min(...at) : undefined, why: w[0].why, fd: w[0].fd, pid: w[0].pid, line: this.where(this.threads[0])?.line }; }
         const { seed } = this.k; const t = this.threads.length === 1 ? live[0] : live[(seed ? this.k.rand(live.length) : this.turn++) % live.length]; t.wait = null; this.cur = t;
-        let q = this.threads.length === 1 ? n : Math.min(n, seed ? 1 + this.k.rand(40) : 60);
+        let q = this.threads.length === 1 ? n : Math.min(n, seed ? 1 + this.k.rand(40) : 47 + (this.turn % 5) * 3);
         while (q-- > 0) {
           n--; this.steps++;
           if (t.over) { const r = t.gen.next(); if (r.done) { this.over(); return "end"; } if (r.value) { t.wait = r.value; break; } continue; }

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kabuk betikleri · Sistem Programlama</title>
+<meta name="description" content="PATH ve export, değişkenler, expr, printf ve read; betik neden dizini değiştirmez.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="scripts">
+<main><div class="content">
+
+<h1>Betikler ve değişkenler</h1>
+<p class="lead">Üç kez yazdığınız komutları bir dosyaya koyun: artık yeni bir komutunuz var. Betik yazmanın zoru programlama değil, kabuğun her satırı çalıştırmadan önce <em>yeniden yazmasıdır</em>. Bu konuda o yeniden yazımı okumayı öğreneceksiniz.</p>
+<div class="callout goals"><ul>
+<li>Kabuğun bir komutu nasıl bulup çalıştırdığını anlatmak</li>
+<li>Betik yazmak, izin vermek ve iki yolla çalıştırmak</li>
+<li>Değişken, tırnak ve $( ) kullanmak; export'un etkisini söylemek</li>
+<li>expr ve $(( )) ile hesap yapmak</li>
+<li>printf ile biçimli çıktı, read ile girdi almak</li>
+</ul></div>
+<h2 id="path">Komut nasıl bulunur?</h2>
+<p><code>ls</code> aslında <code>/bin/ls</code> dosyasıdır. Kabuk, <code>PATH</code> değişkenindeki dizinlere <strong>sırayla</strong> bakar ve ilk bulduğunu çalıştırır; içinde <code>/</code> olan bir adı ise aramaz, doğrudan o yolu dener. Bulunduğunuz dizin PATH'te yoktur: kendi programınızı bu yüzden <code>./program</code> diye çağırırsınız.</p>
+<div data-widget="terminal" data-files="hi=#!/bin/bash|echo hi from $0" data-try="echo $PATH;;type ls cd;;hi;;chmod u+x hi;;hi;;./hi;;PATH=$PATH:$HOME;;hi" data-rows="13"></div>
+<p><code>PATH=…</code> yalnız bu kabukta ve onun başlattıklarında geçerlidir. Kalıcı olması için satırı ev dizininizdeki <code>.bashrc</code> dosyasına yazarsınız; her yeni kabuk onu okur.</p>
+<h2 id="run">İki çalıştırma yolu</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-c">#!/bin/bash</i></span><span class="jl"><i class="j-c"># # ile başlayan satır açıklamadır</i></span><span class="jl"><i class="j-m">cd</i> /tmp</span><span class="jl"><i class="j-m">echo</i> <i class="j-s">"</i><i class="j-s">now</i><i class="j-s"> </i><i class="j-s">in</i><i class="j-s"> </i><i class="j-a">$P</i><i class="j-s">WD</i><i class="j-s">"</i></span></code></pre>
+<p>İlk satır (<em>shebang</em>) dosyayı hangi programın okuyacağını söyler. <code>chmod u+x betik</code> ile çalıştırma izni verirsiniz. Sonra:</p>
+<figure class="draw">
+<svg viewBox="0 0 560 200" role="img" aria-label="Betiği çalıştırmanın iki yolu"><g fill="none" stroke-width="2.4"><path d="M130 45H190M400 45H520" stroke="var(--accent)"/><path d="M190 45H400" stroke="var(--accent)" stroke-dasharray="3 6"/><path d="M190 45C215 45 205 95 230 95H360C385 95 375 45 400 45" stroke="var(--text-2)"/><path d="M130 160H520" stroke="var(--accent)"/></g><g fill="var(--accent)"><circle cx="190" cy="45" r="5"/><circle cx="400" cy="45" r="5"/></g><g font-size="14" fill="var(--text)"><text x="10" y="50" font-family="var(--mono)">./go</text><text x="10" y="165" font-family="var(--mono)">. ./go</text><g font-size="12.5" text-anchor="middle"><text x="295" y="35" fill="var(--text-2)">kabuğunuz bekler</text><text x="295" y="115">çocuk kabuk: cd /tmp · x=5 · biter</text><text x="190" y="26">fork</text><text x="400" y="26">wait</text><text x="465" y="66" fill="var(--text-2)">dizin aynı</text><text x="295" y="150">cd /tmp · x=5</text><text x="465" y="182" fill="var(--text-2)">dizin /tmp</text></g></g></svg>
+<figcaption><code>./go</code> bir çocuk süreçte, <code>. ./go</code> kabuğun kendisinde çalışır.</figcaption>
+</figure>
+<div data-widget="terminal" data-files="go=#!/bin/bash|cd /tmp|x=5|echo now in $PWD" data-try="chmod +x go;;./go;;pwd;;echo x=$x;;. ./go;;pwd;;echo x=$x" data-side="none" data-rows="13" data-title="Betik sizi nereye götürür?"></div>
+<div class="quiz" data-answer="1">
+<p><code>./go</code> bittikten sonra neden eski dizindesiniz?</p>
+<ol>
+<li>Betik kendi sürecinde çalıştı; çalışma dizini sürece aittir</li>
+<li data-why="Geri alınan bir şey yok; sizin kabuğunuzda hiç olmadı.">Betik bitince <code>cd</code> geri alınır</li>
+<li data-why="Betiğin kendisi /tmp'ye geçti."><code>cd</code> betikte çalışmaz</li>
+</ol>
+<div class="explain">Çocuk süreç ebeveynin dizinini ve değişkenlerini değiştiremez. <code>.</code> (ya da <code>source</code>) yeni süreç açmaz, satırları kendi kabuğunuzda çalıştırır.</div>
+</div>
+<h2 id="variables">Değişkenler</h2>
+<ul><li>Atama: <code>ad=değer</code>. Eşittirin iki yanında <strong>boşluk yoktur</strong>; <code>x = 5</code> yazarsanız kabuk <code>x</code> adlı bir komut arar.</li><li>Kullanma: <code>"$ad"</code>. Ad bitişik yazıyla karışacaksa <code>"${ad}ler"</code>.</li><li>Bütün değerler <strong>metindir</strong>. Tanımsız değişken hata vermez, boş metindir.</li><li><code>$(komut)</code> yerine komutun çıktısı konur; sondaki satır sonları düşer.</li></ul>
+<div data-widget="expand" data-line="echo &quot;$HAT ${HAT}s $HATs&quot; $(date +%Y) $((2 + 3))" data-vars="HAT=hat" data-title="Satırın yeniden yazılışı"></div>
+<h3 id="export">export</h3>
+<p>Sıradan değişkeni yalnız o kabuk bilir. <code>export ad</code> onu <em>ortam değişkeni</em> yapar: bundan sonra başlatılan her sürece <strong>bir kopyası</strong> verilir. Kopya olduğu için çocuğun değiştirmesi size dönmez.</p>
+<div data-widget="terminal" data-files="show=#!/bin/bash|echo &quot;child sees: [$color]&quot;|color=blue" data-try="chmod +x show;;color=red;;./show;;export color;;./show;;echo $color;;color=green ./show;;echo $color" data-side="none" data-rows="12"></div>
+<h2 id="arithmetic">Hesap</h2>
+<p><code>x=2+3</code> yazarsanız x'in değeri <code>2+3</code> metnidir. Hesap için iki yol vardır:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th><code>expr</code></th><th><code>$(( ))</code></th></tr></thead><tbody><tr><td>Nedir?</td><td>ayrı bir komut</td><td>kabuğun kendisi</td></tr><tr><td>Yazım</td><td><code>x=$(expr $x + 1)</code></td><td><code>x=$((x + 1))</code></td></tr><tr><td>Boşluklar</td><td><strong>zorunlu</strong>: her parça ayrı argüman</td><td>önemsiz</td></tr><tr><td>Çarpma, ayraç</td><td><code>expr \( 5 + 9 \) \* 2</code></td><td><code>$(((5 + 9) * 2))</code></td></tr></tbody></table></div>
+<p>İkisi de yalnız <strong>tam sayı</strong> bilir ve bölmeyi sıfıra doğru keser: <code>expr -17 / 3</code> → <code>-5</code>. <code>*</code>'ı kaçırmazsanız kabuk onu dosya adlarına açar; ünlü “syntax error”un nedeni budur.</p>
+<div data-widget="expand" data-line="expr 5 * 2" data-files="a.txt b.txt" data-title="expr'e ne gitti?"></div>
+<h2 id="io">Yazmak ve okumak</h2>
+<p><code>printf</code> biçimi ilk argümandan alır: <code>%s</code> metin, <code>%d</code> tam sayı, <code>%f</code> ondalık, <code>%x</code> onaltılık. <code>%05d</code> sıfırla beş haneye doldurur, <code>%.2f</code> iki basamağa yuvarlar, <code>%-10s</code> sola yaslar. Argüman çoksa biçim <strong>baştan tekrarlanır</strong>. Satır sonunu siz yazarsınız.</p>
+<div data-widget="terminal" data-try="printf '%s is %d years old.\n' Ada 36;;printf '%d\t%d\n' 1 2 3 4;;printf '%05d|%.2f|%x\n' 42 1.266 255;;printf '%-8s|%8s|\n' left right;;read a b;;echo &quot;[$a] [$b]&quot;" data-side="none" data-rows="12"></div>
+<p><code>read a b</code> girdiden bir satır okur; ilk kelimeyi <code>a</code>'ya, <strong>geri kalanın tümünü</strong> <code>b</code>'ye koyar. <code>read -p "Ad: " ad</code> önce bir ileti gösterir.</p>
+<div class="quiz" data-answer="2">
+<p><code>echo 5 7 9 </p>
+<ol>
+<li data-why="Okur; yalnız nerede okuduğu önemlidir.">read borudan okuyamaz</li>
+<li>Borunun her parçası ayrı süreçte çalışır; x orada kaldı</li>
+<li data-why="Son değişken bütün kalanı alır.">x üç kelime alamaz</li>
+</ol>
+<div class="explain">Betikteki <code>cd</code> ile aynı neden: çocuğun değişkeni ebeveyne dönmez.</div>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>1.</strong> Girdiden bir satırda iki tam sayı okuyun; toplamını ve çarpımını örnekteki gibi yazdırın.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">6 + 7 = 13</span><span class="jl">6 * 7 = 42</span></code></pre>
+<div data-widget="exercise" data-name="scr-sum" data-kind="sh"><pre class="start">#!/bin/bash
+read a b</pre><pre class="tests">=== 6 7 | | 6 7
+=== -4 10 | | -4 10
+=== 0 5 | | 0 5</pre><pre class="solution">#!/bin/bash
+read a b
+echo "$a + $b = $((a + b))"
+echo "$a * $b = $((a * b))"</pre></div>
+<p><strong>2.</strong> Girdideki saniyeyi <code>sa:dk:sn</code> olarak yazın: 3725 → <code>01:02:05</code>.</p>
+<div data-widget="exercise" data-name="scr-time" data-kind="sh"><pre class="start">#!/bin/bash
+read s</pre><pre class="tests">=== 3725 | | 3725
+=== 59 | | 59
+=== 86399 | | 86399
+=== 0 | | 0</pre><pre class="solution">#!/bin/bash
+read s
+printf '%02d:%02d:%02d\n' $((s / 3600)) $((s % 3600 / 60)) $((s % 60))</pre></div>
+<p><strong>3.</strong> Bulunduğunuz dizinde kaç dosya ve dizin olduğunu tek cümleyle yazdırın: <code>4 entries in /home/student</code>. <code>$( )</code> kullanın.</p>
+<div data-widget="exercise" data-name="scr-count" data-kind="sh"><pre class="start">#!/bin/bash
+echo "? entries in $PWD"</pre><pre class="tests">=== üç dosya, bir dizin
+touch a b c; mkdir d
+=== alt dizinde
+mkdir w; cd w; touch 1 2</pre><pre class="solution">#!/bin/bash
+n=$(ls | wc -l)
+echo "$n entries in $PWD"</pre></div>
+<div data-widget="drill" data-topic="scripts"></div>
+
+</div></main>
+</body>
+</html>

@@ -9,7 +9,7 @@ export const MACROS = {
   "signal.h": "SIG_DFL ((sighandler_t)0)|SIG_IGN ((sighandler_t)1)|SIG_ERR ((sighandler_t)-1)|SIGHUP 1|SIGINT 2|SIGQUIT 3|SIGILL 4|SIGTRAP 5|SIGABRT 6|SIGBUS 7|SIGFPE 8|SIGKILL 9|SIGUSR1 10|SIGSEGV 11|SIGUSR2 12|SIGPIPE 13|SIGALRM 14|SIGTERM 15|SIGCHLD 17|SIGCONT 18|SIGSTOP 19|SIGTSTP 20|SIGTTIN 21|SIGTTOU 22|SA_RESTART 0x10000000|SA_NOCLDSTOP 1|SIG_BLOCK 0|SIG_UNBLOCK 1|SIG_SETMASK 2",
   "sys/wait.h": "WNOHANG 1|WUNTRACED 2|WIFEXITED(s) (((s) & 0x7f) == 0)|WEXITSTATUS(s) (((s) >> 8) & 0xff)|WIFSIGNALED(s) (((s) & 0x7f) != 0 && ((s) & 0x7f) != 0x7f)|WTERMSIG(s) ((s) & 0x7f)|WIFSTOPPED(s) (((s) & 0xff) == 0x7f)|WSTOPSIG(s) (((s) >> 8) & 0xff)|WCOREDUMP(s) ((s) & 0x80)",
   "unistd.h": "NULL ((void*)0)|STDIN_FILENO 0|STDOUT_FILENO 1|STDERR_FILENO 2|R_OK 4|W_OK 2|X_OK 1|F_OK 0|SEEK_SET 0|SEEK_CUR 1|SEEK_END 2", "fcntl.h": "O_RDONLY 0|O_WRONLY 1|O_RDWR 2|O_CREAT 0100|O_EXCL 0200|O_TRUNC 01000|O_APPEND 02000",
-  "pthread.h": "PTHREAD_MUTEX_INITIALIZER {0}|PTHREAD_COND_INITIALIZER {0}|PTHREAD_CREATE_JOINABLE 0|PTHREAD_CREATE_DETACHED 1|PTHREAD_CANCELED ((void*)-1)", "stdarg.h": "va_start(ap, last) (ap = __va_start())|va_arg(ap, type) (*(type*)__va_next(&ap))|va_end(ap) ((void)0)|va_copy(d, s) (d = s)",
+  "pthread.h": "NULL ((void*)0)|PTHREAD_MUTEX_INITIALIZER {0}|PTHREAD_COND_INITIALIZER {0}|PTHREAD_CREATE_JOINABLE 0|PTHREAD_CREATE_DETACHED 1|PTHREAD_CANCELED ((void*)-1)", "stdarg.h": "va_start(ap, last) (ap = __va_start())|va_arg(ap, type) (*(type*)__va_next(&ap))|va_end(ap) ((void)0)|va_copy(d, s) (d = s)",
 };
 const SIZE = "typedef unsigned long size_t;", PID = "typedef int pid_t; typedef long ssize_t; typedef unsigned int mode_t; typedef unsigned int uid_t;";
 export const DECLS = {

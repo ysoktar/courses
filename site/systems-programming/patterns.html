@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Joker karakterler ve düzenli ifadeler · Sistem Programlama</title>
+<meta name="description" content="Kabuğun desenleri, tırnaklar, egrep ile arama, tr ile dönüştürme.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="patterns">
+<main><div class="content">
+
+<h1>Joker karakterler ve düzenli ifadeler</h1>
+<p class="lead">“Adında rakam olan dosyaları sil”, “en az altı harfli kelimesi olan satırları bul”. Böyle istekleri döngüyle değil, desenle anlatırsınız. İki desen dili vardır, birbirine çok benzerler ve aynı yıldız ikisinde <em>farklı</em> anlama gelir. Bu konunun asıl derdi budur.</p>
+<div class="callout goals"><ul>
+<li>Dosya adlarını joker karakterlerle seçmek</li>
+<li>Tırnak ve ters bölünün neyi koruduğunu bilmek</li>
+<li>egrep ile satır aramak; -w ve -x'in etkisini ayırmak</li>
+<li>Karakter sınıfı, tekrar, grup ve çapa kullanmak</li>
+<li>tr ile karakterleri değiştirmek ve silmek</li>
+</ul></div>
+<h2 id="glob">Joker karakterler: kabuk açar</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yazım</th><th>Neye uyar?</th><th>Örnek</th></tr></thead><tbody><tr><td><code>?</code></td><td>tam bir karakter</td><td><code>text?.txt</code> → <code>text1.txt</code></td></tr><tr><td><code>*</code></td><td>sıfır ya da daha çok karakter</td><td><code>*.c</code> → <code>a.c</code>, <code>main.c</code></td></tr><tr><td><code>[abc]</code> <code>[1-5]</code></td><td>kümeden bir karakter</td><td><code>File[1-5]</code> → <code>File3</code></td></tr><tr><td><code>[!0-9]</code></td><td>kümede <strong>olmayan</strong> bir karakter</td><td><code>File[!0-9]</code> → <code>FileA</code></td></tr><tr><td><code>{a,b}</code></td><td>her seçenek için bir kelime</td><td><code>x.{c,h}</code> → <code>x.c x.h</code></td></tr></tbody></table></div>
+<p>Deseni <strong>komut görmez</strong>. Kabuk deseni uyan adlarla değiştirir ve komutu o adlarla başlatır. Uyan ad yoksa bash deseni olduğu gibi bırakır. Süslü ayraç farklıdır: dosyalara bakmaz, yalnız kelimeleri çoğaltır; <code>mkdir w{1,2,3}</code> bu yüzden çalışır.</p>
+<div data-widget="expand" data-line="echo File[1-2]* *.{c,h} z*" data-files="File1 File2 File10 FileA a.c b.h" data-title="Joker açılırken"></div>
+<div class="callout warning" data-label="find ve joker">
+<p><code>find . -name *.txt</code> tuzaktır: kabuk <code>*.txt</code>'yi önce açar. Dizinde iki <code>.txt</code> varsa <code>find</code> fazladan bir argüman alır ve hata verir. Deseni <code>find</code>'a ulaştırmak için tırnaklayın: <code>find . -name '*.txt'</code>.</p>
+</div>
+<p>Dosya adlarını uyan ve uymayan diye ayırın. Deseni değiştirip sonucu izleyin.</p>
+<div data-widget="regex" data-kind="glob" data-pattern="[A-Z]*[!0-9]" data-lines="File¦File7¦file¦README¦A¦T10x¦a.txt" data-title="Hangi adlar?"></div>
+<h2 id="quotes">Tırnaklar</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th><code>$x</code> <code>$(…)</code></th><th><code>* ?</code></th><th>boşluk</th></tr></thead><tbody><tr><td>tırnaksız</td><td>değeri konur</td><td>açılır</td><td>böler</td></tr><tr><td><code>" "</code></td><td>değeri konur</td><td>korunur</td><td>korunur</td></tr><tr><td><code>' '</code></td><td>korunur</td><td>korunur</td><td>korunur</td></tr><tr><td><code>\</code></td><td>yalnız sonraki karakter korunur</td><td>aynı</td><td>aynı</td></tr></tbody></table></div>
+<div data-widget="expand" data-line="echo $name '$name' &quot;$name&quot; \$name" data-vars="name='Ada  L.'" data-title="Dört yazım, dört sonuç"></div>
+<div class="quiz" data-answer="2">
+<p><code>f="my file"</code> iken <code>rm $f</code> ne yapar?</p>
+<ol>
+<li data-why="Bunun için &quot;$f&quot; yazmalıydınız."><code>my file</code> dosyasını siler</li>
+<li><code>my</code> ve <code>file</code> adlı iki dosyayı silmeye çalışır</li>
+<li data-why="Satır geçerlidir, tehlikesi de budur.">Yazım hatası verir</li>
+</ol>
+<div class="explain">Tırnaksız değişken, değeri konduktan sonra boşluklardan bölünür. Kural: değişkeni her zaman <code>"$f"</code> diye yazın.</div>
+</div>
+<h2 id="grep">grep: satır arar</h2>
+<p><code>grep desen dosya</code>, deseni <strong>içeren</strong> satırları yazdırır. Desen artık bir <em>düzenli ifadedir</em>. <code>egrep</code> (<code>grep -E</code>) <code>+ ? | ( ) { }</code> işaretlerini de özel sayar; bu derste onu kullanıyoruz. Deseni her zaman tek tırnağa alın.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yazım</th><th>Anlamı</th><th>Jokerde karşılığı</th></tr></thead><tbody><tr><td><code>.</code></td><td>herhangi bir karakter</td><td><code>?</code></td></tr><tr><td><code>x*</code></td><td><strong>öncekinden</strong> sıfır ya da daha çok</td><td>–</td></tr><tr><td><code>x+</code></td><td>öncekinden bir ya da daha çok</td><td>–</td></tr><tr><td><code>x?</code></td><td>önceki var ya da yok</td><td>–</td></tr><tr><td><code>.*</code></td><td>herhangi bir şey</td><td><code>*</code></td></tr><tr><td><code>[^0-9]</code></td><td>kümede olmayan bir karakter</td><td><code>[!0-9]</code></td></tr><tr><td><code>x{3}</code> <code>x{2,}</code> <code>x{2,4}</code></td><td>3 kez, en az 2 kez, 2–4 kez</td><td>–</td></tr><tr><td><code>a&#124;b</code> <code>(ab)+</code></td><td>ya a ya b; gruplama</td><td>–</td></tr><tr><td><code>^x</code> <code>x$</code></td><td>satırın başı, sonu</td><td>–</td></tr></tbody></table></div>
+<p>Aşağıda deseni değiştirin; uyan yerler boyanır, alttaki açıklama deseni parça parça okur.</p>
+<div data-widget="regex" data-pattern="ab*c?" data-lines="ac¦abc¦abbbd¦xyz¦a*c" data-title="Yıldız öncekini tekrarlar"></div>
+<div class="quiz" data-answer="3">
+<p><code>egrep 'a*'</code> hangi satırları yazdırır?</p>
+<ol>
+<li data-why="Bu joker yıldızıdır.">a ile başlayanları</li>
+<li data-why="Yıldız sıfır tekrarı da kabul eder.">İçinde a olanları</li>
+<li>Hepsini</li>
+<li data-why="Her satırda sıfır tane a bulunur.">Hiçbirini</li>
+</ol>
+<div class="explain">a* boş metne de uyar ve boş metin her satırda vardır. “En az bir” istiyorsanız a+ yazın.</div>
+</div>
+<h2 id="words">-w ve -x</h2>
+<p><code>grep</code> satırın herhangi bir parçasıyla yetinir. <code>-w</code>, uyan parçanın <strong>tam bir kelime</strong> olmasını ister: iki yanında harf, rakam ya da <code>_</code> olmamalıdır. <code>-x</code> ise <strong>bütün satırın</strong> uymasını ister. <code>-i</code> büyük–küçük ayrımını kaldırır, <code>-v</code> uymayanları yazdırır, <code>-c</code> sayar.</p>
+<div data-widget="regex" data-pattern="File[0-9]?" data-opts="w" data-lines="File¦File1¦File12¦my File is here¦_File¦File-3" data-title="-w'yi açıp kapatın"></div>
+<div class="callout example" data-label="Sınav sorusunu desene çevirmek">
+<p><em>“En az 5 karakterli, <code>a</code> ile başlayan ve rakamla biten kelimesi olan satırlar.”</em></p>
+<ol><li>Kelime dendi: <code>-w</code>.</li><li>Uçları yazın: <code>a … [0-9]</code>.</li><li>Ortada en az 5 − 2 = 3 karakter: <code>.{3,}</code>.</li><li>Ama <code>.</code> boşluğa da uyar, o zaman iki kelimeye yayılır. Kelime karakteri isteyin: <code>&#91;[:alnum:]_]{3,}</code>.</li></ol>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-m">egrep</i> <i class="j-t">-w</i> <i class="j-s">'a[[:alnum:]_]{3,}[0-9]'</i> <i class="j-s">"</i><i class="j-a">$f</i><i class="j-s">ilePath</i><i class="j-s">"</i></span></code></pre>
+</div>
+<h2 id="classes">Karakter sınıfları</h2>
+<p><code>[:digit:]</code>, <code>[:lower:]</code>, <code>[:upper:]</code>, <code>[:alpha:]</code>, <code>[:alnum:]</code>, <code>[:punct:]</code>, <code>[:space:]</code> birer <em>küme adıdır</em> ve köşeli ayracın <strong>içine</strong> yazılır. Bu yüzden iki kat ayraç görürsünüz: <code>&#91;[:digit:]&#93;</code> bir rakam, <code>&#91;[:digit:][:upper:]_]</code> bir rakam, bir büyük harf ya da alt çizgi, <code>[^[:digit:]&#93;</code> rakam olmayan bir karakter.</p>
+<p>Ayracın içinde <code>*</code>, <code>.</code>, <code>$</code> özel değildir; <code>[.*]</code> nokta ya da yıldızdır. Dışarıda özelliği ters bölüyle kaldırırsınız: <code>3\.14</code>. Tire iki karakterin arasında aralık demektir; kendisi gerekiyorsa başa ya da sona yazın: <code>[a-z-]</code>.</p>
+<p><strong>Bulmaca:</strong> yeşil sütundakilerin <em>hepsine</em> uyan, kırmızıdakilerin <em>hiçbirine</em> uymayan bir desen yazın.</p>
+<div data-widget="regex" data-opts="x" data-yes="0312-292-4000¦0216-555-1234" data-no="312-292-4000¦0312 292 4000¦0312-292-40001" data-sol="[0-9]{4}-[0-9]{3}-[0-9]{4}" data-title="Telefon numarası"></div>
+<div data-widget="regex" data-opts="w" data-yes="a1b¦x22y¦Q9_¦ab3cd" data-no="1ab¦ab1¦abc¦7" data-sol="&#91;[:alpha:]_]+[0-9]+&#91;[:alnum:]_]*&#91;[:alpha:]_]" data-title="Rakam var, ama ne başta ne sonda"></div>
+<div class="callout note" data-label="Bir grep numarası">
+<p>“Rakam <strong>içermeyen</strong>” iki ayrı istektir. “İçinde rakam olmayan bir kelimesi olan satır”: <code>egrep -w '&#91;[:alpha:]_]+'</code>. “Hiçbir yerinde rakam olmayan satır”: <code>egrep -v '[0-9]'</code> ya da <code>egrep -x '[^0-9]*'</code>. <code>egrep '[^0-9]'</code> ise ikisi de değildir: rakam olmayan <em>tek bir karakter</em> bulunca satırı yazdırır.</p>
+</div>
+<h2 id="tr">tr: karakter karakter çeviri</h2>
+<p><code>tr</code> düzenli ifade bilmez; iki <strong>küme</strong> alır ve birincideki her karakteri ikincide aynı sıradakiyle değiştirir. <code>-d</code> kümedekileri siler, <code>-s</code> art arda gelen aynıları teke indirir. Dosya adı almaz, yalnız standart girdiyi okur: <code>tr a b &lt; f</code>.</p>
+<div data-widget="terminal" data-files="t.txt=Hello, World 42!|a--b  c" data-try="tr 'a-z' 'A-Z' < t.txt;;tr '[:lower:][:upper:]' '[:upper:][:lower:]' < t.txt;;tr -d '[:punct:]' < t.txt;;tr -s ' ' < t.txt;;tr '0-9' '#' < t.txt;;tr ' ' '\n' < t.txt" data-side="none" data-rows="12"></div>
+<p>Windows'ta yazılmış dosyalarda satır sonu iki karakterdir (<code>\r\n</code>). Betiğiniz “<code>\r: command not found</code>” derse: <code>tr -d '\r' &lt; eski &gt; yeni</code>.</p>
+<h2>Alıştırma</h2>
+<p>İlk soruda bulunduğunuz dizinde çeşitli dosyalar var. Ötekilerde <code>words.txt</code> üzerinde çalışın; <code>cat words.txt</code> ile bakabilirsiniz.</p>
+<p><strong>1.</strong> Adı en az 3 karakter olan ve <strong>rakamla biten</strong> dosyaları listeleyin.</p>
+<div data-widget="exercise" data-name="pat-glob" data-kind="cmd"><pre class="start">ls *</pre><pre class="tests">=== karışık adlar
+touch a1 ab1 abc22 x9y File7 77 notes 123
+=== başka adlar
+touch b2 T10 _0 q__5 5q long_name_8</pre><pre class="solution">ls ??*[0-9]</pre></div>
+<p><strong>2.</strong> <code>High</code> ile başlayan ve en az 6 karakterli bir kelimesi olan satırları bulun.</p>
+<div data-widget="exercise" data-name="pat-high" data-kind="cmd" data-setup="words"><pre class="start">egrep 'High' words.txt</pre><pre class="tests">=== words.txt
+true
+=== başka satırlar
+printf 'Highs and lows\nMyHighway\na High1x b\nHigh\n' &gt; words.txt</pre><pre class="solution">egrep -w 'High[[:alnum:]_]{2,}' words.txt</pre></div>
+<p><strong>3.</strong> En az iki alt çizgi içeren bir <strong>kelimesi</strong> olan satırları bulun.</p>
+<div data-widget="exercise" data-name="pat-under" data-kind="cmd" data-setup="words"><pre class="start">egrep '_' words.txt</pre><pre class="tests">=== words.txt
+true
+=== iki ayrı kelime
+printf 'a_b c_d\n__\nx_y_z\n_ _\n' &gt; words.txt</pre><pre class="solution">egrep '_[[:alnum:]_]*_' words.txt</pre></div>
+<p><strong>4.</strong> <code>words.txt</code>'yi, noktalama işaretlerini silip bütün harfleri büyüterek <code>clean.txt</code>'ye yazın.</p>
+<div data-widget="exercise" data-name="pat-tr" data-kind="cmd" data-setup="words"><pre class="start">tr words.txt</pre><pre class="tests"></pre><pre class="solution">tr -d '[:punct:]' &lt; words.txt | tr '[:lower:]' '[:upper:]' &gt; clean.txt</pre></div>
+<div data-widget="drill" data-topic="patterns"></div>
+
+</div></main>
+</body>
+</html>

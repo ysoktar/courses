@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Introduction to C · Systems Programming</title>
+<meta name="description" content="The four steps of compiling, types and their sizes, char, printf and scanf, conversions.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="c-basics">
+<main><div class="content">
+
+<h1>Introduction to C</h1>
+<p class="lead">If you know Java you can read half of C: <code>if</code>, <code>for</code> and <code>{ }</code> are the same. The other half is what Java did for you: checking bounds, giving first values, collecting memory. C does none of it, and does not tell you either.</p>
+<div class="callout goals"><ul>
+<li>name the stages from a .c file to a running program</li>
+<li>know the limits of the integer types and what overflow does</li>
+<li>predict the results of divisions and conversions</li>
+<li>use printf and scanf with the right specifiers</li>
+<li>show why macros need brackets</li>
+</ul></div>
+<h2 id="first">A first program</h2>
+<div data-widget="c" data-title="hello.c" data-open="run"><pre>#include &lt;stdio.h&gt;          // the declaration of printf is in here
+
+int main(void) {            // where every program starts
+  int year = 1972;
+  printf("C was born in %d.\n", year);
+  return 0;                 // the exit status for the shell: 0 = success
+}</pre></div>
+<p>There are no classes and no <code>new</code>; a program is made of <strong>functions</strong>. The number that <code>main</code> returns is <code>$?</code> in the shell. With “Edit” you change the code and with “Step by step” you watch the memory; these buttons are on every C example.</p>
+<h2 id="stages">The four stages of gcc</h2>
+<figure class="draw">
+<svg viewBox="0 0 640 120" role="img" aria-label="From main.c to a.out"><g fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.6"><rect x="78" y="25" width="92" height="44" rx="9"/><rect x="228" y="25" width="92" height="44" rx="9"/><rect x="378" y="25" width="92" height="44" rx="9"/><rect x="515" y="25" width="78" height="44" rx="9"/></g><g stroke="var(--text-2)" stroke-width="1.7" fill="none"><path d="M54 47H74m-7-5 7 5-7 5M170 47H224m-7-5 7 5-7 5M320 47H374m-7-5 7 5-7 5M470 47H511m-7-5 7 5-7 5M593 47H609m-7-5 7 5-7 5M554 100V73m-5 8 5-8 5 8"/></g><g font-size="13" text-anchor="middle" fill="var(--text)"><text x="124" y="52">preprocessor</text><text x="274" y="52">compiler</text><text x="424" y="52">assembler</text><text x="554" y="52">linker</text><g font-family="var(--mono)" font-size="12.5"><text x="26" y="52">main.c</text><text x="197" y="38">.i</text><text x="347" y="38">.s</text><text x="491" y="38">.o</text><text x="625" y="38">a.out</text></g><g font-family="var(--mono)" font-size="12" fill="var(--text-2)"><text x="124" y="90">gcc -E</text><text x="274" y="90">gcc -S</text><text x="424" y="90">gcc -c</text></g><text x="554" y="115" font-size="12" fill="var(--text-2)">other .o files, libc, -lm</text></g></svg>
+<figcaption><code>gcc main.c</code> does all four. The options below stop there, so you can look at the file in between.</figcaption>
+</figure>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Stage</th><th>What it does</th><th>Its typical error</th></tr></thead><tbody><tr><td>Preprocessor</td><td>pastes the file in place of <code>#include</code>, replaces <code>#define</code> names</td><td><code>No such file or directory</code></td></tr><tr><td>Compiler</td><td>turns C into assembly; checks the types</td><td><code>expected ';'</code>, <code>undeclared</code></td></tr><tr><td>Assembler</td><td>machine code: the <code>.o</code> file</td><td>–</td></tr><tr><td>Linker</td><td>joins <code>.o</code> files and libraries</td><td><code>undefined reference to 'f'</code></td></tr></tbody></table></div>
+<p>Knowing which stage complains is half the work. “undeclared” → the <em>compiler</em> does not know the name: a declaration or <code>#include</code> is missing. “undefined reference” → it is declared, but the <em>linker</em> cannot find its body: you forgot a <code>.c</code> file or a library such as <code>-lm</code>.</p>
+<div data-widget="terminal" data-try="gcc main.c;;gcc -c main.c area.c;;ls;;gcc main.o area.o -o area;;./area;;gcc -Wall main.c area.c -o area && ./area" data-rows="14" data-title="A program of two files"><pre data-file="main.c">#include &lt;stdio.h&gt;
+#include "area.h"
+
+int main(void) {
+  printf("%.2f\n", area(2));
+  return 0;
+}</pre><pre data-file="area.h">#define PI 3.14159
+double area(double r);</pre><pre data-file="area.c">#include "area.h"
+
+double area(double r) { return PI * r * r; }</pre></div>
+<p><strong>Always compile with <code>-Wall</code>.</strong> In C most warnings are real mistakes.</p>
+<h2 id="types">Types and overflow</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Type</th><th>Bytes*</th><th>Range</th><th>Specifier</th></tr></thead><tbody><tr><td><code>char</code></td><td>1</td><td>−128 … 127</td><td><code>%c</code> character, <code>%d</code> number</td></tr><tr><td><code>short</code></td><td>2</td><td>−32 768 … 32 767</td><td><code>%hd</code></td></tr><tr><td><code>int</code></td><td>4</td><td>≈ ±2.1·10⁹</td><td><code>%d</code>, <code>%x</code> hex</td></tr><tr><td><code>unsigned int</code></td><td>4</td><td>0 … 4 294 967 295</td><td><code>%u</code></td></tr><tr><td><code>long</code></td><td>8</td><td>≈ ±9.2·10¹⁸</td><td><code>%ld</code></td></tr><tr><td><code>size_t</code></td><td>8</td><td>the type of <code>sizeof</code>, unsigned</td><td><code>%zu</code></td></tr><tr><td><code>float</code>, <code>double</code></td><td>4, 8</td><td>≈ 7 and ≈ 16 significant digits</td><td><code>%f</code>, double in scanf: <code>%lf</code></td></tr></tbody></table></div>
+<p>* On 64-bit Linux. The C standard only promises minimum ranges; ask <code>sizeof</code> for the exact size. With <code>n</code> bits you write \(2^n\) different values. In signed types the leftmost bit is worth \(-2^{n-1}\) (two's complement).</p>
+<div data-widget="bits" data-value="200" data-from="int" data-to="char"></div>
+<div class="quiz" data-answer="2">
+<p>What does <code>char c = 127; c = c + 1; printf("%d", c);</code> print?</p>
+<ol>
+<li data-why="It does not fit in a char.">128</li>
+<li>−128</li>
+<li data-why="That would be 255 + 1 in an unsigned byte.">0</li>
+<li data-why="C does not report overflow.">It fails</li>
+</ol>
+<div class="explain">The sum is done as int: 128 = 1000 0000. Its last 8 bits read as signed are −128.</div>
+</div>
+<div class="callout warning" data-label="Undefined behaviour">
+<p>Reading a local variable that was given no value, overflowing an <code>int</code>, leaving an array are all <strong>undefined behaviour</strong>: the compiler may assume anything, the program may work today and crash tomorrow. The C machine of this site catches such moments and tells you; a real machine is mostly silent.</p>
+</div>
+<div data-widget="vary" data-title="A variable read before it has a value" data-any><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  int sum⟪;¦ = 0;⟫
+  for (int i = 1; i &lt;= 3; i++) sum += i;
+  printf("%d\n", sum);
+  return 0;
+}</pre></div>
+<h2 id="casting">In which type is it computed?</h2>
+<p>The type of an operation is decided by <strong>its two sides</strong>, not by where the result goes. The quotient of two <code>int</code>s is an <code>int</code>; the fraction is thrown away. If one is a <code>double</code>, the other is converted to <code>double</code>.</p>
+<div data-widget="vary" data-title="Four divisions"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  int a = ⟪7¦-7⟫, b = 2;
+  double x = ⟪a / b¦(double) a / b¦(double) (a / b)¦a / 2.0⟫;
+  printf("%.2f %d\n", x, a % b);
+  return 0;
+}</pre></div>
+<p><code>double → int</code> does not round, it <strong>cuts</strong>: <code>(int) 2.99</code> = 2. Characters are small integers too: <code>'a' + 1</code> = <code>'b'</code>, <code>c - '0'</code> is the value of a digit character, <code>c - 'a' + 'A'</code> is the capital letter. In an exam write <code>'A'</code>, not <code>65</code>.</p>
+<h2 id="io">printf and scanf</h2>
+<div data-widget="c" data-title="Formatted output" data-open="run"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  int n = 12345; double x = 1.23456789; char c = 'A';
+  printf("[%d] [%8d] [%-8d] [%08d]\n", n, n, n, n);
+  printf("[%f] [%.2f] [%8.3f] [%e]\n", x, x, x, x);
+  printf("[%c] [%d] [%x] [%s] [%%]\n", c, c, n, "text");
+  return 0;
+}</pre></div>
+<p>You give <code>scanf</code> the <strong>address</strong> of the variable (<code>&amp;x</code>); topic 11 shows why. It returns how many values it could read; <code>EOF</code> (−1) when the input is over. A program that does not test this goes on with the old value when the input is wrong.</p>
+<div data-widget="c" data-title="Change the input" data-stdin="12 3.5 x|7 oops"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  int n = -1; double d = -1; char c = '?';
+  int k = scanf("%d %lf %c", &amp;n, &amp;d, &amp;c);
+  printf("read %d: %d %.1f %c\n", k, n, d, c);
+  k = scanf("%d %lf", &amp;n, &amp;d);
+  printf("read %d: %d %.1f\n", k, n, d);
+  return 0;
+}</pre></div>
+<p><code>%d</code>, <code>%lf</code> and <code>%s</code> skip white space in front; <strong><code>%c</code> does not</strong> and even reads the newline. That is why we put a space before it: <code>" %c"</code>.</p>
+<h2 id="macros">Macros replace text</h2>
+<p><code>#define</code> computes nothing: before compiling begins it puts <strong>text</strong> where the name was. That is how <code>CUBED(1 + 2)</code> becomes <code>1 + 2 * 1 + 2 * 1 + 2</code>.</p>
+<div data-widget="vary" data-title="What the brackets do"><pre>#include &lt;stdio.h&gt;
+#define CUBED(x) ⟪x * x * x¦(x * x * x)¦((x) * (x) * (x))⟫
+int main(void) {
+  printf("%d\n", ⟪CUBED(3)¦CUBED(1 + 2)¦54 / CUBED(3)⟫);
+  return 0;
+}</pre></div>
+<p>The rule: brackets round every parameter and round the whole. Even that does not save <code>CUBED(i++)</code>: <code>i</code> goes up three times. Write a function where you can; for constants use <code>#define SIZE 10</code> or <code>const int</code>.</p>
+<h2>Practice</h2>
+<p><strong>1.</strong> <code>digit</code>: return the value of a digit character, or −1 if it is no digit. Do not write the number of a character (such as 48).</p>
+<div data-widget="exercise" data-name="cb-digit"><pre class="start">int digit(char c) {
+  return c;
+}</pre><pre class="tests">=== digit('7')
+#include &lt;stdio.h&gt;
+int main(void) { printf("%d\n", digit('7')); }
+=== digit('0'), digit('9')
+#include &lt;stdio.h&gt;
+int main(void) { printf("%d %d\n", digit('0'), digit('9')); }
+=== digit('x'), digit(' ')
+#include &lt;stdio.h&gt;
+int main(void) { printf("%d %d\n", digit('x'), digit(' ')); }</pre><pre class="solution">int digit(char c) {
+  if (c &gt;= '0' &amp;&amp; c &lt;= '9') return c - '0';
+  return -1;
+}</pre></div>
+<p><strong>2.</strong> <code>average</code>: return the average of two integers with its fraction.</p>
+<div data-widget="exercise" data-name="cb-average"><pre class="start">double average(int a, int b) {
+  return (a + b) / 2;
+}</pre><pre class="tests">=== average(3, 4)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%.2f\n", average(3, 4)); }
+=== average(-1, 0)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%.2f\n", average(-1, 0)); }
+=== average(2000000000, 2000000000)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%.2f\n", average(2000000000, 2000000000)); }</pre><pre class="solution">double average(int a, int b) {
+  return ((double) a + b) / 2;       // the sum is double too: no overflow
+}</pre></div>
+<div data-widget="drill" data-topic="c-basics"></div>
+
+</div></main>
+</body>
+</html>

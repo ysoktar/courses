@@ -30,3 +30,10 @@ test("a terminal compiles and runs a program", () => {
   let o = ""; const t = new Terminal({ files: { "a.c": "#include <stdio.h>\nint main() { int x; scanf(\"%d\", &x); printf(\"%d\\n\", x * 2); return 3; }\n" }, onout: (s) => { o += s; } });
   t.run(1000); t.enter("gcc a.c -o a && ./a; echo $?"); t.run(1e5); t.k.type("21\n"); t.run(1e5); assert.equal(decode(o), "42\n3\n"); t.enter("exit"); t.run(1e5); assert.ok(t.over);
 });
+
+test("threads: an unprotected counter loses increments, a protected one never does", () => {
+  const src = (body) => `#include <stdio.h>\n#include <pthread.h>\nint count = 0;\npthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;\nvoid *work(void *arg) {\n  for (int i = 0; i < 100; i++) { ${body} }\n  return NULL;\n}\nint main(void) {\n  pthread_t a, b;\n  pthread_create(&a, NULL, work, NULL); pthread_create(&b, NULL, work, NULL);\n  pthread_join(a, NULL); pthread_join(b, NULL);\n  printf("%d", count);\n  return 0;\n}\n`;
+  const all = (body) => Array.from({ length: 12 }, (_, i) => Number(decode(runC(src(body), { seed: (i + 1) * 7919 }).kernel.stdout)));
+  for (const body of ["count++;", "count += 1;", "count = count + 1;"]) assert.ok(all(body).some((n) => n < 200), body);
+  assert.deepEqual(new Set(all("pthread_mutex_lock(&m); count++; pthread_mutex_unlock(&m);")), new Set([200]));
+});

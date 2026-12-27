@@ -36,7 +36,7 @@ function value(x, pre, known) {
 function places(proc) {
   const out = new Set(), go = (x) => { if (!x) return; out.add(x.a); for (const y of x.items ?? []) go(y); for (const [, y] of x.rows ?? []) go(y); };
   for (const th of proc.threads) for (const f of th.frames) for (const v of f.vars) go(v.node);
-  if (proc.argv) out.add(proc.argv.a), go(proc.argv); for (const v of proc.statics) go(v.node); for (const b of proc.heap) { out.add(b.a); go(b.node); } return out;
+  go(proc.argv); for (const v of proc.statics) go(v.node); for (const b of proc.heap) { out.add(b.a); go(b.node); } return out;
 }
 const row = (v, pre, known) => h("tr", {}, h("th", { title: v.type }, v.name, v.fn && h("small", {}, ` ${v.fn}`)), h("td", {}, node(v.node, pre, known)));
 function processView(proc, current, many) {

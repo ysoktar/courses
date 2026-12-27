@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Introduction to Linux · Systems Programming</title>
+<meta name="description" content="What systems programming is, what the kernel and the shell do, how to read a command, paths.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="linux">
+<main><div class="content">
+
+<h1>Introduction to Linux</h1>
+<p class="lead">You press a key and a letter appears. Between the two there are a kernel, a shell, a terminal and dozens of processes. This course opens up that world in between: first you use it with commands, then you write such commands yourself in C.</p>
+<div class="callout goals"><ul>
+<li>tell system software from application software</li>
+<li>keep the jobs of kernel, shell and terminal apart</li>
+<li>read a command as command, options and arguments</li>
+<li>walk the file tree with absolute and relative paths</li>
+</ul></div>
+<h2 id="systems">What is systems programming?</h2>
+<p>A word processor serves a <strong>person</strong>; it is an application. An operating system, a compiler, a shell, a device driver or a database engine serves <strong>other programs</strong>; these are system software. Whoever writes them knows the hardware: how memory is laid out, what a system call costs, when a process waits.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Application programming</th><th>Systems programming</th></tr></thead><tbody><tr><td>Serves whom?</td><td>the user</td><td>other software</td></tr><tr><td>Languages</td><td>Java, Python, JavaScript</td><td>C, C++, Rust, a little assembly</td></tr><tr><td>Memory</td><td>the garbage collector looks after it</td><td>you take it and you give it back</td></tr><tr><td>Debugging</td><td>comfortable tools</td><td>often only log files</td></tr></tbody></table></div>
+<h2 id="kernel">Kernel, shell, terminal</h2>
+<figure class="draw">
+<svg viewBox="0 0 520 210" role="img" aria-label="The layers"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"><rect x="20" y="10" width="110" height="40" rx="8"/><rect x="145" y="10" width="110" height="40" rx="8"/><rect x="270" y="10" width="110" height="40" rx="8"/><rect x="395" y="10" width="105" height="40" rx="8"/><rect x="20" y="166" width="480" height="36" rx="8"/></g><rect x="20" y="88" width="480" height="50" rx="8" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.8"/><g stroke="var(--accent)" stroke-width="1.8" fill="none"><path d="M75 50V84m-4-6 4 6 4-6M200 50V84m-4-6 4 6 4-6M325 50V84m-4-6 4 6 4-6M447 50V84m-4-6 4 6 4-6"/></g><path d="M260 138V162m-4-6 4 6 4-6" stroke="var(--text-2)" stroke-width="1.8" fill="none"/><g font-size="14" fill="var(--text)" text-anchor="middle"><text x="75" y="35">shell</text><text x="200" y="35">ls, cat, gcc</text><text x="325" y="35">browser</text><text x="447" y="35">your program</text><text x="260" y="110" font-weight="650">kernel</text><text x="260" y="128" font-size="12" fill="var(--text-2)">processes · memory · files · drivers</text><text x="260" y="189">hardware: processor, memory, disk, network</text></g><text x="137" y="74" font-size="12" fill="var(--text-2)" text-anchor="middle">system calls</text></svg>
+<figcaption>The shell is not part of the kernel: it stands upstairs with the other programs and uses the same door.</figcaption>
+</figure>
+<ul><li>The <strong>kernel</strong> manages the hardware: it shares out memory, gives processes their turn, writes files to disk. Programs ask it for work with <em>system calls</em>.</li><li>The <strong>shell</strong> is an ordinary program: it reads a line, finds the command, runs it and waits for it to end.</li><li>The <strong>terminal</strong> is the window that shows letters and passes on keys. It knows none of the commands.</li></ul>
+<div class="quiz" data-answer="3">
+<p>You typed <code>ls</code> and pressed Enter. Who starts the program <code>ls</code>?</p>
+<ol>
+<li data-why="The terminal only carries letters.">The terminal</li>
+<li data-why="The kernel works only when it is asked.">The kernel, by itself</li>
+<li>The shell, by asking the kernel</li>
+</ol>
+<div class="explain">The shell reads the line, finds the program and runs it with two system calls (fork and exec). You will write that yourself in topic 17.</div>
+</div>
+<h2 id="history">From Unix to Linux</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Year</th><th>What happened?</th></tr></thead><tbody><tr><td>1969</td><td>Ken Thompson and Dennis Ritchie begin Unix at Bell Labs.</td></tr><tr><td>1973</td><td>The kernel is rewritten in C. Now it can move to other machines; that is what C was made for.</td></tr><tr><td>1983</td><td>Richard Stallman starts the GNU project for a free Unix: gcc, bash, coreutils. The one piece missing is a kernel.</td></tr><tr><td>1987</td><td>Andrew Tanenbaum writes Minix for teaching operating systems.</td></tr><tr><td>1991</td><td>Linus Torvalds, a student in Helsinki, announces the Linux kernel.</td></tr><tr><td>1992</td><td>Linux is released under the GNU licence and becomes a complete system together with the GNU tools.</td></tr></tbody></table></div>
+<p>A <strong>distribution</strong> (Ubuntu, Debian, Fedora, Kali …) is the kernel, the tools, a shell and a desktop packed together. The kernel is Linux in all of them. There are several shells too: <code>sh</code> was the first, <code>bash</code> extends it and is the default in most distributions, <code>zsh</code> is the default in Kali and macOS.</p>
+<h2 id="command">The parts of a command</h2>
+<p>The shell splits the line at the spaces. The first word is the <strong>command</strong>, the rest are its <strong>arguments</strong>. Those that begin with <code>-</code> are called <strong>options</strong>; that is only a habit, the command gives them their meaning. One-letter options can be joined: <code>ls -l -a</code> is <code>ls -la</code>.</p>
+<div data-widget="expand" data-line="ls   -la    a.txt" data-title="What reaches the command?"></div>
+<p>How many spaces you type does not matter, <em>whether</em> you type one does: <code>ls-l</code> is one word, and there is no such command. Upper and lower case differ too: <code>LS</code> is not found.</p>
+<h2 id="tree">The file tree and paths</h2>
+<p>All files live in one tree whose root is <code>/</code>. There are two ways to name a file:</p>
+<ul><li>An <strong>absolute path</strong> begins with <code>/</code> and means the same place wherever you are: <code>/home/student/lab/readme</code>.</li><li>A <strong>relative path</strong> starts from the directory you are in: <code>lab/readme</code>, <code>../notes</code>.</li></ul>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Written</th><th>Meaning</th></tr></thead><tbody><tr><td><code>.</code></td><td>the directory you are in</td></tr><tr><td><code>..</code></td><td>the directory above it</td></tr><tr><td><code>~</code></td><td>your home directory</td></tr><tr><td><code>/</code></td><td>the root</td></tr><tr><td><code>cd -</code></td><td>go back to the previous directory</td></tr></tbody></table></div>
+<figure class="draw">
+<svg viewBox="0 0 640 250" role="img" aria-label="The tree of the directory lab"><g stroke="var(--axis)" stroke-width="1.6" fill="none"><path d="M320 30V44M110 44H560M110 44V58M320 44V58M480 44V58M560 44V58M110 82V96M40 96H176M40 96V108M96 96V108M176 96V108M176 132V146M150 146H210M150 146V158M210 146V158M210 182V200M320 82V96M262 96H400M262 96V108M330 96V108M400 96V108M262 132V150M400 132V146M360 146H430M360 146V158M430 146V158M430 182V200M480 82V96M462 96H514M462 96V108M514 96V108"/><path d="M262 146V158" stroke="none"/></g><g font-size="13" text-anchor="middle" fill="var(--text)"><g font-weight="650"><text x="320" y="24">lab</text><text x="110" y="75">blue</text><text x="320" y="75" fill="var(--link)">red ◂</text><text x="480" y="75">green</text><text x="176" y="125">deep</text><text x="262" y="125">old</text><text x="400" y="125">new</text><text x="210" y="175">er</text><text x="430" y="175">draft</text></g><g fill="var(--text-2)"><text x="566" y="75">readme</text><text x="40" y="125">a1</text><text x="96" y="125">b22</text><text x="150" y="175" text-anchor="end">c333.txt</text><text x="210" y="216">d4</text><text x="330" y="125">report</text><text x="276" y="163" font-size="12">log1 log22 notes</text><text x="352" y="175">n1.txt</text><text x="430" y="216">v2.txt</text><text x="462" y="125">leaf.c</text><text x="522" y="125">tree.h</text></g></g></svg>
+<figcaption>Bold names are directories; the shell stands in <code>red</code>.</figcaption>
+</figure>
+<p>The terminal below holds this tree and you are in <code>lab/red</code>. Say what each command will show before you run it. <kbd>Tab</kbd> completes a name, <kbd>↑</kbd> brings back the previous command.</p>
+<div data-widget="terminal" data-setup="lab" data-try="pwd;;ls;;ls -l old;;cat ../readme;;cd ../blue/deep;;ls ..;;cd ~;;cd -" data-rows="13"></div>
+<div class="quiz" data-answer="2">
+<p>You are in <code>lab/red</code>. Which is the relative path of <code>a1</code> in <code>blue</code>?</p>
+<ol>
+<li data-why="There is no blue inside red."><code>blue/a1</code></li>
+<li><code>../blue/a1</code></li>
+<li data-why="This names a directory in the root."><code>/blue/a1</code></li>
+<li data-why="You went up one level too many."><code>../../blue/a1</code></li>
+</ol>
+<div class="explain">Go up to the directory they share (<code>..</code> = lab), then down. When an exam does not give you the full path, this is always the way.</div>
+</div>
+<h2 id="help">Where is help?</h2>
+<p><code>man ls</code> opens the manual (on a real Linux; leave it with <kbd>q</kbd>), <code>ls --help</code> prints a summary, <code>type ls</code> says where a command comes from. Leave with <code>exit</code> or <kbd>Ctrl</kbd>+<kbd>D</kbd>; stop a running program with <kbd>Ctrl</kbd>+<kbd>C</kbd>.</p>
+<div class="callout note" data-label="On your own computer">
+<p>On Windows install <strong>WSL</strong> (<code>wsl --install</code>); on macOS the Terminal is a Unix shell already. The terminal on this site is a small Linux inside your browser: break it as you like, “Start over” brings everything back.</p>
+</div>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> you are in <code>lab/red</code>. List what is in <code>blue/deep/er</code> with a single command and without changing your directory.</p>
+<div data-widget="exercise" data-name="linux-ls" data-kind="cmd" data-setup="lab"><pre class="start">ls</pre><pre class="tests"></pre><pre class="solution">ls ../blue/deep/er</pre></div>
+<p><strong>Write it:</strong> make the directory <code>ders/hafta1</code> in your home directory, go into it and print where you are.</p>
+<div data-widget="exercise" data-name="linux-mkdir" data-kind="cmd" data-setup="lab"><pre class="start"># you are in lab/red now</pre><pre class="tests"></pre><pre class="solution">mkdir -p ~/ders/hafta1
+cd ~/ders/hafta1
+pwd</pre></div>
+<div data-widget="drill" data-topic="linux"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İşaretçiler · Sistem Programlama</title>
+<meta name="description" content="&amp; ve *, adresle çağrı, işaretçi aritmetiği, const, argv, fonksiyon işaretçileri.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pointers">
+<main><div class="content">
+
+<h1>İşaretçiler</h1>
+<p class="lead">Bellek numaralı kutulardan oluşan uzun bir sıradır. İşaretçi, içinde <em>bir kutu numarası</em> yazan kutudur. Hepsi bu. Zor olan fikir değil, <code>*</code> işaretinin üç ayrı işte kullanılmasıdır; onları ayırınca iş biter.</p>
+<div class="callout goals"><ul>
+<li>& ve * işlemlerini kutu ve ok çizerek okumak</li>
+<li>Çağıranın değişkenini değiştiren fonksiyon yazmak</li>
+<li>İşaretçi aritmetiğinin neden sizeof kadar ilerlediğini bilmek</li>
+<li>const'un yerine göre anlamını söylemek</li>
+<li>argv ve fonksiyon işaretçisi kullanmak</li>
+</ul></div>
+<h2 id="basics">Adres almak, adrese gitmek</h2>
+<div data-widget="c" data-title="Kutular ve oklar" data-open="step" data-at="5"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  int x = 5, y = 7;
+  int *p = &amp;x;        // p'ye x'in adresini koy
+  *p = 6;             // p'nin gösterdiği kutuya 6 yaz
+  p = &amp;y;             // ok artık y'yi gösterir
+  *p = *p + x;
+  printf("%d %d\n", x, y);
+  return 0;
+}</pre></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yazım</th><th>Okunuşu</th></tr></thead><tbody><tr><td><code>int *p;</code></td><td><strong>tanım</strong>: p, bir int'in adresini tutar</td></tr><tr><td><code>*p</code></td><td><strong>gitmek</strong>: p'nin gösterdiği kutu (okunur ya da yazılır)</td></tr><tr><td><code>a * b</code></td><td>çarpma: iki yanında da değer var</td></tr><tr><td><code>&amp;x</code></td><td>x'in adresi; <code>&amp;5</code> olmaz, 5'in kutusu yok</td></tr></tbody></table></div>
+<div class="callout warning" data-label="İki satır, iki farklı iş">
+<p><code>int *p = &amp;x;</code> satırında <code>*p</code>'ye değil <strong><code>p</code>'ye</strong> değer verilir; yıldız türün parçasıdır. Sonradan yazacağınız <code>p = &amp;x;</code> ile aynıdır, <code>*p = &amp;x;</code> ile değil. Bir de: <code>int* a, b;</code> tanımında <code>b</code> işaretçi değildir.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p><code>int a = 1, b = 2, *p = &amp;a, *q = &amp;b; *p = *q; p = q; *p = 9;</code> sonunda a ve b?</p>
+<ol>
+<li data-why="p artık b'yi gösteriyor.">9, 2</li>
+<li data-why="*p = *q değeri kopyalar, a'yı b'ye bağlamaz.">9, 9</li>
+<li>2, 9</li>
+<li data-why="*p = *q satırı a'yı değiştirdi.">1, 9</li>
+</ol>
+<div class="explain"><code>*p = *q</code> kutunun içini, <code>p = q</code> oku kopyalar. İkisini ayırmanın yolu çizmektir.</div>
+</div>
+<h3 id="null">NULL</h3>
+<p>“Hiçbir yeri göstermiyor” demenin yolu <code>NULL</code>'dır. İlk değeri olmayan işaretçi NULL değildir, <strong>rastgele</strong> bir adrestir ve çok daha tehlikelidir. Bu yüzden tanımlarken ya gerçek bir adres ya NULL verin; kullanmadan önce sınayın. NULL'a gitmek programı <em>Segmentation fault</em> ile bitirir; bu iyi haberdir, hata hemen görünür.</p>
+<h2 id="swap">Çağıranın kutusuna yazmak</h2>
+<p>C'de argüman hep kopyadır. Kopyalanan bir <strong>adres</strong> ise, kopya da aynı kutuyu gösterir. <code>scanf("%d", &amp;x)</code> bunun için adres ister.</p>
+<div data-widget="vary" data-title="Hangisi yer değiştirir?"><pre>#include &lt;stdio.h&gt;
+void swap(int *a, int *b) {
+  ⟪int t = *a; *a = *b; *b = t;¦int *t = a; a = b; b = t;⟫
+}
+int main(void) {
+  int x = 1, y = 2;
+  swap(&amp;x, &amp;y);
+  printf("%d %d\n", x, y);
+  return 0;
+}</pre></div>
+<p>İkincisi yalnız <em>kopya okları</em> değiştirir; fonksiyon bitince onlar da gider. Genel kural: çağıranın <code>T</code> türünden bir değişkenini değiştirecekseniz parametre <code>T *</code> olmalıdır. Değiştireceğiniz şey bir işaretçiyse <code>int **</code> gerekir; bağlı listede (16. konu) tam bunu yapacağız.</p>
+<div data-widget="c" data-title="Çift yıldız" data-open="step" data-at="6"><pre>#include &lt;stdio.h&gt;
+void toLarger(int **p, int *q) {
+  if (*q &gt; **p)
+    *p = q;                    // çağıranın okunu çevir
+}
+int main(void) {
+  int a = 3, b = 8, *best = &amp;a;
+  toLarger(&amp;best, &amp;b);
+  printf("%d\n", *best);
+  return 0;
+}</pre></div>
+<div class="callout warning" data-label="Yok olan kutunun adresi">
+<p><code>int *f(void) { int x = 5; return &amp;x; }</code> derlenir, uyarı verir ve yanlıştır: <code>x</code> fonksiyonla birlikte yok oldu, geriye <em>sarkan</em> bir işaretçi kaldı. Yerel bir değişkenin adresini döndürmeyin.</p>
+</div>
+<h2 id="arithmetic">İşaretçi aritmetiği</h2>
+<p>Dizi adı ilk elemanın adresine dönüşür. <code>p + 1</code> bir bayt değil, <strong>bir eleman</strong> ileriyi gösterir; derleyici <code>sizeof</code> ile çarpar. Bu yüzden şu eşitlik tanım gereğidir:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">a[i]  ==  *(a + i)          &amp;a[i]  ==  a + i          q - p  ==  aradaki eleman sayısı</span></code></pre>
+<div data-widget="c" data-title="Dizide yürüyen ok" data-open="step" data-at="6"><pre>#include &lt;stdio.h&gt;
+int sum(const int *p, int n) {
+  int s = 0;
+  for (const int *end = p + n; p &lt; end; p++)
+    s += *p;
+  return s;
+}
+int main(void) {
+  int a[4] = {4, 2, 9, 1};
+  printf("%d\n", sum(a, 4));
+  printf("%d %d\n", *(a + 2), *a + 2);
+  return 0;
+}</pre></div>
+<p>Son satır bir öncelik sorusudur: <code>*(a + 2)</code> = 9, <code>*a + 2</code> = 6. Bir tane daha: <code>*p++</code> “şimdiki değeri ver, oku ilerlet”, <code>(*p)++</code> “değeri bir artır” demektir.</p>
+<div class="quiz" data-answer="2">
+<p><code>int a[5];</code> dizisi 1000 adresinde. <code>&amp;a[3]</code> ve <code>(char *) a + 3</code> hangi adreslerdir?</p>
+<ol>
+<li data-why="int 4 bayttır.">1003, 1003</li>
+<li>1012, 1003</li>
+<li data-why="char * bir bayt ilerler.">1012, 1012</li>
+<li data-why="Tam tersi.">1003, 1012</li>
+</ol>
+<div class="explain">Adım, gösterilen türün boyudur: int için 4 · 3 = 12, char için 1 · 3 = 3.</div>
+</div>
+<p>Dizi ile işaretçi aynı şey değildir: <code>a = p</code> yazamazsınız (dizi yerinden oynamaz) ve <code>sizeof a</code> bütün dizinin, <code>sizeof p</code> okun boyudur. <code>void *</code> türsüz bir adrestir; gidilemez, önce bir türe çevrilir (<code>malloc</code> bunu döndürür).</p>
+<h2 id="const">const nerede duruyor?</h2>
+<p>Sağdan sola okuyun. <code>const int *p</code>: p, <em>değişmez bir int</em>'i gösterir; <code>*p = 1</code> olmaz, <code>p++</code> olur. <code>int *const p</code>: p <em>değişmez bir ok</em>tur; <code>*p = 1</code> olur, <code>p++</code> olmaz.</p>
+<div data-widget="vary" data-title="Hangisi derlenir?"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  int a[2] = {1, 2};
+  ⟪int *p¦const int *p¦int *const p⟫ = a;
+  ⟪*p = 7;¦p++;⟫
+  printf("%d\n", *p);
+  return 0;
+}</pre></div>
+<h2 id="argv">İşaretçi dizileri ve argv</h2>
+<p><code>char *names[3]</code> üç okluk bir dizidir; her ok ayrı uzunlukta bir metni gösterebilir. <code>main</code>'in aldığı da budur: <code>argv[0]</code> programın adı, <code>argv[argc]</code> her zaman NULL. Hepsi metindir; sayı istiyorsanız <code>atoi(argv[1])</code>.</p>
+<div data-widget="c" data-title="Kabuktan main'e" data-args="12 'two words' 30" data-open="step" data-at="4"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+int main(int argc, char *argv[]) {
+  int sum = 0;
+  for (int i = 1; i &lt; argc; i++)
+    sum += atoi(argv[i]);          // sayı değilse 0
+  printf("%d arguments, sum %d\n", argc - 1, sum);
+  return 0;
+}</pre></div>
+<h2 id="functions">Fonksiyon işaretçileri</h2>
+<p>Fonksiyonun da adresi vardır; adı o adrese dönüşür. <code>int (*op)(int, int)</code>: op, iki int alıp int döndüren bir fonksiyonu gösterir. Ayraçlar şarttır; <code>int *op(int, int)</code> “int * döndüren fonksiyon” olurdu. Kullanım yerleri: menüler, <code>qsort</code>, sinyal işleyiciler, iş parçacıkları.</p>
+<div data-widget="c" data-title="Davranışı argüman olarak geçirmek" data-open="run"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+int up(const void *a, const void *b)   { return *(const int *) a - *(const int *) b; }
+int down(const void *a, const void *b) { return up(b, a); }
+void show(const int *a, int n) { for (int i = 0; i &lt; n; i++) printf("%d ", a[i]); printf("\n"); }
+
+int main(void) {
+  int a[] = {5, 2, 9, 1};
+  int (*order[2])(const void *, const void *) = {up, down};
+  for (int i = 0; i &lt; 2; i++) {
+    qsort(a, 4, sizeof a[0], order[i]);
+    show(a, 4);
+  }
+  return 0;
+}</pre></div>
+<h2>Alıştırma</h2>
+<p><strong>1.</strong> <code>minmax</code>: dizinin en küçük ve en büyük elemanını çağıranın iki değişkenine yazsın.</p>
+<div data-widget="exercise" data-name="ptr-minmax"><pre class="start">void minmax(const int *a, int n, int *min, int *max) {
+}</pre><pre class="tests">=== 4 -2 9 9 0
+#include &lt;stdio.h&gt;
+int main(void) { int a[] = {4, -2, 9, 9, 0}, lo = 99, hi = 99; minmax(a, 5, &amp;lo, &amp;hi); printf("%d %d\n", lo, hi); }
+=== 7
+#include &lt;stdio.h&gt;
+int main(void) { int a[] = {7}, lo = 0, hi = 0; minmax(a, 1, &amp;lo, &amp;hi); printf("%d %d\n", lo, hi); }
+=== -5 -9
+#include &lt;stdio.h&gt;
+int main(void) { int a[] = {-5, -9}, lo = 0, hi = 0; minmax(a, 2, &amp;lo, &amp;hi); printf("%d %d\n", lo, hi); }</pre><pre class="solution">void minmax(const int *a, int n, int *min, int *max) {
+  *min = *max = a[0];                 // 0 ile başlamayın: hepsi negatif olabilir
+  for (int i = 1; i &lt; n; i++) {
+    if (a[i] &lt; *min) *min = a[i];
+    if (a[i] &gt; *max) *max = a[i];
+  }
+}</pre></div>
+<p><strong>2.</strong> <code>find</code>: <code>x</code>'in dizideki ilk yerinin <strong>adresini</strong>, yoksa NULL döndürsün. Yerel değişken tanımlamayın.</p>
+<div data-widget="exercise" data-name="ptr-find" data-limit="vars:0"><pre class="start">#include &lt;stddef.h&gt;
+int *find(int *a, int n, int x) {
+  return a;
+}</pre><pre class="tests">=== ortada
+#include &lt;stdio.h&gt;
+int main(void) { int a[] = {3, 8, 5, 8}, *p = find(a, 4, 8); printf("%d %d\n", (int) (p - a), *p); }
+=== yok
+#include &lt;stdio.h&gt;
+int main(void) { int a[] = {3, 8, 5, 8}; printf("%s\n", find(a, 3, 7) == NULL ? "NULL" : "?"); }
+=== bulunan değişsin
+#include &lt;stdio.h&gt;
+int main(void) { int a[] = {1, 2, 3}; *find(a, 3, 3) = 30; printf("%d %d %d\n", a[0], a[1], a[2]); }</pre><pre class="solution">#include &lt;stddef.h&gt;
+int *find(int *a, int n, int x) {
+  for (; n &gt; 0; n--, a++)            // parametreler de değişkendir
+    if (*a == x) return a;
+  return NULL;
+}</pre></div>
+<p><strong>3.</strong> <code>apply</code>: dizinin her elemanını, ona <code>f</code> uygulanmış hâliyle değiştirsin.</p>
+<div data-widget="exercise" data-name="ptr-apply"><pre class="start">void apply(int *a, int n, int (*f)(int)) {
+}</pre><pre class="tests">=== kare
+#include &lt;stdio.h&gt;
+static int sq(int x) { return x * x; }
+int main(void) { int a[] = {1, -2, 3}; apply(a, 3, sq); printf("%d %d %d\n", a[0], a[1], a[2]); }
+=== eksi
+#include &lt;stdio.h&gt;
+static int neg(int x) { return -x; }
+int main(void) { int a[] = {1, -2}; apply(a, 2, neg); printf("%d %d\n", a[0], a[1]); }</pre><pre class="solution">void apply(int *a, int n, int (*f)(int)) {
+  for (int i = 0; i &lt; n; i++) a[i] = f(a[i]);
+}</pre></div>
+<div data-widget="drill" data-topic="pointers"></div>
+
+</div></main>
+</body>
+</html>

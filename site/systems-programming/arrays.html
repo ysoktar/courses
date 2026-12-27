@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diziler · Sistem Programlama</title>
+<meta name="description" content="Başlatma, sınır aşımı, fonksiyona dizi vermek, iki boyut.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="arrays">
+<main><div class="content">
+
+<h1>Diziler</h1>
+<p class="lead">Java'da dizi bir nesnedir: boyunu bilir, sınırını korur. C'de dizi, yan yana duran hücrelerden <em>başka hiçbir şey değildir</em>. Boyu bir yerde yazmaz. O bilgiyi siz taşırsınız; taşımazsanız komşu değişkenleri ezersiniz.</p>
+<div class="callout goals"><ul>
+<li>Dizi tanımlamak, ilk değer vermek, boyunu sizeof ile bulmak</li>
+<li>Sınır aşımının ne yaptığını göstermek</li>
+<li>Fonksiyona dizi geçirmenin neden kopya olmadığını açıklamak</li>
+<li>İki boyutlu dizinin bellekteki yerleşimini hesaplamak</li>
+<li>Diziler üzerinde tek geçişli algoritmalar yazmak</li>
+</ul></div>
+<h2 id="define">Tanımlama</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">int</i> a[<i class="j-n">5</i>];                       <i class="j-c">// 5 int, içleri çöp</i></span><span class="jl"><i class="j-t">int</i> b[<i class="j-n">5</i>] = {<i class="j-n">1</i>, <i class="j-n">2</i>, <i class="j-n">3</i>};           <i class="j-c">// 1 2 3 0 0  eksikler sıfır</i></span><span class="jl"><i class="j-t">int</i> c[<i class="j-n">5</i>] = {<i class="j-n">0</i>};                 <i class="j-c">// hepsi sıfır: en kısa yol</i></span><span class="jl"><i class="j-t">int</i> d[] = {<i class="j-n">4</i>, <i class="j-n">7</i>, <i class="j-n">9</i>};            <i class="j-c">// boyunu derleyici sayar: 3</i></span><span class="jl"><i class="j-t">int</i> n = <i class="j-k">sizeof</i> d / <i class="j-k">sizeof</i> d[<i class="j-n">0</i>]; <i class="j-c">// 12 / 4 = 3</i></span></code></pre>
+<p>İndis 0'dan başlar: <code>a[5]</code>'in elemanları <code>a[0]</code> … <code>a[4]</code>'tür. Boy sabit bir ifadeyse <code>#define SIZE 5</code> yazın ve hem tanımda hem döngüde kullanın. Boyu çalışırken belli olan diziler (<code>int a[n];</code>) de vardır (VLA); ilk değer verilemez ve büyükse yığını taşırır.</p>
+<h2 id="bounds">Sınırın ötesi</h2>
+<div data-widget="vary" data-title="Bir fazla" data-any><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  int a[4] = {1, 2, 3, 4}, sum = 0;
+  for (int i = 0; i ⟪&lt;¦&lt;=⟫ 4; i++) sum += a[i];
+  printf("%d\n", sum);
+  return 0;
+}</pre></div>
+<p>C sınırı <strong>denetlemez</strong>: <code>a[4]</code>, dizinin hemen ardındaki dört bayttır, orada ne varsa. Okursanız yanlış sayı, yazarsanız bozulmuş bir komşu elde edersiniz; hata çok sonra, başka bir yerde patlar. Güvenlik açıklarının çoğu bu bir satırdır (<em>buffer overflow</em>).</p>
+<h2 id="functions">Fonksiyona geçirmek</h2>
+<p>Bir ifadede geçen dizi adı, <strong>ilk elemanın adresine</strong> dönüşür. Fonksiyona giden de yalnız bu adrestir. İki sonucu vardır: fonksiyon <em>asıl diziyi</em> değiştirir ve <em>boyunu bilmez</em>.</p>
+<div data-widget="c" data-title="Aynı hücreler" data-open="step" data-at="7"><pre>#include &lt;stdio.h&gt;
+void twice(int v[], int n) {      // int *v ile aynı
+  for (int i = 0; i &lt; n; i++)
+    v[i] *= 2;
+}
+int main(void) {
+  int a[3] = {5, 6, 7};
+  twice(a, 3);
+  printf("%d %d %d\n", a[0], a[1], a[2]);
+  return 0;
+}</pre></div>
+<div class="quiz" data-answer="1">
+<p><code>void f(int v[]) { printf("%zu", sizeof v); }</code>, 100 elemanlı bir <code>int</code> dizisiyle çağrıldı. Ne yazar?</p>
+<ol>
+<li>8</li>
+<li data-why="Dizinin kendisi değil adresi geldi.">400</li>
+<li data-why="sizeof hiçbir zaman eleman saymaz.">100</li>
+<li data-why="Bu bir int'in boyu.">4</li>
+</ol>
+<div class="explain">Parametre olan v bir işaretçidir: 8 bayt. <code>sizeof v / sizeof v[0]</code> yalnız dizinin tanımlandığı blokta işe yarar; bu yüzden boyu ayrıca geçiririz.</div>
+</div>
+<p>Değiştirmeyeceğiniz dizi parametresine <code>const</code> yazın (<code>const int v[]</code>): okuyan bilir, derleyici korur.</p>
+<h2 id="two">İki boyutlu diziler</h2>
+<p><code>int m[3][4]</code>, “her biri 4 int'lik 3 satır”dır. Bellekte satırlar uç uca dizilir; <code>m[i][j]</code>'nin yeri baştan <code>i · 4 + j</code> eleman sonradır. Derleyicinin bu hesap için <strong>sütun sayısını</strong> bilmesi gerekir. O yüzden parametre <code>int m[][4]</code> diye yazılır; ilk boyut boş kalabilir, ikincisi kalamaz.</p>
+<figure class="draw">
+<svg viewBox="0 0 600 190" role="img" aria-label="Üç satır dört sütunun bellekteki yeri"><g fill="none" stroke-width="1.4"><g stroke="var(--border-strong)"><path d="M40 20H200V110H40ZM40 50H200M40 80H200M80 20V110M120 20V110M160 20V110"/></g></g><g fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.6"><rect x="120" y="50" width="40" height="30"/><rect x="276" y="140" width="44" height="30"/></g><g fill="none" stroke="var(--border-strong)" stroke-width="1.4"><path d="M12 140H540V170H12ZM56 140V170M100 140V170M144 140V170M232 140V170M276 140V170M320 140V170M364 140V170M408 140V170M452 140V170M496 140V170"/><path d="M188 134V176M364 134V176" stroke="var(--text-2)" stroke-width="2.2"/></g><path d="M140 80C140 118 290 100 297 136m-6-7 6 7 4-8" fill="none" stroke="var(--accent)" stroke-width="1.8"/><g font-size="12.5" fill="var(--text)" text-anchor="middle"><g fill="var(--text-2)"><text x="60" y="14">0</text><text x="100" y="14">1</text><text x="140" y="14">2</text><text x="180" y="14">3</text><text x="28" y="40">0</text><text x="28" y="70">1</text><text x="28" y="100">2</text><text x="100" y="187">0. satır</text><text x="276" y="187">1. satır</text><text x="452" y="187">2. satır</text></g><text x="140" y="70">m[1][2]</text><text x="298" y="160">6</text><g fill="var(--text-2)"><text x="34" y="160">0</text><text x="78" y="160">1</text><text x="122" y="160">2</text><text x="166" y="160">3</text><text x="210" y="160">4</text><text x="254" y="160">5</text><text x="342" y="160">7</text><text x="386" y="160">8</text><text x="430" y="160">9</text><text x="474" y="160">10</text><text x="518" y="160">11</text></g></g><text x="330" y="65" font-size="14" fill="var(--text)" font-family="var(--mono)">1 · 4 + 2 = 6</text></svg>
+<figcaption><code>int m[3][4]</code>: satır satır, araya boşluk girmeden.</figcaption>
+</figure>
+<div data-widget="c" data-title="Satır ve sütun toplamları" data-open="step" data-at="12"><pre>#include &lt;stdio.h&gt;
+#define ROWS 2
+#define COLS 3
+void sums(int m[][COLS], int row[], int col[]) {
+  for (int i = 0; i &lt; ROWS; i++)
+    for (int j = 0; j &lt; COLS; j++) {
+      row[i] += m[i][j];
+      col[j] += m[i][j];
+    }
+}
+int main(void) {
+  int m[ROWS][COLS] = {{1, 2, 3}, {4, 5, 6}}, r[ROWS] = {0}, c[COLS] = {0};
+  sums(m, r, c);
+  printf("rows %d %d, columns %d %d %d\n", r[0], r[1], c[0], c[1], c[2]);
+  return 0;
+}</pre></div>
+<h2 id="static">static dizi ve döndürme</h2>
+<p>Yerel bir diziyi <strong>döndüremezsiniz</strong>: fonksiyon bitince çerçevesiyle birlikte yok olur. Üç çıkış yolu vardır: çağıran diziyi verir (en yaygını), <code>static</code> tanımlarsınız (her çağrıda aynı dizi), ya da <code>malloc</code> (15. konu).</p>
+<div class="callout example" data-label="Kalıp: iki parmak">
+<p>Diziden bazı elemanları <strong>yerinde</strong> silmek için ikinci bir dizi gerekmez. Bir parmak okur, öteki yazar; yazan parmak yalnız kalanlarda ilerler. Her eleman bir kez okunur: \(O(n)\).</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">int</i> <i class="j-m">keepPositive</i>(<i class="j-t">int</i> a[], <i class="j-t">int</i> n) {</span><span class="jl">  <i class="j-t">int</i> w = <i class="j-n">0</i>;                                  <i class="j-c">// yazan parmak</i></span><span class="jl">  <i class="j-k">for</i> (<i class="j-t">int</i> r = <i class="j-n">0</i>; r &lt; n; r++)</span><span class="jl">    <i class="j-k">if</i> (a[r] &gt; <i class="j-n">0</i>) a[w++] = a[r];              <i class="j-c">// önce a[w]'ye yaz, sonra w'yi artır</i></span><span class="jl">  <i class="j-k">return</i> w;                                   <i class="j-c">// yeni boy</i></span><span class="jl">}</span></code></pre>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>1.</strong> <code>split</code>: <code>a</code>'nın çiftlerini <code>evens</code>'e, teklerini <code>odds</code>'a sırayı bozmadan yazsın ve çiftlerin sayısını döndürsün. En çok 3 yerel değişken.</p>
+<div data-widget="exercise" data-name="arr-split" data-limit="vars:3"><pre class="start">int split(const int a[], int n, int evens[], int odds[]) {
+  return 0;
+}</pre><pre class="tests">=== 1 2 3 4 6
+#include &lt;stdio.h&gt;
+int main(void) { int a[] = {1, 2, 3, 4, 6}, e[5] = {0}, o[5] = {0}, k = split(a, 5, e, o); printf("%d:", k); for (int i = 0; i &lt; k; i++) printf(" %d", e[i]); printf(" |"); for (int i = 0; i &lt; 5 - k; i++) printf(" %d", o[i]); printf("\n"); }
+=== -3 -2 0 7
+#include &lt;stdio.h&gt;
+int main(void) { int a[] = {-3, -2, 0, 7}, e[4] = {0}, o[4] = {0}, k = split(a, 4, e, o); printf("%d: %d %d | %d %d\n", k, e[0], e[1], o[0], o[1]); }
+=== 5
+#include &lt;stdio.h&gt;
+int main(void) { int a[] = {5}, e[1] = {0}, o[1] = {0}, k = split(a, 1, e, o); printf("%d %d %d\n", k, e[0], o[0]); }</pre><pre class="solution">int split(const int a[], int n, int evens[], int odds[]) {
+  int e = 0, o = 0;
+  for (int i = 0; i &lt; n; i++)
+    if (a[i] % 2 == 0) evens[e++] = a[i];       // % 2 == 1 yazmayın: -3 % 2 = -1
+    else odds[o++] = a[i];
+  return e;
+}</pre></div>
+<p><strong>2.</strong> <code>merge</code>: küçükten büyüğe sıralı <code>a</code> (n eleman) ile <code>b</code>'yi (m eleman) sıralı olarak <code>out</code>'a birleştirsin. Süre \(O(n + m)\).</p>
+<div data-widget="exercise" data-name="arr-merge"><pre class="start">void merge(const int a[], int n, const int b[], int m, int out[]) {
+}</pre><pre class="tests">=== 1 4 9 + 2 3 10 11
+#include &lt;stdio.h&gt;
+int main(void) { int a[] = {1, 4, 9}, b[] = {2, 3, 10, 11}, o[7] = {0}; merge(a, 3, b, 4, o); for (int i = 0; i &lt; 7; i++) printf("%d ", o[i]); printf("\n"); }
+=== biri boş
+#include &lt;stdio.h&gt;
+int main(void) { int a[] = {0}, b[] = {5, 6}, o[2] = {0}; merge(a, 0, b, 2, o); printf("%d %d\n", o[0], o[1]); }
+=== eşitler
+#include &lt;stdio.h&gt;
+int main(void) { int a[] = {2, 2, 8}, b[] = {2, 7}, o[5] = {0}; merge(a, 3, b, 2, o); for (int i = 0; i &lt; 5; i++) printf("%d ", o[i]); printf("\n"); }</pre><pre class="solution">void merge(const int a[], int n, const int b[], int m, int out[]) {
+  int i = 0, j = 0;
+  while (i &lt; n || j &lt; m) {
+    if (j == m || (i &lt; n &amp;&amp; a[i] &lt;= b[j])) { out[i + j] = a[i]; i++; }
+    else { out[i + j] = b[j]; j++; }
+  }
+}</pre></div>
+<p><strong>3.</strong> <code>transpose</code>: N×N'lik matrisi yerinde devriğine çevirsin (satırlar sütun olur).</p>
+<div data-widget="exercise" data-name="arr-transpose"><pre class="start">#define N 3
+void transpose(int m[][N]) {
+}</pre><pre class="tests">=== 1 … 9
+#include &lt;stdio.h&gt;
+int main(void) { int m[N][N] = {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}}; transpose(m); for (int i = 0; i &lt; N; i++) printf("%d %d %d\n", m[i][0], m[i][1], m[i][2]); }
+=== üst üçgen
+#include &lt;stdio.h&gt;
+int main(void) { int m[N][N] = {{1, 1, 1}, {0, 1, 1}, {0, 0, 1}}; transpose(m); for (int i = 0; i &lt; N; i++) printf("%d %d %d\n", m[i][0], m[i][1], m[i][2]); }</pre><pre class="solution">#define N 3
+void transpose(int m[][N]) {
+  for (int i = 0; i &lt; N; i++)
+    for (int j = i + 1; j &lt; N; j++) {     // j = 0'dan başlarsa her çift iki kez yer değiştirir
+      int t = m[i][j];
+      m[i][j] = m[j][i];
+      m[j][i] = t;
+    }
+}</pre></div>
+<div data-widget="drill" data-topic="arrays"></div>
+
+</div></main>
+</body>
+</html>

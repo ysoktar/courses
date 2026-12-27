@@ -47,10 +47,10 @@ export function condition(k, p, op, a, b, sh) {
   const { fs } = k, node = (x, follow = true) => { try { return fs.find(x, p.cwd, { follow }); } catch { return null; } };
   switch (op) {
     case "-n": return a !== ""; case "-z": return a === "";
-    case "-e": return Boolean(node(a)); case "-f": return node(a)?.type === "file"; case "-p": return node(a)?.type === "fifo"; case "-d": return node(a)?.type === "dir"; case "-L": case "-h": return node(a, false)?.type === "link";
+    case "-e": return Boolean(node(a)); case "-f": return node(a)?.type === "file"; case "-d": return node(a)?.type === "dir"; case "-L": case "-h": return node(a, false)?.type === "link";
     case "-s": { const n = node(a); return Boolean(n) && (n.type === "dir" || n.data.length > 0); }
     case "-r": case "-w": case "-x": { const n = node(a); return Boolean(n) && fs.may(n, { r: 4, w: 2, x: 1 }[op[1]]); }
-    case "-O": return node(a)?.uid === fs.uid; case "-t": return p.fds.get(Number(a))?.kind === "tty"; case "-v": return sh ? sh.get(a) !== undefined : false; case "-p": case "-S": case "-b": case "-c": return a === "/dev/null" && op === "-c";
+    case "-O": return node(a)?.uid === fs.uid; case "-t": return p.fds.get(Number(a))?.kind === "tty"; case "-v": return sh ? sh.get(a) !== undefined : false; case "-p": return node(a)?.type === "fifo"; case "-S": case "-b": case "-c": return a === "/dev/null" && op === "-c";
     case "=": case "==": return a === b; case "!=": return a !== b; case "<": return a < b; case ">": return a > b;
     case "-nt": return (node(a)?.mtime ?? -1) > (node(b)?.mtime ?? -1); case "-ot": return (node(a)?.mtime ?? -1) < (node(b)?.mtime ?? -1); case "-ef": return Boolean(node(a)) && node(a) === node(b);
   }

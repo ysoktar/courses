@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wildcards and regular expressions · Systems Programming</title>
+<meta name="description" content="The patterns of the shell, quoting, searching with egrep, translating with tr.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="patterns">
+<main><div class="content">
+
+<h1>Wildcards and regular expressions</h1>
+<p class="lead">“Delete the files with a digit in their name”, “find the lines that hold a word of six letters or more”. You state such wishes with a pattern, not with a loop. There are two languages of patterns, they look very much alike, and the same star means <em>different</em> things in them. That is what this topic is really about.</p>
+<div class="callout goals"><ul>
+<li>choose file names with wildcards</li>
+<li>know what quotes and the backslash protect</li>
+<li>search lines with egrep and tell -w from -x</li>
+<li>use character classes, repetition, groups and anchors</li>
+<li>change and delete characters with tr</li>
+</ul></div>
+<h2 id="glob">Wildcards: the shell expands them</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Written</th><th>What it matches</th><th>Example</th></tr></thead><tbody><tr><td><code>?</code></td><td>exactly one character</td><td><code>text?.txt</code> → <code>text1.txt</code></td></tr><tr><td><code>*</code></td><td>zero or more characters</td><td><code>*.c</code> → <code>a.c</code>, <code>main.c</code></td></tr><tr><td><code>[abc]</code> <code>[1-5]</code></td><td>one character of the set</td><td><code>File[1-5]</code> → <code>File3</code></td></tr><tr><td><code>[!0-9]</code></td><td>one character <strong>not</strong> in the set</td><td><code>File[!0-9]</code> → <code>FileA</code></td></tr><tr><td><code>{a,b}</code></td><td>one word for each choice</td><td><code>x.{c,h}</code> → <code>x.c x.h</code></td></tr></tbody></table></div>
+<p><strong>The command never sees the pattern.</strong> The shell replaces it with the names that match and starts the command with those names. If none matches, bash leaves the pattern as it is. Braces are different: they do not look at files, they only multiply words; that is why <code>mkdir w{1,2,3}</code> works.</p>
+<div data-widget="expand" data-line="echo File[1-2]* *.{c,h} z*" data-files="File1 File2 File10 FileA a.c b.h" data-title="Watching wildcards expand"></div>
+<div class="callout warning" data-label="find and wildcards">
+<p><code>find . -name *.txt</code> is a trap: the shell expands <code>*.txt</code> first. With two <code>.txt</code> files in the directory, <code>find</code> gets one argument too many and fails. Quote the pattern so that it reaches <code>find</code>: <code>find . -name '*.txt'</code>.</p>
+</div>
+<p>Watch which file names match. Change the pattern and follow the result.</p>
+<div data-widget="regex" data-kind="glob" data-pattern="[A-Z]*[!0-9]" data-lines="File¦File7¦file¦README¦A¦T10x¦a.txt" data-title="Which names?"></div>
+<h2 id="quotes">Quotes</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th><code>$x</code> <code>$(…)</code></th><th><code>* ?</code></th><th>spaces</th></tr></thead><tbody><tr><td>no quotes</td><td>replaced by the value</td><td>expanded</td><td>split</td></tr><tr><td><code>" "</code></td><td>replaced by the value</td><td>kept</td><td>kept</td></tr><tr><td><code>' '</code></td><td>kept</td><td>kept</td><td>kept</td></tr><tr><td><code>\</code></td><td>only the next character is kept</td><td>same</td><td>same</td></tr></tbody></table></div>
+<div data-widget="expand" data-line="echo $name '$name' &quot;$name&quot; \$name" data-vars="name='Ada  L.'" data-title="Four spellings, four results"></div>
+<div class="quiz" data-answer="2">
+<p>With <code>f="my file"</code>, what does <code>rm $f</code> do?</p>
+<ol>
+<li data-why="For that you need &quot;$f&quot;.">Deletes the file <code>my file</code></li>
+<li>Tries to delete two files, <code>my</code> and <code>file</code></li>
+<li data-why="The line is valid, which is what makes it dangerous.">Gives a syntax error</li>
+</ol>
+<div class="explain">An unquoted variable is split at the spaces after its value is put in. Rule: always write <code>"$f"</code>.</div>
+</div>
+<h2 id="grep">grep: it looks for lines</h2>
+<p><code>grep pattern file</code> prints the lines that <strong>contain</strong> the pattern. The pattern is now a <em>regular expression</em>. <code>egrep</code> (<code>grep -E</code>) also treats <code>+ ? | ( ) { }</code> as special; that is the one we use. Always put the pattern in single quotes.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Written</th><th>Meaning</th><th>As a wildcard</th></tr></thead><tbody><tr><td><code>.</code></td><td>any one character</td><td><code>?</code></td></tr><tr><td><code>x*</code></td><td>zero or more of <strong>the one before</strong></td><td>–</td></tr><tr><td><code>x+</code></td><td>one or more of the one before</td><td>–</td></tr><tr><td><code>x?</code></td><td>the one before, or nothing</td><td>–</td></tr><tr><td><code>.*</code></td><td>anything at all</td><td><code>*</code></td></tr><tr><td><code>[^0-9]</code></td><td>one character not in the set</td><td><code>[!0-9]</code></td></tr><tr><td><code>x{3}</code> <code>x{2,}</code> <code>x{2,4}</code></td><td>3 times, at least 2, 2 to 4 times</td><td>–</td></tr><tr><td><code>a&#124;b</code> <code>(ab)+</code></td><td>either a or b; grouping</td><td>–</td></tr><tr><td><code>^x</code> <code>x$</code></td><td>start and end of the line</td><td>–</td></tr></tbody></table></div>
+<p>Change the pattern below; what matches is coloured, and the explanation reads the pattern piece by piece.</p>
+<div data-widget="regex" data-pattern="ab*c?" data-lines="ac¦abc¦abbbd¦xyz¦a*c" data-title="The star repeats the one before it"></div>
+<div class="quiz" data-answer="3">
+<p>Which lines does <code>egrep 'a*'</code> print?</p>
+<ol>
+<li data-why="That is the wildcard star.">Those that begin with a</li>
+<li data-why="The star accepts zero repetitions too.">Those that contain a</li>
+<li>All of them</li>
+<li data-why="There are zero a's in every line.">None</li>
+</ol>
+<div class="explain">a* matches the empty text as well, and that is in every line. If you want at least one, write a+.</div>
+</div>
+<h2 id="words">-w and -x</h2>
+<p><code>grep</code> is content with any part of the line. <code>-w</code> wants the matching part to be <strong>a whole word</strong>: no letter, digit or <code>_</code> on either side. <code>-x</code> wants <strong>the whole line</strong> to match. <code>-i</code> ignores case, <code>-v</code> prints the lines that do not match, <code>-c</code> counts.</p>
+<div data-widget="regex" data-pattern="File[0-9]?" data-opts="w" data-lines="File¦File1¦File12¦my File is here¦_File¦File-3" data-title="Switch -w on and off"></div>
+<div class="callout example" data-label="Turning an exam question into a pattern">
+<p><em>“Lines with a word of at least 5 characters that begins with <code>a</code> and ends in a digit.”</em></p>
+<ol><li>It says word: <code>-w</code>.</li><li>Write the ends: <code>a … [0-9]</code>.</li><li>In the middle at least 5 − 2 = 3 characters: <code>.{3,}</code>.</li><li>But <code>.</code> matches a space too, and then it stretches over two words. Ask for word characters: <code>&#91;[:alnum:]_]{3,}</code>.</li></ol>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-m">egrep</i> <i class="j-t">-w</i> <i class="j-s">'a[[:alnum:]_]{3,}[0-9]'</i> <i class="j-s">"</i><i class="j-a">$f</i><i class="j-s">ilePath</i><i class="j-s">"</i></span></code></pre>
+</div>
+<h2 id="classes">Character classes</h2>
+<p><code>[:digit:]</code>, <code>[:lower:]</code>, <code>[:upper:]</code>, <code>[:alpha:]</code>, <code>[:alnum:]</code>, <code>[:punct:]</code>, <code>[:space:]</code> are <em>names of sets</em> and are written <strong>inside</strong> brackets. That is why you see double brackets: <code>&#91;[:digit:]&#93;</code> is a digit, <code>&#91;[:digit:][:upper:]_]</code> a digit, a capital or an underscore, <code>[^[:digit:]&#93;</code> a character that is not a digit.</p>
+<p>Inside brackets <code>*</code>, <code>.</code> and <code>$</code> are not special; <code>[.*]</code> is a dot or a star. Outside you remove the special meaning with a backslash: <code>3\.14</code>. A hyphen between two characters means a range; if you need the hyphen itself, write it first or last: <code>[a-z-]</code>.</p>
+<p><strong>Puzzle:</strong> write a pattern that matches <em>all</em> of the green column and <em>none</em> of the red one.</p>
+<div data-widget="regex" data-opts="x" data-yes="0312-292-4000¦0216-555-1234" data-no="312-292-4000¦0312 292 4000¦0312-292-40001" data-sol="[0-9]{4}-[0-9]{3}-[0-9]{4}" data-title="A telephone number"></div>
+<div data-widget="regex" data-opts="w" data-yes="a1b¦x22y¦Q9_¦ab3cd" data-no="1ab¦ab1¦abc¦7" data-sol="&#91;[:alpha:]_]+[0-9]+&#91;[:alnum:]_]*&#91;[:alpha:]_]" data-title="A digit, but neither first nor last"></div>
+<div class="callout note" data-label="A grep trick">
+<p>“<strong>Without</strong> a digit” may be two different wishes. “A line that has a word without digits”: <code>egrep -w '&#91;[:alpha:]_]+'</code>. “A line with no digit anywhere”: <code>egrep -v '[0-9]'</code> or <code>egrep -x '[^0-9]*'</code>. <code>egrep '[^0-9]'</code> is neither: it prints the line as soon as it finds <em>one character</em> that is not a digit.</p>
+</div>
+<h2 id="tr">tr: translation, character by character</h2>
+<p><code>tr</code> knows no regular expressions; it takes two <strong>sets</strong> and replaces each character of the first with the one at the same place in the second. <code>-d</code> deletes those in the set, <code>-s</code> squeezes repeats into one. It takes no file name, only standard input: <code>tr a b &lt; f</code>.</p>
+<div data-widget="terminal" data-files="t.txt=Hello, World 42!|a--b  c" data-try="tr 'a-z' 'A-Z' < t.txt;;tr '[:lower:][:upper:]' '[:upper:][:lower:]' < t.txt;;tr -d '[:punct:]' < t.txt;;tr -s ' ' < t.txt;;tr '0-9' '#' < t.txt;;tr ' ' '\n' < t.txt" data-side="none" data-rows="12"></div>
+<p>In files written on Windows a line ends with two characters (<code>\r\n</code>). If your script says “<code>\r: command not found</code>”: <code>tr -d '\r' &lt; old &gt; new</code>.</p>
+<h2>Practice</h2>
+<p>In the first question the directory holds various files. In the others work on <code>words.txt</code>; look at it with <code>cat words.txt</code>.</p>
+<p><strong>1.</strong> List the files whose names have at least 3 characters and <strong>end in a digit</strong>.</p>
+<div data-widget="exercise" data-name="pat-glob" data-kind="cmd"><pre class="start">ls *</pre><pre class="tests">=== mixed names
+touch a1 ab1 abc22 x9y File7 77 notes 123
+=== other names
+touch b2 T10 _0 q__5 5q long_name_8</pre><pre class="solution">ls ??*[0-9]</pre></div>
+<p><strong>2.</strong> Find the lines with a word that begins with <code>High</code> and has at least 6 characters.</p>
+<div data-widget="exercise" data-name="pat-high" data-kind="cmd" data-setup="words"><pre class="start">egrep 'High' words.txt</pre><pre class="tests">=== words.txt
+true
+=== other lines
+printf 'Highs and lows\nMyHighway\na High1x b\nHigh\n' &gt; words.txt</pre><pre class="solution">egrep -w 'High[[:alnum:]_]{2,}' words.txt</pre></div>
+<p><strong>3.</strong> Find the lines with a <strong>word</strong> that contains at least two underscores.</p>
+<div data-widget="exercise" data-name="pat-under" data-kind="cmd" data-setup="words"><pre class="start">egrep '_' words.txt</pre><pre class="tests">=== words.txt
+true
+=== two separate words
+printf 'a_b c_d\n__\nx_y_z\n_ _\n' &gt; words.txt</pre><pre class="solution">egrep '_[[:alnum:]_]*_' words.txt</pre></div>
+<p><strong>4.</strong> Write <code>words.txt</code> to <code>clean.txt</code> with all punctuation removed and all letters made capital.</p>
+<div data-widget="exercise" data-name="pat-tr" data-kind="cmd" data-setup="words"><pre class="start">tr words.txt</pre><pre class="tests"></pre><pre class="solution">tr -d '[:punct:]' &lt; words.txt | tr '[:lower:]' '[:upper:]' &gt; clean.txt</pre></div>
+<div data-widget="drill" data-topic="patterns"></div>
+
+</div></main>
+</body>
+</html>

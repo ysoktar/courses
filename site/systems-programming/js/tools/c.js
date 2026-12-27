@@ -84,10 +84,10 @@ export function vary(host) {
   const { list, pick, lines, source, el } = choices(host.querySelector("pre").textContent.replace(/\s+$/, ""), () => go(), highlight), { title, sub, note, stdin, files } = host.dataset, out = h("div", { class: "jresult" }), say = h("p", { class: "say", role: "status" }), total = list.reduce((n, l) => n * l.length, 1); let turn = 0;
   const go = async () => {
     const mine = ++turn, src = source(); for (const l of lines) l.classList.remove("bad");
-    const r = await launch([["main.c", `${src}\n`]], { wall: true, input: text(stdin), files: readFiles(files) }, { alive: () => mine === turn }); if (mine !== turn) return;
+    const r = await launch([["main.c", `${src}\n`]], { wall: true, input: text(stdin), files: readFiles(files), seed: Number(host.dataset.seed) || 0 }, { alive: () => mine === turn }); if (mine !== turn) return;
     say.className = `say ${r.ok ? "ok" : "no"}`; say.textContent = !r.ok ? t("✗ Derlenmez", "✗ Does not compile") : r.text ? t("✓ Derlenir, uyarıyla", "✓ Compiles, with a warning") : t("✓ Derlenir", "✓ Compiles");
     for (const d of r.list.filter((x) => x.kind === "error")) lines[d.line - 1]?.classList.add("bad");
-    show(out, messages(r), r.ok && [consoleBox(r.screen), r.sig > 0 && h("p", { class: "say no" }, `${SIGNALS[r.sig]} (${ending(r.sig)})`), findings(r)]);
+    show(out, messages(r), r.ok && [consoleBox(r.screen), r.sig > 0 && h("p", { class: "say no" }, `${SIGNALS[r.sig]} (${ending(r.sig)})`), (r.limit || r.status === "stuck") && outcome(r), findings(r)]);
   };
   host.replaceChildren();
   tool(host, { title: title || t("Seçimleri değiştirin", "Change the choices"), sub: sub || t(`${total} birleşimin her biri derlenip çalıştırılır. Önce tahmin edin.`, `Each of the ${total} combinations is compiled and run. Predict first.`), body: [el, h("div", { class: "btn-row" }, say, h("span", { class: "jspace" }), button(t("Rastgele", "Random"), () => { const was = pick.join(); do list.forEach((l, k) => { pick[k] = Math.floor(Math.random() * l.length); }); while (pick.join() === was); go(); }, "small")), out], note });

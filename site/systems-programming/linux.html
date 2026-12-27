@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linux'a giriş · Sistem Programlama</title>
+<meta name="description" content="Sistem programlama nedir, çekirdek ve kabuk ne yapar, komut nasıl okunur, yollar.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="linux">
+<main><div class="content">
+
+<h1>Linux'a giriş</h1>
+<p class="lead">Bir tuşa basıyorsunuz, ekranda bir harf beliriyor. Arada çekirdek, bir kabuk, bir uçbirim ve onlarca süreç var. Bu ders o aradaki dünyayı açıyor: önce komutlarla kullanmayı, sonra C ile aynı komutları kendiniz yazmayı.</p>
+<div class="callout goals"><ul>
+<li>Sistem yazılımını uygulama yazılımından ayırmak</li>
+<li>Çekirdek, kabuk ve uçbirimin görevlerini karıştırmamak</li>
+<li>Bir komutu komut, seçenek ve argüman olarak okumak</li>
+<li>Mutlak ve göreli yolla dosya ağacında gezinmek</li>
+</ul></div>
+<h2 id="systems">Sistem programlama nedir?</h2>
+<p>Bir kelime işlemci <strong>insana</strong> hizmet eder; o bir uygulamadır. İşletim sistemi, derleyici, kabuk, aygıt sürücüsü ve veritabanı motoru ise <strong>başka programlara</strong> hizmet eder; bunlar sistem yazılımıdır. Onları yazan kişi donanımı bilir: bellek nasıl dizilir, bir sistem çağrısı ne kadar pahalıdır, bir süreç ne zaman bekler.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Uygulama programlama</th><th>Sistem programlama</th></tr></thead><tbody><tr><td>Kime hizmet eder?</td><td>kullanıcıya</td><td>öteki yazılımlara</td></tr><tr><td>Diller</td><td>Java, Python, JavaScript</td><td>C, C++, Rust, biraz da assembly</td></tr><tr><td>Bellek</td><td>çöp toplayıcı ilgilenir</td><td>siz ayırır, siz geri verirsiniz</td></tr><tr><td>Hata ayıklama</td><td>rahat araçlar</td><td>çoğu zaman kayıt (log) dosyaları</td></tr></tbody></table></div>
+<h2 id="kernel">Çekirdek, kabuk, uçbirim</h2>
+<figure class="draw">
+<svg viewBox="0 0 520 210" role="img" aria-label="Katmanlar"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"><rect x="20" y="10" width="110" height="40" rx="8"/><rect x="145" y="10" width="110" height="40" rx="8"/><rect x="270" y="10" width="110" height="40" rx="8"/><rect x="395" y="10" width="105" height="40" rx="8"/><rect x="20" y="166" width="480" height="36" rx="8"/></g><rect x="20" y="88" width="480" height="50" rx="8" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.8"/><g stroke="var(--accent)" stroke-width="1.8" fill="none"><path d="M75 50V84m-4-6 4 6 4-6M200 50V84m-4-6 4 6 4-6M325 50V84m-4-6 4 6 4-6M447 50V84m-4-6 4 6 4-6"/></g><path d="M260 138V162m-4-6 4 6 4-6" stroke="var(--text-2)" stroke-width="1.8" fill="none"/><g font-size="14" fill="var(--text)" text-anchor="middle"><text x="75" y="35">kabuk</text><text x="200" y="35">ls, cat, gcc</text><text x="325" y="35">tarayıcı</text><text x="447" y="35">programınız</text><text x="260" y="110" font-weight="650">çekirdek</text><text x="260" y="128" font-size="12" fill="var(--text-2)">süreçler · bellek · dosyalar · sürücüler</text><text x="260" y="189">donanım: işlemci, bellek, disk, ağ</text></g><text x="137" y="74" font-size="12" fill="var(--text-2)" text-anchor="middle">sistem çağrıları</text></svg>
+<figcaption>Kabuk, çekirdeğin parçası değildir: öteki programlar gibi üst katta durur ve aynı kapıdan geçer.</figcaption>
+</figure>
+<ul><li><strong>Çekirdek</strong> (<span lang="en">kernel</span>) donanımı yönetir: belleği paylaştırır, süreçlere sıra verir, dosyaları diske yazar. Programlar ondan <em>sistem çağrısıyla</em> iş ister.</li><li><strong>Kabuk</strong> (<span lang="en">shell</span>) sıradan bir programdır: satır okur, komutu bulur, çalıştırır, bitmesini bekler.</li><li><strong>Uçbirim</strong> (<span lang="en">terminal</span>) harfleri gösteren ve tuşları ileten penceredir. Komutlardan hiçbirini tanımaz.</li></ul>
+<div class="quiz" data-answer="3">
+<p><code>ls</code> yazıp Enter'a bastınız. <code>ls</code> programını kim başlatır?</p>
+<ol>
+<li data-why="Uçbirim yalnız harfleri taşır.">Uçbirim</li>
+<li data-why="Çekirdek ancak istenince iş yapar.">Çekirdek, kendiliğinden</li>
+<li>Kabuk, çekirdekten isteyerek</li>
+</ol>
+<div class="explain">Kabuk satırı okur, programı bulur ve iki sistem çağrısıyla (fork ve exec) çalıştırır. Bunu 17. konuda kendiniz yazacaksınız.</div>
+</div>
+<h2 id="history">Unix'ten Linux'a</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yıl</th><th>Ne oldu?</th></tr></thead><tbody><tr><td>1969</td><td>Ken Thompson ve Dennis Ritchie, Bell Labs'te Unix'i yazmaya başlar.</td></tr><tr><td>1973</td><td>Çekirdek C ile yeniden yazılır. Artık başka makinelere taşınabilir; C'nin doğuş nedeni budur.</td></tr><tr><td>1983</td><td>Richard Stallman özgür bir Unix için GNU projesini başlatır: gcc, bash, coreutils. Eksik kalan tek parça çekirdektir.</td></tr><tr><td>1987</td><td>Andrew Tanenbaum, işletim sistemi dersi için Minix'i yazar.</td></tr><tr><td>1991</td><td>Linus Torvalds, Helsinki'de öğrenciyken Linux çekirdeğini duyurur.</td></tr><tr><td>1992</td><td>Linux, GNU lisansıyla yayımlanır; GNU araçlarıyla birleşip tam bir sistem olur.</td></tr></tbody></table></div>
+<p>Bir <strong>dağıtım</strong> (Ubuntu, Debian, Fedora, Kali …) çekirdek, araçlar, kabuk ve masaüstünün birlikte paketlenmiş hâlidir. Çekirdek hepsinde Linux'tur. Kabuklar da çeşitlidir: <code>sh</code> ilkidir, <code>bash</code> onun genişletilmişidir ve çoğu dağıtımda varsayılandır, <code>zsh</code> Kali ve macOS'ta varsayılandır.</p>
+<h2 id="command">Komutun parçaları</h2>
+<p>Kabuk satırı boşluklardan böler. İlk kelime <strong>komut</strong>, geri kalanı onun <strong>argümanlarıdır</strong>. <code>-</code> ile başlayanlara <strong>seçenek</strong> denir; bu yalnız bir alışkanlıktır, anlamı komut verir. Tek harfli seçenekler birleşebilir: <code>ls -l -a</code> ile <code>ls -la</code> aynıdır.</p>
+<div data-widget="expand" data-line="ls   -la    a.txt" data-title="Komuta ne ulaşır?"></div>
+<p>Kaç boşluk koyduğunuz önemli değildir, <em>koyup koymadığınız</em> önemlidir: <code>ls-l</code> tek kelimedir ve böyle bir komut yoktur. Büyük–küçük harf de ayrıdır: <code>LS</code> bulunamaz.</p>
+<h2 id="tree">Dosya ağacı ve yollar</h2>
+<p>Bütün dosyalar tek bir ağaçtadır; kökü <code>/</code>. Bir dosyayı iki biçimde gösterirsiniz:</p>
+<ul><li><strong>Mutlak yol</strong> <code>/</code> ile başlar ve nerede olursanız olun aynı yeri gösterir: <code>/home/student/lab/readme</code>.</li><li><strong>Göreli yol</strong> bulunduğunuz dizinden başlar: <code>lab/readme</code>, <code>../notlar</code>.</li></ul>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yazım</th><th>Anlamı</th></tr></thead><tbody><tr><td><code>.</code></td><td>bulunduğunuz dizin</td></tr><tr><td><code>..</code></td><td>onun üstündeki dizin</td></tr><tr><td><code>~</code></td><td>ev dizininiz</td></tr><tr><td><code>/</code></td><td>kök</td></tr><tr><td><code>cd -</code></td><td>bir önceki dizine dön</td></tr></tbody></table></div>
+<figure class="draw">
+<svg viewBox="0 0 640 250" role="img" aria-label="lab dizininin ağacı"><g stroke="var(--axis)" stroke-width="1.6" fill="none"><path d="M320 30V44M110 44H560M110 44V58M320 44V58M480 44V58M560 44V58M110 82V96M40 96H176M40 96V108M96 96V108M176 96V108M176 132V146M150 146H210M150 146V158M210 146V158M210 182V200M320 82V96M262 96H400M262 96V108M330 96V108M400 96V108M262 132V150M400 132V146M360 146H430M360 146V158M430 146V158M430 182V200M480 82V96M462 96H514M462 96V108M514 96V108"/><path d="M262 146V158" stroke="none"/></g><g font-size="13" text-anchor="middle" fill="var(--text)"><g font-weight="650"><text x="320" y="24">lab</text><text x="110" y="75">blue</text><text x="320" y="75" fill="var(--link)">red ◂</text><text x="480" y="75">green</text><text x="176" y="125">deep</text><text x="262" y="125">old</text><text x="400" y="125">new</text><text x="210" y="175">er</text><text x="430" y="175">draft</text></g><g fill="var(--text-2)"><text x="566" y="75">readme</text><text x="40" y="125">a1</text><text x="96" y="125">b22</text><text x="150" y="175" text-anchor="end">c333.txt</text><text x="210" y="216">d4</text><text x="330" y="125">report</text><text x="276" y="163" font-size="12">log1 log22 notes</text><text x="352" y="175">n1.txt</text><text x="430" y="216">v2.txt</text><text x="462" y="125">leaf.c</text><text x="522" y="125">tree.h</text></g></g></svg>
+<figcaption>Kalın adlar dizindir; kabuk <code>red</code> içinde duruyor.</figcaption>
+</figure>
+<p>Aşağıdaki uçbirimde bu ağaç var ve <code>lab/red</code> dizinindesiniz. Yazmadan önce her komutun ne göstereceğini söyleyin; sonra deneyin. <kbd>Tab</kbd> adı tamamlar, <kbd>↑</kbd> önceki komutu getirir.</p>
+<div data-widget="terminal" data-setup="lab" data-try="pwd;;ls;;ls -l old;;cat ../readme;;cd ../blue/deep;;ls ..;;cd ~;;cd -" data-rows="13"></div>
+<div class="quiz" data-answer="2">
+<p><code>lab/red</code> dizinindesiniz. <code>blue</code> dizinindeki <code>a1</code> dosyasının göreli yolu hangisi?</p>
+<ol>
+<li data-why="red'in içinde blue yok."><code>blue/a1</code></li>
+<li><code>../blue/a1</code></li>
+<li data-why="Bu kökteki bir dizini gösterir."><code>/blue/a1</code></li>
+<li data-why="Bir düzey fazla çıktınız."><code>../../blue/a1</code></li>
+</ol>
+<div class="explain">Önce ortak dizine çıkın (<code>..</code> = lab), sonra inin. Sınavda tam yol verilmediğinde çözüm hep budur.</div>
+</div>
+<h2 id="help">Yardımı nerede bulursunuz?</h2>
+<p><code>man ls</code> el kitabını açar (gerçek bir Linux'ta; <kbd>q</kbd> ile çıkılır), <code>ls --help</code> kısa özeti yazar, <code>type ls</code> komutun nereden geldiğini söyler. Çıkmak için <code>exit</code> ya da <kbd>Ctrl</kbd>+<kbd>D</kbd>; çalışan programı durdurmak için <kbd>Ctrl</kbd>+<kbd>C</kbd>.</p>
+<div class="callout note" data-label="Kendi bilgisayarınızda">
+<p>Windows'ta <strong>WSL</strong> kurun (<code>wsl --install</code>); macOS'ta Uçbirim zaten bir Unix kabuğudur. Bu sitedeki uçbirim ise tarayıcınızın içinde çalışan küçük bir Linux'tur: istediğiniz gibi bozabilirsiniz, “Baştan başla” her şeyi geri getirir.</p>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> <code>lab/red</code> dizinindesiniz. Tek bir komutla <code>blue/deep/er</code> dizinindekileri listeleyin; dizininizi değiştirmeyin.</p>
+<div data-widget="exercise" data-name="linux-ls" data-kind="cmd" data-setup="lab"><pre class="start">ls</pre><pre class="tests"></pre><pre class="solution">ls ../blue/deep/er</pre></div>
+<p><strong>Yazın:</strong> ev dizininizde <code>ders/hafta1</code> dizinini oluşturun, içine girin ve bulunduğunuz yeri yazdırın.</p>
+<div data-widget="exercise" data-name="linux-mkdir" data-kind="cmd" data-setup="lab"><pre class="start"># şu an lab/red içindesiniz</pre><pre class="tests"></pre><pre class="solution">mkdir -p ~/ders/hafta1
+cd ~/ders/hafta1
+pwd</pre></div>
+<div data-widget="drill" data-topic="linux"></div>
+
+</div></main>
+</body>
+</html>

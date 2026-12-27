@@ -27,6 +27,7 @@ export function converter(from, to) {
 export class Gen {
   constructor(prog, diag) { this.prog = prog; this.diag = diag; this.code = []; this.marks = []; this.ro = []; this.data = 0; this.fns = []; this.missing = []; }
   build() {
+    this.threads = this.prog.funcs.some((f) => f.name !== "main" && f.ty.ret?.k === "ptr" && f.ty.ret.to.k === "void" && f.params.length === 1);
     for (const s of this.prog.strings) { s.addr = RODATA + 8 + this.ro.length; this.ro.push(...s.bytes); }
     for (const g of this.prog.globals) { if (g.storage === "extern" && !g.init) { if (!["stdin", "stdout", "stderr", "optarg", "optind"].includes(g.name)) { if (g.wanted ?? g.used) this.missing.push(g); } } const al = Math.max(g.ty.align, g.ty.size >= 16 ? 16 : 1); this.data = Math.ceil(this.data / al) * al; g.addr = DATA + 0x10 + this.data; this.data += Math.max(1, g.ty.size); }
     for (const f of this.prog.funcs) { f.addr = TEXT + 0x149 + this.fns.length * 0x40; this.fns.push(f); }
@@ -74,11 +75,11 @@ export class Gen {
         if (isVla(d.sym.ty)) { const n = this.x(this.bytesOf(d.sym.ty)), { sym } = d; this.emit((t) => { const b = Math.ceil(Number(n(t)) / 16) * 16; if (b <= 0) t.m.note("vla", t); t.sp -= Math.max(16, b); if (t.sp < t.seg.base + 4096) throw new Fault(11, "stack"); t.m.mem.set(t.fp + sym.off, { k: "ptr" }, t.sp); t.seg.ok.fill(FRESH, t.sp - t.seg.base, t.sp - t.seg.base + b); }); }
         const at = this.code.length; if (d.init) this.init(d.sym, d.init); d.sym.from = this.code.length; d.sym.at0 = at; if (!d.init) this.fresh(d.sym);
       } return;
-      case "expr": { this.mark(s.at); const v = this.x(s.e, true); if (v) this.emit((t) => { v(t); }); return; }
+      case "expr": { this.mark(s.at); this.effect(s.e); return; }
       case "if": { const no = this.label(), end = this.label(); this.mark(s.at); this.unless(s.c, no); this.stmt(s.a); if (s.b) this.jump(end); this.place(no); if (s.b) { this.stmt(s.b); this.place(end); } return; }
       case "while": { const top = this.label(), end = this.label(); this.place(top); this.mark(s.at); this.unless(s.c, end); this.loop(s.body, end, top); this.jump(top); this.place(end); return; }
       case "do": { const top = this.label(), next = this.label(), end = this.label(); this.place(top); this.loop(s.body, end, next); this.place(next); this.mark(s.c.at ?? s.at); this.when(s.c, top); this.place(end); return; }
-      case "for": { const top = this.label(), next = this.label(), end = this.label(); this.place(top); this.mark(s.at); if (s.c) this.unless(s.c, end); this.loop(s.body, end, next); this.place(next); if (s.step) { this.mark(s.at); const v = this.x(s.step, true); if (v) this.emit((t) => { v(t); }); } this.jump(top); this.place(end); return; }
+      case "for": { const top = this.label(), next = this.label(), end = this.label(); this.place(top); this.mark(s.at); if (s.c) this.unless(s.c, end); this.loop(s.body, end, next); this.place(next); if (s.step) { this.mark(s.at); this.effect(s.step); } this.jump(top); this.place(end); return; }
       case "switch": {
         const end = this.label(), v = (this.mark(s.at), this.x(s.c)), map = new Map(); for (const c of s.cases) { c.n.label = this.label(); map.set(c.v, c.n.label); } if (s.other) s.other.label = this.label(); const other = s.other?.label ?? end;
         this.emit((t) => { t.pc = (map.get(v(t)) ?? other).pc; }); this.stops.push({ end, next: this.stops.at(-1)?.next }); this.stmt(s.body); this.stops.pop(); this.place(end); return;
@@ -122,7 +123,13 @@ export class Gen {
     const get = (t, a) => { const v = (BigInt(ld(t, a)) >> sh) & mask; return fit(ty.signed ? BigInt.asIntN(width, v) : v, ty); };
     return [get, (t, a, v) => { const s = t.m.mem.seg(a, n, true), o = a - s.base, old = BigInt.asUintN(ty.size * 8, BigInt(cell({ k: "int", name: "unsigned char" }) && (ty.size === 8 ? s.dv.getBigUint64(o, true) : ty.size === 4 ? s.dv.getUint32(o, true) : ty.size === 2 ? s.dv.getUint16(o, true) : s.u8[o]))), x = (old & ~(mask << sh)) | ((BigInt(v) & mask) << sh); w(s.dv, o, ty.size === 8 ? x : Number(x)); s.ok.fill(SET, o, o + n); return get(t, a); }];
   }
-  access(e) { if (e.k === "member" && e.field.width !== undefined) return this.bits(e.field); return [this.load(e.ty, e.at), this.store(e.ty, e.at)]; }
+  /** An expression as a statement. With threads, a change of memory others can see takes two steps, so that another thread may come between reading and writing. */
+  effect(e) {
+    const to = e.k === "inc" ? e.e : e.k === "op" || e.k === "assign" ? e.a : null, apart = this.threads && to && !isAgg(e.ty) && !(to.k === "var" && to.sym.local);
+    if (!apart) { const v = this.x(e, true); if (v) this.emit((t) => { v(t); }); return; }
+    const s = this.slot(), st = this.access(to)[1]; this.apart = { to, s }; const v = this.x(e, true); this.apart = null; this.emit((t) => { v(t); }); this.emit((t) => { const [p, x] = t.tmp[s]; st(t, p, x); });
+  }
+  access(e) { if (e === this.apart?.to) { const { s } = this.apart; return [this.load(e.ty, e.at), (t, p, x) => { t.tmp[s] = [p, x]; return x; }]; } if (e.k === "member" && e.field.width !== undefined) return this.bits(e.field); return [this.load(e.ty, e.at), this.store(e.ty, e.at)]; }
   // ------------------------------------------------------------ values
   truth(e) { if (e.k === "logic" && !calls(e)) { const a = this.truth(e.a), b = this.truth(e.b); return e.op === "&&" ? (t) => a(t) && b(t) : (t) => a(t) || b(t); } if (e.k === "un" && e.op === "!") { const a = this.truth(e.e); return (t) => !a(t); } return truth(cls(e.ty), this.x(e)); }
   /** e → a function that gives its value; what has to happen before (calls) is emitted. drop: nobody wants the value */

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karar ve döngü · Sistem Programlama</title>
+<meta name="description" content="Doğruluk değeri, kısa devre, = ile ==, switch, getchar döngüsü, break ve continue.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="c-control">
+<main><div class="content">
+
+<h1>C'de kontrol yapıları</h1>
+<p class="lead">Yazım Java ile aynı, anlam bir noktada farklı: C'de <code>if</code> sayı sorar. Sıfır yanlış, gerisi doğrudur. Bu küçük özgürlük hem C'nin en kısa döngülerini hem de en ünlü hatasını doğurur.</p>
+<div class="callout goals"><ul>
+<li>0 / 0 olmayan doğruluğunu ve kısa devreyi kullanmak</li>
+<li>= ile == karışınca ne olduğunu açıklamak</li>
+<li>switch'te düşmeyi bilerek kullanmak</li>
+<li>while içinde atama kalıbını okumak</li>
+<li>İç içe döngüleri elle izlemek</li>
+</ul></div>
+<h2 id="truth">Doğruluk bir sayıdır</h2>
+<p>Karşılaştırmalar <code>int</code> üretir: doğruysa 1, yanlışsa 0. <code>if (n)</code>, “n sıfır değilse” demektir. <code>bool</code>, <code>true</code>, <code>false</code> için <code>&lt;stdbool.h&gt;</code> gerekir.</p>
+<div data-widget="vary" data-title="Hangi dal?"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  int x = ⟪5¦0¦-3⟫;
+  if (⟪x¦x = 4¦x == 4¦0 &lt; x &lt; 3¦!x⟫) printf("yes");
+  else printf("no");
+  printf(", x = %d\n", x);
+  return 0;
+}</pre></div>
+<ul><li><code>x = 4</code> bir <strong>atamadır</strong>; değeri 4'tür, yani hep doğrudur, üstelik x'i bozar. <code>-Wall</code> uyarır. Sabiti sola yazmak (<code>4 == x</code>) yanlışı derleme hatasına çevirir.</li><li><code>0 &lt; x &lt; 3</code> matematikteki gibi değildir: önce <code>0 &lt; x</code> hesaplanır (0 ya da 1), o da hep 3'ten küçüktür. Doğrusu <code>0 &lt; x &amp;&amp; x &lt; 3</code>.</li></ul>
+<h3 id="short">Kısa devre</h3>
+<p><code>&amp;&amp;</code> sol taraf 0 ise, <code>||</code> sol taraf 0 değilse sağa <strong>hiç bakmaz</strong>. Bu bir güvenlik kalıbıdır: <code>if (b != 0 &amp;&amp; a / b &gt; 2)</code>, <code>if (p != NULL &amp;&amp; p-&gt;v == 3)</code>. Sırayı ters çevirirseniz program çöker.</p>
+<div data-widget="c" data-title="Kaç kez çağrıldı?" data-open="run" data-predict="0 1 1"><pre>#include &lt;stdio.h&gt;
+int calls = 0;
+int t(void) { calls++; return 1; }
+int f(void) { calls++; return 0; }
+int main(void) {
+  int a = f() &amp;&amp; t();        printf("%d ", a);
+  int b = t() || f();        printf("%d ", b);
+  int c = t() &amp;&amp; !f();       printf("%d\n", c);
+  printf("calls: %d\n", calls);
+  return 0;
+}</pre></div>
+<h2 id="switch">switch</h2>
+<p><code>switch</code> yalnız <strong>tam sayıyla</strong> (karakter dâhil) çalışır ve uyan etikete <em>atlar</em>. Oradan aşağı akar; <code>break</code> görene kadar sonraki etiketlerin içinden geçer. Bazen istediğiniz budur, çoğu zaman unutulmuş bir <code>break</code>'tir.</p>
+<div data-widget="vary" data-title="break'i kaldırın"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  char g = ⟪'a'¦'b'¦'c'¦'z'⟫;
+  switch (g) {
+    case 'a': case 'A': printf("top ");⟪ break;¦⟫
+    case 'b': printf("good ");⟪2⟫
+    case 'c': printf("fair ");⟪2⟫
+    default:  printf("? ");
+  }
+  printf("\n");
+  return 0;
+}</pre></div>
+<h2 id="loops">Döngüler</h2>
+<p><code>for (başlangıç; koşul; adım)</code>, <code>while (koşul)</code> ve gövdesi en az bir kez çalışan <code>do { } while (koşul);</code> Java'daki gibidir. C'ye özgü olan, <strong>koşulun içinde atama</strong> yapmaktır:</p>
+<div data-widget="c" data-title="Karakter karakter kopya" data-stdin="ab1c2|x" data-open="run"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  int c, digits = 0;                       // char değil int: EOF da sığmalı
+  while ((c = getchar()) != EOF) {         /*!*/
+    if (c &gt;= '0' &amp;&amp; c &lt;= '9') digits++;
+    putchar(c);
+  }
+  printf("digits: %d\n", digits);
+  return 0;
+}</pre></div>
+<p>İçten dışa okuyun: karakteri oku → <code>c</code>'ye koy → konan değeri <code>EOF</code> ile karşılaştır. İçteki ayraçlar şarttır; yoksa önce karşılaştırma yapılır ve <code>c</code> 0 ya da 1 olur. Klavyede girdinin sonu <kbd>Ctrl</kbd>+<kbd>D</kbd>'dir.</p>
+<div class="quiz" data-answer="3">
+<p><code>char c;</code> yazıp <code>while ((c = getchar()) != EOF)</code> kullanırsanız ne olabilir?</p>
+<ol>
+<li data-why="EOF bir karakter değildir.">Hiçbir şey, char yeter</li>
+<li data-why="int'ten char'a dönüşüm sessizce yapılır.">Derlenmez</li>
+<li>Değeri 255 olan bayt girdinin sonu sanılır (ya da döngü hiç bitmez)</li>
+</ol>
+<div class="explain">getchar 0–255 ya da −1 döndürür: 257 ayrı değer. char'da yalnız 256 yer vardır. İşaretli char'da 255 → −1 = EOF olur.</div>
+</div>
+<h3 id="nested">break, continue, iç içe döngü</h3>
+<p><code>break</code> yalnız <strong>en içteki</strong> döngüden (ya da switch'ten) çıkar. <code>continue</code> gövdenin kalanını atlar; <code>for</code>'da adım yine de yapılır, <code>while</code>'da sayacı artırmayı atlayıp sonsuza düşebilirsiniz.</p>
+<div data-widget="c" data-title="Asallar" data-open="step"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  for (int n = 2; n &lt;= 9; n++) {
+    int prime = 1;
+    for (int d = 2; d * d &lt;= n; d++)
+      if (n % d == 0) { prime = 0; break; }
+    if (!prime) continue;
+    printf("%d ", n);
+  }
+  printf("\n");
+  return 0;
+}</pre></div>
+<div class="callout warning" data-label="Fazladan noktalı virgül">
+<p><code>for (i = 0; i &lt; 5; i++);</code> gövdesi <em>boş</em> bir döngüdür; altındaki blok bir kez çalışır. Ayraçsız <code>if</code>'in altına ikinci bir satır eklemek de aynı türden bir tuzaktır: C girintiye bakmaz. Tek satırlık gövdelerde bile <code>{ }</code> kullanın.</p>
+</div>
+<h2 id="conditional">Koşullu ifade</h2>
+<p><code>koşul ? a : b</code> bir <em>değerdir</em>, bu yüzden bir ifadenin içine girebilir: <code>max = a &gt; b ? a : b;</code>, <code>printf("%d file%s\n", n, n == 1 ? "" : "s");</code>.</p>
+<h2>Alıştırma</h2>
+<p><strong>1.</strong> <code>digitSum</code>: negatif olmayan bir sayının rakamları toplamını döndürsün.</p>
+<div data-widget="exercise" data-name="cc-digitsum"><pre class="start">int digitSum(int n) {
+  return 0;
+}</pre><pre class="tests">=== digitSum(4071)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%d\n", digitSum(4071)); }
+=== digitSum(9)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%d\n", digitSum(9)); }
+=== digitSum(1000000000)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%d\n", digitSum(1000000000)); }</pre><pre class="solution">int digitSum(int n) {
+  int sum = 0;
+  while (n &gt; 0) {
+    sum += n % 10;       // son rakam
+    n /= 10;             // onu at
+  }
+  return sum;
+}</pre></div>
+<p><strong>2.</strong> <code>triangle</code>: <code>n</code> satırlık, sağa yaslı bir yıldız üçgeni yazdırsın. n = 3:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">  *</span><span class="jl"> **</span><span class="jl">***</span></code></pre>
+<div data-widget="exercise" data-name="cc-triangle"><pre class="start">#include &lt;stdio.h&gt;
+void triangle(int n) {
+  for (int i = 1; i &lt;= n; i++) {
+    printf("\n");
+  }
+}</pre><pre class="tests">=== triangle(3)
+int main(void) { triangle(3); }
+=== triangle(1)
+int main(void) { triangle(1); }
+=== triangle(6)
+int main(void) { triangle(6); }</pre><pre class="solution">#include &lt;stdio.h&gt;
+void triangle(int n) {
+  for (int i = 1; i &lt;= n; i++) {
+    for (int j = 1; j &lt;= n; j++) printf("%c", j &lt;= n - i ? ' ' : '*');
+    printf("\n");
+  }
+}</pre></div>
+<p><strong>3.</strong> Klavyeden gelen metnin satır, kelime ve karakter sayısını yazdıran bir program yazın: <code>wc</code>'nin küçük kardeşi. Kelime, boşluk, sekme ya da satır sonu olmayan karakterlerin dizisidir.</p>
+<div data-widget="exercise" data-name="cc-wc"><pre class="start">#include &lt;stdio.h&gt;
+int main(void) {
+  int c, lines = 0, words = 0, chars = 0;
+  while ((c = getchar()) != EOF) chars++;
+  printf("%d %d %d\n", lines, words, chars);
+  return 0;
+}</pre><pre class="tests">=== one two¶three | | one two¶three
+=== art arda boşluklar | |   a   b  ¶¶c
+=== tek harf | | x</pre><pre class="solution">#include &lt;stdio.h&gt;
+int main(void) {
+  int c, lines = 0, words = 0, chars = 0, inside = 0;
+  while ((c = getchar()) != EOF) {
+    chars++;
+    if (c == '\n') lines++;
+    if (c == ' ' || c == '\t' || c == '\n') inside = 0;
+    else if (!inside) { inside = 1; words++; }      // kelime şimdi başladı
+  }
+  printf("%d %d %d\n", lines, words, chars);
+  return 0;
+}</pre></div>
+<div data-widget="drill" data-topic="c-control"></div>
+
+</div></main>
+</body>
+</html>

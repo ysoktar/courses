@@ -1,0 +1,10 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+struct rec { int id; char name[16]; float bal; };
+int main() {
+  FILE *f = fopen("t.txt", "w"); fprintf(f, "%d %s %.2f\n%d %s %.2f\n", 1, "Ali", 10.5, 2, "Veli", 20.25); fputs("last line", f); fclose(f);
+  f = fopen("t.txt", "r"); int id; char nm[20]; float b; while (fscanf(f, "%d %s %f", &id, nm, &b) == 3) printf("[%d|%s|%.2f]\n", id, nm, b); char rest[50]; fgets(rest, 50, f); printf("%s %d\n", rest, feof(f)); rewind(f); int c, n = 0; while ((c = fgetc(f)) != EOF) if (c == '\n') n++; printf("%d lines %ld\n", n, ftell(f)); fclose(f);
+  struct rec r[3] = {{1, "A", 1.5}, {2, "B", 2.5}, {3, "C", 3.5}}, x; f = fopen("r.bin", "wb+"); printf("%lu\n", fwrite(r, sizeof(struct rec), 3, f)); fseek(f, sizeof(struct rec) * 1, SEEK_SET); fread(&x, sizeof x, 1, f); printf("%d %s %.1f\n", x.id, x.name, x.bal); x.bal = 99; fseek(f, -(long)sizeof x, SEEK_CUR); fwrite(&x, sizeof x, 1, f); fseek(f, 0, SEEK_END); printf("%ld\n", ftell(f)); rewind(f); while (fread(&x, sizeof x, 1, f)) printf("%d %.1f ", x.id, x.bal); puts(""); fclose(f);
+  f = fopen("t.txt", "r+"); fseek(f, 2, SEEK_SET); fputs("XYZ", f); fseek(f, 0, SEEK_SET); fgets(rest, 50, f); printf("%s", rest); fclose(f); f = fopen("t.txt", "a"); fputs("!!", f); printf("%ld\n", ftell(f)); fclose(f); f = fopen("none/x", "r"); if (!f) perror("open"); char s[40]; int q, w; printf("%d", sscanf("12-34 abc", "%d-%d %s", &q, &w, s)); printf(" %d %d %s\n", q, w, s); printf("%d\n", sscanf("abc", "%d", &q)); sprintf(s, "%03d", 7); puts(s); char l[80]; while (fgets(l, 80, stdin)) { l[strcspn(l, "\n")] = 0; printf("<%s>", l); } puts(""); int **m = malloc(3 * sizeof(int*)); for (int i = 0; i < 3; i++) { m[i] = calloc(4, sizeof(int)); m[i][i] = i + 1; } for (int i = 0; i < 3; i++) { for (int j = 0; j < 4; j++) printf("%d ", m[i][j]); free(m[i]); } free(m); puts(""); float ff; char cc; sscanf("3.5x", "%f%c", &ff, &cc); printf("%.2f %c\n", ff, cc); sscanf("  key = val ue", " %[^=]= %[^\n]", s, l); printf("[%s][%s]\n", s, l); remove("t.txt"); printf("%d\n", fopen("t.txt", "r") == NULL); return 0;
+}

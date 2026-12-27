@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heaps · Data Structures</title>
+<meta name="description" content="Moving up and down, the array representation, building in O(n), heap sort, adaptable queues.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="heaps">
+<main><div class="content">
+
+<h1>Heaps</h1>
+<p class="lead">A heap is ordered enough to answer “who is the smallest?” at once, and messy enough to be cheap to maintain. You think of it as a tree; it lives in a plain array. (With the “heap” part of memory it shares only the name.)</p>
+<div class="callout goals"><ul>
+<li>check whether an array is a heap</li>
+<li>do up-heap and down-heap by hand</li>
+<li>build a heap in \(O(n)\) and explain why</li>
+<li>run heap sort in place</li>
+</ul></div>
+<h2 id="rules">Two rules</h2>
+<ol><li><strong>Heap order:</strong> the key of a node is not smaller than that of its parent. So the smallest is at the root.</li><li><strong>Complete binary tree:</strong> the levels fill from left to right without gaps. Only the last level may be unfinished.</li></ol>
+<p>Between siblings there is <strong>no rule</strong>: the left child may be larger than the right one. The second rule fixes the height: above the last level there are \(1 + 2 + \dots + 2^{h-1} = 2^h - 1\) nodes, so \(n \ge 2^h\) and \(h = \lfloor\log_2 n\rfloor\).</p>
+<h2 id="ops">Up and down</h2>
+<div data-widget="structure" data-kind="heap" data-title="The tree and the array together"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Operation</th><th>First keep the shape</th><th>Then repair the order</th><th>Time</th></tr></thead><tbody><tr><td><code>add</code></td><td>put it at the end</td><td>move up while smaller than the parent</td><td>\(O(\log n)\)</td></tr><tr><td><code>removeMin</code></td><td>move the last to the root</td><td>move down while larger than the <strong>smaller</strong> child</td><td>\(O(\log n)\)</td></tr></tbody></table></div>
+<div class="quiz" data-answer="2">
+<p>When moving down, why do you swap with the <strong>smaller</strong> child?</p>
+<ol>
+<li data-why="The distance to a leaf differs by at most one.">Because the path is shorter</li>
+<li>The child that moves up becomes the parent of its sibling; it must not be larger</li>
+<li data-why="There is no rule between siblings.">Because the left child is always the smaller one</li>
+</ol>
+<div class="explain">If we swapped with the larger one, its smaller sibling would sit below a larger parent.</div>
+</div>
+<h2 id="array">A tree that lives in an array</h2>
+<div class="formula"><div class="formula-name">For the node at \(i\) (root at 0)</div>
+\[\text{left} = 2i+1 \qquad \text{right} = 2i+2 \qquad \text{parent} = \left\lfloor\frac{i-1}{2}\right\rfloor\]
+</div>
+<p>Because the tree is complete, the array has no gaps and “the last node” is always at \(n-1\). The last node with a child is at \(\lfloor n/2 \rfloor - 1\).</p>
+<div class="callout example" data-label="Is 5, 9, 7, 15, 12, 20, 11 a heap?">
+<p>Check the parent for every \(i \ge 1\): 9≥5, 7≥5, 15≥9, 12≥9, 20≥7, 11≥7. Yes. The array is not sorted, yet it is a heap; and every sorted array is a heap.</p>
+</div>
+<h2 id="build">Building in \(O(n)\)</h2>
+<p>Adding \(n\) elements one by one takes \(O(n \log n)\). If you have them all from the start there is a better way: write them into the array as they are, then <strong>from the last node with a child back to the root</strong> move each one down. Each step joins two small heaps under one root.</p>
+<div data-widget="java" data-title="Bottom-up construction" data-predict="2"><pre>import java.util.Arrays;
+
+public class Main {
+  static int swaps = 0;
+  static void down(int[] a, int i, int n) {
+    while (2 * i + 1 &lt; n) {
+      int c = 2 * i + 1;
+      if (c + 1 &lt; n &amp;&amp; a[c + 1] &lt; a[c]) c++;
+      if (a[i] &lt;= a[c]) return;
+      int x = a[i]; a[i] = a[c]; a[c] = x;
+      swaps++;
+      i = c;
+    }
+  }
+  public static void main(String[] args) {
+    int[] a = {16, 15, 4, 12, 6, 7, 23, 20};
+    for (int i = a.length / 2 - 1; i &gt;= 0; i--) down(a, i, a.length);
+    System.out.println(Arrays.toString(a));
+    System.out.println(swaps);
+  }
+}</pre></div>
+<p>Why \(O(n)\)? Half the nodes are leaves and do not move at all; a quarter move down at most 1 step, an eighth at most 2. Only a single node has the long way:</p>
+\[\frac{n}{4}\cdot 1 + \frac{n}{8}\cdot 2 + \frac{n}{16}\cdot 3 + \dots = n \sum_{k \ge 1} \frac{k}{2^{k+1}} = n\]
+<p>With one-by-one insertion it is the other way round: half the nodes start <em>at the bottom</em> and have the longest way up.</p>
+<h2 id="sort">Heap sort</h2>
+<p>The heap sits at the front of the array, the sorted part at the end. To sort in increasing order you build a <strong>max-heap</strong>: swap the largest with the last, shorten the heap by one, move the root down. No extra memory, \(O(n \log n)\) in every case.</p>
+<div data-widget="sort" data-kinds="heap"></div>
+<h2 id="adaptable">The adaptable queue</h2>
+<p>What if the priority of a job changes while it waits? <em>Searching</em> a heap is \(O(n)\), because nothing tells you left or right. The remedy: let every entry also <strong>know its place</strong> in the array, and let <code>swap</code> keep it up to date. Then <code>replaceKey</code> and <code>remove(entry)</code> are a move up or down from that place: \(O(\log n)\).</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">void</i> <i class="j-m">swap</i>(<i class="j-k">int</i> i, <i class="j-k">int</i> j) {</span><span class="jl">  <i class="j-t">Entry</i> x = heap[i]; heap[i] = heap[j]; heap[j] = x;</span><span class="jl">  heap[i].index = i;  heap[j].index = j;        <i class="j-c">// remember the place</i></span><span class="jl">}</span><span class="jl"><i class="j-k">void</i> <i class="j-m">replaceKey</i>(<i class="j-t">Entry</i> e, <i class="j-k">int</i> key) {</span><span class="jl">  e.key = key;</span><span class="jl">  <i class="j-m">up</i>(e.index); <i class="j-m">down</i>(e.index);                   <i class="j-c">// at most one of them does anything</i></span><span class="jl">}</span></code></pre>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> <code>isHeap</code> and <code>kth</code>: the <code>k</code>-th largest element of a stream. You may not store everything: keep a <strong>min-heap</strong> of at most <code>k</code> elements. Why the one with the smallest on top?</p>
+<div data-widget="exercise" data-name="heaps"><pre class="start">import java.util.*;
+
+class Heaps {
+  static boolean isHeap(int[] a) {
+    return false;
+  }
+  static int kth(int[] stream, int k) {
+    PriorityQueue&lt;Integer&gt; best = new PriorityQueue&lt;&gt;();
+    return -1;
+  }
+}</pre><pre class="tests">    check("isHeap(5 9 7 15 12 20 11)", true, () -&gt; Heaps.isHeap(new int[]{5, 9, 7, 15, 12, 20, 11}));
+    check("isHeap(5 9 7 15 8)", false, () -&gt; Heaps.isHeap(new int[]{5, 9, 7, 15, 8}));
+    check("isHeap(5 9 4)", false, () -&gt; Heaps.isHeap(new int[]{5, 9, 4}));
+    check("isHeap(3)", true, () -&gt; Heaps.isHeap(new int[]{3}));
+    check("kth(3 1 9 7 5, 2)", 7, () -&gt; Heaps.kth(new int[]{3, 1, 9, 7, 5}, 2));
+    check("kth(4 4 4, 3)", 4, () -&gt; Heaps.kth(new int[]{4, 4, 4}, 3));
+    check("kth(8 2 6, 1)", 8, () -&gt; Heaps.kth(new int[]{8, 2, 6}, 1));</pre><pre class="solution">import java.util.*;
+
+class Heaps {
+  static boolean isHeap(int[] a) {
+    for (int i = 1; i &lt; a.length; i++) if (a[i] &lt; a[(i - 1) / 2]) return false;
+    return true;
+  }
+  static int kth(int[] stream, int k) {
+    PriorityQueue&lt;Integer&gt; best = new PriorityQueue&lt;&gt;();
+    for (int x : stream) {
+      best.add(x);
+      if (best.size() &gt; k) best.poll();      // the worst of the best k + 1 drops out
+    }
+    return best.peek();
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="heaps"></div>
+
+</div></main>
+</body>
+</html>

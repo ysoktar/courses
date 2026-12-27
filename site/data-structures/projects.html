@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programlama ödevleri · Veri Yapıları</title>
+<meta name="description" content="Laboratuvar boyunda ödevler; testler sayfada çalışır.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="projects">
+<main><div class="content">
+
+<h1>Programlama ödevleri</h1>
+<p class="lead">Konu sayfalarındaki alıştırmalar tek bir fikri sınar. Buradakiler laboratuvar boyundadır: yapıyı seçmek de, ayrıntılarını doğru yapmak da size düşer. Testler sayfada çalışır.</p>
+<div class="callout key" data-label="Nasıl çalışmalı?">
+<ol><li>Bütün metni okuyun; her işlemin <strong>istenen maliyetinin</strong> altını çizin. Çoğu zaman yapıyı o belirler.</li><li>Yapının üç dört hâlini kâğıda çizin: boş, tek elemanlı, dolu.</li><li>Bir testi geçirecek en küçük parçayı yazın, çalıştırın, sonra sıradakine geçin.</li><li>Takılınca <strong>20 dakika</strong> kendiniz uğraşın; sonra çözüme bakın, kapatın ve ertesi gün baştan yazın.</li></ol>
+</div>
+<h2 id="undo">1 · Geri alan yazı alanı</h2>
+<p><span class="small muted">3. konu · kolay · her işlem O(1)</span></p><p>Yazılan her durum çift bağlı bir listenin düğümüdür; <code>now</code> üzerinde bulunduğunuz düğümü gösterir. <code>undo</code> bir geri, <code>redo</code> bir ileri gider; gidilecek yer yoksa olduğu yerde kalır. Geri aldıktan sonra <code>write</code> yapılırsa ilerideki durumlar artık erişilemez.</p>
+<div data-widget="exercise" data-name="undo"><pre class="start">class Editor {
+  private static class Node {
+    final String text; Node prev, next;
+    Node(String text) { this.text = text; }
+  }
+  private Node now = new Node("");
+  String text() { return now.text; }
+  void write(String text) {
+  }
+  void undo() {
+  }
+  void redo() {
+  }
+  /** kaç kez geri alınabilir? */
+  int depth() {
+    return 0;
+  }
+}</pre><pre class="tests">    Editor e = new Editor();
+    check("undo boşken", "", () -&gt; { e.undo(); return e.text(); });
+    check("write a, ab, abc", "abc", () -&gt; { e.write("a"); e.write("ab"); e.write("abc"); return e.text(); });
+    check("depth", 3, () -&gt; e.depth());
+    check("undo, undo", "a", () -&gt; { e.undo(); e.undo(); return e.text(); });
+    check("redo", "ab", () -&gt; { e.redo(); return e.text(); });
+    check("write abX, redo", "abX", () -&gt; { e.write("abX"); e.redo(); return e.text(); });
+    check("undo", "ab", () -&gt; { e.undo(); return e.text(); });
+    check("undo × 9", "", () -&gt; { for (int i = 0; i &lt; 9; i++) e.undo(); return e.text(); });</pre><pre class="solution">class Editor {
+  private static class Node {
+    final String text; Node prev, next;
+    Node(String text) { this.text = text; }
+  }
+  private Node now = new Node("");
+  private int depth = 0;
+  String text() { return now.text; }
+  void write(String text) {
+    Node n = new Node(text);
+    n.prev = now;
+    now.next = n;                      // eski ileri düğümlere artık yol yok
+    now = n;
+    depth++;
+  }
+  void undo() { if (now.prev != null) { now = now.prev; depth--; } }
+  void redo() { if (now.next != null) { now = now.next; depth++; } }
+  int depth() { return depth; }
+}</pre></div>
+<h2 id="mirror">2 · Ayna parçaları</h2>
+<p><span class="small muted">3. ve 4. konular · orta · yeni düğüm ya da dizi yok</span></p><p>Çift bağlı bir karakter listesi verildi. <code>mirror(a, b)</code>: <code>a</code>'dan <code>b</code>'ye kadar olan parça düzünden ve tersinden aynı mı? Uçlardan ortaya yürüyün, O(uzunluk). <code>widest(c)</code>: ortasında <code>c</code> düğümü olan en uzun ayna parçasının boyu; bu kez ortadan uçlara.</p>
+<div data-widget="exercise" data-name="mirror"><pre class="start">class Node {
+  final char c; Node prev, next;
+  Node(char c) { this.c = c; }
+  /** s'nin i. karakterinin düğümü, bütün listeye bağlı */
+  static Node at(String s, int i) {
+    Node first = new Node(s.charAt(0)), last = first;
+    for (int k = 1; k &lt; s.length(); k++) { Node n = new Node(s.charAt(k)); n.prev = last; last.next = n; last = n; }
+    Node p = first;
+    for (int k = 0; k &lt; i; k++) p = p.next;
+    return p;
+  }
+  static Node last(Node n) { while (n.next != null) n = n.next; return n; }
+}
+class Mirror {
+  static boolean mirror(Node a, Node b) {
+    return false;
+  }
+  static int widest(Node c) {
+    return 0;
+  }
+}</pre><pre class="tests">    check("kayak", true, () -&gt; { Node a = Node.at("kayak", 0); return Mirror.mirror(a, Node.last(a)); });
+    check("abba", true, () -&gt; { Node a = Node.at("abba", 0); return Mirror.mirror(a, Node.last(a)); });
+    check("abca", false, () -&gt; { Node a = Node.at("abca", 0); return Mirror.mirror(a, Node.last(a)); });
+    check("x", true, () -&gt; { Node a = Node.at("x", 0); return Mirror.mirror(a, a); });
+    check("x[aba]y", true, () -&gt; { Node a = Node.at("xabay", 1); return Mirror.mirror(a, a.next.next); });
+    check("widest: xabacabay, c", 7, () -&gt; Mirror.widest(Node.at("xabacabay", 4)));
+    check("widest: aba, ilk a", 1, () -&gt; Mirror.widest(Node.at("aba", 0)));</pre><pre class="solution">class Node {
+  final char c; Node prev, next;
+  Node(char c) { this.c = c; }
+  static Node at(String s, int i) {
+    Node first = new Node(s.charAt(0)), last = first;
+    for (int k = 1; k &lt; s.length(); k++) { Node n = new Node(s.charAt(k)); n.prev = last; last.next = n; last = n; }
+    Node p = first;
+    for (int k = 0; k &lt; i; k++) p = p.next;
+    return p;
+  }
+  static Node last(Node n) { while (n.next != null) n = n.next; return n; }
+}
+class Mirror {
+  static boolean mirror(Node a, Node b) {
+    while (a != b &amp;&amp; a.prev != b) {              // tek boyda buluşurlar, çift boyda birbirini geçerler
+      if (a.c != b.c) return false;
+      a = a.next;
+      b = b.prev;
+    }
+    return true;
+  }
+  static int widest(Node c) {
+    int length = 1;
+    for (Node a = c.prev, b = c.next; a != null &amp;&amp; b != null &amp;&amp; a.c == b.c; a = a.prev, b = b.next) length += 2;
+    return length;
+  }
+}</pre></div>
+<h2 id="printer">3 · Yazıcı kuyruğu</h2>
+<p><span class="small muted">6. ve 7. konular · orta</span></p><p>İşler geliş sırasıyla basılır. <code>submit(name)</code> sıraya ekler. <code>print()</code> öndekini basar ve adını döndürür; iş yoksa <code>null</code>. <code>reprint()</code> <strong>en son basılanı</strong> basılanlar yığınından alır ve sıranın <strong>önüne</strong> koyar. Yalnız bir <code>Deque</code> sıra ve bir <code>Deque</code> yığın kullanın; hepsi O(1).</p>
+<div data-widget="exercise" data-name="printer"><pre class="start">import java.util.*;
+
+class Spooler {
+  private final Deque&lt;String&gt; waiting = new ArrayDeque&lt;&gt;();
+  private final Deque&lt;String&gt; printed = new ArrayDeque&lt;&gt;();
+  void submit(String name) {
+  }
+  String print() {
+    return null;
+  }
+  boolean reprint() {
+    return false;
+  }
+  @Override public String toString() { return waiting + " | " + printed; }     // sıra | yığın, üstteki önce
+}</pre><pre class="tests">    Spooler s = new Spooler();
+    check("print boşken", null, () -&gt; s.print());
+    check("submit a, b, c", "[a, b, c] | []", () -&gt; { s.submit("a"); s.submit("b"); s.submit("c"); return s.toString(); });
+    check("print, print", "a b", () -&gt; s.print() + " " + s.print());
+    check("durum", "[c] | [b, a]", () -&gt; s.toString());
+    check("reprint", "true [b, c] | [a]", () -&gt; s.reprint() + " " + s);
+    check("reprint, reprint", "true false [a, b, c] | []", () -&gt; s.reprint() + " " + s.reprint() + " " + s);</pre><pre class="solution">import java.util.*;
+
+class Spooler {
+  private final Deque&lt;String&gt; waiting = new ArrayDeque&lt;&gt;();
+  private final Deque&lt;String&gt; printed = new ArrayDeque&lt;&gt;();
+  void submit(String name) { waiting.addLast(name); }
+  String print() {
+    if (waiting.isEmpty()) return null;
+    String job = waiting.removeFirst();
+    printed.push(job);
+    return job;
+  }
+  boolean reprint() {
+    if (printed.isEmpty()) return false;
+    waiting.addFirst(printed.pop());
+    return true;
+  }
+  @Override public String toString() { return waiting + " | " + printed; }
+}</pre></div>
+<h2 id="deque">4 · İki uçlu dizi listesi</h2>
+<p><span class="small muted">7. ve 8. konular · orta · amortize O(1)</span></p><p>Hem yığıt hem kuyruk olabilen tek bir yapı yazın: dairesel dizi, <strong>iki uçtan</strong> ekleme ve silme, <code>get(i)</code> O(1). Dizi dolunca iki katına çıkar. <code>java.util</code> kullanmayın. Dikkat: büyütürken kuyruk dizinin sonundan başına sarmış olabilir.</p>
+<div data-widget="exercise" data-name="deque"><pre class="start">class Ring&lt;E&gt; {
+  @SuppressWarnings("unchecked") private E[] a = (E[]) new Object[2];
+  private int front = 0, size = 0;
+  int size() { return size; }
+  int capacity() { return a.length; }
+  E get(int i) {
+    return null;
+  }
+  void addLast(E e) {
+  }
+  void addFirst(E e) {
+  }
+  E removeFirst() {             // boşsa null
+    return null;
+  }
+  E removeLast() {
+    return null;
+  }
+  @Override public String toString() { String s = ""; for (int i = 0; i &lt; size; i++) s += get(i) + " "; return s.trim(); }
+}</pre><pre class="tests">    Ring&lt;Integer&gt; r = new Ring&lt;&gt;();
+    check("removeFirst boşken", null, () -&gt; r.removeFirst());
+    check("addLast 1, 2; addFirst 0", "0 1 2", () -&gt; { r.addLast(1); r.addLast(2); r.addFirst(0); return r.toString(); });
+    check("kapasite", 4, () -&gt; r.capacity());
+    check("removeFirst, removeLast", "0 2", () -&gt; r.removeFirst() + " " + r.removeLast());
+    check("addLast 5 … 8", "1 5 6 7 8", () -&gt; { for (int i = 5; i &lt; 9; i++) r.addLast(i); return r.toString(); });
+    check("get(2)", 6, () -&gt; r.get(2));
+    check("300 ekle, 290 sil", "290 299 10", () -&gt; { Ring&lt;Integer&gt; q = new Ring&lt;&gt;(); for (int i = 0; i &lt; 300; i++) q.addLast(i); for (int i = 0; i &lt; 290; i++) q.removeFirst(); return q.get(0) + " " + q.get(9) + " " + q.size(); });</pre><pre class="solution">class Ring&lt;E&gt; {
+  @SuppressWarnings("unchecked") private E[] a = (E[]) new Object[2];
+  private int front = 0, size = 0;
+  int size() { return size; }
+  int capacity() { return a.length; }
+  private int at(int i) { return (front + i) % a.length; }
+  E get(int i) { return a[at(i)]; }
+  @SuppressWarnings("unchecked") private void room() {
+    if (size &lt; a.length) return;
+    E[] b = (E[]) new Object[2 * a.length];
+    for (int i = 0; i &lt; size; i++) b[i] = get(i);        // düz sıraya dizilir
+    a = b;
+    front = 0;
+  }
+  void addLast(E e) { room(); a[at(size)] = e; size++; }
+  void addFirst(E e) { room(); front = (front - 1 + a.length) % a.length; a[front] = e; size++; }
+  E removeFirst() {
+    if (size == 0) return null;
+    E e = a[front];
+    a[front] = null;                                     // çöp toplayıcı alabilsin
+    front = at(1);
+    size--;
+    return e;
+  }
+  E removeLast() {
+    if (size == 0) return null;
+    size--;
+    E e = a[at(size)];
+    a[at(size)] = null;
+    return e;
+  }
+  @Override public String toString() { String s = ""; for (int i = 0; i &lt; size; i++) s += get(i) + " "; return s.trim(); }
+}</pre></div>
+<h2 id="landing">5 · İniş sırası</h2>
+<p><span class="small muted">10. ve 11. konular · zor</span></p><p>Havada bekleyen her uçağın kalan yakıtı (dakika) vardır. <code>land()</code> yakıtı en az olanı indirir; eşitse önce geleni. Her inişten sonra <strong>bekleyen herkesin</strong> yakıtı 5 azalır. Bütün öğeleri tek tek güncellemeyin: ortak bir “geçen süre” sayacı tutun ve anahtar olarak <em>varışta yakıt + o ana dek geçen süre</em>, yani yakıtın biteceği anı kullanın. Böylece bütün işlemler O(log n) kalır. Dönen metin: ad ve inişteki yakıt.</p>
+<div data-widget="exercise" data-name="landing"><pre class="start">import java.util.*;
+
+class Tower {
+  private static class Plane {
+    final String name; final int empty, order;           // empty: yakıtın biteceği an
+    Plane(String name, int empty, int order) { this.name = name; this.empty = empty; this.order = order; }
+  }
+  private final PriorityQueue&lt;Plane&gt; air = new PriorityQueue&lt;&gt;(Comparator.comparingInt((Plane p) -&gt; p.empty));
+  private int time = 0, count = 0;
+  void arrive(String name, int fuel) {
+  }
+  String land() {
+    return null;
+  }
+}</pre><pre class="tests">    Tower t = new Tower();
+    check("boş", null, () -&gt; t.land());
+    check("A 30, B 12, C 20", "B 12", () -&gt; { t.arrive("A", 30); t.arrive("B", 12); t.arrive("C", 20); return t.land(); });
+    check("+ D 18", "C 15", () -&gt; { t.arrive("D", 18); return t.land(); });
+    check("+ E 13", "D 13", () -&gt; { t.arrive("E", 13); return t.land(); });
+    check("kalanlar", "E 8, A 10, null", () -&gt; t.land() + ", " + t.land() + ", " + t.land());
+    check("eşitlik: önce gelen", "p0 9 p1 4 p2 -1", () -&gt; { Tower u = new Tower(); for (int i = 0; i &lt; 3; i++) u.arrive("p" + i, 9); return u.land() + " " + u.land() + " " + u.land(); });</pre><pre class="solution">import java.util.*;
+
+class Tower {
+  private static class Plane {
+    final String name; final int empty, order;
+    Plane(String name, int empty, int order) { this.name = name; this.empty = empty; this.order = order; }
+  }
+  private final PriorityQueue&lt;Plane&gt; air = new PriorityQueue&lt;&gt;(Comparator.comparingInt((Plane p) -&gt; p.empty).thenComparingInt(p -&gt; p.order));
+  private int time = 0, count = 0;
+  void arrive(String name, int fuel) { air.add(new Plane(name, time + fuel, count++)); }
+  String land() {
+    if (air.isEmpty()) return null;
+    Plane p = air.remove();
+    String s = p.name + " " + (p.empty - time);
+    time += 5;                                  // herkesin yakıtı bir kerede azaldı
+    return s;
+  }
+}</pre></div>
+<h2 id="scheduler">6 · Görev zamanlayıcı</h2>
+<p><span class="small muted">11. konu · zor</span></p><p>Büyükler üstte bir heap'i <strong>dizide kendiniz</strong> yazın. Yapıcı, verilen diziyi O(n)'de heap yapar. <code>raise(name, by)</code> bir görevin önceliğini artırır: O(log n) olabilmesi için görevin dizideki yerini bir <code>HashMap</code>'te tutun ve her yer değiştirmede güncelleyin.</p>
+<div data-widget="exercise" data-name="scheduler"><pre class="start">import java.util.*;
+
+class Task {
+  final String name; int priority;
+  Task(String name, int priority) { this.name = name; this.priority = priority; }
+}
+class Scheduler {
+  private final Task[] a;
+  private int n;
+  private final Map&lt;String, Integer&gt; place = new HashMap&lt;&gt;();
+  int swaps = 0;
+  Scheduler(Task[] tasks) {
+    a = tasks.clone();
+    n = a.length;
+  }
+  String next() {               // en önemlisini çıkar; boşsa null
+    return null;
+  }
+  boolean raise(String name, int by) {
+    return false;
+  }
+}</pre><pre class="tests">    Scheduler s = new Scheduler(new Task[]{new Task("mail", 3), new Task("backup", 9), new Task("video", 5), new Task("log", 1), new Task("alarm", 12)});
+    check("next", "alarm", () -&gt; s.next());
+    check("raise(log, 7)", true, () -&gt; s.raise("log", 7));
+    check("raise(olmayan)", false, () -&gt; s.raise("alarm", 1));
+    check("sıra", "backup log video mail null", () -&gt; s.next() + " " + s.next() + " " + s.next() + " " + s.next() + " " + s.next());
+    check("kurulum ≤ n takas", true, () -&gt; { Task[] t = new Task[1000]; for (int i = 0; i &lt; 1000; i++) t[i] = new Task("t" + i, i); Scheduler b = new Scheduler(t); return b.swaps &gt; 0 &amp;&amp; b.swaps &lt;= 1000; });
+    check("1000 görev sırayla", true, () -&gt; { Task[] t = new Task[1000]; for (int i = 0; i &lt; 1000; i++) t[i] = new Task("t" + i, i * 37 % 1000); Scheduler b = new Scheduler(t); for (int k = 999; k &gt;= 0; k--) { String w = b.next(); if (w == null || Integer.parseInt(w.substring(1)) * 37 % 1000 != k) return false; } return true; });</pre><pre class="solution">import java.util.*;
+
+class Task {
+  final String name; int priority;
+  Task(String name, int priority) { this.name = name; this.priority = priority; }
+}
+class Scheduler {
+  private final Task[] a;
+  private int n;
+  private final Map&lt;String, Integer&gt; place = new HashMap&lt;&gt;();
+  int swaps = 0;
+  Scheduler(Task[] tasks) {
+    a = tasks.clone();
+    n = a.length;
+    for (int i = 0; i &lt; n; i++) place.put(a[i].name, i);
+    for (int i = n / 2 - 1; i &gt;= 0; i--) down(i);
+  }
+  String next() {
+    if (n == 0) return null;
+    Task best = a[0];
+    swap(0, --n);
+    place.remove(best.name);
+    down(0);
+    return best.name;
+  }
+  boolean raise(String name, int by) {
+    Integer i = place.get(name);
+    if (i == null) return false;
+    a[i].priority += by;
+    up(i);
+    return true;
+  }
+  private void up(int i) {
+    while (i &gt; 0 &amp;&amp; a[(i - 1) / 2].priority &lt; a[i].priority) { swap(i, (i - 1) / 2); i = (i - 1) / 2; }
+  }
+  private void down(int i) {
+    while (2 * i + 1 &lt; n) {
+      int c = 2 * i + 1;
+      if (c + 1 &lt; n &amp;&amp; a[c + 1].priority &gt; a[c].priority) c++;
+      if (a[i].priority &gt;= a[c].priority) return;
+      swap(i, c);
+      i = c;
+    }
+  }
+  private void swap(int i, int j) {
+    Task t = a[i]; a[i] = a[j]; a[j] = t;
+    place.put(a[i].name, i);
+    place.put(a[j].name, j);
+    swaps++;
+  }
+}</pre></div>
+<h2 id="hash">7 · Kendi hash tablonuz</h2>
+<p><span class="small muted">12. konu · zor</span></p><p>Doğrusal aramalı, silinmiş hücreleri işaretleyen bir <code>String → Integer</code> tablosu. Kapasite hep <strong>asaldır</strong>: başta 7. Eklemeden <strong>önce</strong> (dolu + silinmiş + 1) / kapasite 0.7'yi aşacaksa tablo, iki katından büyük ilk asala büyür ve yalnız yaşayan kayıtlar yeniden yerleştirilir. <code>distance(k)</code>: anahtarı bulana dek ana hücresinden kaç hücre ileri gidildiği (0: ana hücresinde; -1: yok).</p>
+<div data-widget="exercise" data-name="hashmap"><pre class="start">class Table {
+  private static class Entry { final String key; int value; Entry(String key, int value) { this.key = key; this.value = value; } }
+  private static final Entry DEAD = new Entry(null, 0);
+  private Entry[] t = new Entry[7];
+  private int used = 0, dead = 0;
+  int size() { return used; }
+  int capacity() { return t.length; }
+  private int home(String k) { return Math.floorMod(k.hashCode(), t.length); }
+  Integer get(String k) {
+    return null;
+  }
+  void put(String k, int v) {
+  }
+  boolean remove(String k) {
+    return false;
+  }
+  int distance(String k) {
+    return -1;
+  }
+}</pre><pre class="tests">    Table t = new Table();                    // "a" = 97, "h" = 104, "o" = 111: 97 mod 7 = 104 mod 7 = 111 mod 7 = 6
+    check("put a, h, o", 3, () -&gt; { t.put("a", 1); t.put("h", 2); t.put("o", 3); return t.size(); });
+    check("distance", "0 1 2 -1", () -&gt; t.distance("a") + " " + t.distance("h") + " " + t.distance("o") + " " + t.distance("z"));
+    check("put(h, 20): günceller", "20 3", () -&gt; { t.put("h", 20); return t.get("h") + " " + t.size(); });
+    check("remove(h), get(o)", "true 3", () -&gt; t.remove("h") + " " + t.get("o"));
+    check("remove(h) yine", false, () -&gt; t.remove("h"));
+    check("put(v): silinmiş hücreye", "1 7", () -&gt; { t.put("v", 4); return t.distance("v") + " " + t.capacity(); });
+    check("büyüme", "17 1 3 4", () -&gt; { t.put("b", 5); t.put("c", 6); return t.capacity() + " " + t.get("a") + " " + t.get("o") + " " + t.get("v"); });
+    check("2000 anahtar", "1000 true", () -&gt; { Table m = new Table(); for (int i = 0; i &lt; 2000; i++) m.put("k" + i, i); for (int i = 0; i &lt; 2000; i += 2) m.remove("k" + i); boolean ok = true; for (int i = 0; i &lt; 2000; i++) ok &amp;= i % 2 == 0 ? m.get("k" + i) == null : m.get("k" + i) == i; return m.size() + " " + ok; });</pre><pre class="solution">class Table {
+  private static class Entry { final String key; int value; Entry(String key, int value) { this.key = key; this.value = value; } }
+  private static final Entry DEAD = new Entry(null, 0);
+  private Entry[] t = new Entry[7];
+  private int used = 0, dead = 0;
+  int size() { return used; }
+  int capacity() { return t.length; }
+  private int home(String k) { return Math.floorMod(k.hashCode(), t.length); }
+  /** anahtarın hücresi; yoksa -1 */
+  private int find(String k) {
+    for (int i = home(k); t[i] != null; i = (i + 1) % t.length) if (t[i] != DEAD &amp;&amp; t[i].key.equals(k)) return i;
+    return -1;
+  }
+  Integer get(String k) { int i = find(k); return i &lt; 0 ? null : Integer.valueOf(t[i].value); }
+  void put(String k, int v) {
+    int i = find(k);
+    if (i &gt;= 0) { t[i].value = v; return; }
+    i = home(k);
+    while (t[i] != null &amp;&amp; t[i] != DEAD) i = (i + 1) % t.length;
+    if (t[i] == null &amp;&amp; 10 * (used + dead + 1) &gt; 7 * t.length) { grow(); put(k, v); return; }
+    if (t[i] == DEAD) dead--;                         // silinmiş hücre yeniden kullanılır: doluluk artmaz
+    t[i] = new Entry(k, v);
+    used++;
+  }
+  boolean remove(String k) {
+    int i = find(k);
+    if (i &lt; 0) return false;
+    t[i] = DEAD;
+    used--;
+    dead++;
+    return true;
+  }
+  int distance(String k) { int i = find(k); return i &lt; 0 ? -1 : Math.floorMod(i - home(k), t.length); }
+  private void grow() {
+    Entry[] old = t;
+    int p = 2 * old.length + 1;
+    while (!prime(p)) p++;
+    t = new Entry[p];
+    used = dead = 0;
+    for (Entry e : old) if (e != null &amp;&amp; e != DEAD) put(e.key, e.value);
+  }
+  private static boolean prime(int p) { for (int d = 2; d * d &lt;= p; d++) if (p % d == 0) return false; return true; }
+}</pre></div>
+<h2 id="agenda">8 · Randevu defteri</h2>
+<p><span class="small muted">15. konu · orta</span></p><p>Randevular \([başlangıç, bitiş)\) aralıklarıdır ve çakışamaz. <code>book</code> yeni aralık kimseyle çakışmıyorsa onu ekler. Bütün defteri gezmeyin: bir <code>TreeMap</code>'te yalnızca <strong>iki komşuya</strong> bakmak yeter, O(log n). <code>firstGap(from, length)</code>: <code>from</code>'dan başlayarak bu uzunlukta ilk boş yerin başlangıcı.</p>
+<div data-widget="exercise" data-name="agenda"><pre class="start">import java.util.*;
+
+class Agenda {
+  private final TreeMap&lt;Integer, Integer&gt; end = new TreeMap&lt;&gt;();       // başlangıç → bitiş
+  boolean book(int start, int stop) {
+    return false;
+  }
+  int firstGap(int from, int length) {
+    return -1;
+  }
+}</pre><pre class="tests">    Agenda a = new Agenda();
+    check("book 9–10, 13–15", "true true", () -&gt; a.book(9, 10) + " " + a.book(13, 15));
+    check("book 10–11: uç uca", true, () -&gt; a.book(10, 11));
+    check("book 12–14", false, () -&gt; a.book(12, 14));
+    check("book 8–20: hepsini örter", false, () -&gt; a.book(8, 20));
+    check("book 14–15: içinde", false, () -&gt; a.book(14, 15));
+    check("firstGap(9, 2)", 11, () -&gt; a.firstGap(9, 2));
+    check("firstGap(9, 3)", 15, () -&gt; a.firstGap(9, 3));
+    check("firstGap(5, 4)", 5, () -&gt; a.firstGap(5, 4));</pre><pre class="solution">import java.util.*;
+
+class Agenda {
+  private final TreeMap&lt;Integer, Integer&gt; end = new TreeMap&lt;&gt;();
+  boolean book(int start, int stop) {
+    Map.Entry&lt;Integer, Integer&gt; before = end.floorEntry(start);
+    Integer after = end.ceilingKey(start);
+    if (before != null &amp;&amp; before.getValue() &gt; start || after != null &amp;&amp; after &lt; stop) return false;
+    end.put(start, stop);
+    return true;
+  }
+  int firstGap(int from, int length) {
+    Map.Entry&lt;Integer, Integer&gt; before = end.floorEntry(from);
+    int t = before == null ? from : Math.max(from, before.getValue());
+    for (Integer next = end.ceilingKey(t); next != null &amp;&amp; next &lt; t + length; next = end.ceilingKey(t)) t = end.get(next);
+    return t;
+  }
+}</pre></div>
+<h2 id="friends">9 · Arkadaş önerisi</h2>
+<p><span class="small muted">21. ve 22. konular · orta</span></p><p>Ağ, <code>"Ada-Can"</code> biçimindeki kenarlardan kurulur (yönsüz). <code>suggest(v)</code>: <code>v</code>'nin arkadaşı olmayan ama ortak arkadaşı olan kişiler; ortak arkadaşı çok olan önce, eşitse alfabetik. <code>steps(a, b)</code>: en az kaç tanışıklıkla ulaşılır (-1: ulaşılmaz).</p>
+<div data-widget="exercise" data-name="friends"><pre class="start">import java.util.*;
+
+class Network {
+  private final Map&lt;String, Set&lt;String&gt;&gt; adj = new TreeMap&lt;&gt;();
+  Network(String... edges) {
+  }
+  List&lt;String&gt; suggest(String v) {
+    return List.of();
+  }
+  int steps(String a, String b) {
+    return -1;
+  }
+}</pre><pre class="tests">    Network n = new Network("Ada-Can", "Ada-Ece", "Can-Ece", "Can-Mia", "Ece-Mia", "Ece-Leo", "Mia-Zoe", "Tom-Uma");
+    check("suggest(Ada)", "[Mia, Leo]", () -&gt; n.suggest("Ada"));
+    check("suggest(Zoe)", "[Can, Ece]", () -&gt; n.suggest("Zoe"));
+    check("suggest(Tom)", "[]", () -&gt; n.suggest("Tom"));
+    check("steps(Ada, Zoe)", 3, () -&gt; n.steps("Ada", "Zoe"));
+    check("steps(Ada, Ada)", 0, () -&gt; n.steps("Ada", "Ada"));
+    check("steps(Ada, Tom)", -1, () -&gt; n.steps("Ada", "Tom"));</pre><pre class="solution">import java.util.*;
+
+class Network {
+  private final Map&lt;String, Set&lt;String&gt;&gt; adj = new TreeMap&lt;&gt;();
+  Network(String... edges) {
+    for (String e : edges) {
+      String[] p = e.split("-");
+      adj.computeIfAbsent(p[0], k -&gt; new TreeSet&lt;&gt;()).add(p[1]);
+      adj.computeIfAbsent(p[1], k -&gt; new TreeSet&lt;&gt;()).add(p[0]);
+    }
+  }
+  List&lt;String&gt; suggest(String v) {
+    Map&lt;String, Integer&gt; common = new TreeMap&lt;&gt;();
+    for (String w : adj.get(v))
+      for (String x : adj.get(w))
+        if (!x.equals(v) &amp;&amp; !adj.get(v).contains(x)) common.merge(x, 1, Integer::sum);
+    List&lt;String&gt; l = new ArrayList&lt;&gt;(common.keySet());            // alfabetik
+    l.sort((a, b) -&gt; common.get(b) - common.get(a));              // kararlı sıralama eşitleri bozmaz
+    return l;
+  }
+  int steps(String a, String b) {
+    Map&lt;String, Integer&gt; dist = new HashMap&lt;&gt;();
+    Queue&lt;String&gt; q = new ArrayDeque&lt;&gt;();
+    dist.put(a, 0);
+    q.add(a);
+    while (!q.isEmpty()) {
+      String v = q.remove();
+      if (v.equals(b)) return dist.get(v);
+      for (String w : adj.get(v)) if (!dist.containsKey(w)) { dist.put(w, dist.get(v) + 1); q.add(w); }
+    }
+    return -1;
+  }
+}</pre></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVL trees · Data Structures</title>
+<meta name="description" content="Height balance, single and double rotations, why it is O(log n).">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="avl-trees">
+<main><div class="content">
+
+<h1>AVL trees</h1>
+<p class="lead">Add one rule to a search tree: at no node may the heights of the two children differ by more than one. This small promise keeps the height at \(O(\log n)\) for ever; when it is broken, turning a few arrows repairs it.</p>
+<div class="callout goals"><ul>
+<li>tell from the heights whether a tree is AVL</li>
+<li>recognise the four cases (LL, RR, LR, RL) and choose the right rotation</li>
+<li>explain why insertion needs at most one repair and removal may need several</li>
+<li>prove why the height is \(O(\log n)\)</li>
+</ul></div>
+<h2 id="rule">The balance rule</h2>
+<p>Let a leaf have height 0 and the empty tree -1. At every node \(|h(\text{left}) - h(\text{right})| \le 1\). The rule holds for <strong>every</strong> node of the tree; checking the root alone is not enough.</p>
+<div class="callout note" data-label="A difference between books">
+<p>Some presentations draw the empty external nodes too and give a leaf height 1. All numbers grow by one, <strong>the differences do not change</strong>; the verdict on balance is the same.</p>
+</div>
+<h2 id="insert">Insert, then look up</h2>
+<div data-widget="structure" data-kind="avl" data-title="AVL tree"></div>
+<ol><li>Insert as in a search tree.</li><li>On the way up from the new node to the root, update the heights.</li><li>Stop at the first unbalanced node: call it <strong>z</strong>, its taller child <strong>y</strong>, and y's taller child <strong>x</strong>.</li><li>Rearrange the three: <strong>the middle key goes on top</strong>, the others to its sides. The four subtrees keep their order from left to right.</li></ol>
+<figure class="draw">
+<svg viewBox="0 0 560 230" role="img" aria-label="Double rotation on a bent path"><g stroke="var(--axis)" stroke-width="1.6"><path d="M150 30 70 84M150 30 200 100M70 84 30 150M70 84 110 138M110 138 84 190M110 138 140 190M430 30 360 84M430 30 500 84M360 84 330 150M360 84 392 150M500 84 468 150M500 84 532 150"/></g><g fill="none" stroke="var(--accent)" stroke-width="2"><path d="M230 90h56m-9-7 9 7-9 7"/></g><g stroke-width="2"><circle cx="150" cy="30" r="17" fill="var(--surface)" stroke="var(--critical)"/><circle cx="70" cy="84" r="17" fill="var(--surface)" stroke="var(--text-2)"/><circle cx="110" cy="138" r="17" fill="var(--surface)" stroke="var(--accent)"/><circle cx="430" cy="30" r="17" fill="var(--surface)" stroke="var(--accent)"/><circle cx="360" cy="84" r="17" fill="var(--surface)" stroke="var(--text-2)"/><circle cx="500" cy="84" r="17" fill="var(--surface)" stroke="var(--text-2)"/></g><g fill="color-mix(in srgb, var(--accent) 14%, var(--surface))" stroke="var(--border-strong)"><path d="M30 146 12 196h36ZM84 184 68 224h32ZM140 184 124 224h32ZM200 94 182 144h36ZM330 146 312 196h36ZM392 146 374 196h36ZM468 146 450 196h36ZM532 146 514 196h36Z"/></g><g text-anchor="middle" fill="var(--text)" font-size="14" font-weight="600"><text x="150" y="35">z</text><text x="70" y="89">y</text><text x="110" y="143">x</text><text x="430" y="35">x</text><text x="360" y="89">y</text><text x="500" y="89">z</text></g><g text-anchor="middle" fill="var(--text)" font-size="12"><text x="30" y="186">1</text><text x="84" y="217">2</text><text x="140" y="217">3</text><text x="200" y="134">4</text><text x="330" y="186">1</text><text x="392" y="186">2</text><text x="468" y="186">3</text><text x="532" y="186">4</text></g></svg>
+<figcaption>A bent path (left, then right). In order of keys y &lt; x &lt; z: the middle one, x, goes on top. The four subtrees keep the order 1, 2, 3, 4.</figcaption>
+</figure>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Shape</th><th>Where is x?</th><th>Repair</th></tr></thead><tbody><tr><td>LL</td><td>left of left</td><td>single rotation right at z</td></tr><tr><td>RR</td><td>right of right</td><td>single rotation left at z</td></tr><tr><td>LR</td><td>right of left</td><td>first left at y, then right at z</td></tr><tr><td>RL</td><td>left of right</td><td>first right at y, then left at z</td></tr></tbody></table></div>
+<p>The short cut: sort x, y, z by key. The middle one, \(b\), goes on top, \(a\) and \(c\) become its children. If the path is “straight”, \(b = y\) (single rotation); if it is “bent”, \(b = x\) (double rotation).</p>
+<div class="callout example" data-label="Insert 54 into the tree 44, 17, 78, 32, 50, 88, 48, 62">
+<p>54 goes to the left of 62. On the way up: 62 is fine, 50 is fine (left 0, right 1), <strong>78 is not</strong> (left 2, right 0). z = 78, y = 50, x = 62: left, then right, so the path is bent. The middle key 62 goes on top; 50 is on its left, 78 on its right. 54, the old child of 62, goes to the right of 50. Follow it above with “Insert 54”.</p>
+</div>
+<h2 id="rotation">A rotation in code</h2>
+<div data-widget="java" data-title="Rotations and balance" data-predict="2"><pre>public class Main {
+  static class Node {
+    int key, h = 0; Node left, right;
+    Node(int key) { this.key = key; }
+  }
+  static int h(Node n) { return n == null ? -1 : n.h; }
+  static Node fix(Node n) { n.h = 1 + Math.max(h(n.left), h(n.right)); return n; }
+
+  static Node rotateRight(Node z) {          // y goes up, z to its right
+    Node y = z.left;
+    z.left = y.right;                        // the middle subtree changes hands
+    y.right = z;
+    fix(z);
+    return fix(y);
+  }
+  static Node rotateLeft(Node z) {
+    Node y = z.right;
+    z.right = y.left;
+    y.left = z;
+    fix(z);
+    return fix(y);
+  }
+  static Node add(Node n, int k) {
+    if (n == null) return new Node(k);
+    if (k &lt; n.key) n.left = add(n.left, k);
+    else if (k &gt; n.key) n.right = add(n.right, k);
+    if (h(n.left) - h(n.right) &gt; 1) {
+      if (h(n.left.left) &lt; h(n.left.right)) n.left = rotateLeft(n.left);       // LR
+      return rotateRight(n);
+    }
+    if (h(n.right) - h(n.left) &gt; 1) {
+      if (h(n.right.right) &lt; h(n.right.left)) n.right = rotateRight(n.right);  // RL
+      return rotateLeft(n);
+    }
+    return fix(n);
+  }
+  static String show(Node n) { return n == null ? "." : n.left == null &amp;&amp; n.right == null ? "" + n.key : "(" + show(n.left) + " " + n.key + " " + show(n.right) + ")"; }
+
+  public static void main(String[] args) {
+    Node root = null;
+    for (int k = 1; k &lt;= 7; k++) root = add(root, k);
+    System.out.println(show(root));
+    root = null;
+    for (int k : new int[]{30, 10, 20}) root = add(root, k);
+    System.out.println(show(root));
+  }
+}</pre></div>
+<p>A rotation is \(O(1)\): three arrows change, no subtree is looked into. Even 1 … 7 in sorted order gives a full tree.</p>
+<h2 id="remove">Removing</h2>
+<p>Remove as in a search tree, then check from the place where a node was <em>really taken out</em> up to the root. After an insertion the repaired subtree is back at its old height and nothing above notices: <strong>one</strong> repair is enough. After a removal the repaired subtree may be one <em>shorter</em> and upset the node above: up to \(O(\log n)\) repairs may be needed on the way to the root.</p>
+<div class="quiz" data-answer="1">
+<p>You inserted into an AVL tree; z is unbalanced, y is its left child and x the right child of y. The keys are x=20, y=10, z=30. What is the new root of the subtree?</p>
+<ol>
+<li>20</li>
+<li data-why="A single rotation would give this, and the tree would still be unbalanced.">10</li>
+<li data-why="With 30 as root it is unbalanced.">30</li>
+</ol>
+<div class="explain">The middle of the three keys goes on top: 10 on the left, 30 on the right.</div>
+</div>
+<h2 id="height">Why \(O(\log n)\)?</h2>
+<p>Ask the other way round: how many nodes does an AVL tree of height \(h\) have <strong>at least</strong>? The root, one child of height \(h-1\), the other of height at least \(h-2\):</p>
+\[N(h) = 1 + N(h-1) + N(h-2), \qquad N(0) = 1,\; N(1) = 2\]
+<div class="scroll-x"><table class="simple"><thead><tr><th>\(h\)</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>10</th><th>20</th></tr></thead><tbody><tr><td>\(N(h)\)</td><td>1</td><td>2</td><td>4</td><td>7</td><td>12</td><td>20</td><td>33</td><td>232</td><td>28 656</td></tr></tbody></table></div>
+<p>Because \(N(h) > 2N(h-2)\), it at least doubles every two levels: \(N(h) > 2^{h/2}\), that is \(h < 2\log_2 n\). (The numbers are relatives of Fibonacci's; the exact bound is \(\approx 1.44 \log_2 n\).) ∎</p>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> <code>isAvl</code>: check only the balance, not the search order, but visit <strong>every node once</strong> (\(O(n)\)). Computing the height anew at every node can take \(O(n^2)\). <code>smallest(h)</code>: \(N(h)\).</p>
+<div data-widget="exercise" data-name="avl"><pre class="start">class Node {
+  int key; Node left, right;
+  static int looks = 0;
+  Node(int key, Node left, Node right) { this.key = key; this.left = left; this.right = right; }
+  Node left() { looks++; return left; }
+  Node right() { return right; }
+}
+class Avl {
+  static boolean isAvl(Node n) {       // use left() and right() to reach the children
+    return false;
+  }
+  static int smallest(int h) {
+    return 0;
+  }
+}</pre><pre class="tests">    Node l = new Node(1, null, null), r = new Node(9, new Node(7, null, null), null), ok = new Node(5, l, r);
+    Node chain = new Node(3, new Node(2, new Node(1, null, null), null), null);
+    Node deep = new Node(5, new Node(3, new Node(2, new Node(1, null, null), null), null), new Node(8, new Node(7, new Node(6, null, null), null), new Node(9, null, null)));
+    check("empty", true, () -&gt; Avl.isAvl(null));
+    check("5 (1, 9 (7))", true, () -&gt; Avl.isAvl(ok));
+    check("3 → 2 → 1", false, () -&gt; Avl.isAvl(chain));
+    check("root fine, inside broken", false, () -&gt; Avl.isAvl(deep));
+    check("every node once", true, () -&gt; { Node t = null; for (int i = 0; i &lt; 12; i++) t = new Node(i, t, t); Node.looks = 0; Avl.isAvl(t); return Node.looks &gt; 0 &amp;&amp; Node.looks &lt;= 4095; });
+    check("smallest(4)", 12, () -&gt; Avl.smallest(4));
+    check("smallest(0)", 1, () -&gt; Avl.smallest(0));</pre><pre class="solution">class Node {
+  int key; Node left, right;
+  static int looks = 0;
+  Node(int key, Node left, Node right) { this.key = key; this.left = left; this.right = right; }
+  Node left() { looks++; return left; }
+  Node right() { return right; }
+}
+class Avl {
+  static boolean isAvl(Node n) { return height(n) != -2; }
+  /** the height; -2 if unbalanced */
+  private static int height(Node n) {
+    if (n == null) return -1;
+    int a = height(n.left()), b = height(n.right());
+    return a == -2 || b == -2 || Math.abs(a - b) &gt; 1 ? -2 : 1 + Math.max(a, b);
+  }
+  static int smallest(int h) { return h &lt; 0 ? 0 : 1 + smallest(h - 1) + smallest(h - 2); }
+}</pre></div>
+<div data-widget="drill" data-topic="avl-trees"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doubly linked lists · Data Structures</title>
+<meta name="description" content="Sentinel nodes, O(1) removal, undo and redo, palindromes.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="doubly-linked">
+<main><div class="content">
+
+<h1>Doubly linked lists</h1>
+<p class="lead">Give every node an arrow that goes back as well. The price is fixing twice as many arrows at each change. The gain is large: if you hold a node, you can remove it by asking its neighbours, without walking at all.</p>
+<div class="callout goals"><ul>
+<li>say which special cases the sentinel nodes remove</li>
+<li>write down which four arrows change when a node goes in or out</li>
+<li>give the reason why an operation is \(O(1)\) in one structure and not in the other</li>
+<li>build undo and redo</li>
+</ul></div>
+<h2 id="sentinels">Sentinel nodes</h2>
+<p>We put two nodes that carry no element at the ends of the list: <code>header</code> and <code>trailer</code>. Now every real node <strong>has two neighbours</strong>. Adding to an empty list, in front and in the middle become one and the same method; the lines with <code>if (head == null)</code> disappear.</p>
+<div data-widget="structure" data-kind="doubly" data-title="Arrows both ways"></div>
+<div class="callout formula" data-label="One pattern">
+<p><strong>Insert</strong> (<code>x</code> between <code>p</code> and <code>q</code>): first the two arrows of the new node, then those of the neighbours. Four assignments.<br><strong>Remove</strong> (<code>x</code>): <code>x.prev.next = x.next</code> and <code>x.next.prev = x.prev</code>. Two assignments; the arrows of <code>x</code> itself fall out of use.</p>
+</div>
+<div data-widget="java" data-open="step" data-title="Remove 20 without walking"><pre>public class Main {
+  static class Node {
+    int e; Node prev, next;
+    Node(int e, Node prev, Node next) { this.e = e; this.prev = prev; this.next = next; }
+  }
+  static Node addBetween(int e, Node p, Node q) {
+    Node x = new Node(e, p, q);
+    p.next = x;
+    q.prev = x;
+    return x;
+  }
+  static void remove(Node x) {
+    x.prev.next = x.next;
+    x.next.prev = x.prev;
+  }
+  public static void main(String[] args) {
+    Node header = new Node(0, null, null), trailer = new Node(0, header, null);
+    header.next = trailer;
+    addBetween(10, trailer.prev, trailer);
+    Node x = addBetween(20, trailer.prev, trailer);
+    addBetween(30, trailer.prev, trailer);
+    remove(x);
+    System.out.println(header.next.next.e + " " + trailer.prev.prev.e);
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>In a singly linked list we hold the node <code>x</code> to be removed. Why do we still have to walk from the front?</p>
+<ol>
+<li data-why="The element is in the node we hold.">to read the element of <code>x</code></li>
+<li>the arrow that points to <code>x</code> must change, and it is in the node before</li>
+<li data-why="That is one assignment."><code>size</code> changes</li>
+</ol>
+<div class="explain">To remove is to change the arrow of the node before. In a doubly linked list that node is one step away: x.prev.</div>
+</div>
+<h2 id="undo">Undo and redo</h2>
+<p>An editor appends every state to the list and keeps an arrow <code>now</code> to where we are. Undo: <code>now = now.prev</code>. Redo: <code>now = now.next</code>. The subtle point: if you type something <strong>new</strong> after an undo, the states ahead are dropped, because that future never happened.</p>
+<div data-widget="java" data-title="The memory of an editor" data-predict="5"><pre>public class Main {
+  static class State {
+    String text; State prev, next;
+    State(String text, State prev) { this.text = text; this.prev = prev; }
+  }
+  static class Editor {
+    private State now = new State("", null);
+    void type(String s) {
+      State x = new State(now.text + s, now);
+      now.next = x;                       // one assignment forgets the old future
+      now = x;
+    }
+    boolean undo() { if (now.prev == null) return false; now = now.prev; return true; }
+    boolean redo() { if (now.next == null) return false; now = now.next; return true; }
+  }
+  public static void main(String[] args) {
+    Editor e = new Editor();
+    e.type("a"); e.type("b"); e.type("c");
+    System.out.println(e.now.text);
+    e.undo(); e.undo();
+    System.out.println(e.now.text);
+    e.redo();
+    System.out.println(e.now.text);
+    e.type("X");
+    System.out.println(e.now.text + " " + e.redo());
+    e.undo();
+    System.out.println(e.now.text);
+  }
+}</pre></div>
+<p>The version the size of a lab (with a cursor and deletion) is among the <a href="projects.en.html#undo">programming exercises</a>.</p>
+<h2 id="palindrome">From both ends inwards</h2>
+<p>The arrow back lets you walk from both ends at once. That way a palindrome test takes \(O(n)\) time and \(O(1)\) extra memory. Mind the two conditions that stop the loop: with odd length the fingers <em>meet</em>, with even length they <em>pass each other</em>.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">boolean</i> <i class="j-m">palindrome</i>() {</span><span class="jl">  <i class="j-t">Node</i> l = header.next, r = trailer.prev;</span><span class="jl">  <i class="j-k">while</i> (l != r &amp;&amp; l.prev != r) {        <i class="j-c">// they met or passed: stop</i></span><span class="jl">    <i class="j-k">if</i> (l.e != r.e) <i class="j-k">return</i> <i class="j-k">false</i>;</span><span class="jl">    l = l.next; r = r.prev;</span><span class="jl">  }</span><span class="jl">  <i class="j-k">return</i> <i class="j-k">true</i>;</span><span class="jl">}</span></code></pre>
+<h2>Which one when?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Operation</th><th>Singly linked</th><th>Doubly linked</th></tr></thead><tbody><tr><td>add in front / at the end</td><td>\(O(1)\) / \(O(1)\)</td><td>\(O(1)\) / \(O(1)\)</td></tr><tr><td>remove first / last</td><td>\(O(1)\) / \(O(n)\)</td><td>\(O(1)\) / \(O(1)\)</td></tr><tr><td>remove a node you hold</td><td>\(O(n)\)</td><td>\(O(1)\)</td></tr><tr><td>search for a value</td><td>\(O(n)\)</td><td>\(O(n)\)</td></tr><tr><td>arrows per element</td><td>1</td><td>2</td></tr></tbody></table></div>
+<p><code>java.util.LinkedList</code> is doubly linked. “Remove this value” is still \(O(n)\): what costs is <strong>finding</strong>, not removing.</p>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> in a list with sentinels, <code>swap(a, b)</code>: exchange node <code>a</code> and the node <code>b</code> right after it <strong>by changing arrows</strong> (copying elements is not allowed). Draw the six arrows on paper first.</p>
+<div data-widget="exercise" data-name="doubly"><pre class="start">class Node {
+  int e; Node prev, next;
+  Node(int e) { this.e = e; }
+}
+class DList {
+  Node header = new Node(0), trailer = new Node(0);
+  DList(int... a) {
+    header.next = trailer; trailer.prev = header;
+    for (int e : a) { Node x = new Node(e), p = trailer.prev; x.prev = p; x.next = trailer; p.next = x; trailer.prev = x; }
+  }
+  Node find(int e) { for (Node p = header.next; p != trailer; p = p.next) if (p.e == e) return p; return null; }
+  void swap(Node a, Node b) {          // b == a.next
+  }
+  /** read forwards and backwards */
+  @Override public String toString() {
+    String f = "", g = "";
+    for (Node p = header.next; p != trailer; p = p.next) f += p.e;
+    for (Node p = trailer.prev; p != header; p = p.prev) g += p.e;
+    return f + "/" + g;
+  }
+}</pre><pre class="tests">    check("in the middle", "1324/4231", () -&gt; { DList l = new DList(1, 2, 3, 4); l.swap(l.find(2), l.find(3)); return l; });
+    check("in front", "2134/4312", () -&gt; { DList l = new DList(1, 2, 3, 4); l.swap(l.find(1), l.find(2)); return l; });
+    check("at the end", "1243/3421", () -&gt; { DList l = new DList(1, 2, 3, 4); l.swap(l.find(3), l.find(4)); return l; });
+    check("two elements", "21/12", () -&gt; { DList l = new DList(1, 2); l.swap(l.find(1), l.find(2)); return l; });</pre><pre class="solution">class Node {
+  int e; Node prev, next;
+  Node(int e) { this.e = e; }
+}
+class DList {
+  Node header = new Node(0), trailer = new Node(0);
+  DList(int... a) {
+    header.next = trailer; trailer.prev = header;
+    for (int e : a) { Node x = new Node(e), p = trailer.prev; x.prev = p; x.next = trailer; p.next = x; trailer.prev = x; }
+  }
+  Node find(int e) { for (Node p = header.next; p != trailer; p = p.next) if (p.e == e) return p; return null; }
+  void swap(Node a, Node b) {
+    Node p = a.prev, q = b.next;       // keep the outer neighbours
+    p.next = b; b.prev = p;
+    b.next = a; a.prev = b;
+    a.next = q; q.prev = a;
+  }
+  @Override public String toString() {
+    String f = "", g = "";
+    for (Node p = header.next; p != trailer; p = p.next) f += p.e;
+    for (Node p = trailer.prev; p != header; p = p.prev) g += p.e;
+    return f + "/" + g;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="doubly-linked"></div>
+
+</div></main>
+</body>
+</html>

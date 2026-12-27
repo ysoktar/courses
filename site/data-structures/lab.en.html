@@ -14,24 +14,81 @@
 <body data-page="lab">
 <main><div class="content">
 
-<h1>x</h1>
-<div data-widget="sort"></div>
-<div data-widget="scan"></div>
-<div data-widget="trace"></div>
-<div data-widget="traverse"></div>
-<div data-widget="merge"></div>
-<div data-widget="tries"></div>
-<div data-widget="tries" data-suffix></div>
-<div data-widget="huffman"></div>
-<div data-widget="graph"></div>
-<div data-widget="search"></div>
-<div data-widget="growth"></div>
-<div data-widget="witness"></div>
-<div data-widget="amortized"></div>
-<div data-widget="load"></div>
-<div data-widget="race"></div>
-<div data-widget="disk"></div>
-<div data-widget="twins"></div>
+<h1>Code lab</h1>
+<p class="lead">Write a data structure of your own, compile it and run it. With <strong>Step by step</strong> you see line by line how the nodes get linked. Nothing to install, and your code never leaves your computer.</p>
+<div data-widget="java" data-title="Main.java" data-lab><pre>public class Main {
+  static class Node {
+    int value;
+    Node next;
+    Node(int value) { this.value = value; }
+  }
+  static class List {
+    Node head, tail;
+    void addLast(int v) {
+      Node n = new Node(v);
+      if (head == null) head = n;
+      else tail.next = n;
+      tail = n;
+    }
+    void reverse() {
+      Node before = null, cur = head;
+      tail = head;
+      while (cur != null) {
+        Node after = cur.next;
+        cur.next = before;
+        before = cur;
+        cur = after;
+      }
+      head = before;
+    }
+  }
+
+  public static void main(String[] args) {
+    List l = new List();
+    for (int v : new int[]{10, 20, 30}) l.addLast(v);
+    l.reverse();
+    for (Node n = l.head; n != null; n = n.next) System.out.print(n.value + " ");
+  }
+}</pre></div>
+<h2>How to test a data structure</h2>
+<ol><li><strong>Empty, one element, two elements.</strong> Most bugs show up in these three.</li><li><strong>The ends.</strong> Remove the first, the last, and one that is not there.</li><li><strong>Write down the invariant.</strong> A method <code>check()</code> that tests the rule of the structure after every operation catches a bug the moment it appears.</li><li><strong>Compare with something known.</strong> Do a thousand random operations, do the same to its counterpart in <code>java.util</code>, and compare.</li></ol>
+<div data-widget="java" data-title="Random testing: find the bug"><pre>import java.util.*;
+
+public class Main {
+  /** a queue in a circular array; it contains a bug */
+  static class MyQueue {
+    int[] a = new int[4];
+    int front = 0, size = 0;
+    void add(int x) {
+      if (size == a.length) a = Arrays.copyOf(a, 2 * size);
+      a[(front + size++) % a.length] = x;
+    }
+    int remove() {
+      int x = a[front];
+      front = (front + 1) % a.length;
+      size--;
+      return x;
+    }
+  }
+  public static void main(String[] args) {
+    MyQueue mine = new MyQueue();
+    Queue&lt;Integer&gt; good = new ArrayDeque&lt;&gt;();
+    Random r = new Random(1);
+    for (int i = 1; i &lt;= 1000; i++) {
+      if (good.isEmpty() || r.nextInt(5) &lt; 3) { mine.add(i); good.add(i); }
+      else {
+        int x = mine.remove(), y = good.remove();
+        if (x != y) { System.out.println("step " + i + ": " + x + " instead of " + y); return; }
+      }
+    }
+    System.out.println("ok");
+  }
+}</pre></div>
+<details class="disclosure"><summary>Where is the bug?</summary><div class="disclosure-body">
+<p>When the array grows, the copy does not move the front to 0. While <code>front</code> is not 0 the queue may wrap around the end of the array; <code>copyOf</code> puts the gap in the middle. Copy in the order <code>a[(front + i) % old length]</code> and set <code>front = 0</code>.</p>
+</div></details>
+<h2>Its limits</h2>
+<p>This is an interpreter that understands the Java of this course, not the JVM itself. Do not measure running times here: it is much slower than the real Java. <strong>Count operations</strong> instead; that number is the same on every machine.</p>
 
 </div></main>
 </body>

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>(2,4) trees · Data Structures</title>
+<meta name="description" content="Multiway search trees, overflow and split, underflow, transfer and fusion.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="two-four-trees">
+<main><div class="content">
+
+<h1>(2,4) trees</h1>
+<p class="lead">You can also keep balance without rotations, by letting nodes swell and split. A node carries one to three keys; when it is too full it splits in two and sends the middle one up. The tree grows not downwards but <strong>upwards</strong>, so all its leaves are always at the same depth.</p>
+<div class="callout goals"><ul>
+<li>search in a multiway tree</li>
+<li>carry out overflow and split, including splits that propagate</li>
+<li>choose correctly between transfer and fusion on underflow</li>
+<li>work out the bounds on the height</li>
+</ul></div>
+<h2 id="multiway">The multiway search tree</h2>
+<p>A node with \(d\) children carries \(d - 1\) sorted keys. The keys are the fences between the children: the child between two neighbouring keys holds only keys between those two. Searching works as in a binary search tree, except that a node may offer more than two ways.</p>
+<div class="formula"><div class="formula-name">The two rules of a (2,4) tree</div>
+<ol><li><strong>Size:</strong> every internal node has 2, 3 or 4 children (1, 2 or 3 keys).</li><li><strong>Depth:</strong> all leaves are at the same depth.</li></ol>
+</div>
+<div data-widget="structure" data-kind="btree" data-set="order=4" data-fixed data-title="(2,4) tree"></div>
+<h2 id="insert">Insertion: overflow and split</h2>
+<p>A new key always goes into a node on the <strong>lowest</strong> level. If it had three keys there are now four: overflow. The node splits: \(k_1 k_2\) stay on the left, \(k_4\) on the right, <strong>\(k_3\) goes up to the parent</strong>. The parent may overflow too; then it splits as well. If the root splits, a new root is born and the tree gets one level taller: the <em>only</em> way it ever does.</p>
+<div class="callout note" data-label="Which middle one?">
+<p>Four keys have two middles. In this course the third goes up. Some presentations send up the second; the tree looks different but obeys the rules. In an exam follow the version that is asked for.</p>
+</div>
+<div class="callout example" data-label="Insert 4, 6, 12, 15, 3, 5, 10, 8 into an empty tree">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Insert</th><th>Result</th></tr></thead><tbody><tr><td>4, 6, 12</td><td>(4 6 12)</td></tr><tr><td>15</td><td>(4 6 12 15) overflows, 12 goes up: 12 → (4 6) (15)</td></tr><tr><td>3</td><td>12 → (3 4 6) (15)</td></tr><tr><td>5</td><td>(3 4 5 6) overflows, 5 goes up: 5 12 → (3 4) (6) (15)</td></tr><tr><td>10, 8</td><td>5 12 → (3 4) (6 8 10) (15)</td></tr></tbody></table></div>
+</div>
+<h2 id="remove">Removal: transfer or fusion?</h2>
+<p>If the key is in an inner node, put its neighbour in inorder in its place and remove that one at the bottom; the work always moves down to the lowest level. If a node is left without a key (underflow), look at its adjacent siblings:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Transfer</th><th>Fusion</th></tr></thead><tbody><tr><td>when?</td><td>an adjacent sibling has 2 or 3 keys</td><td>all adjacent siblings have 1 key</td></tr><tr><td>what happens?</td><td>the end key of the sibling goes up to the parent, the separating key of the parent comes down into the empty node</td><td>the empty node, its sibling and the parent's key between them become one node</td></tr><tr><td>and then?</td><td>done</td><td>the parent has lost a key: the underflow may move up</td></tr></tbody></table></div>
+<p>In a transfer the key does not move straight from the sibling, it goes <strong>through the parent</strong>; otherwise the order would break. If a fusion leaves the root without a key, the root is dropped and the tree gets one level shorter.</p>
+<div class="quiz" data-answer="3">
+<p>The tree is 5 12 → (3) (8) (15 18). What happens when 3 is removed?</p>
+<ol>
+<li data-why="(15 18) is not adjacent to the empty node; (8) is between them.">Transfer: 15 goes up in place of 12</li>
+<li data-why="(8) has one key only, and transfers go through the parent.">Transfer: 8 moves straight to the left</li>
+<li>Fusion: 12 → (5 8) (15 18)</li>
+</ol>
+<div class="explain">The only adjacent sibling is (8), with one key: fusion. The parent's 5 comes down. 12 is left in the parent, so we are done.</div>
+</div>
+<h2 id="height">The height</h2>
+<p>Every level has at least twice as many nodes; a tree with \(n\) keys has height (counting the empty external nodes) \(\log_4(n+1) \le h \le \log_2(n+1)\). Search, insertion and removal follow one path down and at most once back up, with constant work per node: \(O(\log n)\).</p>
+<p>A short proof: the number of external nodes is always \(n + 1\) (one for every gap between keys). At depth \(h\) there are at least \(2^h\) and at most \(4^h\) nodes: \(2^h \le n+1 \le 4^h\). ∎</p>
+<h2 id="why">Compared with AVL</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>AVL</th><th>(2,4)</th></tr></thead><tbody><tr><td>how is it balanced?</td><td>heights differ by at most 1</td><td>leaves at one depth</td></tr><tr><td>repair</td><td>rotation</td><td>split, transfer, fusion</td></tr><tr><td>kinds of node</td><td>one: short code</td><td>three: long code</td></tr><tr><td>thinking about it</td><td>four cases</td><td>two rules</td></tr></tbody></table></div>
+<p>A (2,4) tree is easy to think about and hard to code. The next topic is the way to write it with a single kind of node: the <a href="red-black-trees.en.html">red-black tree</a>. And if you let the nodes grow to the size of a disk block, you get the <a href="b-trees.en.html">B-tree</a>.</p>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> <code>find</code> in a multiway tree, and <code>valid</code>, which says whether a tree obeys the rules (size and depth; you need not check the order of the keys). In a leaf <code>kids</code> is empty.</p>
+<div data-widget="exercise" data-name="twofour"><pre class="start">import java.util.*;
+
+class Node {
+  final List&lt;Integer&gt; keys; final List&lt;Node&gt; kids;
+  Node(List&lt;Integer&gt; keys, Node... kids) { this.keys = keys; this.kids = List.of(kids); }
+}
+class TwoFour {
+  static boolean find(Node n, int k) {
+    return false;
+  }
+  static boolean valid(Node root) {
+    return false;
+  }
+}</pre><pre class="tests">    Node a = new Node(List.of(3, 4)), b = new Node(List.of(6, 8)), c = new Node(List.of(15)), t = new Node(List.of(5, 12), a, b, c);
+    check("find(8)", true, () -&gt; TwoFour.find(t, 8));
+    check("find(12)", true, () -&gt; TwoFour.find(t, 12));
+    check("find(7)", false, () -&gt; TwoFour.find(t, 7));
+    check("find(99)", false, () -&gt; TwoFour.find(t, 99));
+    check("valid(t)", true, () -&gt; TwoFour.valid(t));
+    check("4 keys", false, () -&gt; TwoFour.valid(new Node(List.of(1, 2, 3, 4))));
+    check("a child missing", false, () -&gt; TwoFour.valid(new Node(List.of(5, 12), a, b)));
+    check("different depths", false, () -&gt; TwoFour.valid(new Node(List.of(20), t, new Node(List.of(30)))));</pre><pre class="solution">import java.util.*;
+
+class Node {
+  final List&lt;Integer&gt; keys; final List&lt;Node&gt; kids;
+  Node(List&lt;Integer&gt; keys, Node... kids) { this.keys = keys; this.kids = List.of(kids); }
+}
+class TwoFour {
+  static boolean find(Node n, int k) {
+    int i = 0;
+    while (i &lt; n.keys.size() &amp;&amp; k &gt; n.keys.get(i)) i++;
+    if (i &lt; n.keys.size() &amp;&amp; k == n.keys.get(i)) return true;
+    return !n.kids.isEmpty() &amp;&amp; find(n.kids.get(i), k);
+  }
+  static boolean valid(Node root) { return depth(root) &gt;= 0; }
+  /** the common depth of the leaves; -1 if a rule is broken */
+  private static int depth(Node n) {
+    if (n.keys.isEmpty() || n.keys.size() &gt; 3) return -1;
+    if (n.kids.isEmpty()) return 0;
+    if (n.kids.size() != n.keys.size() + 1) return -1;
+    int d = depth(n.kids.get(0));
+    for (Node c : n.kids) if (depth(c) != d) return -1;
+    return d &lt; 0 ? -1 : d + 1;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="two-four-trees"></div>
+
+</div></main>
+</body>
+</html>

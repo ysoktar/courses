@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary search trees · Data Structures</title>
+<meta name="description" content="Ordered maps, search, insertion, three cases of removal, nearest-key queries.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="search-trees">
+<main><div class="content">
+
+<h1>Binary search trees</h1>
+<p class="lead">In a sorted array searching is fast and inserting slow; in a linked list it is the other way round. A search tree combines the two: every node is a fork, smaller keys to the left, larger ones to the right. Its one weakness: the order in which the keys arrive decides its shape.</p>
+<div class="callout goals"><ul>
+<li>do search, insertion and the three cases of removal by hand</li>
+<li>write nearest-key queries (<code>floor</code>, <code>ceiling</code>)</li>
+<li>check correctly whether a tree is a search tree</li>
+<li>say why all operations are \(O(h)\) and what \(h\) can be</li>
+</ul></div>
+<h2 id="ordered">The ordered map</h2>
+<p>A hash table answers “is 41 there?” quickly, but not “who comes after 41?”. An ordered map keeps the keys in order and also answers these:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Query</th><th>Answer</th><th><code>TreeMap</code></th></tr></thead><tbody><tr><td>smallest / largest</td><td>leftmost / rightmost node</td><td><code>firstKey</code> / <code>lastKey</code></td></tr><tr><td>the largest one \(\le k\)</td><td>below</td><td><code>floorKey(k)</code></td></tr><tr><td>the smallest one \(\ge k\)</td><td>its mirror image</td><td><code>ceilingKey(k)</code></td></tr><tr><td>the range \([a, b)\)</td><td>inorder walk, cutting off branches outside</td><td><code>subMap(a, b)</code></td></tr></tbody></table></div>
+<p>A sorted array (<em>search table</em>) answers all of them in \(O(\log n)\), but every insertion shifts \(O(n)\) elements. A good choice for data that rarely change and are asked often.</p>
+<h2 id="rule">The rule</h2>
+<p>For every node: <strong>all</strong> keys in its left subtree are smaller, <strong>all</strong> keys in its right subtree are larger. As a consequence an inorder traversal gives the keys in increasing order.</p>
+<div data-widget="structure" data-kind="bst" data-title="Search tree"></div>
+<div class="quiz" data-answer="2">
+<p>A tree has root 50, to its left 30, and to the right of 30 is 60. Is this a search tree?</p>
+<ol>
+<li data-why="Looking at the parent alone is not enough.">Yes: 60 &gt; 30, so it is right for it to be on the right</li>
+<li>No: 60 is in the left subtree of 50 but larger than 50</li>
+<li data-why="Balance is another matter; the rule is broken.">Yes, but unbalanced</li>
+</ol>
+<div class="explain"><code>find(60)</code> goes right at 50 and does not find it. When checking, carry a range (low, high) down to each node; that is the exercise below.</div>
+</div>
+<h2 id="remove">Three cases of removal</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Case</th><th>What happens</th></tr></thead><tbody><tr><td>a leaf</td><td>the arrow of its parent becomes <code>null</code></td></tr><tr><td>one child</td><td>the child takes its place, with its whole subtree</td></tr><tr><td>two children</td><td>the key of its neighbour in inorder is copied, then that neighbour is removed (it has at most one child)</td></tr></tbody></table></div>
+<p>The neighbour is the <strong>leftmost</strong> node of the right subtree (the successor); taking the rightmost of the left subtree (the predecessor) is right too. In an exam check which one is asked for. The trees on this site use the <strong>successor</strong>.</p>
+<h2 id="floor">The nearest key</h2>
+<p>For <code>floor(k)</code>, each time you turn <em>right</em> on the way down the node you stand on is a candidate: it is known to be \(\le k\), and the ones after it are closer. The last candidate is the answer.</p>
+<div data-widget="java" data-title="floor(k)" data-predict="1"><pre>public class Main {
+  static class Node {
+    int key; Node left, right;
+    Node(int key) { this.key = key; }
+  }
+  static Node add(Node n, int k) {
+    if (n == null) return new Node(k);
+    if (k &lt; n.key) n.left = add(n.left, k);
+    else if (k &gt; n.key) n.right = add(n.right, k);
+    return n;
+  }
+  static Integer floor(Node n, int k) {
+    Integer best = null;
+    while (n != null) {
+      if (n.key &lt;= k) { best = n.key; n = n.right; }     // a candidate; a closer one may be on the right
+      else n = n.left;
+    }
+    return best;
+  }
+  public static void main(String[] args) {
+    Node root = null;
+    for (int k : new int[]{44, 17, 78, 32, 50, 88, 48, 62}) root = add(root, k);
+    System.out.println(floor(root, 49) + " " + floor(root, 62) + " " + floor(root, 40) + " " + floor(root, 5));
+  }
+}</pre></div>
+<h2 id="height">It all depends on the height</h2>
+<p>All three operations follow one path down from the root: \(O(h)\). The height, however, is at the mercy of the order of arrival. The same 7 keys give \(h = 2\) in the order 4, 2, 6, 1, 3, 5, 7 and \(h = 6\) in the order 1, 2, …, 7; the latter is just an expensive linked list.</p>
+<div data-widget="race"></div>
+<p>In random order the tree is fine (expected height \(O(\log n)\)), but real data often arrive sorted: dates, numbers, lists of names. The next three topics are about trees that do not leave their shape to chance.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Sorted array</th><th>Search tree</th><th>Balanced tree</th><th>Hash table</th></tr></thead><tbody><tr><td>search</td><td>\(O(\log n)\)</td><td>\(O(h)\)</td><td>\(O(\log n)\)</td><td>expected \(O(1)\)</td></tr><tr><td>insert, remove</td><td>\(O(n)\)</td><td>\(O(h)\)</td><td>\(O(\log n)\)</td><td>expected \(O(1)\)</td></tr><tr><td><code>floor</code>, smallest</td><td>\(O(\log n)\)</td><td>\(O(h)\)</td><td>\(O(\log n)\)</td><td>\(O(n)\)</td></tr><tr><td>print in order</td><td>\(O(n)\)</td><td>\(O(n)\)</td><td>\(O(n)\)</td><td>\(O(n \log n)\)</td></tr></tbody></table></div>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> <code>valid</code>: is it a search tree (keys are different)? <code>range</code>: the keys from <code>lo</code> to <code>hi</code> (both included) in order, without entering useless branches. <code>visits</code> counts the nodes you look at.</p>
+<div data-widget="exercise" data-name="bst"><pre class="start">import java.util.*;
+
+class Node {
+  int key; Node left, right;
+  Node(int key, Node left, Node right) { this.key = key; this.left = left; this.right = right; }
+  /** a balanced tree with the keys lo … hi */
+  static Node of(int lo, int hi) { if (lo &gt; hi) return null; int m = (lo + hi) / 2; return new Node(m, of(lo, m - 1), of(m + 1, hi)); }
+}
+class Search {
+  static int visits = 0;
+  static boolean valid(Node n) {
+    return true;
+  }
+  static void range(Node n, int lo, int hi, List&lt;Integer&gt; out) {
+  }
+}</pre><pre class="tests">    Node good = new Node(50, new Node(30, null, new Node(40, null, null)), new Node(70, null, null));
+    Node bad = new Node(50, new Node(30, null, new Node(60, null, null)), new Node(70, null, null));
+    check("valid(50 30 40 70)", true, () -&gt; Search.valid(good));
+    check("valid(50 30 60 70)", false, () -&gt; Search.valid(bad));
+    check("valid(null)", true, () -&gt; Search.valid(null));
+    check("mirrored", false, () -&gt; Search.valid(new Node(1, new Node(2, null, null), null)));
+    check("range 35 … 60", "[40, 50]", () -&gt; { List&lt;Integer&gt; l = new ArrayList&lt;&gt;(); Search.range(good, 35, 60, l); return l; });
+    check("range 10 … 13 / 1000", "[10, 11, 12, 13]", () -&gt; { List&lt;Integer&gt; l = new ArrayList&lt;&gt;(); Search.range(Node.of(1, 1000), 10, 13, l); return l; });
+    check("nodes looked at &lt; 40", true, () -&gt; { Search.visits = 0; Search.range(Node.of(1, 1000), 10, 13, new ArrayList&lt;&gt;()); return Search.visits &gt; 0 &amp;&amp; Search.visits &lt; 40; });</pre><pre class="solution">import java.util.*;
+
+class Node {
+  int key; Node left, right;
+  Node(int key, Node left, Node right) { this.key = key; this.left = left; this.right = right; }
+  static Node of(int lo, int hi) { if (lo &gt; hi) return null; int m = (lo + hi) / 2; return new Node(m, of(lo, m - 1), of(m + 1, hi)); }
+}
+class Search {
+  static int visits = 0;
+  static boolean valid(Node n) { return valid(n, Long.MIN_VALUE, Long.MAX_VALUE); }
+  private static boolean valid(Node n, long low, long high) {
+    return n == null || low &lt; n.key &amp;&amp; n.key &lt; high &amp;&amp; valid(n.left, low, n.key) &amp;&amp; valid(n.right, n.key, high);
+  }
+  static void range(Node n, int lo, int hi, List&lt;Integer&gt; out) {
+    if (n == null) return;
+    visits++;
+    if (lo &lt; n.key) range(n.left, lo, hi, out);              // there may be some on the left
+    if (lo &lt;= n.key &amp;&amp; n.key &lt;= hi) out.add(n.key);
+    if (n.key &lt; hi) range(n.right, lo, hi, out);
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="search-trees"></div>
+
+</div></main>
+</body>
+</html>

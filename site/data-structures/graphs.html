@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Çizgeler · Veri Yapıları</title>
+<meta name="description" content="Terimler, derece toplamı, kenar listesi, komşuluk listesi, eşlemi ve matrisi.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="graphs">
+<main><div class="content">
+
+<h1>Çizgeler</h1>
+<p class="lead">Liste bir sıra, ağaç bir soy, çizge ise bir <strong>ağdır</strong>: kim kiminle bağlıysa odur. Şehirler ve yollar, insanlar ve arkadaşlıklar, dersler ve önkoşullar. Bu sayfada iki soru var: ağ nasıl saklanır ve seçiminiz neyi pahalılaştırır?</p>
+<div class="callout goals"><ul>
+<li>Derece, yol, çevrim, bağlılık terimlerini kullanmak</li>
+<li>Derece toplamından kenar sayısını bulmak</li>
+<li>Aynı çizgeyi üç biçimde yazmak ve maliyetlerini karşılaştırmak</li>
+</ul></div>
+<h2 id="terms">Terimler</h2>
+<p>Çizge \(G = (V, E)\): düğümler (\(n\) tane) ve kenarlar (\(m\) tane). Kenar <strong>yönsüzse</strong> \(\{u, v\}\), <strong>yönlüyse</strong> \((u, v)\): \(u\)'dan \(v\)'ye.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Terim</th><th>Anlamı</th></tr></thead><tbody><tr><td>komşu</td><td>aralarında kenar olan iki düğüm</td></tr><tr><td>derece</td><td>düğüme değen kenar sayısı; yönlüde giriş ve çıkış derecesi ayrıdır</td></tr><tr><td>yol / basit yol</td><td>kenarlarla ilerleyen düğüm dizisi / düğüm yinelenmiyorsa</td></tr><tr><td>çevrim</td><td>başladığı yere dönen yol</td></tr><tr><td>bağlı</td><td>her iki düğüm arasında yol var</td></tr><tr><td>bağlı bileşen</td><td>birbirine ulaşan düğümlerin en büyük kümesi</td></tr><tr><td>döngü, paralel kenar</td><td>kendine kenar; aynı ikili arasında birden çok kenar. Basit çizgede ikisi de yoktur</td></tr></tbody></table></div>
+<h2 id="facts">İki sayma gerçeği</h2>
+<div class="formula"><div class="formula-name">Yönsüz basit çizgede</div>
+\[\sum_{v} \deg(v) = 2m \qquad\qquad m \le \frac{n(n-1)}{2}\]
+</div>
+<p>İlki: her kenar iki ucunda birer kez sayılır. İkincisi: her düğümün en çok \(n - 1\) komşusu olabilir. Yönlü çizgede çıkış dereceleri toplamı \(m\)'dir ve \(m \le n(n-1)\). Bağlı bir çizgede en az \(n - 1\) kenar vardır; tam \(n-1\) ise çizge bir ağaçtır.</p>
+<div class="quiz" data-answer="1">
+<p>Bir partide 9 kişi var. Her biri tam 3 kişiyle el sıkışmış olabilir mi?</p>
+<ol>
+<li>Hayır</li>
+<li data-why="Toplam derece 27 olurdu.">Evet</li>
+<li data-why="Hiçbir düzenleme işe yaramaz.">Kimin kimi tanıdığına bağlı</li>
+</ol>
+<div class="explain">9 · 3 = 27 = 2m olamaz: tek sayı. Tek dereceli düğümlerin sayısı her zaman çifttir.</div>
+</div>
+<h2 id="store">Üç gösterim</h2>
+<div data-widget="graph"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Kenar listesi</th><th>Komşuluk listesi</th><th>Komşuluk matrisi</th></tr></thead><tbody><tr><td>bellek</td><td>\(n + m\)</td><td>\(n + m\)</td><td>\(n^2\)</td></tr><tr><td>\(v\)'nin kenarları</td><td>\(m\)</td><td>\(\deg(v)\)</td><td>\(n\)</td></tr><tr><td>\(u\) ile \(v\) komşu mu?</td><td>\(m\)</td><td>\(\min(\deg u, \deg v)\)</td><td>\(1\)</td></tr><tr><td>düğüm ekle</td><td>\(1\)</td><td>\(1\)</td><td>\(n^2\) (yeni matris)</td></tr><tr><td>kenar ekle</td><td>\(1\)</td><td>\(1\)</td><td>\(1\)</td></tr><tr><td>düğüm sil</td><td>\(m\)</td><td>\(\deg(v)\)</td><td>\(n^2\)</td></tr><tr><td>kenar sil</td><td>\(1\)</td><td>\(1\)</td><td>\(1\)</td></tr></tbody></table></div>
+<p>Tablo \(O(\cdot)\) içinde okunur; kenar silmede kenar nesnesinin elinizde olduğu varsayılır. Gerçek ağların çoğu <strong>seyrektir</strong>: \(m\), \(n^2\)'den çok küçüktür. Bir milyon üyeli, kişi başı 200 arkadaşlı bir ağda matris \(10^{12}\) hücre ister; komşuluk listeleri \(2 \cdot 10^8\).</p>
+<h2 id="map">Pratikte: komşuluk eşlemi</h2>
+<p>Komşuları liste yerine hash kümesinde tutarsanız “komşu mu?” sorusu beklenen \(O(1)\)'e iner, bellek \(O(n + m)\)'de kalır. Java'da yazması da en kolay olanı budur:</p>
+<div data-widget="java" data-title="Yönsüz çizge" data-predict="3"><pre>import java.util.*;
+
+public class Main {
+  static class Graph {
+    private final Map&lt;String, Set&lt;String&gt;&gt; adj = new TreeMap&lt;&gt;();
+    void addNode(String v) { adj.putIfAbsent(v, new TreeSet&lt;&gt;()); }
+    void addEdge(String a, String b) {
+      addNode(a); addNode(b);
+      adj.get(a).add(b);
+      adj.get(b).add(a);                       // yönsüz: iki yana da yaz
+    }
+    void removeNode(String v) {
+      for (String w : adj.get(v)) adj.get(w).remove(v);     // önce komşulardan sil
+      adj.remove(v);
+    }
+    int edges() {
+      int sum = 0;
+      for (Set&lt;String&gt; s : adj.values()) sum += s.size();
+      return sum / 2;
+    }
+  }
+  public static void main(String[] args) {
+    Graph g = new Graph();
+    for (String e : "A-B A-C B-C C-D".split(" ")) g.addEdge(e.substring(0, 1), e.substring(2));
+    System.out.println(g.adj + " " + g.edges());
+    g.removeNode("C");
+    System.out.println(g.adj);
+    System.out.println(g.edges());
+  }
+}</pre></div>
+<div class="callout warning" data-label="Yarım kenar">
+<p>Yönsüz çizgede en sık hata, kenarı yalnız bir yana yazmak ya da bir yandan silmektir. Belirtisi: A'dan B'ye yol var, B'den A'ya yok. Derece toplamının çift olduğunu denetlemek bu hatayı yakalar.</p>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> <code>twoHops</code>: <code>v</code>'ye <strong>tam iki adım</strong> uzakta olanlar, yani arkadaşlarının arkadaşları; kendisi ve doğrudan arkadaşları hariç. <code>isolated</code>: hiç komşusu olmayanlar.</p>
+<div data-widget="exercise" data-name="graphs"><pre class="start">import java.util.*;
+
+class Net {
+  static Set&lt;String&gt; twoHops(Map&lt;String, Set&lt;String&gt;&gt; adj, String v) {
+    return new TreeSet&lt;&gt;();
+  }
+  static Set&lt;String&gt; isolated(Map&lt;String, Set&lt;String&gt;&gt; adj) {
+    return new TreeSet&lt;&gt;();
+  }
+}</pre><pre class="tests">    Map&lt;String, Set&lt;String&gt;&gt; g = new TreeMap&lt;&gt;();
+    g.put("A", Set.of("B", "C")); g.put("B", Set.of("A", "C", "D")); g.put("C", Set.of("A", "B", "E"));
+    g.put("D", Set.of("B")); g.put("E", Set.of("C", "F")); g.put("F", Set.of("E")); g.put("G", Set.of());
+    check("twoHops(A)", "[D, E]", () -&gt; Net.twoHops(g, "A"));
+    check("twoHops(D)", "[A, C]", () -&gt; Net.twoHops(g, "D"));
+    check("twoHops(F)", "[C]", () -&gt; Net.twoHops(g, "F"));
+    check("twoHops(G)", "[]", () -&gt; Net.twoHops(g, "G"));
+    check("isolated", "[G]", () -&gt; Net.isolated(g));</pre><pre class="solution">import java.util.*;
+
+class Net {
+  static Set&lt;String&gt; twoHops(Map&lt;String, Set&lt;String&gt;&gt; adj, String v) {
+    Set&lt;String&gt; far = new TreeSet&lt;&gt;();
+    for (String w : adj.get(v)) far.addAll(adj.get(w));
+    far.removeAll(adj.get(v));
+    far.remove(v);
+    return far;
+  }
+  static Set&lt;String&gt; isolated(Map&lt;String, Set&lt;String&gt;&gt; adj) {
+    Set&lt;String&gt; s = new TreeSet&lt;&gt;();
+    for (String v : adj.keySet()) if (adj.get(v).isEmpty()) s.add(v);
+    return s;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="graphs"></div>
+
+</div></main>
+</body>
+</html>

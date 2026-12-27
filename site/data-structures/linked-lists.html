@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tek bağlı listeler · Veri Yapıları</title>
+<meta name="description" content="Düğümler, baş ve son, başa ve sona ekleme, sondan silmenin bedeli, dairesel liste.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="linked-lists">
+<main><div class="content">
+
+<h1>Tek bağlı listeler</h1>
+<p class="lead">Dizi yerini baştan ayırır ve herkesi yan yana dizer. Bağlı liste her öğeyi kendi düğümüne koyar; düğüm yalnızca kendinden sonrakini bilir. Araya girmek iki oku değiştirmektir, ama 500. öğeye ulaşmak için 500 ok izlenir.</p>
+<div class="callout goals"><ul>
+<li>Ekleme ve silmede okları doğru sırayla değiştirmek</li>
+<li><code>tail</code> varken bile sondan silmenin neden \(O(n)\) olduğunu açıklamak</li>
+<li>Boş liste, tek öğe, baş ve son durumlarını denetlemek</li>
+<li>Dizi ile bağlı liste arasında gerekçeli seçim yapmak</li>
+</ul></div>
+<h2 id="node">Düğüm</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> <i class="j-t">SinglyLinkedList</i>&lt;<i class="j-t">E</i>&gt; {</span><span class="jl">  <i class="j-k">private</i> <i class="j-k">static</i> <i class="j-k">class</i> <i class="j-t">Node</i>&lt;<i class="j-t">E</i>&gt; {</span><span class="jl">    <i class="j-t">E</i> element;</span><span class="jl">    <i class="j-t">Node</i>&lt;<i class="j-t">E</i>&gt; next;                      <i class="j-c">// sonuncuda null</i></span><span class="jl">    <i class="j-t">Node</i>(<i class="j-t">E</i> e, <i class="j-t">Node</i>&lt;<i class="j-t">E</i>&gt; n) { element = e; next = n; }</span><span class="jl">  }</span><span class="jl">  <i class="j-k">private</i> <i class="j-t">Node</i>&lt;<i class="j-t">E</i>&gt; head = <i class="j-k">null</i>, tail = <i class="j-k">null</i>;</span><span class="jl">  <i class="j-k">private</i> <i class="j-k">int</i> size = <i class="j-n">0</i>;</span><span class="jl">}</span></code></pre>
+<p>Listenin kendisi yalnızca <code>head</code>, <code>tail</code> ve <code>size</code>'dır. Kalan her şeye <code>head</code>'den yürünerek ulaşılır. Onu kaybederseniz listeyi kaybedersiniz; bu yüzden dolaşırken <code>head</code>'i değil, ikinci bir değişkeni ilerletin: <code>for (Node&lt;E&gt; p = head; p != null; p = p.next)</code>.</p>
+<h2 id="ops">Dört işlem</h2>
+<div data-widget="structure" data-kind="singly" data-title="Oklarla çalışın"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>İşlem</th><th>Yapılan</th><th>Süre</th></tr></thead><tbody><tr><td><code>addFirst</code></td><td>yeni düğüm eski başı tutar, <code>head</code> yeniye geçer</td><td>\(O(1)\)</td></tr><tr><td><code>addLast</code></td><td><code>tail.next</code> yeniye bağlanır, <code>tail</code> yeniye geçer</td><td>\(O(1)\)</td></tr><tr><td><code>removeFirst</code></td><td><code>head = head.next</code></td><td>\(O(1)\)</td></tr><tr><td><code>removeLast</code></td><td>sondan bir önceki, baştan yürünerek aranır</td><td>\(O(n)\)</td></tr></tbody></table></div>
+<div class="quiz" data-answer="3">
+<p><code>tail</code> elimizde. Öyleyse sondan silmek neden \(O(1)\) değil?</p>
+<ol>
+<li data-why="Tek bir düğümü boşaltmak sabit sürer.">Son düğümün içi boşaltılmalı</li>
+<li data-why="<code>size</code> alanı zaten tutuluyor.">Öğeler sayılmalı</li>
+<li>Yeni <code>tail</code>, sondan bir öncekidir ve ona giden bir ok yoktur</li>
+<li data-why="Doğru yazılmış listede hep son düğümü gösterir."><code>tail</code> yanlış yeri gösterebilir</li>
+</ol>
+<div class="explain">Oklar yalnız ileri gider. Bir öncekini bulmak için baştan n − 1 düğüm yürünür. Çözümü <a href="doubly-linked.html">3. konu</a>: geriye de ok koymak.</div>
+</div>
+<h2 id="order">Sıra önemlidir</h2>
+<p><code>p</code>'den sonra <code>x</code> eklerken önce <code>x</code> kalanı tutar, sonra <code>p</code> <code>x</code>'i tutar. Ters yapılırsa listenin kalanına giden tek ok ezilir. İki satırın yerini değiştirip deneyin:</p>
+<div data-widget="vary" data-title="İki satırın sırası"><pre>public class Main {
+  static class Node {
+    int e; Node next;
+    Node(int e, Node next) { this.e = e; this.next = next; }
+  }
+  public static void main(String[] args) {
+    Node head = new Node(1, new Node(2, new Node(4, null))), p = head.next, x = new Node(3, null);
+    ⟪x.next = p.next;¦p.next = x;⟫
+    ⟪p.next = x;¦x.next = p.next;⟫
+    int k = 0;
+    for (Node q = head; q != null &amp;&amp; k &lt; 7; q = q.next, k++) System.out.print(q.e + " ");
+    System.out.println(k == 7 ? "..." : "");
+  }
+}</pre></div>
+<p>Yanlış sırada <code>x.next = x</code> olur: liste kendi içinde döner. “Program takıldı” belirtisinin en sık nedeni budur.</p>
+<h2 id="cases">Dört durumu her zaman deneyin</h2>
+<p>Bağlı liste hatalarının neredeyse tamamı şu dört durumdan birinde ortaya çıkar. Her metodu kâğıtta dördüyle çalıştırın:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Durum</th><th><code>addFirst</code></th><th><code>removeFirst</code></th></tr></thead><tbody><tr><td>boş liste</td><td><code>tail</code> da yeni düğümü göstermeli</td><td><code>null</code> döner ya da istisna atılır</td></tr><tr><td>tek öğe</td><td><code>tail</code> değişmez</td><td><code>head</code> null olur: <code>tail</code> da null olmalı</td></tr><tr><td>ilk öğe</td><td>–</td><td><code>head</code> ilerler</td></tr><tr><td>son öğe</td><td>–</td><td><code>removeLast</code>: <code>tail</code> bir geri gelir ve <code>tail.next = null</code></td></tr></tbody></table></div>
+<h2 id="full">Tam sınıf</h2>
+<div data-widget="java" data-title="SinglyLinkedList&lt;E&gt;"><pre>public class Main {
+  static class SinglyLinkedList&lt;E&gt; {
+    private static class Node&lt;E&gt; {
+      E element; Node&lt;E&gt; next;
+      Node(E e, Node&lt;E&gt; n) { element = e; next = n; }
+    }
+    private Node&lt;E&gt; head, tail;
+    private int size;
+
+    boolean isEmpty() { return size == 0; }
+    E first() { return isEmpty() ? null : head.element; }
+    void addFirst(E e) {
+      head = new Node&lt;&gt;(e, head);
+      if (size == 0) tail = head;
+      size++;
+    }
+    void addLast(E e) {
+      Node&lt;E&gt; x = new Node&lt;&gt;(e, null);
+      if (isEmpty()) head = x; else tail.next = x;
+      tail = x;
+      size++;
+    }
+    E removeFirst() {
+      if (isEmpty()) return null;
+      E e = head.element;
+      head = head.next;
+      size--;
+      if (size == 0) tail = null;
+      return e;
+    }
+    @Override public String toString() {
+      StringBuilder s = new StringBuilder("[");
+      for (Node&lt;E&gt; p = head; p != null; p = p.next) s.append(p.element).append(p.next == null ? "" : ", ");
+      return s.append("]").toString();
+    }
+  }
+
+  public static void main(String[] args) {
+    SinglyLinkedList&lt;String&gt; l = new SinglyLinkedList&lt;&gt;();
+    l.addLast("ATL"); l.addLast("BOS"); l.addFirst("MSP");
+    System.out.println(l + " " + l.first());
+    l.removeFirst(); l.removeFirst(); l.removeFirst();
+    System.out.println(l + " " + l.removeFirst());
+    l.addLast("LAX");
+    System.out.println(l);
+  }
+}</pre></div>
+<p><code>removeFirst</code>'teki <code>if (size == 0) tail = null;</code> satırını silin ve yeniden çalıştırın. Son <code>addLast</code> doğru görünür; bir de <code>isEmpty()</code> yerine <code>tail == null</code> ile denetleseydiniz ne olurdu?</p>
+<h2 id="circular">Dairesel liste</h2>
+<p>Son düğümün oku <code>null</code> yerine başa dönerse liste bir halka olur. O zaman yalnız <code>tail</code>'i tutmak yeter: baş, <code>tail.next</code>'tir. “Baştakini sona al” işlemi (<code>rotate</code>) tek satıra iner:</p>
+<div data-widget="java" data-title="Sırayla söz verme" data-predict="1"><pre>public class Main {
+  static class Node { String who; Node next; Node(String who) { this.who = who; } }
+  static class Circle {
+    Node tail;
+    void addLast(String who) {
+      Node x = new Node(who);
+      if (tail == null) x.next = x;                  // tek düğüm kendini gösterir
+      else { x.next = tail.next; tail.next = x; }
+      tail = x;
+    }
+    String first() { return tail.next.who; }
+    void rotate() { tail = tail.next; }              // hiçbir düğüm taşınmaz
+  }
+  public static void main(String[] args) {
+    Circle c = new Circle();
+    for (String s : "Ada Can Ece".split(" ")) c.addLast(s);
+    for (int turn = 0; turn &lt; 7; turn++) { System.out.print(c.first() + " "); c.rotate(); }
+    System.out.println();
+  }
+}</pre></div>
+<p>Bu, işletim sisteminin işlemciyi programlar arasında paylaştırma biçimidir; <a href="queues.html#round-robin">kuyruk konusunda</a> yeniden göreceğiz.</p>
+<h2 id="choose">Dizi mi, bağlı liste mi?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Dizi</th><th>Tek bağlı liste</th></tr></thead><tbody><tr><td><code>i</code>. öğe</td><td>\(O(1)\)</td><td>\(O(i)\)</td></tr><tr><td>başa ekle / baştan sil</td><td>\(O(n)\)</td><td>\(O(1)\)</td></tr><tr><td>sona ekle</td><td>\(O(1)\), yer varsa</td><td>\(O(1)\)</td></tr><tr><td>sondan sil</td><td>\(O(1)\)</td><td>\(O(n)\)</td></tr><tr><td>bellek</td><td>önceden ayrılır, boş yer kalabilir</td><td>öğe başına bir ok fazlası</td></tr><tr><td>işlemcinin önbelleği</td><td>komşular birlikte gelir: hızlı</td><td>düğümler dağınık: yavaş</td></tr></tbody></table></div>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> listeyi yerinde ters çevirin; sonra ortanca düğümü <strong>uzunluğu saymadan</strong> bulun (iki işaretçi: biri birer, öteki ikişer ilerler; çift uzunlukta ikinci ortanca).</p>
+<div data-widget="exercise" data-name="singly"><pre class="start">class Node {
+  int e; Node next;
+  Node(int e, Node next) { this.e = e; this.next = next; }
+  static Node of(int... a) { Node h = null; for (int i = a.length - 1; i &gt;= 0; i--) h = new Node(a[i], h); return h; }
+  static String text(Node h) { StringBuilder s = new StringBuilder(); for (; h != null; h = h.next) s.append(h.e).append(' '); return s.toString().trim(); }
+}
+class Lists {
+  static Node reverse(Node head) {
+    return head;
+  }
+  static int middle(Node head) {
+    return -1;
+  }
+}</pre><pre class="tests">    check("reverse(1 2 3 4)", "4 3 2 1", () -&gt; Node.text(Lists.reverse(Node.of(1, 2, 3, 4))));
+    check("reverse(7)", "7", () -&gt; Node.text(Lists.reverse(Node.of(7))));
+    check("reverse()", "", () -&gt; Node.text(Lists.reverse(null)));
+    check("middle(1 2 3 4 5)", 3, () -&gt; Lists.middle(Node.of(1, 2, 3, 4, 5)));
+    check("middle(1 2 3 4)", 3, () -&gt; Lists.middle(Node.of(1, 2, 3, 4)));
+    check("middle(9)", 9, () -&gt; Lists.middle(Node.of(9)));</pre><pre class="solution">class Node {
+  int e; Node next;
+  Node(int e, Node next) { this.e = e; this.next = next; }
+  static Node of(int... a) { Node h = null; for (int i = a.length - 1; i &gt;= 0; i--) h = new Node(a[i], h); return h; }
+  static String text(Node h) { StringBuilder s = new StringBuilder(); for (; h != null; h = h.next) s.append(h.e).append(' '); return s.toString().trim(); }
+}
+class Lists {
+  static Node reverse(Node head) {
+    Node done = null;
+    while (head != null) {
+      Node rest = head.next;       // ezilmeden önce sakla
+      head.next = done;
+      done = head;
+      head = rest;
+    }
+    return done;
+  }
+  static int middle(Node head) {
+    Node slow = head, fast = head;
+    while (fast != null &amp;&amp; fast.next != null) { slow = slow.next; fast = fast.next.next; }
+    return slow.e;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="linked-lists"></div>
+
+</div></main>
+</body>
+</html>

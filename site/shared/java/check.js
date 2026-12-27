@@ -876,10 +876,17 @@ export class Checker {
     if (x.k !== "lambda" && x.k !== "mref") { const t = this.roughly(x); return !isPrim(formal) && (!t || formal.k !== "a") && (!t || formal.k !== "c" || this.T.sub(this.T.erase(t), this.T.erase(formal))); }
     const f = this.descriptor(formal);
     if (!f) return false;
-    if (x.k === "mref") return true;
+    if (x.k === "mref") return this.refersTo(x, f.params.length);
     if (x.params.length !== f.params.length) return false;
     if (x.body.k === "block") { x.gives ??= this.givesValue(x.body); return x.gives === "none" || (f.ret === VOID) === (x.gives === "void"); }
     return f.ret !== VOID || ["call", "assign", "incdec", "new"].includes(strip(x.body).k);
+  }
+  /** Can Type::name take n arguments: a static method with n parameters, or an instance method with one less? */
+  refersTo(x, n) {
+    const d = x.e?.k === "name" && /^[A-Z]/.test(x.e.name) && x.name !== "new" ? this.findType(x.e.name, this.cx.cls.scope) : null;
+    if (!d || d.k) return true;
+    const all = [d, ...this.superDecls(d)].flatMap((s) => s.methods).filter((m) => m.name === x.name), takes = (m, k) => m.params.length === k || (m.varargs && k >= m.params.length - 1);
+    return !all.length || all.some((m) => takes(m, m.mods.has("static") ? n : n - 1));
   }
   /** What a call that is looked at later returns, without its type arguments; null when that depends on more. */
   roughly(x) {

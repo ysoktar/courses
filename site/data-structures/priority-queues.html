@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Öncelikli kuyruklar · Veri Yapıları</title>
+<meta name="description" content="Anahtar ve değer, karşılaştırıcı, seçmeli ve eklemeli sıralama.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="priority-queues">
+<main><div class="content">
+
+<h1>Öncelikli kuyruklar</h1>
+<p class="lead">Acil serviste sıra gelişe göre değil, aciliyete göredir. Öncelikli kuyrukta her öğenin bir <em>anahtarı</em> vardır ve hep en küçük anahtarlı çıkar. Bunu yapan her yapı, kendiliğinden bir sıralama algoritmasıdır.</p>
+<div class="callout goals"><ul>
+<li>Anahtar, değer ve karşılaştırıcının işini ayırmak</li>
+<li>Sıralı ve sırasız listeyle gerçekleştirimin bedelini karşılaştırmak</li>
+<li>Seçmeli ve eklemeli sıralamayı öncelikli kuyruktan türetmek</li>
+</ul></div>
+<h2 id="adt">İşlemler</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>İşlem</th><th>Ne yapar?</th><th><code>java.util.PriorityQueue</code></th></tr></thead><tbody><tr><td><code>insert(k, v)</code></td><td>anahtarı <code>k</code> olan kaydı ekler</td><td><code>add(e)</code></td></tr><tr><td><code>min()</code></td><td>en küçük anahtarlı kayıt, çıkarmadan</td><td><code>peek()</code></td></tr><tr><td><code>removeMin()</code></td><td>onu çıkarır ve döndürür</td><td><code>poll()</code></td></tr></tbody></table></div>
+<p>Aynı anahtar birden çok kez bulunabilir. Eşitlerden hangisinin önce çıkacağı söylenmez; önemliyse anahtara geliş sırasını da katın.</p>
+<h2 id="order">Neye göre küçük?</h2>
+<p>Anahtarlar bir <strong>tam sıralama</strong> ister: herhangi ikisi karşılaştırılabilir (\(x \le y\) ya da \(y \le x\)); \(x \le y\) ve \(y \le x\) ise \(x = y\); \(x \le y\) ve \(y \le z\) ise \(x \le z\). Java'da sıralamayı bir <code>Comparator</code> verir; böylece aynı nesneler bir kez fiyata, bir kez tarihe göre sıralanabilir.</p>
+<div data-widget="vary" data-title="Aynı kuyruk, başka öncelik"><pre>import java.util.*;
+
+public class Main {
+  record Flight(String code, int fuel, int people) { }
+  public static void main(String[] args) {
+    PriorityQueue&lt;Flight&gt; q = new PriorityQueue&lt;&gt;(⟪Comparator.comparingInt(Flight::fuel)¦Comparator.comparingInt(Flight::people).reversed()¦Comparator.comparing(Flight::code)⟫);
+    q.add(new Flight("TK7", 40, 180));
+    q.add(new Flight("AF2", 15, 90));
+    q.add(new Flight("LH5", 25, 240));
+    while (!q.isEmpty()) System.out.print(q.poll().code() + " ");
+    System.out.println();
+  }
+}</pre></div>
+<div class="callout warning" data-label="a - b ile karşılaştırmayın">
+<p><code>(a, b) -&gt; a - b</code> büyük sayılarda taşar: <code>2000000000 - (-2000000000)</code> negatif çıkar. <code>Integer.compare(a, b)</code> kullanın.</p>
+</div>
+<h2 id="lists">Listeyle: bedeli kim öder?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Sırasız liste</th><th>Sıralı liste</th><th>Yığın (<a href="heaps.html">11. konu</a>)</th></tr></thead><tbody><tr><td><code>insert</code></td><td>\(O(1)\) sona koy</td><td>\(O(n)\) yerini bul</td><td>\(O(\log n)\)</td></tr><tr><td><code>min</code></td><td>\(O(n)\) hepsine bak</td><td>\(O(1)\) baştaki</td><td>\(O(1)\)</td></tr><tr><td><code>removeMin</code></td><td>\(O(n)\)</td><td>\(O(1)\)</td><td>\(O(\log n)\)</td></tr></tbody></table></div>
+<p>İki liste de tembellik ile düzen arasında seçim yapar: ya eklerken çalışırsınız ya çıkarırken. Yığın ikisinin ortasını bulur: yarım yamalak bir düzen tutar, iki işlem de ucuzlar.</p>
+<h2 id="sorting">Öncelikli kuyrukla sıralama</h2>
+<p>Hepsini ekleyin, sonra <code>removeMin</code> ile sırayla alın. Kuyruğu neyle yaptığınız, hangi ünlü algoritmayı yazdığınızı belirler:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kuyruk</th><th>1. evre: \(n\) ekleme</th><th>2. evre: \(n\) çıkarma</th><th>Adı</th></tr></thead><tbody><tr><td>sırasız liste</td><td>\(O(n)\)</td><td>\(n + (n-1) + \dots + 1\)</td><td>seçmeli sıralama, \(O(n^2)\)</td></tr><tr><td>sıralı liste</td><td>\(1 + 2 + \dots + n\)</td><td>\(O(n)\)</td><td>eklemeli sıralama, \(O(n^2)\)</td></tr><tr><td>yığın</td><td>\(O(n \log n)\)</td><td>\(O(n \log n)\)</td><td>heap sort</td></tr></tbody></table></div>
+<p>Ayrı bir kuyruk gerekmez: dizinin bir ucu “sıralı bölüm”, öteki ucu “kalanlar” olur (<em>in-place</em>). Aynı girdiyi iki yöntemle, sonra “Sıralı” ve “Ters” düğmeleriyle deneyin; karşılaştırma sayılarına bakın.</p>
+<div data-widget="sort" data-kinds="selection,insertion"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Seçmeli</th><th>Eklemeli</th></tr></thead><tbody><tr><td>karşılaştırma, en iyi</td><td>\(n(n-1)/2\)</td><td>\(n-1\) (sıralı girdi)</td></tr><tr><td>karşılaştırma, en kötü</td><td>\(n(n-1)/2\)</td><td>\(n(n-1)/2\) (ters girdi)</td></tr><tr><td>yer değiştirme</td><td>en çok \(n-1\) takas</td><td>ters çift sayısı kadar kaydırma</td></tr><tr><td>kararlı mı?</td><td>hayır (takasla)</td><td>evet</td></tr></tbody></table></div>
+<div class="quiz" data-answer="3">
+<p>Neredeyse sıralı bir listeniz var: her öğe yerinden en çok 3 kutu uzakta. Hangisi daha uygun?</p>
+<ol>
+<li data-why="Takas az ama karşılaştırma hep n(n−1)/2.">Seçmeli: az takas yapar</li>
+<li data-why="En kötü durum aynı; ama bu girdi en kötü durum değil.">Fark etmez, ikisi de \(O(n^2)\)</li>
+<li>Eklemeli: her öğe en çok 3 kaydırmada yerini bulur</li>
+</ol>
+<div class="explain">Eklemeli sıralamanın süresi O(n + ters çift sayısı)'dır; burada O(n).</div>
+</div>
+<div class="callout example" data-label="Elle: (7, 4, 8, 2, 5) eklemeli">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Alınan</th><th>Sıralı bölüm</th><th>Kaydırma</th></tr></thead><tbody><tr><td>7</td><td>7</td><td>0</td></tr><tr><td>4</td><td>4 7</td><td>1</td></tr><tr><td>8</td><td>4 7 8</td><td>0</td></tr><tr><td>2</td><td>2 4 7 8</td><td>3</td></tr><tr><td>5</td><td>2 4 5 7 8</td><td>2</td></tr></tbody></table></div>
+<p>Toplam 6 kaydırma, ters çift sayısı da 6'dır: (7,4) (7,2) (7,5) (4,2) (8,2) (8,5).</p>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> sıralı listeyle öncelikli kuyruk. <code>insert</code> kaydı yerine koyar (eşit anahtarda önce gelen önce çıkar), <code>removeMin</code> \(O(1)\) olmalı. İpucu: dizide en küçüğü nerede tutarsanız çıkarmak ucuz olur?</p>
+<div data-widget="exercise" data-name="pq"><pre class="start">import java.util.*;
+
+class SortedPQ {
+  record Entry(int key, String value) { }
+  private final List&lt;Entry&gt; list = new ArrayList&lt;&gt;();
+  void insert(int k, String v) {
+  }
+  String removeMin() {        // boşsa null
+    return null;
+  }
+}</pre><pre class="tests">    SortedPQ q = new SortedPQ();
+    check("boş", null, () -&gt; q.removeMin());
+    q.insert(5, "a"); q.insert(2, "b"); q.insert(9, "c"); q.insert(2, "d");
+    check("2 → b", "b", () -&gt; q.removeMin());
+    check("2 → d", "d", () -&gt; q.removeMin());
+    q.insert(1, "e");
+    check("1 → e", "e", () -&gt; q.removeMin());
+    check("5 → a", "a", () -&gt; q.removeMin());
+    check("9 → c", "c", () -&gt; q.removeMin());</pre><pre class="solution">import java.util.*;
+
+class SortedPQ {
+  record Entry(int key, String value) { }
+  private final List&lt;Entry&gt; list = new ArrayList&lt;&gt;();       // büyükten küçüğe: en küçük sonda
+  void insert(int k, String v) {
+    int i = list.size();
+    while (i &gt; 0 &amp;&amp; list.get(i - 1).key() &lt;= k) i--;        // eşitlerin soluna: sonra çıkar
+    list.add(i, new Entry(k, v));
+  }
+  String removeMin() { return list.isEmpty() ? null : list.remove(list.size() - 1).value(); }
+}</pre></div>
+<div data-widget="drill" data-topic="priority-queues"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maps and hash tables · Data Structures</title>
+<meta name="description" content="Hash codes and compression, chaining, open addressing, load factor and rehashing.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="hash-tables">
+<main><div class="content">
+
+<h1>Maps and hash tables</h1>
+<p class="lead">In a map you reach a value by its key, not by an index. A hash table <em>computes</em> the place in the array from the key: it brings the \(O(1)\) of an array to any kind of key. The whole art lies in dealing with two keys that land in the same place.</p>
+<div class="callout goals"><ul>
+<li>tell the hash code from the compression function</li>
+<li>do chaining, linear probing and double hashing by hand</li>
+<li>explain why a removed cell must not be made “empty”</li>
+<li>work out the load factor and when to grow</li>
+</ul></div>
+<h2 id="map">The map ADT</h2>
+<p>In a map every key occurs <strong>at most once</strong>. <code>put(k, v)</code> replaces the value if the key is there and returns the old one; otherwise it adds it and returns <code>null</code>.</p>
+<div data-widget="java" data-title="Predict" data-predict="2"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Map&lt;Integer, String&gt; m = new TreeMap&lt;&gt;();
+    System.out.println(m.put(5, "A") + " " + m.put(7, "B") + " " + m.put(2, "C") + " " + m.put(2, "E") + " " + m.get(4) + " " + m.remove(5) + " " + m.size());
+    System.out.println(m);
+  }
+}</pre></div>
+<p>With an unsorted list every operation is \(O(n)\): to say that a key is missing you must look at all of them. Even <code>put</code>, because it first has to search for the key.</p>
+<h2 id="function">A hash function has two steps</h2>
+\[\text{key} \;\xrightarrow{\;\text{hash code}\;}\; \text{int} \;\xrightarrow{\;\text{compression}\;}\; 0 \dots N-1\]
+<p>The <strong>hash code</strong> does not know the size of the table; it knows the type of the key. For strings the <em>place</em> of a letter has to count too; just adding the letters sends “stop”, “pots” and “spot” to the same place. Java uses polynomial accumulation, computed with Horner's rule in \(O(\text{length})\):</p>
+\[s_0 \cdot 31^{k-1} + s_1 \cdot 31^{k-2} + \dots + s_{k-1} = (\dots((s_0 \cdot 31 + s_1)\cdot 31 + s_2)\dots)\]
+<div data-widget="java" data-title="Sum and polynomial"><pre>public class Main {
+  static int sum(String s) { int h = 0; for (char c : s.toCharArray()) h += c; return h; }
+  static int poly(String s) { int h = 0; for (char c : s.toCharArray()) h = 31 * h + c; return h; }
+  public static void main(String[] args) {
+    for (String s : "stop pots spot tops".split(" "))
+      System.out.println(s + " " + sum(s) + " " + poly(s) + " " + (poly(s) == s.hashCode()) + " -&gt; " + Math.floorMod(poly(s), 13));
+  }
+}</pre></div>
+<p><strong>Compression</strong> brings the number down to the table. Division: \(y \bmod N\); \(N\) is chosen prime so that patterns in the keys do not pile up. MAD: \(((ay + b) \bmod p) \bmod N\) with a prime \(p > N\); it breaks up patterns better.</p>
+<div class="callout warning" data-label="hashCode() may be negative">
+<p>In Java <code>-7 % 13</code> is -7: outside the array. Use <code>Math.floorMod(h, N)</code> or <code>(h &amp; 0x7fffffff) % N</code>. <code>Math.abs</code> is not enough; <code>Math.abs(Integer.MIN_VALUE)</code> is still negative.</p>
+</div>
+<h2 id="chaining">Separate chaining</h2>
+<p>Every cell holds a small list. Keys that collide go into the same list.</p>
+<div data-widget="structure" data-kind="chaining" data-title="Chaining, h(k) = k mod 13"></div>
+<p>If the keys are well spread, the expected length of a chain is the <strong>load factor</strong>: \(\lambda = n/N\). As long as it is kept constant, all operations are expected \(O(1)\). If all keys land in one cell, \(O(n)\).</p>
+<h2 id="probing">Open addressing</h2>
+<p>No lists: a key that collides goes to another cell <strong>of the same table</strong>. <strong>Linear probing</strong> looks at the neighbour: \(h, h+1, h+2, \dots \pmod N\). Full cells next to each other form clusters, and the larger a cluster, the faster it grows. <strong>Double hashing</strong> chooses the step by the key and breaks clusters up: \(h + j \cdot d(k)\), \(d(k) = q - (k \bmod q)\); the step is never 0.</p>
+<div data-widget="structure" data-kind="probing" data-title="Open addressing, N = 13"></div>
+<div class="callout example" data-label="By hand: 18, 41, 22, 44, 59, 32, 31, 73 · N = 13, linear">
+<div class="scroll-x"><table class="simple"><thead><tr><th>k</th><th>18</th><th>41</th><th>22</th><th>44</th><th>59</th><th>32</th><th>31</th><th>73</th></tr></thead><tbody><tr><td>k mod 13</td><td>5</td><td>2</td><td>9</td><td>5</td><td>7</td><td>6</td><td>5</td><td>8</td></tr><tr><td>cells looked at</td><td>5</td><td>2</td><td>9</td><td>5, 6</td><td>7</td><td>6, 7, 8</td><td>5 … 10</td><td>8, 9, 10, 11</td></tr><tr><td>place</td><td>5</td><td>2</td><td>9</td><td>6</td><td>7</td><td>8</td><td>10</td><td>11</td></tr></tbody></table></div>
+<p>One single cluster from 5 to 11 has formed. Finding a place for 31 took six looks. Insert the same keys above with “double hashing” and compare.</p>
+</div>
+<h2 id="defunct">Removing: a tombstone</h2>
+<p>A search stops when it meets an empty cell. If you empty a removed cell, the keys that settled beyond it are <em>lost</em>. So a special mark (DEFUNCT) is put there: a search <strong>passes over</strong> it, an insertion <strong>uses it again</strong>.</p>
+<div class="quiz" data-answer="3">
+<p>The table has 18 in cell 5, 44 in 6 and 31 in 7 (all with h = 5). 44 is removed and its cell is made <strong>empty</strong>. What does <code>get(31)</code> do?</p>
+<ol>
+<li data-why="Cell 6 is empty: it stops there.">Finds 31 after three looks</li>
+<li data-why="An empty cell stops the loop.">Runs forever</li>
+<li>Stops at 6 and says “not there”</li>
+</ol>
+<div class="explain">31 is still in the table but can no longer be reached. That is why the tombstone is needed.</div>
+</div>
+<h2 id="load">Load factor and rehashing</h2>
+<div data-widget="load"></div>
+<p>With linear probing the expected number of looks is \(\frac12\left(1 + \frac{1}{1-\lambda}\right)\) for a key that is found and \(\frac12\left(1 + \frac{1}{(1-\lambda)^2}\right)\) for one that is not. At \(\lambda = 0.5\) that is 2.5; at \(0.9\) it is 50.5. The rule: keep \(\lambda < 0.9\) with chaining and \(\lambda < 0.5\) with open addressing. Java's <code>HashMap</code> uses chaining and grows at \(0.75\).</p>
+<p>When growing (<em>rehashing</em>) you cannot copy the cells as they are: \(k \bmod N\) has changed, so <strong>every key is placed anew</strong>. It takes \(O(n)\), but because you double the size it is \(O(1)\) amortised (<a href="lists.en.html#amortized">topic 8</a>). The tombstones are cleared away on the occasion.</p>
+<div class="callout warning" data-label="equals and hashCode together">
+<p>Two equal objects must have equal hash codes; otherwise the second one is searched for in another cell and not found. Changing a key after putting it into the table has the same effect.</p>
+</div>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> a small map from <code>int</code> with linear probing. An empty cell is <code>null</code>, a removed one <code>DEFUNCT</code>. The table is wide enough never to fill up; no growing needed (that is in the <a href="projects.en.html#hash">exercises</a>).</p>
+<div data-widget="exercise" data-name="probing"><pre class="start">class ProbeMap {
+  static class Entry { int key; String value; Entry(int k, String v) { key = k; value = v; } }
+  static final Entry DEFUNCT = new Entry(0, null);
+  final Entry[] t = new Entry[11];
+
+  int h(int k) { return Math.floorMod(k, t.length); }
+
+  /** the old value or null */
+  String put(int k, String v) {
+    return null;
+  }
+  String get(int k) {
+    return null;
+  }
+  String remove(int k) {
+    return null;
+  }
+}</pre><pre class="tests">    ProbeMap m = new ProbeMap();
+    m.put(4, "a"); m.put(15, "b"); m.put(26, "c");
+    check("get(26)", "c", () -&gt; m.get(26));
+    check("put(15, x) → b", "b", () -&gt; m.put(15, "x"));
+    check("get(15)", "x", () -&gt; m.get(15));
+    check("remove(15)", "x", () -&gt; m.remove(15));
+    check("beyond the removed one", "c", () -&gt; m.get(26));
+    check("get(15) → null", null, () -&gt; m.get(15));
+    check("put(26, y) → c", "c", () -&gt; m.put(26, "y"));
+    check("only one copy of 26", 1, () -&gt; { int n = 0; for (ProbeMap.Entry e : m.t) if (e != null &amp;&amp; e != ProbeMap.DEFUNCT &amp;&amp; e.key == 26) n++; return n; });
+    check("put(37, d) uses the tombstone", 37, () -&gt; { m.put(37, "d"); return m.t[5].key; });
+    check("get(-7)", null, () -&gt; m.get(-7));</pre><pre class="solution">class ProbeMap {
+  static class Entry { int key; String value; Entry(int k, String v) { key = k; value = v; } }
+  static final Entry DEFUNCT = new Entry(0, null);
+  final Entry[] t = new Entry[11];
+
+  int h(int k) { return Math.floorMod(k, t.length); }
+
+  /** the place of the key; if missing -(first usable place) - 1 */
+  private int find(int k) {
+    int free = -1, i = h(k);
+    for (int j = 0; j &lt; t.length; j++, i = (i + 1) % t.length) {
+      if (t[i] == null) return -(free &lt; 0 ? i : free) - 1;
+      if (t[i] == DEFUNCT) { if (free &lt; 0) free = i; }
+      else if (t[i].key == k) return i;
+    }
+    return -free - 1;
+  }
+  String put(int k, String v) {
+    int i = find(k);
+    if (i &lt; 0) { t[-i - 1] = new Entry(k, v); return null; }
+    String old = t[i].value;
+    t[i].value = v;
+    return old;
+  }
+  String get(int k) { int i = find(k); return i &lt; 0 ? null : t[i].value; }
+  String remove(int k) {
+    int i = find(k);
+    if (i &lt; 0) return null;
+    String old = t[i].value;
+    t[i] = DEFUNCT;
+    return old;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="hash-tables"></div>
+
+</div></main>
+</body>
+</html>

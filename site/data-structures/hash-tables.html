@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eşlemler ve hash tabloları · Veri Yapıları</title>
+<meta name="description" content="Hash kodu ve sıkıştırma, zincirleme, açık adresleme, doluluk oranı ve büyütme.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="hash-tables">
+<main><div class="content">
+
+<h1>Eşlemler ve hash tabloları</h1>
+<p class="lead">Bir eşlemde değere sıra numarasıyla değil anahtarla ulaşılır. Hash tablosu, anahtardan dizideki yerini <em>hesaplar</em>: dizinin \(O(1)\) hızını herhangi bir anahtara taşır. Bütün hüner, iki anahtarın aynı yere düşmesiyle başa çıkmaktır.</p>
+<div class="callout goals"><ul>
+<li>Hash kodu ile sıkıştırma işlevini ayırmak</li>
+<li>Zincirleme, doğrusal yoklama ve çift hash'i elle yapmak</li>
+<li>Silinen kutunun neden “boş” yapılamayacağını açıklamak</li>
+<li>Doluluk oranını ve büyütme kararını hesaplamak</li>
+</ul></div>
+<h2 id="map">Eşlem ADT'si</h2>
+<p>Bir eşlemde her anahtar <strong>en çok bir kez</strong> bulunur. <code>put(k, v)</code> anahtar varsa değerini değiştirir ve eskisini döndürür; yoksa ekler ve <code>null</code> döndürür.</p>
+<div data-widget="java" data-title="Tahmin edin" data-predict="2"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Map&lt;Integer, String&gt; m = new TreeMap&lt;&gt;();
+    System.out.println(m.put(5, "A") + " " + m.put(7, "B") + " " + m.put(2, "C") + " " + m.put(2, "E") + " " + m.get(4) + " " + m.remove(5) + " " + m.size());
+    System.out.println(m);
+  }
+}</pre></div>
+<p>Sırasız bir listeyle her işlem \(O(n)\)'dir: anahtarın olmadığını söylemek için hepsine bakmak gerekir. <code>put</code> bile, çünkü önce anahtar var mı diye aranır.</p>
+<h2 id="function">Hash işlevi iki adımdır</h2>
+\[\text{anahtar} \;\xrightarrow{\;\text{hash kodu}\;}\; \text{int} \;\xrightarrow{\;\text{sıkıştırma}\;}\; 0 \dots N-1\]
+<p><strong>Hash kodu</strong> tablonun boyunu bilmez, anahtarın türünü bilir. Dizgilerde harflerin <em>yeri</em> de sayılmalıdır; yalnız harfleri toplamak “stop”, “pots” ve “spot”u aynı yere yollar. Java çok terimli biriktirme kullanır, Horner kuralıyla \(O(\text{uzunluk})\)'ta hesaplanır:</p>
+\[s_0 \cdot 31^{k-1} + s_1 \cdot 31^{k-2} + \dots + s_{k-1} = (\dots((s_0 \cdot 31 + s_1)\cdot 31 + s_2)\dots)\]
+<div data-widget="java" data-title="Toplam ve çok terimli"><pre>public class Main {
+  static int sum(String s) { int h = 0; for (char c : s.toCharArray()) h += c; return h; }
+  static int poly(String s) { int h = 0; for (char c : s.toCharArray()) h = 31 * h + c; return h; }
+  public static void main(String[] args) {
+    for (String s : "stop pots spot tops".split(" "))
+      System.out.println(s + " " + sum(s) + " " + poly(s) + " " + (poly(s) == s.hashCode()) + " -&gt; " + Math.floorMod(poly(s), 13));
+  }
+}</pre></div>
+<p><strong>Sıkıştırma</strong> sayıyı tabloya indirir. Bölme: \(y \bmod N\); \(N\) asal seçilir ki anahtarlardaki düzenlilikler üst üste binmesin. MAD: \(((ay + b) \bmod p) \bmod N\), \(p > N\) asal; düzenlilikleri daha iyi dağıtır.</p>
+<div class="callout warning" data-label="hashCode() negatif olabilir">
+<p>Java'da <code>-7 % 13</code>, -7'dir: dizi dışı. <code>Math.floorMod(h, N)</code> ya da <code>(h &amp; 0x7fffffff) % N</code> kullanın. <code>Math.abs</code> yetmez; <code>Math.abs(Integer.MIN_VALUE)</code> yine negatiftir.</p>
+</div>
+<h2 id="chaining">Zincirleme</h2>
+<p>Her kutu küçük bir liste tutar. Çakışan anahtarlar aynı listeye girer.</p>
+<div data-widget="structure" data-kind="chaining" data-title="Zincirleme, h(k) = k mod 13"></div>
+<p>Anahtarlar iyi dağılmışsa bir zincirin beklenen boyu <strong>doluluk oranıdır</strong>: \(\lambda = n/N\). Bu sabit tutulursa bütün işlemler beklenen \(O(1)\)'dir. Bütün anahtarlar aynı kutuya düşerse \(O(n)\).</p>
+<h2 id="probing">Açık adresleme</h2>
+<p>Liste yok: çakışan anahtar <strong>aynı tabloda</strong> başka bir kutuya gider. <strong>Doğrusal yoklama</strong> bir yanındakine bakar: \(h, h+1, h+2, \dots \pmod N\). Yan yana dolan kutular kümeleşir ve küme büyüdükçe daha çabuk büyür. <strong>Çift hash</strong>, adımı anahtara göre seçer ve kümeleri dağıtır: \(h + j \cdot d(k)\), \(d(k) = q - (k \bmod q)\); adım hiçbir zaman 0 olmaz.</p>
+<div data-widget="structure" data-kind="probing" data-title="Açık adresleme, N = 13"></div>
+<div class="callout example" data-label="Elle: 18, 41, 22, 44, 59, 32, 31, 73 · N = 13, doğrusal">
+<div class="scroll-x"><table class="simple"><thead><tr><th>k</th><th>18</th><th>41</th><th>22</th><th>44</th><th>59</th><th>32</th><th>31</th><th>73</th></tr></thead><tbody><tr><td>k mod 13</td><td>5</td><td>2</td><td>9</td><td>5</td><td>7</td><td>6</td><td>5</td><td>8</td></tr><tr><td>bakılan kutular</td><td>5</td><td>2</td><td>9</td><td>5, 6</td><td>7</td><td>6, 7, 8</td><td>5 … 10</td><td>8, 9, 10, 11</td></tr><tr><td>yeri</td><td>5</td><td>2</td><td>9</td><td>6</td><td>7</td><td>8</td><td>10</td><td>11</td></tr></tbody></table></div>
+<p>5'ten 11'e kadar tek bir küme oluştu. 31'in yeri için altı kutuya bakıldı. Aynı anahtarları yukarıdaki araçta “çift hash” ile ekleyip karşılaştırın.</p>
+</div>
+<h2 id="defunct">Silmek: mezar taşı</h2>
+<p>Arama, boş bir kutu görünce durur. Silinen kutuyu boşaltırsanız ondan sonra yerleşmiş anahtarlar <em>kaybolur</em>. Bu yüzden silinen yere özel bir işaret (<span lang="en">DEFUNCT</span>) konur: arama onun <strong>üstünden geçer</strong>, ekleme ise onu <strong>yeniden kullanır</strong>.</p>
+<div class="quiz" data-answer="3">
+<p>Tabloda 5'te 18, 6'da 44, 7'de 31 var (hepsinin h'si 5). 44 silinip kutusu <strong>boşaltıldı</strong>. <code>get(31)</code> ne yapar?</p>
+<ol>
+<li data-why="6. kutu boş: orada durur.">31'i üç bakışta bulur</li>
+<li data-why="Boş kutu döngüyü durdurur.">Sonsuza dek döner</li>
+<li>6'da durur ve “yok” der</li>
+</ol>
+<div class="explain">31 hâlâ tabloda ama artık ulaşılamıyor. Mezar taşı bu yüzden gerekir.</div>
+</div>
+<h2 id="load">Doluluk oranı ve büyütme</h2>
+<div data-widget="load"></div>
+<p>Doğrusal yoklamada beklenen bakış sayısı bulunan anahtar için \(\frac12\left(1 + \frac{1}{1-\lambda}\right)\), bulunmayan için \(\frac12\left(1 + \frac{1}{(1-\lambda)^2}\right)\)'dir. \(\lambda = 0,5\)'te 2,5; \(0,9\)'da 50,5. Kural: zincirlemede \(\lambda < 0,9\), açık adreslemede \(\lambda < 0,5\) tutun. Java'nın <code>HashMap</code>'i zincirleme kullanır ve \(0,75\)'te büyür.</p>
+<p>Büyütürken (<em>rehash</em>) kutuları olduğu gibi kopyalayamazsınız: \(k \bmod N\) değişti, <strong>her anahtar yeniden yerleştirilir</strong>. \(O(n)\) sürer, ama boyu ikiye katladığınız için amortize \(O(1)\)'dir (<a href="lists.html#amortized">8. konu</a>). Mezar taşları bu sırada temizlenir.</p>
+<div class="callout warning" data-label="equals ve hashCode birlikte">
+<p>Eşit iki nesnenin hash kodu da eşit olmalıdır; yoksa ikinci nesne başka kutuda aranır ve bulunamaz. Anahtarı tabloya koyduktan sonra değiştirmek de aynı sonucu verir.</p>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> doğrusal yoklamalı küçük bir <code>int</code> eşlemi. Boş kutu <code>null</code>, silinen kutu <code>DEFUNCT</code>. Tablo hiç dolmayacak kadar geniş; büyütme gerekmiyor (o, <a href="projects.html#hash">ödevde</a>).</p>
+<div data-widget="exercise" data-name="probing"><pre class="start">class ProbeMap {
+  static class Entry { int key; String value; Entry(int k, String v) { key = k; value = v; } }
+  static final Entry DEFUNCT = new Entry(0, null);
+  final Entry[] t = new Entry[11];
+
+  int h(int k) { return Math.floorMod(k, t.length); }
+
+  /** eski değer ya da null */
+  String put(int k, String v) {
+    return null;
+  }
+  String get(int k) {
+    return null;
+  }
+  String remove(int k) {
+    return null;
+  }
+}</pre><pre class="tests">    ProbeMap m = new ProbeMap();
+    m.put(4, "a"); m.put(15, "b"); m.put(26, "c");
+    check("get(26)", "c", () -&gt; m.get(26));
+    check("put(15, x) → b", "b", () -&gt; m.put(15, "x"));
+    check("get(15)", "x", () -&gt; m.get(15));
+    check("remove(15)", "x", () -&gt; m.remove(15));
+    check("silinenin ötesi", "c", () -&gt; m.get(26));
+    check("get(15) → null", null, () -&gt; m.get(15));
+    check("put(26, y) → c", "c", () -&gt; m.put(26, "y"));
+    check("26 tek kopya", 1, () -&gt; { int n = 0; for (ProbeMap.Entry e : m.t) if (e != null &amp;&amp; e != ProbeMap.DEFUNCT &amp;&amp; e.key == 26) n++; return n; });
+    check("put(37, d) mezar taşını kullanır", 37, () -&gt; { m.put(37, "d"); return m.t[5].key; });
+    check("get(-7)", null, () -&gt; m.get(-7));</pre><pre class="solution">class ProbeMap {
+  static class Entry { int key; String value; Entry(int k, String v) { key = k; value = v; } }
+  static final Entry DEFUNCT = new Entry(0, null);
+  final Entry[] t = new Entry[11];
+
+  int h(int k) { return Math.floorMod(k, t.length); }
+
+  /** anahtarın yeri; yoksa -(ilk uygun yer) - 1 */
+  private int find(int k) {
+    int free = -1, i = h(k);
+    for (int j = 0; j &lt; t.length; j++, i = (i + 1) % t.length) {
+      if (t[i] == null) return -(free &lt; 0 ? i : free) - 1;
+      if (t[i] == DEFUNCT) { if (free &lt; 0) free = i; }
+      else if (t[i].key == k) return i;
+    }
+    return -free - 1;
+  }
+  String put(int k, String v) {
+    int i = find(k);
+    if (i &lt; 0) { t[-i - 1] = new Entry(k, v); return null; }
+    String old = t[i].value;
+    t[i].value = v;
+    return old;
+  }
+  String get(int k) { int i = find(k); return i &lt; 0 ? null : t[i].value; }
+  String remove(int k) {
+    int i = find(k);
+    if (i &lt; 0) return null;
+    String old = t[i].value;
+    t[i] = DEFUNCT;
+    return old;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="hash-tables"></div>
+
+</div></main>
+</body>
+</html>

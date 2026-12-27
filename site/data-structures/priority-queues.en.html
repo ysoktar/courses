@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Priority queues · Data Structures</title>
+<meta name="description" content="Keys and values, comparators, selection sort and insertion sort.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="priority-queues">
+<main><div class="content">
+
+<h1>Priority queues</h1>
+<p class="lead">In an emergency room you are seen by urgency, not by arrival. In a priority queue every entry has a <em>key</em>, and the one with the smallest key always leaves first. Any structure that can do this is, without further effort, a sorting algorithm.</p>
+<div class="callout goals"><ul>
+<li>tell apart the roles of key, value and comparator</li>
+<li>compare the cost of a sorted and an unsorted list</li>
+<li>derive selection sort and insertion sort from the priority queue</li>
+</ul></div>
+<h2 id="adt">Operations</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Operation</th><th>What it does</th><th><code>java.util.PriorityQueue</code></th></tr></thead><tbody><tr><td><code>insert(k, v)</code></td><td>adds an entry with key <code>k</code></td><td><code>add(e)</code></td></tr><tr><td><code>min()</code></td><td>the entry with the smallest key, without removing it</td><td><code>peek()</code></td></tr><tr><td><code>removeMin()</code></td><td>removes and returns it</td><td><code>poll()</code></td></tr></tbody></table></div>
+<p>The same key may occur more than once. Which of the equals leaves first is not promised; if it matters, make the order of arrival part of the key.</p>
+<h2 id="order">Smaller by which order?</h2>
+<p>Keys need a <strong>total order</strong>: any two can be compared (\(x \le y\) or \(y \le x\)); if \(x \le y\) and \(y \le x\) then \(x = y\); if \(x \le y\) and \(y \le z\) then \(x \le z\). In Java the order comes from a <code>Comparator</code>; so the same objects can be ordered once by price and once by date.</p>
+<div data-widget="vary" data-title="One queue, other priorities"><pre>import java.util.*;
+
+public class Main {
+  record Flight(String code, int fuel, int people) { }
+  public static void main(String[] args) {
+    PriorityQueue&lt;Flight&gt; q = new PriorityQueue&lt;&gt;(⟪Comparator.comparingInt(Flight::fuel)¦Comparator.comparingInt(Flight::people).reversed()¦Comparator.comparing(Flight::code)⟫);
+    q.add(new Flight("TK7", 40, 180));
+    q.add(new Flight("AF2", 15, 90));
+    q.add(new Flight("LH5", 25, 240));
+    while (!q.isEmpty()) System.out.print(q.poll().code() + " ");
+    System.out.println();
+  }
+}</pre></div>
+<div class="callout warning" data-label="Do not compare with a - b">
+<p><code>(a, b) -&gt; a - b</code> overflows for large numbers: <code>2000000000 - (-2000000000)</code> comes out negative. Use <code>Integer.compare(a, b)</code>.</p>
+</div>
+<h2 id="lists">With a list: who pays?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Unsorted list</th><th>Sorted list</th><th>Heap (<a href="heaps.en.html">topic 11</a>)</th></tr></thead><tbody><tr><td><code>insert</code></td><td>\(O(1)\) put at the end</td><td>\(O(n)\) find its place</td><td>\(O(\log n)\)</td></tr><tr><td><code>min</code></td><td>\(O(n)\) look at all</td><td>\(O(1)\) the first</td><td>\(O(1)\)</td></tr><tr><td><code>removeMin</code></td><td>\(O(n)\)</td><td>\(O(1)\)</td><td>\(O(\log n)\)</td></tr></tbody></table></div>
+<p>Both lists choose between laziness and order: you work either when adding or when removing. The heap finds the middle: it keeps a rough order, and both operations become cheap.</p>
+<h2 id="sorting">Sorting with a priority queue</h2>
+<p>Insert everything, then take it out with <code>removeMin</code>. What the queue is made of decides which famous algorithm you have written:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Queue</th><th>Phase 1: \(n\) inserts</th><th>Phase 2: \(n\) removals</th><th>Name</th></tr></thead><tbody><tr><td>unsorted list</td><td>\(O(n)\)</td><td>\(n + (n-1) + \dots + 1\)</td><td>selection sort, \(O(n^2)\)</td></tr><tr><td>sorted list</td><td>\(1 + 2 + \dots + n\)</td><td>\(O(n)\)</td><td>insertion sort, \(O(n^2)\)</td></tr><tr><td>heap</td><td>\(O(n \log n)\)</td><td>\(O(n \log n)\)</td><td>heap sort</td></tr></tbody></table></div>
+<p>No separate queue is needed: one end of the array is “the sorted part”, the other “the rest” (<em>in place</em>). Try the same input with both, then with the buttons “Sorted” and “Reversed”; watch the number of comparisons.</p>
+<div data-widget="sort" data-kinds="selection,insertion"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Selection</th><th>Insertion</th></tr></thead><tbody><tr><td>comparisons, best</td><td>\(n(n-1)/2\)</td><td>\(n-1\) (sorted input)</td></tr><tr><td>comparisons, worst</td><td>\(n(n-1)/2\)</td><td>\(n(n-1)/2\) (reversed input)</td></tr><tr><td>swaps / moves</td><td>at most \(n-1\) swaps</td><td>one shift per inversion</td></tr><tr><td>stable?</td><td>no (with swaps)</td><td>yes</td></tr></tbody></table></div>
+<div class="quiz" data-answer="3">
+<p>You have a nearly sorted list: every element is at most 3 boxes from its place. Which suits better?</p>
+<ol>
+<li data-why="Few swaps, but always n(n−1)/2 comparisons.">Selection: few swaps</li>
+<li data-why="The worst case is the same; but this input is not the worst case.">No difference, both are \(O(n^2)\)</li>
+<li>Insertion: every element finds its place after at most 3 shifts</li>
+</ol>
+<div class="explain">Insertion sort takes O(n + number of inversions); here O(n).</div>
+</div>
+<div class="callout example" data-label="By hand: (7, 4, 8, 2, 5), insertion">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Taken</th><th>Sorted part</th><th>Shifts</th></tr></thead><tbody><tr><td>7</td><td>7</td><td>0</td></tr><tr><td>4</td><td>4 7</td><td>1</td></tr><tr><td>8</td><td>4 7 8</td><td>0</td></tr><tr><td>2</td><td>2 4 7 8</td><td>3</td></tr><tr><td>5</td><td>2 4 5 7 8</td><td>2</td></tr></tbody></table></div>
+<p>Six shifts in all, and there are six inversions: (7,4) (7,2) (7,5) (4,2) (8,2) (8,5).</p>
+</div>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> a priority queue with a sorted list. <code>insert</code> puts the entry in its place (for equal keys, first in is first out), <code>removeMin</code> must be \(O(1)\). Hint: where in the array should the smallest sit so that removing it is cheap?</p>
+<div data-widget="exercise" data-name="pq"><pre class="start">import java.util.*;
+
+class SortedPQ {
+  record Entry(int key, String value) { }
+  private final List&lt;Entry&gt; list = new ArrayList&lt;&gt;();
+  void insert(int k, String v) {
+  }
+  String removeMin() {        // null if empty
+    return null;
+  }
+}</pre><pre class="tests">    SortedPQ q = new SortedPQ();
+    check("empty", null, () -&gt; q.removeMin());
+    q.insert(5, "a"); q.insert(2, "b"); q.insert(9, "c"); q.insert(2, "d");
+    check("2 → b", "b", () -&gt; q.removeMin());
+    check("2 → d", "d", () -&gt; q.removeMin());
+    q.insert(1, "e");
+    check("1 → e", "e", () -&gt; q.removeMin());
+    check("5 → a", "a", () -&gt; q.removeMin());
+    check("9 → c", "c", () -&gt; q.removeMin());</pre><pre class="solution">import java.util.*;
+
+class SortedPQ {
+  record Entry(int key, String value) { }
+  private final List&lt;Entry&gt; list = new ArrayList&lt;&gt;();       // in decreasing order: the smallest is last
+  void insert(int k, String v) {
+    int i = list.size();
+    while (i &gt; 0 &amp;&amp; list.get(i - 1).key() &lt;= k) i--;        // to the left of equals: leaves later
+    list.add(i, new Entry(k, v));
+  }
+  String removeMin() { return list.isEmpty() ? null : list.remove(list.size() - 1).value(); }
+}</pre></div>
+<div data-widget="drill" data-topic="priority-queues"></div>
+
+</div></main>
+</body>
+</html>

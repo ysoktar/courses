@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B-trees · Data Structures</title>
+<meta name="description" content="Disk blocks, (a,b) trees, the cost of I/O and choosing the order.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="b-trees">
+<main><div class="content">
+
+<h1>B-trees</h1>
+<p class="lead">When the data move to disk the accounts change: a comparison in memory takes nanoseconds, reading a block from disk milliseconds. We no longer count comparisons but <strong>blocks read</strong>. The remedy is to make a node as fat as one block.</p>
+<div class="callout goals"><ul>
+<li>explain block, I/O and I/O complexity</li>
+<li>compute the order of a B-tree from block and key size</li>
+<li>insert into and remove from a B-tree of order \(d\)</li>
+<li>find the height and the worst number of reads</li>
+</ul></div>
+<h2 id="memory">The steps of memory</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Access (roughly)</th><th>If a nanosecond were a second</th></tr></thead><tbody><tr><td>processor cache</td><td>1 ns</td><td>1 second</td></tr><tr><td>main memory</td><td>100 ns</td><td>2 minutes</td></tr><tr><td>SSD</td><td>100 µs</td><td>1 day</td></tr><tr><td>spinning disk</td><td>5–10 ms</td><td>2–4 months</td></tr></tbody></table></div>
+<p>A disk does not hand out single bytes, it hands out a whole <strong>block</strong> (say 4 KiB). Once a block has arrived, all of it is in memory; a binary search inside is almost free. Each transfer of a block between disk and memory is one <strong>I/O</strong>.</p>
+<div data-widget="disk"></div>
+<h2 id="ab">From (a, b) trees to B-trees</h2>
+<p>Generalise the (2,4) tree: every node except the root has between \(a\) and \(b\) children, and so between \(a-1\) and \(b-1\) keys. The condition \(2 \le a \le (b+1)/2\) makes sure that when an overfull node splits, both halves obey the rule: \(b + 1\) children are shared by two. A <strong>B-tree of order \(d\)</strong> has \(a = \lceil d/2 \rceil\) and \(b = d\).</p>
+<div data-widget="structure" data-kind="btree" data-set="order=5" data-title="B-tree"></div>
+<div class="formula"><div class="formula-name">In a B-tree of order \(d\)</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>at least</th><th>at most</th></tr></thead><tbody><tr><td>children (inner node, not the root)</td><td>\(\lceil d/2\rceil\)</td><td>\(d\)</td></tr><tr><td>keys (not the root)</td><td>\(\lceil d/2\rceil - 1\)</td><td>\(d - 1\)</td></tr><tr><td>keys in the root</td><td>1</td><td>\(d - 1\)</td></tr></tbody></table></div>
+</div>
+<div class="quiz" data-answer="2">
+<p>How many keys can a node other than the root have in a B-tree of order 7?</p>
+<ol>
+<li data-why="These are numbers of children.">4 … 7</li>
+<li>3 … 6</li>
+<li data-why="Only the root may go down to 1.">1 … 6</li>
+</ol>
+<div class="explain">⌈7/2⌉ = 4 children → at least 3 keys; 7 children → at most 6 keys.</div>
+</div>
+<h2 id="order">The block size sets the order</h2>
+<p>A node holds \(d\) addresses of children and \(d - 1\) keys; all must fit into the block:</p>
+\[d \cdot R + (d-1)\cdot K \le B \quad\Longrightarrow\quad d = \left\lfloor\frac{B + K}{R + K}\right\rfloor\]
+<div class="callout example" data-label="Block 4096, key 8, address 8 bytes; \(10^9\) records">
+<p>\(d = \lfloor 4104/16 \rfloor = 256\). Every node but the root has at least 128 children. The height is at most \(\log_{128}(10^9/2) + 1 \approx 5.1\), that is 5 reads. With the root kept in memory, 4. A balanced binary tree would need 30 reads.</p>
+</div>
+<h2 id="cost">The cost in I/O</h2>
+<p>Search, insertion and removal touch a constant number of nodes per level (split, transfer and fusion look only at neighbours): \(O(\log_{\lceil d/2 \rceil} n)\), in short \(O(\log_B n)\) I/Os. It differs from \(\log_2\) only by a constant factor; but that constant is 7 or 8, and it is multiplied by milliseconds. The constant that big-Oh throws away is sometimes the whole point.</p>
+<div class="callout example" data-label="By hand: 10, 20, 30, 40, 50, 25, 35, 45 into an empty tree of order 5">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Insert</th><th>Result</th></tr></thead><tbody><tr><td>10, 20, 30, 40</td><td>(10 20 30 40)</td></tr><tr><td>50</td><td>5 keys: overflow, the middle one, 30, goes up: 30 → (10 20) (40 50)</td></tr><tr><td>25</td><td>30 → (10 20 25) (40 50)</td></tr><tr><td>35, 45</td><td>30 → (10 20 25) (35 40 45 50)</td></tr></tbody></table></div>
+<p>If you now remove 20 and 25, (10) is left: at least 2 keys are needed, so it underflows. Its neighbour (35 40 45 50) can spare one: 35 goes up into the root, 30 comes down → 35 → (10 30) (40 45 50).</p>
+</div>
+<h2 id="where">Where is it used?</h2>
+<p>Most database indexes and file systems use a relative called the <strong>B⁺-tree</strong>: all records are in the leaves and the leaves are linked to each other, so a range query such as “aged 18 to 25” walks along the leaves. You will see it in detail in the course on database systems.</p>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> <code>order(B, K, R)</code> and <code>reads(n, d)</code>: the number of nodes a search reads in the worst case in a B-tree of order \(d\) with \(n\) records. Hint: the sparsest tree has 1 key in the root and \(\lceil d/2\rceil - 1\) in every other node; the sparsest tree with \(t\) levels has \(2\lceil d/2\rceil^{t-1} - 1\) keys. Find the largest \(t\) that does not exceed \(n\).</p>
+<div data-widget="exercise" data-name="btree"><pre class="start">class Disk {
+  static int order(int block, int key, int ref) {
+    return 0;
+  }
+  static int reads(long n, int d) {
+    return 0;
+  }
+}</pre><pre class="tests">    check("order(4096, 8, 8)", 256, () -&gt; Disk.order(4096, 8, 8));
+    check("order(512, 9, 7)", 32, () -&gt; Disk.order(512, 9, 7));
+    check("reads(1, 4)", 1, () -&gt; Disk.reads(1, 4));
+    check("reads(2, 4)", 1, () -&gt; Disk.reads(2, 4));
+    check("reads(3, 4)", 2, () -&gt; Disk.reads(3, 4));
+    check("reads(10^9, 256)", 5, () -&gt; Disk.reads(1000000000L, 256));
+    check("reads(10^6, 4)", 19, () -&gt; Disk.reads(1000000L, 4));</pre><pre class="solution">class Disk {
+  static int order(int block, int key, int ref) { return (block + key) / (key + ref); }
+  static int reads(long n, int d) {
+    long a = (d + 1) / 2, least = 1;       // keys in the sparsest tree with t levels: 2a^(t-1) - 1
+    int t = 0;
+    while (least &lt;= n) { t++; least = (least + 1) * a - 1; }
+    return t;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="b-trees"></div>
+
+</div></main>
+</body>
+</html>

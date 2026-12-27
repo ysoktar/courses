@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analysis of algorithms · Data Structures</title>
+<meta name="description" content="Counting operations, seven growth rates, big-Oh, Ω and Θ, prefix averages.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="analysis">
+<main><div class="content">
+
+<h1>Analysis of algorithms</h1>
+<p class="lead">“It is fast on my computer” is not a measure. We judge an algorithm by how its work grows as the input grows. That does not depend on the machine, the language or the fashion.</p>
+<div class="callout goals"><ul>
+<li>write the number of operations of a piece of code in terms of \(n\)</li>
+<li>order the seven growth rates and say what happens when \(n\) doubles</li>
+<li>prove or refute a big-Oh claim by giving \(c\) and \(n_0\)</li>
+<li>explain the difference between \(O\), \(\Omega\) and \(\Theta\)</li>
+</ul></div>
+<h2 id="measure">Why is a stopwatch not enough?</h2>
+<p>To measure, you first have to write the program and then run it on the same machine under the same conditions; and you learn nothing about inputs you did not try. For analysis paper is enough: we read the algorithm and count how many <strong>primitive operations</strong> it performs at most for an input of size \(n\). A primitive operation is anything whose time does not depend on \(n\): an assignment, a comparison, an addition, <code>a[i]</code>, calling a method, returning.</p>
+<p>The best, the average and the worst case may differ. Unless stated otherwise we mean the <strong>worst case</strong>: it is the easiest to work out and the only one that is a promise.</p>
+<h2 id="count">Counting operations</h2>
+<pre class="jcode numbered" tabindex="0"><code><span class="jl"><i class="j-k">static</i> <i class="j-k">int</i> <i class="j-m">max</i>(<i class="j-k">int</i>[] a) {</span><span class="jl">  <i class="j-k">int</i> best = a[<i class="j-n">0</i>];                          <i class="j-c">// 2: read, assign</i></span><span class="jl">  <i class="j-k">for</i> (<i class="j-k">int</i> i = <i class="j-n">1</i>; i &lt; a.length; i++)        <i class="j-c">// 1 + 2n: start; compare and increase each time</i></span><span class="jl">    <i class="j-k">if</i> (a[i] &gt; best)                        <i class="j-c">// 2(n-1): read, compare</i></span><span class="jl">      best = a[i];                          <i class="j-c">// 0 … 2(n-1): only for a new maximum</i></span><span class="jl">  <i class="j-k">return</i> best;                              <i class="j-c">// 1</i></span><span class="jl">}</span></code></pre>
+<p>In the best case (the maximum in front) about \(4n\) operations, in the worst case (an increasing array) about \(6n\). The exact factor depends on what you count as “one operation”, and it <strong>does not matter</strong>: both ends grow linearly with \(n\). That is the result of the analysis.</p>
+<div class="formula"><div class="formula-name">Sums you read off loops</div>
+\[\sum_{i=1}^{n} 1 = n \qquad \sum_{i=1}^{n} i = \frac{n(n+1)}{2} \qquad \sum_{i=0}^{k} 2^i = 2^{k+1}-1\]
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Code</th><th>Body runs how often?</th><th>Growth</th></tr></thead><tbody><tr><td><code>for (i = 0; i &lt; n; i++)</code></td><td>\(n\)</td><td>\(O(n)\)</td></tr><tr><td><code>for (i = 0; i &lt; n; i += 5)</code></td><td>\(n/5\)</td><td>\(O(n)\)</td></tr><tr><td><code>for (i = 1; i &lt; n; i *= 2)</code></td><td>\(\lceil\log_2 n\rceil\)</td><td>\(O(\log n)\)</td></tr><tr><td><code>for (i…n) for (j = 0; j &lt; n; j++)</code></td><td>\(n^2\)</td><td>\(O(n^2)\)</td></tr><tr><td><code>for (i…n) for (j = 0; j &lt; i; j++)</code></td><td>\(n(n-1)/2\)</td><td>\(O(n^2)\)</td></tr><tr><td><code>for (i…n) for (j = 1; j &lt; n; j *= 2)</code></td><td>\(n\lceil\log_2 n\rceil\)</td><td>\(O(n \log n)\)</td></tr><tr><td><code>for (i = 1; i &lt; n; i *= 2) for (j = 0; j &lt; i; j++)</code></td><td>\(1+2+4+\dots < 2n\)</td><td>\(O(n)\)</td></tr></tbody></table></div>
+<p>The last line is a trap: do not say \(O(n \log n)\) or \(O(n^2)\) because you see two nested loops. Write down the sum.</p>
+<div data-widget="java" data-title="Check by counting" data-predict="3"><pre>public class Main {
+  public static void main(String[] args) {
+    for (int n = 16; n &lt;= 64; n *= 2) {
+      int a = 0, b = 0, c = 0;
+      for (int i = 1; i &lt; n; i *= 2) a++;
+      for (int i = 0; i &lt; n; i++) for (int j = 0; j &lt; i; j++) b++;
+      for (int i = 1; i &lt; n; i *= 2) for (int j = 0; j &lt; i; j++) c++;
+      System.out.println(n + ": " + a + " " + b + " " + c);
+    }
+  }
+}</pre></div>
+<h2 id="seven">Seven growth rates</h2>
+\[1 \;<\; \log n \;<\; n \;<\; n\log n \;<\; n^2 \;<\; n^3 \;<\; 2^n\]
+<div data-widget="growth"></div>
+<p>A faster computer only changes the factor. On a machine 100 times faster, an \(n^2\) algorithm handles an input only <strong>10 times</strong> larger in the same time; a \(2^n\) algorithm only 6 or 7 more elements.</p>
+<h2 id="big-oh">Big-Oh</h2>
+<div class="formula"><div class="formula-name">Definition</div>
+<p>\(f(n)\) is \(O(g(n))\) \(\iff\) there are \(c > 0\) and \(n_0 \ge 1\) such that \(f(n) \le c \cdot g(n)\) for every \(n \ge n_0\).</p>
+</div>
+<p>In words: from some point on, up to a constant factor, \(f\) never gets past \(g\). You have two freedoms: you may ignore small \(n\) (\(n_0\)) and you may scale \(g\) by any constant (\(c\)). A proof consists of showing these two numbers.</p>
+<div data-widget="witness"></div>
+<div class="callout example" data-label="How to write it in an exam">
+<p><strong>\(2n + 10\) is \(O(n)\).</strong> We need \(2n + 10 \le cn\), that is \((c-2)n \ge 10\). With \(c = 3\), \(n \ge 10\) is enough. Witnesses: \(c = 3\), \(n_0 = 10\). ∎</p>
+<p><strong>\(3n^3 + 20n^2 + 5\) is \(O(n^3)\).</strong> The easy way: raise every term to the highest one. For \(n \ge 1\), \(3n^3 + 20n^2 + 5 \le 3n^3 + 20n^3 + 5n^3 = 28n^3\). Witnesses: \(c = 28\), \(n_0 = 1\). ∎</p>
+<p><strong>\(n^2\) is not \(O(n)\).</strong> If it were, \(n^2 \le cn\), that is \(n \le c\), would hold for all large \(n\). \(n = c + 1\) breaks it. ∎</p>
+</div>
+<p>The rules: keep the fastest-growing term, drop the factor. Name the smallest class: “\(2n\) is \(O(n^2)\)” is true but says nothing. \(\log_2 n\) and \(\log_{10} n\) differ only by a constant factor, so in \(O(\log n)\) no base is written.</p>
+<h2 id="omega">Ω and Θ</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Meaning</th><th>Think of</th><th>Example: \(5n^2\)</th></tr></thead><tbody><tr><td>\(O(g)\)</td><td>\(f\) does not grow faster than \(g\)</td><td>\(\le\)</td><td>\(O(n^2)\), \(O(n^3)\)</td></tr><tr><td>\(\Omega(g)\)</td><td>\(f\) does not grow slower than \(g\)</td><td>\(\ge\)</td><td>\(\Omega(n^2)\), \(\Omega(n)\)</td></tr><tr><td>\(\Theta(g)\)</td><td>both: the same rate</td><td>\(=\)</td><td>only \(\Theta(n^2)\)</td></tr></tbody></table></div>
+<div class="callout warning" data-label="O does not mean worst case">
+<p>“Best / worst case” says <em>which input</em> you look at; \(O/\Omega/\Theta\) say <em>how the function you found is bounded</em>. Insertion sort is \(\Theta(n)\) in the best case and \(\Theta(n^2)\) in the worst; both use the same language.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>Which of these is <strong>false</strong>?</p>
+<ol>
+<li data-why="True: an upper bound need not be tight.">\(100n + 5\) is \(O(n^2)\)</li>
+<li data-why="True: for log n ≥ 1, n log n ≥ n.">\(n \log n\) is \(\Omega(n)\)</li>
+<li>\(2^{2n}\) is \(O(2^n)\)</li>
+<li data-why="True: 2ⁿ⁺¹ = 2·2ⁿ, c = 2.">\(2^{n+1}\) is \(O(2^n)\)</li>
+</ol>
+<div class="explain">2²ⁿ = 2ⁿ·2ⁿ: the ratio is 2ⁿ, which grows without bound; no c is enough. A constant factor in the exponent is not a constant factor!</div>
+</div>
+<h2 id="prefix">Example: prefix averages</h2>
+<p>Let <code>b[i]</code> be the average of <code>a[0] … a[i]</code>. Both solutions are correct; one adds from the start each time, the other does not forget what it has:</p>
+<div data-widget="java" data-title="Two solutions, two growth rates"><pre>public class Main {
+  static long ops;
+  static double[] slow(double[] a) {
+    double[] b = new double[a.length];
+    for (int i = 0; i &lt; a.length; i++) {
+      double sum = 0;
+      for (int j = 0; j &lt;= i; j++) { sum += a[j]; ops++; }   // 1 + 2 + … + n
+      b[i] = sum / (i + 1);
+    }
+    return b;
+  }
+  static double[] fast(double[] a) {
+    double[] b = new double[a.length];
+    double sum = 0;
+    for (int i = 0; i &lt; a.length; i++) {
+      sum += a[i]; ops++;                                    // n
+      b[i] = sum / (i + 1);
+    }
+    return b;
+  }
+  public static void main(String[] args) {
+    for (int n = 100; n &lt;= 400; n *= 2) {
+      double[] a = new double[n];
+      ops = 0; slow(a); long s = ops;
+      ops = 0; fast(a);
+      System.out.println("n=" + n + "  slow " + s + "  fast " + ops);
+    }
+  }
+}</pre></div>
+<p>When you see something computed anew each time inside a loop, stop: can it be obtained from the previous result? Most steps from \(O(n^2)\) down to \(O(n)\) start with this question.</p>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> <code>pairs</code> counts the pairs of distinct sorted numbers that add up to <code>t</code>. Two nested loops are \(O(n^2)\); do it in \(O(n)\) by walking in from both ends. <code>maxSum</code> finds the largest sum of <code>k</code> consecutive elements; make that \(O(n)\) too.</p>
+<div data-widget="exercise" data-name="analysis"><pre class="start">class Fast {
+  static int pairs(int[] a, int t) {
+    return 0;
+  }
+  static int maxSum(int[] a, int k) {
+    return 0;
+  }
+}</pre><pre class="tests">    int[] big = new int[20000];
+    for (int i = 0; i &lt; big.length; i++) big[i] = i;
+    check("pairs(1 2 4 6 8 9, 10)", 3, () -&gt; Fast.pairs(new int[]{1, 2, 4, 6, 8, 9}, 10));
+    check("pairs(1 2 3, 100)", 0, () -&gt; Fast.pairs(new int[]{1, 2, 3}, 100));
+    check("pairs(5, 10)", 0, () -&gt; Fast.pairs(new int[]{5}, 10));
+    check("20 000 elements, fast", 10000, () -&gt; Fast.pairs(big, 19999));
+    check("maxSum(2 -1 3 5 -2, 2)", 8, () -&gt; Fast.maxSum(new int[]{2, -1, 3, 5, -2}, 2));
+    check("maxSum(-5 -2 -9, 1)", -2, () -&gt; Fast.maxSum(new int[]{-5, -2, -9}, 1));
+    check("k = 10 000, fast", 149995000, () -&gt; Fast.maxSum(big, 10000));</pre><pre class="solution">class Fast {
+  static int pairs(int[] a, int t) {
+    int lo = 0, hi = a.length - 1, count = 0;
+    while (lo &lt; hi) {
+      int s = a[lo] + a[hi];
+      if (s == t) { count++; lo++; hi--; }
+      else if (s &lt; t) lo++;                 // a[lo] cannot reach t with anyone
+      else hi--;
+    }
+    return count;
+  }
+  static int maxSum(int[] a, int k) {
+    int sum = 0;
+    for (int i = 0; i &lt; k; i++) sum += a[i];
+    int best = sum;
+    for (int i = k; i &lt; a.length; i++) {
+      sum += a[i] - a[i - k];               // the window slides: one in, one out
+      best = Math.max(best, sum);
+    }
+    return best;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="analysis"></div>
+
+</div></main>
+</body>
+</html>

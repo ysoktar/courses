@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Red-black trees · Data Structures</title>
+<meta name="description" content="Four rules, the link to (2,4) trees, double red and double black.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="red-black-trees">
+<main><div class="content">
+
+<h1>Red-black trees</h1>
+<p class="lead">If you try to learn its rules by heart, a red-black tree looks incomprehensible. But every case has a meaning: it is a (2,4) tree drawn with binary nodes. A red node is a key that sits in the same box as its parent.</p>
+<div class="callout goals"><ul>
+<li>convert a red-black tree into a (2,4) tree and back</li>
+<li>check the four rules</li>
+<li>choose the right repair of a double red by the colour of the uncle</li>
+<li>connect the three cases of a double black with transfer and fusion</li>
+</ul></div>
+<h2 id="twins">Two pictures of one tree</h2>
+<div data-widget="twins"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>(2,4) node</th><th>Red-black counterpart</th></tr></thead><tbody><tr><td>1 key</td><td>a black node without red children</td></tr><tr><td>2 keys</td><td>a black node with one red child (left or right: two forms)</td></tr><tr><td>3 keys</td><td>a black node with two red children</td></tr></tbody></table></div>
+<h2 id="rules">Four rules and where they come from</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Rule</th><th>In (2,4) terms</th></tr></thead><tbody><tr><td>the root is black</td><td>the top of every box is black</td></tr><tr><td>the empty external nodes are black</td><td>–</td></tr><tr><td>the children of a red node are black</td><td>at most 3 keys in a box</td></tr><tr><td>every path from the root to an external node has the same number of blacks</td><td>all leaves at the same depth</td></tr></tbody></table></div>
+<p>The last two rules give the height: the shortest path is all black, the longest alternates black and red; the longer is at most <strong>twice</strong> as long. \(h \le 2\log_2(n+1)\).</p>
+<h2 id="insert">Insertion: double red</h2>
+<p>A new node is inserted <strong>red</strong>: that way the black depth stays right. (If we inserted a black one, one path would be longer than the others, which is hard to repair.) If the parent is black we are done. If it is red, two reds are in a row; look at the <strong>uncle</strong> (the sibling of the parent):</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Uncle</th><th>Repair</th><th>(2,4) meaning</th><th>Then</th></tr></thead><tbody><tr><td>black (or missing)</td><td><strong>restructure:</strong> the middle of the three goes up and black, the others red</td><td>there is room in the box, it was only drawn badly</td><td>done</td></tr><tr><td>red</td><td><strong>recolour:</strong> parent and uncle black, grandparent red</td><td>the box overflowed: a split, the middle one goes up</td><td>there may be a new double red at the grandparent; if it is the root, paint it black</td></tr></tbody></table></div>
+<div data-widget="structure" data-kind="redblack" data-title="Red-black tree"></div>
+<div class="callout example" data-label="Insert 4, 7, 12, 15, 3, 5, 14, 18 into an empty tree">
+<ul><li>4 is the black root; 7 red; 12: 7–12 double red, no uncle → restructure: 7 black, 4 and 12 red.</li><li>15: 12–15 double red, uncle 4 red → recolour: 4 and 12 black; 7 is the root and stays black.</li><li>3 and 5: red children of 4.</li><li>14: 15–14 double red, 12 has no other child → bent path: 14 on top, black; 12 and 15 red.</li><li>18: 15–18 double red, uncle 12 red → recolour: 12 and 15 black, 14 red. Its parent 7 is black: done.</li></ul>
+</div>
+<div class="quiz" data-answer="2">
+<p>How many <strong>restructurings</strong> can one insertion need at most?</p>
+<ol>
+<li data-why="That holds for the recolourings.">\(O(\log n)\)</li>
+<li>1</li>
+<li data-why="A bent path takes two rotations, but it is one restructuring.">2</li>
+</ol>
+<div class="explain">After a restructuring the root of the subtree is black, so nothing is wrong further up. A recolouring can move up log n times.</div>
+</div>
+<h2 id="remove">Removal: double black</h2>
+<p>A node with two children is exchanged with its successor; what is really taken out has at most one child. If the one taken out or the one replacing it is red: paint it black, done. If both are black, one path is short of a black; the place that carries this debt is called <strong>double black</strong>. Look at its <strong>sibling</strong> \(y\):</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Sibling \(y\)</th><th>Repair</th><th>(2,4) meaning</th><th>Then</th></tr></thead><tbody><tr><td>black, with a red child</td><td>restructure; the middle one takes the parent's colour, the sides are black</td><td>transfer</td><td>done</td></tr><tr><td>black, with black children</td><td>\(y\) becomes red; the parent, if red, black</td><td>fusion</td><td>if the parent was black, it takes over the debt</td></tr><tr><td>red</td><td>rotate \(y\) up, swap the colours (adjustment)</td><td>drawing a 2-key node in its other form</td><td>one of the first two cases follows</td></tr></tbody></table></div>
+<div class="callout tip" data-label="When lost, convert to (2,4)">
+<p>If you cannot tell on paper which case you are in, draw the tree as a (2,4) tree, do the operation there and convert back. The tool with two pictures above does just that.</p>
+</div>
+<h2 id="compare">AVL or red-black?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>AVL</th><th>Red-black</th></tr></thead><tbody><tr><td>height</td><td>\(\le 1.44\log_2 n\)</td><td>\(\le 2\log_2(n+1)\)</td></tr><tr><td>rotations on insertion</td><td>at most 2 (one restructuring)</td><td>at most 2</td></tr><tr><td>rotations on removal</td><td>\(O(\log n)\)</td><td>at most 3</td></tr><tr><td>extra data per node</td><td>height</td><td>1 bit</td></tr><tr><td>suits</td><td>many searches, few changes</td><td>many changes; <code>TreeMap</code> is one</td></tr></tbody></table></div>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> <code>valid</code>: does the tree obey the four rules (you need not check the search order)? Hint: carry the black height from the bottom up. <code>keys</code>: the keys in the (2,4) box of this node, in order (the node is black).</p>
+<div data-widget="exercise" data-name="redblack"><pre class="start">import java.util.*;
+
+class Node {
+  final int key; final boolean red; final Node left, right;
+  Node(int key, boolean red, Node left, Node right) { this.key = key; this.red = red; this.left = left; this.right = right; }
+  static Node r(int k, Node l, Node r) { return new Node(k, true, l, r); }
+  static Node b(int k, Node l, Node r) { return new Node(k, false, l, r); }
+}
+class RedBlack {
+  static boolean valid(Node root) {
+    return false;
+  }
+  static List&lt;Integer&gt; keys(Node black) {
+    return List.of();
+  }
+}</pre><pre class="tests">    Node good = Node.b(7, Node.b(4, Node.r(3, null, null), Node.r(5, null, null)), Node.r(14, Node.b(12, null, null), Node.b(15, null, Node.r(18, null, null))));
+    check("valid", true, () -&gt; RedBlack.valid(good));
+    check("empty", true, () -&gt; RedBlack.valid(null));
+    check("red root", false, () -&gt; RedBlack.valid(Node.r(1, null, null)));
+    check("double red", false, () -&gt; RedBlack.valid(Node.b(5, Node.r(3, Node.r(1, null, null), null), null)));
+    check("black depth", false, () -&gt; RedBlack.valid(Node.b(5, Node.b(3, null, null), null)));
+    check("keys(7)", "[7, 14]", () -&gt; RedBlack.keys(good));
+    check("keys(4)", "[3, 4, 5]", () -&gt; RedBlack.keys(good.left));
+    check("keys(12)", "[12]", () -&gt; RedBlack.keys(good.right.left));</pre><pre class="solution">import java.util.*;
+
+class Node {
+  final int key; final boolean red; final Node left, right;
+  Node(int key, boolean red, Node left, Node right) { this.key = key; this.red = red; this.left = left; this.right = right; }
+  static Node r(int k, Node l, Node r) { return new Node(k, true, l, r); }
+  static Node b(int k, Node l, Node r) { return new Node(k, false, l, r); }
+}
+class RedBlack {
+  private static boolean red(Node n) { return n != null &amp;&amp; n.red; }
+  static boolean valid(Node root) { return !red(root) &amp;&amp; blacks(root) &gt;= 0; }
+  /** the number of blacks down to the external nodes; -1 if a rule is broken */
+  private static int blacks(Node n) {
+    if (n == null) return 0;
+    if (n.red &amp;&amp; (red(n.left) || red(n.right))) return -1;
+    int a = blacks(n.left), b = blacks(n.right);
+    return a &lt; 0 || a != b ? -1 : a + (n.red ? 0 : 1);
+  }
+  static List&lt;Integer&gt; keys(Node black) {
+    List&lt;Integer&gt; l = new ArrayList&lt;&gt;();
+    if (red(black.left)) l.add(black.left.key);
+    l.add(black.key);
+    if (red(black.right)) l.add(black.right.key);
+    return l;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="red-black-trees"></div>
+
+</div></main>
+</body>
+</html>

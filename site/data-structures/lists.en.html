@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lists and iterators · Data Structures</title>
+<meta name="description" content="The growing array and amortised analysis, positional lists, Iterator and for-each.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="lists">
+<main><div class="content">
+
+<h1>Lists and iterators</h1>
+<p class="lead">What happens when an <code>ArrayList</code> is full? It moves into a new, larger array. The move is expensive but rare. The honest way to account for “rare and expensive” is called amortised analysis.</p>
+<div class="callout goals"><ul>
+<li>prove why doubling is \(O(1)\) amortised and growing by a constant is \(O(n)\)</li>
+<li>tell a position from an index</li>
+<li>make a list of your own <code>Iterable</code></li>
+<li>know the right way to remove while walking</li>
+</ul></div>
+<h2 id="adt">The list</h2>
+<p>The list ADT works with indices: <code>get(i)</code>, <code>set(i, e)</code>, <code>add(i, e)</code>, <code>remove(i)</code>. In an array the first two are \(O(1)\), the last two \(O(n)\) because of the shifts (<a href="arrays.en.html#shift">topic 1</a>). In a linked list even <code>get(i)</code> means walking.</p>
+<div class="callout warning" data-label="A hidden n²">
+<p>On a linked list <code>for (int i = 0; i &lt; l.size(); i++) l.get(i)</code> walks from the front each time: \(1 + 2 + \dots + n = O(n^2)\). The same job with <code>for (E e : l)</code> is \(O(n)\).</p>
+</div>
+<h2 id="growing">The growing array</h2>
+<div data-widget="structure" data-kind="dynamic" data-title="Push until it is full"></div>
+<p>How large should the new array be? Two strategies: add a constant number \(c\) of boxes each time, or <strong>double</strong> the length.</p>
+<div data-widget="amortized"></div>
+<h2 id="amortized">Amortised time</h2>
+<p>If \(n\) <code>push</code> operations on an empty list take <strong>total</strong> time \(T(n)\), the amortised time of a <code>push</code> is \(T(n)/n\). This is not an average over chance: it is a promise about <em>the whole sequence</em>, even in the worst case.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Strategy</th><th>Copies</th><th>\(T(n)\)</th><th>Amortised</th></tr></thead><tbody><tr><td>double</td><td>\(1 + 2 + 4 + \dots + 2^k < 2n\)</td><td>\(< 3n\)</td><td>\(O(1)\)</td></tr><tr><td>add \(c\) boxes</td><td>\(c + 2c + 3c + \dots + kc\), \(k = n/c\)</td><td>\(n + ck(k+1)/2 = O(n^2)\)</td><td>\(O(n)\)</td></tr></tbody></table></div>
+<p>The intuition: after doubling, half of the new space is free. Before the next move there are at least that many cheap <code>push</code> operations, and they share the bill of the move. The factor need not be 2; any constant factor above 1 will do.</p>
+<div class="quiz" data-answer="3">
+<p>Let us shrink too: when the array is <strong>half full</strong>, halve it. Why is that a bad idea?</p>
+<ol>
+<li data-why="If it is half full, all of them fit.">Elements get lost</li>
+<li data-why="Shrinking reduces the memory.">Memory is wasted</li>
+<li>Right at the border add, remove, add, remove copies every time</li>
+</ol>
+<div class="explain">Every operation becomes O(n). The remedy is to halve when it is a quarter full: then half is still free after shrinking.</div>
+</div>
+<h2 id="positional">The positional list</h2>
+<p>An index is slippery: when somebody is added in front, element 7 becomes element 8. A <strong>position</strong> is a label stuck to the element itself; it stays valid whatever else comes and goes. Its natural implementation is a doubly linked list: a position is the node itself. The user sees only <code>getElement()</code>, the arrows stay hidden.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Operation</th><th>Doubly linked list</th><th>Array</th></tr></thead><tbody><tr><td><code>first()</code>, <code>last()</code>, <code>before(p)</code>, <code>after(p)</code></td><td>\(O(1)\)</td><td>\(O(1)\)</td></tr><tr><td><code>addBefore(p, e)</code>, <code>addAfter(p, e)</code></td><td>\(O(1)\)</td><td>\(O(n)\)</td></tr><tr><td><code>remove(p)</code></td><td>\(O(1)\)</td><td>\(O(n)\)</td></tr><tr><td>element number \(i\)</td><td>\(O(n)\)</td><td>\(O(1)\)</td></tr></tbody></table></div>
+<h2 id="iterator">The iterator</h2>
+<p>An iterator keeps “where I am” outside the list. A class that is <code>Iterable</code> hands out a <strong>new</strong> iterator each time through <code>iterator()</code>; <code>for (E e : list)</code> is short for this.</p>
+<div data-widget="java" data-title="A list you can loop over"><pre>import java.util.*;
+
+public class Main {
+  static class Bag&lt;E&gt; implements Iterable&lt;E&gt; {
+    private E[] a;
+    private int n = 0;
+    @SuppressWarnings("unchecked") Bag() { a = (E[]) new Object[1]; }
+    void push(E e) {
+      if (n == a.length) a = Arrays.copyOf(a, 2 * n);
+      a[n++] = e;
+    }
+    @Override public Iterator&lt;E&gt; iterator() {
+      return new Iterator&lt;E&gt;() {
+        private int j = 0;                            // the next element
+        @Override public boolean hasNext() { return j &lt; n; }
+        @Override public E next() {
+          if (!hasNext()) throw new NoSuchElementException();
+          return a[j++];
+        }
+      };
+    }
+  }
+  public static void main(String[] args) {
+    Bag&lt;String&gt; b = new Bag&lt;&gt;();
+    for (String s : "x y z".split(" ")) b.push(s);
+    for (String p : b) for (String q : b) System.out.print(p + q + " ");   // two separate iterators
+    System.out.println();
+  }
+}</pre></div>
+<h2 id="remove">Removing while walking</h2>
+<div data-widget="vary" data-title="Remove the even ones"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    List&lt;Integer&gt; l = new ArrayList&lt;&gt;(List.of(1, 2, 4, 6, 7));
+    try {
+      ⟪for (Iterator&lt;Integer&gt; it = l.iterator(); it.hasNext(); ) if (it.next() % 2 == 0) it.remove();¦for (Integer x : l) if (x % 2 == 0) l.remove(x);¦for (int i = 0; i &lt; l.size(); i++) if (l.get(i) % 2 == 0) l.remove(i);¦for (int i = l.size() - 1; i &gt;= 0; i--) if (l.get(i) % 2 == 0) l.remove(i);⟫
+      System.out.println(l);
+    } catch (ConcurrentModificationException e) {
+      System.out.println(e);
+    }
+  }
+}</pre></div>
+<p>Changing the list inside a <code>for-each</code> throws <code>ConcurrentModificationException</code>. Removing with a counter that runs forward skips silently: when 4 goes, 6 moves into its place and the counter steps over it.</p>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> an <code>Iterable</code> that produces a range without storing it: <code>new Range(2, 11, 3)</code> → 2, 5, 8. And an <code>IntList</code> that doubles when it is full and halves when it is down to a quarter.</p>
+<div data-widget="exercise" data-name="lists"><pre class="start">import java.util.*;
+
+class Range implements Iterable&lt;Integer&gt; {
+  private final int from, to, step;
+  Range(int from, int to, int step) { this.from = from; this.to = to; this.step = step; }
+  @Override public Iterator&lt;Integer&gt; iterator() {
+    return List.&lt;Integer&gt;of().iterator();
+  }
+}
+class IntList {
+  int[] a = new int[1];
+  int n = 0;
+  void push(int e) {
+  }
+  int pop() {
+    return 0;
+  }
+}</pre><pre class="tests">    check("2 5 8", "2 5 8 ", () -&gt; { String s = ""; for (int x : new Range(2, 11, 3)) s += x + " "; return s; });
+    check("empty range", false, () -&gt; new Range(3, 3, 1).iterator().hasNext());
+    check("nested", 9, () -&gt; { int k = 0; Range r = new Range(0, 3, 1); for (int x : r) for (int y : r) k++; return k; });
+    check("9 push → capacity 16", "9 16", () -&gt; { IntList l = new IntList(); for (int i = 0; i &lt; 9; i++) l.push(i); return l.n + " " + l.a.length; });
+    check("down to 4 → 8", "4 8", () -&gt; { IntList l = new IntList(); for (int i = 0; i &lt; 9; i++) l.push(i); for (int i = 0; i &lt; 5; i++) l.pop(); return l.n + " " + l.a.length; });
+    check("pop → 8 7 6", "876", () -&gt; { IntList l = new IntList(); for (int i = 0; i &lt; 9; i++) l.push(i); return "" + l.pop() + l.pop() + l.pop(); });</pre><pre class="solution">import java.util.*;
+
+class Range implements Iterable&lt;Integer&gt; {
+  private final int from, to, step;
+  Range(int from, int to, int step) { this.from = from; this.to = to; this.step = step; }
+  @Override public Iterator&lt;Integer&gt; iterator() {
+    return new Iterator&lt;Integer&gt;() {
+      private int at = from;
+      @Override public boolean hasNext() { return at &lt; to; }
+      @Override public Integer next() {
+        if (!hasNext()) throw new NoSuchElementException();
+        int x = at;
+        at += step;
+        return x;
+      }
+    };
+  }
+}
+class IntList {
+  int[] a = new int[1];
+  int n = 0;
+  void push(int e) {
+    if (n == a.length) a = Arrays.copyOf(a, 2 * n);
+    a[n++] = e;
+  }
+  int pop() {
+    int e = a[--n];
+    if (n &gt; 0 &amp;&amp; n == a.length / 4) a = Arrays.copyOf(a, a.length / 2);
+    return e;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="lists"></div>
+
+</div></main>
+</body>
+</html>

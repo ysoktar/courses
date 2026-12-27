@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kuyruklar · Veri Yapıları</title>
+<meta name="description" content="İlk giren ilk çıkar; dairesel dizi, çift uçlu kuyruk, sırayla paylaştırma.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="queues">
+<main><div class="content">
+
+<h1>Kuyruklar</h1>
+<p class="lead">Kuyruk adildir: ilk gelen ilk gider. Dizide yazması yığıttan zordur, çünkü iki ucu da hareket eder. Çözüm, dizinin iki ucunu birleştirip bir halka yapmaktır.</p>
+<div class="callout goals"><ul>
+<li>Dairesel dizide <code>f</code> ve <code>sz</code>'den son boş yeri hesaplamak</li>
+<li>Dolu ile boşu neden <code>sz</code> ile ayırdığımızı açıklamak</li>
+<li>Yığıt mı kuyruk mu gerektiğini söylemek</li>
+<li>Çift uçlu kuyruğun ikisini de kapsadığını göstermek</li>
+</ul></div>
+<h2 id="adt">İşlemler</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Bu derste</th><th><code>java.util.Queue</code></th><th>Ne yapar?</th></tr></thead><tbody><tr><td><code>enqueue(e)</code></td><td><code>add(e)</code> / <code>offer(e)</code></td><td>sona ekler</td></tr><tr><td><code>dequeue()</code></td><td><code>remove()</code> / <code>poll()</code></td><td>baştakini çıkarır; boşta istisna / <code>null</code></td></tr><tr><td><code>first()</code></td><td><code>element()</code> / <code>peek()</code></td><td>baştakine bakar</td></tr></tbody></table></div>
+<h2 id="circular">Dairesel dizi</h2>
+<p>Baştan silince herkesi kaydırırsak <code>dequeue</code> \(O(n)\) olur. Kaydırmayalım; başın yerini <code>f</code>'de tutalım. Bu kez de sağa doğru yürüyüp solda boş yer varken “doldu” deriz. Son kutudan sonra ilk kutuya dönersek ikisi de çözülür:</p>
+<div class="formula"><div class="formula-name">İki sayı yeter</div>
+\[r = (f + sz) \bmod N \qquad\qquad f \leftarrow (f + 1) \bmod N\]
+</div>
+<div data-widget="structure" data-kind="queue" data-title="Halka biçiminde dizi"></div>
+<div class="quiz" data-answer="2">
+<p>Yalnızca <code>f</code> (baş) ve <code>r</code> (ilk boş yer) tutulsaydı ne sorun çıkardı?</p>
+<ol>
+<li data-why="Yer yine hesapla bulunur."><code>enqueue</code> \(O(n)\) olurdu</li>
+<li><code>f == r</code> hem boş hem dolu demek olurdu</li>
+<li data-why="Sıra f'den ileri doğru korunur.">Öğeler sırasını yitirirdi</li>
+</ol>
+<div class="explain">Ya sz tutulur ya da dizide hep bir kutu boş bırakılır; o zaman dolu, (r + 1) mod N == f demektir.</div>
+</div>
+<div class="callout example" data-label="Elle: N = 6, f = 4, sz = 3">
+<p>Öğeler 4, 5 ve 0. kutulardadır. <code>enqueue(x)</code>: \(r = (4+3) \bmod 6 = 1\). <code>dequeue()</code>: 4. kutudaki çıkar, \(f = 5\). İki <code>dequeue</code> daha: \(f = 0\), sonra \(f = 1\) ve kuyrukta yalnız <code>x</code> kalır.</p>
+</div>
+<div data-widget="java" data-title="Dairesel kuyruk" data-predict="3"><pre>public class Main {
+  static class ArrayQueue&lt;E&gt; {
+    private final E[] q;
+    private int f = 0, sz = 0;
+    @SuppressWarnings("unchecked") ArrayQueue(int cap) { q = (E[]) new Object[cap]; }
+    void enqueue(E e) {
+      if (sz == q.length) throw new IllegalStateException("full");
+      q[(f + sz) % q.length] = e;
+      sz++;
+    }
+    E dequeue() {
+      if (sz == 0) return null;
+      E e = q[f];
+      q[f] = null;                      // nesneyi bırak
+      f = (f + 1) % q.length;
+      sz--;
+      return e;
+    }
+    @Override public String toString() { return java.util.Arrays.toString(q) + " f=" + f + " sz=" + sz; }
+  }
+  public static void main(String[] args) {
+    ArrayQueue&lt;String&gt; q = new ArrayQueue&lt;&gt;(4);
+    for (String s : "A B C D".split(" ")) q.enqueue(s);
+    q.dequeue(); q.dequeue();
+    q.enqueue("E");
+    System.out.println(q);
+    System.out.println(q.dequeue() + q.dequeue() + q.dequeue() + q.dequeue());
+    try { for (int i = 0; i &lt; 5; i++) q.enqueue("x"); } catch (IllegalStateException e) { System.out.println(e.getMessage() + " " + q.sz); }
+  }
+}</pre></div>
+<h2 id="linked">Bağlı listeyle</h2>
+<p>Baş <code>head</code>, son <code>tail</code>: <code>enqueue = addLast</code>, <code>dequeue = removeFirst</code>. İkisi de \(O(1)\). Tersini seçseydik <code>dequeue</code> sondan silerdi: \(O(n)\). Yön, oklara göre seçilir.</p>
+<h2 id="round-robin">Sırayla paylaştırma</h2>
+<p>Bir kaynağı (işlemci, oyun kolu, konuşma sırası) paylaştırmanın adil yolu: baştakini al, bir dilim hizmet et, işi bitmediyse sona koy.</p>
+<div data-widget="java" data-title="Zaman dilimleri" data-predict="1"><pre>import java.util.*;
+
+public class Main {
+  record Job(String name, int left) { }
+  public static void main(String[] args) {
+    Queue&lt;Job&gt; q = new ArrayDeque&lt;&gt;(List.of(new Job("A", 5), new Job("B", 2), new Job("C", 4)));
+    int time = 0;
+    while (!q.isEmpty()) {
+      Job j = q.remove();
+      int run = Math.min(2, j.left());
+      time += run;
+      if (j.left() &gt; run) q.add(new Job(j.name(), j.left() - run));
+      else System.out.print(j.name() + "@" + time + " ");
+    }
+    System.out.println();
+  }
+}</pre></div>
+<h2 id="deque">Çift uçlu kuyruk</h2>
+<p><span lang="en">Deque</span> iki uçtan da ekler ve siler. Dairesel dizide öne ekleme <code>f = (f - 1 + N) % N</code> ister; Java'da <code>-1 % N</code> negatif kaldığı için <code>+ N</code> gereklidir. Tek uç kullanılırsa yığıt, iki uç ayrı görevle kullanılırsa kuyruktur. Java'da ikisi için de önerilen sınıf <code>ArrayDeque</code>'dir; <code>java.util.Stack</code> eski bir sınıftır.</p>
+<div data-widget="vary" data-title="Aynı sınıf, iki davranış"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Deque&lt;Integer&gt; d = new ArrayDeque&lt;&gt;();
+    for (int i = 1; i &lt;= 4; i++) d.⟪addLast¦addFirst⟫(i);
+    while (!d.isEmpty()) System.out.print(d.⟪removeFirst¦removeLast⟫() + " ");
+    System.out.println();
+  }
+}</pre></div>
+<h2>Yığıt mı, kuyruk mu?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>İş</th><th>Yapı</th><th>Neden</th></tr></thead><tbody><tr><td>yazıcıya gönderilen belgeler</td><td>kuyruk</td><td>ilk gönderen beklemesin</td></tr><tr><td>geri al</td><td>yığıt</td><td>en son yapılan önce geri alınır</td></tr><tr><td>ağacı düzey düzey dolaşmak</td><td>kuyruk</td><td>yakın düğümler önce</td></tr><tr><td>labirentte ilerleyip çıkmazda dönmek</td><td>yığıt</td><td>en son kavşağa dönülür</td></tr><tr><td>acil servis</td><td>ikisi de değil</td><td>önem sırası gerekir: <a href="priority-queues.html">10. konu</a></td></tr></tbody></table></div>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> yalnızca iki yığıt kullanarak kuyruk yapın. Her öğe bir yığıttan ötekine en çok bir kez dökülürse, tek bir <code>dequeue</code> \(O(n)\) olabilir ama <strong>ortalama</strong> \(O(1)\)'dir (<a href="lists.html#amortized">amortize</a>).</p>
+<div data-widget="exercise" data-name="queues"><pre class="start">import java.util.*;
+
+class TwoStackQueue {
+  private final Deque&lt;Integer&gt; in = new ArrayDeque&lt;&gt;(), out = new ArrayDeque&lt;&gt;();   // yalnız push, pop, isEmpty
+  void enqueue(int e) {
+  }
+  Integer dequeue() {        // boşsa null
+    return null;
+  }
+}</pre><pre class="tests">    TwoStackQueue q = new TwoStackQueue();
+    check("boş kuyruk", null, () -&gt; q.dequeue());
+    q.enqueue(1); q.enqueue(2); q.enqueue(3);
+    check("dequeue → 1", 1, () -&gt; q.dequeue());
+    q.enqueue(4);
+    check("dequeue → 2", 2, () -&gt; q.dequeue());
+    check("dequeue → 3", 3, () -&gt; q.dequeue());
+    check("dequeue → 4", 4, () -&gt; q.dequeue());
+    check("yine boş", null, () -&gt; q.dequeue());</pre><pre class="solution">import java.util.*;
+
+class TwoStackQueue {
+  private final Deque&lt;Integer&gt; in = new ArrayDeque&lt;&gt;(), out = new ArrayDeque&lt;&gt;();
+  void enqueue(int e) { in.push(e); }
+  Integer dequeue() {
+    if (out.isEmpty()) while (!in.isEmpty()) out.push(in.pop());   // dökünce sıra tersine döner
+    return out.isEmpty() ? null : out.pop();
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="queues"></div>
+
+</div></main>
+</body>
+</html>

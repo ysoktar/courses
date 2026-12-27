@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yığın (heap) · Veri Yapıları</title>
+<meta name="description" content="Yukarı ve aşağı taşıma, dizi gösterimi, O(n) kurulum, heap sort, uyarlanabilir kuyruk.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="heaps">
+<main><div class="content">
+
+<h1>Yığın (heap)</h1>
+<p class="lead">Yığın, “en küçük kim?” sorusunu hemen yanıtlayacak kadar düzenli, bakımı ucuz olacak kadar dağınıktır. Bir ağaç gibi düşünülür, düz bir dizide yaşar. (Belleğin “heap” bölümüyle yalnızca adı ortaktır.)</p>
+<div class="callout goals"><ul>
+<li>Bir dizinin yığın olup olmadığını denetlemek</li>
+<li>Yukarı ve aşağı taşımayı elle yapmak</li>
+<li>Yığını \(O(n)\)'de kurmak ve nedenini açıklamak</li>
+<li>Heap sort'u yerinde uygulamak</li>
+</ul></div>
+<h2 id="rules">İki kural</h2>
+<ol><li><strong>Yığın sırası:</strong> her düğümün anahtarı, ebeveyninkinden küçük değildir. En küçük bu yüzden köktedir.</li><li><strong>Tam ikili ağaç:</strong> düzeyler soldan sağa, boşluk bırakmadan dolar. Yalnız son düzey eksik kalabilir.</li></ol>
+<p>Kardeşler arasında <strong>hiçbir kural yoktur</strong>: sol çocuk sağdan büyük de olabilir. İkinci kural yüksekliği sabitler: son düzeyin üstünde \(1 + 2 + \dots + 2^{h-1} = 2^h - 1\) düğüm vardır, yani \(n \ge 2^h\) ve \(h = \lfloor\log_2 n\rfloor\).</p>
+<h2 id="ops">Yukarı ve aşağı</h2>
+<div data-widget="structure" data-kind="heap" data-title="Ağaç ve dizi birlikte"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>İşlem</th><th>Önce biçimi koru</th><th>Sonra sırayı onar</th><th>Süre</th></tr></thead><tbody><tr><td><code>add</code></td><td>sona koy</td><td>ebeveyninden küçükse yukarı çık</td><td>\(O(\log n)\)</td></tr><tr><td><code>removeMin</code></td><td>sondakini köke koy</td><td><strong>küçük</strong> çocuğundan büyükse aşağı in</td><td>\(O(\log n)\)</td></tr></tbody></table></div>
+<div class="quiz" data-answer="2">
+<p>Aşağı inerken neden <strong>küçük</strong> çocukla yer değiştirilir?</p>
+<ol>
+<li data-why="Yaprağa uzaklık en çok bir farklıdır.">Daha kısa yol olduğu için</li>
+<li>Yukarı çıkan çocuk, kardeşinin de ebeveyni olur; ondan büyük olamaz</li>
+<li data-why="Kardeşler arasında kural yoktur.">Sol çocuk her zaman küçük olduğu için</li>
+</ol>
+<div class="explain">Büyük çocukla yer değiştirseydik küçük kardeş, kendinden büyük bir ebeveynin altında kalırdı.</div>
+</div>
+<h2 id="array">Dizide yaşayan ağaç</h2>
+<div class="formula"><div class="formula-name">\(i\) numaralı düğüm için (kök 0'da)</div>
+\[\text{sol} = 2i+1 \qquad \text{sağ} = 2i+2 \qquad \text{ebeveyn} = \left\lfloor\frac{i-1}{2}\right\rfloor\]
+</div>
+<p>Ağaç tam olduğu için dizide boşluk olmaz ve “son düğüm” hep \(n-1\)'dedir. Çocuğu olan son düğüm \(\lfloor n/2 \rfloor - 1\)'dedir.</p>
+<div class="callout example" data-label="5, 9, 7, 15, 12, 20, 11 bir yığın mı?">
+<p>Her \(i \ge 1\) için ebeveyne bakın: 9≥5, 7≥5, 15≥9, 12≥9, 20≥7, 11≥7. Evet. Dizi sıralı değildir ama yığındır; sıralı her dizi de bir yığındır.</p>
+</div>
+<h2 id="build">\(O(n)\)'de kurmak</h2>
+<p>\(n\) öğeyi tek tek eklemek \(O(n \log n)\) sürer. Hepsi baştan elinizdeyse daha iyisi var: diziye olduğu gibi yazın, sonra <strong>çocuğu olan son düğümden köke doğru</strong> her birini aşağı taşıyın. Her adım, iki küçük yığını bir kökle birleştirir.</p>
+<div data-widget="java" data-title="Aşağıdan yukarı kuruluş" data-predict="2"><pre>import java.util.Arrays;
+
+public class Main {
+  static int swaps = 0;
+  static void down(int[] a, int i, int n) {
+    while (2 * i + 1 &lt; n) {
+      int c = 2 * i + 1;
+      if (c + 1 &lt; n &amp;&amp; a[c + 1] &lt; a[c]) c++;
+      if (a[i] &lt;= a[c]) return;
+      int x = a[i]; a[i] = a[c]; a[c] = x;
+      swaps++;
+      i = c;
+    }
+  }
+  public static void main(String[] args) {
+    int[] a = {16, 15, 4, 12, 6, 7, 23, 20};
+    for (int i = a.length / 2 - 1; i &gt;= 0; i--) down(a, i, a.length);
+    System.out.println(Arrays.toString(a));
+    System.out.println(swaps);
+  }
+}</pre></div>
+<p>Neden \(O(n)\)? Düğümlerin yarısı yapraktır ve hiç inmez; dörtte biri en çok 1, sekizde biri en çok 2 adım iner. Uzun yol inecek düğüm yalnızca bir tanedir:</p>
+\[\frac{n}{4}\cdot 1 + \frac{n}{8}\cdot 2 + \frac{n}{16}\cdot 3 + \dots = n \sum_{k \ge 1} \frac{k}{2^{k+1}} = n\]
+<p>Tek tek eklemede ise tersine, düğümlerin yarısı <em>en altta</em> başlayıp en uzun yolu çıkar.</p>
+<h2 id="sort">Heap sort</h2>
+<p>Yığın dizinin başında, sıralı bölüm sonunda durur. Küçükten büyüğe sıralamak için <strong>max-heap</strong> kurulur: en büyüğü sondaki ile değiştir, yığını bir kısalt, kökü aşağı taşı. Ek bellek yok, her durumda \(O(n \log n)\).</p>
+<div data-widget="sort" data-kinds="heap"></div>
+<h2 id="adaptable">Uyarlanabilir kuyruk</h2>
+<p>Bir işin önceliği beklerken değişirse? Yığında <em>aramak</em> \(O(n)\)'dir, çünkü sol mu sağ mı diye bir ipucu yoktur. Çözüm: her kayıt dizideki <strong>yerini de bilsin</strong> ve <code>swap</code> bunu güncellesin. O zaman <code>replaceKey</code> ve <code>remove(entry)</code>, yerinden yukarı ya da aşağı taşımaktır: \(O(\log n)\).</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">void</i> <i class="j-m">swap</i>(<i class="j-k">int</i> i, <i class="j-k">int</i> j) {</span><span class="jl">  <i class="j-t">Entry</i> x = heap[i]; heap[i] = heap[j]; heap[j] = x;</span><span class="jl">  heap[i].index = i;  heap[j].index = j;        <i class="j-c">// yerini unutma</i></span><span class="jl">}</span><span class="jl"><i class="j-k">void</i> <i class="j-m">replaceKey</i>(<i class="j-t">Entry</i> e, <i class="j-k">int</i> key) {</span><span class="jl">  e.key = key;</span><span class="jl">  <i class="j-m">up</i>(e.index); <i class="j-m">down</i>(e.index);                   <i class="j-c">// en çok biri iş yapar</i></span><span class="jl">}</span></code></pre>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> <code>isHeap</code> ve <code>kth</code>: bir akıştaki en büyük <code>k</code>. öğe. Hepsini saklamak yok: boyu en çok <code>k</code> olan bir <strong>min-heap</strong> tutun. Neden en küçüğü üstte olanı?</p>
+<div data-widget="exercise" data-name="heaps"><pre class="start">import java.util.*;
+
+class Heaps {
+  static boolean isHeap(int[] a) {
+    return false;
+  }
+  static int kth(int[] stream, int k) {
+    PriorityQueue&lt;Integer&gt; best = new PriorityQueue&lt;&gt;();
+    return -1;
+  }
+}</pre><pre class="tests">    check("isHeap(5 9 7 15 12 20 11)", true, () -&gt; Heaps.isHeap(new int[]{5, 9, 7, 15, 12, 20, 11}));
+    check("isHeap(5 9 7 15 8)", false, () -&gt; Heaps.isHeap(new int[]{5, 9, 7, 15, 8}));
+    check("isHeap(5 9 4)", false, () -&gt; Heaps.isHeap(new int[]{5, 9, 4}));
+    check("isHeap(3)", true, () -&gt; Heaps.isHeap(new int[]{3}));
+    check("kth(3 1 9 7 5, 2)", 7, () -&gt; Heaps.kth(new int[]{3, 1, 9, 7, 5}, 2));
+    check("kth(4 4 4, 3)", 4, () -&gt; Heaps.kth(new int[]{4, 4, 4}, 3));
+    check("kth(8 2 6, 1)", 8, () -&gt; Heaps.kth(new int[]{8, 2, 6}, 1));</pre><pre class="solution">import java.util.*;
+
+class Heaps {
+  static boolean isHeap(int[] a) {
+    for (int i = 1; i &lt; a.length; i++) if (a[i] &lt; a[(i - 1) / 2]) return false;
+    return true;
+  }
+  static int kth(int[] stream, int k) {
+    PriorityQueue&lt;Integer&gt; best = new PriorityQueue&lt;&gt;();
+    for (int x : stream) {
+      best.add(x);
+      if (best.size() &gt; k) best.poll();      // k + 1 en iyinin en kötüsü elenir
+    }
+    return best.peek();
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="heaps"></div>
+
+</div></main>
+</body>
+</html>

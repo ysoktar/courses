@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursion · Data Structures</title>
+<meta name="description" content="Recursion traces, binary search, fast powers, tail recursion and finding the cost.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="recursion">
+<main><div class="content">
+
+<h1>Recursion</h1>
+<p class="lead">Recursion is a way of thinking: “If I knew the answer for something a little smaller, how would I find this one?” The call stack does the rest. On this page we learn less about writing it than about <strong>working out what it costs</strong>.</p>
+<div class="callout goals"><ul>
+<li>argue that a method stops by showing the base case and the shrinking</li>
+<li>draw a recursion trace; tell the number of calls from the depth</li>
+<li>find the running time from the trace</li>
+<li>turn tail recursion into a loop</li>
+</ul></div>
+<h2 id="anatomy">Two parts</h2>
+<p><strong>Base case:</strong> the smallest input, answered without recursion. <strong>Recursive step:</strong> calls the same method with an input that gets <em>closer</em> to the base. If either is missing, the stack overflows: <code>StackOverflowError</code>.</p>
+<h2 id="trace">The recursion trace</h2>
+<p>The trace is the tree of the calls. Two different things can be read from it: <strong>how many boxes there are</strong> (time) and <strong>how many are open at once</strong> (memory). Change the method and see how the two part ways.</p>
+<div data-widget="trace"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Method</th><th>Number of calls</th><th>Depth</th><th>Time</th></tr></thead><tbody><tr><td><code>n!</code>, linear sum</td><td>\(n+1\)</td><td>\(n+1\)</td><td>\(O(n)\)</td></tr><tr><td>binary sum</td><td>\(2n-1\)</td><td>\(\log_2 n + 1\)</td><td>\(O(n)\)</td></tr><tr><td>fast power</td><td>\(\lfloor\log_2 n\rfloor + 2\)</td><td>the same</td><td>\(O(\log n)\)</td></tr><tr><td>Fibonacci, naive</td><td>\(> 2^{n/2}\)</td><td>\(n\)</td><td>exponential</td></tr></tbody></table></div>
+<p>Binary sum is interesting: splitting the sum into halves does not reduce the work (every element is looked at once), but it brings the number of open boxes down from \(n\) to \(\log n\).</p>
+<h2 id="binary-search">Binary search</h2>
+<p>In a sorted array look at the middle. If what you want is smaller, the right half is out; if larger, the left half. Each step at least halves the candidates; \(n\) candidates are used up after at most \(\lfloor\log_2 n\rfloor + 1\) looks. For a billion elements, 30.</p>
+<div data-widget="vary" data-title="One character, one bug"><pre>public class Main {
+  static int looks = 0;
+  static int find(int[] a, int x, int lo, int hi) {
+    if (⟪lo &gt; hi¦lo &gt;= hi⟫) return -1;
+    int mid = (lo + hi) / 2;
+    looks++;
+    if (a[mid] == x) return mid;
+    if (x &lt; a[mid]) return find(a, x, lo, ⟪mid - 1¦mid⟫);
+    return find(a, x, ⟪mid + 1¦mid⟫, hi);
+  }
+  public static void main(String[] args) {
+    int[] a = {2, 4, 5, 7, 8, 9, 12, 14, 17};
+    for (int x : new int[]{2, 9, 17, 6}) {
+      looks = 0;
+      try { System.out.println(x + " -&gt; " + find(a, x, 0, a.length - 1) + " (" + looks + ")"); }
+      catch (StackOverflowError e) { System.out.println(x + " -&gt; StackOverflowError"); }
+    }
+  }
+}</pre></div>
+<p>If you leave <code>mid</code> in the half, the range may stop shrinking: with two elements <code>mid = lo</code>, and the same call repeats forever. <code>lo &gt;= hi</code> gives up with one element left, without looking at it.</p>
+<h2 id="power">The power of halving</h2>
+<p>\(x^n = x \cdot x^{n-1}\) directly makes \(n\) calls. \(x^n = (x^{n/2})^2\) makes only \(\log n\):</p>
+\[x^n = \begin{cases} 1 & n = 0 \\ \left(x^{n/2}\right)^2 & n \text{ even} \\ x\left(x^{(n-1)/2}\right)^2 & n \text{ odd} \end{cases}\]
+<div class="quiz" data-answer="2">
+<p>What happens to the time if we write <code>return power(x, n/2) * power(x, n/2);</code> instead of keeping the half power in a variable?</p>
+<ol>
+<li data-why="The depth is log n, but now the number of boxes doubles on every level.">Still \(O(\log n)\)</li>
+<li>It becomes \(O(n)\)</li>
+<li data-why="The boxes on the levels add up to 1 + 2 + 4 + … + n.">It becomes \(O(n \log n)\)</li>
+</ol>
+<div class="explain">The trace is now a binary tree: 1 + 2 + 4 + … ≈ 2n boxes. The whole gain came from computing the result once and using it twice.</div>
+</div>
+<h2 id="cost">Finding the cost with an equation</h2>
+<p>Let \(T(n)\) be the time for an input of size \(n\). Read the equation off the method, then unfold it:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Equation</th><th>Unfolded</th><th>Result</th><th>Example</th></tr></thead><tbody><tr><td>\(T(n) = T(n-1) + c\)</td><td>\(c + c + \dots\) (\(n\) times)</td><td>\(O(n)\)</td><td>linear sum</td></tr><tr><td>\(T(n) = T(n-1) + cn\)</td><td>\(c(n + (n-1) + \dots + 1)\)</td><td>\(O(n^2)\)</td><td>recursive selection sort</td></tr><tr><td>\(T(n) = T(n/2) + c\)</td><td>\(c + c + \dots\) (\(\log n\) times)</td><td>\(O(\log n)\)</td><td>binary search</td></tr><tr><td>\(T(n) = 2T(n/2) + c\)</td><td>\(c(1 + 2 + 4 + \dots + n)\)</td><td>\(O(n)\)</td><td>binary sum</td></tr><tr><td>\(T(n) = 2T(n/2) + cn\)</td><td>\(cn\) on each of \(\log n\) levels</td><td>\(O(n \log n)\)</td><td>merge sort</td></tr><tr><td>\(T(n) = 2T(n-1) + c\)</td><td>\(c(1 + 2 + 4 + \dots + 2^n)\)</td><td>\(O(2^n)\)</td><td>ruler, Hanoi</td></tr></tbody></table></div>
+<h2 id="fib">Doing the same work again</h2>
+<p>Choose Fibonacci in the tool above: how many times is <code>fib(2)</code> computed? The answer is to return two values at once. A recursion that shrinks with one call is \(O(n)\):</p>
+<div data-widget="java" data-title="From exponential to linear" data-predict="1"><pre>public class Main {
+  static int calls = 0;
+  static long bad(int n) { calls++; return n &lt;= 1 ? n : bad(n - 1) + bad(n - 2); }
+  /** {F(n), F(n-1)} */
+  static long[] good(int n) {
+    calls++;
+    if (n &lt;= 1) return new long[]{n, 0};
+    long[] p = good(n - 1);
+    return new long[]{p[0] + p[1], p[0]};
+  }
+  public static void main(String[] args) {
+    long a = bad(20); int slow = calls;
+    calls = 0;
+    long b = good(20)[0];
+    System.out.println(a + " " + slow + " / " + b + " " + calls);
+  }
+}</pre></div>
+<h2 id="kinds">Linear, binary, multiple</h2>
+<p><strong>Linear:</strong> each call makes at most one call (binary search too: it calls <em>one</em> of two options). <strong>Binary:</strong> it makes two calls. <strong>Multiple:</strong> possibly more than two, as when finding the size of a folder or trying all arrangements.</p>
+<p>The classic binary example is the ruler: on both sides of a tick of length <code>L</code> there is the same pattern with longest tick <code>L-1</code>. It draws \(2^L - 1\) ticks:</p>
+<div data-widget="java" data-title="The ruler"><pre>public class Main {
+  static void interval(int len) {
+    if (len == 0) return;
+    interval(len - 1);
+    System.out.println("-".repeat(len));
+    interval(len - 1);
+  }
+  public static void main(String[] args) {
+    System.out.println("---- 0");
+    interval(3);
+    System.out.println("---- 1");
+  }
+}</pre></div>
+<h2 id="tail">Tail recursion</h2>
+<p>If the recursive call is the <strong>very last thing</strong> a method does, nothing is left to do on the way back. Such a method turns into a loop by itself: update the parameters and go back to the top.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Recursive</th><th>With a loop</th></tr></thead><tbody><tr><td><code>void reverse(int[] a, int i, int j) {<br>&nbsp; if (i &lt; j) {<br>&nbsp;&nbsp;&nbsp; swap(a, i, j);<br>&nbsp;&nbsp;&nbsp; reverse(a, i + 1, j - 1);<br>&nbsp; }<br>}</code></td><td><code>void reverse(int[] a, int i, int j) {<br>&nbsp; while (i &lt; j) {<br>&nbsp;&nbsp;&nbsp; swap(a, i, j);<br>&nbsp;&nbsp;&nbsp; i++; j--;<br>&nbsp; }<br>}</code></td></tr></tbody></table></div>
+<p><code>return n * factorial(n - 1);</code> is <strong>not</strong> tail recursion: after the call returns there is still the multiplication. What you gain is memory: one frame instead of \(n\).</p>
+<div class="callout tip" data-label="Add parameters">
+<p>What makes recursion easy is often an extra parameter. You offer <code>reverse(a)</code> to the outside and write <code>reverse(a, i, j)</code> inside: “this part of the array” can shrink, “the whole array” cannot.</p>
+</div>
+<h2>Practice</h2>
+<p><strong>Write</strong> (no loops): <code>first</code> finds the <strong>first</strong> place of <code>x</code> in a sorted array in \(O(\log n)\) (-1 if there is none). <code>isMirror</code> tests from both ends whether a word is a palindrome.</p>
+<div data-widget="exercise" data-name="recursion"><pre class="start">class Rec {
+  static int first(int[] a, int x) { return first(a, x, 0, a.length); }
+  /** in the range [lo, hi) */
+  static int first(int[] a, int x, int lo, int hi) {
+    return -1;
+  }
+  static boolean isMirror(String s) {
+    return false;
+  }
+}</pre><pre class="tests">    int[] a = {1, 3, 3, 3, 5, 8, 8}, big = new int[100000];
+    check("first(1 3 3 3 5 8 8, 3)", 1, () -&gt; Rec.first(a, 3));
+    check("first(…, 1)", 0, () -&gt; Rec.first(a, 1));
+    check("first(…, 8)", 5, () -&gt; Rec.first(a, 8));
+    check("first(…, 4)", -1, () -&gt; Rec.first(a, 4));
+    check("100 000 zeros", 0, () -&gt; Rec.first(big, 0));
+    check("isMirror(\"kayak\")", true, () -&gt; Rec.isMirror("kayak"));
+    check("isMirror(\"abca\")", false, () -&gt; Rec.isMirror("abca"));
+    check("isMirror(\"\")", true, () -&gt; Rec.isMirror(""));</pre><pre class="solution">class Rec {
+  static int first(int[] a, int x) { return first(a, x, 0, a.length); }
+  static int first(int[] a, int x, int lo, int hi) {
+    if (lo == hi) return lo &lt; a.length &amp;&amp; a[lo] == x ? lo : -1;
+    int mid = (lo + hi) / 2;
+    return a[mid] &lt; x ? first(a, x, mid + 1, hi)     // smaller than x: the first is on the right
+                      : first(a, x, lo, mid);         // mid may be it, or one further left
+  }
+  static boolean isMirror(String s) {
+    return s.length() &lt; 2 || s.charAt(0) == s.charAt(s.length() - 1) &amp;&amp; isMirror(s.substring(1, s.length() - 1));
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="recursion"></div>
+
+</div></main>
+</body>
+</html>

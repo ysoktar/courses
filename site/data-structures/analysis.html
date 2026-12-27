@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Algoritma çözümlemesi · Veri Yapıları</title>
+<meta name="description" content="İşlem saymak, yedi büyüme hızı, büyük O, Ω ve Θ, önek ortalamaları.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="analysis">
+<main><div class="content">
+
+<h1>Algoritma çözümlemesi</h1>
+<p class="lead">“Benim bilgisayarımda hızlı” bir ölçü değildir. Bir algoritmayı girdinin boyu büyüdükçe işinin nasıl büyüdüğüyle değerlendiririz. Bu sayı makineye, dile ve modaya bağlı değildir.</p>
+<div class="callout goals"><ul>
+<li>Bir kod parçasının işlem sayısını \(n\) cinsinden yazmak</li>
+<li>Yedi büyüme hızını sıralamak ve \(n\) iki katına çıkınca ne olacağını söylemek</li>
+<li>Büyük O iddiasını \(c\) ve \(n_0\) vererek kanıtlamak ya da çürütmek</li>
+<li>\(O\), \(\Omega\) ve \(\Theta\) arasındaki farkı açıklamak</li>
+</ul></div>
+<h2 id="measure">Neden kronometre yetmez?</h2>
+<p>Ölçmek için önce programı yazmak, sonra aynı makinede ve aynı koşullarda çalıştırmak gerekir; denemediğiniz girdiler hakkında da hiçbir şey öğrenmezsiniz. Çözümlemede ise kâğıt yeter: algoritmayı okur, girdi boyu \(n\) iken en çok kaç <strong>temel işlem</strong> yaptığını sayarız. Temel işlem, süresi \(n\)'ye bağlı olmayan her şeydir: atama, karşılaştırma, toplama, <code>a[i]</code>, metot çağırma, dönme.</p>
+<p>En iyi, ortalama ve en kötü durum farklı olabilir. Aksi söylenmedikçe <strong>en kötü durum</strong> kastedilir: hesaplaması en kolay olan ve söz verebildiğimiz odur.</p>
+<h2 id="count">İşlemleri saymak</h2>
+<pre class="jcode numbered" tabindex="0"><code><span class="jl"><i class="j-k">static</i> <i class="j-k">int</i> <i class="j-m">max</i>(<i class="j-k">int</i>[] a) {</span><span class="jl">  <i class="j-k">int</i> best = a[<i class="j-n">0</i>];                          <i class="j-c">// 2: oku, ata</i></span><span class="jl">  <i class="j-k">for</i> (<i class="j-k">int</i> i = <i class="j-n">1</i>; i &lt; a.length; i++)        <i class="j-c">// 1 + 2n: başlat; her tur karşılaştır ve artır</i></span><span class="jl">    <i class="j-k">if</i> (a[i] &gt; best)                        <i class="j-c">// 2(n-1): oku, karşılaştır</i></span><span class="jl">      best = a[i];                          <i class="j-c">// 0 … 2(n-1): yalnız yeni en büyükte</i></span><span class="jl">  <i class="j-k">return</i> best;                              <i class="j-c">// 1</i></span><span class="jl">}</span></code></pre>
+<p>En iyi durumda (en büyük başta) yaklaşık \(4n\), en kötü durumda (artan dizi) yaklaşık \(6n\) işlem. Kesin katsayı sizin neyi “bir işlem” saydığınıza bağlıdır ve <strong>önemsizdir</strong>: iki uç da \(n\) ile doğrusal büyür. Çözümlemenin vardığı sonuç budur.</p>
+<div class="formula"><div class="formula-name">Döngülerden okunan toplamlar</div>
+\[\sum_{i=1}^{n} 1 = n \qquad \sum_{i=1}^{n} i = \frac{n(n+1)}{2} \qquad \sum_{i=0}^{k} 2^i = 2^{k+1}-1\]
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kod</th><th>Gövde kaç kez?</th><th>Büyüme</th></tr></thead><tbody><tr><td><code>for (i = 0; i &lt; n; i++)</code></td><td>\(n\)</td><td>\(O(n)\)</td></tr><tr><td><code>for (i = 0; i &lt; n; i += 5)</code></td><td>\(n/5\)</td><td>\(O(n)\)</td></tr><tr><td><code>for (i = 1; i &lt; n; i *= 2)</code></td><td>\(\lceil\log_2 n\rceil\)</td><td>\(O(\log n)\)</td></tr><tr><td><code>for (i…n) for (j = 0; j &lt; n; j++)</code></td><td>\(n^2\)</td><td>\(O(n^2)\)</td></tr><tr><td><code>for (i…n) for (j = 0; j &lt; i; j++)</code></td><td>\(n(n-1)/2\)</td><td>\(O(n^2)\)</td></tr><tr><td><code>for (i…n) for (j = 1; j &lt; n; j *= 2)</code></td><td>\(n\lceil\log_2 n\rceil\)</td><td>\(O(n \log n)\)</td></tr><tr><td><code>for (i = 1; i &lt; n; i *= 2) for (j = 0; j &lt; i; j++)</code></td><td>\(1+2+4+\dots < 2n\)</td><td>\(O(n)\)</td></tr></tbody></table></div>
+<p>Son satır tuzaktır: iki iç içe döngü var diye \(O(n \log n)\) ya da \(O(n^2)\) demeyin. Toplamı yazın.</p>
+<div data-widget="java" data-title="Sayarak doğrulayın" data-predict="3"><pre>public class Main {
+  public static void main(String[] args) {
+    for (int n = 16; n &lt;= 64; n *= 2) {
+      int a = 0, b = 0, c = 0;
+      for (int i = 1; i &lt; n; i *= 2) a++;
+      for (int i = 0; i &lt; n; i++) for (int j = 0; j &lt; i; j++) b++;
+      for (int i = 1; i &lt; n; i *= 2) for (int j = 0; j &lt; i; j++) c++;
+      System.out.println(n + ": " + a + " " + b + " " + c);
+    }
+  }
+}</pre></div>
+<h2 id="seven">Yedi büyüme hızı</h2>
+\[1 \;<\; \log n \;<\; n \;<\; n\log n \;<\; n^2 \;<\; n^3 \;<\; 2^n\]
+<div data-widget="growth"></div>
+<p>Daha hızlı bir bilgisayar yalnızca katsayıyı değiştirir. 100 kat hızlı bir makinede \(n^2\)'lik bir algoritma aynı sürede ancak <strong>10 kat</strong> büyük bir girdiyle başa çıkar; \(2^n\)'lik olan ise yalnız 6–7 öğe daha.</p>
+<h2 id="big-oh">Büyük O</h2>
+<div class="formula"><div class="formula-name">Tanım</div>
+<p>\(f(n)\), \(O(g(n))\)'dir \(\iff\) öyle \(c > 0\) ve \(n_0 \ge 1\) vardır ki her \(n \ge n_0\) için \(f(n) \le c \cdot g(n)\).</p>
+</div>
+<p>Sözle: bir yerden sonra, sabit bir çarpan payıyla, \(f\) hiçbir zaman \(g\)'yi geçmez. İki serbestliğiniz var: küçük \(n\)'leri yok sayabilir (\(n_0\)) ve \(g\)'yi istediğiniz sabitle büyütebilirsiniz (\(c\)). Kanıt, bu iki sayıyı göstermektir.</p>
+<div data-widget="witness"></div>
+<div class="callout example" data-label="Sınavda böyle yazılır">
+<p><strong>\(2n + 10\), \(O(n)\)'dir.</strong> \(2n + 10 \le cn\) ister: \((c-2)n \ge 10\). \(c = 3\) seçilirse \(n \ge 10\) yeter. Tanıklar: \(c = 3\), \(n_0 = 10\). ∎</p>
+<p><strong>\(3n^3 + 20n^2 + 5\), \(O(n^3)\)'tür.</strong> Kolay yol: her terimi en büyüğe yükseltin. \(n \ge 1\) için \(3n^3 + 20n^2 + 5 \le 3n^3 + 20n^3 + 5n^3 = 28n^3\). Tanıklar: \(c = 28\), \(n_0 = 1\). ∎</p>
+<p><strong>\(n^2\), \(O(n)\) değildir.</strong> Olsaydı \(n^2 \le cn\), yani \(n \le c\) her büyük \(n\) için doğru olurdu. \(n = c + 1\) bunu bozar. ∎</p>
+</div>
+<p>Kurallar: en hızlı büyüyen terimi bırakın, katsayıyı atın. En küçük sınıfı söyleyin: “\(2n\), \(O(n^2)\)'dir” doğrudur ama boş bir sözdür. \(\log_2 n\) ile \(\log_{10} n\) arasında yalnızca sabit çarpan vardır, bu yüzden \(O(\log n)\) yazarken taban belirtilmez.</p>
+<h2 id="omega">Ω ve Θ</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Anlamı</th><th>Benzetme</th><th>Örnek: \(5n^2\)</th></tr></thead><tbody><tr><td>\(O(g)\)</td><td>\(f\), \(g\)'den hızlı büyümez</td><td>\(\le\)</td><td>\(O(n^2)\), \(O(n^3)\)</td></tr><tr><td>\(\Omega(g)\)</td><td>\(f\), \(g\)'den yavaş büyümez</td><td>\(\ge\)</td><td>\(\Omega(n^2)\), \(\Omega(n)\)</td></tr><tr><td>\(\Theta(g)\)</td><td>ikisi birden: aynı hız</td><td>\(=\)</td><td>yalnız \(\Theta(n^2)\)</td></tr></tbody></table></div>
+<div class="callout warning" data-label="O, en kötü durum demek değildir">
+<p>“En iyi / en kötü durum” <em>hangi girdiye</em> baktığınızı, \(O/\Omega/\Theta\) ise bulduğunuz işlevin <em>nasıl sınırlandığını</em> söyler. Eklemeli sıralama en iyi durumda \(\Theta(n)\), en kötü durumda \(\Theta(n^2)\)'dir; ikisi de aynı dili kullanır.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>Aşağıdakilerden hangisi <strong>yanlıştır</strong>?</p>
+<ol>
+<li data-why="Doğru: üst sınır dar olmak zorunda değil.">\(100n + 5\), \(O(n^2)\)'dir</li>
+<li data-why="Doğru: log n ≥ 1 için n log n ≥ n.">\(n \log n\), \(\Omega(n)\)'dir</li>
+<li>\(2^{2n}\), \(O(2^n)\)'dir</li>
+<li data-why="Doğru: 2ⁿ⁺¹ = 2·2ⁿ, c = 2.">\(2^{n+1}\), \(O(2^n)\)'dir</li>
+</ol>
+<div class="explain">2²ⁿ = 2ⁿ·2ⁿ: aradaki oran 2ⁿ'dir ve sınırsız büyür; hiçbir c yetmez. Üsteki sabit çarpan, çarpan değildir!</div>
+</div>
+<h2 id="prefix">Örnek: önek ortalamaları</h2>
+<p><code>b[i]</code>, <code>a[0] … a[i]</code>'nin ortalaması olsun. İki çözüm de doğru; biri baştan toplar, öteki elindekini unutmaz:</p>
+<div data-widget="java" data-title="İki çözüm, iki büyüme"><pre>public class Main {
+  static long ops;
+  static double[] slow(double[] a) {
+    double[] b = new double[a.length];
+    for (int i = 0; i &lt; a.length; i++) {
+      double sum = 0;
+      for (int j = 0; j &lt;= i; j++) { sum += a[j]; ops++; }   // 1 + 2 + … + n
+      b[i] = sum / (i + 1);
+    }
+    return b;
+  }
+  static double[] fast(double[] a) {
+    double[] b = new double[a.length];
+    double sum = 0;
+    for (int i = 0; i &lt; a.length; i++) {
+      sum += a[i]; ops++;                                    // n
+      b[i] = sum / (i + 1);
+    }
+    return b;
+  }
+  public static void main(String[] args) {
+    for (int n = 100; n &lt;= 400; n *= 2) {
+      double[] a = new double[n];
+      ops = 0; slow(a); long s = ops;
+      ops = 0; fast(a);
+      System.out.println("n=" + n + "  slow " + s + "  fast " + ops);
+    }
+  }
+}</pre></div>
+<p>Döngünün içinde her seferinde yeniden hesaplanan bir şey görürseniz durun: bir önceki sonuçtan elde edilebilir mi? \(O(n^2)\)'den \(O(n)\)'e inişlerin çoğu bu sorudan doğar.</p>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> <code>pairs</code>, sıralı ve farklı sayılardan toplamı <code>t</code> olan çiftleri sayar. İki iç içe döngü \(O(n^2)\)'dir; siz iki uçtan içeri yürüyerek \(O(n)\)'de yapın. <code>maxSum</code>, uzunluğu <code>k</code> olan ardışık parçaların en büyük toplamını bulur; o da \(O(n)\) olsun.</p>
+<div data-widget="exercise" data-name="analysis"><pre class="start">class Fast {
+  static int pairs(int[] a, int t) {
+    return 0;
+  }
+  static int maxSum(int[] a, int k) {
+    return 0;
+  }
+}</pre><pre class="tests">    int[] big = new int[20000];
+    for (int i = 0; i &lt; big.length; i++) big[i] = i;
+    check("pairs(1 2 4 6 8 9, 10)", 3, () -&gt; Fast.pairs(new int[]{1, 2, 4, 6, 8, 9}, 10));
+    check("pairs(1 2 3, 100)", 0, () -&gt; Fast.pairs(new int[]{1, 2, 3}, 100));
+    check("pairs(5, 10)", 0, () -&gt; Fast.pairs(new int[]{5}, 10));
+    check("20 000 öğe, hızlı", 10000, () -&gt; Fast.pairs(big, 19999));
+    check("maxSum(2 -1 3 5 -2, 2)", 8, () -&gt; Fast.maxSum(new int[]{2, -1, 3, 5, -2}, 2));
+    check("maxSum(-5 -2 -9, 1)", -2, () -&gt; Fast.maxSum(new int[]{-5, -2, -9}, 1));
+    check("k = 10 000, hızlı", 149995000, () -&gt; Fast.maxSum(big, 10000));</pre><pre class="solution">class Fast {
+  static int pairs(int[] a, int t) {
+    int lo = 0, hi = a.length - 1, count = 0;
+    while (lo &lt; hi) {
+      int s = a[lo] + a[hi];
+      if (s == t) { count++; lo++; hi--; }
+      else if (s &lt; t) lo++;                 // a[lo] kimseyle t'ye ulaşamaz
+      else hi--;
+    }
+    return count;
+  }
+  static int maxSum(int[] a, int k) {
+    int sum = 0;
+    for (int i = 0; i &lt; k; i++) sum += a[i];
+    int best = sum;
+    for (int i = k; i &lt; a.length; i++) {
+      sum += a[i] - a[i - k];               // pencere kayar: bir girer, bir çıkar
+      best = Math.max(best, sum);
+    }
+    return best;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="analysis"></div>
+
+</div></main>
+</body>
+</html>

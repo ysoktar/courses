@@ -5,6 +5,7 @@ import { GROWTH, disk as onDisk, heights, lastFailure, measureLoad, pushes } fro
 import { Recorder, placeTree } from "../lib/record.js";
 import { redblack } from "../lib/trees.js";
 import { stage } from "./stage.js";
+import { twin } from "../lib/twin.js";
 
 const SPAN = [[1e-9, "ns"], [1e-6, "µs"], [1e-3, "ms"], [1, "s"], [60, t("dk", "min")], [3600, t("saat", "h")], [86400, t("gün", "days")], [31557600, t("yıl", "years")]];
 const time = (s) => { if (s > 31557600 * 1e9) return t("evrenden uzun", "longer than the universe"); let u = SPAN[0]; for (const x of SPAN) if (s >= x[0]) u = x; return `${fmt(s / u[0], 2)} ${u[1]}`; };
@@ -67,8 +68,7 @@ export function disk(host) {
   draw();
 }
 
-/** A red-black tree and the (2,4) tree it stands for: every black node with its red children is one node. */
-export function twin(root) { if (!root) return { keys: [], kids: [] }; const keys = [], kids = [], side = (c) => { if (c?.red) { side(c.l); keys.push(c.key); side(c.r); } else kids.push(c); }; side(root.l); keys.push(root.key); side(root.r); return { keys, kids: kids.every((c) => !c) ? [] : kids.map(twin) }; }
+/** A red-black tree and the (2,4) tree it stands for, side by side. */
 export function twins(host) {
   const model = redblack.make(), a = stage(t("Kırmızı–siyah ağaç", "Red-black tree")), b = stage(t("(2,4) ağacı", "(2,4) tree")), say = h("p", { class: "ds-note", "aria-live": "polite" });
   const draw = () => {

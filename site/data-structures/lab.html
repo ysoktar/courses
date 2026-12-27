@@ -14,24 +14,81 @@
 <body data-page="lab">
 <main><div class="content">
 
-<h1>x</h1>
-<div data-widget="sort"></div>
-<div data-widget="scan"></div>
-<div data-widget="trace"></div>
-<div data-widget="traverse"></div>
-<div data-widget="merge"></div>
-<div data-widget="tries"></div>
-<div data-widget="tries" data-suffix></div>
-<div data-widget="huffman"></div>
-<div data-widget="graph"></div>
-<div data-widget="search"></div>
-<div data-widget="growth"></div>
-<div data-widget="witness"></div>
-<div data-widget="amortized"></div>
-<div data-widget="load"></div>
-<div data-widget="race"></div>
-<div data-widget="disk"></div>
-<div data-widget="twins"></div>
+<h1>Kod atölyesi</h1>
+<p class="lead">Kendi veri yapınızı yazın, derleyin ve çalıştırın. <strong>Adım adım</strong> düğmesiyle düğümlerin birbirine nasıl bağlandığını satır satır izleyin. Kurulum gerekmez, kodunuz bilgisayarınızdan çıkmaz.</p>
+<div data-widget="java" data-title="Main.java" data-lab><pre>public class Main {
+  static class Node {
+    int value;
+    Node next;
+    Node(int value) { this.value = value; }
+  }
+  static class List {
+    Node head, tail;
+    void addLast(int v) {
+      Node n = new Node(v);
+      if (head == null) head = n;
+      else tail.next = n;
+      tail = n;
+    }
+    void reverse() {
+      Node before = null, cur = head;
+      tail = head;
+      while (cur != null) {
+        Node after = cur.next;
+        cur.next = before;
+        before = cur;
+        cur = after;
+      }
+      head = before;
+    }
+  }
+
+  public static void main(String[] args) {
+    List l = new List();
+    for (int v : new int[]{10, 20, 30}) l.addLast(v);
+    l.reverse();
+    for (Node n = l.head; n != null; n = n.next) System.out.print(n.value + " ");
+  }
+}</pre></div>
+<h2>Bir veri yapısı nasıl sınanır?</h2>
+<ol><li><strong>Boş, tek elemanlı, iki elemanlı.</strong> Hataların çoğu bu üçünde çıkar.</li><li><strong>Uçlar.</strong> İlkini, sonuncusunu ve olmayanı silin.</li><li><strong>Değişmezi yazın.</strong> Her işlemden sonra yapının kuralını denetleyen bir <code>check()</code> metodu, hatayı ortaya çıktığı anda yakalar.</li><li><strong>Bilinenle karşılaştırın.</strong> Rastgele bin işlem yapın; aynısını <code>java.util</code>'deki karşılığına da uygulayın ve sonuçları karşılaştırın.</li></ol>
+<div data-widget="java" data-title="Rastgele sınama: hatayı bulun"><pre>import java.util.*;
+
+public class Main {
+  /** dairesel dizide kuyruk; içinde bir hata var */
+  static class MyQueue {
+    int[] a = new int[4];
+    int front = 0, size = 0;
+    void add(int x) {
+      if (size == a.length) a = Arrays.copyOf(a, 2 * size);
+      a[(front + size++) % a.length] = x;
+    }
+    int remove() {
+      int x = a[front];
+      front = (front + 1) % a.length;
+      size--;
+      return x;
+    }
+  }
+  public static void main(String[] args) {
+    MyQueue mine = new MyQueue();
+    Queue&lt;Integer&gt; good = new ArrayDeque&lt;&gt;();
+    Random r = new Random(1);
+    for (int i = 1; i &lt;= 1000; i++) {
+      if (good.isEmpty() || r.nextInt(5) &lt; 3) { mine.add(i); good.add(i); }
+      else {
+        int x = mine.remove(), y = good.remove();
+        if (x != y) { System.out.println("step " + i + ": " + x + " instead of " + y); return; }
+      }
+    }
+    System.out.println("ok");
+  }
+}</pre></div>
+<details class="disclosure"><summary>Hata nerede?</summary><div class="disclosure-body">
+<p>Dizi büyürken kopya, kuyruğun başını 0'a taşımaz. <code>front</code> 0 değilken kuyruk dizinin sonundan başına sarmış olabilir; <code>copyOf</code> boşluğu araya koyar. Yeni diziye <code>a[(front + i) % eski boy]</code> sırasıyla kopyalayıp <code>front = 0</code> yapın.</p>
+</div></details>
+<h2>Sınırları</h2>
+<p>Bu, dersin kullandığı Java'yı anlayan bir yorumlayıcıdır; JVM'in kendisi değildir. Bir programın süresini burada ölçmeyin: gerçek Java'dan çok yavaştır. Bunun yerine <strong>işlemleri sayın</strong>, bu sayı her makinede aynıdır.</p>
 
 </div></main>
 </body>

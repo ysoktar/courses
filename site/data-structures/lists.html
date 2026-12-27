@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Listeler ve yineleyiciler · Veri Yapıları</title>
+<meta name="description" content="Büyüyen dizi ve amortize çözümleme, konumsal liste, Iterator ve for-each.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="lists">
+<main><div class="content">
+
+<h1>Listeler ve yineleyiciler</h1>
+<p class="lead"><code>ArrayList</code> dolunca ne olur? Yeni ve daha büyük bir diziye taşınır. Bu taşınma pahalıdır ama seyrektir. “Seyrek ve pahalı”yı dürüstçe hesaplamanın adı amortize çözümlemedir.</p>
+<div class="callout goals"><ul>
+<li>İki katına büyütmenin neden \(O(1)\), sabit büyütmenin neden \(O(n)\) amortize olduğunu kanıtlamak</li>
+<li>Konum (<em>position</em>) ile sıra numarasını (<em>index</em>) ayırmak</li>
+<li>Kendi listenizi <code>Iterable</code> yapmak</li>
+<li>Dolaşırken silmenin doğru yolunu bilmek</li>
+</ul></div>
+<h2 id="adt">Liste</h2>
+<p>Liste ADT'si sıra numarasıyla çalışır: <code>get(i)</code>, <code>set(i, e)</code>, <code>add(i, e)</code>, <code>remove(i)</code>. Dizide ilk ikisi \(O(1)\), son ikisi kaydırma yüzünden \(O(n)\)'dir (<a href="arrays.html#shift">1. konu</a>). Bağlı listede <code>get(i)</code> bile yürümeyi gerektirir.</p>
+<div class="callout warning" data-label="Gizli \(n^2\)">
+<p>Bağlı listede <code>for (int i = 0; i &lt; l.size(); i++) l.get(i)</code> her turda baştan yürür: \(1 + 2 + \dots + n = O(n^2)\). Aynı iş <code>for (E e : l)</code> ile \(O(n)\)'dir.</p>
+</div>
+<h2 id="growing">Büyüyen dizi</h2>
+<div data-widget="structure" data-kind="dynamic" data-title="Doluncaya kadar ekleyin"></div>
+<p>Yeni dizi ne kadar büyük olmalı? İki strateji: her seferinde sabit \(c\) kutu eklemek ya da boyu <strong>iki katına</strong> çıkarmak.</p>
+<div data-widget="amortized"></div>
+<h2 id="amortized">Amortize süre</h2>
+<p>Boş bir listeye yapılan \(n\) <code>push</code>'un <strong>toplam</strong> süresi \(T(n)\) ise bir <code>push</code>'un amortize süresi \(T(n)/n\)'dir. Bu bir olasılık ortalaması değildir: en kötü durumda bile <em>dizinin tamamı</em> için geçerli bir sözdür.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Strateji</th><th>Kopyalamalar</th><th>\(T(n)\)</th><th>Amortize</th></tr></thead><tbody><tr><td>iki katına çıkar</td><td>\(1 + 2 + 4 + \dots + 2^k < 2n\)</td><td>\(< 3n\)</td><td>\(O(1)\)</td></tr><tr><td>\(c\) kutu ekle</td><td>\(c + 2c + 3c + \dots + kc\), \(k = n/c\)</td><td>\(n + ck(k+1)/2 = O(n^2)\)</td><td>\(O(n)\)</td></tr></tbody></table></div>
+<p>Sezgisi şudur: iki katına çıkınca yeni yerin yarısı boştur. Sonraki taşınmaya kadar en az o kadar ucuz <code>push</code> yapılır ve bunlar taşınmanın faturasını paylaşır. Çarpan 2 olmak zorunda değil; 1'den büyük her sabit çarpan işe yarar.</p>
+<div class="quiz" data-answer="3">
+<p>Küçültme de olsun: dizi <strong>yarı dolunca</strong> yarıya indirelim. Neden kötü bir fikir?</p>
+<ol>
+<li data-why="Yarısı doluysa hepsi sığar.">Öğeler kaybolur</li>
+<li data-why="Küçültmek belleği azaltır.">Bellek boşa gider</li>
+<li>Tam sınırda ekle–sil–ekle–sil her seferinde kopyalama yapar</li>
+</ol>
+<div class="explain">Her işlem O(n) olur. Çare, dörtte bir doluyken yarıya indirmektir: küçültmeden sonra da yarısı boş kalır.</div>
+</div>
+<h2 id="positional">Konumsal liste</h2>
+<p>Sıra numarası kaygandır: başa biri eklenince 7. öğe 8. olur. <strong>Konum</strong> ise öğenin kendisine yapıştırılmış bir etikettir; başkaları eklense de silinse de geçerli kalır. Doğal gerçekleştirimi çift bağlı listedir: konum, düğümün kendisidir. Kullanıcıya yalnızca <code>getElement()</code> gösterilir, oklar gizli kalır.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>İşlem</th><th>Çift bağlı liste</th><th>Dizi</th></tr></thead><tbody><tr><td><code>first()</code>, <code>last()</code>, <code>before(p)</code>, <code>after(p)</code></td><td>\(O(1)\)</td><td>\(O(1)\)</td></tr><tr><td><code>addBefore(p, e)</code>, <code>addAfter(p, e)</code></td><td>\(O(1)\)</td><td>\(O(n)\)</td></tr><tr><td><code>remove(p)</code></td><td>\(O(1)\)</td><td>\(O(n)\)</td></tr><tr><td>\(i\). öğe</td><td>\(O(n)\)</td><td>\(O(1)\)</td></tr></tbody></table></div>
+<h2 id="iterator">Yineleyici</h2>
+<p>Yineleyici “nerede kaldım” bilgisini listenin dışında tutar. <code>Iterable</code> olan bir sınıf <code>iterator()</code> ile her istendiğinde <strong>yeni</strong> bir yineleyici verir; <code>for (E e : list)</code> bunun kısaltmasıdır.</p>
+<div data-widget="java" data-title="Dolaşılabilir bir liste"><pre>import java.util.*;
+
+public class Main {
+  static class Bag&lt;E&gt; implements Iterable&lt;E&gt; {
+    private E[] a;
+    private int n = 0;
+    @SuppressWarnings("unchecked") Bag() { a = (E[]) new Object[1]; }
+    void push(E e) {
+      if (n == a.length) a = Arrays.copyOf(a, 2 * n);
+      a[n++] = e;
+    }
+    @Override public Iterator&lt;E&gt; iterator() {
+      return new Iterator&lt;E&gt;() {
+        private int j = 0;                            // sıradaki öğe
+        @Override public boolean hasNext() { return j &lt; n; }
+        @Override public E next() {
+          if (!hasNext()) throw new NoSuchElementException();
+          return a[j++];
+        }
+      };
+    }
+  }
+  public static void main(String[] args) {
+    Bag&lt;String&gt; b = new Bag&lt;&gt;();
+    for (String s : "x y z".split(" ")) b.push(s);
+    for (String p : b) for (String q : b) System.out.print(p + q + " ");   // iki ayrı yineleyici
+    System.out.println();
+  }
+}</pre></div>
+<h2 id="remove">Dolaşırken silmek</h2>
+<div data-widget="vary" data-title="Çiftleri sil"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    List&lt;Integer&gt; l = new ArrayList&lt;&gt;(List.of(1, 2, 4, 6, 7));
+    try {
+      ⟪for (Iterator&lt;Integer&gt; it = l.iterator(); it.hasNext(); ) if (it.next() % 2 == 0) it.remove();¦for (Integer x : l) if (x % 2 == 0) l.remove(x);¦for (int i = 0; i &lt; l.size(); i++) if (l.get(i) % 2 == 0) l.remove(i);¦for (int i = l.size() - 1; i &gt;= 0; i--) if (l.get(i) % 2 == 0) l.remove(i);⟫
+      System.out.println(l);
+    } catch (ConcurrentModificationException e) {
+      System.out.println(e);
+    }
+  }
+}</pre></div>
+<p><code>for-each</code> içinde listeyi değiştirmek <code>ConcurrentModificationException</code> atar. İleri doğru sayaçla silmek ise sessizce atlar: 4 silinince 6 onun yerine kayar ve sayaç üstünden geçer.</p>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> aralığı saklamadan üreten bir <code>Iterable</code>: <code>new Range(2, 11, 3)</code> → 2, 5, 8. Ve kapasitesi dolunca ikiye katlanan, dörtte bire düşünce yarıya inen <code>IntList</code>.</p>
+<div data-widget="exercise" data-name="lists"><pre class="start">import java.util.*;
+
+class Range implements Iterable&lt;Integer&gt; {
+  private final int from, to, step;
+  Range(int from, int to, int step) { this.from = from; this.to = to; this.step = step; }
+  @Override public Iterator&lt;Integer&gt; iterator() {
+    return List.&lt;Integer&gt;of().iterator();
+  }
+}
+class IntList {
+  int[] a = new int[1];
+  int n = 0;
+  void push(int e) {
+  }
+  int pop() {
+    return 0;
+  }
+}</pre><pre class="tests">    check("2 5 8", "2 5 8 ", () -&gt; { String s = ""; for (int x : new Range(2, 11, 3)) s += x + " "; return s; });
+    check("boş aralık", false, () -&gt; new Range(3, 3, 1).iterator().hasNext());
+    check("iç içe", 9, () -&gt; { int k = 0; Range r = new Range(0, 3, 1); for (int x : r) for (int y : r) k++; return k; });
+    check("9 push → kapasite 16", "9 16", () -&gt; { IntList l = new IntList(); for (int i = 0; i &lt; 9; i++) l.push(i); return l.n + " " + l.a.length; });
+    check("4 kalınca → 8", "4 8", () -&gt; { IntList l = new IntList(); for (int i = 0; i &lt; 9; i++) l.push(i); for (int i = 0; i &lt; 5; i++) l.pop(); return l.n + " " + l.a.length; });
+    check("pop → 8 7 6", "876", () -&gt; { IntList l = new IntList(); for (int i = 0; i &lt; 9; i++) l.push(i); return "" + l.pop() + l.pop() + l.pop(); });</pre><pre class="solution">import java.util.*;
+
+class Range implements Iterable&lt;Integer&gt; {
+  private final int from, to, step;
+  Range(int from, int to, int step) { this.from = from; this.to = to; this.step = step; }
+  @Override public Iterator&lt;Integer&gt; iterator() {
+    return new Iterator&lt;Integer&gt;() {
+      private int at = from;
+      @Override public boolean hasNext() { return at &lt; to; }
+      @Override public Integer next() {
+        if (!hasNext()) throw new NoSuchElementException();
+        int x = at;
+        at += step;
+        return x;
+      }
+    };
+  }
+}
+class IntList {
+  int[] a = new int[1];
+  int n = 0;
+  void push(int e) {
+    if (n == a.length) a = Arrays.copyOf(a, 2 * n);
+    a[n++] = e;
+  }
+  int pop() {
+    int e = a[--n];
+    if (n &gt; 0 &amp;&amp; n == a.length / 4) a = Arrays.copyOf(a, a.length / 2);
+    return e;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="lists"></div>
+
+</div></main>
+</body>
+</html>

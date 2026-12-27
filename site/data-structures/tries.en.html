@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tries · Data Structures</title>
+<meta name="description" content="Standard, compressed and suffix tries; prefix codes and Huffman coding.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="tries">
+<main><div class="content">
+
+<h1>Tries</h1>
+<p class="lead">So far we have compared keys with each other. A trie does not compare, it <strong>follows the spelling</strong>: every step down from the root is a letter. Finding a word depends only on the length of the word, not on the size of the dictionary. Common prefixes are stored once.</p>
+<div class="callout goals"><ul>
+<li>build a standard trie and compress it</li>
+<li>search for a piece of a text with a suffix trie</li>
+<li>tell whether a code is a prefix code</li>
+<li>build a Huffman tree and compute the total number of bits</li>
+</ul></div>
+<h2 id="standard">The standard trie</h2>
+<p>The root is empty, every other node carries a letter, children are in alphabetical order. The path from the root to a node marked “end of word” spells a word. The mark is needed: with both <code>be</code> and <code>bell</code>, the end of <code>be</code> is not a leaf.</p>
+<div data-widget="structure" data-kind="trie" data-title="Letter by letter"></div>
+<div class="formula"><div class="formula-name">\(n\): total length of all words, \(m\): length of the word searched for, \(d\): size of the alphabet</div>
+<p>Memory \(O(n)\). Search, insertion and removal \(O(dm)\); \(O(m)\) if the children are kept in an array or a map.</p>
+</div>
+<p>A hash table finds a word in expected \(O(m)\) too. But a trie also answers questions about <strong>prefixes</strong>: the words beginning with “sto” are one single subtree. That is how search boxes suggest completions.</p>
+<h2 id="compressed">The compressed trie</h2>
+<p>Nodes with a single child that do not end a word are redundant: gather the chain into one node. Now every inner node has at least two children (apart from ends of words), so for \(s\) words there are \(O(s)\) nodes, no matter how many letters.</p>
+<div data-widget="tries"></div>
+<div class="callout note" data-label="Store places, not pieces">
+<p>If instead of “ell” a node stores the triple <code>(word number, from, to)</code>, every node takes constant space: <code>(1, 1, 3)</code> → letters 1–3 of word number 1. Memory goes down to \(O(s)\); the words themselves are in an array anyway.</p>
+</div>
+<h2 id="suffix">The suffix trie</h2>
+<p>If you will search a long text that does not change (a novel, a genome) many times, prepare <strong>the text</strong>. Put all its suffixes into a compressed trie. If a piece occurs in the text it is the prefix of some suffix; searching means spelling it from the root: \(O(dm)\), independent of the length of the text.</p>
+<div data-widget="tries" data-suffix></div>
+<p>The \(n\) suffixes have total length \(n(n+1)/2\), but with compression and stored places the memory stays \(O(n)\); it can even be built in \(O(n)\).</p>
+<h2 id="codes">Prefix codes</h2>
+<p>When letters are written in bits, the codes may differ in length: short for frequent letters, long for rare ones. But the reader must know where a letter ends. In a <strong>prefix code</strong> no code is the beginning of another; no separators are needed. Such a code is a binary trie with its letters in the leaves: left is 0, right is 1.</p>
+<div class="quiz" data-answer="2">
+<p>Which of these is <strong>not</strong> a prefix code?</p>
+<ol>
+<li data-why="None begins with another.">a=0, b=10, c=11</li>
+<li>a=0, b=01, c=11</li>
+<li data-why="None begins with another.">a=00, b=01, c=1</li>
+</ol>
+<div class="explain">a = 0 is the beginning of b = 01: after reading “0” you do not know whether it has ended. In the tree a would be an inner node.</div>
+</div>
+<h2 id="huffman">Huffman's code</h2>
+<p>The best prefix code is found by a greedy method: take <strong>the two rarest trees</strong>, join them under a root, add their counts; go on until one tree is left. The rare ones are joined early and end up deep, the frequent ones late and stay near the top.</p>
+<div data-widget="huffman"></div>
+<div class="callout example" data-label="Read the total off the tree">
+<p>Total bits = count × depth, over all letters. A shorter way: <strong>the sum of the counts in the inner nodes</strong>. For “abracadabra” 2 + 4 + 6 + 11 = 23 bits; a fixed code of 3 bits would take 33.</p>
+</div>
+<p>Time: \(O(n + d\log d)\) for a text of length \(n\) with \(d\) different letters; the smallest ones come from a <a href="priority-queues.en.html">priority queue</a>. Different choices among equals give different trees, but always the same total.</p>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> <code>countPrefix</code>: how many of the words added begin with a prefix? Make it \(O(m)\): keep a counter in every node while adding. <code>decode</code>: decode bits with a Huffman tree.</p>
+<div data-widget="exercise" data-name="tries"><pre class="start">import java.util.*;
+
+class Trie {
+  private static class Node { final Map&lt;Character, Node&gt; kids = new HashMap&lt;&gt;(); }
+  private final Node root = new Node();
+  void add(String w) {
+  }
+  int countPrefix(String p) {
+    return 0;
+  }
+}
+class Code {
+  char c; Code zero, one;                       // in a leaf zero == null
+  Code(char c) { this.c = c; }
+  Code(Code zero, Code one) { this.zero = zero; this.one = one; }
+  static String decode(Code root, String bits) {
+    return "";
+  }
+}</pre><pre class="tests">    Trie t = new Trie();
+    for (String w : "stop stock sell store so".split(" ")) t.add(w);
+    check("sto", 3, () -&gt; t.countPrefix("sto"));
+    check("s", 5, () -&gt; t.countPrefix("s"));
+    check("\"\"", 5, () -&gt; t.countPrefix(""));
+    check("x", 0, () -&gt; t.countPrefix("x"));
+    check("stocks", 0, () -&gt; t.countPrefix("stocks"));
+    Code h = new Code(new Code('a'), new Code(new Code('r'), new Code(new Code('b'), new Code('c'))));
+    check("decode(0 110 10 0)", "abra", () -&gt; Code.decode(h, "0110100"));
+    check("decode(\"\")", "", () -&gt; Code.decode(h, ""));</pre><pre class="solution">import java.util.*;
+
+class Trie {
+  private static class Node { final Map&lt;Character, Node&gt; kids = new HashMap&lt;&gt;(); int words = 0; }
+  private final Node root = new Node();
+  void add(String w) {
+    Node n = root;
+    n.words++;
+    for (char c : w.toCharArray()) {
+      n = n.kids.computeIfAbsent(c, x -&gt; new Node());
+      n.words++;                                   // one more word that passes this prefix
+    }
+  }
+  int countPrefix(String p) {
+    Node n = root;
+    for (char c : p.toCharArray()) {
+      n = n.kids.get(c);
+      if (n == null) return 0;
+    }
+    return n.words;
+  }
+}
+class Code {
+  char c; Code zero, one;
+  Code(char c) { this.c = c; }
+  Code(Code zero, Code one) { this.zero = zero; this.one = one; }
+  static String decode(Code root, String bits) {
+    StringBuilder out = new StringBuilder();
+    Code n = root;
+    for (char b : bits.toCharArray()) {
+      n = b == '0' ? n.zero : n.one;
+      if (n.zero == null) { out.append(n.c); n = root; }     // a leaf: the letter is done, start over
+    }
+    return out.toString();
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="tries"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yığıtlar · Veri Yapıları</title>
+<meta name="description" content="Son giren ilk çıkar; ayraç eşleme, postfix hesap, metot yığını.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="stacks">
+<main><div class="content">
+
+<h1>Yığıtlar</h1>
+<p class="lead">Üst üste konmuş tabaklar: yalnız en üsttekini alırsınız, yalnız en üste koyarsınız. Bu kadar kısıtlı bir yapı neden dersin en çok kullanılanı? Çünkü “en son açılanı önce kapat” diyen her işin belleği tam da budur.</p>
+<div class="callout goals"><ul>
+<li>Soyut veri türü ile gerçekleştirimini ayırmak</li>
+<li>Dizi tabanlı yığıtı yazmak ve sınır durumlarını söylemek</li>
+<li>Bir ifadenin ayraçlarını ve postfix değerini elle izlemek</li>
+<li>Bir sorunun yığıt istediğini tanımak</li>
+</ul></div>
+<h2 id="adt">Soyut veri türü</h2>
+<p>Soyut veri türü (<span lang="en">ADT</span>) üç şeyi söyler: ne saklanır, hangi işlemler vardır, hatalı durumda ne olur. <strong>Nasıl</strong> yapıldığını söylemez. Java'da bu sözleşme bir arayüzdür; dizi ya da bağlı liste onu gerçekleştiren sınıflardır.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">interface</i> <i class="j-t">Stack</i>&lt;<i class="j-t">E</i>&gt; {</span><span class="jl">  <i class="j-k">void</i> <i class="j-m">push</i>(<i class="j-t">E</i> e);      <i class="j-c">// üste koy</i></span><span class="jl">  <i class="j-t">E</i> <i class="j-m">pop</i>();             <i class="j-c">// üsttekini çıkar ve döndür; boşsa null</i></span><span class="jl">  <i class="j-t">E</i> <i class="j-m">top</i>();             <i class="j-c">// üsttekine bak, çıkarma</i></span><span class="jl">  <i class="j-k">int</i> <i class="j-m">size</i>();</span><span class="jl">  <i class="j-k">boolean</i> <i class="j-m">isEmpty</i>();</span><span class="jl">}</span></code></pre>
+<p>Boş yığıttan <code>pop</code> için iki tasarım vardır: <code>null</code> döndürmek ya da istisna atmak. Bu derste <code>null</code>; <code>java.util.Stack</code> ise <code>EmptyStackException</code> atar. Sözleşmeyi okumadan kullanmayın.</p>
+<h2 id="array">Diziyle yığıt</h2>
+<p>Üst, dizinin <strong>sonundadır</strong>. Başında olsaydı her <code>push</code> herkesi kaydırırdı.</p>
+<div data-widget="structure" data-kind="stack" data-title="Dizide yığıt"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Dizi</th><th>Tek bağlı liste</th></tr></thead><tbody><tr><td><code>push</code>, <code>pop</code>, <code>top</code></td><td>\(O(1)\)</td><td>\(O(1)\) (üst = <code>head</code>)</td></tr><tr><td>doluluk</td><td>hata ya da büyütme (<a href="lists.html#growing">8. konu</a>)</td><td>dolmaz</td></tr><tr><td>bellek</td><td>kapasite kadar</td><td>öğe başına bir ok daha</td></tr></tbody></table></div>
+<div class="quiz" data-answer="1">
+<p>Tek bağlı listeyle yazılan bir yığıtta üst neden <code>tail</code> değil <code>head</code> olmalı?</p>
+<ol>
+<li><code>pop</code> sondan silerdi ve bu \(O(n)\)'dir</li>
+<li data-why="tail varken sona ekleme O(1)'dir.">Sona ekleme \(O(n)\)'dir</li>
+<li data-why="tail.element okunabilir."><code>top</code> çalışmazdı</li>
+</ol>
+<div class="explain">Tek bağlı listede başa ekleme de baştan silme de O(1)'dir. Bir yapıyı seçerken bütün işlemlerin birlikte ucuz olduğu ucu seçin.</div>
+</div>
+<h2 id="calls">Zaten kullanıyordunuz: çağrı yığıtı</h2>
+<p>Her metot çağrısı yığıta bir <em>çerçeve</em> koyar: yerel değişkenler ve kalınan yer. Metot bitince çerçeve kalkar, altındaki kaldığı yerden sürer. Özyineleme bu sayede çalışır.</p>
+<div data-widget="java" data-open="step" data-title="Üç çerçeve"><pre>public class Main {
+  static int bar(int m) {
+    return m * 10;
+  }
+  static int foo(int j) {
+    int k = j + 1;
+    return bar(k) + j;
+  }
+  public static void main(String[] args) {
+    int i = 5;
+    int r = foo(i);
+    System.out.println(i + " " + r);
+  }
+}</pre></div>
+<h2 id="brackets">Ayraçlar düzgün mü?</h2>
+<p>Soldan sağa okuyun. Açılan ayraç yığıta girer. Kapanan, <strong>en son açılanla</strong> aynı türden olmalıdır. Girdi bittiğinde yığıt boş olmalıdır. Hata üç yerde çıkar: yanlış tür, fazla kapanan, fazla açılan. HTML etiketleri de aynı yöntemle denetlenir.</p>
+<div data-widget="scan" data-kinds="brackets"></div>
+<h2 id="postfix">Postfix: ayraçsız aritmetik</h2>
+<p>Günlük yazımda (<em>infix</em>) işlem sayıların arasındadır, bu yüzden öncelik kuralı ve ayraç gerekir. <em>Postfix</em>'te işlem iki sayısından sonra gelir: <code>(3 + 4) * 2</code> yerine <code>3 4 + 2 *</code>. Hesaplamak için tek kural yeter: sayıyı koy; işlem gelince iki sayı al, sonucu koy.</p>
+<div data-widget="scan" data-kinds="postfix,infix"></div>
+<div class="callout warning" data-label="Sıra">
+<p><code>9 3 -</code> için önce çıkan <code>3</code>'tür: sonuç <code>a - b</code>, yani 6; -6 değil. Toplama ve çarpmada fark etmediği için bu hata testlerden kolay kaçar.</p>
+</div>
+<div class="callout example" data-label="Elle: 8 2 5 * + 1 3 2 * + 4 - /">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Okunan</th><th>Yığıt (üst sağda)</th></tr></thead><tbody><tr><td><code>8 2 5</code></td><td>8, 2, 5</td></tr><tr><td><code>*</code></td><td>8, 10</td></tr><tr><td><code>+</code></td><td>18</td></tr><tr><td><code>1 3 2 *</code></td><td>18, 1, 6</td></tr><tr><td><code>+</code></td><td>18, 7</td></tr><tr><td><code>4 -</code></td><td>18, 3</td></tr><tr><td><code>/</code></td><td><strong>6</strong></td></tr></tbody></table></div>
+</div>
+<h2 id="when">Yığıt ne zaman akla gelmeli?</h2>
+<ul><li>“En son …” geri alınacak: geri al, tarayıcıda geri, labirentte dönüş.</li><li>İç içe geçen bir şey var: ayraç, etiket, ifade, metot.</li><li>Bir öğe <em>kendisinden sonra gelecek</em> birini bekliyor: aşağıdaki alıştırma.</li><li>Özyinelemeyi döngüye çevireceksiniz: çağrı yığıtını elle tutarsınız.</li></ul>
+<h2>Alıştırma</h2>
+<p><strong>Yazın:</strong> her gün için, daha sıcak bir güne kadar kaç gün bekleneceğini bulun (yoksa 0). İki döngü \(O(n^2)\)'dir. Yığıtta “hâlâ bekleyen günleri” tutarsanız her gün bir kez girer, bir kez çıkar: \(O(n)\).</p>
+<div data-widget="exercise" data-name="stacks"><pre class="start">import java.util.*;
+
+class Weather {
+  static int[] wait(int[] t) {
+    int[] days = new int[t.length];
+    Deque&lt;Integer&gt; open = new ArrayDeque&lt;&gt;();     // bekleyen günlerin numaraları
+    return days;
+  }
+}</pre><pre class="tests">    check("20 22 19 18 21 25", "[1, 4, 2, 1, 1, 0]", () -&gt; Arrays.toString(Weather.wait(new int[]{20, 22, 19, 18, 21, 25})));
+    check("30 20 10", "[0, 0, 0]", () -&gt; Arrays.toString(Weather.wait(new int[]{30, 20, 10})));
+    check("10 20 30", "[1, 1, 0]", () -&gt; Arrays.toString(Weather.wait(new int[]{10, 20, 30})));
+    check("15 15 16", "[2, 1, 0]", () -&gt; Arrays.toString(Weather.wait(new int[]{15, 15, 16})));
+    check("boş", "[]", () -&gt; Arrays.toString(Weather.wait(new int[0])));</pre><pre class="solution">import java.util.*;
+
+class Weather {
+  static int[] wait(int[] t) {
+    int[] days = new int[t.length];
+    Deque&lt;Integer&gt; open = new ArrayDeque&lt;&gt;();
+    for (int i = 0; i &lt; t.length; i++) {
+      while (!open.isEmpty() &amp;&amp; t[open.peek()] &lt; t[i]) {   // bugün onların beklediği gün
+        int d = open.pop();
+        days[d] = i - d;
+      }
+      open.push(i);
+    }
+    return days;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="stacks"></div>
+
+</div></main>
+</body>
+</html>

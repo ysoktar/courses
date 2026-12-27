@@ -7,6 +7,7 @@ import { getTheme, showTheme } from "../../shared/js/theme.js";
 import { createSite, mountChrome } from "../../shared/js/chrome.js";
 import { buildToc, headingTree } from "../../shared/js/toc.js";
 import { enhanceQuizzes as sharedQuizzes, quizScore } from "../../shared/js/quiz.js";
+import { studied } from "../../shared/js/studied.js";
 import { startApp } from "../../shared/js/app.js";
 import { OFFLINE_COPY } from "../../shared/js/paths.js";
 import { fitPlots, copyText } from "./lib/ui.js";
@@ -32,21 +33,7 @@ function englishNamesButton() {
   return h("button", { class: "icon-btn en-btn", type: "button", onclick: () => { store.set("show-en", !store.get("show-en", true)); paint(); } });
 }
 
-const studiedKey = (id) => `studied:${id}`;
-/** "Studied" toggle, under the H1 and again at the end of the page; both and the menu change together (stored per browser). */
-function studiedBox(id) {
-  const box = h("input", { type: "checkbox", class: "studied-in", checked: store.get(studiedKey(id), false) });
-  box.addEventListener("change", () => {
-    store.set(studiedKey(id), box.checked);
-    for (const x of $$(".studied-in")) x.checked = box.checked;
-    for (const x of $$(`[data-check="${id}"]`)) x.hidden = !box.checked;
-  });
-  return h("label", { class: "studied" }, box, t("Bu sayfayı çalıştım", "I have studied this page"));
-}
-function studiedMark({ id }) {
-  const label = t("Çalıştım olarak işaretlendi", "Marked as studied");
-  return h("span", { class: "ic ic-check nav-check", role: "img", hidden: !store.get(studiedKey(id), false), "data-check": id, "aria-label": label, title: label });
-}
+const { box: studiedBox, mark: studiedMark } = studied("studied:");
 
 /** A link sign next to every section heading: it puts the section's address in the address bar and on the clipboard. */
 function addHeadingLinks(content) {

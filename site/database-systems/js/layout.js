@@ -71,11 +71,11 @@ const { content } = mountChrome(site, {
   actions: () => [externalLink("notebook", NOTEBOOK_URL, tl("Ders notebook'unu Google Colab'da aç", "Open the class notebook in Google Colab"), "Notebook")],
   badge: (it) => it.ch,
   kicker,
-  footer: EN ? [`An unofficial study site for BIL372/BIL071 Database Systems (TOBB ETÜ), following chapters 1–9, 11, 14, 16, 17 and 20 of
+  footer: EN ? [`An unofficial study site for BIL372/BIL071 Database Systems, following chapters 1–9, 11, 14, 16, 17 and 20 of
     R. Elmasri &amp; S. B. Navathe, <em>Fundamentals of Database Systems</em> (7th edition).
     Sample database: the book's COMPANY database (schema Figure 5.5/6.1, data Figure 5.6).`,
   "Every SQL box is connected to a MySQL-compatible database running in your browser (go-mysql-server, WebAssembly); no data leaves your computer."]
-    : [`BIL372/BIL071 Veritabanı Sistemleri (TOBB ETÜ) için hazırlanmış, R. Elmasri &amp; S. B. Navathe'nin
+    : [`BIL372/BIL071 Veritabanı Sistemleri için hazırlanmış, R. Elmasri &amp; S. B. Navathe'nin
     <em>Fundamentals of Database Systems</em> (7. baskı) kitabının 1–9, 11, 14, 16, 17 ve 20. bölümlerine eşlik eden gayriresmî bir çalışma sitesi.
     Örnek veritabanı: kitabın COMPANY veritabanı (şema Figure 5.5/6.1, veri Figure 5.6).`,
     "Her SQL kutusu tarayıcınızda çalışan, MySQL ile uyumlu bir veritabanına (go-mysql-server, WebAssembly) bağlıdır; hiçbir veri bilgisayarınızdan çıkmaz."],

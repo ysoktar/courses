@@ -39,6 +39,10 @@ const TERMS = {
     const { TERMS: terms } = await load("machine-learning/js/glossary-data.js");
     return terms.map((x) => (lang === "en" ? [x.termEn ?? x.term, x.term, x.defEn ?? x.def] : [x.term, x.en ?? "", x.def]).concat("sozluk", x.id));
   },
+  chemistry: async (lang) => {
+    const { TERMS: terms } = await load("chemistry/js/glossary-data.js");
+    return terms.map((x) => (lang === "en" ? [x.en, x.tr, x.e] : [x.tr, x.en, x.d]).concat("glossary", x.id));
+  },
   spanish: async () => {
     const { vocabulary, verbs } = await load("spanish/content.js");
     const seen = new Set(), out = [];

@@ -38,6 +38,13 @@ export const COURSES = [
     logo: '<path d="M6 8l9-2M6 8l9 6M6 8l9 14M6 20l9-14M6 20l9-6M6 20l9 2M15 6l8.5 8M15 14h8.5M15 22l8.5-8" stroke="var(--text-2)" stroke-width=".9" opacity=".6"/><circle cx="6" cy="8" r="3" fill="var(--accent)"/><circle cx="6" cy="20" r="3" fill="var(--accent)"/><circle cx="15" cy="6" r="2.6" fill="var(--text-2)"/><circle cx="15" cy="14" r="2.6" fill="var(--text-2)"/><circle cx="15" cy="22" r="2.6" fill="var(--text-2)"/><circle cx="23.5" cy="14" r="3" fill="var(--accent)"/>',
   },
   {
+    id: "chemistry", code: "KİM 101", layout: "suffix", accent: ["#6d3fc4", "#b39af5"],
+    title: "Genel Kimya", title_en: "General Chemistry", brand: "Kimya", brand_en: "Chemistry",
+    desc: "Mol kavramından elektrokimyaya yirmi konu; deney gibi oynanan araçlar, çözümlü sorular ve deneme sınavlarıyla.",
+    desc_en: "Twenty topics from the mole to electrochemistry, with tools to experiment with, solved problems and mock exams.",
+    logo: '<path d="M11 3v7.500L4.600 21.200A2.600 2.600 0 0 0 6.800 25h14.400a2.600 2.600 0 0 0 2.200-3.800L17 10.500V3" fill="none" stroke="var(--text-2)" stroke-width="2" stroke-linejoin="round"/><path d="M8.100 17h11.800l2.300 4a1.400 1.400 0 0 1-1.200 2.100H7a1.400 1.400 0 0 1-1.200-2.100z" fill="var(--accent)"/><path d="M9.300 3h9.400" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="20" r="1.300" fill="var(--accent-ink)"/><circle cx="16.200" cy="18.800" r="1" fill="var(--accent-ink)"/>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

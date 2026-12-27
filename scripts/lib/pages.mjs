@@ -3,7 +3,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import katex from "katex";
-import { typeset } from "../../site/machine-learning/js/lib/tex.js";
+import "katex/contrib/mhchem"; // \ce{2H2 + O2 -> 2H2O}
+import { typeset } from "../../site/shared/js/tex.js";
 import { courseOf, dirOf, pageFile } from "./courses.mjs";
 import { headingIds, stampIds } from "./html.mjs";
 
@@ -17,12 +18,13 @@ export function articleHtml(course, id, lang) {
 
 const KATEX_CSS = '<link rel="stylesheet" href="../shared/vendor/katex/katex.min.css">';
 const OWN_CSS = '<link rel="stylesheet" href="css/style.css">';
-/** The machine-learning pages are typeset here, so their readers get formulas without running KaTeX in the browser. */
-function typesetPage(html, where) {
+/** Courses whose formulas are typeset here, so their readers get them without running KaTeX in the browser. */
+const TYPESET = { "machine-learning": {}, chemistry: { comma: true } };
+function typesetPage(html, where, { comma = false }) {
   const warn = console.warn;
   console.warn = () => {}; // "No character metrics for 'ç'": the browser draws it from the fallback font, which is fine
   try {
-    const [out, count] = typeset(html, katex, where); // throws on a TeX error, so a broken formula fails the build
+    const [out, count] = typeset(html, katex, where, { comma: comma && html.includes('<html lang="tr">') }); // throws on a TeX error, so a broken formula fails the build
     // the practice widgets typeset their solutions in the browser, so their pages need the stylesheet too
     return count || html.includes('data-widget="qbank"') ? out.replace(OWN_CSS, `${KATEX_CSS}\n${OWN_CSS}`) : html;
   } finally {
@@ -38,6 +40,6 @@ export function servedPage(path, html) {
     return articleHtml(course, id, "tr");
   }
   if (course) html = stampIds(html);
-  if (course?.id === "machine-learning") html = typesetPage(html, path);
+  if (TYPESET[course?.id]) html = typesetPage(html, path, TYPESET[course.id]);
   return html.replace("</head>", `<link rel="manifest" href="${up}manifest.webmanifest">\n<meta name="theme-color" content="${course ? course.accent[0] : "#33302b"}">\n</head>`);
 }

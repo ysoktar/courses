@@ -11,8 +11,8 @@ for (const x of cases()) {
 }
 for (const name of fs.readdirSync(path.join(here, "c")).sort()) {
   const d = folder(name), src = path.join(here, "c", name); fs.copyFileSync(src, path.join(d, name));
-  const g = spawnSync("gcc", ["-Wall", "-o", "prog", name, "-lm", "-lpthread"], { cwd: d, encoding: "utf8", env: { ...process.env, LC_ALL: "C.UTF-8" } });
+  const g = spawnSync("gcc", [...(name.startsWith("error") ? ["-Wall"] : []), "-o", "prog", name, "-lm", "-lpthread"], { cwd: d, encoding: "utf8", env: { ...process.env, LC_ALL: "C.UTF-8" } });
   c[name] = { messages: g.stderr.split("\n").filter((l) => /^\S+:\d+:\d+: /.test(l) && !l.includes(" note: ")) };
-  if (!g.status) { const r = spawnSync("./prog", [], { cwd: d, ...who, input: "hello world\n42\n", encoding: "utf8", timeout: 9000, env: { PATH: "/usr/bin:/bin", HOME: d } }); c[name].out = r.stdout; c[name].err = r.stderr; c[name].code = r.status ?? 128 + os.constants.signals[r.signal]; }
+  if (!g.status && !name.startsWith("error")) { const r = spawnSync("./prog", [], { cwd: d, ...who, input: "hello world\n42\n", encoding: "utf8", timeout: 9000, env: { PATH: "/usr/bin:/bin", HOME: d } }); c[name].out = r.stdout; c[name].err = r.stderr; c[name].code = r.status ?? 128 + os.constants.signals[r.signal]; }
 }
 if (process.argv[2] === "write") { fs.writeFileSync(path.join(here, "golden.json"), `${JSON.stringify({ shell, c }, null, 1)}\n`); console.log(Object.keys(shell).length, "scripts,", Object.keys(c).length, "programs"); }

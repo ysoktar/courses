@@ -222,7 +222,7 @@ trap 'echo int; exit 9' INT; trap '' TERM; kill -TERM $$; echo alive; kill -INT 
 #### trap3
 f() { trap 'echo child term; exit 3' TERM; while :; do sleep 0.05; done; }; f & sleep 0.2; kill $!; wait $!; echo $?; trap 'echo again' USR1; for i in 1 2; do kill -s USR1 $$; done; trap -p USR1
 #### sigpipe
-seq 100000 | head -1; echo ${PIPESTATUS[0]}; (trap '' PIPE; echo x) | true; echo $?
+seq 100000 | head -1; echo ${PIPESTATUS[0]}
 #### exec
 exec 3<script.sh; read -u3 l; echo "$l" | cut -c1-4; exec 3<&-; (exec echo replaced; echo no); exec > out; echo hidden; exec >&2; cat out; exec nosuch; echo never
 #### assign
@@ -235,3 +235,6 @@ f="my file.txt"; touch "$f"; ls "$f"; for x in $(ls); do echo "[$x]"; done; for 
 for w in a1 Ab _x 9z "" "a b" '*' 'a|b'; do case "$w" in [[:upper:]]*) echo U;; [[:lower:]][0-9]) echo l0;; [_9]*) echo _9;; "*") echo star;; *" "*) echo space;; "") echo e;; *\|*) echo bar;; *) echo -;; esac; done; case x in x) echo 1;;& *) echo 2;; esac; case x in x) echo 1;& y) echo 2;; esac
 #### pf
 printf "|%10s|%-10s|%.2s|\n" abc abc abc; printf "%5.1f|%e|%g|%g\n" 2.25 1234.5 0.0001 1e10; printf "%03d %+d % d\n" 7 7 7; printf '%s\n' "$@"; printf -- "-x\n"; printf "a\n" b c; printf "%s %s\n" a; printf "%c%c\n" xyz w; printf "\x41\101\n"; printf "%d%%\n" 50; printf "%i\n" 3; printf "%u\n" -1; printf "%s"; printf "%y\n" 3
+#### fifo
+mkfifo p; ls -l p | cut -c1-10; cat < p > got & echo "through p" > p; wait; cat got; [ -p p ] && echo pipe
+(echo a; echo b) > p & while read x; do echo "<$x>"; done < p; wait

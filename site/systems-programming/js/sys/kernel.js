@@ -29,7 +29,7 @@ export class Kernel {
 
   // -------------------------------------------------------------- processes
   spawn(parent, name, more = {}) {
-    const p = { pid: ++this.nextPid, ppid: parent?.pid ?? 1, name, args: [name], state: "run", fds: new Map(), cwd: parent?.cwd ?? "/", env: parent?.env ?? {}, handlers: new Map(parent?.handlers ?? []), pending: [], status: 0, born: this.now, alarm: null, used: 0, ...more };
+    const p = { pid: ++this.nextPid, ppid: parent?.pid ?? 1, name, args: [name], state: "run", fds: new Map(), cwd: parent?.cwd ?? "/", env: parent?.env ?? {}, handlers: new Map(parent?.handlers ?? []), pending: [], status: 0, born: this.now, alarm: null, used: 0, ...(parent?.mask ? { mask: new Set(parent.mask) } : {}), ...more };
     p.pgid = more.pgid ?? parent?.pgid ?? p.pid;
     for (const [n, o] of parent?.fds ?? []) { p.fds.set(n, o); o.refs++; }
     this.procs.set(p.pid, p);
@@ -66,6 +66,7 @@ export class Kernel {
     if (sig === 19) { p.was = p.state === "stop" ? p.was : p.state; p.state = "stop"; p.told = false; return; }
     if (sig === 18 && p.state === "stop") { p.state = p.was; this.log("cont", p); }
     if (h === "ignore") return;
+    if (p.mask?.has(sig)) { (p.held ??= new Set()).add(sig); return; } // blocked: it waits
     if (h === "default") {
       if (IGNORED.has(sig)) return;
       if (STOPS.has(sig)) { if (p.state !== "stop") p.was = p.state; p.state = "stop"; p.told = false; return; }
@@ -73,6 +74,8 @@ export class Kernel {
     }
     if (!p.pending.includes(sig)) p.pending.push(sig); // signals of one kind do not queue up
   }
+  /** What was blocked and is not any more arrives now. */
+  unmask(p, sigs) { for (const s of sigs) { p.mask?.delete(s); if (p.held?.delete(s)) this.kill(p, s, 0); } }
   /** kill(2): one process, a group (0 or −n) or everybody (−1). */
   send(p, pid, sig) {
     const all = [...this.procs.values()].filter((q) => q !== this.init && q.state !== "dead" && (pid > 0 ? q.pid === pid : pid === 0 ? q.pgid === p.pgid : pid === -1 ? q !== p : q.pgid === -pid));
@@ -83,7 +86,7 @@ export class Kernel {
 
   // -------------------------------------------------------------- descriptors
   slot(p, from = 0) { let n = from; while (p.fds.has(n)) n++; if (n > 1023) fail("EMFILE"); return n; }
-  install(p, open, at = this.slot(p)) { if (p.fds.has(at)) this.close(p, at); p.fds.set(at, open); open.refs++; return at; }
+  install(p, open, at = this.slot(p)) { if (p.fds.has(at)) this.close(p, at); p.fds.set(at, open); if (open.held) open.held--; else open.refs++; return at; }
   fd(p, n) { return p.fds.get(n) ?? fail("EBADF"); }
   terminal(p) { const o = new Open({ kind: "tty" }); for (const n of [0, 1, 2]) this.install(p, o, n); }
   /** flags: r, w, a, + as in fopen; or { read, write, create, trunc, append, excl } */
@@ -95,9 +98,18 @@ export class Kernel {
     if (node && flags.excl && flags.create) fail("EEXIST");
     if (!node) { if (!flags.create) fail("ENOENT"); node = this.fs.create(path, p.cwd, mode & ~0o022); }
     else if (node.type === "dir" && flags.write) fail("EISDIR");
+    else if (node.type === "fifo") fail("EINVAL");
     else if ((flags.read && !this.fs.may(node, 4)) || (flags.write && !this.fs.may(node, 2))) fail("EACCES");
     if (flags.trunc) { node.data = ""; node.mtime = this.fs.clock(); delete node.exe; }
     return new Open({ kind: "file", node, path: abs, read: Boolean(flags.read), write: Boolean(flags.write), append: Boolean(flags.append) });
+  }
+  /** open(2) as a process sees it: a named pipe waits until its other end is open too. */
+  *open(p, path, flags, mode) {
+    const node = this.fs.find(path, p.cwd); if (node?.type !== "fifo") return this.openFile(p, path, flags, mode);
+    if ((flags.read && !this.fs.may(node, 4)) || (flags.write && !this.fs.may(node, 2))) fail("EACCES");
+    const f = node.fifo ??= (([r, w]) => ({ r, w, nr: 0, nw: 0 }))(this.pipe()), [me, other] = flags.write ? ["w", "r"] : ["r", "w"], seen = f[`n${other}`]; f[`n${me}`]++; f[me].refs++; f[me].held = (f[me].held ?? 0) + 1;
+    if (!f[other].refs) yield { until: () => f[other].refs > 0 || f[`n${other}`] > seen, why: "open", path };
+    return f[me];
   }
   pipe() { const pipe = { buf: "", id: this.pipes = (this.pipes ?? 0) + 1, total: 0 }, r = new Open({ kind: "pipe", pipe, write: false }), w = new Open({ kind: "pipe", pipe, read: false }); pipe.r = r; pipe.w = w; return [r, w]; }
   close(p, n) { const o = this.fd(p, n); p.fds.delete(n); o.refs--; }

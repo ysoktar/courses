@@ -108,7 +108,7 @@ export class Machine {
   signal() {
     const { p } = this, s = p.pending.shift(), h = p.handlers.get(s); if (typeof h !== "object") return;
     const f = this.prog.fns.find((x) => x.addr === h.addr), t = this.threads[0]; if (!f || !t) return; this.k.log("handler", p, { sig: s });
-    const was = t.wait; t.wait = null; enter(t, f, [s], { tys: [], signal: s, done: (u) => { if (!was) return; if (was.interrupt) u.answer = "signal"; else u.wait = was.until() ? null : was; } });
+    const was = t.wait, mine = !p.mask?.has(s); (p.mask ??= new Set()).add(s); t.wait = null; enter(t, f, [s], { tys: [], signal: s, done: (u) => { if (mine) u.m.k.unmask(u.m.p, [s]); if (!was) return; if (was.interrupt) u.answer = "signal"; else u.wait = was.until() ? null : was; } });
   }
   // ------------------------------------------------------------ for looking inside
   /** Frames from the newest to the oldest: { name, line, vars: [{ name, ty, addr }] } */

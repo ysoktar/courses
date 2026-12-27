@@ -227,7 +227,7 @@ export class Shell {
         const [name] = f;
         if ((op === ">&" || op === "<&") && (/^\d+-?$/.test(name) || name === "-")) { if (name === "-") { keep(fd); if (p.fds.has(fd)) k.close(p, fd); } else { if (!p.fds.has(parseInt(name))) this.stop(`${name}: Bad file descriptor`); keep(fd); k.dup2(p, parseInt(name), fd); } continue; }
         let o;
-        try { o = k.openFile(p, name, op === "<" ? { read: true } : op === "<>" ? { read: true, write: true, create: true } : { write: true, create: true, append: op.endsWith(">>"), trunc: !op.endsWith(">>") }); } catch (e) { if (e instanceof SysError) this.stop(`${name}: ${e.message}`); throw e; }
+        try { o = yield* k.open(p, name, op === "<" ? { read: true } : op === "<>" ? { read: true, write: true, create: true } : { write: true, create: true, append: op.endsWith(">>"), trunc: !op.endsWith(">>") }); } catch (e) { if (e instanceof SysError) this.stop(`${name}: ${e.message}`); throw e; }
         keep(fd); k.install(p, o, fd);
         if (op.startsWith("&>") || op === ">&") { keep(2); k.dup2(p, 1, 2); }
       }

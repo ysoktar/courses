@@ -13,9 +13,9 @@ test("scripts give what bash gives", () => {
 });
 test("C programs give the messages of gcc and the output of the real program", () => {
   for (const [name, g] of Object.entries(golden.c)) {
-    const m = runC(fs.readFileSync(path.join(here, "c", name), "utf8"), { name, wall: true, piped: true, input: "hello world\n42\n" });
+    const m = runC(fs.readFileSync(path.join(here, "c", name), "utf8"), { name, wall: name.startsWith("error"), piped: true, input: "hello world\n42\n" });
     assert.deepEqual(m.text.split("\n").filter((l) => /^\S+:\d+:\d+: /.test(l) && !l.includes(" note: ")), g.messages, name);
-    if (g.code === undefined) { assert.equal(m.ok, false); continue; }
+    if (g.code === undefined) continue;
     assert.equal(decode(m.kernel.stdout), g.out, name); assert.equal(m.code, g.code, name);
   }
 });

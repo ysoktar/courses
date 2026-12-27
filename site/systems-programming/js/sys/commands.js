@@ -47,7 +47,7 @@ export function condition(k, p, op, a, b, sh) {
   const { fs } = k, node = (x, follow = true) => { try { return fs.find(x, p.cwd, { follow }); } catch { return null; } };
   switch (op) {
     case "-n": return a !== ""; case "-z": return a === "";
-    case "-e": return Boolean(node(a)); case "-f": return node(a)?.type === "file"; case "-d": return node(a)?.type === "dir"; case "-L": case "-h": return node(a, false)?.type === "link";
+    case "-e": return Boolean(node(a)); case "-f": return node(a)?.type === "file"; case "-p": return node(a)?.type === "fifo"; case "-d": return node(a)?.type === "dir"; case "-L": case "-h": return node(a, false)?.type === "link";
     case "-s": { const n = node(a); return Boolean(n) && (n.type === "dir" || n.data.length > 0); }
     case "-r": case "-w": case "-x": { const n = node(a); return Boolean(n) && fs.may(n, { r: 4, w: 2, x: 1 }[op[1]]); }
     case "-O": return node(a)?.uid === fs.uid; case "-t": return p.fds.get(Number(a))?.kind === "tty"; case "-v": return sh ? sh.get(a) !== undefined : false; case "-p": case "-S": case "-b": case "-c": return a === "/dev/null" && op === "-c";
@@ -135,7 +135,7 @@ function* echo(io) {
 const MONTH = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" "), DAY = "Sun Mon Tue Wed Thu Fri Sat".split(" "), two = (n) => String(n).padStart(2, "0");
 const when = (t) => { const d = new Date(t); return `${MONTH[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2)} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
 const sizeOf = (n) => (n.type === "dir" ? 4096 : n.util ? 35000 + (n.ino * 7919) % 90000 : n.data.length);
-export const longLine = (n, name) => `${{ dir: "d", link: "l", file: "-" }[n.type]}${modeText(n.mode)} ${n.nlink} ${USERS[n.uid]} ${USERS[n.uid]} ${sizeOf(n)} ${when(n.mtime)} ${name}${n.type === "link" ? ` -> ${n.target}` : ""}`;
+export const longLine = (n, name) => `${{ dir: "d", link: "l", file: "-", fifo: "p" }[n.type]}${modeText(n.mode)} ${n.nlink} ${USERS[n.uid]} ${USERS[n.uid]} ${sizeOf(n)} ${when(n.mtime)} ${name}${n.type === "link" ? ` -> ${n.target}` : ""}`;
 function* ls(io) {
   const o = yield* io.options("laARi1dhrtSFC", { all: "a", recursive: "R", inode: "i", directory: "d" }); if (!o) return 2;
   const [f, names] = o, { fs } = io.k, { cwd } = io.p, files = [], dirs = [];
@@ -265,7 +265,7 @@ function* find(io) {
       case "-name": case "-iname": { const p = need(n), re = glob(n === "-iname" ? p.toLowerCase() : p); return is((x) => re.test(n === "-iname" ? base(x.path).toLowerCase() : base(x.path))); }
       case "-path": case "-wholename": { const re = glob(need(n)); return is((x) => re.test(x.path)); }
       case "-regex": { const re = new RegExp(`^(?:${posix(need(n))})$`); return is((x) => re.test(x.path)); }
-      case "-type": { const t = need(n), want = { f: "file", d: "dir", l: "link" }[t]; if (!want) throw new TestError(`Unknown argument to -type: ${t}`); return is((x) => x.node.type === want); }
+      case "-type": { const t = need(n), want = { f: "file", d: "dir", l: "link", p: "fifo" }[t]; if (!want) throw new TestError(`Unknown argument to -type: ${t}`); return is((x) => x.node.type === want); }
       case "-empty": return is((x) => (x.node.type === "dir" ? !x.node.kids.size : x.node.type === "file" && !x.node.data));
       case "-size": { const m = /^([-+]?)(\d+)([ckMb]?)$/.exec(need(n)); if (!m) throw new TestError("Invalid argument to -size"); const u = { c: 1, k: 1024, M: 1048576, b: 512, "": 512 }[m[3]]; return is((x) => { const s = Math.ceil(sizeOf(x.node) / u), w = Number(m[2]); return m[1] === "+" ? s > w : m[1] === "-" ? s < w : s === w; }); }
       case "-perm": { const t = need(n), m = parseInt(t.replace(/^[-/]/, ""), 8); return is((x) => (t[0] === "-" ? (x.node.mode & m) === m : t[0] === "/" ? Boolean(x.node.mode & m) : x.node.mode === m)); }
@@ -500,6 +500,7 @@ const STAT = { run: "R", sleep: "S", stop: "T", zombie: "Z" };
 export const UTILS = {
   test, "[": test, printf, echo, ls, cat, cp, mv, rm, find, xargs, grep, egrep: grep, fgrep: grep, tr, wc, head: headTail, tail: headTail, sort, uniq, cut, sed, diff, expr,
   *true() { return 0; }, *false() { return 1; },
+  *mkfifo(io) { if (!io.args.length) return yield* io.fail("missing operand"); for (const n of io.args) yield* attempt(io, (m) => `cannot create fifo '${n}': ${m}`, () => io.k.fs.mkfifo(n, io.p.cwd)); return io.code; },
   *mkdir(io) { const o = yield* io.options("pvm:", { parents: "p" }); if (!o) return 1; const [f, names] = o; if (!names.length) return yield* io.fail("missing operand\nTry 'mkdir --help' for more information."); for (const n of names) yield* attempt(io, (m) => `cannot create directory ‘${n}’: ${m}`, () => { if (f.p) { const old = io.k.fs.find(n, io.p.cwd); if (old && old.type !== "dir") throw new SysError("EEXIST"); io.k.fs.mkdirs(n, io.p.cwd); } else io.k.fs.mkdir(n, io.p.cwd, f.m ? newMode(0o755, f.m) : undefined); }); return io.code; },
   *rmdir(io) { const o = yield* io.options("pv"); if (!o) return 1; if (!o[1].length) return yield* io.fail("missing operand\nTry 'rmdir --help' for more information."); for (const n of o[1]) yield* attempt(io, (m) => `failed to remove '${n}': ${m}`, () => io.k.fs.rmdir(n, io.p.cwd)); return io.code; },
   *touch(io) { const o = yield* io.options("acm"); if (!o) return 1; if (!o[1].length) return yield* io.fail("missing file operand\nTry 'touch --help' for more information."); for (const n of o[1]) yield* attempt(io, (m) => `cannot touch '${n}': ${m}`, () => { const { fs } = io.k, x = fs.find(n, io.p.cwd); if (x) x.mtime = fs.clock(); else if (!o[0].c) fs.create(n, io.p.cwd); }); return io.code; },

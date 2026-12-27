@@ -104,6 +104,7 @@ export class FileSystem {
     this.drop(a.dir, a.name); this.put(b.dir, b.name, node);
   }
   link(from, to, cwd) { const node = this.get(from, cwd, { follow: false }); if (node.type === "dir") fail("EPERM"); if (this.find(to, cwd, { follow: false })) fail("EEXIST"); const { dir, name } = this.spot(to, cwd); this.put(dir, name, node); }
+  mkfifo(path, cwd, mode = 0o644) { if (this.find(path, cwd, { follow: false })) fail("EEXIST"); const { dir, name } = this.spot(path, cwd); this.put(dir, name, this.make("fifo", mode)); }
   symlink(target, to, cwd) { if (this.find(to, cwd, { follow: false })) fail("EEXIST"); const { dir, name } = this.spot(to, cwd), n = this.make("link", 0o777); n.target = target; n.data = target; this.put(dir, name, n); }
   read(path, cwd) { const n = this.get(path, cwd); if (n.type === "dir") fail("EISDIR"); if (!this.may(n, 4)) fail("EACCES"); return n.data; }
   /** Writes a whole file, making it and its directories when they are missing. */

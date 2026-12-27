@@ -64,6 +64,8 @@ test("exercises: the solution passes every test, the starting text does not", ()
   compare(list);
 });
 test("programs with a timeline end", () => {
-  for (const [src, { f, attrs }] of found.timeline) { const r = compile(src); assert.deepEqual(r.errors, [], f); for (let seed = 1; seed < 8; seed++) { const m = run(r.program, { seed }); assert.equal(m.status, attrs.includes("data-stuck") && m.status === "deadlock" ? "deadlock" : "done", `${f} ${seed}`); } }
-  if (HAS_JAVA) { const list = [...found.timeline].map(([src], i) => [String(i), src]), j = real(list, { run: false }); for (const [n, src] of list) assert.deepEqual(j.get(n).errors, [], src); }
+  const all = [];
+  for (const [src, o] of found.timeline) { const { list, fill } = slots(src); for (let i = 0; i < list.reduce((a, b) => a * b.length, 1); i++) { let k = i; all.push([fill(list.map((x) => { const c = k % x.length; k = Math.floor(k / x.length); return c; })), o]); } }
+  for (const [src, { f, attrs }] of all) { const r = compile(src); assert.deepEqual(r.errors, [], f); for (let seed = 1; seed < 8; seed++) { const m = run(r.program, { seed }); assert.equal(m.status, attrs.includes("data-stuck") && m.status === "deadlock" ? "deadlock" : "done", `${f} ${seed}`); } }
+  if (HAS_JAVA) { const list = all.map(([src], i) => [String(i), src]), j = real(list, { run: false }); for (const [n, src] of list) assert.deepEqual(j.get(n).errors, [], src); }
 });

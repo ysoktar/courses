@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bounds and wildcards · Object-Oriented Programming</title>
+<meta name="description" content="Bounding with extends, why List<Integer> is no List<Number>, ? extends and ? super.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="wildcards">
+<main><div class="content">
+
+<h1>Bounds and wildcards</h1>
+<p class="lead">Every dog is an animal. So is a list of dogs a list of animals? Java says “no”, and it is right. This topic tells why, and how to write flexible methods all the same.</p>
+<div class="callout goals"><ul>
+<li>write bounded type parameters: <code>&lt;T extends Comparable&lt;T&gt;&gt;</code></li><li>show by example why a <code>List&lt;Dog&gt;</code> is not a <code>List&lt;Animal&gt;</code></li><li>choose between ? extends and ? super</li>
+</ul></div>
+<h2>Setting a bound</h2>
+<p>If nothing is known about T, all you can do with it is what <code>Object</code> can do. To find the largest you must be able to compare, so you require that of T:</p>
+<div data-widget="vary" data-title="max"><pre>import java.util.*;
+
+public class Main {
+  static &lt;T⟪ extends Comparable&lt;T&gt;¦¦ implements Comparable&lt;T&gt;¦ extends Number⟫&gt; T max(List&lt;T&gt; a) {
+    T best = a.get(0);
+    for (T x : a) if (x.compareTo(best) &gt; 0) best = x;
+    return best;
+  }
+
+  public static void main(String[] args) {
+    System.out.println(max(⟪List.of(3, 9, 4)¦List.of("fig", "kiwi", "apple")¦List.of(new Object(), new Object())⟫));
+  }
+}</pre></div>
+<ul><li>Write <code>extends</code> even for an interface, never <code>implements</code>.</li><li>Several bounds: <code>&lt;T extends Employee &amp; Comparable&lt;T&gt;&gt;</code>. A class, if any, comes first.</li><li>With <code>T extends Number</code> you may call <code>x.doubleValue()</code>.</li></ul>
+
+<h2 id="invariance">A list of dogs is no list of animals</h2>
+<p>See what could happen if it were:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">List</i>&lt;<i class="j-t">Dog</i>&gt; dogs = <i class="j-k">new</i> <i class="j-t">ArrayList</i>&lt;&gt;();</span><span class="jl"><i class="j-t">List</i>&lt;<i class="j-t">Animal</i>&gt; animals = dogs;    <i class="j-c">// suppose this were allowed…</i></span><span class="jl">animals.<i class="j-m">add</i>(<i class="j-k">new</i> <i class="j-t">Cat</i>());         <i class="j-c">// …a Cat may be added to any list of Animals…</i></span><span class="jl"><i class="j-t">Dog</i> d = dogs.<i class="j-m">get</i>(<i class="j-n">0</i>);            <i class="j-c">// …and a cat came out of the list of dogs!</i></span></code></pre>
+<p>That is why line two does not compile. <strong>Arrays</strong> are laxer: <code>Animal[] a = new Dog[3]</code> compiles, and <code>a[0] = new Cat()</code> throws an <code>ArrayStoreException</code> at run time. Generics catch the same mistake at compile time.</p>
+
+<h2>Wildcards</h2>
+<p>Still, it is annoying that <code>printAll(List&lt;Animal&gt;)</code> refuses a list of dogs: printing hurts no one. <code>?</code> means “<strong>one particular type, but I do not know which</strong>”. The bound says what you do know:</p>
+<table class="simple"><thead><tr><th></th><th>Accepts</th><th>Reading gives</th><th>May you add?</th></tr></thead><tbody><tr><td><code>List&lt;?&gt;</code></td><td>any list</td><td><code>Object</code></td><td>no</td></tr><tr><td><code>List&lt;? extends Animal&gt;</code></td><td>Animal, Dog, Cat…</td><td><code>Animal</code></td><td>no</td></tr><tr><td><code>List&lt;? super Dog&gt;</code></td><td>Dog, Animal, Object</td><td><code>Object</code></td><td>a <code>Dog</code>, yes</td></tr></tbody></table>
+<div data-widget="vary" data-title="Take out and put in"><pre>import java.util.*;
+
+public class Main {
+  static class Animal { public String toString() { return getClass().getSimpleName(); } }
+  static class Dog extends Animal { }
+  static class Puppy extends Dog { }
+
+  static void f(List&lt;⟪? extends Dog¦? super Dog¦Dog¦?⟫&gt; list) {
+    ⟪Dog d = list.get(0);¦Object d = list.get(0);¦Animal d = list.get(0);¦list.add(new Dog());¦list.add(new Puppy());¦list.add(new Animal());⟫
+    System.out.println(list);
+  }
+
+  public static void main(String[] args) {
+    f(new ArrayList&lt;⟪Dog¦Animal¦Puppy⟫&gt;(List.of(new Puppy())));
+  }
+}</pre></div>
+<div class="callout key" data-label="PECS: producer extends, consumer super">
+<p>If you <strong>read</strong> from the list, it <em>produces</em> for you: <code>? extends T</code>. If you <strong>write</strong> to it, it <em>consumes</em>: <code>? super T</code>. If you do both, use no wildcard and write <code>List&lt;T&gt;</code>.</p>
+</div>
+<div class="callout why" data-label="Why can you not add to ? extends?">
+<p><code>List&lt;? extends Animal&gt;</code> says that the list may really be a <code>List&lt;Cat&gt;</code>. Adding a dog would spoil it. As the compiler does not know which it is, it refuses everything (but <code>null</code>). With <code>? super Dog</code> the list takes a <code>Dog</code> whatever it is: a list of <code>Dog</code>, <code>Animal</code> or <code>Object</code>.</p>
+</div>
+<h3>Both at once: copy</h3>
+<div data-widget="java" data-title="The source produces, the target consumes"><pre>import java.util.*;
+
+public class Main {
+  static &lt;T&gt; void copy(List&lt;? extends T&gt; from, List&lt;? super T&gt; to) {
+    for (T x : from) to.add(x);
+  }
+  static double sum(Collection&lt;? extends Number&gt; c) {
+    double s = 0;
+    for (Number n : c) s += n.doubleValue();
+    return s;
+  }
+
+  public static void main(String[] args) {
+    List&lt;Integer&gt; ints = List.of(1, 2, 3);
+    List&lt;Double&gt; doubles = List.of(0.5, 0.25);
+    List&lt;Number&gt; all = new ArrayList&lt;&gt;();
+    copy(ints, all);
+    copy(doubles, all);
+    System.out.println(all + " " + sum(all) + " " + sum(ints));
+    List&lt;Object&gt; any = new ArrayList&lt;&gt;(List.of("x"));
+    copy(all, any);
+    System.out.println(any);
+  }
+}</pre></div>
+<div class="quiz" data-answer="0">
+<p>Why is it <code>Comparator&lt;? super T&gt;</code>, with <code>super</code>? (the parameter of <code>List&lt;T&gt;.sort</code>)</p>
+<ol>
+<li data-why="Right.">A comparator consumes Ts: one that compares animals can compare dogs too.</li>
+<li data-why="It produces ints and takes Ts.">A comparator produces Ts.</li>
+<li data-why="Types are erased at run time; there is no difference in speed.">Because super runs faster.</li>
+</ol>
+<div class="explain">So you write <code>Comparator&lt;Animal&gt;</code> once and use it for every list of animals.</div>
+</div>
+<h2>Which one: &lt;T&gt; or ?</h2>
+<p>Use <code>&lt;T&gt;</code> if you need the name of the type <strong>in two places</strong>: two parameters of the same type, or a return type that depends on a parameter. If it occurs once, <code>?</code> is enough and easier to read.</p>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> make all three signatures as flexible as you can. The tests call them with lists of different types; if a signature is too narrow, they do not compile.</p>
+<div data-widget="exercise" data-name="pecs"><pre class="start">import java.util.*;
+
+class Lists {
+  // adds those greater than the limit to the target
+  static void moreThan(List&lt;Number&gt; from, double limit, List&lt;Number&gt; to) {
+    for (Number x : from) if (x.doubleValue() &gt; limit) to.add(x);
+  }
+  // the smallest; null for an empty list
+  static &lt;T&gt; T min(List&lt;T&gt; a) {
+    return null;
+  }
+  // how many elements come before x according to cmp?
+  static &lt;T&gt; int before(List&lt;T&gt; a, T x, Comparator&lt;T&gt; cmp) {
+    return 0;
+  }
+}</pre><pre class="tests">    check("moreThan: Integer → Object", "[4, 5]", () -&gt; { List&lt;Object&gt; t = new ArrayList&lt;&gt;(); Lists.moreThan(List.of(1, 4, 5), 2.5, t); return t; });
+    check("moreThan: Double → Number", "[1.5]", () -&gt; { List&lt;Number&gt; t = new ArrayList&lt;&gt;(); Lists.moreThan(List.of(1.5, 0.5), 1, t); return t; });
+    check("min(3, 1, 2)", 1, () -&gt; { Integer m = Lists.min(List.of(3, 1, 2)); return m; });
+    check("min([])", null, () -&gt; Lists.min(new ArrayList&lt;String&gt;()));
+    check("before", 2, () -&gt; { Comparator&lt;Object&gt; byText = (p, q) -&gt; p.toString().length() - q.toString().length(); return Lists.before(List.of("a", "bb", "cccc"), "ddd", byText); });</pre><pre class="solution">import java.util.*;
+
+class Lists {
+  static void moreThan(List&lt;? extends Number&gt; from, double limit, List&lt;? super Number&gt; to) {
+    for (Number x : from) if (x.doubleValue() &gt; limit) to.add(x);
+  }
+  static &lt;T extends Comparable&lt;? super T&gt;&gt; T min(List&lt;? extends T&gt; a) {
+    T best = null;
+    for (T x : a) if (best == null || x.compareTo(best) &lt; 0) best = x;
+    return best;
+  }
+  static &lt;T&gt; int before(List&lt;? extends T&gt; a, T x, Comparator&lt;? super T&gt; cmp) {
+    int n = 0;
+    for (T y : a) if (cmp.compare(y, x) &lt; 0) n++;
+    return n;
+  }
+}</pre></div>
+<p>A longer one, like a lab: <a href="projects.en.html#wildcards">the generic inventory</a>.</p>
+<div data-widget="drill" data-topic="wildcards"></div>
+
+</div></main>
+</body>
+</html>

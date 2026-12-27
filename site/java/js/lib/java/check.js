@@ -193,7 +193,7 @@ export class Checker {
         if (a === b || b.mods.has("static") || a.owner === b.owner || !this.overrides(a, b, d) || this.T.subclass(a.owner, b.owner) || this.T.subclass(b.owner, a.owner)) continue;
         let own = d.methods.some((m) => this.overrides(m, a));
         for (let c = d.ext?.d; c && !own; c = c.ext?.d) own = c.methods.some((m) => this.overrides(m, a, d));
-        if (!own && !supers.some((x) => x.kind === "interface" && x !== a.owner && this.T.subclass(x, a.owner) && x.methods.some((m) => this.overrides(m, a)))) err(d.line, `types ${a.owner.name} and ${b.owner.name} are incompatible;\n  ${d.kind} ${d.name} inherits ${b.mods.has("default") ? "unrelated defaults" : "abstract and default"} for ${this.sig(a)} from types ${a.owner.name} and ${b.owner.name}`, "diamond");
+        if (!own && !supers.some((x) => x.kind === "interface" && x !== a.owner && this.T.subclass(x, a.owner) && x.methods.some((m) => this.overrides(m, a)))) err(d.line, `types ${a.owner.name} and ${b.owner.name} are incompatible;\n  ${d.kind} ${d.name} inherits ${b.mods.has("default") ? "unrelated defaults" : "abstract and default"} for ${this.sig(a)} from types ${a.owner.name} and ${b.owner.name}`, "twodefaults");
       }
     });
     this.guard(() => {
@@ -787,7 +787,7 @@ export class Checker {
     const t = this.ex(e.e, scope), to = this.type(e.type, scope);
     if (isPrim(t)) err(e.line, `unexpected type\n  required: reference\n  found:    ${t.n}`, "types");
     if (!this.T.castable(t, to)) err(e.line, this.clash(t, to), "cast");
-    if (to.k === "v" || (to.k === "c" && to.a.some((x) => x.k !== "w") && !this.T.sub(t, to))) err(e.line, `${this.T.show(t)} cannot be safely cast to ${this.T.show(to)}`, "erasure");
+    if ((to.k === "v" && !this.T.sub(t, to)) || (to.k === "c" && to.a.some((x) => x.k !== "w") && !this.T.sub(t, to))) err(e.line, `${this.T.show(t)} cannot be safely cast to ${this.T.show(to)}`, "erasure");
     e.target = to;
     if (e.bind) e.v = this.addVar(scope, { name: e.bind, type: to, init: true, writes: 0, binding: true }, e.line);
     return P("boolean");
@@ -871,7 +871,7 @@ export class Checker {
     const x = strip(e);
     if (x.k === "cond") return this.fitsShape(x.a, formal, vars) && this.fitsShape(x.b, formal, vars);
     if (formal.k === "u") return true;
-    if (x.k !== "lambda" && x.k !== "mref") { const t = this.roughly(x); return !isPrim(formal) && (!t || formal.k !== "c" || this.T.sub(this.T.erase(t), this.T.erase(formal))); }
+    if (x.k !== "lambda" && x.k !== "mref") { const t = this.roughly(x); return !isPrim(formal) && (!t || formal.k !== "a") && (!t || formal.k !== "c" || this.T.sub(this.T.erase(t), this.T.erase(formal))); }
     const f = this.descriptor(formal);
     if (!f) return false;
     if (x.k === "mref") return true;
@@ -948,9 +948,11 @@ export class Checker {
     const ret = ctorOf ? cls(m.owner, m.owner.tparams) : m.mods.has("static") ? m.ret : this.seen(m.ret, site, m.owner, null);
     const full = () => new Map([...vars].map((v) => [v, s.get(v) ?? ANY]));
     if (vars.size && want && want.k !== "u" && ret.k !== "v" && !isPrim(want)) { const learnt = new Map(), up = ret.k === "c" && want.k === "c" ? this.T.asSuper(ret, want.d) ?? ret : ret; learnt.exact = new Set(); this.T.unify(up, want, learnt, vars); for (const [v, t] of learnt) if (!s.has(v) && t.k !== "u") s.set(v, t); }
-    args.forEach((a, i) => {
-      const f = this.T.subst(formals[i], full());
+    const maker = (a, i) => strip(a).k === "mref" && strip(a).name === "new" && vars.has(this.descriptor(formals[i])?.ret); // TreeMap::new for M extends Map<K, D>: last, when K and D are known
+    [...args.entries()].sort(([i, a], [j, b]) => maker(a, i) - maker(b, j)).forEach(([i, a]) => {
+      let f = this.T.subst(formals[i], full());
       if (this.deferred(a)) {
+        if (maker(a, i)) { const v = this.descriptor(formals[i]).ret; if (!s.has(v) && v.bounds[0]) f = this.T.subst(formals[i], new Map([...full(), [v, this.T.subst(v.bounds[0], full())]])); }
         this.ex(a, scope, f);
         const x = strip(a), d = ["lambda", "mref"].includes(x.k) ? this.descriptor(formals[i]) : null;
         if (d) { if (d.ret !== VOID && x.rty && x.rty !== VOID) this.T.unify(d.ret, x.rty, s, vars); d.params.forEach((p, j) => x.ptypes?.[j] && this.T.unify(p, x.ptypes[j], s, vars)); } else this.T.unify(formals[i], a.ty, s, vars);
@@ -1023,6 +1025,7 @@ export class Checker {
     if (d.kind === "interface") { if (e.args.length) err(e.line, "anonymous class implements interface; cannot have arguments", "arguments"); r = null; if (t.diamond) t = want && this.T.asSuper(want, d) ? cls(d, this.T.asSuper(want, d).a.map((x) => (x.k === "w" ? x.lo ?? this.T.upper(x) : x))) : cls(d, d.tparams.map(() => this.T.object)); } else {
       const ctors = d.ctors.filter((c) => this.accessible(c, null) || (e.body && !c.mods.has("private")));
       if (!ctors.length) err(e.line, `${this.sig(d.ctors[0])} has ${vis(d.ctors[0].mods) || "package"} access in ${d.name}`, "access");
+      if (t.diamond && !d.tparams.length) err(e.line, `cannot infer type arguments for ${d.path}\n  reason: cannot use '<>' with non-generic class ${d.path}`, "diamond");
       r = this.resolve(ctors.map((m) => ({ m, site: t.diamond ? cls(d, d.tparams) : t })), e.args, e.line, scope, { name: d.name, want, ctorOf: t.diamond ? d.tparams : undefined, where: { ctor: true } });
       if (t.diamond) { t = r.ret; e.generic = true; }
       e.ctor = r;

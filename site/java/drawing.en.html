@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drawing and interaction · Object-Oriented Programming</title>
+<meta name="description" content="paintComponent, coordinates, mouse and keyboard, motion with a Timer, menus.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="drawing">
+<main><div class="content">
+
+<h1>Drawing and interaction</h1>
+<p class="lead">When ready-made buttons are not enough, you paint the canvas yourself. Remember one thing: <em>you</em> do not call the drawing. Swing asks you for the whole picture again whenever it sees fit.</p>
+<div class="callout goals"><ul>
+<li>write paintComponent and explain what repaint does</li><li>use coordinates and the bounding box</li><li>listen to mouse, keyboard and window events</li><li>add menus and a timer</li>
+</ul></div>
+<h2>paintComponent</h2>
+<p>Coordinates are pixels; (0, 0) is the <strong>top left corner</strong> and <strong>y grows downwards</strong>. A circle is given not by its centre but by the top left corner of the box around it.</p>
+<div data-widget="java" data-title="A face"><pre>import java.awt.*;
+import javax.swing.*;
+
+public class Main extends JPanel {
+  @Override protected void paintComponent(Graphics g) {
+    super.paintComponent(g);                      // clears the background
+    int cx = getWidth() / 2, cy = getHeight() / 2, r = 70;
+    g.setColor(Color.YELLOW);
+    g.fillOval(cx - r, cy - r, 2 * r, 2 * r);     // x, y, width, height
+    g.setColor(Color.BLACK);
+    g.drawOval(cx - r, cy - r, 2 * r, 2 * r);
+    g.fillOval(cx - 30, cy - 25, 14, 14);
+    g.fillOval(cx + 16, cy - 25, 14, 14);
+    g.drawArc(cx - 35, cy - 25, 70, 65, 200, 140);  // start at 200°, turn by 140°
+    g.drawString("(0, 0)", 4, 14);
+  }
+
+  public static void main(String[] args) {
+    JFrame f = new JFrame("Face");
+    f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+    f.add(new Main());
+    f.setSize(260, 240);
+    f.setVisible(true);
+  }
+}</pre></div>
+<div class="callout key" data-label="Keep the state, say repaint, draw in paintComponent">
+<p>Do not draw at the moment of a click. Change a <strong>field</strong> and call <code>repaint()</code>. It means “ask again when you get a chance”, and Swing then calls <code>paintComponent</code>. The whole picture must be reproducible from the fields.</p>
+</div>
+
+<h2 id="mouse">Mouse and keyboard</h2>
+<div data-widget="java" data-title="Sketch pad: press and drag"><pre>import java.awt.*;
+import java.awt.event.*;
+import java.util.*;
+import javax.swing.*;
+
+public class Main extends JPanel {
+  private final java.util.List&lt;Point&gt; points = new ArrayList&lt;&gt;();
+  private Color color = Color.BLUE;
+
+  Main() {
+    setBackground(Color.WHITE);
+    MouseAdapter mouse = new MouseAdapter() {        // override only what you need
+      @Override public void mousePressed(MouseEvent e) { points.add(e.getPoint()); repaint(); }
+      @Override public void mouseDragged(MouseEvent e) { points.add(e.getPoint()); repaint(); }
+    };
+    addMouseListener(mouse);
+    addMouseMotionListener(mouse);                   // dragging is registered separately
+  }
+  void setColor(Color c) { color = c; repaint(); }
+  void clear() { points.clear(); repaint(); }
+
+  @Override protected void paintComponent(Graphics g) {
+    super.paintComponent(g);
+    g.setColor(color);
+    for (Point p : points) g.fillOval(p.x - 4, p.y - 4, 8, 8);
+  }
+
+  public static void main(String[] args) {
+    Main pad = new Main();
+    JPanel bar = new JPanel();
+    JButton red = new JButton("red"), blue = new JButton("blue"), clear = new JButton("clear");
+    red.addActionListener(e -&gt; pad.setColor(Color.RED));
+    blue.addActionListener(e -&gt; pad.setColor(Color.BLUE));
+    clear.addActionListener(e -&gt; pad.clear());
+    bar.add(red);
+    bar.add(blue);
+    bar.add(clear);
+
+    JFrame f = new JFrame("Sketch");
+    f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+    f.add(bar, BorderLayout.NORTH);
+    f.add(pad, BorderLayout.CENTER);
+    f.setSize(330, 280);
+    f.setVisible(true);
+  }
+}</pre></div>
+<div class="callout why" data-label="A listener interface or an adapter?">
+<p><code>MouseListener</code> demands 5 methods and <code>WindowListener</code> 7. <code>MouseAdapter</code> and <code>WindowAdapter</code> supply them all with empty bodies, so you override just one. <code>ActionListener</code> has no adapter because it has a single method.</p>
+</div>
+
+<h2 id="windows">When a window closes</h2>
+<table class="simple"><tbody><tr><td><code>HIDE_ON_CLOSE</code></td><td>the default: hides it, the program goes on</td></tr><tr><td><code>DISPOSE_ON_CLOSE</code></td><td>disposes of this window only</td></tr><tr><td><code>EXIT_ON_CLOSE</code></td><td>ends the program</td></tr><tr><td><code>DO_NOTHING_ON_CLOSE</code></td><td>you decide: <code>windowClosing</code></td></tr></tbody></table>
+<div data-widget="java" data-title="Are you sure?"><pre>import java.awt.event.*;
+import javax.swing.*;
+
+public class Main {
+  public static void main(String[] args) {
+    JFrame f = new JFrame("Editor");
+    f.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+    f.addWindowListener(new WindowAdapter() {
+      @Override public void windowClosing(WindowEvent e) {
+        int answer = JOptionPane.showConfirmDialog(f, "Close without saving?", "Close", JOptionPane.YES_NO_OPTION);
+        if (answer == JOptionPane.YES_OPTION) System.exit(0);
+      }
+    });
+    f.add(new JTextArea("Close me with the button in the corner."));
+    f.setSize(330, 150);
+    f.setVisible(true);
+  }
+}</pre></div>
+
+<h2 id="menus">Menus</h2>
+<p>There are three layers: <code>JMenuBar</code> → <code>JMenu</code> → <code>JMenuItem</code>. A menu item is like a button: it fires an <code>ActionEvent</code>. A <code>JMenu</code> may also go inside another menu.</p>
+<div data-widget="java" data-title="A small editor"><pre>import java.awt.*;
+import javax.swing.*;
+
+public class Main {
+  public static void main(String[] args) {
+    JFrame f = new JFrame("Editor");
+    f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+    JTextArea text = new JTextArea("Hello menus");
+
+    JMenu edit = new JMenu("Edit");
+    JMenuItem upper = new JMenuItem("Upper case"), clear = new JMenuItem("Clear");
+    upper.addActionListener(e -&gt; text.setText(text.getText().toUpperCase()));
+    clear.addActionListener(e -&gt; text.setText(""));
+    edit.add(upper);
+    edit.addSeparator();
+    edit.add(clear);
+
+    JMenu size = new JMenu("Size");
+    for (int s : new int[] {12, 18, 26}) {
+      JMenuItem item = new JMenuItem(s + " pt");
+      item.addActionListener(e -&gt; text.setFont(new Font("SansSerif", Font.BOLD, s)));
+      size.add(item);
+    }
+
+    JMenuBar bar = new JMenuBar();
+    bar.add(edit);
+    bar.add(size);
+    f.setJMenuBar(bar);
+    f.add(new JScrollPane(text));
+    f.setSize(330, 200);
+    f.setVisible(true);
+  }
+}</pre></div>
+
+<h2 id="timer">Animation: Timer</h2>
+<p>Animation means changing the picture a little and drawing it again. A loop with <code>Thread.sleep</code> puts the event thread to sleep and freezes the window. <code>javax.swing.Timer</code> sends an <code>ActionEvent</code> at every interval and leaves the window free in between.</p>
+<div data-widget="java" data-title="A bouncing ball"><pre>import java.awt.*;
+import javax.swing.*;
+
+public class Main extends JPanel {
+  private int x = 20, y = 40, dx = 4, dy = 3;
+
+  void step() {
+    x += dx;
+    y += dy;
+    if (x &lt; 0 || x &gt; getWidth() - 24) dx = -dx;
+    if (y &lt; 0 || y &gt; getHeight() - 24) dy = -dy;
+    repaint();
+  }
+  @Override protected void paintComponent(Graphics g) {
+    super.paintComponent(g);
+    g.setColor(Color.MAGENTA);
+    g.fillOval(x, y, 24, 24);
+  }
+
+  public static void main(String[] args) {
+    Main ball = new Main();
+    Timer timer = new Timer(30, e -&gt; ball.step());
+    JButton stop = new JButton("Start / stop");
+    stop.addActionListener(e -&gt; { if (timer.isRunning()) timer.stop(); else timer.start(); });
+
+    JFrame f = new JFrame("Ball");
+    f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+    f.add(ball, BorderLayout.CENTER);
+    f.add(stop, BorderLayout.SOUTH);
+    f.setSize(300, 240);
+    f.setVisible(true);
+    timer.start();
+  }
+}</pre></div>
+<div class="quiz" data-answer="0">
+<p>What happens if you delete the line <code>super.paintComponent(g)</code>?</p>
+<ol>
+<li data-why="Right: that line clears the background.">Old pictures are not cleared: the ball leaves a trail.</li>
+<li data-why="What you draw is still drawn.">Nothing is drawn.</li>
+<li data-why="Calling super is optional.">It does not compile.</li>
+</ol>
+<div class="explain">Try it on the ball above.</div>
+</div>
+<h2>Practice</h2>
+<div data-widget="drill" data-topic="drawing"></div>
+
+</div></main>
+</body>
+</html>

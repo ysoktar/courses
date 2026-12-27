@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threads · Object-Oriented Programming</title>
+<meta name="description" content="Thread and Runnable, join, sleep, race conditions and interleavings.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="threads">
+<main><div class="content">
+
+<h1>Threads</h1>
+<p class="lead">A program can do several jobs at once: one downloads, one draws, one computes. The hard part: you do not decide the order between them. The same program may print two different things in two runs, and both are right.</p>
+<div class="callout goals"><ul>
+<li>start threads with Thread and Runnable</li><li>explain start versus run, and join</li><li>list the possible outputs of a program</li><li>recognize a race condition and show its cause</li>
+</ul></div>
+<h2>Starting</h2>
+<p>A process is a program with its own memory. A <strong>thread</strong> is an independent flow inside it: it has a call stack of its own but <strong>shares</strong> the objects (the heap) with the others.</p>
+<div data-widget="java" data-title="Two ways" data-any><pre>public class Main {
+  static class Counter extends Thread {              // 1. extend Thread
+    @Override public void run() {
+      for (int i = 1; i &lt;= 3; i++) System.out.println(getName() + " " + i);
+    }
+  }
+  static class Task implements Runnable {            // 2. implement Runnable (preferred)
+    @Override public void run() {
+      for (char c = 'a'; c &lt;= 'c'; c++) System.out.println("task " + c);
+    }
+  }
+
+  public static void main(String[] args) {
+    Thread x = new Counter(), y = new Thread(new Task());
+    x.start();
+    y.start();
+    new Thread(() -&gt; System.out.println("lambda")).start();
+    System.out.println("main ends");                 // probably among the first lines
+  }
+}</pre></div>
+<div class="callout why" data-label="Why Runnable?">
+<p>A class has a single superclass, and extending <code>Thread</code> uses it up. It also separates “the work” from “the worker”: the same task can go to a thread pool.</p>
+</div>
+<div data-widget="vary" data-title="start or run?"><pre>public class Main {
+  public static void main(String[] args) throws InterruptedException {
+    Thread t = new Thread(() -&gt; System.out.println(Thread.currentThread().getName()));
+    t.setName("worker");
+    t.⟪start()¦run()⟫;
+    t.⟪join()¦start()⟫;
+    System.out.println(t.isAlive());
+  }
+}</pre></div>
+<p><code>run()</code> is an ordinary method call: there is no new thread, <code>main</code> runs it. <code>start()</code> opens a new stack and <strong>returns at once</strong>. A second <code>start()</code> on the same object throws an <code>IllegalThreadStateException</code>.</p>
+
+<h2>Who sets the order?</h2>
+<p>The scheduler of the operating system. In the picture each row is a thread; “Another schedule” tries another decision of the scheduler. The order <strong>within</strong> a thread is always kept, the order between them changes.</p>
+<div data-widget="timeline" data-title="Two threads"><pre>public class Main {
+  static void work(String name) {
+    for (int i = 1; i &lt;= 3; i++) {
+      System.out.println(name + i);
+    }
+  }
+
+  public static void main(String[] args) {
+    new Thread(() -&gt; work("A")).start();
+    new Thread(() -&gt; work("B")).start();
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>One thread prints <code>A B</code>, the other <code>1 2</code>. Which output is <strong>impossible</strong>?</p>
+<ol>
+<li data-why="Both orders are kept.">1 A 2 B</li>
+<li data-why="The second may have started late.">A B 1 2</li>
+<li data-why="Right: 2 cannot come before 1.">A 2 1 B</li>
+<li data-why="Possible.">1 2 A B</li>
+</ol>
+<div class="explain">The possible outputs are all the <em>interleavings</em> of the two sequences: here C(4, 2) = 6.</div>
+</div>
+
+<h2 id="join">Sleeping and waiting</h2>
+<ul><li><code>Thread.sleep(ms)</code>: this thread pauses for <strong>at least</strong> that long; others go on.</li><li><code>t.join()</code>: the caller waits until <code>t</code> has finished.</li><li><code>t.interrupt()</code>: a polite “please stop”. A sleeping or waiting thread gets an <code>InterruptedException</code>.</li></ul>
+<div data-widget="timeline" data-title="main waits for the result"><pre>public class Main {
+  static class Sum extends Thread {
+    private final int from, to;
+    private long result;
+    Sum(int from, int to) { this.from = from; this.to = to; }
+    @Override public void run() {
+      for (int i = from; i &lt;= to; i++) result += i;
+      System.out.println("part " + result);
+    }
+  }
+
+  public static void main(String[] args) throws InterruptedException {
+    Sum a = new Sum(1, 5), b = new Sum(6, 10);
+    a.start();
+    b.start();
+    a.join();
+    b.join();                    // without join we might read 0
+    System.out.println("total " + (a.result + b.result));
+  }
+}</pre></div>
+<p>Splitting a big job into parts and adding them up at the end is the cleanest use of threads: none touches the data of another. If you write <code>a.start(); a.join(); b.start(); b.join();</code>, the program is right but <strong>sequential</strong>, and you gain nothing.</p>
+<h2>The life of a thread</h2>
+<table class="simple"><tbody><tr><td><code>NEW</code></td><td>created, not started</td></tr><tr><td><code>RUNNABLE</code></td><td>running, or waiting for its turn</td></tr><tr><td><code>BLOCKED</code></td><td>waiting for a <code>synchronized</code> lock</td></tr><tr><td><code>WAITING</code></td><td><code>join()</code>, <code>wait()</code></td></tr><tr><td><code>TIMED_WAITING</code></td><td><code>sleep(ms)</code>, <code>wait(ms)</code></td></tr><tr><td><code>TERMINATED</code></td><td><code>run</code> is over; it cannot be restarted</td></tr></tbody></table>
+<p>The program ends when the last <strong>non-daemon</strong> thread ends. <code>t.setDaemon(true)</code> (before starting!) means “do not wait for me”.</p>
+
+<h2 id="race">The race condition</h2>
+<p><code>count++</code> looks like one step but is three: <strong>read, add, write</strong>. If the scheduler cuts in between, one of two increments is lost. Be the scheduler: make the counter end at 1 instead of 2.</p>
+<div data-widget="race"></div>
+<div data-widget="java" data-title="Lost increments" data-any><pre>public class Main {
+  static int count = 0;
+
+  public static void main(String[] args) throws InterruptedException {
+    Runnable job = () -&gt; { for (int i = 0; i &lt; 500; i++) count++; };
+    Thread a = new Thread(job), b = new Thread(job);
+    a.start();
+    b.start();
+    a.join();
+    b.join();
+    System.out.println("expected 1000, got " + count);
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="Testing is not enough">
+<p>A race may show once in a thousand runs and vanish when a debugger slows things down. You find it not by trying but by <strong>thinking</strong>: “which data is shared by two threads and changed by at least one of them?”</p>
+</div>
+<p>The cure comes in the <a href="synchronization.en.html">next topic</a>: locks.</p>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> find the largest element by splitting the array among <code>n</code> threads. They should really run at the same time.</p>
+<div data-widget="exercise" data-name="parallelmax"><pre class="start">class MaxFinder {
+  private static class Part extends Thread {
+    private final int[] a;
+    private final int from, to;                // to not included
+    int best = Integer.MIN_VALUE;
+    Part(int[] a, int from, int to) { this.a = a; this.from = from; this.to = to; }
+    @Override public void run() {
+    }
+  }
+  static int max(int[] a, int n) throws InterruptedException {
+    return 0;
+  }
+}</pre><pre class="tests">    check("4 6 1 9 2, n = 2", 9, () -&gt; MaxFinder.max(new int[] {4, 6, 1, 9, 2}, 2));
+    check("the largest is last", 8, () -&gt; MaxFinder.max(new int[] {1, 2, 3, 4, 5, 6, 7, 8}, 3));
+    check("negative numbers", -2, () -&gt; MaxFinder.max(new int[] {-5, -2, -9}, 2));
+    check("n = 1", 7, () -&gt; MaxFinder.max(new int[] {7}, 1));
+    check("more threads than elements", 3, () -&gt; MaxFinder.max(new int[] {3, 1}, 5));</pre><pre class="solution">class MaxFinder {
+  private static class Part extends Thread {
+    private final int[] a;
+    private final int from, to;
+    int best = Integer.MIN_VALUE;
+    Part(int[] a, int from, int to) { this.a = a; this.from = from; this.to = to; }
+    @Override public void run() {
+      for (int i = from; i &lt; to; i++) best = Math.max(best, a[i]);
+    }
+  }
+  static int max(int[] a, int n) throws InterruptedException {
+    Part[] parts = new Part[n];
+    for (int i = 0; i &lt; n; i++) {
+      parts[i] = new Part(a, i * a.length / n, (i + 1) * a.length / n);
+      parts[i].start();                        // first start them all…
+    }
+    int best = Integer.MIN_VALUE;
+    for (Part p : parts) {
+      p.join();                                // …then wait
+      best = Math.max(best, p.best);
+    }
+    return best;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="threads"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Çizim ve etkileşim · Nesne Yönelimli Programlama</title>
+<meta name="description" content="paintComponent, koordinatlar, fare ve klavye, Timer ile hareket, menüler.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="drawing">
+<main><div class="content">
+
+<h1>Çizim ve etkileşim</h1>
+<p class="lead">Hazır düğmeler yetmediğinde tuvali siz boyarsınız. Bir şeyi unutmayın: çizmek için <em>siz</em> çağrı yapmazsınız. Swing, gerekli gördüğü anda sizden bütün resmi yeniden ister.</p>
+<div class="callout goals"><ul>
+<li>paintComponent yazmak ve repaint'in ne yaptığını açıklamak</li><li>Koordinatları ve sınırlayan kutuyu kullanmak</li><li>Fare, klavye ve pencere olaylarını dinlemek</li><li>Menü ve zamanlayıcı eklemek</li>
+</ul></div>
+<h2>paintComponent</h2>
+<p>Koordinatlar pikseldir; (0, 0) <strong>sol üst köşedir</strong> ve <strong>y aşağı doğru artar</strong>. Bir daireyi merkeziyle değil, onu saran kutunun sol üst köşesiyle verirsiniz.</p>
+<div data-widget="java" data-title="Yüz"><pre>import java.awt.*;
+import javax.swing.*;
+
+public class Main extends JPanel {
+  @Override protected void paintComponent(Graphics g) {
+    super.paintComponent(g);                      // arka planı temizler
+    int cx = getWidth() / 2, cy = getHeight() / 2, r = 70;
+    g.setColor(Color.YELLOW);
+    g.fillOval(cx - r, cy - r, 2 * r, 2 * r);     // x, y, genişlik, yükseklik
+    g.setColor(Color.BLACK);
+    g.drawOval(cx - r, cy - r, 2 * r, 2 * r);
+    g.fillOval(cx - 30, cy - 25, 14, 14);
+    g.fillOval(cx + 16, cy - 25, 14, 14);
+    g.drawArc(cx - 35, cy - 25, 70, 65, 200, 140);  // 200°'den başla, 140° dön
+    g.drawString("(0, 0)", 4, 14);
+  }
+
+  public static void main(String[] args) {
+    JFrame f = new JFrame("Face");
+    f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+    f.add(new Main());
+    f.setSize(260, 240);
+    f.setVisible(true);
+  }
+}</pre></div>
+<div class="callout key" data-label="Durumu sakla, repaint de, paintComponent'te çiz">
+<p>Tıklama geldiğinde hemen çizmeyin. Bir <strong>alanı</strong> değiştirin ve <code>repaint()</code> çağırın. <code>repaint()</code> “fırsat bulunca yeniden iste” demektir; Swing da <code>paintComponent</code>'i çağırır. Resmin tamamı alanlardan yeniden üretilebilmelidir.</p>
+</div>
+
+<h2 id="mouse">Fare ve klavye</h2>
+<div data-widget="java" data-title="Çizim defteri: tıklayıp sürükleyin"><pre>import java.awt.*;
+import java.awt.event.*;
+import java.util.*;
+import javax.swing.*;
+
+public class Main extends JPanel {
+  private final java.util.List&lt;Point&gt; points = new ArrayList&lt;&gt;();
+  private Color color = Color.BLUE;
+
+  Main() {
+    setBackground(Color.WHITE);
+    MouseAdapter mouse = new MouseAdapter() {        // yalnızca gerekenleri ez
+      @Override public void mousePressed(MouseEvent e) { points.add(e.getPoint()); repaint(); }
+      @Override public void mouseDragged(MouseEvent e) { points.add(e.getPoint()); repaint(); }
+    };
+    addMouseListener(mouse);
+    addMouseMotionListener(mouse);                   // sürükleme ayrı kaydedilir
+  }
+  void setColor(Color c) { color = c; repaint(); }
+  void clear() { points.clear(); repaint(); }
+
+  @Override protected void paintComponent(Graphics g) {
+    super.paintComponent(g);
+    g.setColor(color);
+    for (Point p : points) g.fillOval(p.x - 4, p.y - 4, 8, 8);
+  }
+
+  public static void main(String[] args) {
+    Main pad = new Main();
+    JPanel bar = new JPanel();
+    JButton red = new JButton("red"), blue = new JButton("blue"), clear = new JButton("clear");
+    red.addActionListener(e -&gt; pad.setColor(Color.RED));
+    blue.addActionListener(e -&gt; pad.setColor(Color.BLUE));
+    clear.addActionListener(e -&gt; pad.clear());
+    bar.add(red);
+    bar.add(blue);
+    bar.add(clear);
+
+    JFrame f = new JFrame("Sketch");
+    f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+    f.add(bar, BorderLayout.NORTH);
+    f.add(pad, BorderLayout.CENTER);
+    f.setSize(330, 280);
+    f.setVisible(true);
+  }
+}</pre></div>
+<div class="callout why" data-label="Dinleyici arayüzü mü, Adapter mı?">
+<p><code>MouseListener</code> 5, <code>WindowListener</code> 7 metot ister. <code>MouseAdapter</code> ve <code>WindowAdapter</code> hepsini boş gövdeyle hazır verir; siz yalnızca birini ezersiniz. <code>ActionListener</code>'ın adaptörü yoktur, çünkü tek metodu vardır.</p>
+</div>
+
+<h2 id="windows">Pencere kapanırken</h2>
+<table class="simple"><tbody><tr><td><code>HIDE_ON_CLOSE</code></td><td>varsayılan: gizler, program sürer</td></tr><tr><td><code>DISPOSE_ON_CLOSE</code></td><td>yalnızca bu pencereyi yok eder</td></tr><tr><td><code>EXIT_ON_CLOSE</code></td><td>programı bitirir</td></tr><tr><td><code>DO_NOTHING_ON_CLOSE</code></td><td>karar sizin: <code>windowClosing</code></td></tr></tbody></table>
+<div data-widget="java" data-title="Emin misiniz?"><pre>import java.awt.event.*;
+import javax.swing.*;
+
+public class Main {
+  public static void main(String[] args) {
+    JFrame f = new JFrame("Editor");
+    f.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+    f.addWindowListener(new WindowAdapter() {
+      @Override public void windowClosing(WindowEvent e) {
+        int answer = JOptionPane.showConfirmDialog(f, "Close without saving?", "Close", JOptionPane.YES_NO_OPTION);
+        if (answer == JOptionPane.YES_OPTION) System.exit(0);
+      }
+    });
+    f.add(new JTextArea("Close me with the button in the corner."));
+    f.setSize(330, 150);
+    f.setVisible(true);
+  }
+}</pre></div>
+
+<h2 id="menus">Menüler</h2>
+<p>Üç katman vardır: <code>JMenuBar</code> → <code>JMenu</code> → <code>JMenuItem</code>. Menü öğesi bir düğme gibidir: <code>ActionEvent</code> üretir. Bir <code>JMenu</code> başka bir menünün içine de konabilir.</p>
+<div data-widget="java" data-title="Küçük editör"><pre>import java.awt.*;
+import javax.swing.*;
+
+public class Main {
+  public static void main(String[] args) {
+    JFrame f = new JFrame("Editor");
+    f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+    JTextArea text = new JTextArea("Hello menus");
+
+    JMenu edit = new JMenu("Edit");
+    JMenuItem upper = new JMenuItem("Upper case"), clear = new JMenuItem("Clear");
+    upper.addActionListener(e -&gt; text.setText(text.getText().toUpperCase()));
+    clear.addActionListener(e -&gt; text.setText(""));
+    edit.add(upper);
+    edit.addSeparator();
+    edit.add(clear);
+
+    JMenu size = new JMenu("Size");
+    for (int s : new int[] {12, 18, 26}) {
+      JMenuItem item = new JMenuItem(s + " pt");
+      item.addActionListener(e -&gt; text.setFont(new Font("SansSerif", Font.BOLD, s)));
+      size.add(item);
+    }
+
+    JMenuBar bar = new JMenuBar();
+    bar.add(edit);
+    bar.add(size);
+    f.setJMenuBar(bar);
+    f.add(new JScrollPane(text));
+    f.setSize(330, 200);
+    f.setVisible(true);
+  }
+}</pre></div>
+
+<h2 id="timer">Hareket: Timer</h2>
+<p>Canlandırma, resmi azıcık değiştirip yeniden çizmektir. Döngü içinde <code>Thread.sleep</code> yazarsanız olay iş parçacığı uyur ve pencere donar. <code>javax.swing.Timer</code> her aralıkta bir <code>ActionEvent</code> gönderir ve arada pencereyi serbest bırakır.</p>
+<div data-widget="java" data-title="Seken top"><pre>import java.awt.*;
+import javax.swing.*;
+
+public class Main extends JPanel {
+  private int x = 20, y = 40, dx = 4, dy = 3;
+
+  void step() {
+    x += dx;
+    y += dy;
+    if (x &lt; 0 || x &gt; getWidth() - 24) dx = -dx;
+    if (y &lt; 0 || y &gt; getHeight() - 24) dy = -dy;
+    repaint();
+  }
+  @Override protected void paintComponent(Graphics g) {
+    super.paintComponent(g);
+    g.setColor(Color.MAGENTA);
+    g.fillOval(x, y, 24, 24);
+  }
+
+  public static void main(String[] args) {
+    Main ball = new Main();
+    Timer timer = new Timer(30, e -&gt; ball.step());
+    JButton stop = new JButton("Start / stop");
+    stop.addActionListener(e -&gt; { if (timer.isRunning()) timer.stop(); else timer.start(); });
+
+    JFrame f = new JFrame("Ball");
+    f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+    f.add(ball, BorderLayout.CENTER);
+    f.add(stop, BorderLayout.SOUTH);
+    f.setSize(300, 240);
+    f.setVisible(true);
+    timer.start();
+  }
+}</pre></div>
+<div class="quiz" data-answer="0">
+<p><code>super.paintComponent(g)</code> satırını silerseniz ne olur?</p>
+<ol>
+<li data-why="Doğru: arka planı temizleyen o satırdır.">Eski resimler silinmez: top arkasında iz bırakır.</li>
+<li data-why="Sizin çizdikleriniz yine çizilir.">Hiçbir şey çizilmez.</li>
+<li data-why="super çağrısı isteğe bağlıdır.">Derlenmez.</li>
+</ol>
+<div class="explain">Yukarıdaki topta deneyin.</div>
+</div>
+<h2>Alıştırma</h2>
+<div data-widget="drill" data-topic="drawing"></div>
+
+</div></main>
+</body>
+</html>

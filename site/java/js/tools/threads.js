@@ -2,7 +2,8 @@
 import { h, t, button, choice, show, tool } from "../../../shared/js/ui.js";
 import { compile } from "../lib/java/index.js";
 import { lanes, outcomes, Race, STEPS } from "../lib/threads.js";
-import { codeBlock, consoleBox, execute, problems } from "./java.js";
+import { consoleBox, execute, problems } from "./java.js";
+import { choices } from "./vary.js";
 
 const WHAT = { read: ["yazmaç ← count", "register ← count"], add: ["yazmaç + 1", "register + 1"], write: ["count ← yazmaç", "count ← register"] };
 export function race(host) {
@@ -24,10 +25,11 @@ export function race(host) {
 const STATE = { run: ["çalışabilir", "runnable"], blocked: ["kilit bekliyor", "blocked on a lock"], waiting: ["wait / join", "wait / join"], sleep: ["uyuyor", "sleeping"] };
 const MARK = { lock: "L", unlock: "U", notify: "n", notifyAll: "N", wait: "W", start: "▸" };
 export function timeline(host) {
-  const src = host.querySelector("pre").textContent.replace(/\s+$/, ""), { title } = host.dataset, { errors, program } = compile(src);
+  const code = choices(host.querySelector("pre").textContent.replace(/\s+$/, ""), () => go()), { title } = host.dataset;
   let seed = Number(host.dataset.seed ?? 1);
   const pic = h("div", {}), out = h("div", {}), say = h("p", { class: "small", role: "status" });
   const go = async () => {
+    const { errors, program } = compile(code.source());
     if (errors.length) { show(out, problems(errors)); return; }
     const m = await execute(program, { seed }), { lanes: L, length } = lanes(m), cut = Math.min(length, 70), W = 640, X = (a) => 96 + (Math.min(a, cut) / cut) * (W - 106), S = (tag, a, ...c) => h(`svg:${tag}`, a, ...c);
     show(pic, h("div", { class: "ch-legend" }, Object.entries(STATE).map(([k, n]) => h("span", {}, h("i", { class: `lane-${k}` }), t(...n)))), h("div", { class: "scroll-x" }, S("svg", { viewBox: `0 0 ${W} ${L.length * 34 + 8}`, class: "tool-svg", style: { minWidth: "560px" }, role: "img", "aria-label": t("İş parçacıklarının zaman çizelgesi", "Timeline of the threads") }, L.map((l, i) => S("g", { transform: `translate(0 ${i * 34 + 4})` }, S("text", { x: 90, y: 19, "text-anchor": "end" }, l.name.slice(0, 13)), l.spans.filter((s) => s.from < cut).map((s) => S("rect", { x: X(s.from), y: 5, width: Math.max(1, X(s.to) - X(s.from) - 1), height: 20, rx: 3, class: `lane-${s.state}` }, S("title", {}, t(...STATE[s.state])))), l.marks.filter((k) => k.at < cut && MARK[k.kind]).map((k) => S("text", { x: X(k.at) + 2, y: 19, class: "lane-mark" }, S("title", {}, k.kind), MARK[k.kind])))))));
@@ -36,6 +38,6 @@ export function timeline(host) {
     say.className = `small${m.status === "done" ? "" : " say no"}`;
   };
   host.replaceChildren();
-  tool(host, { title: title || t("Zaman çizelgesi", "Timeline"), sub: t("Aynı program, farklı zamanlamalar.", "The same program, different schedules."), body: [codeBlock(src, "numbered"), h("div", { class: "btn-row" }, button(t("Başka bir zamanlama", "Another schedule"), () => { seed++; go(); }, "small primary")), pic, say, out] });
+  tool(host, { title: title || t("Zaman çizelgesi", "Timeline"), sub: t("Aynı program, farklı zamanlamalar.", "The same program, different schedules."), body: [code.el, h("div", { class: "btn-row" }, button(t("Başka bir zamanlama", "Another schedule"), () => { seed++; go(); }, "small primary")), pic, say, out] });
   go();
 }

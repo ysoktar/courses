@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generics · Object-Oriented Programming</title>
+<meta name="description" content="Type parameters, generic classes and methods, erasure and what it forbids.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="generics">
+<main><div class="content">
+
+<h1>Generics</h1>
+<p class="lead">A box need not know what you put into it, but you want to know what you take out. A type parameter gives you both: you write one class and the compiler does the checking.</p>
+<div class="callout goals"><ul>
+<li>write classes, interfaces and methods with type parameters</li><li>use ArrayList and the wrapper types</li><li>explain what type erasure forbids</li>
+</ul></div>
+<h2>Why not just Object?</h2>
+<div class="jpair">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> <i class="j-t">Box</i> {                       <i class="j-c">// the old way</i></span><span class="jl">  <i class="j-k">private</i> <i class="j-t">Object</i> x;</span><span class="jl">  <i class="j-k">void</i> <i class="j-m">set</i>(<i class="j-t">Object</i> x) { <i class="j-k">this</i>.x = x; }</span><span class="jl">  <i class="j-t">Object</i> <i class="j-m">get</i>() { <i class="j-k">return</i> x; }</span><span class="jl">}</span><span class="jl"><i class="j-t">Box</i> b = <i class="j-k">new</i> <i class="j-t">Box</i>();</span><span class="jl">b.<i class="j-m">set</i>(<i class="j-s">"hi"</i>);</span><span class="jl"><i class="j-t">Integer</i> n = (<i class="j-t">Integer</i>) b.<i class="j-m">get</i>();    <i class="j-c">// compiles, blows up at run time</i></span></code></pre>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> <i class="j-t">Box</i>&lt;<i class="j-t">T</i>&gt; {                    <i class="j-c">// T: a type decided later</i></span><span class="jl">  <i class="j-k">private</i> <i class="j-t">T</i> x;</span><span class="jl">  <i class="j-k">void</i> <i class="j-m">set</i>(<i class="j-t">T</i> x) { <i class="j-k">this</i>.x = x; }</span><span class="jl">  <i class="j-t">T</i> <i class="j-m">get</i>() { <i class="j-k">return</i> x; }</span><span class="jl">}</span><span class="jl"><i class="j-t">Box</i>&lt;<i class="j-t">String</i>&gt; b = <i class="j-k">new</i> <i class="j-t">Box</i>&lt;&gt;();</span><span class="jl">b.<i class="j-m">set</i>(<i class="j-s">"hi"</i>);</span><span class="jl"><i class="j-t">Integer</i> n = b.<i class="j-m">get</i>();              <i class="j-c">// does not compile: the error shows at once</i></span></code></pre>
+</div>
+<p>That is what generics buy you: no casts, and errors move from run time to compile time.</p>
+<div data-widget="vary" data-title="What fits into the box?"><pre>public class Main {
+  static class Box&lt;T&gt; {
+    private T x;
+    Box(T x) { this.x = x; }            // no &lt;T&gt; on the constructor
+    T get() { return x; }
+    void set(T x) { this.x = x; }
+  }
+
+  public static void main(String[] args) {
+    Box&lt;⟪String¦Integer¦int¦Object⟫&gt; b = new Box&lt;&gt;(⟪"5"¦5⟫);
+    b.set(⟪"a"¦7¦'c'⟫);
+    System.out.println(b.get());
+  }
+}</pre></div>
+<div class="callout key" data-label="No primitive types">
+<p>A type argument must be a reference type: there is no <code>Box&lt;int&gt;</code>, only <code>Box&lt;Integer&gt;</code>. Java converts between <code>int</code> and <code>Integer</code> by itself (boxing), but turning a <code>null</code> <code>Integer</code> into an <code>int</code> throws a <code>NullPointerException</code>.</p>
+</div>
+
+<h2 id="arraylist">ArrayList</h2>
+<p>The generic class you will use most. Inside is an ordinary array; when it is full, a larger one is made and everything moves there. To you it is an array that can grow.</p>
+<table class="simple"><thead><tr><th>Array</th><th>ArrayList&lt;String&gt;</th></tr></thead><tbody><tr><td><code>a[i]</code></td><td><code>a.get(i)</code></td></tr><tr><td><code>a[i] = x</code></td><td><code>a.set(i, x)</code></td></tr><tr><td><code>a.length</code></td><td><code>a.size()</code></td></tr><tr><td>–</td><td><code>a.add(x)</code>, <code>a.add(i, x)</code>, <code>a.remove(i)</code>, <code>a.remove(x)</code></td></tr><tr><td>–</td><td><code>a.contains(x)</code>, <code>a.indexOf(x)</code> (they search with equals)</td></tr></tbody></table>
+<div data-widget="java" data-title="The two faces of remove" data-predict="3"><pre>import java.util.*;
+
+public class Main {
+  public static void main(String[] args) {
+    List&lt;Integer&gt; a = new ArrayList&lt;&gt;(List.of(3, 1, 2, 1));
+    a.remove(1);                        // position 1
+    System.out.println(a);
+    a.remove(Integer.valueOf(1));       // the value 1 (the first one)
+    System.out.println(a);
+    a.add(1, 9);
+    System.out.println(a + " " + a.indexOf(9));
+  }
+}</pre></div>
+
+<h2 id="methods">Generic methods</h2>
+<p>If only one method is independent of the type, write the parameter <strong>before the return type</strong>: <code>static &lt;T&gt; T last(T[] a)</code>. You need not name the type when calling; the compiler infers it from the arguments.</p>
+<div data-widget="java" data-title="The compiler finds the type"><pre>import java.util.*;
+
+public class Main {
+  static &lt;T&gt; T last(T[] a) { return a[a.length - 1]; }
+
+  static &lt;T&gt; void swap(T[] a, int i, int j) {
+    T t = a[i];
+    a[i] = a[j];
+    a[j] = t;
+  }
+  record Pair&lt;A, B&gt;(A first, B second) {                 // two type parameters
+    &lt;C&gt; Pair&lt;A, C&gt; withSecond(C c) { return new Pair&lt;&gt;(first, c); }
+  }
+
+  public static void main(String[] args) {
+    String[] s = {"a", "b", "c"};
+    String z = last(s);                                  // no cast needed
+    swap(s, 0, 2);
+    System.out.println(z + " " + Arrays.toString(s));
+    Pair&lt;String, Integer&gt; p = new Pair&lt;&gt;("Ada", 36);
+    System.out.println(p + " " + p.withSecond(1.5).second());
+  }
+}</pre></div>
+<div class="callout gotcha" data-label="int[] is not a T[]">
+<p><code>last(new int[] {1, 2})</code> does not compile, because T cannot be <code>int</code>. Use <code>Integer[]</code>.</p>
+</div>
+
+<h2 id="erasure">Type erasure</h2>
+<p>Type parameters exist <strong>for the compiler only</strong>. After compiling, <code>Box&lt;String&gt;</code> and <code>Box&lt;Integer&gt;</code> are the same <code>Box</code>, and T has become <code>Object</code> (or its bound). All the odd-looking restrictions follow from this:</p>
+<div data-widget="vary" data-title="What can you not do with T?"><pre>import java.util.*;
+
+public class Main {
+  static class Box&lt;T&gt; {
+    T x;
+    ⟪T make() { return x; }¦T make() { return new T(); }¦T[] make() { return new T[5]; }¦boolean make() { Object o = x; return o instanceof T; }¦static T make() { return null; }¦static &lt;U&gt; U make(U u) { return u; }¦List&lt;T&gt; make() { return new ArrayList&lt;T&gt;(); }⟫
+  }
+
+  public static void main(String[] args) {
+    ⟪Box&lt;String&gt; b = new Box&lt;&gt;();¦Box&lt;String&gt;[] b = new Box&lt;String&gt;[3];¦Box&lt;String&gt;[] b = new Box[3];⟫
+    System.out.println("ok");
+  }
+}</pre></div>
+<ul><li><code>new T()</code>, <code>new T[n]</code>, <code>instanceof T</code>: at run time nobody knows what T is.</li><li><code>static T x</code>: one shared field cannot be a String and an Integer at once. A static method declares its own parameter.</li><li><code>f(List&lt;String&gt;)</code> and <code>f(List&lt;Integer&gt;)</code> cannot live in one class: erased, both are <code>f(List)</code>.</li></ul>
+<div class="callout connect" data-label="If you really need an array">
+<p>The source of <code>ArrayList</code> does this too: it keeps an <code>Object[] items</code> and returns <code>(T) items[i]</code>. You get an “unchecked” warning, but that is fine as long as you put nothing but T into the array.</p>
+</div>
+<h2>Inheritance and interfaces</h2>
+<div data-widget="vary" data-title="Where does the T of the superclass come from?"><pre>public class Main {
+  static class Box&lt;T&gt; { T x; }
+  static class ⟪IntBox extends Box&lt;Integer&gt;¦IntBox&lt;T&gt; extends Box&lt;T&gt;¦IntBox&lt;A, T&gt; extends Box&lt;T&gt;¦IntBox extends Box&lt;T&gt;¦IntBox&lt;A&gt; extends Box&lt;T&gt;⟫ { }
+
+  public static void main(String[] args) {
+    Box&lt;Integer&gt; b = new IntBox⟪¦&lt;&gt;⟫();
+    b.x = 5;
+    System.out.println(b.x + 1);
+  }
+}</pre></div>
+<p>The rule is simple: the type you give the superclass is either a real type (<code>Integer</code>) or <strong>one of the subclass's own parameters</strong>. The same goes for interfaces: <code>class City implements Comparable&lt;City&gt;</code>.</p>
+<div class="quiz" data-answer="2">
+<p>Which is a valid declaration for <code>class Pair&lt;A, B&gt;</code>?</p>
+<ol>
+<li data-why="There are two parameters; give both."><code>Pair&lt;String&gt; p;</code></li>
+<li data-why="No primitive types."><code>Pair&lt;int, String&gt; p;</code></li>
+<li data-why="Right: a type argument may itself be parameterized."><code>Pair&lt;String, Pair&lt;Integer, String&gt;&gt; p;</code></li>
+<li data-why="Does not compile unless you have classes called A and B."><code>Pair&lt;A, B&gt; p;</code></li>
+</ol>
+<div class="explain">A bare <code>Pair p</code> (a raw type) compiles too, but you lose all the checking.</div>
+</div>
+<h2>Practice</h2>
+<p><strong>Write it:</strong> a generic stack. When it is full, double the array.</p>
+<div data-widget="exercise" data-name="stack"><pre class="start">import java.util.*;
+
+class Stack2&lt;T&gt; {
+  private Object[] items = new Object[2];
+  private int size = 0;
+
+  void push(T x) { }
+  T pop() { return null; }          // NoSuchElementException if empty
+  T peek() { return null; }         // null if empty
+  int size() { return size; }
+}</pre><pre class="tests">    check("push a, b, c; pop", "c b a", () -&gt; { Stack2&lt;String&gt; s = new Stack2&lt;&gt;(); s.push("a"); s.push("b"); s.push("c"); return s.pop() + " " + s.pop() + " " + s.pop(); });
+    check("100 push", "100 99", () -&gt; { Stack2&lt;Integer&gt; s = new Stack2&lt;&gt;(); for (int i = 0; i &lt; 100; i++) s.push(i); return s.size() + " " + s.peek(); });
+    check("peek does not remove", 1, () -&gt; { Stack2&lt;Integer&gt; s = new Stack2&lt;&gt;(); s.push(5); s.peek(); return s.size(); });
+    check("peek on empty", null, () -&gt; new Stack2&lt;Integer&gt;().peek());
+    fails("pop on empty", NoSuchElementException.class, () -&gt; new Stack2&lt;Integer&gt;().pop());</pre><pre class="solution">import java.util.*;
+
+class Stack2&lt;T&gt; {
+  private Object[] items = new Object[2];
+  private int size = 0;
+
+  void push(T x) {
+    if (size == items.length) items = Arrays.copyOf(items, 2 * size);
+    items[size++] = x;
+  }
+  @SuppressWarnings("unchecked")
+  T pop() {
+    if (size == 0) throw new NoSuchElementException();
+    T x = (T) items[--size];
+    items[size] = null;             // let the garbage collector have it
+    return x;
+  }
+  @SuppressWarnings("unchecked")
+  T peek() { return size == 0 ? null : (T) items[size - 1]; }
+  int size() { return size; }
+}</pre></div>
+<div data-widget="drill" data-topic="generics"></div>
+
+</div></main>
+</body>
+</html>

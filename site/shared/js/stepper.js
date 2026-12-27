@@ -4,7 +4,7 @@ import { h, t, button } from "./ui.js";
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /**
  * @param {(i: number) => void} draw  paints step i
- * @returns {{ el: HTMLElement, load(count: number, at?: number): void, at: number }}  load() starts a new list of steps
+ * @returns {{ el: HTMLElement, load(count: number, at?: number): void, play(): void, stop(): void, at: number }}  load() starts a new list of steps
  */
 export function stepper(draw, { speed = 700 } = {}) {
   let n = 0, i = 0, timer = 0;
@@ -22,5 +22,5 @@ export function stepper(draw, { speed = 700 } = {}) {
   };
   const el = h("div", { class: "stepper", onkeydown: (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d && e.target !== range) { e.preventDefault(); stop(); go(i + d); } } }, back, next, play, range, count);
   label();
-  return { el, load(length, at = 0) { stop(); n = length; range.max = n - 1; go(at); }, get at() { return i; } };
+  return { el, load(length, at = 0) { stop(); n = length; range.max = n - 1; go(at); }, play: start, stop, get at() { return i; } };
 }

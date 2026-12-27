@@ -59,6 +59,13 @@ export const COURSES = [
     logo: '<path d="M11 5C8.500 5 7.800 6.100 7.800 8.200v2.900c0 1.800-.9 2.900-2.800 2.900 1.900 0 2.800 1.100 2.800 2.900v2.900C7.800 21.900 8.500 23 11 23M17 5c2.500 0 3.200 1.100 3.200 3.200v2.900c0 1.800.9 2.900 2.800 2.900-1.900 0-2.800 1.100-2.800 2.900v2.900c0 2.100-.7 3.200-3.200 3.200" fill="none" stroke="var(--accent)" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="14" r="2.200" fill="var(--text-2)"/>',
   },
   {
+    id: "data-structures", code: "BİL 212", layout: "suffix", accent: ["#0e7490", "#38bdd8"],
+    title: "Veri Yapıları", title_en: "Data Structures", brand: "Veri Yapıları", brand_en: "Data Structures",
+    desc: "Diziden B ağacına ve çizgelere; kendi elinizle işlettiğiniz yapılar ve yanlarında adım adım ilerleyen Java kodu.",
+    desc_en: "From arrays to B-trees and graphs: structures you operate yourself, with the Java code moving beside them.",
+    logo: '<path d="M14 6.500 7 14M14 6.500l7 7.500M7 14l-3.200 7.500M7 14l3.600 7.500M21 14l-3.600 7.500" stroke="var(--text-2)" stroke-width="1.700"/><circle cx="14" cy="6" r="3.300" fill="var(--accent)"/><circle cx="7" cy="14" r="2.900" fill="var(--accent)"/><circle cx="21" cy="14" r="2.900" fill="var(--accent)"/><g fill="var(--text-2)"><circle cx="3.800" cy="22" r="2.300"/><circle cx="10.600" cy="22" r="2.300"/><circle cx="17.400" cy="22" r="2.300"/></g>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

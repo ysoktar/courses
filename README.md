@@ -63,6 +63,7 @@ The shared core, in `site/shared/js`:
 | `lecture.js`, `home.js`, `glossary-page.js`, `css/lecture.css` | the frame of a lecture course: its page layout, home page and glossary page |
 | `ui.js`, `stepper.js` | what its tools are built from: controls, stat tiles, line chart, step-by-step playback |
 | `practice.js`, `glossary.js` | its question generator, mock exams and terms in running text |
+| `../java/`, `css/java.css` | Java programs that run in the page: compiler, machine, editor, exercises ([more](courses/java/README.md#files)) |
 
 Shared code never imports from a course (a test checks it). `scripts/lib/site.mjs` lists every address of the site; the dev
 server and the build both use it. The build stamps heading ids, typesets the formulas of machine learning, chemistry and combinatorics, builds the search

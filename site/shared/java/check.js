@@ -276,7 +276,7 @@ export class Checker {
       this.context(cx, () => {
         if (st) for (const c of d.node.constants) this.guard(() => { c.ctor = this.pickCtor(d, cls(d), c.args, c.line, scope); if (c.body) { c.cd = this.declare(c.body, d, scope); c.cd.anonOf = cls(d); c.cd.isStatic = true; this.finish([c.cd], scope); } });
         for (const i of d.inits.filter((x) => x.static === st && !x.constants)) {
-          if (i.field) this.guard(() => { cx.at = i.field; this.init(i.field.init, i.field.type, scope); if (i.field.mods.has("final") && i.field.init.const !== undefined) i.field.const = convert(i.field.init.const, i.field.init.ty.n, i.field.type.n ?? i.field.init.ty.n); }); else this.guard(() => { cx.at = null; this.stmt(i.body, scope); });
+          if (i.field) this.guard(() => { cx.at = i.field; this.init(i.field.init, i.field.type, scope); if (i.field.mods.has("final") && this.constType(i.field.type) && i.field.init.const !== undefined) i.field.const = convert(i.field.init.const, i.field.init.ty.n, i.field.type.n ?? i.field.init.ty.n); }); else this.guard(() => { cx.at = null; this.stmt(i.body, scope); });
         }
       });
       if (st) { for (const f of d.fields) if (f.blank && f.mods.has("static") && !cx.da.has(f)) this.soft(f.line, `variable ${f.name} might not have been initialized`, "uninit"); } else d.fieldDa = cx.da;
@@ -346,7 +346,7 @@ export class Checker {
       const type = this.type(q.type, scope);
       if (type === VOID) err(q.line, "illegal start of expression", "type");
       const v = this.addVar(scope, { name: q.name, type, final: s.final, init: false, writes: 0, line: q.line }, q.line);
-      if (q.init) { this.init(q.init, type, scope); v.init = true; this.cx.da?.add(v); if (s.final && q.init.const !== undefined) v.const = convert(q.init.const, q.init.ty.n, type.n ?? q.init.ty.n); }
+      if (q.init) { this.init(q.init, type, scope); v.init = true; this.cx.da?.add(v); if (s.final && this.constType(type) && q.init.const !== undefined) v.const = convert(q.init.const, q.init.ty.n, type.n ?? q.init.ty.n); }
       return v;
     });
     return true;
@@ -534,6 +534,8 @@ export class Checker {
     if (isPrim(a) && isPrim(b) && isNum(a) && isNum(b)) return `incompatible types: possible lossy conversion from ${a.n} to ${b.n}`;
     return `incompatible types: ${this.T.show(a)} cannot be converted to ${this.T.show(b)}`;
   }
+  /** Only primitives and strings can be constants: a final Integer is an object. */
+  constType(t) { return isPrim(t) || this.T.isString(t); }
   /** int constants may go into byte, short and char when they fit. */
   narrows(e, to) { return e.const !== undefined && typeof e.const === "number" && ["int", "char", "short", "byte"].includes(e.ty.n) && ["byte", "short", "char"].includes(to.n) && convert(e.const, "int", to.n) === e.const; }
   assign(e, to, line, prefix = "") {

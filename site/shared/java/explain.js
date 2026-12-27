@@ -1,5 +1,5 @@
 // What the compiler's messages mean and what to do about them, by the kind (key) of the error.
-import { t } from "../../../../shared/js/i18n.js";
+import { t } from "../js/i18n.js";
 
 const EXPLAIN = {
   symbol: ["Derleyici bu adı bulamadı: yazım, büyük/küçük harf, eksik import ya da kapsam dışında kalmış bir değişken.", "The compiler does not know this name: a typo, upper and lower case, a missing import, or a variable that is out of scope."],

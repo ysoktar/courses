@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EXAMS } from "../../../site/java/js/mock-data.js";
-import { outcome } from "../../../site/java/js/drill-data.js";
+import { outcome } from "../../../site/shared/java/questions.js";
 import { NAV } from "../../../site/java/js/nav.js";
 
 const PAGES = new Map(NAV.flatMap((p) => p.items).map((p) => [p.id, p]));

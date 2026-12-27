@@ -1,5 +1,5 @@
 // Algorithms that run once over an input: sorts, scans with a stack, recursion traces, traversals, merging. Each returns frames.
-import { Recorder, placeTree, toneOf } from "./record.js";
+import { Recorder, placeTree, toneOf } from "../../../shared/stage/record.js";
 import { height, treeScene } from "./trees.js";
 
 const text = (id, x, y, s, tone) => ({ id, x, y, shape: "text", text: s, tone });

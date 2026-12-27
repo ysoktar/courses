@@ -1,5 +1,5 @@
-// Draws the scenes of lib/record.js. A node that keeps its id glides to its new place, and the edges follow it.
-import { h } from "../../../shared/js/ui.js";
+// Draws the scenes of record.js. A node that keeps its id glides to its new place, and the edges follow it.
+import { h } from "../js/ui.js";
 
 const s = (tag, a, ...c) => h(`svg:${tag}`, a, ...c), still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SIZE = { circle: [34, 34], cell: [46, 38], node: [58, 34], text: [40, 20], nil: [16, 16] };

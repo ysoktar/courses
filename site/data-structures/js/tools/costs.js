@@ -2,9 +2,9 @@
 // a red-black tree beside its (2,4) tree.
 import { h, t, button, chart, choice, field, fmt, sample, select, show, slider, stats, tool } from "../../../shared/js/ui.js";
 import { GROWTH, disk as onDisk, heights, lastFailure, measureLoad, pushes } from "../lib/costs.js";
-import { Recorder, placeTree } from "../lib/record.js";
+import { Recorder, placeTree } from "../../../shared/stage/record.js";
 import { redblack } from "../lib/trees.js";
-import { stage } from "./stage.js";
+import { stage } from "../../../shared/stage/stage.js";
 import { twin } from "../lib/twin.js";
 
 const SPAN = [[1e-9, "ns"], [1e-6, "µs"], [1e-3, "ms"], [1, "s"], [60, t("dk", "min")], [3600, t("saat", "h")], [86400, t("gün", "days")], [31557600, t("yıl", "years")]];

@@ -1,5 +1,5 @@
 // Arrays, linked lists, stack and queue: each operation as steps, next to the Java method it follows line by line.
-import { toneOf } from "./record.js";
+import { toneOf } from "../../../shared/stage/record.js";
 
 let uid = 0;
 const item = (v) => ({ v, id: `v${++uid}` });

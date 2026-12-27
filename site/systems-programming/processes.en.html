@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Processes · Systems Programming</title>
+<meta name="description" content="System calls, fork, exec and wait; zombies and orphans; how a shell runs a command.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="processes">
+<main><div class="content">
+
+<h1>Processes</h1>
+<p class="lead"><code>fork()</code> is called once and <strong>returns twice</strong>. From then on there are two processes walking through the same lines, unable to see each other's variables. Every command the shell runs is born like this.</p>
+<div class="callout goals"><ul>
+<li>tell parent from child by what fork returns</li>
+<li>count the processes after several forks</li>
+<li>use wait, exit and the exit status together</li>
+<li>run another program with the exec family</li>
+<li>explain zombies and orphans</li>
+</ul></div>
+<h2 id="process">Program and process</h2>
+<p>A program is a file on disk; a process is a <em>running</em> copy of it. Each process has its own memory, file descriptors, working directory, number (<strong>PID</strong>) and the number of its parent (<strong>PPID</strong>). <code>getpid()</code> and <code>getppid()</code> return these. The shell is the parent, its commands are the children.</p>
+<h2 id="fork">fork</h2>
+<div data-widget="c" data-title="Two separate memories" data-open="step" data-at="6" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  int x = 5;
+  pid_t pid = fork();
+  if (pid == 0) {              // the child: fork returned 0
+    x += 10;
+    printf("child:  x = %d\n", x);
+  } else {                     // the parent: it got the PID of the child
+    wait(NULL);
+    printf("parent: x = %d\n", x);
+  }
+  return 0;
+}</pre></div>
+<p>As you step, compare the stacks of the two processes: at the fork they were equal except for <code>pid</code>. The child changes its own <code>x</code>. Memory is not shared; for that you need a pipe (topic 19) or threads (topic 20).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>What did <code>fork()</code> return?</th><th>Who are you?</th></tr></thead><tbody><tr><td><code>0</code></td><td>the child (ask getpid for your PID)</td></tr><tr><td>positive</td><td>the parent; the value is the PID of the child</td></tr><tr><td><code>-1</code></td><td>the parent; no child was born (too many processes)</td></tr></tbody></table></div>
+<h3 id="count">How many processes?</h3>
+<p><strong>Every process</strong> that reaches a <code>fork</code> splits in two. n forks in a row without conditions make \(2^n\) processes. With conditions, draw the tree.</p>
+<figure class="draw">
+<svg viewBox="0 0 560 190" role="img" aria-label="Two forks in a row"><g fill="none" stroke-width="2.4"><path d="M30 30H520" stroke="var(--accent)"/><path d="M150 30C172 30 160 110 185 110H520M320 30C342 30 330 70 355 70H520M320 110C342 110 330 150 355 150H520" stroke="var(--text-2)"/></g><g fill="var(--accent)"><circle cx="150" cy="30" r="5"/><circle cx="320" cy="30" r="5"/><circle cx="320" cy="110" r="5"/></g><g font-size="13" fill="var(--text)"><text x="150" y="18" text-anchor="middle">fork</text><text x="320" y="18" text-anchor="middle">fork</text><text x="320" y="100" text-anchor="middle">fork</text><g fill="var(--text-2)"><text x="30" y="50">P</text><text x="196" y="130">C1</text><text x="420" y="24">P</text><text x="420" y="64">C2 (second child of P)</text><text x="420" y="104">C1</text><text x="420" y="144">G (grandchild of P)</text></g></g></svg>
+<figcaption><code>fork(); fork();</code>: two processes reach the second fork, so there are four at the end.</figcaption>
+</figure>
+<div data-widget="vary" data-title="How many lines?" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  ⟪fork(); fork();¦fork(); fork(); fork();¦if (fork() == 0) fork();¦for (int i = 0; i &lt; 3; i++) if (fork() == 0) break;¦fork() &amp;&amp; fork();¦fork() || fork();⟫
+  printf("x\n");
+  while (wait(NULL) &gt; 0);
+  return 0;
+}</pre></div>
+<div class="quiz" data-answer="3">
+<p>How many <em>children</em> does <code>for (i = 0; i &lt; 3; i++) fork();</code> give birth to (without the first process)?</p>
+<ol>
+<li data-why="The children go on with the loop too.">3</li>
+<li data-why="That is the total; leave out the first.">8</li>
+<li>7</li>
+<li data-why="Add 1 + 2 + 4.">6</li>
+</ol>
+<div class="explain">Each round doubles the number: 1 → 2 → 4 → 8. If only the parent should have children, the child has to leave the loop (<code>break</code> or <code>exit</code>).</div>
+</div>
+<h3 id="order">Whose turn?</h3>
+<p>The kernel chooses which process goes first; you <strong>may not assume</strong> an order. The button “Other orders” runs the same program in 60 different orders.</p>
+<div data-widget="c" data-title="One program, different outputs" data-open="orders" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  for (int i = 1; i &lt;= 3; i++)
+    if (fork() == 0) {
+      printf("child %d\n", i);
+      return 0;
+    }
+  while (wait(NULL) &gt; 0);
+  printf("all done\n");
+  return 0;
+}</pre></div>
+<div class="callout warning" data-label="printf and fork">
+<p><code>printf("a"); fork();</code> may print <code>a</code> <strong>twice</strong>: the letter is still in the buffer, and the buffer is copied too. Writing <code>\n</code> before the fork is enough on a terminal; if the output goes to a file you need <code>fflush(stdout)</code>.</p>
+</div>
+<h2 id="wait">exit and wait</h2>
+<p>The child leaves a number with <code>exit(n)</code> (or by returning from <code>main</code>). The parent waits with <code>wait(&amp;status)</code> for <strong>any</strong> child, with <code>waitpid(pid, &amp;status, 0)</code> for a certain one; −1 comes back when no children are left. <code>status</code> is not the code itself, it is packed:</p>
+<div data-widget="c" data-title="Carrying a result in the exit status" data-open="timeline" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  for (int i = 1; i &lt;= 2; i++)
+    if (fork() == 0) {
+      sleep(3 - i);
+      exit(i * 10);
+    }
+  int status, sum = 0;
+  pid_t pid;
+  while ((pid = wait(&amp;status)) &gt; 0) {
+    if (WIFEXITED(status)) {                    // did it end by itself?
+      printf("%d left %d\n", pid, WEXITSTATUS(status));
+      sum += WEXITSTATUS(status);
+    }
+  }
+  printf("sum %d\n", sum);
+  return 0;
+}</pre></div>
+<p>The code has only 8 bits (0–255); use a pipe for larger results. If a signal killed the process, <code>WIFEXITED</code> is 0 and <code>WTERMSIG(status)</code> gives the signal.</p>
+<h3 id="zombie">Zombies and orphans</h3>
+<ul><li><strong>Zombie:</strong> a child that has ended but whose parent has not called <code>wait</code> yet. Its memory is gone; only a row with its exit status is left. <code>ps</code> shows it as <code>&lt;defunct&gt;</code>; <code>kill -9</code> cannot kill it, it is dead already.</li><li><strong>Orphan:</strong> a child whose parent ended first. Process 1 adopts it and will <code>wait</code> for it.</li></ul>
+<h2 id="exec">exec: turning into another program</h2>
+<p><code>execv(path, argv)</code> makes no new process; it replaces the memory of <strong>this process</strong> with the new program. PID and open files stay. If it works it <strong>does not return</strong>, so the lines after it run only on failure. The argument array begins with the program name and ends with <code>NULL</code>.</p>
+<div data-widget="c" data-title="What the shell does" data-files="a.txt=pear|apple|fig" data-open="timeline" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  pid_t pid = fork();
+  if (pid == 0) {
+    char *args[] = {"sort", "-r", "a.txt", NULL};
+    execv("/bin/sort", args);
+    perror("execv");                 // only if it failed
+    exit(127);
+  }
+  int status;
+  waitpid(pid, &amp;status, 0);
+  printf("exit status %d\n", WEXITSTATUS(status));
+  return 0;
+}</pre></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Letter</th><th>Meaning</th><th>Example</th></tr></thead><tbody><tr><td><code>l</code></td><td>arguments one by one, NULL at the end</td><td><code>execl("/bin/ls", "ls", "-l", NULL)</code></td></tr><tr><td><code>v</code></td><td>arguments in an array</td><td><code>execv("/bin/ls", args)</code></td></tr><tr><td><code>p</code></td><td>look for the command in PATH</td><td><code>execvp("ls", args)</code></td></tr></tbody></table></div>
+<div class="quiz" data-answer="2">
+<p>What does <code>printf("1\n"); execlp("echo", "echo", "2", NULL); printf("3\n");</code> print?</p>
+<ol>
+<li data-why="exec does not return.">1 2 3</li>
+<li>1 2</li>
+<li data-why="Only if exec failed.">1 3</li>
+<li data-why="1 went to the screen with its newline.">2</li>
+</ol>
+<div class="explain">When exec succeeds the process is echo; the program with the third line is no longer in memory.</div>
+</div>
+<h2>Practice</h2>
+<p><strong>1.</strong> Let the parent make <code>n</code> children (<code>argv[1]</code>). Child i (1…n) leaves with the status <code>i * i</code>. The parent waits for all and prints the sum of the codes.</p>
+<div data-widget="exercise" data-name="prc-sum"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  int n = atoi(argv[1]), sum = 0;
+  printf("%d\n", sum);
+  return 0;
+}</pre><pre class="tests">=== n = 3 | 3
+=== n = 1 | 1
+=== n = 6 | 6</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  int n = atoi(argv[1]), sum = 0, status;
+  for (int i = 1; i &lt;= n; i++) {
+    pid_t pid = fork();
+    if (pid &lt; 0) { perror("fork"); return 1; }
+    if (pid == 0) exit(i * i);              // the child must not stay in the loop
+  }
+  while (wait(&amp;status) &gt; 0) sum += WEXITSTATUS(status);
+  printf("%d\n", sum);
+  return 0;
+}</pre></div>
+<p><strong>2.</strong> A small shell: read a <strong>file name</strong> per line; for each run <code>/bin/wc -l name</code> in a child, wait for it, then print <code>[status]</code>.</p>
+<div data-widget="exercise" data-name="prc-shell"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  char name[100];
+  setbuf(stdout, NULL);          // no buffer: what is printed goes out at once
+  while (scanf("%99s", name) == 1) {
+  }
+  return 0;
+}</pre><pre class="tests">=== two files | | a.txt¶b.txt
+// file a.txt: 1|2|3
+// file b.txt: x
+=== one is missing | | none¶a.txt
+// file a.txt: 1|2|3</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  char name[100];
+  setbuf(stdout, NULL);
+  while (scanf("%99s", name) == 1) {
+    pid_t pid = fork();
+    if (pid == 0) {
+      char *args[] = {"wc", "-l", name, NULL};
+      execv("/bin/wc", args);
+      perror("execv");
+      exit(127);
+    }
+    int status;
+    waitpid(pid, &amp;status, 0);
+    printf("[%d]\n", WEXITSTATUS(status));
+  }
+  return 0;
+}</pre></div>
+<div data-widget="drill" data-topic="processes"></div>
+
+</div></main>
+</body>
+</html>

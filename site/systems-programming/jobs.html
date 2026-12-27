@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fonksiyonlar ve arka plan işleri · Sistem Programlama</title>
+<meta name="description" content="return ile exit, yerel değişken, &amp;, jobs, wait ve kill.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="jobs">
+<main><div class="content">
+
+<h1>Fonksiyonlar ve iş yönetimi</h1>
+<p class="lead">Uzun süren bir komut uçbiriminizi kilitlemek zorunda değildir: onu arkaya atar, durdurur, öne çağırır ya da öldürürsünüz. Önce betikleri fonksiyonlara bölmeyi, sonra süreçlere söz geçirmeyi göreceğiz.</p>
+<div class="callout goals"><ul>
+<li>Kabuk fonksiyonu yazmak; return ile echo'nun farkını bilmek</li>
+<li>local değişken ve özyineleme kullanmak</li>
+<li>Komutu arka planda çalıştırmak, durdurmak, öne almak</li>
+<li>ps, kill, wait ve $! kullanmak</li>
+</ul></div>
+<h2 id="functions">Fonksiyonlar</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-m">greet</i>() {</span><span class="jl">  <i class="j-m">echo</i> <i class="j-s">"</i><i class="j-s">Hello</i><i class="j-s"> </i><i class="j-a">$1</i><i class="j-s">,</i><i class="j-s"> </i><i class="j-a">$#</i><i class="j-s"> </i><i class="j-s">argument</i><i class="j-s">(</i><i class="j-s">s</i><i class="j-s">)</i><i class="j-s">"</i></span><span class="jl">}</span><span class="jl"><i class="j-m">greet</i> Ada          <i class="j-c"># ayraç yok, virgül yok: komut gibi çağrılır</i></span></code></pre>
+<p>Fonksiyon argümanlarını tıpkı betik gibi alır: <code>$1</code>, <code>$#</code>, <code>"$@"</code>. İçerideyken bunlar fonksiyonunkilerdir, betiğinkiler değil. Çağrılmadan <strong>önce</strong> tanımlanmış olmalıdır.</p>
+<h3 id="return">return değer döndürmez</h3>
+<p><code>return n</code> yalnız bir <strong>çıkış kodu</strong> bırakır (0–255): “başardım mı?”. Bir <em>sonuç</em> vermek için <code>echo</code> ile yazdırır, çağıran yerde <code>$( )</code> ile toplarsınız.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-m">is_even</i>() { <i class="j-m">return</i> <i class="j-a">$((</i><i class="j-a">$1</i> % <i class="j-n">2</i>)); }        <i class="j-c"># 0 = evet</i></span><span class="jl"><i class="j-m">square</i>()  { <i class="j-m">echo</i> <i class="j-a">$((</i><i class="j-a">$1</i> * <i class="j-a">$1</i>)); }         <i class="j-c"># sonuç: yazdırılan metin</i></span><span class="jl">​</span><span class="jl"><i class="j-k">if</i> <i class="j-m">is_even</i> <i class="j-n">6</i>; <i class="j-k">then</i> <i class="j-m">echo</i> even; <i class="j-k">fi</i></span><span class="jl"><i class="j-a">s=</i><i class="j-a">$</i>(<i class="j-m">square</i> <i class="j-n">12</i>)</span><span class="jl"><i class="j-m">echo</i> <i class="j-a">$s</i></span></code></pre>
+<div class="quiz" data-answer="1">
+<p><code>f() { return 300; }; f; echo $?</code> ne yazdırır?</p>
+<ol>
+<li>44</li>
+<li data-why="Çıkış kodu bir bayttır.">300</li>
+<li data-why="Bash hata vermez, kırpar.">1</li>
+<li data-why="En büyüğe yuvarlanmaz.">255</li>
+</ol>
+<div class="explain">Kod 8 bittir: 300 mod 256 = 44. Sayı döndürmek için neden return kullanmadığımızın kanıtı.</div>
+</div>
+<h3 id="local">local</h3>
+<p>Kabuk değişkenleri varsayılan olarak <strong>herkese açıktır</strong>. Fonksiyon içinde <code>local</code> yazmazsanız çağıranın değişkenini ezersiniz. Özyinelemede bu ölümcüldür.</p>
+<div data-widget="terminal" data-files="fact=#!/bin/bash|fact() {|  local n=$1|  if [ $n -le 1 ]; then echo 1; return; fi|  local rest=$(fact $((n - 1)))|  echo $((n * rest))|}|n=100|fact 5|echo n=$n" data-try="bash fact;;sed -i 's/local //' fact;;bash fact;;cat fact" data-side="none" data-rows="13" data-title="local'i kaldırınca"></div>
+<p>Bu örnekte sonuç şans eseri yine doğru çıkar, çünkü <code>$( )</code> her çağrıyı <strong>ayrı bir süreçte</strong> çalıştırır; ama ana betikteki <code>n</code>'yi kontrol edin. Döngü içinde fonksiyon çağıran bir betikte aynı ihmal döngüyü bozar.</p>
+<div class="quiz" data-answer="2">
+<p><code>f() { i=9; }; for i in 1 2; do f; echo $i; done</code> ne yazdırır?</p>
+<ol>
+<li data-why="local yok, i ortaktır."><code>1 2</code></li>
+<li><code>9 9</code></li>
+<li data-why="for listeyi baştan belirler; i'yi değiştirmek döngüyü kısaltmaz."><code>9</code></li>
+</ol>
+<div class="explain">Her turda i önce 1 ya da 2 olur, sonra f onu 9 yapar. Listenin kendisi değişmez, bu yüzden iki tur döner.</div>
+</div>
+<h2 id="jobs">Ön plan, arka plan</h2>
+<p>Kabuk normalde komutun bitmesini bekler: komut <em>ön plandadır</em> ve klavye onundur. Sona <code>&amp;</code> koyarsanız beklemez.</p>
+<figure class="draw">
+<svg viewBox="0 0 560 190" role="img" aria-label="Bir işin üç durumu"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.6"><rect x="200" y="125" width="160" height="50" rx="10"/><rect x="390" y="22" width="160" height="50" rx="10"/></g><rect x="10" y="22" width="160" height="50" rx="10" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.8"/><g fill="none" stroke="var(--text-2)" stroke-width="1.8"><path d="M95 72C100 115 140 145 196 148m-9-4 9 4-8 6"/><path d="M364 148C420 145 460 115 465 76m-5 9 5-9 5 9"/><path d="M390 38H174m8-5-8 5 8 5"/><path d="M240 125C225 100 190 85 145 78m9-3-9 3 7 6"/></g><g font-size="14" text-anchor="middle" fill="var(--text)"><text x="90" y="52" font-weight="650">ön plan</text><text x="280" y="155" font-weight="650">durdurulmuş</text><text x="470" y="52" font-weight="650">arka plan</text><g font-size="13" font-family="var(--mono)"><text x="85" y="135">Ctrl-Z</text><text x="460" y="135">bg</text><text x="282" y="31">fg</text><text x="228" y="92">fg</text></g></g></svg>
+<figcaption>Komut <code>&amp;</code> ile doğrudan arka planda başlar. Üç durumdan da <code>kill</code> ile çıkılır.</figcaption>
+</figure>
+<div data-widget="terminal" data-try="sleep 100 &;;jobs;;ps;;echo $!;;sleep 50;;jobs;;bg;;jobs;;kill %1;;jobs;;fg" data-side="none" data-rows="15" data-title="İşler"></div>
+<p><code>sleep 50</code> çalışırken uçbirimin altındaki <kbd>Ctrl-Z</kbd> düğmesine basın: süreç ölmez, <strong>durur</strong>. <code>bg</code> onu arka planda sürdürür, <code>fg</code> öne alır, <kbd>Ctrl-C</kbd> bitirir. Birden çok iş varsa <code>%1</code>, <code>%2</code> ile seçersiniz.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Komut</th><th>Ne yapar?</th></tr></thead><tbody><tr><td><code>ps</code>, <code>ps -ef</code></td><td>bu uçbirimin süreçleri, bütün süreçler</td></tr><tr><td><code>jobs</code></td><td>bu kabuğun işleri</td></tr><tr><td><code>kill PID</code>, <code>kill %1</code></td><td>SIGTERM gönderir: “lütfen bit”</td></tr><tr><td><code>kill -9 PID</code></td><td>SIGKILL gönderir: karşı koyulamaz, temizlik de yapılamaz</td></tr><tr><td><code>wait</code>, <code>wait PID</code></td><td>arka plandakiler (ya da o süreç) bitene kadar bekler</td></tr><tr><td><code>nohup cmd &amp;</code></td><td>uçbirim kapansa da sürer; çıktısı <code>nohup.out</code>'a gider</td></tr></tbody></table></div>
+<h2 id="wait">Betikte paralel iş: $! ve wait</h2>
+<p><code>$!</code> arka plana en son atılan sürecin PID'sidir. İşlerinizi başlatır, hepsini <code>wait</code> ile toplarsınız: üç saniyelik üç iş dokuz değil, üç saniye sürer.</p>
+<div data-widget="terminal" data-files="par=#!/bin/bash|work() { sleep $1; echo &quot;$1 done&quot;; return $1; }|work 3 & a=$!|work 1 & b=$!|echo started|wait $a; echo &quot;a: $?&quot;|wait $b; echo &quot;b: $?&quot;" data-try="cat par;;bash par;;time sleep 1" data-side="none" data-rows="14"></div>
+<div class="quiz" data-answer="3">
+<p>Yukarıdaki betikte çıktı sırası nedir?</p>
+<ol>
+<li data-why="1 saniyelik iş önce biter."><code>started, 3 done, a: 3, 1 done, b: 1</code></li>
+<li data-why="&amp; ile başlatılanlar beklenmez."><code>3 done, 1 done, started, …</code></li>
+<li><code>started, 1 done, 3 done, a: 3, b: 1</code></li>
+<li data-why="Betik önce a'yı bekliyor."><code>started, 1 done, b: 1, 3 done, a: 3</code></li>
+</ol>
+<div class="explain">İşler koştukları sürede yazar; betik ise wait sırasına uyar. b çoktan bitmiştir ama kodu saklanır, wait onu hemen verir.</div>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>1.</strong> <code>gcd a b</code> fonksiyonunu özyinelemeli yazın (Öklid: <code>gcd(a, b) = gcd(b, a mod b)</code>, b = 0 olunca a) ve betiğin iki argümanının en büyük ortak bölenini yazdırın.</p>
+<div data-widget="exercise" data-name="job-gcd" data-kind="sh"><pre class="start">#!/bin/bash
+gcd() {
+  echo $1
+}
+gcd "$1" "$2"</pre><pre class="tests">=== 12 18 | 12 18
+=== 17 5 | 17 5
+=== 0 9 | 0 9
+=== 1071 462 | 1071 462</pre><pre class="solution">#!/bin/bash
+gcd() {
+  if [ $2 -eq 0 ]; then
+    echo $1
+  else
+    gcd $2 $(($1 % $2))
+  fi
+}
+gcd "$1" "$2"</pre></div>
+<p><strong>2.</strong> <code>walk dizin girinti</code> fonksiyonu, dizindeki her öğeyi girintisiyle yazdırsın; dizinse iki boşluk daha girintiyle içine insin. Betik <code>$1</code>'den başlasın.</p>
+<div data-widget="exercise" data-name="job-walk" data-kind="sh" data-setup="lab"><pre class="start">#!/bin/bash
+walk() {
+  local f
+  for f in "$1"/*; do
+    echo "$2${f##*/}"        # ${f##*/}: son / işaretinden sonrası
+  done
+}
+walk "$1" ""</pre><pre class="tests">=== .. | ..
+=== new | new
+=== ../blue | ../blue</pre><pre class="solution">#!/bin/bash
+walk() {
+  local f
+  for f in "$1"/*; do
+    echo "$2${f##*/}"
+    if [ -d "$f" ]; then
+      walk "$f" "$2  "
+    fi
+  done
+}
+walk "$1" ""</pre></div>
+<p><strong>3.</strong> Argüman olarak verilen her süreyi <code>sleep</code> ile <strong>aynı anda</strong> bekletin, hepsi bitince <code>all done</code> yazın. Her iş bitince <code>süre</code>'sini yazsın; böylece çıktı küçükten büyüğe sıralanır.</p>
+<div data-widget="exercise" data-name="job-sleepsort" data-kind="sh"><pre class="start">#!/bin/bash
+for s in "$@"; do
+  sleep $s
+  echo $s
+done
+echo all done</pre><pre class="tests">=== 2 1 0.5 | 2 1 0.5
+=== 0.3 1.5 0.9 | 0.3 1.5 0.9</pre><pre class="solution">#!/bin/bash
+for s in "$@"; do
+  { sleep $s; echo $s; } &amp;
+done
+wait
+echo all done</pre></div>
+<div data-widget="drill" data-topic="jobs"></div>
+
+</div></main>
+</body>
+</html>

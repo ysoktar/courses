@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C alıştırmaları · Sistem Programlama</title>
+<meta name="description" content="İşaretçiler, dosyalar, bellek, listeler ve süreçler; testli ve kısıtlı sorular.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="c-exercises">
+<main><div class="content">
+
+<h1>C alıştırmaları</h1>
+<p class="lead">Konuların sonundakilerden daha uzun, birkaç konuyu birleştiren sorular. Testler sonuçtan başka sızıntıya, sınır aşımına ve sorunun kısıtlarına da bakar: “döngü yok”, “tek açılış”, “sabit ek bellek” gibi.</p>
+<h2 id="text">İşaretçi ve metin</h2>
+<p><strong>1.</strong> <code>swapCase</code>: büyük harfleri küçük, küçükleri büyük yapsın. <strong>Hiç değişken bildirmeyin</strong>; parametrenin kendisi yürüyebilir.</p>
+<div data-widget="exercise" data-name="ce-case" data-limit="vars:0"><pre class="start">void swapCase(char *s) {
+}</pre><pre class="tests">=== "Hello, C99!"
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = "Hello, C99!"; swapCase(s); puts(s); }
+=== ""
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = ""; swapCase(s); printf("[%s]\n", s); }
+=== "azAZ[`{@"
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = "azAZ[`{@"; swapCase(s); puts(s); }</pre><pre class="solution">void swapCase(char *s) {
+  for (; *s; s++)
+    if (*s &gt;= 'a' &amp;&amp; *s &lt;= 'z') *s += 'A' - 'a';
+    else if (*s &gt;= 'A' &amp;&amp; *s &lt;= 'Z') *s += 'a' - 'A';
+}</pre></div>
+<p><strong>2.</strong> <code>squeeze</code>: art arda gelen boşlukları teke indirsin, baştakileri ve sondakileri atsın. Ek dizi kullanmadan, tek geçişte.</p>
+<div data-widget="exercise" data-name="ce-squeeze" data-limit="loops:1"><pre class="start">void squeeze(char *s) {
+}</pre><pre class="tests">=== "  a   bc  d "
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = "  a   bc  d "; squeeze(s); printf("[%s]\n", s); }
+=== "x"
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = "x"; squeeze(s); printf("[%s]\n", s); }
+=== "    "
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = "    "; squeeze(s); printf("[%s]\n", s); }</pre><pre class="solution">void squeeze(char *s) {
+  char *to = s, *start = s;                 // okuyan s, yazan to
+  for (; *s; s++)
+    if (*s != ' ' || (to &gt; start &amp;&amp; to[-1] != ' ')) *to++ = *s;
+  if (to &gt; start &amp;&amp; to[-1] == ' ') to--;
+  *to = '\0';
+}</pre></div>
+<p><strong>3.</strong> <code>pack</code>: “aaabcc” → “a3bc2”. Yeni metni tam boyunda ayırıp döndürsün (tekrar sayısı 9'u geçmez).</p>
+<div data-widget="exercise" data-name="ce-pack" data-limit="clean"><pre class="start">#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+char *pack(const char *s) {
+  return NULL;
+}</pre><pre class="tests">=== "aaabcc"
+#include &lt;stdio.h&gt;
+int main(void) { char *p = pack("aaabcc"); if (p) puts(p); free(p); }
+=== "xyz"
+#include &lt;stdio.h&gt;
+int main(void) { char *p = pack("xyz"); if (p) puts(p); free(p); }
+=== ""
+#include &lt;stdio.h&gt;
+int main(void) { char *p = pack(""); if (p) printf("[%s]\n", p); free(p); }</pre><pre class="solution">#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+char *pack(const char *s) {
+  size_t need = 1;
+  for (const char *p = s; *p; ) {           // önce boyu ölç
+    const char *q = p;
+    while (*q == *p) q++;
+    need += q - p &gt; 1 ? 2 : 1;
+    p = q;
+  }
+  char *out = malloc(need), *w = out;
+  if (out == NULL) return NULL;
+  while (*s) {
+    const char *q = s;
+    while (*q == *s) q++;
+    *w++ = *s;
+    if (q - s &gt; 1) *w++ = '0' + (q - s);
+    s = q;
+  }
+  *w = '\0';
+  return out;
+}</pre></div>
+<h2 id="files">Dosyalar</h2>
+<p><strong>4.</strong> <code>upperCopy</code>: <code>from</code> dosyasını harfleri büyütülmüş olarak <code>to</code>'ya kopyalasın, kopyaladığı <strong>satır</strong> sayısını döndürsün. <code>from</code> açılamazsa −1; bu durumda <code>to</code> oluşmasın.</p>
+<div data-widget="exercise" data-name="ce-copy" data-limit="clean"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;ctype.h&gt;
+int upperCopy(const char *from, const char *to) {
+  return -1;
+}</pre><pre class="tests">=== iki satır
+// file a.txt: Hello|c is 50
+#include &lt;stdlib.h&gt;
+int main(void) { int n = upperCopy("a.txt", "b.txt"), c; printf("%d\n", n); FILE *f = fopen("b.txt", "r"); while (f &amp;&amp; (c = fgetc(f)) != EOF) putchar(c); if (f) fclose(f); return 0; }
+=== dosya yok
+int main(void) { int n = upperCopy("none", "b.txt"); FILE *f = fopen("b.txt", "r"); printf("%d %s\n", n, f ? "made" : "not made"); if (f) fclose(f); return 0; }</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;ctype.h&gt;
+int upperCopy(const char *from, const char *to) {
+  FILE *in = fopen(from, "r"), *out;
+  int c, lines = 0;                         // int: EOF -1'dir
+  if (in == NULL) return -1;
+  if ((out = fopen(to, "w")) == NULL) { fclose(in); return -1; }
+  while ((c = fgetc(in)) != EOF) {
+    fputc(toupper(c), out);
+    if (c == '\n') lines++;
+  }
+  fclose(in);
+  fclose(out);
+  return lines;
+}</pre></div>
+<p><strong>5.</strong> İkili <code>stock.bin</code> dosyasında art arda <code>Item</code>'lar var. <code>sell</code>: <code>i</code>. kaydın (0'dan) <code>count</code>'unu <code>n</code> azaltsın; dosyayı <strong>bir kez</strong> açın ve \(O(1)\) iş yapın. Kayıt yoksa ya da stok yetmiyorsa 0, yoksa 1.</p>
+<div data-widget="exercise" data-name="ce-stock" data-limit="loops:0 clean"><pre class="start">#include &lt;stdio.h&gt;
+typedef struct { char name[12]; int count; } Item;
+int sell(const char *file, int i, int n) {
+  return 0;
+}</pre><pre class="tests">=== sat
+int main(void) { Item a[3] = {{"pen", 10}, {"book", 4}, {"bag", 1}}; FILE *f = fopen("stock.bin", "wb"); fwrite(a, sizeof a[0], 3, f); fclose(f); int r = sell("stock.bin", 1, 3); f = fopen("stock.bin", "rb"); printf("%d:", r); while (fread(a, sizeof a[0], 1, f) == 1) printf(" %s %d", a[0].name, a[0].count); printf("\n"); fclose(f); return 0; }
+=== olmaz
+int main(void) { Item a[2] = {{"pen", 10}, {"book", 4}}; FILE *f = fopen("stock.bin", "wb"); fwrite(a, sizeof a[0], 2, f); fclose(f); int r = sell("stock.bin", 1, 5), q = sell("stock.bin", 2, 1), z = sell("stock.bin", 0, 10); f = fopen("stock.bin", "rb"); printf("%d %d %d:", r, q, z); while (fread(a, sizeof a[0], 1, f) == 1) printf(" %s %d", a[0].name, a[0].count); printf("\n"); fclose(f); return 0; }</pre><pre class="solution">#include &lt;stdio.h&gt;
+typedef struct { char name[12]; int count; } Item;
+int sell(const char *file, int i, int n) {
+  Item x;
+  int ok = 0;
+  FILE *f = fopen(file, "rb+");             // oku ve yaz, silme
+  if (f == NULL) return 0;
+  if (fseek(f, i * (long) sizeof x, SEEK_SET) == 0 &amp;&amp; fread(&amp;x, sizeof x, 1, f) == 1 &amp;&amp; x.count &gt;= n) {
+    x.count -= n;
+    fseek(f, -(long) sizeof x, SEEK_CUR);   // okumak bir kayıt ilerletmişti
+    ok = fwrite(&amp;x, sizeof x, 1, f) == 1;
+  }
+  fclose(f);
+  return ok;
+}</pre></div>
+<p><strong>6.</strong> Program: <code>argv[1]</code> dosyasında, içinde <code>argv[2]</code> geçen satırları numarasıyla yazsın: <code>3: metin</code> (küçük bir <code>grep -n</code>). Satırlar 200 karakterden kısadır. Argüman sayısı yanlışsa <code>stderr</code>'e kullanım yazıp 2 ile çıkın.</p>
+<div data-widget="exercise" data-name="ce-grep" data-limit="clean"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+int main(int argc, char *argv[]) {
+  return 0;
+}</pre><pre class="tests">=== an | a.txt an
+// file a.txt: banana|cherry|mango|kiwi
+=== bulunamaz | a.txt zz
+// file a.txt: banana|cherry
+=== argüman eksik | a.txt
+// file a.txt: banana</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+int main(int argc, char *argv[]) {
+  char line[200];
+  FILE *f;
+  if (argc != 3) {
+    fprintf(stderr, "usage: %s file text\n", argv[0]);
+    return 2;
+  }
+  if ((f = fopen(argv[1], "r")) == NULL) { perror(argv[1]); return 1; }
+  for (int n = 1; fgets(line, sizeof line, f); n++)
+    if (strstr(line, argv[2])) printf("%d: %s", n, line);
+  fclose(f);
+  return 0;
+}</pre></div>
+<h2 id="memory">Bellek ve bağlı yapılar</h2>
+<p><strong>7.</strong> Üç boyutlu dinamik dizi: <code>make3</code>, <code>m × n × k</code> <code>int</code>'i sıfırlanmış olarak ayırsın (<code>a[x][y][z]</code> çalışsın), <code>free3</code> tamamını geri versin.</p>
+<div data-widget="exercise" data-name="ce-cube" data-limit="clean"><pre class="start">#include &lt;stdlib.h&gt;
+int ***make3(int m, int n, int k) {
+  return NULL;
+}
+void free3(int ***a, int m, int n) {
+}</pre><pre class="tests">=== 2×3×4
+#include &lt;stdio.h&gt;
+int main(void) { int ***a = make3(2, 3, 4), s = 0; if (!a) return 1; a[1][2][3] = 7; a[0][1][0] = 5; for (int x = 0; x &lt; 2; x++) for (int y = 0; y &lt; 3; y++) for (int z = 0; z &lt; 4; z++) s += a[x][y][z] * (x + y + z + 1); printf("%d\n", s); free3(a, 2, 3); return 0; }
+=== 1×1×1
+#include &lt;stdio.h&gt;
+int main(void) { int ***a = make3(1, 1, 1); if (!a) return 1; printf("%d\n", a[0][0][0]); free3(a, 1, 1); return 0; }</pre><pre class="solution">#include &lt;stdlib.h&gt;
+int ***make3(int m, int n, int k) {
+  int ***a = malloc(m * sizeof *a);
+  for (int x = 0; x &lt; m; x++) {
+    a[x] = malloc(n * sizeof *a[x]);
+    for (int y = 0; y &lt; n; y++) a[x][y] = calloc(k, sizeof *a[x][y]);
+  }
+  return a;
+}
+void free3(int ***a, int m, int n) {
+  for (int x = 0; x &lt; m; x++) {
+    for (int y = 0; y &lt; n; y++) free(a[x][y]);
+    free(a[x]);
+  }
+  free(a);
+}</pre></div>
+<p><strong>8.</strong> Çift yönlü listeden <code>key</code> anahtarlı düğümü silin (varsa 1, yoksa 0).</p>
+<div data-widget="exercise" data-name="ce-dll" data-limit="clean"><pre class="start">#include &lt;stdlib.h&gt;
+typedef struct node { int key; struct node *next, *prev; } Node;
+int removeKey(Node **head, int key) {
+  return 0;
+}</pre><pre class="tests">=== orta, baş, son
+#include &lt;stdio.h&gt;
+static Node *add(Node *h, int k) { Node *n = malloc(sizeof *n); n-&gt;key = k; n-&gt;prev = NULL; n-&gt;next = h; if (h) h-&gt;prev = n; return n; }
+static void show(Node *l) { Node *e = NULL; for (Node *p = l; p; p = p-&gt;next) { printf("%d ", p-&gt;key); e = p; } printf("|"); for (; e; e = e-&gt;prev) printf(" %d", e-&gt;key); printf("\n"); }
+int main(void) { Node *l = NULL; for (int i = 5; i &gt; 0; i--) l = add(l, i); printf("%d ", removeKey(&amp;l, 3)); show(l); printf("%d ", removeKey(&amp;l, 1)); show(l); printf("%d ", removeKey(&amp;l, 5)); show(l); while (l) { Node *n = l-&gt;next; free(l); l = n; } return 0; }
+=== yok; tek düğüm
+#include &lt;stdio.h&gt;
+int main(void) { Node *l = malloc(sizeof *l); l-&gt;key = 4; l-&gt;next = l-&gt;prev = NULL; int a = removeKey(&amp;l, 9), b = removeKey(&amp;l, 4), c = l == NULL; printf("%d %d %d\n", a, b, c); while (l) { Node *n = l-&gt;next; free(l); l = n; } return 0; }</pre><pre class="solution">#include &lt;stdlib.h&gt;
+typedef struct node { int key; struct node *next, *prev; } Node;
+int removeKey(Node **head, int key) {
+  Node *n = *head;
+  while (n != NULL &amp;&amp; n-&gt;key != key) n = n-&gt;next;
+  if (n == NULL) return 0;
+  if (n-&gt;prev != NULL) n-&gt;prev-&gt;next = n-&gt;next;
+  else *head = n-&gt;next;                     // ilk düğümdü
+  if (n-&gt;next != NULL) n-&gt;next-&gt;prev = n-&gt;prev;
+  free(n);
+  return 1;
+}</pre></div>
+<p><strong>9.</strong> Klavyeden gelen kelimeleri (sayısı belli değil, her biri 50 karakterden kısa) okuyup <strong>ters sırayla</strong> yazdırın. Her kelime için tam boyunda yer ayırın, sonunda her şeyi geri verin.</p>
+<div data-widget="exercise" data-name="ce-words" data-limit="clean need:malloc"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+int main(void) {
+  char w[50];
+  while (scanf("%49s", w) == 1) printf("%s\n", w);
+  return 0;
+}</pre><pre class="tests">=== dört kelime | | one two¶three¶four
+=== girdi yok</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+typedef struct node { char *word; struct node *next; } Node;
+int main(void) {
+  char w[50];
+  Node *top = NULL;                         // yığıt: son giren ilk çıkar
+  while (scanf("%49s", w) == 1) {
+    Node *n = malloc(sizeof *n);
+    n-&gt;word = malloc(strlen(w) + 1);
+    strcpy(n-&gt;word, w);
+    n-&gt;next = top;
+    top = n;
+  }
+  while (top != NULL) {
+    Node *next = top-&gt;next;
+    printf("%s\n", top-&gt;word);
+    free(top-&gt;word);                        // önce metin, sonra düğüm
+    free(top);
+    top = next;
+  }
+  return 0;
+}</pre></div>
+<h2 id="processes">Süreç, sinyal, boru, iş parçacığı</h2>
+<p><strong>10.</strong> Program <code>argv</code>'de verilen her dosya için sırayla <code>/bin/head -n 1</code> çalıştırsın (her biri ayrı bir çocukta, biri bitmeden öteki başlamasın). Sonunda kaçının 0 dışında bir kodla bittiğini <code>N failed</code> diye yazsın.</p>
+<div data-widget="exercise" data-name="ce-head"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  printf("0 failed\n");
+  return 0;
+}</pre><pre class="tests">=== a.txt b.txt | a.txt b.txt
+// file a.txt: first|second
+// file b.txt: uno|due
+=== biri yok | none a.txt gone
+// file a.txt: first|second</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  int failed = 0, status;
+  for (int i = 1; i &lt; argc; i++) {
+    pid_t pid = fork();
+    if (pid &lt; 0) { perror("fork"); return 1; }
+    if (pid == 0) {
+      execl("/bin/head", "head", "-n", "1", argv[i], NULL);
+      perror("execl");
+      exit(127);
+    }
+    waitpid(pid, &amp;status, 0);
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) failed++;
+  }
+  printf("%d failed\n", failed);
+  return 0;
+}</pre></div>
+<p><strong>11.</strong> Ebeveyn, girdiden okuduğu her kelimeyi 64 baytlık bloklar hâlinde bir boruya yazsın. Çocuk her kelimeyi <strong>tersten</strong> yazdırsın. Girdi bitince ikisi de düzgünce bitsin.</p>
+<div data-widget="exercise" data-name="ce-pipe"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+#define LEN 64
+int main(void) {
+  char w[LEN];
+  int fd[2];
+  pipe(fd);
+  return 0;
+}</pre><pre class="tests">=== üç kelime | | abc hello¶x
+=== girdi yok</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+#define LEN 64
+int main(void) {
+  char w[LEN];
+  int fd[2];
+  if (pipe(fd) &lt; 0) { perror("pipe"); return 1; }
+  pid_t pid = fork();
+  if (pid &lt; 0) { perror("fork"); return 1; }
+  if (pid == 0) {
+    close(fd[1]);
+    while (read(fd[0], w, LEN) == LEN) {
+      for (int i = strlen(w) - 1; i &gt;= 0; i--) putchar(w[i]);
+      putchar('\n');
+    }
+    close(fd[0]);
+    exit(0);
+  }
+  close(fd[0]);
+  memset(w, 0, LEN);
+  while (scanf("%63s", w) == 1) write(fd[1], w, LEN);
+  close(fd[1]);                             // çocuk 0 okusun
+  wait(NULL);
+  return 0;
+}</pre></div>
+<p><strong>12.</strong> Süre tutan program: <code>SIGUSR1</code> her geldiğinde <code>again</code> yazıp 3 saniyelik süreyi baştan başlatsın; 3 saniye sessizlik olursa <code>time is up</code> yazıp 13 koduyla çıksın. Yalnız <code>setup</code>'ı ve işleyicileri yazın; test, birkaç kez sinyal gönderen bir çocuk doğurur.</p>
+<div data-widget="exercise" data-name="ce-timer"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+
+void setup(void) {
+}</pre><pre class="tests">=== iki sinyal
+int main(void) { setup(); if (fork() == 0) { alarm(0); for (int i = 0; i &lt; 2; i++) { sleep(2); kill(getppid(), SIGUSR1); } _exit(0); } for (int i = 0; i &lt; 20; i++) pause(); return 0; }
+=== hiç sinyal yok
+int main(void) { setup(); if (fork() == 0) { alarm(0); for (int i = 0; i &lt; 0; i++) { sleep(1); kill(getppid(), SIGUSR1); } _exit(0); } for (int i = 0; i &lt; 20; i++) pause(); return 0; }
+=== dört sinyal
+int main(void) { setup(); if (fork() == 0) { alarm(0); for (int i = 0; i &lt; 4; i++) { sleep(1); kill(getppid(), SIGUSR1); } _exit(0); } for (int i = 0; i &lt; 20; i++) pause(); return 0; }</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+
+void again(int sig) {
+  printf("again\n");
+  alarm(3);                                 // eskisi iptal olur
+}
+void up(int sig) {
+  printf("time is up\n");
+  exit(13);
+}
+void setup(void) {
+  signal(SIGUSR1, again);
+  signal(SIGALRM, up);
+  alarm(3);
+}</pre></div>
+<p><strong>13.</strong> <code>multiply</code>: <code>C = A·B</code> (\(M\times N\) ile \(N\times K\)) çarpımının <strong>her sütununu ayrı bir iş parçacığı</strong> hesaplasın.</p>
+<div data-widget="exercise" data-name="ce-product" data-limit="need:pthread_create,pthread_join"><pre class="start">#include &lt;pthread.h&gt;
+#define M 2
+#define N 3
+#define K 2
+int A[M][N] = {{1, 2, 3}, {4, 5, 6}}, B[N][K], C[M][K];
+void multiply(void) {
+}</pre><pre class="tests">=== birim benzeri
+#include &lt;stdio.h&gt;
+int main(void) { B[0][0] = B[1][1] = 1; multiply(); printf("%d %d / %d %d\n", C[0][0], C[0][1], C[1][0], C[1][1]); return 0; }
+=== 1 … 6
+#include &lt;stdio.h&gt;
+int main(void) { for (int i = 0; i &lt; N; i++) for (int j = 0; j &lt; K; j++) B[i][j] = i * K + j + 1; multiply(); printf("%d %d / %d %d\n", C[0][0], C[0][1], C[1][0], C[1][1]); return 0; }</pre><pre class="solution">#include &lt;pthread.h&gt;
+#define M 2
+#define N 3
+#define K 2
+int A[M][N] = {{1, 2, 3}, {4, 5, 6}}, B[N][K], C[M][K];
+static void *column(void *arg) {
+  int j = *(int *) arg;
+  for (int i = 0; i &lt; M; i++) {
+    int s = 0;                              // yerel toplam: kilit gerekmez
+    for (int n = 0; n &lt; N; n++) s += A[i][n] * B[n][j];
+    C[i][j] = s;
+  }
+  return NULL;
+}
+void multiply(void) {
+  pthread_t t[K];
+  int id[K];
+  for (int j = 0; j &lt; K; j++) {
+    id[j] = j;
+    pthread_create(&amp;t[j], NULL, column, &amp;id[j]);
+  }
+  for (int j = 0; j &lt; K; j++) pthread_join(t[j], NULL);
+}</pre></div>
+<div class="callout note" data-label="Süre tutun">
+<p>Sınavda bir fonksiyona 10–15 dakika düşer. Kâğıda yazıp buraya geçirin; derleme hatalarınızı sayın. Sayı düştükçe hazırsınız demektir.</p>
+</div>
+
+</div></main>
+</body>
+</html>

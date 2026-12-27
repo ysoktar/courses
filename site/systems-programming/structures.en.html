@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Structures · Systems Programming</title>
+<meta name="description" content="struct, alignment and padding, the -> operator, typedef, enum and union.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="structures">
+<main><div class="content">
+
+<h1>Structures</h1>
+<p class="lead">A <code>struct</code> is like a class without methods, with one important difference: <code>b = a</code> copies <strong>everything inside</strong> and not a reference. You move the box itself, not its address.</p>
+<div class="callout goals"><ul>
+<li>define structures and reach members with . and -></li>
+<li>compute padding and predict sizeof</li>
+<li>know the difference between passing a structure and its address</li>
+<li>use typedef, enum and union</li>
+</ul></div>
+<h2 id="define">Definition and use</h2>
+<div data-widget="c" data-title="Copy and address" data-open="step" data-at="6"><pre>#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+struct person {               // a new type: no memory yet
+  char name[8];
+  int age;
+};
+int main(void) {
+  struct person a = {"Ada", 36};
+  struct person b = a;        // all bytes are copied
+  struct person *p = &amp;a;
+  p-&gt;age++;                   // the same as (*p).age++
+  strcpy(b.name, "Bob");
+  printf("%s %d, %s %d\n", a.name, a.age, b.name, b.age);
+  return 0;
+}</pre></div>
+<p>From a variable you reach a member with <code>.</code>, from a pointer with <code>-&gt;</code>. <code>*p.age</code> does not work: the dot binds before the star. Structures cannot be compared with <code>==</code>; you compare the members one by one.</p>
+<div class="callout warning" data-label="A shallow copy">
+<p>If the member is <code>char name[8]</code>, the letters are copied. If it is <code>char *name</code>, only the <strong>arrow</strong> is copied and both structures share one text.</p>
+</div>
+<h2 id="padding">Why is sizeof more than the sum?</h2>
+<p>The processor wants to read an <code>int</code> from an address divisible by 4, a <code>double</code> or pointer from one divisible by 8 (<em>alignment</em>). The compiler <strong>may not change the order</strong> of the members, so it puts empty bytes in between (<em>padding</em>). Two rules are enough:</p>
+<ol><li>Each member begins at the first free place divisible by its alignment.</li><li>The total is rounded up to the largest alignment; otherwise the second element of an array would be out of line.</li></ol>
+<div data-widget="struct" data-title="Look at the bytes"><pre>char c;
+int x;
+char d;
+double y;
+short s;</pre></div>
+<div class="quiz" data-answer="2">
+<p>What is the size if you order the members above from large to small (<code>double, int, short, char, char</code>)?</p>
+<ol>
+<li data-why="That is the size of the order given.">32</li>
+<li>16</li>
+<li data-why="Compute: 8 + 4 + 2 + 1 + 1.">24</li>
+<li data-why="The total has to be a multiple of 8.">17</li>
+</ol>
+<div class="explain">8 + 4 + 2 + 1 + 1 = 16 with no gaps. Ordering from large to small keeps the padding least.</div>
+</div>
+<h2 id="functions">Passing to a function</h2>
+<div data-widget="vary" data-title="Who got the raise?"><pre>#include &lt;stdio.h&gt;
+typedef struct { int id; double pay; } Worker;
+⟪void raise(Worker w) { w.pay *= 2; }¦void raise(Worker *w) { w-&gt;pay *= 2; }¦Worker raise(Worker w) { w.pay *= 2; return w; }⟫
+int main(void) {
+  Worker e = {7, 100};
+  ⟪raise(e);¦raise(&amp;e);¦e = raise(e);⟫
+  printf("%.0f\n", e.pay);
+  return 0;
+}</pre></div>
+<p>Passing by value copies all the bytes at each call. For large structures hand over the address; <code>const Worker *w</code> if it will not change. A structure with an array inside is the only way to pass an array <em>by value</em>.</p>
+<h2 id="typedef">typedef</h2>
+<p><code>typedef</code> gives an existing type a <strong>second name</strong>: <code>typedef unsigned long size_t;</code>. For structures it saves you from writing <code>struct</code> each time. In a structure that points to its own kind you need the tag as well, because in that line the second name does not exist yet:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">typedef</i> <i class="j-k">struct</i> node {</span><span class="jl">  <i class="j-t">int</i> value;</span><span class="jl">  <i class="j-k">struct</i> node *next;        <i class="j-c">// Node *next; does not compile here</i></span><span class="jl">} Node;</span></code></pre>
+<h2 id="enum">enum</h2>
+<p>It names integer constants: the first is 0, each one more; you may write values yourself. It goes well with <code>switch</code>. It does not print its name; for that you keep an array of texts.</p>
+<div data-widget="c" data-title="Named constants" data-open="run"><pre>#include &lt;stdio.h&gt;
+enum state { READY, RUNNING, WAITING = 10, DONE };
+const char *text(enum state s) {
+  switch (s) {
+    case READY:   return "ready";
+    case RUNNING: return "running";
+    case WAITING: return "waiting";
+    default:      return "done";
+  }
+}
+int main(void) {
+  enum state s = DONE;
+  printf("%d %s, %d %s\n", s, text(s), RUNNING, text(RUNNING));
+  return 0;
+}</pre></div>
+<h2 id="union">union</h2>
+<p>It is written like a <code>struct</code>, but all members use <strong>the same bytes</strong>. Its size is that of the largest member, and only one is valid at a time. C does not know which; you put an <code>enum</code> beside it.</p>
+<div data-widget="c" data-title="The same four bytes" data-open="run"><pre>#include &lt;stdio.h&gt;
+union four { unsigned int i; float f; unsigned char b[4]; };
+int main(void) {
+  union four u;
+  u.f = 1.0f;
+  printf("%08x:", u.i);
+  for (int k = 0; k &lt; 4; k++) printf(" %02x", u.b[k]);     // the smallest byte first: little-endian
+  printf("\n%zu\n", sizeof u);
+  return 0;
+}</pre></div>
+<div class="callout example" data-label="A tagged union: polymorphism in C">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">typedef</i> <i class="j-k">struct</i> {</span><span class="jl">  <i class="j-k">enum</i> { CIRCLE, RECT } kind;                   <i class="j-c">// which one is valid?</i></span><span class="jl">  <i class="j-k">union</i> {</span><span class="jl">    <i class="j-t">double</i> radius;</span><span class="jl">    <i class="j-k">struct</i> { <i class="j-t">double</i> w, h; } box;</span><span class="jl">  };</span><span class="jl">} Shape;</span><span class="jl">​</span><span class="jl"><i class="j-t">double</i> <i class="j-m">area</i>(<i class="j-k">const</i> Shape *s) {</span><span class="jl">  <i class="j-k">return</i> s-&gt;kind == CIRCLE ? <i class="j-n">3.14159</i> * s-&gt;radius * s-&gt;radius</span><span class="jl">                           : s-&gt;box.w * s-&gt;box.h;</span><span class="jl">}</span></code></pre>
+<p>It is the hand-written form of what you did in Java with subclasses and overriding.</p>
+</div>
+<h2>Practice</h2>
+<p><strong>1.</strong> <code>addTime</code>: add <code>min</code> minutes to <code>t</code>; at the end of the day it goes round to 00:00 (<code>min</code> ≥ 0).</p>
+<div data-widget="exercise" data-name="st-time"><pre class="start">typedef struct { int hour, min; } Time;
+void addTime(Time *t, int min) {
+}</pre><pre class="tests">=== 09:50 + 25
+#include &lt;stdio.h&gt;
+int main(void) { Time t = {9, 50}; addTime(&amp;t, 25); printf("%02d:%02d\n", t.hour, t.min); }
+=== 23:59 + 1
+#include &lt;stdio.h&gt;
+int main(void) { Time t = {23, 59}; addTime(&amp;t, 1); printf("%02d:%02d\n", t.hour, t.min); }
+=== 00:00 + 3000
+#include &lt;stdio.h&gt;
+int main(void) { Time t = {0, 0}; addTime(&amp;t, 3000); printf("%02d:%02d\n", t.hour, t.min); }</pre><pre class="solution">typedef struct { int hour, min; } Time;
+void addTime(Time *t, int min) {
+  int all = (t-&gt;hour * 60 + t-&gt;min + min) % (24 * 60);   // first turn it into one unit
+  t-&gt;hour = all / 60;
+  t-&gt;min = all % 60;
+}</pre></div>
+<p><strong>2.</strong> <code>best</code>: return the <strong>address</strong> of the student with the highest average (midterm 40%, final 60%); if equal, the earlier one.</p>
+<div data-widget="exercise" data-name="st-best"><pre class="start">typedef struct { char name[12]; int mid, fin; } Student;
+Student *best(Student *a, int n) {
+  return a;
+}</pre><pre class="tests">=== three students
+#include &lt;stdio.h&gt;
+int main(void) { Student a[] = {{"ada", 90, 60}, {"can", 50, 95}, {"ece", 70, 70}}; printf("%s\n", best(a, 3)-&gt;name); }
+=== a tie
+#include &lt;stdio.h&gt;
+int main(void) { Student a[] = {{"x", 10, 10}, {"y", 60, 60}, {"z", 60, 60}}; printf("%s\n", best(a, 3)-&gt;name); }
+=== one person
+#include &lt;stdio.h&gt;
+int main(void) { Student a[] = {{"solo", 0, 0}}; printf("%s\n", best(a, 1)-&gt;name); }</pre><pre class="solution">typedef struct { char name[12]; int mid, fin; } Student;
+static int score(const Student *s) { return s-&gt;mid * 4 + s-&gt;fin * 6; }    // no need to divide
+Student *best(Student *a, int n) {
+  Student *top = a;
+  for (Student *p = a + 1; p &lt; a + n; p++)
+    if (score(p) &gt; score(top)) top = p;
+  return top;
+}</pre></div>
+<div data-widget="drill" data-topic="structures"></div>
+
+</div></main>
+</body>
+</html>

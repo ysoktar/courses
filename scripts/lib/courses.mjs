@@ -49,6 +49,7 @@ const TERMS = {
   combinatorics: (lang) => lectureTerms("combinatorics", lang),
   java: (lang) => lectureTerms("java", lang),
   "data-structures": (lang) => lectureTerms("data-structures", lang),
+  "systems-programming": (lang) => lectureTerms("systems-programming", lang),
   spanish: async () => {
     const { vocabulary, verbs } = await load("spanish/content.js");
     const seen = new Set(), out = [];

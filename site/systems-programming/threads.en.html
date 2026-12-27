@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threads · Systems Programming</title>
+<meta name="description" content="How they differ from processes, pthread_create and join, races and locks.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="threads">
+<main><div class="content">
+
+<h1>Threads</h1>
+<p class="lead">Processes live in separate houses and write letters. Threads live in one house: they share everything, talking is free, and they break each other's plates. This topic is about the price of sharing.</p>
+<div class="callout goals"><ul>
+<li>use pthread_create and pthread_join</li>
+<li>pass an argument to a thread and get a result back</li>
+<li>show a race condition step by step</li>
+<li>protect a critical section with a mutex and avoid deadlock</li>
+</ul></div>
+<h2 id="compare">What do they share?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Process (fork)</th><th>Thread</th></tr></thead><tbody><tr><td>global variables, heap</td><td>a copy</td><td><strong>shared</strong></td></tr><tr><td>open files</td><td>inherited</td><td>shared</td></tr><tr><td>stack (local variables)</td><td>a copy</td><td>each has its own</td></tr><tr><td>if one crashes</td><td>the others go on</td><td><strong>the whole process dies</strong></td></tr><tr><td>exchanging data</td><td>pipes, signals, files</td><td>directly, but with a lock</td></tr></tbody></table></div>
+<h2 id="create">Start and wait</h2>
+<div data-widget="c" data-title="Two threads" data-open="step" data-at="5" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;pthread.h&gt;
+int a[4] = {1, 2, 3, 4};             // shared memory
+void *twice(void *arg) {
+  int *p = arg;
+  p[0] *= 2;
+  p[1] *= 2;
+  return NULL;
+}
+int main(void) {
+  pthread_t t1, t2;
+  pthread_create(&amp;t1, NULL, twice, &amp;a[0]);
+  pthread_create(&amp;t2, NULL, twice, &amp;a[2]);
+  pthread_join(t1, NULL);
+  pthread_join(t2, NULL);
+  printf("%d %d %d %d\n", a[0], a[1], a[2], a[3]);
+  return 0;
+}</pre></div>
+<p>The signature of a thread function is fixed: <code>void *f(void *)</code>. The fourth argument is handed to it as it is. <code>pthread_join</code> is what <code>waitpid</code> is for processes. <strong>If you forget it</strong>, <code>main</code> returns and all threads stop halfway with the process. Compile with <code>-pthread</code>.</p>
+<h3 id="args">The trap of the argument</h3>
+<p>If you hand over the <strong>address</strong> of the loop variable, all threads look at the same box, and read it while you are counting it up. Give each one its own box.</p>
+<div data-widget="vary" data-title="Who has which number?" data-seed="3" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;pthread.h&gt;
+void *show(void *arg) {
+  printf("%d ", *(int *) arg);
+  return NULL;
+}
+int main(void) {
+  pthread_t t[3];
+  int id[3];
+  for (int i = 0; i &lt; 3; i++) {
+    id[i] = i;
+    pthread_create(&amp;t[i], NULL, show, ⟪&amp;i¦&amp;id[i]⟫);
+  }
+  for (int i = 0; i &lt; 3; i++) pthread_join(t[i], NULL);
+  printf("\n");
+  return 0;
+}</pre></div>
+<h3 id="result">Getting a result</h3>
+<p>Most comfortable is a <code>struct</code> with input and result: the thread writes the result into it and you read it <strong>after</strong> <code>join</code>. It can also <code>return</code> a pointer (<code>pthread_join(t, &amp;p)</code>), but not the address of a local variable: its stack goes with it.</p>
+<div data-widget="c" data-title="A sum in four parts" data-open="run" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;pthread.h&gt;
+#define T 4
+typedef struct { const int *from, *to; long sum; } Part;
+
+void *add(void *arg) {
+  Part *p = arg;
+  p-&gt;sum = 0;
+  for (const int *x = p-&gt;from; x &lt; p-&gt;to; x++) p-&gt;sum += *x;
+  return NULL;
+}
+int main(void) {
+  static int a[1000];
+  pthread_t t[T];
+  Part part[T];
+  long total = 0;
+  for (int i = 0; i &lt; 1000; i++) a[i] = i + 1;
+  for (int i = 0; i &lt; T; i++) {
+    part[i].from = a + i * 250;
+    part[i].to = a + (i + 1) * 250;
+    pthread_create(&amp;t[i], NULL, add, &amp;part[i]);
+  }
+  for (int i = 0; i &lt; T; i++) {
+    pthread_join(t[i], NULL);
+    total += part[i].sum;              // after join: safe
+  }
+  printf("%ld\n", total);
+  return 0;
+}</pre></div>
+<h2 id="race">Race conditions</h2>
+<p><code>count++</code> looks like one action but is three: read memory, add one, write memory. If two threads read the same value, one of the increments is <strong>lost</strong>.</p>
+<figure class="draw">
+<svg viewBox="0 0 560 170" role="img" aria-label="A lost increment"><g stroke="var(--border)" stroke-width="1"><path d="M110 46H540M110 86H540M110 126H540"/></g><g font-size="13" fill="var(--text)"><g font-weight="650"><text x="10" y="51">thread 1</text><text x="10" y="91">thread 2</text><text x="10" y="131">count</text></g></g><g font-size="13" font-family="var(--mono)" text-anchor="middle"><g fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.4"><rect x="120" y="32" width="76" height="28" rx="6"/><rect x="290" y="32" width="76" height="28" rx="6"/><rect x="376" y="32" width="76" height="28" rx="6"/></g><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.4"><rect x="205" y="72" width="76" height="28" rx="6"/><rect x="376" y="72" width="76" height="28" rx="6"/><rect x="461" y="72" width="76" height="28" rx="6"/></g><g fill="var(--text)"><text x="158" y="51">read 5</text><text x="328" y="51">+1</text><text x="414" y="51">write 6</text><text x="243" y="91">read 5</text><text x="414" y="91">+1</text><text x="499" y="91">write 6</text><text x="158" y="131">5</text><text x="243" y="131">5</text><text x="414" y="131">6</text><text x="499" y="131" fill="var(--critical)" font-weight="700">6</text></g></g><path d="M120 155H535m-8-5 8 5-8 5" stroke="var(--text-2)" stroke-width="1.4" fill="none"/><text x="60" y="160" font-size="12" fill="var(--text-2)">time</text></svg>
+<figcaption>Two increments were done, the counter rose by one: the second had read the old value.</figcaption>
+</figure>
+<div data-widget="c" data-title="What should it be, what is it?" data-open="orders" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;pthread.h&gt;
+int count = 0;
+void *work(void *arg) {
+  for (int i = 0; i &lt; 100; i++) count++;
+  return NULL;
+}
+int main(void) {
+  pthread_t a, b;
+  pthread_create(&amp;a, NULL, work, NULL);
+  pthread_create(&amp;b, NULL, work, NULL);
+  pthread_join(a, NULL);
+  pthread_join(b, NULL);
+  printf("%d\n", count);
+  return 0;
+}</pre></div>
+<p>The worst of it is that the mistake shows only <em>sometimes</em>. A correct output does not prove that there is no race.</p>
+<h2 id="mutex">The mutex</h2>
+<p>The lines that touch shared data are called a <strong>critical section</strong>. A mutex is a key: whoever <code>lock</code>s goes in, the next waits at the door, <code>unlock</code> puts the key back. <strong>Everyone</strong> who touches the shared variable has to use the same mutex; one line that does not makes the protection worthless.</p>
+<div data-widget="vary" data-title="Where does the lock belong?" data-seed="7" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;pthread.h&gt;
+int count = 0;
+pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
+void *work(void *arg) {
+  for (int i = 0; i &lt; 200; i++) {
+    ⟪count++;¦pthread_mutex_lock(&amp;m); count++; pthread_mutex_unlock(&amp;m);¦pthread_mutex_lock(&amp;m); int c = count; pthread_mutex_unlock(&amp;m); count = c + 1;⟫
+  }
+  return NULL;
+}
+int main(void) {
+  pthread_t a, b;
+  pthread_create(&amp;a, NULL, work, NULL);
+  pthread_create(&amp;b, NULL, work, NULL);
+  pthread_join(a, NULL); pthread_join(b, NULL);
+  printf("%d\n", count);
+  return 0;
+}</pre></div>
+<p>The third choice is instructive: there is a lock, but it is opened <strong>between reading and writing</strong>; the race is still there. The lock has to cover <em>all</em> of what must not be split. And no more than that: if everybody waits at the door, there is no point in using threads.</p>
+<div class="quiz" data-answer="2">
+<p>Which of these does <em>not</em> cause a race?</p>
+<ol>
+<li data-why="Both may read the same head and one node is lost.">Two threads add to the same linked list</li>
+<li>Each writes to a different element of an array</li>
+<li data-why="One writer is enough.">One writes <code>x</code> while the other reads it</li>
+</ol>
+<div class="explain">A race takes three things: the same place, the same time, at least one writer. Writing to different places needs no lock; that is the secret of “let one thread compute each row”.</div>
+</div>
+<h3 id="deadlock">Deadlock</h3>
+<p>If there are two mutexes and two threads take them <strong>in opposite order</strong>, each may wait for ever for the one the other holds. The cure is simple: let everyone take the mutexes <em>in the same order</em>.</p>
+<div data-widget="c" data-title="It hangs in some orders" data-open="orders" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;pthread.h&gt;
+pthread_mutex_t a = PTHREAD_MUTEX_INITIALIZER, b = PTHREAD_MUTEX_INITIALIZER;
+void *one(void *arg) {
+  pthread_mutex_lock(&amp;a);
+  pthread_mutex_lock(&amp;b);
+  printf("one ");
+  pthread_mutex_unlock(&amp;b);
+  pthread_mutex_unlock(&amp;a);
+  return NULL;
+}
+void *two(void *arg) {
+  pthread_mutex_lock(&amp;b);            // the opposite order
+  pthread_mutex_lock(&amp;a);
+  printf("two ");
+  pthread_mutex_unlock(&amp;a);
+  pthread_mutex_unlock(&amp;b);
+  return NULL;
+}
+int main(void) {
+  pthread_t s, t;
+  pthread_create(&amp;s, NULL, one, NULL);
+  pthread_create(&amp;t, NULL, two, NULL);
+  pthread_join(s, NULL); pthread_join(t, NULL);
+  printf("end\n");
+  return 0;
+}</pre></div>
+<h2>Practice</h2>
+<p><strong>1.</strong> <code>addRows</code>: compute <code>A + B</code> (M×N) into <code>C</code> <strong>with one thread per row</strong>. Do not return before all are done.</p>
+<div data-widget="exercise" data-name="thr-rows" data-limit="need:pthread_create,pthread_join"><pre class="start">#include &lt;pthread.h&gt;
+#define M 3
+#define N 4
+int A[M][N], B[M][N], C[M][N];
+void addRows(void) {
+}</pre><pre class="tests">=== a small matrix
+#include &lt;stdio.h&gt;
+int main(void) { for (int i = 0; i &lt; M; i++) for (int j = 0; j &lt; N; j++) { A[i][j] = i; B[i][j] = 10 * j; } addRows(); for (int i = 0; i &lt; M; i++) printf("%d %d %d %d\n", C[i][0], C[i][1], C[i][2], C[i][3]); return 0; }
+=== negatives
+#include &lt;stdio.h&gt;
+int main(void) { for (int i = 0; i &lt; M; i++) for (int j = 0; j &lt; N; j++) { A[i][j] = -i - j; B[i][j] = 1; } addRows(); int s = 0; for (int i = 0; i &lt; M; i++) for (int j = 0; j &lt; N; j++) s += C[i][j] * (i * N + j); printf("%d\n", s); return 0; }</pre><pre class="solution">#include &lt;pthread.h&gt;
+#define M 3
+#define N 4
+int A[M][N], B[M][N], C[M][N];
+static void *row(void *arg) {
+  int i = *(int *) arg;
+  for (int j = 0; j &lt; N; j++) C[i][j] = A[i][j] + B[i][j];
+  return NULL;                         // each wrote its own row: no lock needed
+}
+void addRows(void) {
+  pthread_t t[M];
+  int id[M];
+  for (int i = 0; i &lt; M; i++) {
+    id[i] = i;
+    pthread_create(&amp;t[i], NULL, row, &amp;id[i]);
+  }
+  for (int i = 0; i &lt; M; i++) pthread_join(t[i], NULL);
+}</pre></div>
+<p><strong>2.</strong> <code>deposit</code> runs in a thread and puts 1 into the account 50 times. Remove the race.</p>
+<div data-widget="exercise" data-name="thr-bank" data-limit="need:pthread_mutex_lock,pthread_mutex_unlock"><pre class="start">#include &lt;pthread.h&gt;
+int balance = 0;
+void *deposit(void *arg) {
+  for (int i = 0; i &lt; 50; i++) {
+    int b = balance;
+    b = b + 1;
+    balance = b;
+  }
+  return NULL;
+}</pre><pre class="tests">=== 4 threads
+#include &lt;stdio.h&gt;
+int main(void) { pthread_t t[4]; for (int i = 0; i &lt; 4; i++) pthread_create(&amp;t[i], NULL, deposit, NULL); for (int i = 0; i &lt; 4; i++) pthread_join(t[i], NULL); printf("%d\n", balance); return 0; }
+=== 8 threads
+#include &lt;stdio.h&gt;
+int main(void) { pthread_t t[8]; for (int i = 0; i &lt; 8; i++) pthread_create(&amp;t[i], NULL, deposit, NULL); for (int i = 0; i &lt; 8; i++) pthread_join(t[i], NULL); printf("%d\n", balance); return 0; }</pre><pre class="solution">#include &lt;pthread.h&gt;
+int balance = 0;
+static pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;     // global: everyone has to use the same key
+void *deposit(void *arg) {
+  for (int i = 0; i &lt; 50; i++) {
+    pthread_mutex_lock(&amp;m);
+    int b = balance;
+    b = b + 1;
+    balance = b;
+    pthread_mutex_unlock(&amp;m);
+  }
+  return NULL;
+}</pre></div>
+<div data-widget="drill" data-topic="threads"></div>
+
+</div></main>
+</body>
+</html>

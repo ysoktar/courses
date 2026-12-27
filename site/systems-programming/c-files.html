@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C'de dosyalar · Sistem Programlama</title>
+<meta name="description" content="Akımlar ve kipler, satır satır okuma, ikili kayıtlar, fseek ile doğrudan erişim.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="c-files">
+<main><div class="content">
+
+<h1>Dosyalar</h1>
+<p class="lead">C'ye göre dosya bir bayt sırasıdır; satır, kayıt, sütun sizin yorumunuzdur. Aynı 100 sayısını üç karakter (<code>"100"</code>) ya da dört bayt olarak yazabilirsiniz. İlki okunur, ikincisinde istediğiniz kayda <em>atlayabilirsiniz</em>.</p>
+<div class="callout goals"><ul>
+<li>fopen kipini seçmek ve hatayı bildirmek</li>
+<li>Metin dosyasını karakter, satır ve alan olarak okumak</li>
+<li>Yapıları fwrite/fread ile yazıp okumak</li>
+<li>fseek ile n. kayda gitmek ve onu değiştirmek</li>
+</ul></div>
+<h2 id="open">Aç, sına, kullan, kapat</h2>
+<div data-widget="c" data-title="Dosyayı ekrana yaz" data-files="notes.txt=first line|second line" data-args="notes.txt" data-open="run"><pre>#include &lt;stdio.h&gt;
+int main(int argc, char *argv[]) {
+  if (argc != 2) {
+    fprintf(stderr, "usage: %s file\n", argv[0]);
+    return 1;
+  }
+  FILE *fp = fopen(argv[1], "r");
+  if (fp == NULL) {                    // dosya yok ya da izin yok
+    perror(argv[1]);                   // nedeni stderr'e yazar
+    return 1;
+  }
+  int c;
+  while ((c = fgetc(fp)) != EOF) putchar(c);
+  fclose(fp);
+  return 0;
+}</pre></div>
+<p>Az önce <code>cat</code>'i yazdınız. Argümanı <code>yok.txt</code> olarak değiştirip <code>perror</code>'un iletisine bakın.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kip</th><th>Dosya yoksa</th><th>Dosya varsa</th><th>Başlangıç</th></tr></thead><tbody><tr><td><code>"r"</code></td><td>NULL</td><td>okunur</td><td>baş</td></tr><tr><td><code>"w"</code></td><td>oluşturulur</td><td><strong>boşaltılır!</strong></td><td>baş</td></tr><tr><td><code>"a"</code></td><td>oluşturulur</td><td>korunur</td><td>her yazma sona</td></tr><tr><td><code>"r+"</code></td><td>NULL</td><td>korunur; okunur ve yazılır</td><td>baş</td></tr><tr><td><code>"w+"</code></td><td>oluşturulur</td><td><strong>boşaltılır!</strong></td><td>baş</td></tr></tbody></table></div>
+<p>İkili dosyalarda sona <code>b</code> ekleyin (<code>"rb"</code>, <code>"rb+"</code>); Linux'ta fark etmez, Windows'ta eder. Yazdıklarınız önce bir <strong>arabellekte</strong> birikir; <code>fclose</code> (ya da <code>fflush</code>) diske gönderir. Kapatılmayan, çöken bir programın son satırları bu yüzden kaybolur.</p>
+<h2 id="text">Metin dosyaları</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Birim</th><th>Oku</th><th>Yaz</th><th>Dosya bitti</th></tr></thead><tbody><tr><td>karakter</td><td><code>fgetc(fp)</code></td><td><code>fputc(c, fp)</code></td><td><code>EOF</code></td></tr><tr><td>satır</td><td><code>fgets(s, n, fp)</code></td><td><code>fputs(s, fp)</code></td><td><code>NULL</code></td></tr><tr><td>alan</td><td><code>fscanf(fp, "%s %d", …)</code></td><td><code>fprintf(fp, …)</code></td><td>okunan sayı beklenenden az</td></tr></tbody></table></div>
+<div data-widget="c" data-title="Alan alan okumak" data-files="marks.txt=ada 85 90|can 40 55|ece 70 72" data-open="run"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  FILE *in = fopen("marks.txt", "r"), *out = fopen("passed.txt", "w");
+  if (in == NULL || out == NULL) return 1;
+  char name[20]; int mid, fin;
+  while (fscanf(in, "%19s %d %d", name, &amp;mid, &amp;fin) == 3)
+    if (mid * 0.4 + fin * 0.6 &gt;= 60) fprintf(out, "%s\n", name);
+  fclose(in);
+  fclose(out);
+  return 0;
+}</pre></div>
+<div class="callout warning" data-label="Dosya bitti mi diye önceden sormak">
+<p><code>feof</code>, dosyanın sonuna gelindiğini değil, <strong>bir okumanın başarısız olduğunu</strong> söyler. <code>while (!feof(fp)) { fscanf(…); … }</code> bu yüzden son satırı iki kez işler. Döngüyü okumanın <em>kendi sonucuyla</em> kurun.</p>
+</div>
+<div data-widget="vary" data-title="Son satır kaç kez?" data-files="n.txt=1|2|3"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  FILE *fp = fopen("n.txt", "r");
+  int x, sum = 0;
+  ⟪while (fscanf(fp, "%d", &amp;x) == 1) sum += x;¦while (!feof(fp)) { fscanf(fp, "%d", &amp;x); sum += x; }⟫
+  printf("%d\n", sum);
+  fclose(fp);
+  return 0;
+}</pre></div>
+<h2 id="binary">İkili dosyalar</h2>
+<p><code>fwrite(adres, boyut, adet, fp)</code> belleği <strong>olduğu gibi</strong> yazar, <code>fread</code> geri okur; ikisi de taşınan <em>eleman</em> sayısını döndürür. Bütün kayıtlar aynı boyda olduğu için n. kaydın yeri hesapla bulunur.</p>
+<figure class="draw">
+<svg viewBox="0 0 560 120" role="img" aria-label="Kayıtlar ve konum"><rect x="260" y="40" width="110" height="36" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.6"/><g fill="none" stroke="var(--border-strong)" stroke-width="1.5"><path d="M40 40H260V76H40ZM150 40V76M370 40H480V76H370"/></g><path d="M260 104V80m-5 8 5-8 5 8" stroke="var(--accent)" stroke-width="2" fill="none"/><g font-size="13" text-anchor="middle" fill="var(--text)"><text x="95" y="63">1. kayıt</text><text x="205" y="63">2. kayıt</text><text x="315" y="63">3. kayıt</text><text x="425" y="63">4. kayıt</text><g fill="var(--text-2)" font-size="12"><text x="40" y="30">0</text><text x="150" y="30">8</text><text x="260" y="30">16</text><text x="370" y="30">24</text><text x="480" y="30">32</text></g><text x="275" y="112" text-anchor="start" font-family="var(--mono)" font-size="12.5">fseek(fp, 2 * sizeof(Account), SEEK_SET)</text></g></svg>
+<figcaption>Kayıtlar 8 bayt: 3. kayıt (indisi 2) 2 · 8 = 16. bayttan başlar. Her okuma ve yazma konumu ilerletir.</figcaption>
+</figure>
+<div data-widget="c" data-title="Bir kaydı yerinde değiştirmek" data-open="run"><pre>#include &lt;stdio.h&gt;
+typedef struct { int id; int balance; } Account;
+
+int main(void) {
+  Account a[4] = {{1, 100}, {2, 200}, {3, 300}, {4, 400}}, x;
+  FILE *fp = fopen("bank.dat", "wb+");
+  if (fp == NULL) return 1;
+  fwrite(a, sizeof(Account), 4, fp);
+
+  fseek(fp, 2 * sizeof(Account), SEEK_SET);          // 3. kayda git
+  fread(&amp;x, sizeof x, 1, fp);                        // oku: konum da ilerledi
+  x.balance -= 50;
+  fseek(fp, -(long) sizeof x, SEEK_CUR);             // bir kayıt geri
+  fwrite(&amp;x, sizeof x, 1, fp);
+
+  rewind(fp);
+  while (fread(&amp;x, sizeof x, 1, fp) == 1) printf("%d: %d\n", x.id, x.balance);
+  fclose(fp);
+  return 0;
+}</pre></div>
+<div class="quiz" data-answer="3">
+<p>Yukarıda ikinci <code>fseek</code>'i silerseniz ne olur?</p>
+<ol>
+<li data-why="fread konumu ilerletti.">Hiçbir şey değişmez</li>
+<li data-why="Konum sonda değil, 4. kayıttadır.">Dosyanın sonuna bir kayıt eklenir</li>
+<li>4. kaydın üzerine 3 numaralı hesap yazılır</li>
+<li>Program çöker</li>
+</ol>
+<div class="explain">Okuma ve yazma aynı konumu paylaşır. Oku–değiştir–yaz kalıbında yazmadan önce geri dönülür.</div>
+</div>
+<p><code>fseek</code>'in üçüncü argümanı: <code>SEEK_SET</code> baştan, <code>SEEK_CUR</code> bulunulan yerden, <code>SEEK_END</code> sondan. <code>fseek(fp, 0, SEEK_END); long n = ftell(fp);</code> dosyanın boyutunu verir.</p>
+<div class="callout note" data-label="Yapının içindeki ok">
+<p>Üyelerinden biri işaretçiyse <code>fwrite</code> adresi yazar, gösterdiği metni değil. O adres, dosyayı yarın okuyan programda anlamsızdır. Dosyaya yazılacak yapılarda <code>char name[20]</code> kullanın.</p>
+</div>
+<h2 id="struct">FILE * ile tanıtıcı</h2>
+<p><code>FILE</code>, içinde bir dosya tanıtıcısı (0, 1, 2, 3 …), konum ve arabellek bulunan bir yapıdır. <code>stdin</code>, <code>stdout</code>, <code>stderr</code> hazır açılmış üç <code>FILE *</code>'dır. 19. konuda arabelleksiz sistem çağrılarıyla (<code>open</code>, <code>read</code>, <code>write</code>) doğrudan tanıtıcıları kullanacağız.</p>
+<h2>Alıştırma</h2>
+<p><strong>1.</strong> <code>longest</code>: dosyadaki en uzun satırın uzunluğunu (satır sonu hariç) döndürsün; dosya açılamazsa −1. Son satır <code>'\n'</code> ile bitmeyebilir. Satırlar ne kadar uzun olursa olsun çalışmalı.</p>
+<div data-widget="exercise" data-name="fil-longest" data-limit="clean"><pre class="start">#include &lt;stdio.h&gt;
+int longest(const char *path) {
+  return 0;
+}</pre><pre class="tests">=== üç satır
+// file a.txt: one|three|x
+int main(void) { printf("%d\n", longest("a.txt")); }
+=== dosya yok
+int main(void) { printf("%d\n", longest("none.txt")); }
+=== sonda satır sonu yok
+int main(void) { FILE *f = fopen("b", "w"); fprintf(f, "ab\nabcdefgh"); fclose(f); printf("%d\n", longest("b")); }</pre><pre class="solution">#include &lt;stdio.h&gt;
+int longest(const char *path) {
+  FILE *fp = fopen(path, "r");
+  int c, len = 0, max = 0;
+  if (fp == NULL) return -1;
+  while ((c = fgetc(fp)) != EOF) {
+    if (c == '\n') len = 0;
+    else if (++len &gt; max) max = len;       // satırın sonunu beklemeden
+  }
+  fclose(fp);
+  return max;
+}</pre></div>
+<p><strong>2.</strong> <code>swapRecords</code>: <code>int</code>'lerden oluşan ikili dosyada <code>i</code> ve <code>j</code> numaralı kayıtların yerini değiştirsin; dosyanın tamamını belleğe almayın.</p>
+<div data-widget="exercise" data-name="fil-swap" data-limit="clean"><pre class="start">#include &lt;stdio.h&gt;
+void swapRecords(const char *path, int i, int j) {
+}</pre><pre class="tests">=== 0, 3
+int main(void) { int a[] = {10, 11, 12, 13}, x; FILE *f = fopen("d", "wb"); fwrite(a, 4, 4, f); fclose(f); swapRecords("d", 0, 3); f = fopen("d", "rb"); while (fread(&amp;x, 4, 1, f) == 1) printf("%d ", x); printf("\n"); fclose(f); }
+=== 1, 1
+int main(void) { int a[] = {5, 6, 7}, x; FILE *f = fopen("d", "wb"); fwrite(a, 4, 3, f); fclose(f); swapRecords("d", 1, 2); swapRecords("d", 1, 1); f = fopen("d", "rb"); while (fread(&amp;x, 4, 1, f) == 1) printf("%d ", x); printf("\n"); fclose(f); }</pre><pre class="solution">#include &lt;stdio.h&gt;
+void swapRecords(const char *path, int i, int j) {
+  FILE *fp = fopen(path, "rb+");            // "wb+" dosyayı boşaltırdı
+  int a, b;
+  if (fp == NULL) return;
+  fseek(fp, i * (long) sizeof a, SEEK_SET); fread(&amp;a, sizeof a, 1, fp);
+  fseek(fp, j * (long) sizeof b, SEEK_SET); fread(&amp;b, sizeof b, 1, fp);
+  fseek(fp, i * (long) sizeof b, SEEK_SET); fwrite(&amp;b, sizeof b, 1, fp);
+  fseek(fp, j * (long) sizeof a, SEEK_SET); fwrite(&amp;a, sizeof a, 1, fp);
+  fclose(fp);
+}</pre></div>
+<div data-widget="drill" data-topic="c-files"></div>
+
+</div></main>
+</body>
+</html>

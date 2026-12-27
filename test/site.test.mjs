@@ -39,8 +39,9 @@ test("every page loads the shared start script and starts a module", () => {
 });
 
 test("no formula is served as raw TeX or typeset inside an attribute", () => {
-  for (const [f, s] of html) {
+  for (const [f, page] of html) {
     if (f.startsWith("graph-theory/")) continue; // runs KaTeX in the browser
+    const s = page.replace(/ data-(?:try|files|vars|line)="[^"]*"/g, ""); // commands for a terminal: $x is a variable there
     if (!s.includes("katex")) { assert.doesNotMatch(s.replace(comments, "").replace(/<(script|pre|code|annotation)\b[\s\S]*?<\/\1>/g, ""), /\$[A-Za-z](?:[^$<\n\w][^$<\n]*)?\$/, f); continue; }
     assert.doesNotMatch(s, /="[^"<]*<span class="katex/, f);
     assert.doesNotMatch(s.replace(comments, "").replace(/<(script|pre|code|annotation)\b[\s\S]*?<\/\1>/g, "").replace(/<[^>]*>/g, ""), /\\[()[\]]|\$[A-Za-z\\][^$\n]*\$/, f);

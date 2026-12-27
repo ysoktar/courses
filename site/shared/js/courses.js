@@ -66,6 +66,13 @@ export const COURSES = [
     logo: '<path d="M14 6.500 7 14M14 6.500l7 7.500M7 14l-3.200 7.500M7 14l3.600 7.500M21 14l-3.600 7.500" stroke="var(--text-2)" stroke-width="1.700"/><circle cx="14" cy="6" r="3.300" fill="var(--accent)"/><circle cx="7" cy="14" r="2.900" fill="var(--accent)"/><circle cx="21" cy="14" r="2.900" fill="var(--accent)"/><g fill="var(--text-2)"><circle cx="3.800" cy="22" r="2.300"/><circle cx="10.600" cy="22" r="2.300"/><circle cx="17.400" cy="22" r="2.300"/></g>',
   },
   {
+    id: "systems-programming", code: "BİL 214", layout: "suffix", accent: ["#1f7a43", "#4cc47a"],
+    title: "Sistem Programlama", title_en: "Systems Programming", brand: "Sistem Programlama", brand_en: "Systems Programming",
+    desc: "Linux kabuğundan C'ye, bellekten süreçlere; sayfanın içinde çalışan bir uçbirim ve gcc ile.",
+    desc_en: "From the Linux shell to C, from memory to processes, with a terminal and gcc that run in the page.",
+    logo: '<rect x="2.500" y="4.500" width="23" height="19" rx="3.500" fill="none" stroke="var(--text-2)" stroke-width="1.700"/><path d="M7 11l4 3.500-4 3.500" fill="none" stroke="var(--accent)" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 18.500h6.500" stroke="var(--accent)" stroke-width="2.600" stroke-linecap="round"/>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

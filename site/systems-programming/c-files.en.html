@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Files in C · Systems Programming</title>
+<meta name="description" content="Streams and modes, reading line by line, binary records, direct access with fseek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="c-files">
+<main><div class="content">
+
+<h1>Files</h1>
+<p class="lead">To C a file is a row of bytes; lines, records and columns are your own reading. You can write the number 100 as three characters (<code>"100"</code>) or as four bytes. The first can be read by people, in the second you can <em>jump</em> to any record.</p>
+<div class="callout goals"><ul>
+<li>choose the mode of fopen and report errors</li>
+<li>read a text file by character, by line and by field</li>
+<li>write and read structures with fwrite and fread</li>
+<li>go to record n with fseek and change it</li>
+</ul></div>
+<h2 id="open">Open, test, use, close</h2>
+<div data-widget="c" data-title="Print a file" data-files="notes.txt=first line|second line" data-args="notes.txt" data-open="run"><pre>#include &lt;stdio.h&gt;
+int main(int argc, char *argv[]) {
+  if (argc != 2) {
+    fprintf(stderr, "usage: %s file\n", argv[0]);
+    return 1;
+  }
+  FILE *fp = fopen(argv[1], "r");
+  if (fp == NULL) {                    // no file or no permission
+    perror(argv[1]);                   // prints the reason to stderr
+    return 1;
+  }
+  int c;
+  while ((c = fgetc(fp)) != EOF) putchar(c);
+  fclose(fp);
+  return 0;
+}</pre></div>
+<p>You have just written <code>cat</code>. Change the argument to <code>none.txt</code> and see the message of <code>perror</code>.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Mode</th><th>If there is no file</th><th>If there is one</th><th>Starts at</th></tr></thead><tbody><tr><td><code>"r"</code></td><td>NULL</td><td>is read</td><td>the start</td></tr><tr><td><code>"w"</code></td><td>is made</td><td><strong>is emptied!</strong></td><td>the start</td></tr><tr><td><code>"a"</code></td><td>is made</td><td>is kept</td><td>every write at the end</td></tr><tr><td><code>"r+"</code></td><td>NULL</td><td>is kept; read and write</td><td>the start</td></tr><tr><td><code>"w+"</code></td><td>is made</td><td><strong>is emptied!</strong></td><td>the start</td></tr></tbody></table></div>
+<p>Add a <code>b</code> for binary files (<code>"rb"</code>, <code>"rb+"</code>); it makes no difference on Linux but does on Windows. What you write first gathers in a <strong>buffer</strong>; <code>fclose</code> (or <code>fflush</code>) sends it to disk. That is why the last lines are lost when a program crashes without closing.</p>
+<h2 id="text">Text files</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>By</th><th>Read</th><th>Write</th><th>End of file</th></tr></thead><tbody><tr><td>character</td><td><code>fgetc(fp)</code></td><td><code>fputc(c, fp)</code></td><td><code>EOF</code></td></tr><tr><td>line</td><td><code>fgets(s, n, fp)</code></td><td><code>fputs(s, fp)</code></td><td><code>NULL</code></td></tr><tr><td>field</td><td><code>fscanf(fp, "%s %d", …)</code></td><td><code>fprintf(fp, …)</code></td><td>fewer items than asked</td></tr></tbody></table></div>
+<div data-widget="c" data-title="Reading field by field" data-files="marks.txt=ada 85 90|can 40 55|ece 70 72" data-open="run"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  FILE *in = fopen("marks.txt", "r"), *out = fopen("passed.txt", "w");
+  if (in == NULL || out == NULL) return 1;
+  char name[20]; int mid, fin;
+  while (fscanf(in, "%19s %d %d", name, &amp;mid, &amp;fin) == 3)
+    if (mid * 0.4 + fin * 0.6 &gt;= 60) fprintf(out, "%s\n", name);
+  fclose(in);
+  fclose(out);
+  return 0;
+}</pre></div>
+<div class="callout warning" data-label="Asking for the end beforehand">
+<p><code>feof</code> does not say that the end is reached but that <strong>a read has failed</strong>. So <code>while (!feof(fp)) { fscanf(…); … }</code> handles the last line twice. Build the loop on the <em>result of the read itself</em>.</p>
+</div>
+<div data-widget="vary" data-title="How often the last line?" data-files="n.txt=1|2|3"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  FILE *fp = fopen("n.txt", "r");
+  int x, sum = 0;
+  ⟪while (fscanf(fp, "%d", &amp;x) == 1) sum += x;¦while (!feof(fp)) { fscanf(fp, "%d", &amp;x); sum += x; }⟫
+  printf("%d\n", sum);
+  fclose(fp);
+  return 0;
+}</pre></div>
+<h2 id="binary">Binary files</h2>
+<p><code>fwrite(address, size, count, fp)</code> writes memory <strong>as it is</strong>, <code>fread</code> reads it back; both return the number of <em>elements</em> moved. As all records have the same size, the place of record n can be computed.</p>
+<figure class="draw">
+<svg viewBox="0 0 560 120" role="img" aria-label="Records and the position"><rect x="260" y="40" width="110" height="36" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.6"/><g fill="none" stroke="var(--border-strong)" stroke-width="1.5"><path d="M40 40H260V76H40ZM150 40V76M370 40H480V76H370"/></g><path d="M260 104V80m-5 8 5-8 5 8" stroke="var(--accent)" stroke-width="2" fill="none"/><g font-size="13" text-anchor="middle" fill="var(--text)"><text x="95" y="63">record 1</text><text x="205" y="63">record 2</text><text x="315" y="63">record 3</text><text x="425" y="63">record 4</text><g fill="var(--text-2)" font-size="12"><text x="40" y="30">0</text><text x="150" y="30">8</text><text x="260" y="30">16</text><text x="370" y="30">24</text><text x="480" y="30">32</text></g><text x="275" y="112" text-anchor="start" font-family="var(--mono)" font-size="12.5">fseek(fp, 2 * sizeof(Account), SEEK_SET)</text></g></svg>
+<figcaption>Records of 8 bytes: the 3rd (index 2) begins at byte 2 · 8 = 16. Every read or write moves the position on.</figcaption>
+</figure>
+<div data-widget="c" data-title="Changing one record in place" data-open="run"><pre>#include &lt;stdio.h&gt;
+typedef struct { int id; int balance; } Account;
+
+int main(void) {
+  Account a[4] = {{1, 100}, {2, 200}, {3, 300}, {4, 400}}, x;
+  FILE *fp = fopen("bank.dat", "wb+");
+  if (fp == NULL) return 1;
+  fwrite(a, sizeof(Account), 4, fp);
+
+  fseek(fp, 2 * sizeof(Account), SEEK_SET);          // go to the 3rd record
+  fread(&amp;x, sizeof x, 1, fp);                        // read: the position moved on
+  x.balance -= 50;
+  fseek(fp, -(long) sizeof x, SEEK_CUR);             // one record back
+  fwrite(&amp;x, sizeof x, 1, fp);
+
+  rewind(fp);
+  while (fread(&amp;x, sizeof x, 1, fp) == 1) printf("%d: %d\n", x.id, x.balance);
+  fclose(fp);
+  return 0;
+}</pre></div>
+<div class="quiz" data-answer="3">
+<p>What happens if you delete the second <code>fseek</code> above?</p>
+<ol>
+<li data-why="fread moved the position.">Nothing changes</li>
+<li data-why="The position is at the 4th record, not at the end.">A record is added at the end</li>
+<li>Account 3 is written over the 4th record</li>
+<li>The program crashes</li>
+</ol>
+<div class="explain">Reading and writing share one position. In read–change–write you go back before you write.</div>
+</div>
+<p>The third argument of <code>fseek</code>: <code>SEEK_SET</code> from the start, <code>SEEK_CUR</code> from here, <code>SEEK_END</code> from the end. <code>fseek(fp, 0, SEEK_END); long n = ftell(fp);</code> gives the size of the file.</p>
+<div class="callout note" data-label="An arrow in the structure">
+<p>If a member is a pointer, <code>fwrite</code> writes the address and not the text it points to. That address means nothing to the program that reads the file tomorrow. In structures for files use <code>char name[20]</code>.</p>
+</div>
+<h2 id="struct">FILE * and descriptors</h2>
+<p><code>FILE</code> is a structure that holds a file descriptor (0, 1, 2, 3 …), a position and a buffer. <code>stdin</code>, <code>stdout</code> and <code>stderr</code> are three <code>FILE *</code>s opened for you. In topic 19 we use the descriptors directly, with system calls that have no buffer (<code>open</code>, <code>read</code>, <code>write</code>).</p>
+<h2>Practice</h2>
+<p><strong>1.</strong> <code>longest</code>: return the length of the longest line of the file (without the newline), or −1 if it cannot be opened. The last line may end without <code>'\n'</code>. It has to work for lines of any length.</p>
+<div data-widget="exercise" data-name="fil-longest" data-limit="clean"><pre class="start">#include &lt;stdio.h&gt;
+int longest(const char *path) {
+  return 0;
+}</pre><pre class="tests">=== three lines
+// file a.txt: one|three|x
+int main(void) { printf("%d\n", longest("a.txt")); }
+=== no file
+int main(void) { printf("%d\n", longest("none.txt")); }
+=== no newline at the end
+int main(void) { FILE *f = fopen("b", "w"); fprintf(f, "ab\nabcdefgh"); fclose(f); printf("%d\n", longest("b")); }</pre><pre class="solution">#include &lt;stdio.h&gt;
+int longest(const char *path) {
+  FILE *fp = fopen(path, "r");
+  int c, len = 0, max = 0;
+  if (fp == NULL) return -1;
+  while ((c = fgetc(fp)) != EOF) {
+    if (c == '\n') len = 0;
+    else if (++len &gt; max) max = len;       // without waiting for the end of the line
+  }
+  fclose(fp);
+  return max;
+}</pre></div>
+<p><strong>2.</strong> <code>swapRecords</code>: in a binary file of <code>int</code>s swap the records <code>i</code> and <code>j</code>; do not load the whole file into memory.</p>
+<div data-widget="exercise" data-name="fil-swap" data-limit="clean"><pre class="start">#include &lt;stdio.h&gt;
+void swapRecords(const char *path, int i, int j) {
+}</pre><pre class="tests">=== 0, 3
+int main(void) { int a[] = {10, 11, 12, 13}, x; FILE *f = fopen("d", "wb"); fwrite(a, 4, 4, f); fclose(f); swapRecords("d", 0, 3); f = fopen("d", "rb"); while (fread(&amp;x, 4, 1, f) == 1) printf("%d ", x); printf("\n"); fclose(f); }
+=== 1, 1
+int main(void) { int a[] = {5, 6, 7}, x; FILE *f = fopen("d", "wb"); fwrite(a, 4, 3, f); fclose(f); swapRecords("d", 1, 2); swapRecords("d", 1, 1); f = fopen("d", "rb"); while (fread(&amp;x, 4, 1, f) == 1) printf("%d ", x); printf("\n"); fclose(f); }</pre><pre class="solution">#include &lt;stdio.h&gt;
+void swapRecords(const char *path, int i, int j) {
+  FILE *fp = fopen(path, "rb+");            // "wb+" would empty the file
+  int a, b;
+  if (fp == NULL) return;
+  fseek(fp, i * (long) sizeof a, SEEK_SET); fread(&amp;a, sizeof a, 1, fp);
+  fseek(fp, j * (long) sizeof b, SEEK_SET); fread(&amp;b, sizeof b, 1, fp);
+  fseek(fp, i * (long) sizeof b, SEEK_SET); fwrite(&amp;b, sizeof b, 1, fp);
+  fseek(fp, j * (long) sizeof a, SEEK_SET); fwrite(&amp;a, sizeof a, 1, fp);
+  fclose(fp);
+}</pre></div>
+<div data-widget="drill" data-topic="c-files"></div>
+
+</div></main>
+</body>
+</html>

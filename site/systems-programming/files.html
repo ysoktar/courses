@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dosyalar ve yönlendirme · Sistem Programlama</title>
+<meta name="description" content="Kopyala, taşı, bul; >, <, | ve xargs; inode, bağlar ve izinler.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="files">
+<main><div class="content">
+
+<h1>Dosyalar ve yönlendirme</h1>
+<p class="lead">Unix'in buluşu tek cümledir: her program bir metin okur, bir metin yazar. Bu yüzden iki küçük program bir çubukla birleşip üçüncüyü yapar. Bu konuda dosyaları taşıyacak, çıktıları birbirine bağlayacak ve bir dosya adının aslında ne olduğunu göreceksiniz.</p>
+<div class="callout goals"><ul>
+<li>cp, mv, rm, mkdir, find, touch ve cat komutlarını yanlışsız kullanmak</li>
+<li>Girdiyi, çıktıyı ve hataları ayrı ayrı yönlendirmek</li>
+<li>Boru ile xargs arasındaki farkı açıklamak</li>
+<li>Sabit bağ ile sembolik bağı inode üzerinden ayırmak</li>
+<li>İzinleri okumak ve chmod ile değiştirmek</li>
+</ul></div>
+<h2 id="commands">Dosya komutları</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Komut</th><th>Ne yapar?</th><th>Dikkat</th></tr></thead><tbody><tr><td><code>cp a b</code></td><td>a'yı b adıyla kopyalar</td><td>b varsa sormadan üzerine yazar</td></tr><tr><td><code>cp a dir/</code></td><td>a'yı aynı adla dizine kopyalar</td><td>dizini kopyalamak için <code>cp -r</code></td></tr><tr><td><code>mv a b</code></td><td>yeniden adlandırır ya da taşır</td><td>ayrı bir “rename” yoktur</td></tr><tr><td><code>rm a</code></td><td>siler</td><td>çöp kutusu yoktur; <code>rm -i</code> sorar, <code>rm -r</code> dizini siler</td></tr><tr><td><code>mkdir d</code>, <code>rmdir d</code></td><td>dizin oluşturur, <strong>boş</strong> dizini siler</td><td><code>mkdir -p a/b/c</code> ara dizinleri de yapar</td></tr><tr><td><code>touch a</code></td><td>zaman damgasını günceller</td><td>dosya yoksa boş oluşturur</td></tr><tr><td><code>cat a b</code></td><td>dosyaları art arda yazdırır</td><td><code>-n</code> satırları numaralar</td></tr><tr><td><code>find d -name x</code></td><td>d'den başlayarak bütün alt dizinlerde arar</td><td><code>-type f</code> yalnız dosyalar</td></tr></tbody></table></div>
+<p>İki kural sınav sorularının yarısını çözer. <strong>Kaynak önce, hedef sonra</strong> gelir. <strong>Hedef var olan bir dizinse</strong> dosya onun içine, kendi adıyla gider; değilse son kelime yeni addır.</p>
+<div data-widget="terminal" data-setup="lab" data-try="cp ../readme old;;cp ../readme old/copy;;mv report ../green;;find .. -name '*.txt';;mkdir -p x/y;;rmdir x;;rm -r x" data-rows="12"></div>
+<h2 id="redirect">Üç akım</h2>
+<p>Her süreç üç açık “dosyayla” doğar. Numaralarına <strong>dosya tanıtıcısı</strong> denir.</p>
+<figure class="draw">
+<svg viewBox="0 0 520 150" role="img" aria-label="Üç standart akım"><rect x="190" y="35" width="140" height="80" rx="10" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.8"/><g stroke="var(--text-2)" stroke-width="1.8" fill="none"><path d="M70 75H184m-8-5 8 5-8 5M330 55H444m-8-5 8 5-8 5"/><path d="M330 98H444m-8-5 8 5-8 5" stroke="var(--critical)"/></g><g font-size="14" fill="var(--text)"><text x="260" y="80" text-anchor="middle" font-weight="650">süreç</text><text x="127" y="65" text-anchor="middle">0 · stdin</text><text x="387" y="46" text-anchor="middle">1 · stdout</text><text x="387" y="118" text-anchor="middle">2 · stderr</text><text x="62" y="80" text-anchor="end" fill="var(--text-2)">klavye</text><text x="452" y="60" fill="var(--text-2)">ekran</text><text x="452" y="103" fill="var(--text-2)">ekran</text></g></svg>
+<figcaption>Sıradan çıktı ile hata iletileri iki ayrı kapıdan çıkar; ekranda karışık görünürler, dosyaya ayrı ayrı gönderilebilirler.</figcaption>
+</figure>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yazım</th><th>Anlamı</th></tr></thead><tbody><tr><td><code>cmd &gt; f</code></td><td>çıktı dosyaya; dosya önce <strong>boşaltılır</strong></td></tr><tr><td><code>cmd &gt;&gt; f</code></td><td>çıktı dosyanın sonuna eklenir</td></tr><tr><td><code>cmd &lt; f</code></td><td>girdi dosyadan</td></tr><tr><td><code>cmd 2&gt; f</code></td><td>yalnız hatalar dosyaya</td></tr><tr><td><code>cmd &gt; f 2&gt;&amp;1</code></td><td>ikisi de dosyaya</td></tr><tr><td><code>a | b</code></td><td>a'nın çıktısı b'nin girdisi olur</td></tr></tbody></table></div>
+<p>Yönlendirmeyi <strong>kabuk</strong> yapar, komut başlamadan önce. Komut bundan habersizdir: <code>cat</code>, çıktısının ekrana mı dosyaya mı gittiğini bilmez. <code>sort f &gt; f</code> bu yüzden dosyayı boşaltır: <code>sort</code> başladığında kabuk <code>f</code>'yi çoktan silmiştir.</p>
+<div data-widget="expand" data-line="sort -r &lt; a.txt &gt; out 2&gt;&amp;1" data-vars="echo 'b a c' | tr ' ' '\n' &gt; a.txt" data-title="Yönlendirme argüman değildir"></div>
+<div class="callout warning" data-label="2>&amp;1 nereye yazılır?">
+<p>Yönlendirmeler soldan sağa yapılır. <code>&gt; f 2&gt;&amp;1</code>: önce 1 dosyaya gider, sonra 2 “1'in şimdi gittiği yere”, yani dosyaya. <code>2&gt;&amp;1 &gt; f</code>: 2, 1'in <em>o anda</em> gittiği yere, ekrana bağlanır; sonra yalnız 1 dosyaya gider.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p><code>ls a.txt yok.txt 2&gt;&amp;1 &gt; out</code> komutundan sonra ekranda ne vardır? (<code>a.txt</code> var, <code>yok.txt</code> yok.)</p>
+<ol>
+<li data-why="Öyle olması için sıra &amp;gt; out 2&amp;gt;&amp;amp;1 olmalıydı.">Hiçbir şey</li>
+<li>Hata iletisi</li>
+<li data-why="Çıktı 1 numaradan gider ve o dosyaya yönlendi."><code>a.txt</code></li>
+<li data-why="Son yönlendirme 1'i dosyaya gönderdi.">İkisi de</li>
+</ol>
+<div class="explain">2 numara, 1 henüz ekrana bağlıyken kopyalandı. Sonradan 1'in yön değiştirmesi 2'yi etkilemez.</div>
+</div>
+<h2 id="pipes">Borular ve xargs</h2>
+<p>Boru iki komutu aynı anda çalıştırır ve birincinin çıktısını ikincinin <strong>standart girdisine</strong> verir. <code>wc</code>, <code>sort</code>, <code>grep</code>, <code>tr</code> girdiyi okur. <code>rm</code>, <code>mkdir</code>, <code>cp</code> ise okumaz; adları <strong>argüman</strong> olarak ister. Aradaki çevirmen <code>xargs</code>'tır: girdideki kelimeleri komutun sonuna argüman olarak ekler.</p>
+<div data-widget="terminal" data-try="ls;;ls | wc -l;;echo 'x y z' | mkdir;;echo 'x y z' | xargs mkdir;;sort n.txt | uniq;;sort n.txt | uniq -c | sort -rn | head -1;;cat n.txt | xargs echo" data-files="n.txt=3|1|3|2|3|1;;notes=hello world" data-rows="13"></div>
+<p>Birkaç yararlı süzgeç: <code>head -n 5</code> ilk beş satır, <code>tail -n 5</code> son beş satır, <code>sort</code> sıralar (<code>-n</code> sayı olarak, <code>-r</code> tersten), <code>uniq</code> <strong>art arda gelen</strong> aynı satırları teke indirir (o yüzden önce <code>sort</code>), <code>wc -l</code> satır, <code>-w</code> kelime, <code>-c</code> bayt sayar, <code>diff a b</code> farkları yazar.</p>
+<h2 id="inodes">Ad bir etikettir: inode</h2>
+<p>Dosyanın kendisi bir <strong>inode</strong>'dur: boyut, sahip, izinler, zamanlar ve verinin yeri orada durur. <strong>Ad inode'da yazmaz.</strong> Dizin, “ad → inode numarası” satırlarından oluşan bir tablodur. Bu yüzden bir dosyanın iki adı olabilir.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Sabit bağ <code>ln a b</code></th><th>Sembolik bağ <code>ln -s a b</code></th></tr></thead><tbody><tr><td>Ne yapar?</td><td>aynı inode'a ikinci bir ad</td><td>içinde bir yol yazan yeni bir dosya</td></tr><tr><td>Asıl ad silinirse</td><td>veri durur; bağ sayısı 1 azalır</td><td>bağ kırılır, boşa gösterir</td></tr><tr><td>Başka dosya sistemine</td><td>olmaz</td><td>olur</td></tr><tr><td>Dizine</td><td>olmaz</td><td>olur</td></tr></tbody></table></div>
+<p>Aşağıda sağdaki resim her komuttan sonra değişir. <code>rm a</code>'dan sonra <code>b</code> ve <code>c</code>'yi okumayı deneyin.</p>
+<div data-widget="terminal" data-side="inodes" data-files="a=hello" data-try="ln a b;;ln -s a c;;ls -li;;echo more >> b;;cat a;;rm a;;cat b;;cat c;;cp b d;;mv d e" data-rows="13" data-title="Adlar ve inode'lar"></div>
+<div class="quiz" data-answer="4">
+<p><code>cp a b</code>, <code>mv b c</code>, <code>ln c d</code> çalıştı. Kaç inode vardır ve kaç ad?</p>
+<ol>
+<li data-why="ln yeni inode yapmaz.">3 inode, 3 ad</li>
+<li data-why="cp yeni bir dosya, yani yeni bir inode yapar.">1 inode, 3 ad</li>
+<li data-why="mv adı değiştirir, eskisini bırakmaz.">2 inode, 4 ad</li>
+<li>2 inode, 3 ad</li>
+</ol>
+<div class="explain">cp yeni inode, mv yalnız yeni ad (aynı dosya sisteminde), ln aynı inode'a ikinci ad. Adlar: a, c, d.</div>
+</div>
+<h2 id="permissions">İzinler</h2>
+<p><code>ls -l</code> çıktısının ilk sütunu on karakterdir: tür (<code>-</code> dosya, <code>d</code> dizin, <code>l</code> bağ), sonra sahip, grup ve diğerleri için üçer <code>rwx</code>. Her üçlü sekizlik bir rakamdır: r = 4, w = 2, x = 1.</p>
+<div data-widget="permissions" data-mode="640" data-cmd="u+x,g-r"></div>
+<div class="callout warning" data-label="Dizinde w ne demektir?">
+<p>Bir dosyayı silmek dosyayı değil <strong>dizini</strong> değiştirir: tablodan bir satır çıkar. Bu yüzden silme izni dosyanın değil, içinde bulunduğu dizinin <code>w</code> ve <code>x</code> bitleridir. Salt okunur bir dosyayı kendi dizininizde silebilirsiniz.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p><code>chmod 640 f</code> hangi izinleri verir?</p>
+<ol>
+<li><code>rw-r-----</code></li>
+<li data-why="6 = 4 + 2, x yok."><code>rwxr-----</code></li>
+<li data-why="Bu 644 olurdu."><code>rw-r--r--</code></li>
+<li data-why="İlk rakam sahibindir."><code>r--rw----</code></li>
+</ol>
+<div class="explain">6 = rw-, 4 = r--, 0 = ---.</div>
+</div>
+<h2>Alıştırma</h2>
+<p>Aşağıdaki sorularda kabuk <a href="linux.html#tree">1. konudaki ağacın</a> <code>lab/red</code> dizinindedir. Her birine <strong>tek satır</strong> yazın.</p>
+<p><strong>1.</strong> <code>blue</code> dizinindeki <code>a1</code> dosyasını <code>new/draft</code> dizinine <code>copy1</code> adıyla kopyalayın.</p>
+<div data-widget="exercise" data-name="files-cp" data-kind="cmd" data-setup="lab"><pre class="start"># buraya bir komut</pre><pre class="tests"></pre><pre class="solution">cp ../blue/a1 new/draft/copy1</pre></div>
+<p><strong>2.</strong> <code>readme</code> (<code>lab</code>'da) ile <code>old/notes</code> dosyalarının içeriğini birleştirip <code>filePath</code> değişkeninin gösterdiği dosyanın <strong>sonuna</strong> ekleyin.</p>
+<div data-widget="exercise" data-name="files-cat" data-kind="cmd" data-setup="lab"><pre class="start">echo $filePath</pre><pre class="tests"></pre><pre class="solution">cat ../readme old/notes &gt;&gt; "$filePath"</pre></div>
+<p><strong>3.</strong> <code>lab</code>'dan başlayarak adı <code>.txt</code> ile biten bütün dosyaların yollarını, bulunduğunuz dizinde <code>paths</code> adlı dosyaya yazın.</p>
+<div data-widget="exercise" data-name="files-find" data-kind="cmd" data-setup="lab" data-any-order><pre class="start">find .</pre><pre class="tests"></pre><pre class="solution">find .. -name '*.txt' &gt; paths</pre></div>
+<p><strong>4.</strong> <code>marks.txt</code> dosyasında ad, vize ve final var. En yüksek <strong>final</strong> notunun satırını yazdırın.</p>
+<div data-widget="exercise" data-name="files-sort" data-kind="cmd" data-setup="marks"><pre class="start">cat marks.txt</pre><pre class="tests"></pre><pre class="solution">sort -k3 -n marks.txt | tail -n 1</pre></div>
+<div data-widget="drill" data-topic="files"></div>
+
+</div></main>
+</body>
+</html>

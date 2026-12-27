@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamic memory · Systems Programming</title>
+<meta name="description" content="Stack and heap, malloc and free, realloc, 2D arrays, the four classic mistakes.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="memory">
+<main><div class="content">
+
+<h1>Dynamic memory</h1>
+<p class="lead">Local variables die with the function, static ones live as long as the program. There is a third place, where you decide how long things live: the <em>heap</em>. In Java you wrote <code>new</code> and forgot about it. Here taking is easy; <strong>giving back</strong> is your job.</p>
+<div class="callout goals"><ul>
+<li>use malloc, calloc, realloc and free correctly</li>
+<li>recognise four classic mistakes: leak, dangling pointer, double free, out of bounds</li>
+<li>write an array that grows</li>
+<li>build and free a two-dimensional array with rows of different lengths</li>
+</ul></div>
+<h2 id="regions">The memory of a process</h2>
+<figure class="draw">
+<svg viewBox="0 0 560 250" role="img" aria-label="The regions of a process's memory"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"><rect x="20" y="14" width="170" height="46"/><rect x="20" y="60" width="170" height="70" stroke-dasharray="4 4"/><rect x="20" y="130" width="170" height="40" fill="var(--accent-wash)" stroke="var(--accent)"/><rect x="20" y="170" width="170" height="34"/><rect x="20" y="204" width="170" height="34"/></g><g stroke="var(--accent)" stroke-width="1.8" fill="none"><path d="M80 64V88m-5-8 5 8 5-8M130 126V102m-5 8 5-8 5 8"/></g><g font-size="13.5" fill="var(--text)"><g text-anchor="middle" font-weight="650"><text x="105" y="42">stack</text><text x="105" y="155">heap</text><text x="105" y="192">global and static</text><text x="105" y="226">program and constant texts</text></g><g fill="var(--text-2)" font-size="13"><text x="205" y="34">local variables, parameters</text><text x="205" y="52">lifetime: the call · looked after by the compiler</text><text x="205" y="148">malloc, calloc, realloc</text><text x="205" y="166">lifetime: until you say free</text><text x="205" y="192">lifetime: the program · first value 0</text><text x="205" y="226">read-only: "cat" is kept here</text><text x="205" y="100">the stack grows down, the heap up</text></g></g></svg>
+<figcaption></figcaption>
+</figure>
+<h2 id="malloc">malloc, free</h2>
+<div data-widget="c" data-title="Take, use, give back" data-stdin="4" data-open="step" data-at="7"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+int main(void) {
+  int n;
+  scanf("%d", &amp;n);
+  int *a = malloc(n * sizeof *a);      // room for n ints; rubbish inside
+  if (a == NULL) {                     // NULL if there is no memory
+    perror("malloc");
+    return 1;
+  }
+  for (int i = 0; i &lt; n; i++) a[i] = i * i;
+  printf("%d\n", a[n - 1]);
+  free(a);
+  a = NULL;                            // cannot be used by mistake now
+  return 0;
+}</pre></div>
+<ul><li><code>malloc</code> wants a number of <strong>bytes</strong>. Written as <code>n * sizeof *a</code> it stays right even if you change the type later.</li><li><code>calloc(n, size)</code> does the same and fills it with zeros.</li><li><code>free</code> wants the <strong>start</strong> of the block; after <code>a++</code> you cannot free it. After freeing, the pointer still holds the same address, but the place is not yours any more.</li></ul>
+<h2 id="mistakes">Four mistakes</h2>
+<p>Every choice compiles, and on most computers it even “works”. The machine below catches it all the same; in real life <code>valgrind ./a.out</code> or <code>gcc -fsanitize=address</code> does this for you.</p>
+<div data-widget="vary" data-title="What is wrong?" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+int main(void) {
+  int *p = malloc(3 * sizeof(int));
+  for (int i = 0; i &lt; 3; i++) p[i] = i;
+  ⟪printf("%d\n", p[2]); free(p);¦printf("%d\n", p[2]);¦free(p); printf("%d\n", p[2]);¦free(p); free(p);¦p[3] = 7; free(p);¦p = malloc(4); free(p);⟫
+  return 0;
+}</pre></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Mistake</th><th>What happens</th><th>Prevention</th></tr></thead><tbody><tr><td>leak</td><td>the address is lost and the memory cannot be given back; slowly kills a server that runs for long</td><td>decide on the <code>free</code> for each <code>malloc</code> at the start</td></tr><tr><td>dangling pointer</td><td>reads or destroys somebody else's data</td><td><code>= NULL</code> after <code>free</code></td></tr><tr><td>double <code>free</code></td><td>the heap's own records break, the program dies</td><td>the same: <code>free(NULL)</code> does no harm</td></tr><tr><td>out of bounds</td><td>the neighbouring block breaks, the fault shows later</td><td>always carry the length along</td></tr></tbody></table></div>
+<div class="quiz" data-answer="2">
+<p>A function returns an array it got from <code>malloc</code>. Who has to give the memory back?</p>
+<ol>
+<li data-why="Then it returns a dangling pointer.">The function, before its return</li>
+<li>The caller, when it is done</li>
+<li data-why="True when the program ends, but called in a loop it fills the memory.">Nobody; it all goes when main ends</li>
+</ol>
+<div class="explain">Ownership passes to the caller. A good function says so in its comment: “free the result”.</div>
+</div>
+<h2 id="realloc">An array that grows: realloc</h2>
+<p><code>realloc(p, new)</code> makes the block larger; if there is no room beside it, it <strong>moves it</strong>, copies the contents and frees the old one. So you have to take the address it returns. Growing by one for each element means \(O(n^2)\) copying; <strong>doubling</strong> costs constant work per element on average.</p>
+<div data-widget="c" data-title="You do not know how many will come" data-stdin="5 8 13 21 34" data-open="step" data-at="24"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+int main(void) {
+  int *a = NULL, n = 0, room = 0, x;
+  while (scanf("%d", &amp;x) == 1) {
+    if (n == room) {
+      room = room ? 2 * room : 2;
+      int *b = realloc(a, room * sizeof *a);    // realloc(NULL, …) = malloc
+      if (b == NULL) { free(a); return 1; }     // with a = realloc(a, …) we would lose a
+      a = b;
+    }
+    a[n++] = x;
+  }
+  while (n &gt; 0) printf("%d ", a[--n]);
+  printf("\n");
+  free(a);
+  return 0;
+}</pre></div>
+<h2 id="two">A dynamic two-dimensional array</h2>
+<p>If both the number of rows and of columns is known only at run time, you build <strong>an array with the addresses of the rows</strong>: <code>int **a</code>. The rows may differ in length. Freeing goes in reverse order: first the rows, then the array of addresses. The other way round you lose the addresses of the rows.</p>
+<div data-widget="c" data-title="Three rows, three lengths" data-open="step" data-at="16"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+int main(void) {
+  int rows = 3;
+  int **a = malloc(rows * sizeof *a);              // 3 arrows
+  for (int i = 0; i &lt; rows; i++) {
+    a[i] = malloc((i + 1) * sizeof *a[i]);         // row i: i + 1 ints
+    for (int j = 0; j &lt;= i; j++) a[i][j] = 10 * i + j;
+  }
+  printf("%d\n", a[2][1]);
+  for (int i = 0; i &lt; rows; i++) free(a[i]);       // the rows first
+  free(a);                                         // then the array of arrows
+  return 0;
+}</pre></div>
+<div class="quiz" data-answer="3">
+<p>How many <code>malloc</code>s and <code>free</code>s does such an array of <code>M</code> rows need?</p>
+<ol>
+<li data-why="That is for one single block.">1, 1</li>
+<li data-why="The array of arrows is forgotten."><code>M</code>, <code>M</code></li>
+<li><code>M + 1</code>, <code>M + 1</code></li>
+<li data-why="free does not follow the arrows inside."><code>M + 1</code>, 1</li>
+</ol>
+<div class="explain">M rows and one array of arrows. The rule: exactly one free for each malloc.</div>
+</div>
+<h2>Practice</h2>
+<p>The tests check for memory leaks too.</p>
+<p><strong>1.</strong> <code>join</code>: return <code>a</code> followed by <code>b</code> as a new text, with exactly enough room.</p>
+<div data-widget="exercise" data-name="mem-join" data-limit="clean"><pre class="start">#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+char *join(const char *a, const char *b) {
+  return NULL;
+}</pre><pre class="tests">=== "sys", "tem"
+#include &lt;stdio.h&gt;
+int main(void) { char *s = join("sys", "tem"); if (s) puts(s); free(s); }
+=== "", "x"
+#include &lt;stdio.h&gt;
+int main(void) { char *s = join("", "x"); if (s) puts(s); free(s); }
+=== "", ""
+#include &lt;stdio.h&gt;
+int main(void) { char *s = join("", ""); if (s) printf("[%s]\n", s); free(s); }</pre><pre class="solution">#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+char *join(const char *a, const char *b) {
+  char *s = malloc(strlen(a) + strlen(b) + 1);     // +1: '\0'
+  if (s == NULL) return NULL;
+  strcpy(s, a);
+  strcat(s, b);
+  return s;
+}</pre></div>
+<p><strong>2.</strong> <code>rowAverages</code>: return the averages of the rows of an array with <code>rows</code> rows of lengths <code>len[i]</code>, in a new array. <code>freeRows</code>: give that two-dimensional array back.</p>
+<div data-widget="exercise" data-name="mem-rows" data-limit="clean"><pre class="start">#include &lt;stdlib.h&gt;
+float *rowAverages(float **a, int rows, const int *len) {
+  return NULL;
+}
+void freeRows(float **a, int rows) {
+}</pre><pre class="tests">=== 1 2 | 3 | 4 5 9
+#include &lt;stdio.h&gt;
+static float **make(int rows, const int *len, const float *v) { float **a = malloc(rows * sizeof *a); for (int i = 0; i &lt; rows; i++) { a[i] = malloc(len[i] * sizeof **a); for (int j = 0; j &lt; len[i]; j++) a[i][j] = *v++; } return a; }
+int main(void) { int len[] = {2, 1, 3}; float v[] = {1, 2, 3, 4, 5, 9}, **a = make(3, len, v), *r = rowAverages(a, 3, len); if (r) for (int i = 0; i &lt; 3; i++) printf("%.2f ", r[i]); printf("\n"); free(r); freeRows(a, 3); }
+=== 10 20 30
+#include &lt;stdio.h&gt;
+int main(void) { int len[] = {3}; float **a = malloc(sizeof *a); a[0] = malloc(3 * sizeof **a); a[0][0] = 10; a[0][1] = 20; a[0][2] = 30; float *r = rowAverages(a, 1, len); if (r) printf("%.2f\n", r[0]); free(r); freeRows(a, 1); }</pre><pre class="solution">#include &lt;stdlib.h&gt;
+float *rowAverages(float **a, int rows, const int *len) {
+  float *avg = malloc(rows * sizeof *avg);
+  if (avg == NULL) return NULL;
+  for (int i = 0; i &lt; rows; i++) {
+    float sum = 0;
+    for (int j = 0; j &lt; len[i]; j++) sum += a[i][j];
+    avg[i] = sum / len[i];
+  }
+  return avg;
+}
+void freeRows(float **a, int rows) {
+  for (int i = 0; i &lt; rows; i++) free(a[i]);
+  free(a);
+}</pre></div>
+<div data-widget="drill" data-topic="memory"></div>
+
+</div></main>
+</body>
+</html>

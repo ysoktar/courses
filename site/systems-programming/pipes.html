@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Borular · Sistem Programlama</title>
+<meta name="description" content="pipe ve fork, hangi uç neden kapatılır, dup2 ile yönlendirme, adlı boru.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pipes">
+<main><div class="content">
+
+<h1>Borular</h1>
+<p class="lead">Kabukta <code>|</code> yazmak kolaydı. Şimdi onu kuran tarafa geçiyoruz: bir <code>pipe</code>, iki <code>fork</code>, birkaç <code>dup2</code> ve en önemlisi doğru yerlerde <code>close</code>. Bu konudaki takılmaların neredeyse hepsi unutulmuş bir <code>close</code>'dur.</p>
+<div class="callout goals"><ul>
+<li>read ve write'ın döndürdüğü sayıyı doğru yorumlamak</li>
+<li>fork ile paylaşılan bir boru kurmak, gereksiz uçları kapatmak</li>
+<li>Programın neden kilitlendiğini boru uçlarını sayarak bulmak</li>
+<li>dup2 ile standart akımları boruya bağlamak</li>
+<li>Adlı boru (FIFO) kullanmak</li>
+</ul></div>
+<h2 id="descriptors">read, write, open</h2>
+<p><code>FILE *</code>'ın altındaki kat: sistem çağrıları arabelleksizdir ve <strong>tanıtıcı numaralarıyla</strong> çalışır.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Çağrı</th><th>Döndürdüğü</th></tr></thead><tbody><tr><td><code>open(path, flags, mode)</code></td><td>en küçük boş tanıtıcı; hata −1</td></tr><tr><td><code>read(fd, buf, n)</code></td><td>okunan bayt (<strong>n'den az olabilir</strong>); 0 = son; hata −1</td></tr><tr><td><code>write(fd, buf, n)</code></td><td>yazılan bayt; hata −1</td></tr><tr><td><code>close(fd)</code></td><td>0; hata −1</td></tr></tbody></table></div>
+<p><code>read</code> metin bilmez: <code>'\0'</code> <strong>koymaz</strong>. Metin olarak kullanacaksanız <code>buf[k] = '\0'</code> yazın ya da <code>printf("%.*s", k, buf)</code>.</p>
+<h2 id="pipe">pipe</h2>
+<p><code>pipe(fd)</code> çekirdekte bir arabellek açar ve iki tanıtıcı verir: <code>fd[0]</code> <strong>okuma</strong>, <code>fd[1]</code> <strong>yazma</strong> ucu (0 ve 1'i stdin ve stdout gibi düşünün). Ardından <code>fork</code> edince çocuk iki ucu da miras alır; artık her uç <em>iki kez</em> açıktır.</p>
+<figure class="draw">
+<svg viewBox="0 0 560 210" role="img" aria-label="fork'tan sonra borunun dört ucu"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.6"><rect x="20" y="20" width="150" height="150" rx="10"/><rect x="390" y="20" width="150" height="150" rx="10"/></g><rect x="215" y="80" width="130" height="34" rx="17" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.8"/><g fill="none" stroke="var(--accent)" stroke-width="2"><path d="M390 128C360 128 360 97 349 97m8-6-8 6 8 5"/><path d="M211 97C200 97 200 68 174 68m8-6-8 6 8 5"/></g><g fill="none" stroke="var(--critical)" stroke-width="1.6" stroke-dasharray="4 4"><path d="M170 128C205 135 240 135 250 118"/><path d="M390 68C355 60 320 60 310 76"/></g><g font-size="13.5" fill="var(--text)" text-anchor="middle"><text x="95" y="42" font-weight="650">ebeveyn</text><text x="465" y="42" font-weight="650">çocuk</text><text x="280" y="102">boru</text><g font-family="var(--mono)" font-size="13"><text x="125" y="73">fd[0]</text><text x="125" y="133">fd[1]</text><text x="435" y="73">fd[0]</text><text x="435" y="133">fd[1]</text></g><g font-size="12" fill="var(--critical)"><text x="60" y="133">close</text><text x="503" y="73">close</text></g><g font-size="12" fill="var(--text-2)"><text x="60" y="73">okur</text><text x="503" y="133">yazar</text><text x="280" y="195">çocuktan ebeveyne giden yol için kesik çizgili iki uç kapatılır</text></g></g></svg>
+<figcaption></figcaption>
+</figure>
+<div data-widget="c" data-title="Çocuktan ebeveyne" data-open="step" data-at="10" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  int fd[2];
+  char buf[16];
+  pipe(fd);                          // fork'tan ÖNCE
+  if (fork() == 0) {
+    close(fd[0]);                    // okumayacağım
+    write(fd[1], "hello", 5);
+    close(fd[1]);
+    return 0;
+  }
+  close(fd[1]);                      // yazmayacağım
+  int k = read(fd[0], buf, sizeof buf);
+  printf("%d bytes: %.*s\n", k, k, buf);
+  close(fd[0]);
+  wait(NULL);
+  return 0;
+}</pre></div>
+<h3 id="rules">Dört kural</h3>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Durum</th><th>Ne olur?</th></tr></thead><tbody><tr><td>boş borudan <code>read</code>, bir yerde yazma ucu açık</td><td><strong>bekler</strong></td></tr><tr><td>boş borudan <code>read</code>, bütün yazma uçları kapalı</td><td><strong>0</strong> döner: dosya sonu</td></tr><tr><td>dolu boruya (64 KB) <code>write</code></td><td>yer açılana kadar bekler</td></tr><tr><td>okuma ucu kalmamış boruya <code>write</code></td><td><code>SIGPIPE</code>: süreç ölür</td></tr></tbody></table></div>
+<p>İkinci kural “<code>while (read(…) &gt; 0)</code>” döngüsünün nasıl bittiğini anlatır. <strong>Bütün</strong> yazma uçları kapanmalıdır; okuyan sürecin kendi elindeki kopya da buna dâhildir.</p>
+<div data-widget="vary" data-title="Bir close eksik" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  int fd[2], sum = 0;
+  char c;
+  pipe(fd);
+  if (fork() == 0) {
+    write(fd[1], "12345", 5);
+    ⟪return 0;¦while (1) pause();⟫
+  }
+  ⟪close(fd[1]);¦// close(fd[1]) unutuldu⟫
+  while (read(fd[0], &amp;c, 1) == 1) sum += c - '0';
+  printf("sum %d\n", sum);
+  return 0;
+}</pre></div>
+<div class="quiz" data-answer="1">
+<p><code>close(fd[1])</code> unutulunca ebeveyn neyi bekliyor?</p>
+<ol>
+<li>Kendisinin yazmasını</li>
+<li data-why="Çocuk çoktan bitti.">Çocuğun bitmesini</li>
+<li data-why="Okuyan, dolmayı değil veriyi bekler.">Borunun dolmasını</li>
+</ol>
+<div class="explain">Çekirdeğe göre bir yazma ucu hâlâ açık: ebeveynin elindeki. Yeni bayt gelebilir, öyleyse “son” denemez.</div>
+</div>
+<p>Boru <strong>tek yönlüdür</strong>. İki süreç karşılıklı konuşacaksa iki boru açın; tek boruda ebeveyn kendi yazdığını kendisi okuyabilir.</p>
+<h2 id="messages">Bayt akışı, ileti değil</h2>
+<p>Boru, iki <code>write</code>'ın arasına çizgi çekmez: <code>"ab"</code> ve <code>"cd"</code> yazıldıysa tek <code>read</code> <code>"abcd"</code> döndürebilir. Metin gönderirken iki yol vardır: sabit boyda bloklar (<code>char buf[128]</code>'in tamamı) ya da önce uzunluk, sonra içerik.</p>
+<h2 id="dup2">dup2: akımı boruya bağlamak</h2>
+<p><code>ls</code>, çıktısını 1 numaraya yazar; borudan haberi yoktur. <code>dup2(eski, yeni)</code>, <code>yeni</code> numarasının <code>eski</code> ile <strong>aynı yeri</strong> göstermesini sağlar. O hâlde <code>dup2(fd[1], 1)</code>'den sonra 1'e yazılan her şey boruya gider ve <code>exec</code> bunu değiştirmez. Kabuğun <code>&gt;</code>'si de budur.</p>
+<div data-widget="c" data-title="sort < f | uniq -c" data-files="f=pear|fig|pear|pear" data-open="timeline" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;fcntl.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  int fd[2];
+  pipe(fd);
+  if (fork() == 0) {                         // 1. komut
+    int in = open("f", O_RDONLY);
+    dup2(in, 0); close(in);                  // &lt; f
+    dup2(fd[1], 1);                          // çıktı boruya
+    close(fd[0]); close(fd[1]);
+    execlp("sort", "sort", NULL);
+    exit(127);
+  }
+  if (fork() == 0) {                         // 2. komut
+    dup2(fd[0], 0);                          // girdi borudan
+    close(fd[0]); close(fd[1]);
+    execlp("uniq", "uniq", "-c", NULL);
+    exit(127);
+  }
+  close(fd[0]); close(fd[1]);                // yoksa 2. komut hiç bitmez
+  while (wait(NULL) &gt; 0);
+  return 0;
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p><code>dup2(fd[1], 1)</code>'den sonra <code>fd[1]</code> neden kapatılır?</p>
+<ol>
+<li data-why="dup2 hemen etkilidir.">Yoksa dup2 geçersiz olur</li>
+<li>1 numara aynı ucu zaten tutuyor; fazladan kopya, okuyanın dosya sonu görmesini geciktirebilir</li>
+<li data-why="fd[1] ayrı bir numaradır, 1 açık kalır.">1 numarayı kapatmak için</li>
+</ol>
+<div class="explain">Aynı ucu gösteren iki numara varsa ikisi de kapanmadan uç kapanmış sayılmaz. İşi biten numarayı hemen kapatmak alışkanlığınız olsun.</div>
+</div>
+<h2 id="fifo">Adlı borular</h2>
+<p><code>pipe</code> yalnız akrabalar arasında çalışır: tanıtıcı ancak <code>fork</code> ile geçer. <code>mkfifo</code> boruya <strong>dosya sisteminde bir ad</strong> verir; ilgisiz iki program onu adıyla açar. <code>open</code>, öteki uç da açılana kadar bekler. Veri diske yazılmaz.</p>
+<div data-widget="terminal" data-try="mkfifo box;;ls -l box;;cat box &;;echo hello > box;;rm box" data-side="none" data-rows="10"></div>
+<h2>Alıştırma</h2>
+<p><strong>1.</strong> Çocuk, borudan gelen <code>int</code>'leri toplayıp sonucu yazdırsın. Ebeveyn, <code>argv</code>'deki sayıları gönderip çocuğu beklesin.</p>
+<div data-widget="exercise" data-name="pip-sum"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  int fd[2];
+  pipe(fd);
+  return 0;
+}</pre><pre class="tests">=== 4 5 6 | 4 5 6
+=== 100 -1 | 100 -1
+=== sayı yok</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  int fd[2], x;
+  pipe(fd);
+  if (fork() == 0) {
+    int sum = 0;
+    close(fd[1]);
+    while (read(fd[0], &amp;x, sizeof x) == sizeof x) sum += x;
+    printf("%d\n", sum);
+    close(fd[0]);
+    exit(0);
+  }
+  close(fd[0]);
+  for (int i = 1; i &lt; argc; i++) {
+    x = atoi(argv[i]);
+    write(fd[1], &amp;x, sizeof x);
+  }
+  close(fd[1]);            // çocuğun döngüsünü bu bitirir
+  wait(NULL);
+  return 0;
+}</pre></div>
+<p><strong>2.</strong> <code>sort DOSYA | uniq -c</code> komutunu iki çocukla kurun (<code>DOSYA</code> = <code>argv[1]</code>).</p>
+<div data-widget="exercise" data-name="pip-sort"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  execlp("sort", "sort", argv[1], NULL);
+  return 1;
+}</pre><pre class="tests">=== meyveler | f
+// file f: pear|fig|pear|apple|fig|pear
+=== tek satır | g
+// file g: x</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  int fd[2];
+  pipe(fd);
+  if (fork() == 0) {
+    dup2(fd[1], 1);
+    close(fd[0]); close(fd[1]);
+    execlp("sort", "sort", argv[1], NULL);
+    exit(127);
+  }
+  if (fork() == 0) {
+    dup2(fd[0], 0);
+    close(fd[0]); close(fd[1]);
+    execlp("uniq", "uniq", "-c", NULL);
+    exit(127);
+  }
+  close(fd[0]); close(fd[1]);
+  while (wait(NULL) &gt; 0);
+  return 0;
+}</pre></div>
+<div data-widget="drill" data-topic="pipes"></div>
+
+</div></main>
+</body>
+</html>

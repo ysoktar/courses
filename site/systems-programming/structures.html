@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yapılar · Sistem Programlama</title>
+<meta name="description" content="struct, hizalama ve dolgu, -> işleci, typedef, enum ve union.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="structures">
+<main><div class="content">
+
+<h1>Yapılar</h1>
+<p class="lead"><code>struct</code>, metotsuz bir sınıf gibidir; ama önemli bir farkla: <code>b = a</code> yazınca başvuru değil, <strong>içindeki her şey</strong> kopyalanır. Kutunun kendisini taşırsınız, adresini değil.</p>
+<div class="callout goals"><ul>
+<li>Yapı tanımlamak; . ve -> ile üyelere erişmek</li>
+<li>Dolgu baytlarını hesaplamak, sizeof'u önceden söylemek</li>
+<li>Yapıyı değerle ve adresle geçirmenin farkını bilmek</li>
+<li>typedef, enum ve union kullanmak</li>
+</ul></div>
+<h2 id="define">Tanım ve kullanım</h2>
+<div data-widget="c" data-title="Kopya ve adres" data-open="step" data-at="6"><pre>#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+struct person {               // yeni bir tür: henüz bellek yok
+  char name[8];
+  int age;
+};
+int main(void) {
+  struct person a = {"Ada", 36};
+  struct person b = a;        // bütün baytlar kopyalandı
+  struct person *p = &amp;a;
+  p-&gt;age++;                   // (*p).age++ ile aynı
+  strcpy(b.name, "Bob");
+  printf("%s %d, %s %d\n", a.name, a.age, b.name, b.age);
+  return 0;
+}</pre></div>
+<p>Değişkenden üyeye <code>.</code>, işaretçiden üyeye <code>-&gt;</code> ile gidilir. <code>*p.age</code> olmaz: nokta yıldızdan önce gelir. Yapılar <code>==</code> ile karşılaştırılamaz; üyeleri tek tek karşılaştırırsınız.</p>
+<div class="callout warning" data-label="Yüzeysel kopya">
+<p>Üye bir <code>char name[8]</code> ise harfler kopyalanır. Üye bir <code>char *name</code> ise yalnız <strong>ok</strong> kopyalanır ve iki yapı aynı metni paylaşır.</p>
+</div>
+<h2 id="padding">sizeof neden toplamdan büyük?</h2>
+<p>İşlemci bir <code>int</code>'i 4'e bölünen, bir <code>double</code>'ı ya da işaretçiyi 8'e bölünen adresten okumak ister (<em>hizalama</em>). Derleyici üyelerin <strong>sırasını değiştiremez</strong>, o yüzden araya boş baytlar koyar (<em>dolgu</em>). İki kural yeter:</p>
+<ol><li>Her üye, kendi hizasına bölünen ilk boş yerden başlar.</li><li>Toplam, en büyük hizaya yuvarlanır; yoksa dizideki ikinci eleman kayardı.</li></ol>
+<div data-widget="struct" data-title="Baytlara bakın"><pre>char c;
+int x;
+char d;
+double y;
+short s;</pre></div>
+<div class="quiz" data-answer="2">
+<p>Yukarıdaki üyeleri büyükten küçüğe (<code>double, int, short, char, char</code>) sıralarsanız boyut kaç olur?</p>
+<ol>
+<li data-why="Bu, verilen sıranın boyutu.">32</li>
+<li>16</li>
+<li data-why="Hesaplayın: 8 + 4 + 2 + 1 + 1.">24</li>
+<li data-why="Toplam 8'in katı olmalı.">17</li>
+</ol>
+<div class="explain">8 + 4 + 2 + 1 + 1 = 16 ve arada boşluk kalmaz. Büyükten küçüğe sıralamak dolguyu en aza indirir.</div>
+</div>
+<h2 id="functions">Fonksiyona geçirmek</h2>
+<div data-widget="vary" data-title="Zam kime gitti?"><pre>#include &lt;stdio.h&gt;
+typedef struct { int id; double pay; } Worker;
+⟪void raise(Worker w) { w.pay *= 2; }¦void raise(Worker *w) { w-&gt;pay *= 2; }¦Worker raise(Worker w) { w.pay *= 2; return w; }⟫
+int main(void) {
+  Worker e = {7, 100};
+  ⟪raise(e);¦raise(&amp;e);¦e = raise(e);⟫
+  printf("%.0f\n", e.pay);
+  return 0;
+}</pre></div>
+<p>Değerle geçirmek her çağrıda bütün baytları kopyalar. Büyük yapılarda adres verin; değişmeyecekse <code>const Worker *w</code>. İçinde dizi olan bir yapı, diziyi <em>değerle</em> geçirmenin tek yoludur.</p>
+<h2 id="typedef">typedef</h2>
+<p><code>typedef</code> var olan bir türe <strong>ikinci ad</strong> verir: <code>typedef unsigned long size_t;</code>. Yapılarda her seferinde <code>struct</code> yazmaktan kurtarır. Kendini gösteren bir yapıda ise etiketi de yazmanız gerekir, çünkü o satırda ikinci ad henüz yoktur:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">typedef</i> <i class="j-k">struct</i> node {</span><span class="jl">  <i class="j-t">int</i> value;</span><span class="jl">  <i class="j-k">struct</i> node *next;        <i class="j-c">// Node *next; burada derlenmez</i></span><span class="jl">} Node;</span></code></pre>
+<h2 id="enum">enum</h2>
+<p>Tam sayı sabitlerine ad verir: ilki 0, her biri bir fazla; istediğinize değer yazarsınız. <code>switch</code> ile iyi gider. Ekrana adını yazdırmaz; onun için bir metin dizisi tutarsınız.</p>
+<div data-widget="c" data-title="Adlı sabitler" data-open="run"><pre>#include &lt;stdio.h&gt;
+enum state { READY, RUNNING, WAITING = 10, DONE };
+const char *text(enum state s) {
+  switch (s) {
+    case READY:   return "ready";
+    case RUNNING: return "running";
+    case WAITING: return "waiting";
+    default:      return "done";
+  }
+}
+int main(void) {
+  enum state s = DONE;
+  printf("%d %s, %d %s\n", s, text(s), RUNNING, text(RUNNING));
+  return 0;
+}</pre></div>
+<h2 id="union">union</h2>
+<p><code>struct</code> gibi yazılır, ama bütün üyeler <strong>aynı baytları</strong> kullanır. Boyutu en büyük üye kadardır ve bir anda yalnız biri geçerlidir. Hangisinin geçerli olduğunu C bilmez; yanına bir <code>enum</code> koyarsınız.</p>
+<div data-widget="c" data-title="Aynı dört bayt" data-open="run"><pre>#include &lt;stdio.h&gt;
+union four { unsigned int i; float f; unsigned char b[4]; };
+int main(void) {
+  union four u;
+  u.f = 1.0f;
+  printf("%08x:", u.i);
+  for (int k = 0; k &lt; 4; k++) printf(" %02x", u.b[k]);     // en küçük bayt önce: little-endian
+  printf("\n%zu\n", sizeof u);
+  return 0;
+}</pre></div>
+<div class="callout example" data-label="Etiketli birleşim: C'de çok biçimlilik">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">typedef</i> <i class="j-k">struct</i> {</span><span class="jl">  <i class="j-k">enum</i> { CIRCLE, RECT } kind;                   <i class="j-c">// hangisi geçerli?</i></span><span class="jl">  <i class="j-k">union</i> {</span><span class="jl">    <i class="j-t">double</i> radius;</span><span class="jl">    <i class="j-k">struct</i> { <i class="j-t">double</i> w, h; } box;</span><span class="jl">  };</span><span class="jl">} Shape;</span><span class="jl">​</span><span class="jl"><i class="j-t">double</i> <i class="j-m">area</i>(<i class="j-k">const</i> Shape *s) {</span><span class="jl">  <i class="j-k">return</i> s-&gt;kind == CIRCLE ? <i class="j-n">3.14159</i> * s-&gt;radius * s-&gt;radius</span><span class="jl">                           : s-&gt;box.w * s-&gt;box.h;</span><span class="jl">}</span></code></pre>
+<p>Java'da alt sınıf ve ezilen metotla yaptığınızın elle yazılmış hâlidir.</p>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>1.</strong> <code>addTime</code>: <code>t</code>'ye <code>min</code> dakika eklesin; gün sonunda 00:00'a dönsün (<code>min</code> ≥ 0).</p>
+<div data-widget="exercise" data-name="st-time"><pre class="start">typedef struct { int hour, min; } Time;
+void addTime(Time *t, int min) {
+}</pre><pre class="tests">=== 09:50 + 25
+#include &lt;stdio.h&gt;
+int main(void) { Time t = {9, 50}; addTime(&amp;t, 25); printf("%02d:%02d\n", t.hour, t.min); }
+=== 23:59 + 1
+#include &lt;stdio.h&gt;
+int main(void) { Time t = {23, 59}; addTime(&amp;t, 1); printf("%02d:%02d\n", t.hour, t.min); }
+=== 00:00 + 3000
+#include &lt;stdio.h&gt;
+int main(void) { Time t = {0, 0}; addTime(&amp;t, 3000); printf("%02d:%02d\n", t.hour, t.min); }</pre><pre class="solution">typedef struct { int hour, min; } Time;
+void addTime(Time *t, int min) {
+  int all = (t-&gt;hour * 60 + t-&gt;min + min) % (24 * 60);   // önce tek birime çevir
+  t-&gt;hour = all / 60;
+  t-&gt;min = all % 60;
+}</pre></div>
+<p><strong>2.</strong> <code>best</code>: dizideki en yüksek ortalamalı (vize %40, final %60) öğrencinin <strong>adresini</strong> döndürsün; eşitlikte önce gelen.</p>
+<div data-widget="exercise" data-name="st-best"><pre class="start">typedef struct { char name[12]; int mid, fin; } Student;
+Student *best(Student *a, int n) {
+  return a;
+}</pre><pre class="tests">=== üç öğrenci
+#include &lt;stdio.h&gt;
+int main(void) { Student a[] = {{"ada", 90, 60}, {"can", 50, 95}, {"ece", 70, 70}}; printf("%s\n", best(a, 3)-&gt;name); }
+=== eşitlik
+#include &lt;stdio.h&gt;
+int main(void) { Student a[] = {{"x", 10, 10}, {"y", 60, 60}, {"z", 60, 60}}; printf("%s\n", best(a, 3)-&gt;name); }
+=== tek kişi
+#include &lt;stdio.h&gt;
+int main(void) { Student a[] = {{"solo", 0, 0}}; printf("%s\n", best(a, 1)-&gt;name); }</pre><pre class="solution">typedef struct { char name[12]; int mid, fin; } Student;
+static int score(const Student *s) { return s-&gt;mid * 4 + s-&gt;fin * 6; }    // bölmeye gerek yok
+Student *best(Student *a, int n) {
+  Student *top = a;
+  for (Student *p = a + 1; p &lt; a + n; p++)
+    if (score(p) &gt; score(top)) top = p;
+  return top;
+}</pre></div>
+<div data-widget="drill" data-topic="structures"></div>
+
+</div></main>
+</body>
+</html>

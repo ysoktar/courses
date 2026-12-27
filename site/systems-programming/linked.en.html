@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linked structures · Systems Programming</title>
+<meta name="description" content="Linked lists, inserting and deleting with Node **, stacks, queues, binary search trees.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="linked">
+<main><div class="content">
+
+<h1>Linked structures in C</h1>
+<p class="lead">You know linked lists from Java. C adds two things: you give back the node you remove, and to be able <em>to change the head pointer</em> you pass its address. Once <code>Node **</code> has settled in, front, middle and end become one single loop.</p>
+<div class="callout goals"><ul>
+<li>write functions that make nodes and free a list</li>
+<li>show why the parameter Node ** is needed</li>
+<li>write sorted insertion and deletion without special cases</li>
+<li>set the four arrows of a doubly linked list in the right order</li>
+<li>build a binary search tree with recursion</li>
+</ul></div>
+<h2 id="node">The node, and adding in front</h2>
+<div data-widget="c" data-title="The head is a local variable" data-open="step" data-at="17"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+typedef struct node {
+  int key;
+  struct node *next;
+} Node;
+
+int push(Node **head, int key) {
+  Node *n = malloc(sizeof *n);
+  if (n == NULL) return 0;
+  n-&gt;key = key;
+  n-&gt;next = *head;            // first tie the new node to the list
+  *head = n;                  // then change the caller's head
+  return 1;
+}
+int main(void) {
+  Node *list = NULL;
+  push(&amp;list, 3);
+  push(&amp;list, 7);
+  for (Node *p = list; p != NULL; p = p-&gt;next) printf("%d ", p-&gt;key);
+  printf("\n");
+  while (list != NULL) {      // give everything back
+    Node *next = list-&gt;next;
+    free(list);
+    list = next;
+  }
+  return 0;
+}</pre></div>
+<div class="quiz" data-answer="1">
+<p>What if we had written <code>void push(Node *head, int key)</code> with <code>head = n;</code> inside?</p>
+<ol>
+<li>The caller's list does not change and the node leaks</li>
+<li data-why="head would be a copy of the caller's arrow.">The same result</li>
+<li data-why="It compiles; you see the mistake only when it runs.">It does not compile</li>
+</ol>
+<div class="explain">What has to change is a <code>Node *</code>, so the parameter is its address: <code>Node **</code>. The other solution is to return the new head: <code>list = push(list, 3);</code></div>
+</div>
+<div class="callout warning" data-label="Do not read a node you have freed">
+<p><code>for (p = list; p; p = p-&gt;next) free(p);</code> is a common mistake: <code>p-&gt;next</code> is read <em>after</em> <code>free(p)</code>. Keep the next one in a variable first.</p>
+</div>
+<h2 id="double-star">Walking on the arrows themselves</h2>
+<p>The real problem of deleting is this: the <strong>arrow</strong> that points to the node has to change, and that arrow is either <code>head</code> or the <code>next</code> of the node before. Both are boxes of type <code>Node *</code>. If you walk not on the nodes but <em>on the addresses of these boxes</em>, no special case is left:</p>
+<figure class="draw">
+<svg viewBox="0 0 580 170" role="img" aria-label="Walking on the addresses of the arrows"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"><rect x="20" y="40" width="52" height="34" rx="5"/><rect x="130" y="40" width="104" height="34" rx="5"/><rect x="290" y="40" width="104" height="34" rx="5"/><rect x="450" y="40" width="104" height="34" rx="5"/><path d="M182 40V74M342 40V74M502 40V74"/></g><rect x="182" y="40" width="52" height="34" rx="3" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="2"/><g stroke="var(--text-2)" stroke-width="1.7" fill="none"><path d="M46 57H126m-7-5 7 5-7 5M368 57H446m-7-5 7 5-7 5"/><path d="M208 57H286m-7-5 7 5-7 5" stroke-dasharray="4 4"/></g><path d="M208 57C215 8 395 0 470 36m-9-1 9 1-4-8" stroke="var(--accent)" stroke-width="2" fill="none"/><path d="M208 122V80m-5 8 5-8 5 8" stroke="var(--accent)" stroke-width="1.8" fill="none"/><rect x="182" y="122" width="52" height="30" rx="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6"/><g fill="var(--text)" font-size="13.5" text-anchor="middle"><text x="46" y="30">head</text><text x="156" y="62">2</text><text x="316" y="62">5</text><text x="476" y="62">9</text><text x="528" y="62" font-size="12">NULL</text><text x="166" y="142" text-anchor="end">pp</text><text x="330" y="95" font-size="12.5" fill="var(--text-2)">free(old)</text><text x="250" y="142" text-anchor="start" fill="var(--text-2)" font-size="12.5">pp points to the box next of “2”</text></g><g fill="var(--text-2)"><circle cx="46" cy="57" r="3.5"/><circle cx="368" cy="57" r="3.5"/><circle cx="208" cy="57" r="3.5"/></g></svg>
+<figcaption>Deleting 5: <code>*pp = old-&gt;next</code> changes the green box. Had it been the first node, <code>pp</code> would point to <code>head</code> itself; the code stays the same.</figcaption>
+</figure>
+<div data-widget="c" data-title="Deleting: front, middle, end alike" data-open="step" data-at="37"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+typedef struct node { int key; struct node *next; } Node;
+
+void insertSorted(Node **pp, int key) {
+  while (*pp != NULL &amp;&amp; (*pp)-&gt;key &lt; key)
+    pp = &amp;(*pp)-&gt;next;
+  Node *n = malloc(sizeof *n);
+  n-&gt;key = key;
+  n-&gt;next = *pp;
+  *pp = n;
+}
+int removeKey(Node **pp, int key) {
+  while (*pp != NULL &amp;&amp; (*pp)-&gt;key != key)
+    pp = &amp;(*pp)-&gt;next;             // the address of the next arrow
+  if (*pp == NULL) return 0;
+  Node *old = *pp;
+  *pp = old-&gt;next;                 // let that arrow point past it
+  free(old);
+  return 1;
+}
+int main(void) {
+  Node *list = NULL;
+  insertSorted(&amp;list, 5); insertSorted(&amp;list, 9); insertSorted(&amp;list, 2);
+  removeKey(&amp;list, 5);
+  for (Node *p = list; p; p = p-&gt;next) printf("%d ", p-&gt;key);
+  printf("\n");
+  while (list) removeKey(&amp;list, list-&gt;key);
+  return 0;
+}</pre></div>
+<h2 id="doubly">The doubly linked list</h2>
+<p>Each node also has <code>prev</code>. Putting a node in between concerns <strong>four arrows</strong>. The rule: first set the two arrows of the new node (this breaks nothing), then those of the neighbours. Test whether a neighbour is NULL.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">n-&gt;prev = p;                          <i class="j-c">// 1, 2: the new node</i></span><span class="jl">n-&gt;next = p-&gt;next;</span><span class="jl"><i class="j-k">if</i> (p-&gt;next != NULL) p-&gt;next-&gt;prev = n;   <i class="j-c">// 3: the right neighbour</i></span><span class="jl">p-&gt;next = n;                          <i class="j-c">// 4: last, or we would lose p-&gt;next</i></span></code></pre>
+<h2 id="tree">The binary search tree</h2>
+<p>The same <code>Node **</code> works here: the empty place is the box <code>left</code> or <code>right</code> of some node (or the root itself). When freeing a tree give back the children first and the node after them: <em>postorder</em>.</p>
+<div data-widget="c" data-title="Insert, walk in order, free" data-open="step" data-at="50" data-max="900"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+typedef struct tree { int key; struct tree *left, *right; } Tree;
+
+void insert(Tree **pp, int key) {
+  while (*pp != NULL)
+    pp = key &lt; (*pp)-&gt;key ? &amp;(*pp)-&gt;left : &amp;(*pp)-&gt;right;
+  *pp = calloc(1, sizeof(Tree));       // calloc: both arrows NULL
+  (*pp)-&gt;key = key;
+}
+void inorder(const Tree *t) {
+  if (t == NULL) return;
+  inorder(t-&gt;left);
+  printf("%d ", t-&gt;key);
+  inorder(t-&gt;right);
+}
+void destroy(Tree *t) {
+  if (t == NULL) return;
+  destroy(t-&gt;left); destroy(t-&gt;right);
+  free(t);
+}
+int main(void) {
+  Tree *root = NULL;
+  int keys[] = {5, 2, 8, 6};
+  for (int i = 0; i &lt; 4; i++) insert(&amp;root, keys[i]);
+  inorder(root);
+  printf("\n");
+  destroy(root);
+  return 0;
+}</pre></div>
+<div class="quiz" data-answer="3">
+<p>Why is it wrong to free a tree in the order <code>free(t); destroy(t-&gt;left); destroy(t-&gt;right);</code>?</p>
+<ol>
+<li data-why="The test for NULL is still there.">The recursion never ends</li>
+<li data-why="Nothing is printed; the order matters for memory.">Only the order is wrong</li>
+<li>The arrows of a freed node are read</li>
+</ol>
+<div class="explain">After free the inside of t is not yours. What keeping the next node is for a list, finishing the children first is for a tree.</div>
+</div>
+<h2>Practice</h2>
+<p><strong>1.</strong> <code>append</code>: add a node at the <strong>end</strong> of the list (which may be empty). Return 1 on success.</p>
+<div data-widget="exercise" data-name="lnk-append" data-limit="clean"><pre class="start">#include &lt;stdlib.h&gt;
+typedef struct node { int key; struct node *next; } Node;
+int append(Node **head, int key) {
+  return 0;
+}</pre><pre class="tests">=== 1 2 3
+#include &lt;stdio.h&gt;
+int main(void) { Node *l = NULL; append(&amp;l, 1); append(&amp;l, 2); append(&amp;l, 3); for (Node *p = l; p; p = p-&gt;next) printf("%d ", p-&gt;key); printf("\n"); while (l) { Node *n = l-&gt;next; free(l); l = n; } }
+=== the value returned
+#include &lt;stdio.h&gt;
+int main(void) { Node *l = NULL; int r = append(&amp;l, 9); printf("%d %d\n", r, l ? l-&gt;key : -1); free(l); }</pre><pre class="solution">#include &lt;stdlib.h&gt;
+typedef struct node { int key; struct node *next; } Node;
+int append(Node **head, int key) {
+  Node *n = malloc(sizeof *n);
+  if (n == NULL) return 0;
+  n-&gt;key = key;
+  n-&gt;next = NULL;
+  while (*head != NULL) head = &amp;(*head)-&gt;next;
+  *head = n;
+  return 1;
+}</pre></div>
+<p><strong>2.</strong> <code>reverse</code>: turn the list round without making new nodes.</p>
+<div data-widget="exercise" data-name="lnk-reverse" data-limit="clean ban:malloc,calloc"><pre class="start">#include &lt;stddef.h&gt;
+typedef struct node { int key; struct node *next; } Node;
+void reverse(Node **head) {
+}</pre><pre class="tests">=== 1 2 3 4
+#include &lt;stdio.h&gt;
+int main(void) { Node a[4]; for (int i = 0; i &lt; 4; i++) { a[i].key = i + 1; a[i].next = i &lt; 3 ? &amp;a[i + 1] : NULL; } Node *l = a; reverse(&amp;l); int n = 0; for (Node *p = l; p &amp;&amp; n &lt; 9; p = p-&gt;next, n++) printf("%d ", p-&gt;key); printf("\n"); }
+=== empty
+#include &lt;stdio.h&gt;
+int main(void) { Node *l = NULL; reverse(&amp;l); printf("%s\n", l ? "?" : "empty"); }
+=== 7
+#include &lt;stdio.h&gt;
+int main(void) { Node a = {7, NULL}, *l = &amp;a; reverse(&amp;l); printf("%d %d\n", l-&gt;key, l-&gt;next == NULL); }</pre><pre class="solution">#include &lt;stddef.h&gt;
+typedef struct node { int key; struct node *next; } Node;
+void reverse(Node **head) {
+  Node *done = NULL, *p = *head;
+  while (p != NULL) {
+    Node *next = p-&gt;next;
+    p-&gt;next = done;             // turn the arrow back
+    done = p;
+    p = next;
+  }
+  *head = done;
+}</pre></div>
+<p><strong>3.</strong> In a doubly linked list, <code>insertAt</code>: put the key at position <code>i</code> (from 1). If there is no such position do nothing and return 0, otherwise 1.</p>
+<div data-widget="exercise" data-name="lnk-insertat" data-limit="clean"><pre class="start">#include &lt;stdlib.h&gt;
+typedef struct node { int key; struct node *next, *prev; } Node;
+int insertAt(Node **head, int key, int i) {
+  return 0;
+}</pre><pre class="tests">=== front, end, middle
+#include &lt;stdio.h&gt;
+static void show(Node *l) { Node *e = NULL; for (Node *p = l; p; p = p-&gt;next) { printf("%d ", p-&gt;key); e = p; } printf("|"); for (; e; e = e-&gt;prev) printf(" %d", e-&gt;key); printf("\n"); }
+static void drop(Node *l) { while (l) { Node *n = l-&gt;next; free(l); l = n; } }
+int main(void) { Node *l = NULL; int a = insertAt(&amp;l, 5, 1), b = insertAt(&amp;l, 9, 2), c = insertAt(&amp;l, 7, 2), d = insertAt(&amp;l, 1, 1); printf("%d%d%d%d ", a, b, c, d); show(l); drop(l); }
+=== no such position
+#include &lt;stdio.h&gt;
+int main(void) { Node *l = NULL; int a = insertAt(&amp;l, 5, 2), b = insertAt(&amp;l, 5, 0), c = insertAt(&amp;l, 5, 1), d = insertAt(&amp;l, 6, 3); printf("%d%d%d%d %d\n", a, b, c, d, l &amp;&amp; !l-&gt;next); free(l); }</pre><pre class="solution">#include &lt;stdlib.h&gt;
+typedef struct node { int key; struct node *next, *prev; } Node;
+int insertAt(Node **head, int key, int i) {
+  Node *prev = NULL;
+  if (i &lt; 1) return 0;
+  while (i &gt; 1 &amp;&amp; *head != NULL) {
+    prev = *head;
+    head = &amp;prev-&gt;next;
+    i--;
+  }
+  if (i &gt; 1) return 0;                    // the list ended before the position
+  Node *n = malloc(sizeof *n);
+  if (n == NULL) return 0;
+  n-&gt;key = key;
+  n-&gt;prev = prev;
+  n-&gt;next = *head;
+  if (n-&gt;next != NULL) n-&gt;next-&gt;prev = n;
+  *head = n;
+  return 1;
+}</pre></div>
+<div data-widget="drill" data-topic="linked"></div>
+
+</div></main>
+</body>
+</html>

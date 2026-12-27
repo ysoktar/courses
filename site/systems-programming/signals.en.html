@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signals · Systems Programming</title>
+<meta name="description" content="kill, alarm, writing a handler, pending and blocked signals.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="signals">
+<main><div class="content">
+
+<h1>Signals</h1>
+<p class="lead">Why does a program stop when you press Ctrl-C? The kernel sends it a <em>signal</em>: a tiny message with nothing but a number in it. The process drops what it is doing, deals with the message and then, if it is still alive, goes on where it was.</p>
+<div class="callout goals"><ul>
+<li>name the common signals and what they do by default</li>
+<li>install a handler with signal and know what is safe in it</li>
+<li>send a signal to one process or to a group with kill</li>
+<li>keep time with alarm and reset it</li>
+<li>collect children with SIGCHLD</li>
+</ul></div>
+<h2 id="list">The signals and what they do</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Name</th><th>When?</th><th>Default</th></tr></thead><tbody><tr><td><code>SIGINT</code> (2)</td><td>Ctrl-C</td><td>dies</td></tr><tr><td><code>SIGTSTP</code> (20)</td><td>Ctrl-Z</td><td>stops; <code>SIGCONT</code> makes it go on</td></tr><tr><td><code>SIGTERM</code> (15)</td><td><code>kill PID</code>: “please end”</td><td>dies</td></tr><tr><td><code>SIGKILL</code> (9)</td><td><code>kill -9 PID</code></td><td>dies; <strong>cannot be caught</strong></td></tr><tr><td><code>SIGSEGV</code> (11)</td><td>touching a forbidden address</td><td>dies</td></tr><tr><td><code>SIGALRM</code> (14)</td><td>n seconds after <code>alarm(n)</code></td><td>dies</td></tr><tr><td><code>SIGCHLD</code> (17)</td><td>a child ended or stopped</td><td>ignored</td></tr><tr><td><code>SIGPIPE</code> (13)</td><td>writing to a pipe nobody reads</td><td>dies</td></tr></tbody></table></div>
+<p>A process killed by a signal has the status <strong>128 + number</strong> in the shell: Ctrl-C → 130, segmentation fault → 139.</p>
+<h2 id="handler">Catching a signal</h2>
+<p><code>signal(SIGINT, f)</code>: “when this signal comes, run <code>f</code>”. The handler gets an <code>int</code>: which signal it was. <code>SIG_IGN</code> ignores, <code>SIG_DFL</code> goes back to the default. <code>pause()</code> sleeps until some signal comes.</p>
+<div data-widget="terminal" data-files="" data-try="gcc catch.c -o catch;;./catch &;;kill -INT %1;;kill -INT %1;;kill %1;;jobs;;./catch" data-side="none" data-rows="13" data-title="A program that catches Ctrl-C"><pre data-file="catch.c">#include &lt;stdio.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+volatile sig_atomic_t count = 0;
+void on_int(int sig) {
+  count++;
+  printf("caught %d, %d times\n", sig, count);
+}
+int main(void) {
+  signal(SIGINT, on_int);
+  while (count &lt; 3) pause();
+  printf("enough\n");
+  return 0;
+}</pre></div>
+<p>In the last command the program runs in the foreground; press <kbd>Ctrl-C</kbd> three times. <kbd>Ctrl-Z</kbd> is not caught and stops it.</p>
+<div class="callout note" data-label="Inside a handler">
+<p>A signal may interrupt the program <strong>at any line</strong>, even in the middle of <code>printf</code>. The safe pattern: the handler only raises a flag (<code>volatile sig_atomic_t</code>) and the main loop does the work. Short examples in class use <code>printf</code> in the handler; in a real program use <code>write</code>. <code>volatile</code> tells the compiler “this variable may change behind your back, read it every time”.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>Why does <code>signal(SIGKILL, f)</code> have no effect?</p>
+<ol>
+<li>Because its number is 9</li>
+<li data-why="The parent has nothing to do with it.">The parent has to allow it</li>
+<li>If it could be caught, there would be no sure way to kill a process</li>
+</ol>
+<div class="explain">SIGKILL and SIGSTOP are carried out in the kernel; the process never hears of them. signal returns SIG_ERR.</div>
+</div>
+<h2 id="kill">Sending a signal</h2>
+<p>Do not be misled by the name: <code>kill(pid, signal)</code> does not kill, it <strong>sends</strong>. The first argument says to whom:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th><code>pid</code></th><th>To whom?</th></tr></thead><tbody><tr><td>&gt; 0</td><td>that process</td></tr><tr><td>0</td><td>everybody <strong>in the group</strong> of the sender (the sender too!)</td></tr><tr><td>&lt; −1</td><td>everybody in the group with number &#124;pid&#124;</td></tr><tr><td>−1</td><td>every process you have permission for</td></tr></tbody></table></div>
+<div data-widget="c" data-title="Parent and child" data-open="timeline" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+void stop(int sig) {
+  printf("child: got %d, tidying up\n", sig);
+  exit(3);
+}
+int main(void) {
+  pid_t pid = fork();
+  if (pid == 0) {
+    signal(SIGTERM, stop);
+    while (1) { printf("child: working\n"); sleep(1); }
+  }
+  sleep(3);
+  kill(pid, SIGTERM);
+  int status;
+  waitpid(pid, &amp;status, 0);
+  printf("parent: child left %d\n", WEXITSTATUS(status));
+  return 0;
+}</pre></div>
+<p>A process group is the team the shell sets up for one command line; Ctrl-C goes to the whole team. Children are born into the group of the parent and <strong>inherit its handlers</strong>. After <code>exec</code>, though, handlers go back to the default: the code they pointed to is gone.</p>
+<h2 id="alarm">alarm</h2>
+<p><code>alarm(n)</code> orders a <code>SIGALRM</code> for this process n seconds from now. There is only <strong>one</strong> alarm per process: calling it again cancels the old one and starts over, <code>alarm(0)</code> deletes it. “Reset the time at each key, end after 5 seconds” is nothing more than this.</p>
+<div data-widget="c" data-title="Time is up" data-open="timeline" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+void on_alarm(int sig) {
+  printf("time is up\n");
+  exit(13);
+}
+int main(void) {
+  signal(SIGALRM, on_alarm);
+  alarm(3);
+  for (int i = 1; ; i++) {
+    printf("step %d\n", i);
+    if (i == 2) alarm(3);          // start counting again
+    sleep(1);
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>How many “step” lines would there be without line 14 above?</p>
+<ol>
+<li data-why="The first alarm is still set.">Endless</li>
+<li>About 3</li>
+<li data-why="That is the number with the line.">About 4</li>
+<li data-why="sleep is only one second per round.">1</li>
+</ol>
+<div class="explain">Steps are printed at seconds 0, 1 and 2, the alarm comes at 3. Line 14 restarts the count at second 1: the end moves to second 4.</div>
+</div>
+<h2 id="sigchld">SIGCHLD</h2>
+<p>How does a parent collect its children while it does other work? For each child that ends a <code>SIGCHLD</code> comes. But <strong>equal signals do not pile up</strong>: if two children end at once you may get one message. So collect in a <em>loop</em> in the handler, without waiting (<code>WNOHANG</code>):</p>
+<div data-widget="c" data-title="No waiting loop" data-open="timeline" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+volatile sig_atomic_t left = 3;
+void on_child(int sig) {
+  pid_t pid;
+  while ((pid = waitpid(-1, NULL, WNOHANG)) &gt; 0) {
+    printf("%d ended\n", pid);
+    left--;
+  }
+}
+int main(void) {
+  signal(SIGCHLD, on_child);
+  for (int i = 1; i &lt;= 3; i++)
+    if (fork() == 0) { signal(SIGCHLD, SIG_DFL); sleep(i); exit(0); }
+  while (left &gt; 0) {
+    printf("parent works\n");
+    sleep(1);                   // a signal wakes it early
+  }
+  return 0;
+}</pre></div>
+<div class="callout note" data-label="Holding a signal back">
+<p>If you do not want to be interrupted in the middle of something critical, you <em>block</em> the signal with <code>sigprocmask(SIG_BLOCK, …)</code>; a signal that comes is not lost but delivered when the block is lifted. While a handler runs, its own signal is blocked by itself.</p>
+</div>
+<h2>Practice</h2>
+<p><strong>1.</strong> The program sends itself <code>SIGUSR1</code>, <code>SIGUSR2</code>, <code>SIGUSR1</code>. Write and install the handler: it counts how many of each came.</p>
+<div data-widget="exercise" data-name="sig-count"><pre class="start">#include &lt;signal.h&gt;
+int ones = 0, twos = 0;
+void install(void) {
+}</pre><pre class="tests">=== USR1 USR2 USR1
+#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+int main(void) { install(); kill(getpid(), SIGUSR1); kill(getpid(), SIGUSR2); kill(getpid(), SIGUSR1); printf("%d %d\n", ones, twos); return 0; }
+=== USR2
+#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+int main(void) { install(); kill(getpid(), SIGUSR2); printf("%d %d\n", ones, twos); return 0; }</pre><pre class="solution">#include &lt;signal.h&gt;
+int ones = 0, twos = 0;
+static void count(int sig) {
+  if (sig == SIGUSR1) ones++;
+  else twos++;
+}
+void install(void) {
+  signal(SIGUSR1, count);
+  signal(SIGUSR2, count);
+}</pre></div>
+<p><strong>2.</strong> Let the parent make <code>n</code> children (<code>argv[1]</code>) that run for ever, send <code>SIGTERM</code> to all after 1 second and print how many children were <strong>killed by a signal</strong>.</p>
+<div data-widget="exercise" data-name="sig-term"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  int n = atoi(argv[1]), killed = 0;
+  pid_t kids[20];
+  printf("%d killed\n", killed);
+  return 0;
+}</pre><pre class="tests">=== n = 3 | 3
+=== n = 1 | 1</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  int n = atoi(argv[1]), killed = 0, status;
+  pid_t kids[20];
+  for (int i = 0; i &lt; n; i++) {
+    kids[i] = fork();
+    if (kids[i] == 0) while (1) pause();
+  }
+  sleep(1);
+  for (int i = 0; i &lt; n; i++) kill(kids[i], SIGTERM);     // kill(0, …) would hit the parent too
+  while (wait(&amp;status) &gt; 0)
+    if (WIFSIGNALED(status) &amp;&amp; WTERMSIG(status) == SIGTERM) killed++;
+  printf("%d killed\n", killed);
+  return 0;
+}</pre></div>
+<div data-widget="drill" data-topic="signals"></div>
+
+</div></main>
+</body>
+</html>

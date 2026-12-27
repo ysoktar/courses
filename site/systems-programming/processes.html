@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Süreçler · Sistem Programlama</title>
+<meta name="description" content="Sistem çağrısı, fork, exec ve wait; zombi ile yetim; bir kabuk nasıl komut çalıştırır.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="processes">
+<main><div class="content">
+
+<h1>Süreçler</h1>
+<p class="lead"><code>fork()</code> bir kez çağrılır, <strong>iki kez döner</strong>. O andan sonra aynı satırları yürüten, birbirinin değişkenlerini göremeyen iki süreç vardır. Kabuğun çalıştırdığı her komut böyle doğar.</p>
+<div class="callout goals"><ul>
+<li>fork'un dönüş değerine göre ebeveyn ve çocuğu ayırmak</li>
+<li>n adet fork'tan sonra kaç süreç olduğunu saymak</li>
+<li>wait, exit ve çıkış kodunu birlikte kullanmak</li>
+<li>exec ailesiyle başka bir program çalıştırmak</li>
+<li>Zombi ve yetim süreci açıklamak</li>
+</ul></div>
+<h2 id="process">Program ve süreç</h2>
+<p>Program diskteki dosyadır; süreç onun <em>çalışan</em> bir kopyasıdır. Her sürecin kendi belleği, dosya tanıtıcıları, çalışma dizini, numarası (<strong>PID</strong>) ve ebeveyninin numarası (<strong>PPID</strong>) vardır. <code>getpid()</code> ve <code>getppid()</code> bunları verir. Kabuk ebeveyn, komutları çocuktur.</p>
+<h2 id="fork">fork</h2>
+<div data-widget="c" data-title="İki ayrı bellek" data-open="step" data-at="6" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  int x = 5;
+  pid_t pid = fork();
+  if (pid == 0) {              // çocuk: fork 0 döndürdü
+    x += 10;
+    printf("child:  x = %d\n", x);
+  } else {                     // ebeveyn: çocuğun PID'sini aldı
+    wait(NULL);
+    printf("parent: x = %d\n", x);
+  }
+  return 0;
+}</pre></div>
+<p>Adımları ilerletirken iki sürecin yığınlarını karşılaştırın: fork anında aynıydılar, tek fark <code>pid</code>. Çocuk kendi <code>x</code>'ini değiştirir. Bellek paylaşılmaz; paylaşmak için boru (19. konu) ya da iş parçacığı (20. konu) gerekir.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th><code>fork()</code> ne döndürdü?</th><th>Kimsiniz?</th></tr></thead><tbody><tr><td><code>0</code></td><td>çocuk (PID'nizi getpid ile öğrenirsiniz)</td></tr><tr><td>pozitif</td><td>ebeveyn; değer çocuğun PID'si</td></tr><tr><td><code>-1</code></td><td>ebeveyn; çocuk doğmadı (süreç sınırı dolu)</td></tr></tbody></table></div>
+<h3 id="count">Kaç süreç oldu?</h3>
+<p>Her <code>fork</code>'a ulaşan <strong>her süreç</strong> ikiye ayrılır. Koşulsuz ardışık n fork, \(2^n\) süreç demektir. Koşul varsa ağacı çizin.</p>
+<figure class="draw">
+<svg viewBox="0 0 560 190" role="img" aria-label="Art arda iki fork"><g fill="none" stroke-width="2.4"><path d="M30 30H520" stroke="var(--accent)"/><path d="M150 30C172 30 160 110 185 110H520M320 30C342 30 330 70 355 70H520M320 110C342 110 330 150 355 150H520" stroke="var(--text-2)"/></g><g fill="var(--accent)"><circle cx="150" cy="30" r="5"/><circle cx="320" cy="30" r="5"/><circle cx="320" cy="110" r="5"/></g><g font-size="13" fill="var(--text)"><text x="150" y="18" text-anchor="middle">fork</text><text x="320" y="18" text-anchor="middle">fork</text><text x="320" y="100" text-anchor="middle">fork</text><g fill="var(--text-2)"><text x="30" y="50">P</text><text x="196" y="130">Ç1</text><text x="420" y="24">P</text><text x="420" y="64">Ç2 (P'nin ikinci çocuğu)</text><text x="420" y="104">Ç1</text><text x="420" y="144">T (P'nin torunu)</text></g></g></svg>
+<figcaption><code>fork(); fork();</code>: ikinci fork'a iki süreç ulaşır, sonunda dört süreç olur.</figcaption>
+</figure>
+<div data-widget="vary" data-title="Kaç satır?" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  ⟪fork(); fork();¦fork(); fork(); fork();¦if (fork() == 0) fork();¦for (int i = 0; i &lt; 3; i++) if (fork() == 0) break;¦fork() &amp;&amp; fork();¦fork() || fork();⟫
+  printf("x\n");
+  while (wait(NULL) &gt; 0);
+  return 0;
+}</pre></div>
+<div class="quiz" data-answer="3">
+<p><code>for (i = 0; i &lt; 3; i++) fork();</code> kaç <em>çocuk</em> doğurur (ilk süreç hariç)?</p>
+<ol>
+<li data-why="Çocuklar da döngüyü sürdürür.">3</li>
+<li data-why="Toplam süreç sayısı; ilkini çıkarın.">8</li>
+<li>7</li>
+<li data-why="1 + 2 + 4 toplayın.">6</li>
+</ol>
+<div class="explain">Her turda sayı ikiye katlanır: 1 → 2 → 4 → 8. Yalnız ebeveynin doğurmasını istiyorsanız çocuk döngüden çıkmalıdır (<code>break</code> ya da <code>exit</code>).</div>
+</div>
+<h3 id="order">Sıra kimin?</h3>
+<p>Hangi sürecin önce yürüyeceğini çekirdek seçer; siz bir sıra <strong>varsayamazsınız</strong>. “Başka sıralar” düğmesi aynı programı 60 ayrı sırayla çalıştırır.</p>
+<div data-widget="c" data-title="Aynı program, başka çıktılar" data-open="orders" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  for (int i = 1; i &lt;= 3; i++)
+    if (fork() == 0) {
+      printf("child %d\n", i);
+      return 0;
+    }
+  while (wait(NULL) &gt; 0);
+  printf("all done\n");
+  return 0;
+}</pre></div>
+<div class="callout warning" data-label="printf ile fork">
+<p><code>printf("a"); fork();</code> satırı <code>a</code>'yı <strong>iki kez</strong> yazabilir: harf henüz arabellektedir ve arabellek de kopyalanır. Fork'tan önce <code>\n</code> yazmak uçbirimde yeter; çıktı bir dosyaya gidiyorsa <code>fflush(stdout)</code> gerekir.</p>
+</div>
+<h2 id="wait">exit ve wait</h2>
+<p>Çocuk <code>exit(n)</code> ile (ya da <code>main</code>'den dönerek) bir sayı bırakır. Ebeveyn <code>wait(&amp;status)</code> ile <strong>herhangi bir</strong> çocuğun, <code>waitpid(pid, &amp;status, 0)</code> ile belirli birinin bitmesini bekler; çocuk kalmadıysa −1 döner. <code>status</code> kodun kendisi değildir, paketlenmiştir:</p>
+<div data-widget="c" data-title="Sonucu çıkış koduyla taşımak" data-open="timeline" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  for (int i = 1; i &lt;= 2; i++)
+    if (fork() == 0) {
+      sleep(3 - i);
+      exit(i * 10);
+    }
+  int status, sum = 0;
+  pid_t pid;
+  while ((pid = wait(&amp;status)) &gt; 0) {
+    if (WIFEXITED(status)) {                    // kendi isteğiyle mi bitti?
+      printf("%d left %d\n", pid, WEXITSTATUS(status));
+      sum += WEXITSTATUS(status);
+    }
+  }
+  printf("sum %d\n", sum);
+  return 0;
+}</pre></div>
+<p>Kod yalnız 8 bittir (0–255); büyük sonuçlar için boru kullanın. Süreç bir sinyalle öldüyse <code>WIFEXITED</code> 0'dır; <code>WTERMSIG(status)</code> sinyali verir.</p>
+<h3 id="zombie">Zombi ve yetim</h3>
+<ul><li><strong>Zombi:</strong> biten ama ebeveyni henüz <code>wait</code> yapmamış çocuk. Belleği gitmiştir, yalnız çıkış kodunu tutan bir satır kalır. <code>ps</code>'te <code>&lt;defunct&gt;</code> görünür; <code>kill -9</code> ile öldürülemez, zaten ölüdür.</li><li><strong>Yetim:</strong> ebeveyni önce biten çocuk. Onu 1 numaralı süreç evlat edinir ve bitince onun için <code>wait</code> yapar.</li></ul>
+<h2 id="exec">exec: başka bir programa dönüşmek</h2>
+<p><code>execv(yol, argv)</code> yeni süreç açmaz; <strong>bu sürecin</strong> belleğini yeni programla değiştirir. PID ve açık dosyalar kalır. Başarılı olursa <strong>geri dönmez</strong>, o yüzden ardındaki satırlar yalnız hata olunca çalışır. Argüman dizisi programın adıyla başlar, <code>NULL</code> ile biter.</p>
+<div data-widget="c" data-title="Kabuğun yaptığı iş" data-files="a.txt=pear|apple|fig" data-open="timeline" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  pid_t pid = fork();
+  if (pid == 0) {
+    char *args[] = {"sort", "-r", "a.txt", NULL};
+    execv("/bin/sort", args);
+    perror("execv");                 // yalnız başarısız olursa
+    exit(127);
+  }
+  int status;
+  waitpid(pid, &amp;status, 0);
+  printf("exit status %d\n", WEXITSTATUS(status));
+  return 0;
+}</pre></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Harf</th><th>Anlamı</th><th>Örnek</th></tr></thead><tbody><tr><td><code>l</code></td><td>argümanlar tek tek, sonda NULL</td><td><code>execl("/bin/ls", "ls", "-l", NULL)</code></td></tr><tr><td><code>v</code></td><td>argümanlar bir dizide</td><td><code>execv("/bin/ls", args)</code></td></tr><tr><td><code>p</code></td><td>komutu PATH'te ara</td><td><code>execvp("ls", args)</code></td></tr></tbody></table></div>
+<div class="quiz" data-answer="2">
+<p><code>printf("1\n"); execlp("echo", "echo", "2", NULL); printf("3\n");</code> ne yazdırır?</p>
+<ol>
+<li data-why="exec'ten geri dönülmez.">1 2 3</li>
+<li>1 2</li>
+<li data-why="Yalnız exec başarısız olsaydı.">1 3</li>
+<li data-why="1, satır sonuyla ekrana çoktan gitti.">2</li>
+</ol>
+<div class="explain">exec başarılı olunca süreç artık echo'dur; 3. satırın bulunduğu program bellekte yoktur.</div>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>1.</strong> Ebeveyn <code>n</code> çocuk (<code>argv[1]</code>) doğursun. i. çocuk (1…n) <code>i * i</code> koduyla çıksın. Ebeveyn hepsini bekleyip kodların toplamını yazdırsın.</p>
+<div data-widget="exercise" data-name="prc-sum"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  int n = atoi(argv[1]), sum = 0;
+  printf("%d\n", sum);
+  return 0;
+}</pre><pre class="tests">=== n = 3 | 3
+=== n = 1 | 1
+=== n = 6 | 6</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  int n = atoi(argv[1]), sum = 0, status;
+  for (int i = 1; i &lt;= n; i++) {
+    pid_t pid = fork();
+    if (pid &lt; 0) { perror("fork"); return 1; }
+    if (pid == 0) exit(i * i);              // çocuk döngüde kalmasın
+  }
+  while (wait(&amp;status) &gt; 0) sum += WEXITSTATUS(status);
+  printf("%d\n", sum);
+  return 0;
+}</pre></div>
+<p><strong>2.</strong> Küçük bir kabuk: girdiden satır satır bir <strong>dosya adı</strong> okuyun; her biri için çocukta <code>/bin/wc -l ad</code> çalıştırın, bitmesini bekleyin, sonra <code>[kod]</code> yazın.</p>
+<div data-widget="exercise" data-name="prc-shell"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  char name[100];
+  setbuf(stdout, NULL);          // arabellek yok: yazılan hemen çıkar
+  while (scanf("%99s", name) == 1) {
+  }
+  return 0;
+}</pre><pre class="tests">=== iki dosya | | a.txt¶b.txt
+// file a.txt: 1|2|3
+// file b.txt: x
+=== biri yok | | none¶a.txt
+// file a.txt: 1|2|3</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  char name[100];
+  setbuf(stdout, NULL);
+  while (scanf("%99s", name) == 1) {
+    pid_t pid = fork();
+    if (pid == 0) {
+      char *args[] = {"wc", "-l", name, NULL};
+      execv("/bin/wc", args);
+      perror("execv");
+      exit(127);
+    }
+    int status;
+    waitpid(pid, &amp;status, 0);
+    printf("[%d]\n", WEXITSTATUS(status));
+  }
+  return 0;
+}</pre></div>
+<div data-widget="drill" data-topic="processes"></div>
+
+</div></main>
+</body>
+</html>

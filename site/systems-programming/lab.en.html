@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C lab · Systems Programming</title>
+<meta name="description" content="Write a program of your own, compile it and watch its memory step by step.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="lab">
+<main><div class="content">
+
+<h1>C lab</h1>
+<p class="lead">Write a program of your own, compile it and watch its memory step by step. The compiler talks like <code>gcc -Wall</code>, and it also reports leaks, accesses out of bounds and dangling pointers.</p>
+<div data-widget="c" data-title="Your program" data-keep="lab" data-args="Ada 3" data-stdin="4 7 1" data-files="notes.txt=first line|second line"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+typedef struct node {
+  int v;
+  struct node *next;
+} Node;
+
+int main(int argc, char *argv[]) {
+  Node *top = NULL;
+  int x;
+  printf("%s, %d arguments\n", argv[0], argc - 1);
+  while (scanf("%d", &amp;x) == 1) {
+    Node *n = malloc(sizeof *n);
+    n-&gt;v = x;
+    n-&gt;next = top;
+    top = n;
+  }
+  for (Node *p = top; p; p = p-&gt;next) printf("%d ", p-&gt;v);
+  printf("\n");
+  return 0;                      // three nodes leaked; repair it
+}</pre></div>
+<h2 id="how">The buttons</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Button</th><th>When?</th></tr></thead><tbody><tr><td>Run</td><td>to see the output and the mistakes</td></tr><tr><td>Step by step</td><td>to watch the stack, the heap and the arrows: most pointer mistakes show here</td></tr><tr><td>Timeline</td><td>if you use <code>fork</code>, signals, pipes or threads</td></tr><tr><td>Other orders</td><td>to check whether the output depends on the order</td></tr></tbody></table></div>
+<h2 id="start">Starting points</h2>
+<p>Copy one of these into the box above, or run it where it is.</p>
+<div data-widget="c" data-title="A two-dimensional array and a pointer" data-open="step" data-at="5"><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  int m[2][3] = {{1, 2, 3}, {4, 5, 6}};
+  int (*row)[3] = m;               // points to a row
+  int *cell = &amp;m[0][1];
+  row++;
+  cell += 3;
+  printf("%d %d\n", (*row)[0], *cell);
+  return 0;
+}</pre></div>
+<div data-widget="c" data-title="The longest line of a file" data-files="a.txt=one|three words here|two words"><pre>#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+int main(void) {
+  char line[100], best[100] = "";
+  FILE *f = fopen("a.txt", "r");
+  if (f == NULL) { perror("a.txt"); return 1; }
+  while (fgets(line, sizeof line, f))
+    if (strlen(line) &gt; strlen(best)) strcpy(best, line);
+  fclose(f);
+  printf("%s", best);
+  return 0;
+}</pre></div>
+<div data-widget="c" data-title="ls &#124; wc -l as the shell does it" data-files="a=1;;b=2" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  int fd[2];
+  pipe(fd);
+  if (fork() == 0) {
+    dup2(fd[1], 1); close(fd[0]); close(fd[1]);
+    execlp("ls", "ls", NULL);
+  }
+  if (fork() == 0) {
+    dup2(fd[0], 0); close(fd[0]); close(fd[1]);
+    execlp("wc", "wc", "-l", NULL);
+  }
+  close(fd[0]); close(fd[1]);
+  while (wait(NULL) &gt; 0);
+  return 0;
+}</pre></div>
+
+</div></main>
+</body>
+</html>

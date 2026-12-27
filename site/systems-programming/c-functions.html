@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fonksiyonlar ve saklama sınıfları · Sistem Programlama</title>
+<meta name="description" content="Prototip, çağrı yığını, kapsam ile ömür, static ve extern, rasgele sayı.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="c-functions">
+<main><div class="content">
+
+<h1>Fonksiyonlar ve bellek sınıfları</h1>
+<p class="lead">Bir değişken nerede görülür? Ne zaman yok olur? Java'da bunları pek sormazdınız. C'de iki sorunun yanıtı ayrı ayrıdır ve <code>static</code> kelimesi ikisini birden değiştirebilir.</p>
+<div class="callout goals"><ul>
+<li>Prototip yazmak ve başlık dosyası düzenlemek</li>
+<li>Çağrı yığınını çizerek bir programı izlemek</li>
+<li>Kapsam ile ömrü ayırmak</li>
+<li>static, extern ve global değişkenlerin etkisini bilmek</li>
+</ul></div>
+<h2 id="prototype">Önce bildir, sonra kullan</h2>
+<p>Derleyici dosyayı yukarıdan aşağı <strong>bir kez</strong> okur. Bir çağrıyla karşılaştığında fonksiyonun türlerini biliyor olmalıdır. Ya tanımı yukarı koyarsınız ya da <strong>prototipini</strong>: gövdesiz, noktalı virgülle biten ilk satırını.</p>
+<div data-widget="vary" data-title="Prototip neyi önler?" data-any><pre>#include &lt;stdio.h&gt;
+⟪double half(int n);¦// prototip yok⟫
+int main(void) {
+  printf("%.1f\n", half(⟪7¦"7"¦7.9⟫));
+  return 0;
+}
+double half(int n) { return n / 2.0; }</pre></div>
+<p><code>7.9</code> sessizce 7'ye kesildi: prototip dönüşümü <em>yaptırır</em>, uyarmaz. Boş ayraç da tuzaktır: C'de <code>int f()</code> “argümanları söylemiyorum” demektir; argüman yoksa <code>int f(void)</code> yazın.</p>
+<h3 id="headers">Başlık dosyaları</h3>
+<p>Prototipler <code>.h</code>'ye, gövdeler <code>.c</code>'ye yazılır; kullanan herkes <code>.h</code>'yi içerir. <code>&lt;…&gt;</code> sistem dizinlerinde, <code>"…"</code> önce kendi dizininizde arar. Aynı başlığın iki kez girmesini şu kalıp önler:</p>
+<div data-widget="c" data-title="Üç dosya" data-open="run"><pre>#include &lt;stdio.h&gt;
+#include "counter.h"
+int main(void) {
+  add(5); add(2);
+  printf("%d\n", total());
+  return 0;
+}
+--- counter.h
+#ifndef COUNTER_H
+#define COUNTER_H
+void add(int n);
+int total(void);
+#endif
+--- counter.c
+#include "counter.h"
+static int sum = 0;           // bu dosyanın sırrı
+void add(int n) { sum += n; }
+int total(void) { return sum; }</pre></div>
+<h2 id="stack">Çağrı yığını</h2>
+<p>Her çağrı yığına bir <strong>çerçeve</strong> koyar: parametreler, yerel değişkenler ve dönüş yeri. Fonksiyon bitince çerçeve gider ve içindekiler <em>yok olur</em>. Aşağıda adım adım ilerleyin; aynı <code>n</code> adının üç ayrı kutuda durduğuna bakın.</p>
+<div data-widget="c" data-title="Özyineleme" data-open="step" data-at="5"><pre>#include &lt;stdio.h&gt;
+int fact(int n) {
+  if (n &lt;= 1) return 1;
+  int rest = fact(n - 1);
+  return n * rest;
+}
+int main(void) {
+  int r = fact(3);
+  printf("%d\n", r);
+  return 0;
+}</pre></div>
+<p>Yığın sınırlıdır (Linux'ta genellikle 8 MB). Durma koşulu olmayan özyineleme onu doldurur: <strong>stack overflow</strong>; görünen ileti “Segmentation fault” olur.</p>
+<h3 id="by-value">Her şey değerle geçer</h3>
+<div data-widget="c" data-title="Neden değişmedi?" data-open="step" data-at="3"><pre>#include &lt;stdio.h&gt;
+void grow(int x) {
+  x = x * 10;
+}
+int main(void) {
+  int a = 4;
+  grow(a);
+  printf("%d\n", a);
+  return 0;
+}</pre></div>
+<p><code>x</code>, <code>a</code>'nın <strong>kopyasıdır</strong>. Çağıranın değişkenini değiştirmek için adresini vermeniz gerekir; <a href="pointers.html">11. konunun</a> işi budur.</p>
+<h2 id="scope">Kapsam ve ömür</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Nerede tanımlı?</th><th>Kim görür? (kapsam)</th><th>Ne kadar yaşar? (ömür)</th><th>İlk değeri</th></tr></thead><tbody><tr><td>blok içinde: <code>int x;</code></td><td>o blok</td><td>blok bitene kadar</td><td><strong>çöp</strong></td></tr><tr><td>blok içinde: <code>static int x;</code></td><td>o blok</td><td>program boyunca</td><td>0</td></tr><tr><td>dosyada: <code>int x;</code></td><td>bütün dosyalar (<code>extern</code> ile)</td><td>program boyunca</td><td>0</td></tr><tr><td>dosyada: <code>static int x;</code></td><td>yalnız bu dosya</td><td>program boyunca</td><td>0</td></tr></tbody></table></div>
+<p><code>static</code>'in iki ayrı işi vardır: blok içinde <strong>ömrü uzatır</strong>, dosya düzeyinde <strong>kapsamı daraltır</strong>. <code>register</code> “işlemci yazmacında tutmayı dene” önerisidir, bugünün derleyicileri zaten bilir; <code>auto</code> varsayılandır ve yazılmaz.</p>
+<div data-widget="vary" data-title="static ne yapar?"><pre>#include &lt;stdio.h&gt;
+int x = 10;
+void count(void) {
+  ⟪int x = 0;¦static int x = 0;¦// yerel x yok⟫
+  x++;
+  printf("%d ", x);
+}
+int main(void) {
+  count(); count(); count();
+  printf("| %d\n", x);
+  return 0;
+}</pre></div>
+<div class="quiz" data-answer="4">
+<p><code>static int n = 5;</code> satırı fonksiyon 3 kez çağrılınca kaç kez 5 atar?</p>
+<ol>
+<li data-why="O zaman static'in anlamı kalmazdı.">3</li>
+<li data-why="Bir kez, program başlamadan önce atanır.">0</li>
+<li>Her çağrıda, değer 0 ise</li>
+<li>1</li>
+</ol>
+<div class="explain">Statik değişkenin ilk değeri program yüklenirken konur; satır çalıştırılan bir atama değildir. Bu yüzden sabit bir ifade olmalıdır.</div>
+</div>
+<div class="callout note" data-label="Gölgeleme">
+<p>İç blokta aynı adla yeni bir değişken tanımlarsanız dıştaki o blokta görünmez olur ama yaşar. Derleyici ses çıkarmaz. Global değişkenlerden kaçının: kimin değiştirdiğini bulmak zordur.</p>
+</div>
+<h2 id="random">Kütüphaneden iki örnek</h2>
+<p><code>&lt;math.h&gt;</code>: <code>sqrt</code>, <code>pow</code>, <code>fabs</code>, <code>ceil</code>, <code>floor</code> hep <code>double</code>'dır; derlerken <code>-lm</code> ister. <code>&lt;stdlib.h&gt;</code>: <code>rand()</code> 0 ile <code>RAND_MAX</code> arasında bir sayı verir; aralığa <code>a + rand() % n</code> ile sığdırılır. Aynı tohum (<code>srand</code>) aynı diziyi üretir: hata ararken iyi, oyunda kötüdür; orada <code>srand(time(NULL))</code> yazın, ama <strong>bir kez</strong>.</p>
+<div data-widget="c" data-title="Zar" data-any data-open="run"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;math.h&gt;
+int main(void) {
+  srand(214);
+  double sum = 0;
+  for (int i = 0; i &lt; 6; i++) {
+    int d = 1 + rand() % 6;
+    sum += d;
+    printf("%d ", d);
+  }
+  printf("\naverage %.2f, square root %.3f\n", sum / 6, sqrt(sum));
+  return 0;
+}</pre></div>
+<h2>Alıştırma</h2>
+<p><strong>1.</strong> <code>power(b, n)</code>: \(b^n\)'yi özyinelemeyle ve <strong>\(O(\log n)\)</strong> çarpmayla hesaplasın (\(n \ge 0\)). İpucu: \(b^{2k} = (b^k)^2\). Döngü yok.</p>
+<div data-widget="exercise" data-name="cf-power" data-limit="loops:0"><pre class="start">long power(long b, int n) {
+  return b;
+}</pre><pre class="tests">=== power(2, 10)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%ld\n", power(2, 10)); }
+=== power(3, 0)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%ld\n", power(3, 0)); }
+=== power(-3, 7)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%ld\n", power(-3, 7)); }
+=== power(1, 2000000000)
+#include &lt;stdio.h&gt;
+int main(void) { printf("%ld\n", power(1, 2000000000)); }</pre><pre class="solution">long power(long b, int n) {
+  if (n == 0) return 1;
+  long half = power(b, n / 2);            // bir kez çağır, iki kez kullan
+  return n % 2 ? half * half * b : half * half;
+}</pre></div>
+<p><strong>2.</strong> <code>nextId()</code>: her çağrıda 1, 2, 3 … döndürsün. Global değişken kullanmayın.</p>
+<div data-widget="exercise" data-name="cf-nextid" data-limit="need:static"><pre class="start">int nextId(void) {
+  int id = 0;
+  return ++id;
+}</pre><pre class="tests">=== üç çağrı
+#include &lt;stdio.h&gt;
+int main(void) { int a = nextId(), b = nextId(), c = nextId(); printf("%d %d %d\n", a, b, c); }
+=== yüz çağrı
+#include &lt;stdio.h&gt;
+int main(void) { for (int i = 0; i &lt; 99; i++) nextId(); printf("%d\n", nextId()); }</pre><pre class="solution">int nextId(void) {
+  static int id = 0;
+  return ++id;
+}</pre></div>
+<div data-widget="drill" data-topic="c-functions"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheat sheet · Systems Programming</title>
+<meta name="description" content="Commands, patterns, C functions and system calls on one page.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="cheatsheet">
+<main><div class="content">
+
+<h1>Cheat sheet</h1>
+<p class="lead">Commands, patterns, C and system calls. You can print it with your browser, but first try to write it yourself on an empty sheet.</p>
+<h2 id="commands">Commands</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Task</th><th>Command</th></tr></thead><tbody><tr><td>move about</td><td><code>pwd</code> · <code>cd ..</code> · <code>cd -</code> · <code>ls -la</code> · <code>tree</code></td></tr><tr><td>make, delete</td><td><code>touch f</code> · <code>mkdir -p a/b</code> · <code>rm -r d</code> · <code>rmdir d</code></td></tr><tr><td>copy, move, link</td><td><code>cp -r a b</code> · <code>mv a b</code> · <code>ln a b</code> · <code>ln -s a b</code></td></tr><tr><td>read</td><td><code>cat</code> · <code>head -n 3</code> · <code>tail -n 3</code> · <code>tail -n +3</code> · <code>wc -l</code></td></tr><tr><td>process</td><td><code>sort -k2 -n -r</code> · <code>uniq -c</code> · <code>cut -d: -f1</code> · <code>tr 'a-z' 'A-Z'</code> · <code>tr -d</code> · <code>sed 's/a/b/g'</code></td></tr><tr><td>find</td><td><code>find . -type f -name '*.c'</code> · <code>grep -rn text .</code></td></tr><tr><td>permissions</td><td><code>chmod 640 f</code> · <code>chmod u+x,o= f</code> · r 4, w 2, x 1</td></tr><tr><td>processes</td><td><code>cmd &</code> · <code>jobs</code> · <code>fg %1</code> · <code>kill -9 PID</code> · <code>ps</code> · <code>wait</code></td></tr></tbody></table></div>
+<div class="formula-grid">
+<div class="formula"><div class="formula-name">Redirection</div>
+<p><code>&gt;</code> write · <code>&gt;&gt;</code> append · <code>&lt;</code> read · <code>2&gt;</code> errors · <code>&gt; f 2&gt;&amp;1</code> both · <code>a | b</code> pipe · <code>$(cmd)</code> its output</p>
+</div>
+<div class="formula"><div class="formula-name">Wildcards (file names)</div>
+<p><code>*</code> any length · <code>?</code> exactly one character · <code>[a-c]</code> one of them · <code>[!0-9]</code> one that is none of them</p>
+</div>
+<div class="formula"><div class="formula-name">Regular expressions (egrep)</div>
+<p><code>.</code> one character · <code>x*</code> 0+ · <code>x+</code> 1+ · <code>x?</code> 0–1 · <code>x{2,5}</code> · <code>[^ab]</code> · <code>(a|b)</code> · <code>^</code> start · <code>$</code> end · <code>-w</code> word, <code>-v</code> lines that do not match, <code>-i</code>, <code>-c</code></p>
+</div>
+<div class="formula"><div class="formula-name">Quotes</div>
+<p><code>"…"</code>: <code>$</code> is expanded, spaces are kept · <code>'…'</code>: nothing is expanded · without: split into words, <code>*</code> is expanded</p>
+</div>
+</div>
+<h2 id="scripts">Scripts</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-c">#!/bin/bash</i></span><span class="jl"><i class="j-a">x=</i>5; <i class="j-a">y=</i><i class="j-s">"</i><i class="j-a">$x</i><i class="j-s"> </i><i class="j-s">apples</i><i class="j-s">"</i>; <i class="j-a">z=</i><i class="j-a">$((</i> <i class="j-m">x</i> * <i class="j-n">2</i> + <i class="j-n">1</i> )); <i class="j-a">n=</i><i class="j-a">$</i>(<i class="j-m">wc</i> <i class="j-t">-l</i> <i class="j-n">&lt;</i> f)</span><span class="jl"><i class="j-k">if</i> <i class="j-m">[</i> <i class="j-s">"</i><i class="j-a">$x</i><i class="j-s">"</i> <i class="j-t">-gt</i> <i class="j-n">3</i> ] <i class="j-k">&amp;&amp;</i> <i class="j-m">[</i> <i class="j-t">-f</i> <i class="j-s">"</i><i class="j-a">$1</i><i class="j-s">"</i> ]; <i class="j-k">then</i> <i class="j-m">echo</i> ok; <i class="j-k">elif</i> <i class="j-m">[[</i> <i class="j-a">$y</i> == *app* ]]; <i class="j-k">then</i> <i class="j-m">echo</i> text; <i class="j-k">else</i> <i class="j-m">echo</i> no; <i class="j-k">fi</i></span><span class="jl"><i class="j-k">for</i> f <i class="j-k">in</i> *.txt; <i class="j-k">do</i> <i class="j-m">echo</i> <i class="j-s">"</i><i class="j-a">$f</i><i class="j-s">"</i>; <i class="j-k">done</i></span><span class="jl"><i class="j-k">for</i> (( <i class="j-m">i</i> = <i class="j-n">0</i>; <i class="j-m">i</i> <i class="j-n">&lt;</i> <i class="j-n">3</i>; <i class="j-m">i++</i> )); <i class="j-k">do</i> <i class="j-m">echo</i> <i class="j-a">$i</i>; <i class="j-k">done</i></span><span class="jl"><i class="j-k">while</i> <i class="j-m">read</i> a b; <i class="j-k">do</i> <i class="j-m">echo</i> <i class="j-s">"</i><i class="j-a">$b</i><i class="j-s"> </i><i class="j-a">$a</i><i class="j-s">"</i>; <i class="j-k">done</i> <i class="j-n">&lt;</i> pairs.txt</span><span class="jl"><i class="j-k">case</i> <i class="j-a">$1</i> <i class="j-k">in</i> *.c) echo C <i class="j-k">;;</i> <i class="j-m">[0-9]*</i>) echo number <i class="j-k">;;</i> <i class="j-m">*</i>) echo other <i class="j-k">;;</i> <i class="j-k">esac</i></span><span class="jl"><i class="j-a">a=</i>(<i class="j-m">red</i> green blue); <i class="j-m">echo</i> <i class="j-s">"</i><i class="j-a">${a[1]}</i><i class="j-s"> </i><i class="j-a">${#a[@]}</i><i class="j-s">"</i>; <i class="j-k">for</i> c <i class="j-k">in</i> <i class="j-s">"</i><i class="j-a">${a[@]}</i><i class="j-s">"</i>; <i class="j-k">do</i> <i class="j-m">echo</i> <i class="j-s">"</i><i class="j-a">$c</i><i class="j-s">"</i>; <i class="j-k">done</i></span><span class="jl"><i class="j-m">f</i>() { <i class="j-m">local</i> t=<i class="j-a">$1</i>; <i class="j-m">echo</i> <i class="j-a">$((</i> t + <i class="j-n">1</i> )); <i class="j-m">return</i> <i class="j-n">0</i>; }; <i class="j-a">v=</i><i class="j-a">$</i>(<i class="j-m">f</i> <i class="j-n">4</i>)</span></code></pre>
+<div class="scroll-x"><table class="simple"><thead><tr><th><code>$0 $1 $# "$@" $? $$ $!</code></th><th>name, first argument, how many, all, last exit status, PID, PID of the one in the background</th></tr></thead><tbody><tr><td><code>-eq -ne -lt -le -gt -ge</code></td><td>for numbers</td></tr><tr><td><code>= != &lt; -z -n</code></td><td>for texts; <code>-z</code> empty, <code>-n</code> not empty</td></tr><tr><td><code>-e -f -d -s -r -w -x</code></td><td>exists, file, directory, not empty, permissions</td></tr></tbody></table></div>
+<h2 id="c">C</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Type</th><th>bytes</th><th><code>printf</code></th><th><code>scanf</code></th></tr></thead><tbody><tr><td><code>char</code></td><td>1</td><td><code>%c</code></td><td><code>%c</code></td></tr><tr><td><code>int</code></td><td>4</td><td><code>%d</code></td><td><code>%d</code></td></tr><tr><td><code>long</code></td><td>8</td><td><code>%ld</code></td><td><code>%ld</code></td></tr><tr><td><code>double</code></td><td>8</td><td><code>%f %.2f</code></td><td><code>%lf</code></td></tr><tr><td><code>char *</code></td><td>8</td><td><code>%s</code></td><td><code>%s</code> (no &)</td></tr><tr><td><code>size_t</code></td><td>8</td><td><code>%zu</code></td><td><code>%zu</code></td></tr></tbody></table></div>
+<div class="formula-grid">
+<div class="formula"><div class="formula-name">Pointers</div>
+<p><code>a[i]</code> = <code>*(a + i)</code> · <code>p + 1</code> moves one <em>element</em> · <code>s-&gt;x</code> = <code>(*s).x</code> · <code>*p++</code> read, then move on · an array parameter is a pointer</p>
+</div>
+<div class="formula"><div class="formula-name">Text (string.h)</div>
+<p><code>strlen</code> without '\0' · <code>strcpy(to, from)</code> · <code>strcmp</code> 0: equal · <code>strchr</code>, <code>strstr</code> an address or NULL · <code>strtok(s, ",")</code>, then <code>strtok(NULL, ",")</code></p>
+</div>
+<div class="formula"><div class="formula-name">Files (stdio.h)</div>
+<p><code>"r" "w" "a"</code>, <code>+</code> both, <code>b</code> binary · <code>fgets(s, n, f)</code> · <code>fscanf</code> how many read · <code>fread(p, size, n, f)</code> · <code>fseek(f, i * size, SEEK_SET)</code> · <code>ftell</code> · <code>fclose</code></p>
+</div>
+<div class="formula"><div class="formula-name">Memory (stdlib.h)</div>
+<p><code>malloc(n * sizeof *p)</code> · <code>calloc(n, size)</code> zeroes · <code>q = realloc(p, …)</code> · one <code>free</code> for each <code>malloc</code> · for texts <code>strlen + 1</code></p>
+</div>
+</div>
+<h2 id="calls">System calls</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Call</th><th>Returns</th><th>Remember</th></tr></thead><tbody><tr><td><code>fork()</code></td><td>0 in the child, PID in the parent, −1 on error</td><td>memory is copied; n forks → \(2^n\) processes</td></tr><tr><td><code>wait(&s)</code>, <code>waitpid(pid, &s, 0)</code></td><td>PID of the child that ended, −1 if there is none</td><td><code>WIFEXITED(s)</code>, <code>WEXITSTATUS(s)</code></td></tr><tr><td><code>execv(path, args)</code>, <code>execlp(…)</code></td><td>returns only on failure</td><td><code>args[0]</code> the name, <code>NULL</code> at the end</td></tr><tr><td><code>signal(sig, f)</code></td><td>the old handler</td><td>not <code>SIGKILL</code>, <code>SIGSTOP</code></td></tr><tr><td><code>kill(pid, sig)</code></td><td>0 / −1</td><td><code>pid</code> 0: the whole group</td></tr><tr><td><code>alarm(n)</code></td><td>seconds left of the old one</td><td>one alarm; <code>alarm(0)</code> deletes it</td></tr><tr><td><code>pipe(fd)</code></td><td>0 / −1</td><td><code>fd[0]</code> read, <code>fd[1]</code> write; close what you do not use</td></tr><tr><td><code>read(fd, b, n)</code></td><td>bytes; 0 the end</td><td>adds no <code>'\0'</code></td></tr><tr><td><code>dup2(old, new)</code></td><td><code>new</code></td><td><code>new</code> leads where <code>old</code> leads</td></tr><tr><td><code>pthread_create(&t, NULL, f, arg)</code></td><td>0; an error code</td><td><code>void *f(void *)</code>, <code>pthread_join</code>, a mutex for shared data</td></tr></tbody></table></div>
+<h2 id="traps">Ten traps for the last look</h2>
+<ol><li>In the shell <code>x = 5</code> is no assignment but the command <code>x</code>.</li><li>A variable set inside <code>cmd | while read …</code> does not come out.</li><li><code>if (x = 0)</code> is an assignment.</li><li><code>scanf("%d", x)</code>: the <code>&amp;</code> is missing.</li><li><code>char c = getchar()</code>: EOF needs an <code>int</code>.</li><li><code>s == "abc"</code> does not compare the texts.</li><li>Returning the address of a local array.</li><li><code>p-&gt;next</code> after <code>free(p)</code>.</li><li>A write end left open: <code>read</code> never returns 0.</li><li>Handing <code>&amp;i</code> to a thread.</li></ol>
+
+</div></main>
+</body>
+</html>

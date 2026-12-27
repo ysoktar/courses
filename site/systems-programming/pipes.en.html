@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipes · Systems Programming</title>
+<meta name="description" content="pipe and fork, which end to close and why, redirection with dup2, named pipes.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pipes">
+<main><div class="content">
+
+<h1>Pipes</h1>
+<p class="lead">Typing <code>|</code> in the shell was easy. Now we go to the side that builds it: one <code>pipe</code>, two <code>fork</code>s, a few <code>dup2</code>s and, above all, <code>close</code> in the right places. Nearly every program that hangs in this topic has a forgotten <code>close</code>.</p>
+<div class="callout goals"><ul>
+<li>read the numbers returned by read and write correctly</li>
+<li>set up a pipe across a fork and close the ends not needed</li>
+<li>find why a program hangs by counting pipe ends</li>
+<li>connect the standard streams to a pipe with dup2</li>
+<li>use a named pipe (FIFO)</li>
+</ul></div>
+<h2 id="descriptors">read, write, open</h2>
+<p>The floor below <code>FILE *</code>: the system calls have no buffer and work with <strong>descriptor numbers</strong>.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Call</th><th>Returns</th></tr></thead><tbody><tr><td><code>open(path, flags, mode)</code></td><td>the smallest free descriptor; −1 on error</td></tr><tr><td><code>read(fd, buf, n)</code></td><td>bytes read (<strong>may be fewer than n</strong>); 0 = the end; −1 on error</td></tr><tr><td><code>write(fd, buf, n)</code></td><td>bytes written; −1 on error</td></tr><tr><td><code>close(fd)</code></td><td>0; −1 on error</td></tr></tbody></table></div>
+<p><code>read</code> knows nothing of text: it <strong>puts no</strong> <code>'\0'</code>. To use it as text write <code>buf[k] = '\0'</code> or <code>printf("%.*s", k, buf)</code>.</p>
+<h2 id="pipe">pipe</h2>
+<p><code>pipe(fd)</code> opens a buffer in the kernel and gives two descriptors: <code>fd[0]</code> to <strong>read</strong>, <code>fd[1]</code> to <strong>write</strong> (think of 0 and 1 as stdin and stdout). When you <code>fork</code> afterwards the child inherits both; now each end is open <em>twice</em>.</p>
+<figure class="draw">
+<svg viewBox="0 0 560 210" role="img" aria-label="The four ends of the pipe after a fork"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.6"><rect x="20" y="20" width="150" height="150" rx="10"/><rect x="390" y="20" width="150" height="150" rx="10"/></g><rect x="215" y="80" width="130" height="34" rx="17" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.8"/><g fill="none" stroke="var(--accent)" stroke-width="2"><path d="M390 128C360 128 360 97 349 97m8-6-8 6 8 5"/><path d="M211 97C200 97 200 68 174 68m8-6-8 6 8 5"/></g><g fill="none" stroke="var(--critical)" stroke-width="1.6" stroke-dasharray="4 4"><path d="M170 128C205 135 240 135 250 118"/><path d="M390 68C355 60 320 60 310 76"/></g><g font-size="13.5" fill="var(--text)" text-anchor="middle"><text x="95" y="42" font-weight="650">parent</text><text x="465" y="42" font-weight="650">child</text><text x="280" y="102">pipe</text><g font-family="var(--mono)" font-size="13"><text x="125" y="73">fd[0]</text><text x="125" y="133">fd[1]</text><text x="435" y="73">fd[0]</text><text x="435" y="133">fd[1]</text></g><g font-size="12" fill="var(--critical)"><text x="60" y="133">close</text><text x="503" y="73">close</text></g><g font-size="12" fill="var(--text-2)"><text x="60" y="73">reads</text><text x="503" y="133">writes</text><text x="280" y="195">for the way from child to parent the two dashed ends are closed</text></g></g></svg>
+<figcaption></figcaption>
+</figure>
+<div data-widget="c" data-title="From child to parent" data-open="step" data-at="10" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  int fd[2];
+  char buf[16];
+  pipe(fd);                          // BEFORE the fork
+  if (fork() == 0) {
+    close(fd[0]);                    // I will not read
+    write(fd[1], "hello", 5);
+    close(fd[1]);
+    return 0;
+  }
+  close(fd[1]);                      // I will not write
+  int k = read(fd[0], buf, sizeof buf);
+  printf("%d bytes: %.*s\n", k, k, buf);
+  close(fd[0]);
+  wait(NULL);
+  return 0;
+}</pre></div>
+<h3 id="rules">Four rules</h3>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Situation</th><th>What happens</th></tr></thead><tbody><tr><td><code>read</code> on an empty pipe, a write end open somewhere</td><td><strong>waits</strong></td></tr><tr><td><code>read</code> on an empty pipe, all write ends closed</td><td>returns <strong>0</strong>: end of file</td></tr><tr><td><code>write</code> to a full pipe (64 KB)</td><td>waits until there is room</td></tr><tr><td><code>write</code> with no read end left</td><td><code>SIGPIPE</code>: the process dies</td></tr></tbody></table></div>
+<p>The second rule is how the loop “<code>while (read(…) &gt; 0)</code>” ends. <strong>All</strong> write ends have to be closed, including the copy the reading process holds itself.</p>
+<div data-widget="vary" data-title="One close missing" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  int fd[2], sum = 0;
+  char c;
+  pipe(fd);
+  if (fork() == 0) {
+    write(fd[1], "12345", 5);
+    ⟪return 0;¦while (1) pause();⟫
+  }
+  ⟪close(fd[1]);¦// close(fd[1]) forgotten⟫
+  while (read(fd[0], &amp;c, 1) == 1) sum += c - '0';
+  printf("sum %d\n", sum);
+  return 0;
+}</pre></div>
+<div class="quiz" data-answer="1">
+<p>When <code>close(fd[1])</code> is forgotten, what is the parent waiting for?</p>
+<ol>
+<li>For itself to write</li>
+<li data-why="The child has long ended.">For the child to end</li>
+<li data-why="A reader waits for data, not for a full pipe.">For the pipe to fill</li>
+</ol>
+<div class="explain">To the kernel a write end is still open: the one the parent holds. More bytes may come, so it cannot say “the end”.</div>
+</div>
+<p>A pipe goes <strong>one way</strong>. If two processes are to talk to each other, make two pipes; with one, the parent may read what it wrote itself.</p>
+<h2 id="messages">A flow of bytes, not messages</h2>
+<p>A pipe draws no line between two <code>write</code>s: if <code>"ab"</code> and <code>"cd"</code> were written, one <code>read</code> may return <code>"abcd"</code>. To send texts there are two ways: blocks of fixed size (all of <code>char buf[128]</code>), or first the length and then the content.</p>
+<h2 id="dup2">dup2: connecting a stream to a pipe</h2>
+<p><code>ls</code> writes its output to number 1; it knows nothing of a pipe. <code>dup2(old, new)</code> makes the number <code>new</code> lead to <strong>the same place</strong> as <code>old</code>. So after <code>dup2(fd[1], 1)</code> everything written to 1 goes into the pipe, and <code>exec</code> does not change that. The <code>&gt;</code> of the shell is the same thing.</p>
+<div data-widget="c" data-title="sort < f | uniq -c" data-files="f=pear|fig|pear|pear" data-open="timeline" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;fcntl.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(void) {
+  int fd[2];
+  pipe(fd);
+  if (fork() == 0) {                         // command 1
+    int in = open("f", O_RDONLY);
+    dup2(in, 0); close(in);                  // &lt; f
+    dup2(fd[1], 1);                          // output to the pipe
+    close(fd[0]); close(fd[1]);
+    execlp("sort", "sort", NULL);
+    exit(127);
+  }
+  if (fork() == 0) {                         // command 2
+    dup2(fd[0], 0);                          // input from the pipe
+    close(fd[0]); close(fd[1]);
+    execlp("uniq", "uniq", "-c", NULL);
+    exit(127);
+  }
+  close(fd[0]); close(fd[1]);                // or command 2 never ends
+  while (wait(NULL) &gt; 0);
+  return 0;
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>Why is <code>fd[1]</code> closed after <code>dup2(fd[1], 1)</code>?</p>
+<ol>
+<li data-why="dup2 works at once.">Otherwise dup2 has no effect</li>
+<li>Number 1 already holds the same end; the extra copy may keep the reader from seeing the end</li>
+<li data-why="fd[1] is another number; 1 stays open.">To close number 1</li>
+</ol>
+<div class="explain">If two numbers lead to the same end, it is closed only when both are. Make it a habit to close a number as soon as you are done with it.</div>
+</div>
+<h2 id="fifo">Named pipes</h2>
+<p><code>pipe</code> works only within a family: descriptors are passed on by <code>fork</code>. <code>mkfifo</code> gives the pipe <strong>a name in the file system</strong>, and two unrelated programs open it by that name. <code>open</code> waits until the other end is opened too. No data goes to disk.</p>
+<div data-widget="terminal" data-try="mkfifo box;;ls -l box;;cat box &;;echo hello > box;;rm box" data-side="none" data-rows="10"></div>
+<h2>Practice</h2>
+<p><strong>1.</strong> Let the child add up the <code>int</code>s that come through a pipe and print the sum. The parent sends the numbers of <code>argv</code> and waits for the child.</p>
+<div data-widget="exercise" data-name="pip-sum"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  int fd[2];
+  pipe(fd);
+  return 0;
+}</pre><pre class="tests">=== 4 5 6 | 4 5 6
+=== 100 -1 | 100 -1
+=== no numbers</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  int fd[2], x;
+  pipe(fd);
+  if (fork() == 0) {
+    int sum = 0;
+    close(fd[1]);
+    while (read(fd[0], &amp;x, sizeof x) == sizeof x) sum += x;
+    printf("%d\n", sum);
+    close(fd[0]);
+    exit(0);
+  }
+  close(fd[0]);
+  for (int i = 1; i &lt; argc; i++) {
+    x = atoi(argv[i]);
+    write(fd[1], &amp;x, sizeof x);
+  }
+  close(fd[1]);            // this ends the child's loop
+  wait(NULL);
+  return 0;
+}</pre></div>
+<p><strong>2.</strong> Build the command <code>sort FILE | uniq -c</code> with two children (<code>FILE</code> = <code>argv[1]</code>).</p>
+<div data-widget="exercise" data-name="pip-sort"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  execlp("sort", "sort", argv[1], NULL);
+  return 1;
+}</pre><pre class="tests">=== fruit | f
+// file f: pear|fig|pear|apple|fig|pear
+=== one line | g
+// file g: x</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  int fd[2];
+  pipe(fd);
+  if (fork() == 0) {
+    dup2(fd[1], 1);
+    close(fd[0]); close(fd[1]);
+    execlp("sort", "sort", argv[1], NULL);
+    exit(127);
+  }
+  if (fork() == 0) {
+    dup2(fd[0], 0);
+    close(fd[0]); close(fd[1]);
+    execlp("uniq", "uniq", "-c", NULL);
+    exit(127);
+  }
+  close(fd[0]); close(fd[1]);
+  while (wait(NULL) &gt; 0);
+  return 0;
+}</pre></div>
+<div data-widget="drill" data-topic="pipes"></div>
+
+</div></main>
+</body>
+</html>

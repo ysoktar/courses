@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strings · Systems Programming</title>
+<meta name="description" content="Text that ends with '\0'; copying, comparing, searching, strtok, sprintf.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="strings">
+<main><div class="content">
+
+<h1>Strings</h1>
+<p class="lead">C has no type <code>String</code>. It has an agreement: a text goes on until the byte <code>'\0'</code>. All of <code>string.h</code> trusts it; the moment you forget that byte, the functions keep walking through memory.</p>
+<div class="callout goals"><ul>
+<li>write loops that work on a text character by character</li>
+<li>know the difference between char s[] and char *s</li>
+<li>use the functions of string.h with enough room</li>
+<li>name the traps of strcmp, strtok, sprintf and sscanf</li>
+</ul></div>
+<h2 id="zero">The last byte</h2>
+<div data-widget="c" data-title="A text in memory" data-open="step" data-at="4"><pre>#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+int main(void) {
+  char s[8] = "cat";
+  printf("%zu %zu\n", strlen(s), sizeof s);
+  s[3] = 's';                  // '\0' is gone; luckily the next cell is 0 too
+  printf("%s\n", s);
+  s[1] = '\0';                 // the text ends here now
+  printf("%s\n", s);
+  return 0;
+}</pre></div>
+<ul><li><code>strlen</code> counts up to <code>'\0'</code> without counting it; <code>sizeof</code> is the size of the array.</li><li>For a text of <em>n</em> characters set aside <strong>n + 1</strong> bytes.</li><li><code>'a'</code> is a number (one character), <code>"a"</code> is an array of two bytes. Do not mix up <code>'\0'</code> and <code>'0'</code>: the first is 0, the second 48.</li></ul>
+<h3 id="literal">Array or pointer?</h3>
+<div data-widget="vary" data-title="Changing the first letter" data-any><pre>#include &lt;stdio.h&gt;
+int main(void) {
+  char ⟪s[]¦*s⟫ = "cat";
+  s[0] = 'b';
+  printf("%s\n", s);
+  return 0;
+}</pre></div>
+<p><code>char s[] = "cat"</code> is <strong>your own array</strong> of four bytes on the stack. <code>char *s = "cat"</code> is an arrow to a text in the <strong>read-only</strong> part of the program; writing crashes. Define the second as <code>const char *s</code> and let the compiler warn you.</p>
+<h2 id="loops">Patterns of loops</h2>
+<p>You need not know the length beforehand; <code>'\0'</code> is 0 and so counts as <strong>false</strong>:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">for</i> (<i class="j-t">int</i> i = <i class="j-n">0</i>; s[i] != <i class="j-s">'\0'</i>; i++) ...      <i class="j-c">// with an index</i></span><span class="jl"><i class="j-k">for</i> (; *s; s++) ...                         <i class="j-c">// with a pointer</i></span><span class="jl"><i class="j-k">while</i> (*d++ = *s++) ;                       <i class="j-c">// a copy: '\0' is copied too, then it stops</i></span></code></pre>
+<div class="callout warning" data-label="strlen in the loop condition">
+<p><code>for (i = 0; i &lt; strlen(s); i++)</code>: the condition is computed in every round, and <code>strlen</code> walks through the whole text each time: \(O(n^2)\). When an exam asks for O(n), this is where most marks are lost.</p>
+</div>
+<div class="callout example" data-label="The pattern of the writing finger, on a text">
+<p><em>Delete all digits of a text in place.</em> The two fingers from arrays work here as well; the difference is that you put the <code>'\0'</code> at the end yourself.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">void</i> <i class="j-m">dropDigits</i>(<i class="j-t">char</i> *s) {</span><span class="jl">  <i class="j-t">char</i> *w = s;</span><span class="jl">  <i class="j-k">for</i> (; *s; s++)</span><span class="jl">    <i class="j-k">if</i> (*s &lt; <i class="j-s">'0'</i> || *s &gt; <i class="j-s">'9'</i>) *w++ = *s;</span><span class="jl hi">  *w = <i class="j-s">'\0'</i>;                               </span><span class="jl">}</span></code></pre>
+</div>
+<h2 id="library">string.h</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Function</th><th>What it does</th><th>Mind</th></tr></thead><tbody><tr><td><code>strcpy(d, s)</code>, <code>strcat(d, s)</code></td><td>copies s to d, appends s to d</td><td>does not check for room in d</td></tr><tr><td><code>strncpy(d, s, n)</code></td><td>copies at most n bytes</td><td>if s is long it <strong>puts no <code>'\0'</code></strong></td></tr><tr><td><code>strcmp(a, b)</code></td><td>negative if a &lt; b, <strong>0</strong> if equal, positive if a &gt; b</td><td><code>if (strcmp(a, b))</code> means “if they differ”</td></tr><tr><td><code>strchr(s, c)</code>, <code>strrchr</code></td><td>first, last place of a character</td><td>NULL if there is none</td></tr><tr><td><code>strstr(s, t)</code></td><td>first place of t in s</td><td>NULL if there is none</td></tr><tr><td><code>strtok(s, " ,")</code></td><td>breaks a text into pieces</td><td><strong>changes s</strong>; later calls with <code>NULL</code></td></tr><tr><td><code>memcpy</code>, <code>memmove</code>, <code>memset</code></td><td>copy and fill bytes</td><td><code>memmove</code> if the regions overlap</td></tr></tbody></table></div>
+<div class="quiz" data-answer="4">
+<p><code>char a[] = "x", b[] = "x"; if (a == b)</code>: why is it not true?</p>
+<ol>
+<li data-why="Both have 2 bytes.">Their sizes differ</li>
+<li data-why="It compiles (with a warning).">== does not compile for strings</li>
+<li>The '\0' at the end differs</li>
+<li>The addresses of two arrays are compared</li>
+</ol>
+<div class="explain">The names turn into addresses, and those differ. <code>strcmp(a, b) == 0</code> compares the contents. For the same reason <code>a = b</code> does not copy a text.</div>
+</div>
+<div data-widget="c" data-title="How strtok breaks a text" data-open="step" data-at="6"><pre>#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+int main(void) {
+  char s[] = "ls -l,a.txt";
+  char *w = strtok(s, " ,");
+  while (w != NULL) {
+    printf("[%s]\n", w);
+    w = strtok(NULL, " ,");        // go on from where you were
+  }
+  return 0;
+}</pre></div>
+<p>See in the picture how a <code>'\0'</code> is written over each separator. That is why <code>strtok("a constant text", …)</code> crashes.</p>
+<h2 id="io">Reading and formatting</h2>
+<ul><li><code>scanf("%s", s)</code> reads one <strong>word</strong> and knows no limit; limit it with <code>"%9s"</code> (an array of 10 bytes). No <code>&amp;</code>: s is an address already.</li><li><code>fgets(s, sizeof s, stdin)</code> reads one <strong>line</strong> and does not overflow, but it puts the <code>'\n'</code> in as well. To delete it: <code>s[strcspn(s, "\n")] = '\0';</code></li><li><code>sprintf(s, "%s-%d", name, n)</code> writes into <code>s</code> instead of the screen; <code>sscanf(s, "%d", &amp;n)</code> reads from <code>s</code>.</li></ul>
+<div data-widget="c" data-title="Input line by line" data-stdin="ada 85|can x9|  zeynep   70" data-open="run"><pre>#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+int main(void) {
+  char line[40], name[20], out[60];
+  int mark;
+  while (fgets(line, sizeof line, stdin) != NULL) {
+    line[strcspn(line, "\n")] = '\0';
+    if (sscanf(line, "%19s %d", name, &amp;mark) == 2) sprintf(out, "%-8s|%3d", name, mark);
+    else sprintf(out, "bad line: %s", line);
+    puts(out);
+  }
+  return 0;
+}</pre></div>
+<p><code>&lt;ctype.h&gt;</code>: <code>isdigit</code>, <code>isalpha</code>, <code>isspace</code>, <code>toupper</code>, <code>tolower</code>. Letters such as ş or é take <strong>two bytes</strong> in UTF-8: <code>strlen("é")</code> is 2.</p>
+<h2>Practice</h2>
+<p>No library, no writing the number of a character: exam rules.</p>
+<p><strong>1.</strong> <code>removeChar</code>: delete every <code>c</code> in <code>s</code> and return how many there were. \(O(n)\).</p>
+<div data-widget="exercise" data-name="str-remove"><pre class="start">int removeChar(char *s, char c) {
+  return 0;
+}</pre><pre class="tests">=== banana, a
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = "banana"; int n = removeChar(s, 'a'); printf("%d [%s]\n", n, s); }
+=== xx, x
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = "xx"; int n = removeChar(s, 'x'); printf("%d [%s]\n", n, s); }
+=== not there
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = "tree"; int n = removeChar(s, 'z'); printf("%d [%s]\n", n, s); }
+=== empty text
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = ""; int n = removeChar(s, 'a'); printf("%d [%s]\n", n, s); }</pre><pre class="solution">int removeChar(char *s, char c) {
+  int r = 0, w = 0;
+  for (; s[r]; r++)
+    if (s[r] != c) s[w++] = s[r];
+  s[w] = '\0';
+  return r - w;
+}</pre></div>
+<p><strong>2.</strong> <code>reverse</code>: turn the text round in place. \(O(n)\).</p>
+<div data-widget="exercise" data-name="str-reverse"><pre class="start">void reverse(char *s) {
+}</pre><pre class="tests">=== shell
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = "shell"; reverse(s); puts(s); }
+=== ab
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = "ab"; reverse(s); puts(s); }
+=== empty text
+#include &lt;stdio.h&gt;
+int main(void) { char s[] = ""; reverse(s); printf("[%s]\n", s); }</pre><pre class="solution">void reverse(char *s) {
+  int n = 0;
+  while (s[n]) n++;
+  for (int i = 0; i &lt; n / 2; i++) {
+    char t = s[i];
+    s[i] = s[n - 1 - i];
+    s[n - 1 - i] = t;
+  }
+}</pre></div>
+<p><strong>3.</strong> <code>toBase</code>: write the positive <code>x</code> to <code>s</code> in base <code>base</code> (2–36); digits above 9 are <code>A</code>, <code>B</code>, … <code>Z</code>.</p>
+<div data-widget="exercise" data-name="str-base"><pre class="start">void toBase(int x, int base, char *s) {
+  s[0] = '\0';
+}</pre><pre class="tests">=== 10, 2
+#include &lt;stdio.h&gt;
+int main(void) { char s[40]; toBase(10, 2, s); puts(s); }
+=== 255, 16
+#include &lt;stdio.h&gt;
+int main(void) { char s[40]; toBase(255, 16, s); puts(s); }
+=== 2147483647, 36
+#include &lt;stdio.h&gt;
+int main(void) { char s[40]; toBase(2147483647, 36, s); puts(s); }
+=== 7, 10
+#include &lt;stdio.h&gt;
+int main(void) { char s[40]; toBase(7, 10, s); puts(s); }</pre><pre class="solution">void toBase(int x, int base, char *s) {
+  int n = 0, i, t;
+  for (t = x; t &gt; 0; t /= base) n++;             // how many digits?
+  s[n] = '\0';
+  for (i = n - 1; i &gt;= 0; i--, x /= base) {      // from the end to the front
+    int d = x % base;
+    s[i] = d &lt; 10 ? '0' + d : 'A' + d - 10;
+  }
+}</pre></div>
+<p><strong>4.</strong> <code>lastIndex</code>: return the index where the <strong>last</strong> occurrence of <code>t</code> in <code>s</code> begins, or −1 (<code>t</code> is not empty).</p>
+<div data-widget="exercise" data-name="str-last"><pre class="start">int lastIndex(const char *s, const char *t) {
+  return -1;
+}</pre><pre class="tests">=== "abcabcab", "abc"
+#include &lt;stdio.h&gt;
+int main(void) { printf("%d\n", lastIndex("abcabcab", "abc")); }
+=== "aaaa", "aa"
+#include &lt;stdio.h&gt;
+int main(void) { printf("%d\n", lastIndex("aaaa", "aa")); }
+=== "abc", "abcd"
+#include &lt;stdio.h&gt;
+int main(void) { printf("%d\n", lastIndex("abc", "abcd")); }</pre><pre class="solution">int lastIndex(const char *s, const char *t) {
+  int last = -1;
+  for (int i = 0; s[i]; i++) {
+    int j = 0;
+    while (t[j] &amp;&amp; s[i + j] == t[j]) j++;       // if s ends, '\0' != t[j] stops it
+    if (!t[j]) last = i;
+  }
+  return last;
+}</pre></div>
+<div data-widget="drill" data-topic="strings"></div>
+
+</div></main>
+</body>
+</html>

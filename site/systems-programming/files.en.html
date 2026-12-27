@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Files and redirection · Systems Programming</title>
+<meta name="description" content="Copy, move, find; >, <, | and xargs; inodes, links and permissions.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="files">
+<main><div class="content">
+
+<h1>Files and redirection</h1>
+<p class="lead">The invention of Unix fits in one sentence: every program reads text and writes text. So two small programs joined by a bar make a third. In this topic you move files around, connect outputs to inputs and see what a file name really is.</p>
+<div class="callout goals"><ul>
+<li>use cp, mv, rm, mkdir, find, touch and cat without accidents</li>
+<li>redirect input, output and errors separately</li>
+<li>explain the difference between a pipe and xargs</li>
+<li>tell a hard link from a symbolic one by the inode</li>
+<li>read permissions and change them with chmod</li>
+</ul></div>
+<h2 id="commands">The file commands</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Command</th><th>What it does</th><th>Mind</th></tr></thead><tbody><tr><td><code>cp a b</code></td><td>copies a under the name b</td><td>overwrites b without asking</td></tr><tr><td><code>cp a dir/</code></td><td>copies a into the directory, same name</td><td>for a directory use <code>cp -r</code></td></tr><tr><td><code>mv a b</code></td><td>renames or moves</td><td>there is no separate “rename”</td></tr><tr><td><code>rm a</code></td><td>deletes</td><td>there is no bin; <code>rm -i</code> asks, <code>rm -r</code> deletes a directory</td></tr><tr><td><code>mkdir d</code>, <code>rmdir d</code></td><td>makes a directory, removes an <strong>empty</strong> one</td><td><code>mkdir -p a/b/c</code> makes the ones in between</td></tr><tr><td><code>touch a</code></td><td>updates the time stamp</td><td>makes an empty file if there is none</td></tr><tr><td><code>cat a b</code></td><td>prints files one after another</td><td><code>-n</code> numbers the lines</td></tr><tr><td><code>find d -name x</code></td><td>searches d and everything below it</td><td><code>-type f</code> only files</td></tr></tbody></table></div>
+<p>Two rules solve half of the exam questions. <strong>The source comes first, the destination last.</strong> <strong>If the destination is an existing directory</strong>, the file goes into it under its own name; if not, the last word is the new name.</p>
+<div data-widget="terminal" data-setup="lab" data-try="cp ../readme old;;cp ../readme old/copy;;mv report ../green;;find .. -name '*.txt';;mkdir -p x/y;;rmdir x;;rm -r x" data-rows="12"></div>
+<h2 id="redirect">Three streams</h2>
+<p>Every process is born with three open “files”. Their numbers are called <strong>file descriptors</strong>.</p>
+<figure class="draw">
+<svg viewBox="0 0 520 150" role="img" aria-label="The three standard streams"><rect x="190" y="35" width="140" height="80" rx="10" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.8"/><g stroke="var(--text-2)" stroke-width="1.8" fill="none"><path d="M70 75H184m-8-5 8 5-8 5M330 55H444m-8-5 8 5-8 5"/><path d="M330 98H444m-8-5 8 5-8 5" stroke="var(--critical)"/></g><g font-size="14" fill="var(--text)"><text x="260" y="80" text-anchor="middle" font-weight="650">process</text><text x="127" y="65" text-anchor="middle">0 · stdin</text><text x="387" y="46" text-anchor="middle">1 · stdout</text><text x="387" y="118" text-anchor="middle">2 · stderr</text><text x="62" y="80" text-anchor="end" fill="var(--text-2)">keyboard</text><text x="452" y="60" fill="var(--text-2)">screen</text><text x="452" y="103" fill="var(--text-2)">screen</text></g></svg>
+<figcaption>Ordinary output and error messages leave by two different doors; on the screen they mix, but they can be sent to different files.</figcaption>
+</figure>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Written</th><th>Meaning</th></tr></thead><tbody><tr><td><code>cmd &gt; f</code></td><td>output to a file, which is <strong>emptied</strong> first</td></tr><tr><td><code>cmd &gt;&gt; f</code></td><td>output is added at the end of the file</td></tr><tr><td><code>cmd &lt; f</code></td><td>input from a file</td></tr><tr><td><code>cmd 2&gt; f</code></td><td>only the errors to a file</td></tr><tr><td><code>cmd &gt; f 2&gt;&amp;1</code></td><td>both to the file</td></tr><tr><td><code>a | b</code></td><td>the output of a becomes the input of b</td></tr></tbody></table></div>
+<p><strong>The shell</strong> does the redirecting, before the command starts. The command does not know: <code>cat</code> cannot tell whether its output goes to the screen or a file. That is why <code>sort f &gt; f</code> empties the file: when <code>sort</code> starts, the shell has already cleared <code>f</code>.</p>
+<div data-widget="expand" data-line="sort -r &lt; a.txt &gt; out 2&gt;&amp;1" data-vars="echo 'b a c' | tr ' ' '\n' &gt; a.txt" data-title="A redirection is not an argument"></div>
+<div class="callout warning" data-label="Where does 2>&amp;1 go?">
+<p>Redirections are done from left to right. <code>&gt; f 2&gt;&amp;1</code>: first 1 goes to the file, then 2 goes “where 1 goes now”, the file. <code>2&gt;&amp;1 &gt; f</code>: 2 is tied to where 1 goes <em>at that moment</em>, the screen; then only 1 goes to the file.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>What is on the screen after <code>ls a.txt no.txt 2&gt;&amp;1 &gt; out</code>? (<code>a.txt</code> exists, <code>no.txt</code> does not.)</p>
+<ol>
+<li data-why="For that the order would have to be &amp;gt; out 2&amp;gt;&amp;amp;1.">Nothing</li>
+<li>The error message</li>
+<li data-why="Output goes through number 1, which leads to the file."><code>a.txt</code></li>
+<li data-why="The last redirection sent 1 to the file.">Both</li>
+</ol>
+<div class="explain">Number 2 was copied while 1 still led to the screen. Turning 1 round afterwards does not affect 2.</div>
+</div>
+<h2 id="pipes">Pipes and xargs</h2>
+<p>A pipe runs two commands at the same time and feeds the output of the first into the <strong>standard input</strong> of the second. <code>wc</code>, <code>sort</code>, <code>grep</code> and <code>tr</code> read it. <code>rm</code>, <code>mkdir</code> and <code>cp</code> do not; they want names as <strong>arguments</strong>. The translator is <code>xargs</code>: it appends the words of its input to the command as arguments.</p>
+<div data-widget="terminal" data-try="ls;;ls | wc -l;;echo 'x y z' | mkdir;;echo 'x y z' | xargs mkdir;;sort n.txt | uniq;;sort n.txt | uniq -c | sort -rn | head -1;;cat n.txt | xargs echo" data-files="n.txt=3|1|3|2|3|1;;notes=hello world" data-rows="13"></div>
+<p>Some useful filters: <code>head -n 5</code> the first five lines, <code>tail -n 5</code> the last five, <code>sort</code> sorts (<code>-n</code> as numbers, <code>-r</code> backwards), <code>uniq</code> joins equal lines that are <strong>next to each other</strong> (hence <code>sort</code> first), <code>wc -l</code> counts lines, <code>-w</code> words, <code>-c</code> bytes, <code>diff a b</code> prints the differences.</p>
+<h2 id="inodes">A name is a label: the inode</h2>
+<p>The file itself is an <strong>inode</strong>: its size, owner, permissions, times and the place of its data are there. <strong>The name is not in the inode.</strong> A directory is a table of rows “name → inode number”. So one file can have two names.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Hard link <code>ln a b</code></th><th>Symbolic link <code>ln -s a b</code></th></tr></thead><tbody><tr><td>What it makes</td><td>a second name for the same inode</td><td>a new file that contains a path</td></tr><tr><td>If the first name is deleted</td><td>the data stays; the link count drops by 1</td><td>the link is broken and leads nowhere</td></tr><tr><td>To another file system</td><td>not possible</td><td>possible</td></tr><tr><td>To a directory</td><td>not possible</td><td>possible</td></tr></tbody></table></div>
+<p>The picture on the right changes after every command. After <code>rm a</code>, try to read <code>b</code> and <code>c</code>.</p>
+<div data-widget="terminal" data-side="inodes" data-files="a=hello" data-try="ln a b;;ln -s a c;;ls -li;;echo more >> b;;cat a;;rm a;;cat b;;cat c;;cp b d;;mv d e" data-rows="13" data-title="Names and inodes"></div>
+<div class="quiz" data-answer="4">
+<p><code>cp a b</code>, <code>mv b c</code> and <code>ln c d</code> were run. How many inodes and how many names are there?</p>
+<ol>
+<li data-why="ln makes no new inode.">3 inodes, 3 names</li>
+<li data-why="cp makes a new file and so a new inode.">1 inode, 3 names</li>
+<li data-why="mv changes the name and does not keep the old one.">2 inodes, 4 names</li>
+<li>2 inodes, 3 names</li>
+</ol>
+<div class="explain">cp makes a new inode, mv only a new name (within one file system), ln a second name for the same inode. Names: a, c, d.</div>
+</div>
+<h2 id="permissions">Permissions</h2>
+<p>The first column of <code>ls -l</code> has ten characters: the type (<code>-</code> file, <code>d</code> directory, <code>l</code> link), then three times <code>rwx</code>, for the owner, the group and the others. Each triple is an octal digit: r = 4, w = 2, x = 1.</p>
+<div data-widget="permissions" data-mode="640" data-cmd="u+x,g-r"></div>
+<div class="callout warning" data-label="What does w mean on a directory?">
+<p>Deleting a file changes the <strong>directory</strong>, not the file: a row leaves the table. So what allows it is <code>w</code> and <code>x</code> of the directory, not of the file. You can delete a read-only file in a directory of your own.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>Which permissions does <code>chmod 640 f</code> give?</p>
+<ol>
+<li><code>rw-r-----</code></li>
+<li data-why="6 = 4 + 2, there is no x."><code>rwxr-----</code></li>
+<li data-why="That would be 644."><code>rw-r--r--</code></li>
+<li data-why="The first digit is for the owner."><code>r--rw----</code></li>
+</ol>
+<div class="explain">6 = rw-, 4 = r--, 0 = ---.</div>
+</div>
+<h2>Practice</h2>
+<p>In these questions the shell stands in <code>lab/red</code> of <a href="linux.en.html#tree">the tree of topic 1</a>. Write <strong>one line</strong> for each.</p>
+<p><strong>1.</strong> Copy the file <code>a1</code> of <code>blue</code> into the directory <code>new/draft</code> under the name <code>copy1</code>.</p>
+<div data-widget="exercise" data-name="files-cp" data-kind="cmd" data-setup="lab"><pre class="start"># one command here</pre><pre class="tests"></pre><pre class="solution">cp ../blue/a1 new/draft/copy1</pre></div>
+<p><strong>2.</strong> Join the contents of <code>readme</code> (in <code>lab</code>) and <code>old/notes</code> and add them to the <strong>end</strong> of the file that the variable <code>filePath</code> names.</p>
+<div data-widget="exercise" data-name="files-cat" data-kind="cmd" data-setup="lab"><pre class="start">echo $filePath</pre><pre class="tests"></pre><pre class="solution">cat ../readme old/notes &gt;&gt; "$filePath"</pre></div>
+<p><strong>3.</strong> Starting from <code>lab</code>, write the paths of all files whose names end in <code>.txt</code> to a file <code>paths</code> in the directory you are in.</p>
+<div data-widget="exercise" data-name="files-find" data-kind="cmd" data-setup="lab" data-any-order><pre class="start">find .</pre><pre class="tests"></pre><pre class="solution">find .. -name '*.txt' &gt; paths</pre></div>
+<p><strong>4.</strong> <code>marks.txt</code> holds name, midterm and final. Print the line with the highest <strong>final</strong> mark.</p>
+<div data-widget="exercise" data-name="files-sort" data-kind="cmd" data-setup="marks"><pre class="start">cat marks.txt</pre><pre class="tests"></pre><pre class="solution">sort -k3 -n marks.txt | tail -n 1</pre></div>
+<div data-widget="drill" data-topic="files"></div>
+
+</div></main>
+</body>
+</html>

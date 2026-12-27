@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinamik bellek · Sistem Programlama</title>
+<meta name="description" content="Yığın ile heap, malloc ve free, realloc, 2B diziler, dört klasik hata.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="memory">
+<main><div class="content">
+
+<h1>Dinamik bellek</h1>
+<p class="lead">Yerel değişkenler fonksiyonla ölür, statikler programla yaşar. Ömrüne sizin karar verdiğiniz üçüncü bir yer vardır: <em>heap</em>. Java'da <code>new</code> yazıp unutuyordunuz. Burada almak kolaydır; <strong>geri vermek</strong> sizin işinizdir.</p>
+<div class="callout goals"><ul>
+<li>malloc, calloc, realloc ve free'yi doğru kullanmak</li>
+<li>Dört klasik hatayı tanımak: sızıntı, sarkan işaretçi, çift free, sınır aşımı</li>
+<li>Büyüyen bir dizi yazmak</li>
+<li>Satır boyları farklı iki boyutlu dizi kurmak ve geri vermek</li>
+</ul></div>
+<h2 id="regions">Bir sürecin belleği</h2>
+<figure class="draw">
+<svg viewBox="0 0 560 250" role="img" aria-label="Sürecin bellek bölgeleri"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"><rect x="20" y="14" width="170" height="46"/><rect x="20" y="60" width="170" height="70" stroke-dasharray="4 4"/><rect x="20" y="130" width="170" height="40" fill="var(--accent-wash)" stroke="var(--accent)"/><rect x="20" y="170" width="170" height="34"/><rect x="20" y="204" width="170" height="34"/></g><g stroke="var(--accent)" stroke-width="1.8" fill="none"><path d="M80 64V88m-5-8 5 8 5-8M130 126V102m-5 8 5-8 5 8"/></g><g font-size="13.5" fill="var(--text)"><g text-anchor="middle" font-weight="650"><text x="105" y="42">yığın</text><text x="105" y="155">heap</text><text x="105" y="192">global ve static</text><text x="105" y="226">program ve sabit metinler</text></g><g fill="var(--text-2)" font-size="13"><text x="205" y="34">yerel değişkenler, parametreler</text><text x="205" y="52">ömür: fonksiyon çağrısı · derleyici yönetir</text><text x="205" y="148">malloc, calloc, realloc</text><text x="205" y="166">ömür: siz free diyene kadar</text><text x="205" y="192">ömür: program · ilk değer 0</text><text x="205" y="226">salt okunur: "cat" burada durur</text><text x="205" y="100">yığın aşağı, heap yukarı büyür</text></g></g></svg>
+<figcaption></figcaption>
+</figure>
+<h2 id="malloc">malloc, free</h2>
+<div data-widget="c" data-title="Al, kullan, geri ver" data-stdin="4" data-open="step" data-at="7"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+int main(void) {
+  int n;
+  scanf("%d", &amp;n);
+  int *a = malloc(n * sizeof *a);      // n int'lik yer; içi çöp
+  if (a == NULL) {                     // bellek yoksa NULL
+    perror("malloc");
+    return 1;
+  }
+  for (int i = 0; i &lt; n; i++) a[i] = i * i;
+  printf("%d\n", a[n - 1]);
+  free(a);
+  a = NULL;                            // artık yanlışlıkla kullanılamaz
+  return 0;
+}</pre></div>
+<ul><li><code>malloc</code> <strong>bayt</strong> sayısı ister. <code>n * sizeof *a</code> yazımı, türü sonradan değiştirseniz de doğru kalır.</li><li><code>calloc(n, boyut)</code> aynı işi yapar ve içini sıfırlar.</li><li><code>free</code>, bloğun <strong>başını</strong> ister; <code>a++</code> yaptıysanız veremezsiniz. Verdikten sonra işaretçi hâlâ aynı adresi tutar, ama orası artık sizin değildir.</li></ul>
+<h2 id="mistakes">Dört hata</h2>
+<p>Her seçenek derlenir, hatta çoğu bilgisayarda “çalışır”. Aşağıdaki makine yine de yakalar; gerçek hayatta aynı işi <code>valgrind ./a.out</code> ya da <code>gcc -fsanitize=address</code> görür.</p>
+<div data-widget="vary" data-title="Ne yanlış?" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+int main(void) {
+  int *p = malloc(3 * sizeof(int));
+  for (int i = 0; i &lt; 3; i++) p[i] = i;
+  ⟪printf("%d\n", p[2]); free(p);¦printf("%d\n", p[2]);¦free(p); printf("%d\n", p[2]);¦free(p); free(p);¦p[3] = 7; free(p);¦p = malloc(4); free(p);⟫
+  return 0;
+}</pre></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Hata</th><th>Ne olur?</th><th>Önlem</th></tr></thead><tbody><tr><td>sızıntı</td><td>adres kaybolur, bellek geri verilemez; uzun yaşayan sunucuyu yavaşça öldürür</td><td>her <code>malloc</code>'un <code>free</code>'sini baştan belirleyin</td></tr><tr><td>sarkan işaretçi</td><td>başkasının verisini okur ya da ezer</td><td><code>free</code>'den sonra <code>= NULL</code></td></tr><tr><td>çift <code>free</code></td><td>heap'in kendi kayıtları bozulur, program ölür</td><td>aynı: <code>free(NULL)</code> zararsızdır</td></tr><tr><td>sınır aşımı</td><td>komşu blok bozulur, hata sonra patlar</td><td>boyu hep yanında taşıyın</td></tr></tbody></table></div>
+<div class="quiz" data-answer="2">
+<p>Fonksiyon <code>malloc</code> ile ayırdığı diziyi döndürüyor. Belleği kim geri vermeli?</p>
+<ol>
+<li data-why="O zaman sarkan bir işaretçi döner.">Fonksiyon, return'den önce</li>
+<li>Çağıran, işi bitince</li>
+<li data-why="Program bitince doğru, ama döngüde çağrılırsa bellek dolar.">Kimse; main bitince her şey gider</li>
+</ol>
+<div class="explain">Sahiplik çağırana geçer. İyi bir fonksiyon bunu açıklamasında yazar: “sonucu free edin”.</div>
+</div>
+<h2 id="realloc">Büyüyen dizi: realloc</h2>
+<p><code>realloc(p, yeni)</code> bloğu büyütür; yanında yer yoksa <strong>başka yere taşır</strong>, içini kopyalar, eskisini geri verir. Bu yüzden dönen adresi almak zorundasınız. Her elemanda bir büyütmek \(O(n^2)\) kopya demektir; <strong>iki katına</strong> çıkarmak ise eleman başına ortalama sabit iştir.</p>
+<div data-widget="c" data-title="Kaç sayı geleceği belli değil" data-stdin="5 8 13 21 34" data-open="step" data-at="24"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+int main(void) {
+  int *a = NULL, n = 0, room = 0, x;
+  while (scanf("%d", &amp;x) == 1) {
+    if (n == room) {
+      room = room ? 2 * room : 2;
+      int *b = realloc(a, room * sizeof *a);    // realloc(NULL, …) = malloc
+      if (b == NULL) { free(a); return 1; }     // a = realloc(a, …) yazsaydık a kaybolurdu
+      a = b;
+    }
+    a[n++] = x;
+  }
+  while (n &gt; 0) printf("%d ", a[--n]);
+  printf("\n");
+  free(a);
+  return 0;
+}</pre></div>
+<h2 id="two">İki boyutlu dinamik dizi</h2>
+<p>Satır sayısı da sütun sayısı da çalışırken belliyse, <strong>satırların adreslerini tutan bir dizi</strong> kurarsınız: <code>int **a</code>. Satırların boyları farklı olabilir. Geri verirken sıra terstir: önce satırlar, sonra adres dizisi. Tersini yaparsanız satırların adresini kaybedersiniz.</p>
+<div data-widget="c" data-title="Üç satır, üç boy" data-open="step" data-at="16"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+int main(void) {
+  int rows = 3;
+  int **a = malloc(rows * sizeof *a);              // 3 ok
+  for (int i = 0; i &lt; rows; i++) {
+    a[i] = malloc((i + 1) * sizeof *a[i]);         // i. satır: i + 1 int
+    for (int j = 0; j &lt;= i; j++) a[i][j] = 10 * i + j;
+  }
+  printf("%d\n", a[2][1]);
+  for (int i = 0; i &lt; rows; i++) free(a[i]);       // önce satırlar
+  free(a);                                         // sonra ok dizisi
+  return 0;
+}</pre></div>
+<div class="quiz" data-answer="3">
+<p><code>M</code> satırlı böyle bir dizi için kaç <code>malloc</code> ve kaç <code>free</code> gerekir?</p>
+<ol>
+<li data-why="Bu, tek blokluk dizi içindir.">1, 1</li>
+<li data-why="Ok dizisi unutuldu."><code>M</code>, <code>M</code></li>
+<li><code>M + 1</code>, <code>M + 1</code></li>
+<li data-why="free içindeki okları izlemez."><code>M + 1</code>, 1</li>
+</ol>
+<div class="explain">M satır ve bir ok dizisi. Kural: her malloc için tam bir free.</div>
+</div>
+<h2>Alıştırma</h2>
+<p>Testler bellek sızıntısını da denetler.</p>
+<p><strong>1.</strong> <code>join</code>: <code>a</code> ile <code>b</code>'nin birleşimini, tam yetecek kadar yer ayırıp yeni bir metin olarak döndürsün.</p>
+<div data-widget="exercise" data-name="mem-join" data-limit="clean"><pre class="start">#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+char *join(const char *a, const char *b) {
+  return NULL;
+}</pre><pre class="tests">=== "sys", "tem"
+#include &lt;stdio.h&gt;
+int main(void) { char *s = join("sys", "tem"); if (s) puts(s); free(s); }
+=== "", "x"
+#include &lt;stdio.h&gt;
+int main(void) { char *s = join("", "x"); if (s) puts(s); free(s); }
+=== "", ""
+#include &lt;stdio.h&gt;
+int main(void) { char *s = join("", ""); if (s) printf("[%s]\n", s); free(s); }</pre><pre class="solution">#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+char *join(const char *a, const char *b) {
+  char *s = malloc(strlen(a) + strlen(b) + 1);     // +1: '\0'
+  if (s == NULL) return NULL;
+  strcpy(s, a);
+  strcat(s, b);
+  return s;
+}</pre></div>
+<p><strong>2.</strong> <code>rowAverages</code>: satır boyları <code>len[i]</code> olan <code>rows</code> satırlık dizinin satır ortalamalarını yeni bir dizide döndürsün. <code>freeRows</code>: o iki boyutlu diziyi geri versin.</p>
+<div data-widget="exercise" data-name="mem-rows" data-limit="clean"><pre class="start">#include &lt;stdlib.h&gt;
+float *rowAverages(float **a, int rows, const int *len) {
+  return NULL;
+}
+void freeRows(float **a, int rows) {
+}</pre><pre class="tests">=== 1 2 | 3 | 4 5 9
+#include &lt;stdio.h&gt;
+static float **make(int rows, const int *len, const float *v) { float **a = malloc(rows * sizeof *a); for (int i = 0; i &lt; rows; i++) { a[i] = malloc(len[i] * sizeof **a); for (int j = 0; j &lt; len[i]; j++) a[i][j] = *v++; } return a; }
+int main(void) { int len[] = {2, 1, 3}; float v[] = {1, 2, 3, 4, 5, 9}, **a = make(3, len, v), *r = rowAverages(a, 3, len); if (r) for (int i = 0; i &lt; 3; i++) printf("%.2f ", r[i]); printf("\n"); free(r); freeRows(a, 3); }
+=== 10 20 30
+#include &lt;stdio.h&gt;
+int main(void) { int len[] = {3}; float **a = malloc(sizeof *a); a[0] = malloc(3 * sizeof **a); a[0][0] = 10; a[0][1] = 20; a[0][2] = 30; float *r = rowAverages(a, 1, len); if (r) printf("%.2f\n", r[0]); free(r); freeRows(a, 1); }</pre><pre class="solution">#include &lt;stdlib.h&gt;
+float *rowAverages(float **a, int rows, const int *len) {
+  float *avg = malloc(rows * sizeof *avg);
+  if (avg == NULL) return NULL;
+  for (int i = 0; i &lt; rows; i++) {
+    float sum = 0;
+    for (int j = 0; j &lt; len[i]; j++) sum += a[i][j];
+    avg[i] = sum / len[i];
+  }
+  return avg;
+}
+void freeRows(float **a, int rows) {
+  for (int i = 0; i &lt; rows; i++) free(a[i]);
+  free(a);
+}</pre></div>
+<div data-widget="drill" data-topic="memory"></div>
+
+</div></main>
+</body>
+</html>

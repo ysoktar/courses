@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sinyaller · Sistem Programlama</title>
+<meta name="description" content="kill, alarm, işleyici yazmak, bekleyen ve engellenen sinyaller.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="signals">
+<main><div class="content">
+
+<h1>Sinyaller</h1>
+<p class="lead">Ctrl-C'ye bastığınızda program neden durur? Çekirdek ona bir <em>sinyal</em> gönderir: içinde yalnız bir numara olan küçük bir haber. Süreç ne yapıyorsa bırakır, habere bakar, sonra (ölmediyse) kaldığı yerden sürer.</p>
+<div class="callout goals"><ul>
+<li>Sık sinyalleri ve varsayılan etkilerini saymak</li>
+<li>signal ile işleyici kurmak, işleyicide neyin güvenli olduğunu bilmek</li>
+<li>kill ile tek sürece ya da gruba sinyal göndermek</li>
+<li>alarm ile süre tutmak ve sıfırlamak</li>
+<li>SIGCHLD ile çocukları toplamak</li>
+</ul></div>
+<h2 id="list">Sinyaller ve etkileri</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Ad</th><th>Ne zaman?</th><th>Varsayılan</th></tr></thead><tbody><tr><td><code>SIGINT</code> (2)</td><td>Ctrl-C</td><td>ölür</td></tr><tr><td><code>SIGTSTP</code> (20)</td><td>Ctrl-Z</td><td>durur; <code>SIGCONT</code> ile sürer</td></tr><tr><td><code>SIGTERM</code> (15)</td><td><code>kill PID</code>: “lütfen bit”</td><td>ölür</td></tr><tr><td><code>SIGKILL</code> (9)</td><td><code>kill -9 PID</code></td><td>ölür; <strong>yakalanamaz</strong></td></tr><tr><td><code>SIGSEGV</code> (11)</td><td>yasak adrese erişim</td><td>ölür</td></tr><tr><td><code>SIGALRM</code> (14)</td><td><code>alarm(n)</code>'dan n saniye sonra</td><td>ölür</td></tr><tr><td><code>SIGCHLD</code> (17)</td><td>bir çocuk bitti ya da durdu</td><td>yok sayılır</td></tr><tr><td><code>SIGPIPE</code> (13)</td><td>okuyanı kalmamış boruya yazmak</td><td>ölür</td></tr></tbody></table></div>
+<p>Sinyalle ölen sürecin kabuktaki kodu <strong>128 + numara</strong>dır: Ctrl-C → 130, bölümleme hatası → 139.</p>
+<h2 id="handler">Sinyali yakalamak</h2>
+<p><code>signal(SIGINT, f)</code>: “bu sinyal gelince <code>f</code>'yi çalıştır”. İşleyici bir <code>int</code> alır: hangi sinyalin geldiğini. <code>SIG_IGN</code> yok sayar, <code>SIG_DFL</code> varsayılana döner. <code>pause()</code> herhangi bir sinyal gelene kadar uyur.</p>
+<div data-widget="terminal" data-files="" data-try="gcc catch.c -o catch;;./catch &;;kill -INT %1;;kill -INT %1;;kill %1;;jobs;;./catch" data-side="none" data-rows="13" data-title="Ctrl-C'yi yakalayan program"><pre data-file="catch.c">#include &lt;stdio.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+volatile sig_atomic_t count = 0;
+void on_int(int sig) {
+  count++;
+  printf("caught %d, %d times\n", sig, count);
+}
+int main(void) {
+  signal(SIGINT, on_int);
+  while (count &lt; 3) pause();
+  printf("enough\n");
+  return 0;
+}</pre></div>
+<p>Son komutta program ön planda çalışır; <kbd>Ctrl-C</kbd> düğmesine üç kez basın. <kbd>Ctrl-Z</kbd> ise yakalanmıyor, onu durdurur.</p>
+<div class="callout note" data-label="İşleyicinin içinde">
+<p>Sinyal programı <strong>herhangi bir satırda</strong> kesebilir, <code>printf</code>'in ortasında bile. Güvenli kalıp: işleyici yalnız bir bayrak kaldırsın (<code>volatile sig_atomic_t</code>), işi ana döngü yapsın. Dersteki kısa örneklerde işleyicide <code>printf</code> kullanılır; gerçek programda <code>write</code> yazın. <code>volatile</code>, derleyiciye “bu değişken arkandan değişebilir, her seferinde oku” der.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p><code>signal(SIGKILL, f)</code> neden işe yaramaz?</p>
+<ol>
+<li>Numarası 9 olduğu için</li>
+<li data-why="Ebeveynin bununla ilgisi yok.">Ebeveyn izin vermelidir</li>
+<li>Yakalanabilseydi, bir süreci öldürmenin kesin yolu kalmazdı</li>
+</ol>
+<div class="explain">SIGKILL ve SIGSTOP çekirdekte uygulanır, süreç haberdar bile olmaz. signal −1 değerinde SIG_ERR döndürür.</div>
+</div>
+<h2 id="kill">Sinyal göndermek</h2>
+<p>Adına aldanmayın: <code>kill(pid, sinyal)</code> öldürmez, <strong>gönderir</strong>. İlk argüman kime gideceğini söyler:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th><code>pid</code></th><th>Kime?</th></tr></thead><tbody><tr><td>&gt; 0</td><td>o sürece</td></tr><tr><td>0</td><td>gönderenle <strong>aynı gruptaki</strong> herkese (gönderen dâhil!)</td></tr><tr><td>&lt; −1</td><td>grup numarası &#124;pid&#124; olan herkese</td></tr><tr><td>−1</td><td>izniniz olan bütün süreçlere</td></tr></tbody></table></div>
+<div data-widget="c" data-title="Ebeveyn ile çocuk" data-open="timeline" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+void stop(int sig) {
+  printf("child: got %d, tidying up\n", sig);
+  exit(3);
+}
+int main(void) {
+  pid_t pid = fork();
+  if (pid == 0) {
+    signal(SIGTERM, stop);
+    while (1) { printf("child: working\n"); sleep(1); }
+  }
+  sleep(3);
+  kill(pid, SIGTERM);
+  int status;
+  waitpid(pid, &amp;status, 0);
+  printf("parent: child left %d\n", WEXITSTATUS(status));
+  return 0;
+}</pre></div>
+<p>Süreç grubu, kabuğun bir komut satırı için açtığı takımdır; Ctrl-C bütün takıma gider. Çocuklar ebeveynin grubunda doğar ve <strong>işleyicileri de miras alır</strong>. Ama <code>exec</code>'ten sonra işleyiciler varsayılana döner: gösterdikleri kod artık yoktur.</p>
+<h2 id="alarm">alarm</h2>
+<p><code>alarm(n)</code> n saniye sonra bu sürece bir <code>SIGALRM</code> ısmarlar. Süreç başına <strong>tek</strong> alarm vardır: yeniden çağırmak eskisini iptal edip baştan başlatır, <code>alarm(0)</code> siler. “Her tuşta süreyi sıfırla, 5 saniye geçerse bitir” sorularının tamamı budur.</p>
+<div data-widget="c" data-title="Süre doldu" data-open="timeline" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+void on_alarm(int sig) {
+  printf("time is up\n");
+  exit(13);
+}
+int main(void) {
+  signal(SIGALRM, on_alarm);
+  alarm(3);
+  for (int i = 1; ; i++) {
+    printf("step %d\n", i);
+    if (i == 2) alarm(3);          // baştan say
+    sleep(1);
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>Yukarıda 14. satır olmasaydı kaç “step” satırı görürdük?</p>
+<ol>
+<li data-why="İlk alarm yine kuruludur.">Sonsuz</li>
+<li>Yaklaşık 3</li>
+<li data-why="Bu, satır varken olan sayı.">Yaklaşık 4</li>
+<li data-why="sleep her turda yalnız bir saniye.">1</li>
+</ol>
+<div class="explain">Adımlar 0, 1, 2. saniyelerde yazılır, 3. saniyede alarm gelir. 14. satır 1. saniyede sayacı sıfırlar: bitiş 4. saniyeye kayar.</div>
+</div>
+<h2 id="sigchld">SIGCHLD</h2>
+<p>Ebeveyn başka iş yaparken çocuklarını nasıl toplar? Biten her çocuk için <code>SIGCHLD</code> gelir. Ama <strong>aynı sinyal birikmez</strong>: iki çocuk aynı anda biterse tek haber alabilirsiniz. Bu yüzden işleyicide bir <em>döngüyle</em>, beklemeden (<code>WNOHANG</code>) toplayın:</p>
+<div data-widget="c" data-title="Bekleyen döngü yok" data-open="timeline" data-any><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+volatile sig_atomic_t left = 3;
+void on_child(int sig) {
+  pid_t pid;
+  while ((pid = waitpid(-1, NULL, WNOHANG)) &gt; 0) {
+    printf("%d ended\n", pid);
+    left--;
+  }
+}
+int main(void) {
+  signal(SIGCHLD, on_child);
+  for (int i = 1; i &lt;= 3; i++)
+    if (fork() == 0) { signal(SIGCHLD, SIG_DFL); sleep(i); exit(0); }
+  while (left &gt; 0) {
+    printf("parent works\n");
+    sleep(1);                   // bir sinyal gelince erken uyanır
+  }
+  return 0;
+}</pre></div>
+<div class="callout note" data-label="Sinyali ertelemek">
+<p>Kritik bir işin ortasında kesilmek istemiyorsanız sinyali <code>sigprocmask(SIG_BLOCK, …)</code> ile <em>bloklarsınız</em>; gelen sinyal kaybolmaz, blok kalkınca teslim edilir. Bir işleyici çalışırken kendi sinyali kendiliğinden bloklanır.</p>
+</div>
+<h2>Alıştırma</h2>
+<p><strong>1.</strong> Program kendine sırayla <code>SIGUSR1</code>, <code>SIGUSR2</code>, <code>SIGUSR1</code> gönderiyor. İşleyiciyi yazıp kurun: her birinden kaç tane geldiği saysın.</p>
+<div data-widget="exercise" data-name="sig-count"><pre class="start">#include &lt;signal.h&gt;
+int ones = 0, twos = 0;
+void install(void) {
+}</pre><pre class="tests">=== USR1 USR2 USR1
+#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+int main(void) { install(); kill(getpid(), SIGUSR1); kill(getpid(), SIGUSR2); kill(getpid(), SIGUSR1); printf("%d %d\n", ones, twos); return 0; }
+=== USR2
+#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+int main(void) { install(); kill(getpid(), SIGUSR2); printf("%d %d\n", ones, twos); return 0; }</pre><pre class="solution">#include &lt;signal.h&gt;
+int ones = 0, twos = 0;
+static void count(int sig) {
+  if (sig == SIGUSR1) ones++;
+  else twos++;
+}
+void install(void) {
+  signal(SIGUSR1, count);
+  signal(SIGUSR2, count);
+}</pre></div>
+<p><strong>2.</strong> Ebeveyn, sonsuza dek çalışan <code>n</code> çocuk (<code>argv[1]</code>) doğursun, 1 saniye sonra hepsine <code>SIGTERM</code> göndersin ve <strong>sinyalle ölen</strong> çocukların sayısını yazdırsın.</p>
+<div data-widget="exercise" data-name="sig-term"><pre class="start">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  int n = atoi(argv[1]), killed = 0;
+  pid_t kids[20];
+  printf("%d killed\n", killed);
+  return 0;
+}</pre><pre class="tests">=== n = 3 | 3
+=== n = 1 | 1</pre><pre class="solution">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;sys/wait.h&gt;
+int main(int argc, char *argv[]) {
+  int n = atoi(argv[1]), killed = 0, status;
+  pid_t kids[20];
+  for (int i = 0; i &lt; n; i++) {
+    kids[i] = fork();
+    if (kids[i] == 0) while (1) pause();
+  }
+  sleep(1);
+  for (int i = 0; i &lt; n; i++) kill(kids[i], SIGTERM);     // kill(0, …) ebeveyni de vururdu
+  while (wait(&amp;status) &gt; 0)
+    if (WIFSIGNALED(status) &amp;&amp; WTERMSIG(status) == SIGTERM) killed++;
+  printf("%d killed\n", killed);
+  return 0;
+}</pre></div>
+<div data-widget="drill" data-topic="signals"></div>
+
+</div></main>
+</body>
+</html>

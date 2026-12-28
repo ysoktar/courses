@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CNF ve çözüm kuralı · Yapay Zekâ</title>
+<meta name="description" content="Her cümleyi yantümcelere çevirmek, sonra çelişki aramak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="resolution">
+<main><div class="content">
+
+<h1>CNF ve çözüm kuralı</h1>
+<p class="lead">Onlarca çıkarım kuralı ezberlemek yerine tek bir kural: “A ya da B” ile “A değil ya da C” varsa, “B ya da C”. Bütün cümleleri aynı biçime sokarsanız bu tek kural yeter.</p>
+<div class="callout goals"><ul>
+<li>Bir cümleyi dört adımda CNF'ye çevirmek</li>
+<li>Çözüm kuralıyla çürütme ispatı yazmak</li>
+<li>Sık yapılan üç hatadan kaçınmak</li>
+</ul></div>
+<h2 id="cnf">Tek biçim: CNF</h2>
+<p><strong>Sözcük</strong> (literal) bir önerme ya da değilidir. <strong>Yantümce</strong>, sözcüklerin ∨ ile bağlanmasıdır. <strong>CNF</strong>, yantümcelerin ∧ ile bağlanmasıdır. Her cümle dört adımda bu biçime girer:</p>
+<ol>
+<li>↔ kalkar: A ↔ B yerine (A → B) ∧ (B → A).</li>
+<li>→ kalkar: A → B yerine ¬A ∨ B.</li>
+<li>¬ içeri girer (De Morgan): ¬(A ∧ B) yerine ¬A ∨ ¬B; ¬(A ∨ B) yerine ¬A ∧ ¬B; ¬¬A yerine A.</li>
+<li>∨, ∧ üzerine dağıtılır: A ∨ (B ∧ C) yerine (A ∨ B) ∧ (A ∨ C).</li>
+</ol>
+<div data-widget="cnf"></div>
+<div class="callout example" data-label="Elle deneyin">
+<p>(a) (A ∧ B) → C (b) (A → B) → C (c) ¬(A → (B ∧ C))</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) ¬(A ∧ B) ∨ C = ¬A ∨ ¬B ∨ C: tek yantümce. (b) ¬(¬A ∨ B) ∨ C = (A ∧ ¬B) ∨ C = (A ∨ C) ∧ (¬B ∨ C): iki yantümce. (c) ¬(¬A ∨ (B ∧ C)) = A ∧ ¬(B ∧ C) = A ∧ (¬B ∨ ¬C): iki yantümce. (a) ile (b)'nin farkına dikkat: ok, parantezin içindeyken başka davranır.</p>
+</div></details>
+</div>
+<h2 id="rule">Kural</h2>
+<div class="formula"><div class="formula-name">Çözüm</div>
+\[\frac{A \lor B \qquad \neg A \lor C}{B \lor C}\]
+</div>
+<p>Neden doğru? A ya doğrudur ya yanlış. Doğruysa ikinci cümle C'yi, yanlışsa birinci cümle B'yi gerektirir. Her durumda B ∨ C. A ile ¬A'dan geriye hiçbir şey kalmaz: <strong>boş yantümce □</strong>, yani çelişki.</p>
+<h2 id="refute">Çürüterek ispat</h2>
+<p>\(BT \models \alpha\) göstermek için: (1) \(\neg\alpha\)'yı BT'ye ekleyin, (2) hepsini CNF'ye çevirin, (3) □ çıkana dek çözün. □ çıkarsa \(\alpha\) takip eder. Yeni yantümce kalmazsa etmez.</p>
+<div data-widget="resolve"></div>
+<div class="callout example" data-label="Alarm">
+<p>Alarm çalarsa hırsız ya da deprem vardır. Hırsız varsa polis aranır, deprem varsa da polis aranır. Alarm çaldı. Polis aranır mı? A: alarm, H: hırsız, E: deprem, S: polis.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">1  ¬A ∨ H ∨ E</span><span class="jl">2  ¬H ∨ S</span><span class="jl">3  ¬E ∨ S</span><span class="jl">4  A</span><span class="jl">5  ¬S                  sorunun değili</span><span class="jl">6  ¬H        5, 2</span><span class="jl">7  ¬E        5, 3</span><span class="jl">8  ¬A ∨ E    6, 1</span><span class="jl">9  ¬A        8, 7</span><span class="jl">10 □         9, 4</span></code></pre>
+<p>Hırsız mı deprem mi olduğunu <em>bilmiyoruz</em> ama polisin arandığını biliyoruz. İşte ∨ ile akıl yürütmenin gücü.</p>
+</div></details>
+</div>
+<h2 id="errors">Üç sık hata</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Hata</th><th>Neden yanlış?</th></tr></thead><tbody><tr><td>A ∨ B ile ¬A ∨ ¬B'den □ çıkarmak</td><td>Bir adımda <strong>yalnız bir</strong> çift götürülür. A üzerinden B ∨ ¬B çıkar: her zaman doğru, işe yaramaz. A doğru, B yanlış ikisini de sağlar.</td></tr><tr><td>Soruyu değillemeden eklemek</td><td>İspatlamak istediğinizi varsaymış olursunuz.</td></tr><tr><td>¬(A ∨ B)'yi tek yantümce ¬A ∨ ¬B yapmak</td><td>Doğrusu ¬A ∧ ¬B: <em>iki</em> yantümce.</td></tr></tbody></table></div>
+<div class="callout note" data-label="Ne kadar güçlü?">
+<p>Önermeli mantıkta çözümle çürütme sağlam ve <strong>tamdır</strong>: takip eden her şeyi gösterebilir. Ama en kötü durumda yantümce sayısı üstel büyür. Pratikte önce kısa yantümceleri kullanmak ve her adımda <em>sorudan gelen</em> bir yantümceyi kullanmak (destek kümesi) aramayı çok küçültür.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>P ∨ Q ∨ R ile ¬Q ∨ S çözülürse?</p>
+<ol>
+<li>P ∨ R ∨ S</li>
+<li data-why="S de kalır.">P ∨ R</li>
+<li data-why="Q ile ¬Q götürülür.">P ∨ Q ∨ R ∨ S</li>
+</ol>
+<div class="explain">Q götürülür, geri kalanların hepsi birleşir.</div>
+</div>
+<div class="quiz" data-answer="2">
+<p>Çözüm bitti, □ çıkmadı ve yeni yantümce üretilemiyor. Ne öğrendik?</p>
+<ol>
+<li data-why="Değili de takip etmeyebilir.">Soru yanlıştır</li>
+<li>Soru BT'den takip etmez</li>
+<li data-why="Önermeli mantıkta yöntem tamdır; □ çıkmaması kesin bilgidir.">Hiçbir şey</li>
+</ol>
+<div class="explain">\(BT \land \neg\alpha\)'yı sağlayan bir model vardır.</div>
+</div>
+<div data-widget="drill" data-topic="resolution"></div>
+
+</div></main>
+</body>
+</html>

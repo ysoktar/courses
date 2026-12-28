@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forward and backward chaining · Artificial Intelligence</title>
+<meta name="description" content="Horn clauses: from data to conclusions or from the question to the data.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="chaining">
+<main><div class="content">
+
+<h1>Chaining with rules</h1>
+<p class="lead">Everyday knowledge often has the form “if these hold, that follows”. If you settle for this form alone, inference turns from an exponential search into something as fast as reading the file.</p>
+<div class="callout goals"><ul>
+<li>recognise a Horn clause</li>
+<li>run forward and backward chaining by hand</li>
+<li>say which direction suits which task</li>
+</ul></div>
+<h2 id="horn">Horn clauses</h2>
+<p>A clause with <strong>at most one</strong> positive literal. ¬A ∨ ¬B ∨ C has one and is a rule: A ∧ B → C. C alone is a <strong>fact</strong>. ¬A ∨ ¬B (no positive one) is a <strong>ban</strong>: not both at once.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Sentence</th><th>Horn?</th><th>Why?</th></tr></thead><tbody><tr><td>A ∧ B → C</td><td>yes</td><td>¬A ∨ ¬B ∨ C</td></tr><tr><td>A → B ∧ C</td><td>yes, two rules</td><td>A → B, A → C</td></tr><tr><td>A ∨ B → C</td><td>yes, two rules</td><td>A → C, B → C</td></tr><tr><td>A → B ∨ C</td><td><strong>no</strong></td><td>¬A ∨ B ∨ C: two positive ones</td></tr><tr><td>¬A → B</td><td><strong>no</strong></td><td>A ∨ B</td></tr></tbody></table></div>
+<h2 id="two">Two directions</h2>
+<p>In a greenhouse: A cold night, B door open, D heater broken; C the temperature drops, E frost, F seedlings die, G a loss is booked. Run the same rules in both directions.</p>
+<div data-widget="horn" data-kb="A ∧ B → C; C ∧ D → E; E → F; B ∧ F → G; A; B; D" data-q="G"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Forward chaining</th><th>Backward chaining</th></tr></thead><tbody><tr><td>Starts from</td><td>the facts</td><td>the question</td></tr><tr><td>Step</td><td>fire a rule whose conditions are all known, add its conclusion</td><td>find a rule that concludes the question; its conditions become new questions</td></tr><tr><td>Knowledge</td><td>everything that follows</td><td>only what concerns the question</td></tr><tr><td>Suits</td><td>reacting to incoming data: alarms, monitoring</td><td>a specific question: diagnosis, “why?”</td></tr><tr><td>Resembles</td><td>breadth-first (a queue)</td><td>depth-first (a stack)</td></tr></tbody></table></div>
+<div class="callout example" data-label="Forward chaining with counters">
+<p>Next to each rule stands the number of its missing conditions. When a fact leaves the queue, the counters of the rules that want it drop by one; a rule at 0 fires.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Taken</th><th>A∧B→C</th><th>C∧D→E</th><th>E→F</th><th>B∧F→G</th><th>Queue</th></tr></thead><tbody><tr><td>–</td><td>2</td><td>2</td><td>1</td><td>2</td><td>A B D</td></tr><tr><td>A</td><td>1</td><td>2</td><td>1</td><td>2</td><td>B D</td></tr><tr><td>B</td><td><strong>0</strong></td><td>2</td><td>1</td><td>1</td><td>D C</td></tr><tr><td>D</td><td>0</td><td>1</td><td>1</td><td>1</td><td>C</td></tr><tr><td>C</td><td>0</td><td><strong>0</strong></td><td>1</td><td>1</td><td>E</td></tr><tr><td>E</td><td>0</td><td>0</td><td><strong>0</strong></td><td>1</td><td>F</td></tr><tr><td>F</td><td>0</td><td>0</td><td>0</td><td><strong>0</strong></td><td>G</td></tr></tbody></table></div>
+<p>Every fact is taken once and every condition touched once: the time is <strong>proportional</strong> to the size of the knowledge base.</p>
+</div>
+<h2 id="loops">Avoiding loops</h2>
+<p>With the rules P → Q and Q → P, backward chaining asks Q, then P, then Q again… So a question that is waiting on the stack is not asked again, and questions already proved or failed are remembered.</p>
+<div data-widget="horn" data-kb="P → Q; Q → P; R ∧ S → Q; R; S" data-q="P" data-kind="backward" data-title="Rules in a circle"></div>
+<div class="callout warning" data-label="The price of Horn">
+<p>You cannot write an undecided conclusion like “a burglar or an earthquake”. That is why the alarm example of the previous topic cannot be done by chaining and needs resolution. Speed is paid for with expressive power.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>Data keeps coming from 1000 sensors, and a warning must be given as soon as a dangerous combination occurs. Which direction?</p>
+<ol>
+<li data-why="Every possible warning would have to be asked again with every new value.">Backward</li>
+<li>Forward</li>
+<li>Neither</li>
+</ol>
+<div class="explain">A new fact lowers the counters of the rules it concerns; a complete rule fires by itself.</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>Which one is not a Horn clause?</p>
+<ol>
+<li>¬P ∨ ¬Q</li>
+<li>P</li>
+<li>P ∨ Q ∨ ¬R</li>
+</ol>
+<div class="explain">It has two positive literals: R → P ∨ Q.</div>
+</div>
+<div data-widget="drill" data-topic="chaining"></div>
+
+</div></main>
+</body>
+</html>

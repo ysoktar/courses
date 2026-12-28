@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finding a good heuristic · Artificial Intelligence</title>
+<meta name="description" content="Admissible, consistent, dominant; making heuristics by relaxing the rules.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="heuristics">
+<main><div class="content">
+
+<h1>Finding a good heuristic</h1>
+<p class="lead">A* is as good as its heuristic. On the same puzzle one estimate opens 181,439 states and another 6,744. Good estimates are found not by inspiration but by a method: relaxing the rules.</p>
+<div class="callout goals"><ul>
+<li>test whether a heuristic is admissible and consistent</li>
+<li>derive a heuristic from a relaxed problem</li>
+<li>compare two heuristics by dominance</li>
+</ul></div>
+<h2 id="puzzle">Eight tiles</h2>
+<div data-widget="puzzle" data-board="867254301"></div>
+<p>This board is one of the hardest: 31 moves. Press “Measure the heuristics”. All three find a solution of the same length; what differs is the number of states they open.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Heuristic</th><th>On this board</th><th>States opened by A*</th></tr></thead><tbody><tr><td>\(h = 0\)</td><td>0</td><td>181 439</td></tr><tr><td>\(h_1\): number of misplaced tiles</td><td>7</td><td>121 528</td></tr><tr><td>\(h_2\): sum of row + column distances of the tiles (Manhattan)</td><td>21</td><td><strong>6744</strong></td></tr></tbody></table></div>
+<h2 id="relax">Relax the rules</h2>
+<p>The real rule: “A tile can move from square A to square B if A and B are <em>adjacent</em> and B is <em>empty</em>.” Delete conditions:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Condition removed</th><th>In the new game a tile</th><th>Cost of a solution</th></tr></thead><tbody><tr><td>both</td><td>is picked up and put home</td><td>\(h_1\)</td></tr><tr><td>“B is empty”</td><td>slides over the others</td><td>\(h_2\)</td></tr></tbody></table></div>
+<div class="callout key" data-label="Why is it always admissible?">
+<p>Deleting a rule <em>adds</em> ways and closes none. The best solution of the real problem is still allowed in the relaxed one, so the best of the relaxed problem cannot cost more. Hence <strong>the cost of a relaxed problem is always an admissible</strong> heuristic.</p>
+</div>
+<div class="callout example" data-label="A heuristic for the courier">
+<p>A courier must visit the remaining addresses and return to the depot. Delete “it must be one tour” and only ask that “all points be connected”: the cheapest connection is a <em>minimum spanning tree</em>. A tour without one of its edges is a spanning tree, so the tree cannot cost more than the tour, and it is quick to compute.</p>
+</div>
+<h2 id="dominance">Which one is better?</h2>
+<p>If both are admissible and \(h_2(n) \ge h_1(n)\) in every state, \(h_2\) <strong>dominates</strong>: with it A* never opens more nodes (apart from ties). If neither dominates, take \(h(n) = \max(h_1(n), h_2(n))\): it is admissible too and dominates both. Do not add them; the sum may exceed the truth.</p>
+<div class="callout note" data-label="Exaggerating on purpose">
+<p>If the best is not required, use \(f = g + w \cdot h\) with \(w > 1\). On the board above \(w = 2\) opens only 400 states and by luck still finds 31 moves. \(w = 5\): 269 states, 45 moves. If \(h\) is consistent, the solution costs at most \(w\) times the best.</p>
+</div>
+<h2 id="consistent">Consistency</h2>
+<p>For an A* that never opens a state twice, admissibility is not enough. Try it with the box on and off:</p>
+<div data-widget="searchtree" data-graph="S>A 1, S>B 1, A>C 1, B>C 3, C>G 4; h: S=2, A=5, B=1, C=1; goal: G" data-kind="astar" data-title="Admissible but not consistent"></div>
+<p>\(h(A) = 5\) is a true estimate (the real cost is 5), but one step of cost 1 to C drops it to 1. A is opened late; C is first entered by the expensive way (4) and closed. When the cheap way (2) arrives, C is dropped as “seen”: the result is 8 instead of 6.</p>
+<div class="formula"><div class="formula-name">Consistency</div>
+\[h(n) \le c(n, n') + h(n')\]
+</div>
+<p>The triangle inequality: in one step the estimate may not fall by more than the step costs. With a consistent \(h\), \(f\) never decreases along a path, and the first time a state is opened it was reached by its cheapest way. Every consistent heuristic is admissible, but not the other way round. Those found by relaxing are consistent.</p>
+<h2 id="parity">Boards without a solution</h2>
+<div data-widget="puzzle" data-board="123456870" data-bad data-title="Can this be solved?"></div>
+<p>Every pair that stands in the wrong order is an <em>inversion</em>. A move sideways does not change the order; a move up or down makes a tile jump over two others and changes the inversions by an even number. So whether the number is odd or even never changes. 1 2 3 4 5 6 8 7 has one inversion and the goal none: no sequence of moves gets there. Looking for such an <strong>invariant</strong> first saves walking through 181,440 states in vain.</p>
+<div class="quiz" data-answer="3">
+<p>On a grid <em>diagonal</em> steps are allowed too and every step costs 1. Which one is admissible?</p>
+<ol>
+<li data-why="A difference of (1, 1) takes one diagonal step, Manhattan says 2.">Manhattan, \(\lvert dx\rvert + \lvert dy\rvert\)</li>
+<li data-why="Twice the truth.">\(2 \cdot \max(\lvert dx\rvert, \lvert dy\rvert)\)</li>
+<li>\(\max(\lvert dx\rvert, \lvert dy\rvert)\)</li>
+</ol>
+<div class="explain">A step changes each coordinate by at most 1, so at least \(\max\) steps are needed. When the rules change, test the heuristic again.</div>
+</div>
+<div class="quiz" data-answer="1">
+<p>The true remaining cost is 9; \(h_1 = 4\), \(h_2 = 7\), \(h_3 = 11\). Which one is best for A*?</p>
+<ol>
+<li>\(h_2\)</li>
+<li data-why="It exceeds the truth: the best path may be missed.">\(h_3\)</li>
+<li data-why="The sum is 11, too large as well.">\(h_1 + h_2\)</li>
+</ol>
+<div class="explain">The largest of those that do not exceed it.</div>
+</div>
+<div data-widget="drill" data-topic="heuristics"></div>
+
+</div></main>
+</body>
+</html>

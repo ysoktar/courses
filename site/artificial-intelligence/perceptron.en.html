@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The perceptron · Artificial Intelligence</title>
+<meta name="description" content="Turning the line at each mistake; why XOR cannot be learned.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="perceptron">
+<main><div class="content">
+
+<h1>The perceptron</h1>
+<p class="lead">A single artificial cell: multiply the inputs by weights, add, and say “yes” if the sum passes a threshold. Its learning rule is one sentence: <em>if you were wrong, push the weights towards the right answer.</em></p>
+<div class="callout goals"><ul>
+<li>find the output and the separating line of a perceptron</li>
+<li>run the learning rule by hand in a table</li>
+<li>show why XOR cannot be learnt</li>
+</ul></div>
+<h2 id="cell">One cell, one line</h2>
+\[s = w_0 + w_1 x_1 + w_2 x_2, \qquad \text{output} = \begin{cases} +1 & s > 0 \\ -1 & s \le 0 \end{cases}\]
+<p>\(s = 0\) is a <strong>line</strong> in the plane: one side gives +1, the other −1. \(w_1\) and \(w_2\) set its direction and \(w_0\) (the bias) its place. For \(w = (-1, 2, 2)\) the line is \(x_1 + x_2 = 0.5\): (0, 0) lies below, the other three corners above. This cell computes <strong>OR</strong>.</p>
+<h2 id="rule">Learning from mistakes</h2>
+<div class="formula"><div class="formula-name">The perceptron rule</div>
+\[\text{if wrong}\quad w \leftarrow w + \eta\, y\, x \qquad (x_0 = 1,\ y = \pm 1)\]
+</div>
+<div data-widget="perceptron" data-set="apart"></div>
+<p>With the “separable” points it stops after two mistakes. With “one outlier” it never stops; in every pass the outlier drags the line away again.</p>
+<div class="callout example" data-label="Teaching OR by hand">
+<p>\(w = (0, 0, 0)\), \(\eta = 1\); \(s = 0\) counts as wrong. The first pass:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>\(x_1, x_2\)</th><th>\(y\)</th><th>\(w\) before</th><th>\(s\)</th><th>Wrong?</th><th>\(w\) after</th></tr></thead><tbody><tr><td>0, 0</td><td>−1</td><td>(0, 0, 0)</td><td>0</td><td>yes</td><td>(−1, 0, 0)</td></tr><tr><td>0, 1</td><td>+1</td><td>(−1, 0, 0)</td><td>−1</td><td>yes</td><td>(0, 0, 1)</td></tr><tr><td>1, 0</td><td>+1</td><td>(0, 0, 1)</td><td>0</td><td>yes</td><td>(1, 1, 1)</td></tr><tr><td>1, 1</td><td>+1</td><td>(1, 1, 1)</td><td>3</td><td>no</td><td>(1, 1, 1)</td></tr></tbody></table></div>
+<p>If you go on, after 9 corrections \(w = (-1, 2, 2)\); the 6th pass has no mistake and we stop. Another order or start gives another line; all are right, none claims to be the “best”.</p>
+</div>
+<div class="callout key" data-label="Convergence">
+<p>If a line can <strong>separate</strong> the classes, the perceptron surely stops after a finite number of mistakes. If not, it never stops; then keep the best weights so far in your pocket or use a rule that aims at making the error small.</p>
+</div>
+<h2 id="xor">XOR</h2>
+<p>XOR gives 1 only if the inputs <em>differ</em>. Draw the four corners: equal classes sit at opposite corners and no single line separates them. By algebra:</p>
+\[w_0 \le 0, \quad w_0 + w_1 > 0, \quad w_0 + w_2 > 0, \quad w_0 + w_1 + w_2 \le 0\]
+<p>Add the middle two: \(2w_0 + w_1 + w_2 > 0\). Add the first and the last: \(2w_0 + w_1 + w_2 \le 0\). A contradiction; there are no such weights.</p>
+<div class="callout example" data-label="Three cells can do it">
+<p>XOR = “at least one” AND “not both”. \(h_1\): OR, \((-0.5, 1, 1)\). \(h_2\): NOT AND, \((1.5, -1, -1)\). Output: \(h_1\) AND \(h_2\). With 0/1 inputs and outputs the output cell is \((-1.5, 1, 1)\). Check (1, 1): \(h_1 = 1\), \(h_2 = 0\), output \(-0.5 \to 0\). The hidden layer bends the plane until the classes can be separated. Finding these weights <em>from data</em> is the next topic.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>Which operation does \(w = (-3, 2, 2)\) compute? (inputs 0/1)</p>
+<ol>
+<li data-why="(1, 0): -3 + 2 = -1, no.">OR</li>
+<li data-why="One cell cannot do XOR.">XOR</li>
+<li>AND</li>
+</ol>
+<div class="explain">Only (1, 1) gives \(-3 + 4 = 1 > 0\).</div>
+</div>
+<div class="quiz" data-answer="1">
+<p>\(w = (1, -1, 2)\), example (2, 0), \(y = +1\), \(\eta = 1\). The new weights?</p>
+<ol>
+<li>(2, 1, 2)</li>
+<li data-why="s = 1 - 2 = -1: wrong, it must be corrected.">(1, −1, 2)</li>
+<li data-why="x₂ = 0: the third weight stays.">(2, 1, 3)</li>
+</ol>
+<div class="explain">\((1, -1, 2) + (1, 2, 0)\).</div>
+</div>
+<div data-widget="drill" data-topic="perceptron"></div>
+
+</div></main>
+</body>
+</html>

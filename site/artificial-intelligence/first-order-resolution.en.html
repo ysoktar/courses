@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First-order resolution · Artificial Intelligence</title>
+<meta name="description" content="Proof by refutation with clauses that hold variables.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="first-order-resolution">
+<main><div class="content">
+
+<h1>Resolution in first-order logic</h1>
+<p class="lead">You can write sentences, turn them into clauses and unify. Now the parts come together: the machine reasons, not like a person, but without error.</p>
+<div class="callout goals"><ul>
+<li>write a refutation from start to finish</li>
+<li>read the answer to “who?” off the substitution</li>
+<li>explain the limit of the method, semi-decidability</li>
+</ul></div>
+<h2 id="recipe">The recipe</h2>
+<ol>
+<li>Write the sentences in first-order logic.</li>
+<li>Add the <strong>negation</strong> of the question.</li>
+<li>Turn everything into clauses and keep their variables apart.</li>
+<li>Unify two clashing literals and apply \(\theta\) to <em>all</em> remaining ones.</li>
+<li>Go on until □.</li>
+</ol>
+<div class="callout example" data-label="As in an exam: Pamuk's friend">
+<p>Cats are animals. No hunter likes any animal. Every animal is liked by someone. Everyone is a hunter or a friend. Pamuk is a cat. Show that there is a friend.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Logic</th><th>Clause</th></tr></thead><tbody><tr><td>1</td><td>∀x (Cat(x) → Animal(x))</td><td>¬Cat(x) ∨ Animal(x)</td></tr><tr><td>2</td><td>∀x (Hunter(x) → ∀y (Animal(y) → ¬Likes(x, y)))</td><td>¬Hunter(x) ∨ ¬Animal(y) ∨ ¬Likes(x, y)</td></tr><tr><td>3</td><td>∀x (Animal(x) → ∃y Likes(y, x))</td><td>¬Animal(x) ∨ Likes(f(x), x)</td></tr><tr><td>4</td><td>∀x (Hunter(x) ∨ Friend(x))</td><td>Hunter(x) ∨ Friend(x)</td></tr><tr><td>5</td><td>Cat(Pamuk)</td><td>Cat(Pamuk)</td></tr><tr><td>6</td><td>¬∃x Friend(x)</td><td>¬Friend(x)</td></tr></tbody></table></div>
+<p>6 + 4: Hunter(x), everyone is a hunter. + 2: ¬Animal(y) ∨ ¬Likes(x, y). + 3, {x/f(y)}: ¬Animal(y). + 1: ¬Cat(y). + 5, {y/Pamuk}: □.</p>
+<p>Who is the friend? f(Pamuk): the one who likes Pamuk. We do not know the name but we know they <em>exist</em>.</p>
+</div></details>
+</div>
+<div data-widget="folproof" data-kb="∀x (Cat(x) → Animal(x)); ∀x (Hunter(x) → ∀y (Animal(y) → ¬Likes(x, y))); ∀x (Animal(x) → ∃y Likes(y, x)); ∀x (Hunter(x) ∨ Friend(x)); Cat(Pamuk)" data-q="∃x Friend(x)"></div>
+<h2 id="who">Asking “who?”</h2>
+<p>To “is there a book Ada will recommend?” □ only answers “yes”. <em>Which</em> one is told by the value the question's variable was bound to during the proof. A shortcut: add the literal <code>Answer(x)</code> to the negated question; instead of □, Answer(Martı) is left.</p>
+<div data-widget="folproof" data-kb="∀x (Book(x) ∧ Thin(x) → Finishes(Ada, x)); ∀x (Book(x) → Thin(x) ∨ Thick(x)); ∀x (Finishes(Ada, x) → Recommends(Ada, x)); Book(Martı); ¬Thick(Martı)" data-q="∃x Recommends(Ada, x)" data-title="Which book?"></div>
+<h2 id="order">Proving the order of quantifiers</h2>
+<p>If “there is <em>one</em> person who likes everybody” then “everybody is liked by someone”. Why not the other way round? The clauses show it:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Given</th><th>Negated question</th><th>Result</th></tr></thead><tbody><tr><td>∃x ∀y Likes(x, y); clause Likes(C, y)</td><td>¬Likes(x, D)</td><td>{x/C, y/D}: □ ✓</td></tr><tr><td>∀y ∃x Likes(x, y); clause Likes(f(y), y)</td><td>¬Likes(x, g(x))</td><td>x = f(y), y = g(x) → x = f(g(x)): <strong>impossible</strong></td></tr></tbody></table></div>
+<h2 id="limits">The limit</h2>
+<div class="callout key" data-label="Semi-decidable">
+<p>Refutation by resolution is complete in first-order logic too: if something follows, its proof is found <em>sooner or later</em>. If it does not, the search may go on for ever, and <strong>no algorithm</strong> can always tell. Of a program that has been running for long you can only say that it has not found a proof yet.</p>
+</div>
+<p>With functions even a tiny knowledge base makes infinitely many clauses: from Number(0) and Number(x) → Number(s(x)) come Number(s(0)), Number(s(s(0))), … The set of support, preferring short clauses and <em>dropping special cases of others</em> (subsumption) rein in the search.</p>
+<div class="callout note" data-label="Within a clause">
+<p>P(x) ∨ P(y) and ¬P(u) ∨ ¬P(v) always give results with two literals, although they contradict each other. The remedy is <strong>factoring</strong>: two literals of a clause that unify are merged, P(x) ∨ P(y) → P(x). Completeness needs it.</p>
+</div>
+<div class="callout example" data-label="Write it yourself">
+<p>Every student who works passes. Everyone who passes is happy. Whoever likes the AI course works. Ece is a student and likes AI. Is Ece happy?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">1  ¬Student(x) ∨ ¬Works(x) ∨ Passes(x)</span><span class="jl">2  ¬Passes(x) ∨ Happy(x)</span><span class="jl">3  ¬Likes(x, AI) ∨ Works(x)</span><span class="jl">4  Student(Ece)</span><span class="jl">5  Likes(Ece, AI)</span><span class="jl">6  ¬Happy(Ece)</span><span class="jl">7  ¬Passes(Ece)                     6, 2  {x/Ece}</span><span class="jl">8  ¬Student(Ece) ∨ ¬Works(Ece)    7, 1  {x/Ece}</span><span class="jl">9  ¬Works(Ece)                   8, 4</span><span class="jl">10 ¬Likes(Ece, AI)                 9, 3  {x/Ece}</span><span class="jl">11 □                               10, 5</span></code></pre>
+<p>All clauses are Horn, so the same proof is backward chaining. This is exactly what the Prolog language does.</p>
+</div></details>
+</div>
+<div class="quiz" data-answer="3">
+<p>Resolving ¬Near(x, y) ∨ Near(y, x) with Near(Ada, z) gives?</p>
+<ol>
+<li data-why="That is the literal that cancels; the other one remains.">Near(Ada, z)</li>
+<li data-why="The other literal of the first clause remains.">□</li>
+<li>Near(z, Ada)</li>
+</ol>
+<div class="explain">\(\theta\) = {x/Ada, y/z}; what remains is Near(y, x) → Near(z, Ada).</div>
+</div>
+<div class="quiz" data-answer="1">
+<p>The program has not found □ for two hours. What can be said?</p>
+<ol>
+<li>Nothing yet</li>
+<li data-why="It may find it in a minute.">The question does not follow</li>
+<li data-why="On the contrary: □ would then exist.">The knowledge base is contradictory</li>
+</ol>
+<div class="explain">First-order logic is semi-decidable.</div>
+</div>
+<div data-widget="drill" data-topic="first-order-resolution"></div>
+
+</div></main>
+</body>
+</html>

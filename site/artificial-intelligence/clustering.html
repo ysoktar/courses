@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Öbekleme ve başarım ölçüleri · Yapay Zekâ</title>
+<meta name="description" content="k-ortalama; karmaşıklık matrisi, ROC eğrisi ve regresyon ölçüleri.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="clustering">
+<main><div class="content">
+
+<h1>Öbekleme ve başarım ölçüleri</h1>
+<p class="lead">Etiket yoksa benzerler kendiliğinden gruplanabilir mi? Etiket varsa, “%98 doğru” sözüne neden hemen inanmamalı? Bu konuda ikisi de var.</p>
+<div class="callout goals"><ul>
+<li>k-ortalamayı elle yürütmek</li>
+<li>Karmaşıklık matrisinden ölçüleri çıkarmak</li>
+<li>İşe uygun ölçüyü ve eşiği seçmek</li>
+</ul></div>
+<h2 id="kmeans">k-ortalama</h2>
+<p>İki adım yinelenir: her noktayı <strong>en yakın merkeze bağla</strong>; her merkezi <strong>noktalarının ortalamasına taşı</strong>. Atamalar değişmeyince dur.</p>
+<div data-widget="kmeans"></div>
+<div class="callout example" data-label="Sayı doğrusunda">
+<p>1, 2, 4, 10, 11, 13; \(k = 2\), başlangıç merkezleri 1 ve 2.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Merkezler</th><th>Öbekler</th><th>Yeni merkezler</th></tr></thead><tbody><tr><td>1; 2</td><td>{1} {2, 4, 10, 11, 13}</td><td>1; 8</td></tr><tr><td>1; 8</td><td>{1, 2, 4} {10, 11, 13}</td><td>2,33; 11,33</td></tr><tr><td>2,33; 11,33</td><td>aynı</td><td>dur</td></tr></tbody></table></div>
+<p>Kareler toplamı 270 → 90 → 48 → 9,33: her yarım adımda azalır, bu yüzden mutlaka durur. Ama en iyide durması kesin değildir.</p>
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Soru</th><th>Yanıt</th></tr></thead><tbody><tr><td>Kötü başlangıç?</td><td>birkaç kez farklı başlat, toplamı en küçük olanı tut</td></tr><tr><td>k kaç?</td><td>toplam k arttıkça hep düşer; düşüşün yavaşladığı <em>dirseğe</em> bak</td></tr><tr><td>Hangi biçimler?</td><td>yuvarlak, benzer büyüklükte öbekler; uzun ya da iç içe olanları bulamaz</td></tr><tr><td>Ölçek?</td><td>k-NN'deki gibi: önce ölçekle</td></tr></tbody></table></div>
+<h2 id="confusion">Karmaşıklık matrisi</h2>
+<div data-widget="threshold" data-at="0.5"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>“+” dendi</th><th>“−” dendi</th></tr></thead><tbody><tr><td>gerçekten +</td><td>DP: doğru pozitif</td><td>YN: yanlış negatif (kaçırılan)</td></tr><tr><td>gerçekten −</td><td>YP: yanlış pozitif (yanlış alarm)</td><td>DN: doğru negatif</td></tr></tbody></table></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Ölçü</th><th>Formül</th><th>Yanıtladığı soru</th><th>Eşik 0,5'te</th></tr></thead><tbody><tr><td>doğruluk</td><td>(DP + DN) / hepsi</td><td>ne sıklıkta haklıyım?</td><td>\(11/16 = 0,69\)</td></tr><tr><td>kesinlik</td><td>DP / (DP + YP)</td><td>“+” dediğimde haklı mıyım?</td><td>\(5/8 = 0,63\)</td></tr><tr><td>duyarlılık</td><td>DP / (DP + YN)</td><td>+ olanların kaçını yakaladım?</td><td>\(5/7 = 0,71\)</td></tr><tr><td>özgüllük</td><td>DN / (DN + YP)</td><td>− olanların kaçını rahat bıraktım?</td><td>\(6/9 = 0,67\)</td></tr><tr><td>\(F_1\)</td><td>2 · kesinlik · duyarlılık / toplamları</td><td>ikisi de iyi mi?</td><td>\(10/15 = 0,67\)</td></tr></tbody></table></div>
+<div class="callout warning" data-label="%98 doğruluğun sırrı">
+<p>1000 kişide 20 hasta varsa, herkese “sağlıklı” diyen program %98 doğrudur ve tek bir hastayı bulmaz: duyarlılığı 0. Sınıflar dengesizse doğruluğa değil duyarlılık ve kesinliğe bakın.</p>
+</div>
+<h2 id="roc">Eşik ve ROC eğrisi</h2>
+<p>Eşiği 0,3'e indirin: bütün + yakalanır (duyarlılık 1), ama 5 yanlış alarm çıkar. 0,7'ye çıkarın: kesinlik 0,80, duyarlılık 0,57. Birini kazanırken ötekini verirsiniz. <strong>ROC eğrisi</strong> bütün eşikleri birden gösterir: yatayda yanlış alarm oranı, düşeyde duyarlılık. Altındaki alan 0,5 ise yazı turadan farkı yoktur, 1 ise kusursuzdur; buradaki 0,81. Anlamı: rastgele bir +'nın puanı, rastgele bir −'ninkinden %81 olasılıkla yüksektir.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>İş</th><th>Pahalı hata</th><th>Öncelik</th></tr></thead><tbody><tr><td>kanser taraması</td><td>hastayı kaçırmak</td><td>duyarlılık, düşük eşik</td></tr><tr><td>istenmeyen posta süzgeci</td><td>iyi postayı silmek</td><td>kesinlik, yüksek eşik</td></tr></tbody></table></div>
+<h2 id="regression">Yanıt sayıysa</h2>
+<div class="callout example" data-label="Üç ev">
+<p>Gerçek fiyatlar 100, 150, 200; tahminler 110, 145, 170. Hatalar 10, −5, −30. <strong>Ortalama mutlak hata</strong> \((10 + 5 + 30)/3 = 15\). <strong>Kareler ortalamasının kökü</strong> \(\sqrt{(100 + 25 + 900)/3} = 18,5\): büyük hatayı daha çok cezalandırır. \(R^2 = 1 - \tfrac{1025}{5000} = 0,795\): ortalamayı (150) söylemeye göre hatanın %79,5'i giderilmiş.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>DP 30, YP 10, YN 20, DN 40. Duyarlılık?</p>
+<ol>
+<li>0,60</li>
+<li data-why="Bu kesinlik: 30/40.">0,75</li>
+<li data-why="Bu doğruluk: 70/100.">0,70</li>
+</ol>
+<div class="explain">\(30 / (30 + 20)\).</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>k-ortalamada k'yi nokta sayısına eşitlersek kareler toplamı?</p>
+<ol>
+<li>en büyük olur</li>
+<li>k = 1'deki gibi</li>
+<li>0</li>
+</ol>
+<div class="explain">Her nokta kendi merkezidir. Bu yüzden k, yalnız toplama bakarak seçilemez.</div>
+</div>
+<div data-widget="drill" data-topic="clustering"></div>
+
+</div></main>
+</body>
+</html>

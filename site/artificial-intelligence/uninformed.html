@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genişlik, derinlik, eşit masraf · Yapay Zekâ</title>
+<meta name="description" content="Sınır listesi hangi sırayla boşalırsa arama o adı alır.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="uninformed">
+<main><div class="content">
+
+<h1>Genişlik, derinlik, eşit masraf</h1>
+<p class="lead">Amacın nerede olduğuna dair hiçbir ipucunuz yok; yalnız kapıları açabiliyorsunuz. Hangi kapıyı önce açtığınız, bulduğunuz yolu, harcadığınız zamanı ve belleği belirler.</p>
+<div class="callout goals"><ul>
+<li>Bir ağaçta üç aramayı elle yürütmek</li>
+<li>Açma sırasını, yolu ve maliyeti ayrı ayrı yazmak</li>
+<li>Tamlık, en iyilik, zaman ve belleği karşılaştırmak</li>
+</ul></div>
+<h2 id="three">Aynı çizge, üç sıra</h2>
+<p>Bir kurye S'den G'ye gidecek; sayılar dakika, oklar tek yönlü yollar. Yöntemleri değiştirip adım adım ilerleyin. Bakmanız gereken yer <strong>sınır listesi</strong>: hangi düğüm başa geçiyor?</p>
+<div data-widget="searchtree" data-graph="S>A 5, S>E 4, A>B 7, B>C 7, B>D 2, B>F 6, C>E 6, C>G 1, D>G 1, E>F 7, F>G 6; goal: G" data-kind="breadth"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Arama</th><th>Önce hangisi?</th><th>Liste nasıl çalışır?</th><th>Açılanlar</th><th>Yol</th><th>Süre</th></tr></thead><tbody><tr><td>Genişlik</td><td>en sığ</td><td>kuyruk: yeni sona</td><td>S A E B F C D G</td><td>S–E–F–G</td><td>17</td></tr><tr><td>Derinlik</td><td>en derin</td><td>yığın: yeni başa</td><td>S A B C E F G</td><td>S–A–B–C–E–F–G</td><td>38</td></tr><tr><td>Eşit masraf</td><td>en küçük \(g\)</td><td>\(g\)'ye göre sıralı</td><td>S E A F B D G</td><td>S–A–B–D–G</td><td><strong>15</strong></td></tr></tbody></table></div>
+<p>\(g(n)\), başlangıçtan \(n\) düğümüne gelinen yolun maliyetidir. Genişlik araması en az <em>yol parçasını</em> (3) buldu ama en kısa süreyi değil. Eşit masraf, 4 parçalı ama 15 dakikalık yolu buldu.</p>
+<div class="callout warning" data-label="Amaç, üretilirken değil açılırken denenir">
+<p>Eşit masrafta F açılınca G ilk kez 17 ile sınıra girer. Orada dursaydık 15'lik yolu kaçırırdık. G listenin <em>başına</em> gelince ondan ucuz bekleyen kalmamıştır; ancak o zaman bittiğini biliriz.</p>
+</div>
+<h2 id="paper">Kâğıtta nasıl yazılır?</h2>
+<p>Sınavda yalnız sonucu değil listenin gidişini gösterin. Eşit masraf için her satır: açılan düğüm, sonra sıralı sınır (\(g\) ile).</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">S(0)   | E(4)  A(5)</span><span class="jl">E(4)   | A(5)  F(11)</span><span class="jl">A(5)   | F(11) B(12)</span><span class="jl">F(11)  | B(12) G(17)</span><span class="jl">B(12)  | D(14) G(17) C(19)        F'ye 18 ile gelindi: atla</span><span class="jl">D(14)  | G(15) G(17) C(19)</span><span class="jl">G(15)  | bitti: S-A-B-D-G, 15</span></code></pre>
+<p>Listede iki G var: aynı <em>durum</em>, iki ayrı <em>düğüm</em>. Ucuz olan öne geçer.</p>
+<h2 id="measures">Dört ölçü</h2>
+<p>\(b\): bir düğümün en çok çocuk sayısı, \(d\): en sığ amacın derinliği, \(m\): en uzun yolun boyu, \(C^*\): en ucuz çözümün maliyeti, \(\varepsilon\): en ucuz adım.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Genişlik</th><th>Derinlik</th><th>Eşit masraf</th></tr></thead><tbody><tr><td>Tam mı?</td><td>evet (\(b\) sonluysa)</td><td>sonsuz dalda hayır</td><td>evet (\(\varepsilon > 0\))</td></tr><tr><td>En iyi mi?</td><td>adımlar eşit maliyetliyse</td><td>hayır</td><td>evet</td></tr><tr><td>Zaman</td><td>\(O(b^d)\)</td><td>\(O(b^m)\)</td><td>\(O(b^{1+C^*/\varepsilon})\)</td></tr><tr><td>Bellek</td><td>\(O(b^d)\)</td><td><strong>\(O(bm)\)</strong></td><td>\(O(b^{1+C^*/\varepsilon})\)</td></tr></tbody></table></div>
+<div data-widget="growth"></div>
+<p>Kaydırıcıları oynatın: genişlik aramasını önce <strong>bellek</strong> durdurur. Derinlik araması yalnız üzerinde olduğu dalı ve kardeşlerini tutar; ama bazen hiç dönmeyen bir dala girer.</p>
+<h2 id="maze">Labirentte</h2>
+<p>Her adım 1 ise genişlik ile eşit masraf aynı sırayı izler. “Çamur” haritasını seçin (çamura girmek 5): genişlik 21 maliyetle içinden geçer, eşit masraf etrafından dolanıp 15 bulur. Derinliği de deneyin.</p>
+<div data-widget="maze" data-map="mud" data-kind="uniform"></div>
+<div class="quiz" data-answer="2">
+<p>Adım maliyetleri farklı. Bellek boldur ve <em>en ucuz</em> yol isteniyor. Hangi arama?</p>
+<ol>
+<li data-why="En az adımlı yolu bulur.">Genişlik</li>
+<li>Eşit masraf</li>
+<li data-why="İlk bulduğu yolu verir.">Derinlik</li>
+</ol>
+<div class="explain">Düğümleri \(g\) sırasıyla açtığı için G açıldığında daha ucuzu kalmamıştır.</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>Durum uzayı sonsuz, amaç 5. derinlikte. Hangisi kesin bulur?</p>
+<ol>
+<li data-why="Sonsuz bir dala girip dönmeyebilir.">Derinlik öncelikli</li>
+<li>İkisi de</li>
+<li>Genişlik öncelikli</li>
+</ol>
+<div class="explain">Kat kat ilerlediği için 5. kata mutlaka varır.</div>
+</div>
+<div data-widget="drill" data-topic="uninformed"></div>
+
+</div></main>
+</body>
+</html>

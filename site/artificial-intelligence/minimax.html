@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minimax · Yapay Zekâ</title>
+<meta name="description" content="Sizin için en iyi, rakibin en iyi yanıtına karşı en iyi olandır.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="minimax">
+<main><div class="content">
+
+<h1>Oyunlar ve minimax</h1>
+<p class="lead">Labirent size karşı oynamaz; rakip oynar. Artık bir yol değil, rakibin her yanıtına karşı ne yapacağınızı söyleyen bir <strong>strateji</strong> arıyoruz.</p>
+<div class="callout goals"><ul>
+<li>Bir oyunu arama problemi olarak tanımlamak</li>
+<li>Minimax değerlerini yapraklardan köke taşımak</li>
+<li>Ağaç bitmiyorsa değerlendirme fonksiyonu kullanmak</li>
+</ul></div>
+<h2 id="tree">Rakibin gözüyle bakmak</h2>
+<p>İki oyuncu sırayla oynar, her şey açıktır, birinin kazancı ötekinin kaybıdır (<strong>sıfır toplamlı</strong>). MAX puanı büyütmek, MIN küçültmek ister. Yapraklarda oyunun sonu ve puanı durur. Adım adım yukarı taşıyın:</p>
+<div data-widget="gametree" data-kind="minimax"></div>
+<p>MAX “en büyük sayı 14, oraya gideyim” derse MIN 2'yi oynar. Doğru soru: <em>rakip en iyisini yaparsa elimde ne kalır?</em> Üç hamlenin garantisi 3, 2 ve 2'dir; MAX soldakini seçer.</p>
+<div class="formula"><div class="formula-name">Minimax değeri</div>
+\[V(s) = \begin{cases} \text{puan}(s) & \text{oyun bittiyse} \\ \max_a V(\text{sonuç}(s, a)) & \text{sıra MAX'taysa} \\ \min_a V(\text{sonuç}(s, a)) & \text{sıra MIN'deyse} \end{cases}\]
+</div>
+<div class="callout note" data-label="Rakip iyi oynamazsa?">
+<p>Minimax hamlesi yine en az söz verdiği kadar getirir, belki daha çok. Rakibin <em>nasıl</em> yanıldığını biliyorsanız başka bir hamle daha çok kazandırabilir; bilmiyorsanız o hamle kumardır.</p>
+</div>
+<h2 id="ttt">Yenilmeyen program</h2>
+<div data-widget="tictactoe" data-values></div>
+<p>Boş tahtada minimax 549 946 konuma bakar ve “berabere” der. Her karedeki değer X'e göredir. Erken kazanmak yeğlensin diye puan 10 − hamle sayısı alındı; yoksa program “nasılsa kazanıyorum” diye oyunu uzatabilir.</p>
+<div class="callout example" data-label="Tek kurtaran hamle">
+<p>Tahta: üstte X O X, ortada yalnız merkezde O; sıra X'te. O alt ortayı alırsa kazanır. X'in beş hamlesinden dördünün değeri −8 (O iki yarım hamle sonra kazanır), alt ortanın değeri 0. Minimax bunu “blokla” diye bir kural yazmadan bulur.</p>
+<div data-widget="tictactoe" data-board="XOX.O...." data-values data-title="X oynuyor"></div>
+</div>
+<h2 id="cost">Satranç neden böyle çözülmez?</h2>
+<p>Minimax derinlik aramasıdır: zaman \(O(b^m)\), bellek \(O(bm)\). Satrançta \(b \approx 35\), \(m \approx 80\): yaklaşık \(10^{123}\) konum. Çare, belli bir derinlikte durup konuma <strong>değerlendirme fonksiyonuyla</strong> not vermektir:</p>
+\[E(s) = w_1 f_1(s) + w_2 f_2(s) + \dots + w_n f_n(s)\]
+<div class="callout example" data-label="XOX için bir not">
+<p>\(E\) = X'e hâlâ açık çizgi sayısı − O'ya açık çizgi sayısı. X merkezdeyken: X'e 8, O'ya 4 çizgi açık, \(E = 4\). O köşeye oynarsa X'in 3 çizgisi kapanır: \(5 - 4 = 1\). O kenara oynarsa 2'si kapanır: \(6 - 4 = 2\). Tek hamle ileri bakan MIN köşeyi seçer; bu, gerçekten de doğru yanıttır.</p>
+</div>
+<p>İyi bir değerlendirme: (1) oyun sonlarını doğru sıralar, (2) çabuk hesaplanır, (3) kazanma şansıyla birlikte artar. Yalnız <em>sıra</em> önemlidir: bütün notları aynı artan fonksiyondan geçirirseniz minimax aynı hamleyi seçer.</p>
+<div class="callout warning" data-label="Ufuk sorunu">
+<p>Tam taş değişiminin ortasında durursanız “veziri aldım, harika” dersiniz; bir sonraki hamlede sizinki gidecektir. Bu yüzden arama yalnız <strong>sakin</strong> konumlarda durdurulur: alış veriş sürüyorsa o dal biraz daha uzatılır.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>Kökte MIN var: [[8 3] [6 7] [2 9]]. Kökün değeri?</p>
+<ol>
+<li>7</li>
+<li data-why="En küçük yaprak; ama oraya MAX izin vermez.">2</li>
+<li data-why="İkinci düğümde MAX 7'yi seçer.">6</li>
+</ol>
+<div class="explain">MAX düğümleri 8, 7, 9; MIN en küçüğünü, 7'yi seçer.</div>
+</div>
+<div class="quiz" data-answer="2">
+<p>Bütün yaprak değerlerinin karesi alınsa (hepsi pozitif) minimax hamlesi değişir mi?</p>
+<ol>
+<li data-why="Bu ortalama alınan oyunlarda (zar) olur.">Evet, büyük sayılar daha ağır basar</li>
+<li>Hayır, sıra değişmez</li>
+<li>Yalnız MIN'inki değişir</li>
+</ol>
+<div class="explain">Max ve min yalnız karşılaştırır; pozitif sayılarda kare artandır.</div>
+</div>
+<div data-widget="drill" data-topic="minimax"></div>
+
+</div></main>
+</body>
+</html>

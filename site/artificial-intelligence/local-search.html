@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yerel arama · Yapay Zekâ</title>
+<meta name="description" content="Yol değil sonuç önemliyse: tepe tırmanma, benzetimli tavlama, ışın araması.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="local-search">
+<main><div class="content">
+
+<h1>Yerel arama</h1>
+<p class="lead">Ders programı yaparken programa hangi sırayla vardığınız kimseyi ilgilendirmez; program iyi mi, ona bakılır. Yol önemsizse ağacı da listeyi de atın: tek bir çözüm tutun ve onu biraz değiştirin.</p>
+<div class="callout goals"><ul>
+<li>Yolun önemli olduğu ve olmadığı işleri ayırmak</li>
+<li>Tepe tırmanmanın nerede takıldığını açıklamak</li>
+<li>Tavlamada bir adımın kabul olasılığını hesaplamak</li>
+</ul></div>
+<h2 id="climb">Siste tırmanmak</h2>
+<p><strong>Tepe tırmanma</strong>: komşuların en iyisine bak; şimdikinden iyiyse geç, değilse dur. Başlangıcı oynatın ve nerede durduğunu izleyin.</p>
+<div data-widget="landscape" data-kind="climb" data-x="30"></div>
+<p>30'dan başlayan 37'deki alçak tepede kalır; 54'ten başlayan en yüksek tepeye, 68'e çıkar. 101 başlangıçtan yalnız 29'u oraya varır. Takılınan üç yer:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yer</th><th>Ne olur?</th><th>Çare</th></tr></thead><tbody><tr><td>yerel tepe</td><td>her yön aşağı ama daha yüksek tepe başka yerde</td><td>rastgele yerden yeniden başla</td></tr><tr><td>düzlük</td><td>bütün komşular eşit, yön yok</td><td>sınırlı sayıda yan adıma izin ver</td></tr><tr><td>sırt</td><td>yükseliş var ama hiçbir tek adım o yöne gitmiyor</td><td>iki değişikliği birden dene</td></tr></tbody></table></div>
+<h2 id="queens">Vezirler</h2>
+<p>Bir durum: sütun başına bir vezir. Komşu: bir veziri kendi sütununda oynatmak (\(8 \cdot 7 = 56\) komşu). Değer: birbirine saldıran çift sayısı; bu kez <em>azaltıyoruz</em>.</p>
+<div data-widget="queens"></div>
+<p>300 rastgele tahtada tepe tırmanma 42 kez (%14) çözüme varır, ama vardığında ortalama 4 hamlede. Başarısız olunca yeni tahtayla başlamak yeter: başarı olasılığı \(p\) ise beklenen deneme sayısı \(1/p \approx 7\).</p>
+<h2 id="anneal">Benzetimli tavlama</h2>
+<p>Metal yavaş soğutulursa atomlar düzgün dizilir. Fikir aynı: başta “sıcakken” kötü adımlara da izin ver, soğudukça titizleş. Rastgele bir komşu seçilir; iyiyse geçilir; kötüyse şu olasılıkla geçilir:</p>
+<div class="formula"><div class="formula-name">Kötü adımı kabul</div>
+\[P = e^{\Delta / T}, \qquad \Delta = \text{yeni − eski} < 0\]
+</div>
+<div class="callout example" data-label="5 birimlik kötüleşme">
+<p>\(\Delta = -5\). \(T = 10\): \(e^{-0,5} = 0,61\). \(T = 2\): \(e^{-2,5} = 0,08\). \(T = 1\): \(e^{-5} = 0,007\). Aynı adım, sıcakken yarıdan çok, soğukken yüzde birden az kabul edilir.</p>
+</div>
+<div data-widget="landscape" data-kind="anneal" data-x="30"></div>
+<p>Soğutma çizelgesi sonucu belirler. x = 30'dan 120 adımla 200 deneme: \(T_0 = 40\), çarpan 0,95 ile en yüksek tepede yalnız 6 kez durdu; \(T_0 = 120\), çarpan 0,99 ile 51 kez. “Çok kez dene” düğmesiyle siz de ölçün. Kuramda, <em>yeterince</em> yavaş soğutulursa en iyiyi bulma olasılığı 1'e gider; “yeterince” çoğu zaman her yeri gezmekten uzun sürer.</p>
+<h2 id="beam">Birkaç kişi birlikte: ışın araması</h2>
+<p><strong>Yerel ışın araması</strong> \(k\) durum tutar, hepsinin komşularını üretir ve <em>hepsinin arasından</em> en iyi \(k\) tanesini alır. \(k\) ayrı tırmanıştan farkı budur: umutlu bölge ötekileri çağırır. Tehlikesi, hepsinin aynı tepede toplanmasıdır; bunu yumuşatmak için komşular iyilikleriyle orantılı <em>olasılıkla</em> seçilir. Bir adım daha giderseniz genetik algoritmaya varırsınız.</p>
+<div class="quiz" data-answer="2">
+<p>Hangisi yerel aramaya <em>uygun değildir</em>?</p>
+<ol>
+<li data-why="Yalnız son dağıtım önemlidir: uygundur.">Sınav salonlarına gözetmen dağıtmak</li>
+<li>Sürücüye dönüşleri tek tek söylemek</li>
+<li data-why="Yalnız son yerleşim önemlidir: uygundur.">Fabrikaya makine yerleştirmek</li>
+</ol>
+<div class="explain">Navigasyonda çözüm <em>yolun kendisidir</em>.</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>\(T\) çok büyükken tavlama neye benzer? \(T \to 0\) iken?</p>
+<ol>
+<li data-why="Tam tersi.">tırmanma; rastgele yürüyüş</li>
+<li>ikisinde de tırmanma</li>
+<li>rastgele yürüyüş; tırmanma</li>
+</ol>
+<div class="explain">\(e^{\Delta/T}\), büyük \(T\) için 1'e, küçük \(T\) için 0'a gider.</div>
+</div>
+<div data-widget="drill" data-topic="local-search"></div>
+
+</div></main>
+</body>
+</html>

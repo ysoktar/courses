@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision trees · Artificial Intelligence</title>
+<meta name="description" content="Entropy, information gain, stopping and pruning; numeric features.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="decision-trees">
+<main><div class="content">
+
+<h1>Decision trees</h1>
+<p class="lead">In the game of twenty questions a good player asks what cuts down the possibilities most. A decision tree plays the same game with data, and in the end leaves rules that anyone can read.</p>
+<div class="callout goals"><ul>
+<li>compute entropy and information gain by hand</li>
+<li>grow a tree from the root to the leaves</li>
+<li>find the cut for a numeric feature</li>
+</ul></div>
+<h2 id="entropy">Measuring uncertainty</h2>
+<div class="formula"><div class="formula-name">Entropy</div>
+\[H = -\sum_i p_i \log_2 p_i\]
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Distribution</th><th>\(H\)</th><th>Meaning</th></tr></thead><tbody><tr><td>5+ 5−</td><td>1</td><td>completely uncertain: one yes/no question is needed</td></tr><tr><td>8+ 4−</td><td>0.918</td><td>there is a hint</td></tr><tr><td>8+ 2−</td><td>0.722</td><td>mostly +</td></tr><tr><td>10+ 0−</td><td>0</td><td>pure: no question needed</td></tr></tbody></table></div>
+<p>For 8+ 4−: \(-\tfrac{8}{12}\log_2\tfrac{8}{12} - \tfrac{4}{12}\log_2\tfrac{4}{12} = 0.390 + 0.528 = 0.918\). On a calculator \(\log_2 x = \ln x / \ln 2\), and \(0 \cdot \log_2 0\) counts as 0.</p>
+<h2 id="gain">Which question is best?</h2>
+<div class="formula"><div class="formula-name">Information gain</div>
+\[\text{Gain}(A) = H(\text{before}) - \sum_v \frac{n_v}{n}\, H(\text{branch v})\]
+</div>
+<div data-widget="entropytree"></div>
+<div class="callout example" data-label="The root, by hand">
+<p>12 days: 8 with a picnic, 4 without; \(H = 0.918\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Question</th><th>Branches</th><th>Uncertainty left</th><th>Gain</th></tr></thead><tbody><tr><td>Sky</td><td>clear 2+2−, cloudy 4+0−, rainy 2+2−</td><td>\(\tfrac{4}{12}\cdot 1 + 0 + \tfrac{4}{12}\cdot 1 = 0.667\)</td><td><strong>0.252</strong></td></tr><tr><td>Wind</td><td>light 6+1−, strong 2+3−</td><td>\(\tfrac{7}{12}\cdot 0.592 + \tfrac{5}{12}\cdot 0.971 = 0.750\)</td><td>0.169</td></tr><tr><td>Day</td><td>holiday 6+1−, work 2+3−</td><td>0.750</td><td>0.169</td></tr></tbody></table></div>
+<p>The root is Sky. The cloudy branch is pure: a leaf. In the clear branch compute again <em>with those four examples only</em>: Day gains 1, Wind 0. In the rainy branch it is the reverse: Wind 1, Day 0. Branches on one level may ask different questions.</p>
+</div>
+<h2 id="stop">When do we stop?</h2>
+<ul>
+<li>All examples in the branch have one class: write it.</li>
+<li>No question is left: write the majority (the data are noisy).</li>
+<li>No example in the branch: write the majority of the node above.</li>
+</ul>
+<div class="callout key" data-label="Greedy but useful">
+<p>Finding the smallest tree is very hard; we take the best question of the moment at each node and never go back. With data like XOR every single question gains 0; a tree that stops there cannot see that two questions together would settle everything.</p>
+</div>
+<h2 id="numeric">A numeric feature</h2>
+<div class="callout example" data-label="Temperature">
+<p>Six days: 18+, 21+, 24+, 27−, 29+, 33−. Sort them; the candidates are the midpoints of neighbours: 19.5 (gain 0.109), 22.5 (0.252), <strong>25.5 (0.459)</strong>, 28 (0.044), 31 (0.317). The best question: “is the temperature &lt; 25.5?”. Places where the class does not change (such as between 18 and 21) are never the best and may be skipped. The same feature can be asked again further down with another threshold.</p>
+</div>
+<h2 id="prune">The tree that memorises</h2>
+<p>A tree that splits until one example is left per leaf is perfect in training and bad on a new day. Two remedies: <strong>stop early</strong> (minimum number of examples, maximum depth) or grow the full tree and <strong>prune</strong> it: turn a branch into a leaf if the validation error does not rise. Pruning is usually better, since stopping early misses questions that are “worthless now but valuable in a moment”, as with XOR.</p>
+<div class="callout warning" data-label="The trap of many values">
+<p>A column “date” puts every example into a branch of its own: the largest gain and no use at all. The remedy is the <em>gain ratio</em>, the gain divided by the entropy of the split itself, or to ask only questions with two branches.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>A question splits 10 examples (5+ 5−) into 5+ 1− and 0+ 4−. Its gain? (\(H(5, 1) = 0.65\))</p>
+<ol>
+<li data-why="You forgot the weight of the branch (6/10).">0.35</li>
+<li>0.65</li>
+<li>0.61</li>
+</ol>
+<div class="explain">\(1 - \tfrac{6}{10} \cdot 0.65 - \tfrac{4}{10} \cdot 0 = 0.61\).</div>
+</div>
+<div class="quiz" data-answer="1">
+<p>A leaf holds 3+ 2− and no feature is left. What do we write?</p>
+<ol>
+<li>+ (with probability 0.6 if wanted)</li>
+<li data-why="This is normal with noisy data.">An error: no tree can be built</li>
+<li data-why="There is nothing left to ask.">Another branch</li>
+</ol>
+<div class="explain">The majority.</div>
+</div>
+<div data-widget="drill" data-topic="decision-trees"></div>
+
+</div></main>
+</body>
+</html>

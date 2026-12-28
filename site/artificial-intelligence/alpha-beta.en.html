@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alpha–beta pruning · Artificial Intelligence</title>
+<meta name="description" content="Never opening branches that cannot change the result; evaluation functions.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="alpha-beta">
+<main><div class="content">
+
+<h1>Alpha–beta pruning</h1>
+<p class="lead">Once you know a move is bad, working out <em>how</em> bad it is is wasted effort. That is exactly what alpha–beta does: the same answer as minimax with far fewer positions.</p>
+<div class="callout goals"><ul>
+<li>walk a tree with alpha and beta values</li>
+<li>tell which leaves are pruned and why</li>
+<li>explain the effect of move order</li>
+</ul></div>
+<h2 id="idea">The idea</h2>
+<p>Your first move guarantees 3. Below the second move the opponent's first answer turns out to be 2. The opponent leaves you <em>at most 2</em> there; no need to look at the rest, for you already have 3.</p>
+<div data-widget="gametree" data-kind="alphabeta"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Meaning</th><th>Who updates it?</th><th>At the start</th></tr></thead><tbody><tr><td>\(\alpha\)</td><td>what MAX already has for sure on this path (at least)</td><td>MAX</td><td>\(-\infty\)</td></tr><tr><td>\(\beta\)</td><td>what MIN already has for sure on this path (at most)</td><td>MIN</td><td>\(+\infty\)</td></tr></tbody></table></div>
+<div class="callout key" data-label="The rule">
+<p>\(\alpha\) and \(\beta\) are <strong>handed down</strong>, values come back up. As soon as \(\beta \le \alpha\) at a node, its remaining children are pruned: the player above will never let the game come here.</p>
+</div>
+<h2 id="hand">By hand: a tree with three levels</h2>
+<div class="callout example" data-label="As in an exam">
+<p>MAX at the root: <code>[[[5 6] [7 4]] [[3 2] [9 8]]]</code>. Going left to right, which leaves are not looked at?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ol>
+<li>The first MAX child of the left MIN: 5, 6 → 6. For MIN \(\beta = 6\).</li>
+<li>The second MAX child: 7 arrives, \(\alpha = 7 \ge \beta = 6\). MIN will not come here: <strong>4 is pruned</strong>. Left MIN = 6; at the root \(\alpha = 6\).</li>
+<li>The first MAX child of the right MIN: 3, 2 → 3. \(\beta = 3 \le \alpha = 6\): the root will not come here, <strong>[9 8] is pruned as a whole</strong>.</li>
+</ol>
+<p>The root has value 6; 5 of the 8 leaves were looked at.</p>
+</div></details>
+<div data-widget="gametree" data-kind="alphabeta" data-tree="[[[5 6] [7 4]] [[3 2] [9 8]]]" data-title="Check it"></div>
+</div>
+<h2 id="order">Order is everything</h2>
+<p>In the tool try the buttons that order the children from good to bad and from bad to good. In a bad order nothing may be pruned; in the best order about \(b^{m/2}\) leaves are looked at. That means looking <strong>twice as deep</strong> in the same time. In a random order the exponent is about \(3m/4\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>The empty noughts-and-crosses board</th><th>Positions looked at</th></tr></thead><tbody><tr><td>minimax</td><td>549 946</td></tr><tr><td>alpha–beta, squares left to right</td><td>20 866</td></tr><tr><td>alpha–beta, centre and corners first</td><td><strong>7865</strong></td></tr></tbody></table></div>
+<p>How do you know a good order before playing on? <strong>Iterative deepening</strong>: look 1, then 2, then 3 moves ahead, and try the best move of each round first in the next. When time is up you always hold the answer of a finished round.</p>
+<div class="callout note" data-label="The same position by another way">
+<p>Moves in another order may lead to the same position. Keeping values in a <strong>transposition table</strong> (a hash table) avoids searching twice; it is the closed list of search, applied to games.</p>
+</div>
+<div class="callout warning" data-label="Do not trust the inner values">
+<p>The value of the root is always right. But the value of a pruned node is only a <em>bound</em>: not “2” but “at most 2”. So if two moves look equal at the root, the second may really be worse; play the one found first.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>At a MIN node \(\alpha = 5\). The first child returns 4. What happens?</p>
+<ol>
+<li data-why="A MIN node does not change alpha.">\(\alpha\) becomes 4 and we go on</li>
+<li>\(\beta = 4 \le \alpha\): the other children are pruned</li>
+<li data-why="The value is now at most 4; MAX already has 5.">Nothing; all children must be seen</li>
+</ol>
+<div class="explain">No more than 4 can come from here, and MAX has 5 for sure above.</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>\(b = 30\). In one minute minimax looks 4 half-moves deep. How deep does alpha–beta get with the best order?</p>
+<ol>
+<li data-why="The gain is not a constant; the exponent is halved.">5</li>
+<li data-why="The depth doubles, it is not squared.">16</li>
+<li>~8</li>
+</ol>
+<div class="explain">\(30^4 = 30^{8/2}\).</div>
+</div>
+<div data-widget="drill" data-topic="alpha-beta"></div>
+
+</div></main>
+</body>
+</html>

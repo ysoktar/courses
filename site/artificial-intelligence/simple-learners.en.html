@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Naive Bayes and nearest neighbours · Artificial Intelligence</title>
+<meta name="description" content="Learning by counting, and remembering all and asking the most similar; scaling.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="simple-learners">
+<main><div class="content">
+
+<h1>Naive Bayes and nearest neighbours</h1>
+<p class="lead">Two simple ideas that work surprisingly well. One <em>counts</em> and multiplies; the other learns nothing at all, just remembers and asks the most similar.</p>
+<div class="callout goals"><ul>
+<li>do a naive Bayes computation from a table</li>
+<li>show why the Laplace correction is needed</li>
+<li>choose k and scale the features</li>
+</ul></div>
+<h2 id="naive">Counting and multiplying</h2>
+<p>We want the class by Bayes' rule: \(P(c \mid x_1, \dots, x_n) = \alpha\,P(c)\,P(x_1, \dots, x_n \mid c)\). The last factor needs a giant table. The “naive” assumption: <strong>given the class, the features are independent</strong>.</p>
+<div class="formula"><div class="formula-name">Naive Bayes</div>
+\[c^* = \arg\max_c\ P(c) \prod_{i=1}^{n} P(x_i \mid c)\]
+</div>
+<div data-widget="counting"></div>
+<div class="callout example" data-label="Clear, light wind, holiday">
+<p>The 12 days of the <a href="decision-trees.en.html">previous topic</a>. Count without correction:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>\(P(c)\)</th><th>clear</th><th>light</th><th>holiday</th><th>Product</th></tr></thead><tbody><tr><td>picnic</td><td>8/12</td><td>2/8</td><td>6/8</td><td>6/8</td><td>0.0938</td></tr><tr><td>none</td><td>4/12</td><td>2/4</td><td>1/4</td><td>1/4</td><td>0.0104</td></tr></tbody></table></div>
+<p>\(0.0938 / (0.0938 + 0.0104) = 0.90\): a picnic. For the decision you need not even divide; the larger one wins.</p>
+</div>
+<h2 id="laplace">Unseen is not impossible</h2>
+<p>Set the sky to “cloudy” and switch the correction off: all four cloudy days had a picnic, so “none” has 0/4 for cloudy. A single zero makes the whole product 0 and the result 100%, whatever the other evidence says. The <strong>Laplace correction</strong> adds one imaginary example to every value:</p>
+\[P(x_i = v \mid c) = \frac{n(v, c) + 1}{n(c) + \text{number of values}}\]
+<p>Sky has 3 values, so \(1/7\) instead of 0/4. In the example above the result falls from 0.90 to 0.85: trusting little data a little less.</p>
+<div class="callout note" data-label="A wrong assumption, a good result">
+<p>Words are not independent (after “artificial” you expect “intelligence”). So its probabilities lie too close to 0 or 1; but <em>which class is larger</em> mostly comes out right. For long texts the product gets too small for the computer; add logarithms instead.</p>
+</div>
+<h2 id="knn">The k nearest neighbours</h2>
+<div data-widget="neighbours" data-k="1"></div>
+<p>\(k = 1\): every outlier makes an island around itself; leaving out the examples one by one and testing gives 4 mistakes in 16. \(k = 3\): 1 mistake. \(k = 15\): everybody votes, <em>where</em> the new point is no longer matters; each example left out puts its own class in the minority and there are 16 mistakes! Too small a k overfits, too large a k underfits. Choose k by cross-validation; with two classes take an odd number so that votes cannot tie.</p>
+<div class="callout example" data-label="Scale decides">
+<p>A customer: age 30, income 50,000. A: age 60, income 50,100. B: age 31, income 51,000. Distances: for A \(\sqrt{30^2 + 100^2} = 104\), for B \(\sqrt{1 + 1000^2} = 1000\). The “nearest” is A, just because incomes are large numbers. Bring each feature to \([0, 1]\): with age 20–70 and income 20,000–120,000, A: \(\sqrt{0.6^2 + 0.001^2} = 0.6\), B: \(\sqrt{0.02^2 + 0.01^2} = 0.022\). Now it is B.</p>
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Naive Bayes</th><th>k-NN</th><th>Decision tree</th></tr></thead><tbody><tr><td>Learning</td><td>count once: very fast</td><td>none, just store</td><td>moderate</td></tr><tr><td>Answering</td><td>very fast</td><td>slow: look at all</td><td>very fast</td></tr><tr><td>Weakness</td><td>related features</td><td>scale and irrelevant features</td><td>the tree changes with small changes in the data</td></tr><tr><td>Explanation</td><td>the share of each feature</td><td>“it resembles these”</td><td>readable rules</td></tr></tbody></table></div>
+<div class="quiz" data-answer="2">
+<p>The word “meeting” occurs in 0 of 20 spam mails. With Laplace (present/absent, 2 values), \(P(\text{meeting} \mid \text{spam})\)?</p>
+<ol>
+<li data-why="One zero would wipe out the product.">0</li>
+<li>1/22</li>
+<li data-why="The number of values is added below too.">1/20</li>
+</ol>
+<div class="explain">\((0 + 1)/(20 + 2)\).</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>What does k-NN predict if k equals the number of examples?</p>
+<ol>
+<li data-why="That is k = 1.">Always the class of the nearest</li>
+<li>A random class</li>
+<li>The largest class everywhere</li>
+</ol>
+<div class="explain">Everybody votes; the place no longer matters.</div>
+</div>
+<div data-widget="drill" data-topic="simple-learners"></div>
+
+</div></main>
+</body>
+</html>

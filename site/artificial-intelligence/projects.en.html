@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programming exercises · Artificial Intelligence</title>
+<meta name="description" content="Write the methods of the course in Java; the tests run in the page.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="projects">
+<main><div class="content">
+
+<h1>Programming exercises</h1>
+<p class="lead">The proof that you understand a method is that you can write it. Ten exercises, each of thirty to eighty lines of Java; the tests run in the page.</p>
+<div class="callout key" data-label="How to work">
+<p>First run the method once by hand with the tool on the topic page. Then read the names of the tests and write the smallest piece that passes the first one. When stuck open the hint, and the solution last. To refresh your Java, <a href="../java/collections.en.html">collections</a> are enough.</p>
+</div>
+<h2 id="warm-up">Warm-up: a finished search</h2>
+<p>A breadth-first search that measures 4 litres with jugs of 3 and 5. Write <code>pollLast</code> for <code>pollFirst</code>: the same program becomes depth-first and may find a longer way.</p>
+<div data-widget="java" data-title="Two jugs"><pre>import java.util.*;
+
+public class Main {
+  record Jugs(int a, int b) {
+    List&lt;Jugs&gt; next() {
+      int ab = Math.min(a, 5 - b), ba = Math.min(b, 3 - a);
+      return List.of(new Jugs(3, b), new Jugs(a, 5), new Jugs(0, b), new Jugs(a, 0),
+          new Jugs(a - ab, b + ab), new Jugs(a + ba, b - ba));
+    }
+  }
+
+  public static void main(String[] args) {
+    Jugs start = new Jugs(0, 0);
+    Map&lt;Jugs, Jugs&gt; from = new HashMap&lt;&gt;();
+    ArrayDeque&lt;Jugs&gt; frontier = new ArrayDeque&lt;&gt;(List.of(start));
+    from.put(start, null);
+    while (!frontier.isEmpty()) {
+      Jugs s = frontier.pollFirst();
+      if (s.b() == 4) {
+        ArrayDeque&lt;Jugs&gt; path = new ArrayDeque&lt;&gt;();
+        for (Jugs x = s; x != null; x = from.get(x)) path.addFirst(x);
+        for (Jugs x : path) System.out.println(x.a() + " " + x.b());
+        return;
+      }
+      for (Jugs n : s.next())
+        if (!from.containsKey(n)) {
+          from.put(n, s);
+          frontier.addLast(n);
+        }
+    }
+  }
+}</pre></div>
+<h2 id="puzzle">1 · Estimates for the 8-puzzle</h2>
+<p><span class="small muted">Topic 8 · easy</span></p><p>A board is a text of nine characters: <code>"123456780"</code> is the goal, 0 the hole. Count the misplaced tiles, add up the Manhattan distances, and say whether the board can reach the goal.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>Place <code>i</code> has row <code>i / 3</code> and column <code>i % 3</code>. Solvable: leave out the hole and count the pairs in the wrong order; on a 3 × 3 board it must be even.</p>
+</div></details>
+<div data-widget="exercise" data-name="eight"><pre class="start">class Puzzle {
+  static int misplaced(String b) {
+    return 0;
+  }
+  static int manhattan(String b) {
+    return 0;
+  }
+  static boolean solvable(String b) {
+    return true;
+  }
+}</pre><pre class="tests">    check("0 at the goal", 0, () -&gt; Puzzle.misplaced("123456780") + Puzzle.manhattan("123456780"));
+    check("one move: the hole does not count", 1, () -&gt; Puzzle.misplaced("123456708"));
+    check("misplaced", 8, () -&gt; Puzzle.misplaced("876543021"));
+    check("manhattan 1", 1, () -&gt; Puzzle.manhattan("123456708"));
+    check("two tiles swapped: distance", 2, () -&gt; Puzzle.manhattan("213456780"));
+    check("in reverse order", 16, () -&gt; Puzzle.manhattan("876543210"));
+    check("solvable", true, () -&gt; Puzzle.solvable("123456708"));
+    check("two tiles swapped", false, () -&gt; Puzzle.solvable("213456780"));</pre><pre class="solution">class Puzzle {
+  static int misplaced(String b) {
+    int n = 0;
+    for (int i = 0; i &lt; 9; i++)
+      if (b.charAt(i) != '0' &amp;&amp; b.charAt(i) - '1' != i) n++;
+    return n;
+  }
+  static int manhattan(String b) {
+    int n = 0;
+    for (int i = 0; i &lt; 9; i++) {
+      int goal = b.charAt(i) - '1';
+      if (goal &gt;= 0) n += Math.abs(i / 3 - goal / 3) + Math.abs(i % 3 - goal % 3);
+    }
+    return n;
+  }
+  static boolean solvable(String b) {
+    String t = b.replace("0", "");
+    int wrong = 0;
+    for (int i = 0; i &lt; 8; i++)
+      for (int j = i + 1; j &lt; 8; j++)
+        if (t.charAt(i) &gt; t.charAt(j)) wrong++;
+    return wrong % 2 == 0;
+  }
+}</pre></div>
+<h2 id="astar">2 · A* on a grid</h2>
+<p><span class="small muted">Topic 7 · medium</span></p><p>The rows of a map: <code>S</code> start, <code>G</code> goal, <code>#</code> wall, <code>~</code> mud (5 to enter), <code>.</code> floor (1 to enter). You move in four directions. Entering <code>G</code> costs 1. Return the cost of the cheapest path, or −1; <code>opened</code> counts the cells opened.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>Put <code>{f, g, row, column}</code> into a priority queue. Skip a cell that comes out a second time. h is the Manhattan distance; it is admissible since the cheapest step costs 1.</p>
+</div></details>
+<div data-widget="exercise" data-name="astar"><pre class="start">import java.util.*;
+
+class Grid {
+  static int opened;
+
+  static int cheapest(String... rows) {
+    opened = 0;
+    return -1;
+  }
+}</pre><pre class="tests">    check("side by side", 1, () -&gt; Grid.cheapest("SG"));
+    check("a straight way", 4, () -&gt; Grid.cheapest("S...G"));
+    check("round the wall", 6, () -&gt; Grid.cheapest("S#G", ".#.", "..."));
+    check("through mud if cheaper", 6, () -&gt; Grid.cheapest("S~G", "###"));
+    check("round the mud", 4, () -&gt; Grid.cheapest("S~G", "..."));
+    check("no way", -1, () -&gt; Grid.cheapest("S#G"));
+    check("heads for the goal", true, () -&gt; { Grid.cheapest(".........", "S.......G", "........."); return Grid.opened &lt;= 9; });</pre><pre class="solution">import java.util.*;
+
+class Grid {
+  static int opened;
+
+  static int cheapest(String... rows) {
+    opened = 0;
+    int[] s = find(rows, 'S'), g = find(rows, 'G');
+    boolean[][] done = new boolean[rows.length][rows[0].length()];
+    PriorityQueue&lt;int[]&gt; q = new PriorityQueue&lt;&gt;((a, b) -&gt; a[0] != b[0] ? a[0] - b[0] : b[1] - a[1]);
+    q.add(new int[] {far(s[0], s[1], g), 0, s[0], s[1]});
+    while (!q.isEmpty()) {
+      int[] n = q.poll();
+      int r = n[2], c = n[3];
+      if (done[r][c]) continue;
+      done[r][c] = true;
+      opened++;
+      if (r == g[0] &amp;&amp; c == g[1]) return n[1];
+      for (int[] d : new int[][] {{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
+        int y = r + d[0], x = c + d[1];
+        if (y &lt; 0 || x &lt; 0 || y &gt;= rows.length || x &gt;= rows[0].length()) continue;
+        if (rows[y].charAt(x) == '#' || done[y][x]) continue;
+        int cost = n[1] + (rows[y].charAt(x) == '~' ? 5 : 1);
+        q.add(new int[] {cost + far(y, x, g), cost, y, x});
+      }
+    }
+    return -1;
+  }
+  static int far(int r, int c, int[] g) {
+    return Math.abs(r - g[0]) + Math.abs(c - g[1]);
+  }
+  static int[] find(String[] rows, char ch) {
+    for (int r = 0; r &lt; rows.length; r++)
+      if (rows[r].indexOf(ch) &gt;= 0) return new int[] {r, rows[r].indexOf(ch)};
+    throw new IllegalArgumentException("" + ch);
+  }
+}</pre></div>
+<h2 id="colouring">3 · Fewest choices first</h2>
+<p><span class="small muted">Topics 11 and 12 · medium</span></p><p>Colour a map with <code>k</code> colours: backtracking with forward checking and “the region with fewest colours left first”. <code>near[i][j]</code> says who touches whom. Return the colouring (colours 1…k) or <code>null</code> if there is none.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>Write a small method that counts the colours not used by the neighbours of a region; forward checking means leaving a branch as soon as this count is 0.</p>
+</div></details>
+<div data-widget="exercise" data-name="colouring"><pre class="start">class MapColours {
+  static int[] solve(boolean[][] near, int k) {
+    return null;
+  }
+}</pre><pre class="tests">    boolean[][] line = join(4, "01 12 23"), full = join(4, "01 02 03 12 13 23"), ring = join(5, "01 12 23 34 40"), wheel = join(6, "01 12 23 34 40 50 51 52 53 54");
+    check("a chain, 2 colours", true, () -&gt; valid(line, 2, MapColours.solve(line, 2)));
+    check("four that all touch, 3 are not enough", true, () -&gt; MapColours.solve(full, 3) == null);
+    check("four that all touch, 4 colours", true, () -&gt; valid(full, 4, MapColours.solve(full, 4)));
+    check("a ring of five, 2 are not enough", true, () -&gt; MapColours.solve(ring, 2) == null);
+    check("a ring of five, 3 colours", true, () -&gt; valid(ring, 3, MapColours.solve(ring, 3)));
+    check("a wheel, 3 are not enough", true, () -&gt; MapColours.solve(wheel, 3) == null);
+    check("a wheel, 4 colours", true, () -&gt; valid(wheel, 4, MapColours.solve(wheel, 4)));
+  }
+  static boolean[][] join(int n, String pairs) {
+    boolean[][] m = new boolean[n][n];
+    for (String p : pairs.split(" ")) {
+      int a = p.charAt(0) - '0', b = p.charAt(1) - '0';
+      m[a][b] = m[b][a] = true;
+    }
+    return m;
+  }
+  static boolean valid(boolean[][] near, int k, int[] c) {
+    if (c == null || c.length != near.length) return false;
+    for (int i = 0; i &lt; c.length; i++) {
+      if (c[i] &lt; 1 || c[i] &gt; k) return false;
+      for (int j = 0; j &lt; i; j++) if (near[i][j] &amp;&amp; c[i] == c[j]) return false;
+    }
+    return true;</pre><pre class="solution">class MapColours {
+  static int[] solve(boolean[][] near, int k) {
+    int[] colour = new int[near.length];
+    return go(near, k, colour, 0) ? colour : null;
+  }
+  private static boolean go(boolean[][] near, int k, int[] colour, int done) {
+    if (done == colour.length) return true;
+    int best = -1, fewest = k + 1;
+    for (int i = 0; i &lt; colour.length; i++) {
+      if (colour[i] != 0) continue;
+      int left = 0;
+      for (int c = 1; c &lt;= k; c++) if (free(near, colour, i, c)) left++;
+      if (left == 0) return false;
+      if (left &lt; fewest) {
+        fewest = left;
+        best = i;
+      }
+    }
+    for (int c = 1; c &lt;= k; c++) {
+      if (!free(near, colour, best, c)) continue;
+      colour[best] = c;
+      if (go(near, k, colour, done + 1)) return true;
+      colour[best] = 0;
+    }
+    return false;
+  }
+  private static boolean free(boolean[][] near, int[] colour, int i, int c) {
+    for (int j = 0; j &lt; colour.length; j++) if (near[i][j] &amp;&amp; colour[j] == c) return false;
+    return true;
+  }
+}</pre></div>
+<h2 id="alpha-beta">4 · Alpha–beta</h2>
+<p><span class="small muted">Topic 14 · medium</span></p><p>A tree is either a leaf with a value or a node with children. Find the minimax value with alpha–beta and count the leaves you look at.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>One method is enough: <code>go(tree, max, alpha, beta)</code>. Narrow only your own bound with the value a child returns; leave the loop when <code>beta <= alpha</code>.</p>
+</div></details>
+<div data-widget="exercise" data-name="alphabeta"><pre class="start">import java.util.*;
+
+class Tree {
+  final int value; final List&lt;Tree&gt; kids;
+  Tree(int value) { this.value = value; this.kids = List.of(); }
+  Tree(Tree... kids) { this.value = 0; this.kids = List.of(kids); }
+}
+class Search {
+  int leaves;
+
+  int best(Tree t, boolean max) {
+    return 0;
+  }
+}</pre><pre class="tests">    Tree a = new Tree(of(4, 7, 9), of(6, 8, 5), of(3, 9, 1));
+    check("the value", 5, () -&gt; new Search().best(a, true));
+    check("leaves looked at", 7, () -&gt; { Search s = new Search(); s.best(a, true); return s.leaves; });
+    check("if MIN starts", 8, () -&gt; new Search().best(a, false));
+    Tree b = new Tree(new Tree(of(5, 6), of(7, 4)), new Tree(of(3, 2), of(9, 8)), new Tree(of(6, 7), of(1, 6)));
+    check("three levels", 6, () -&gt; new Search().best(b, true));
+    check("leaves in three levels", 9, () -&gt; { Search s = new Search(); s.best(b, true); return s.leaves; });
+    check("a single leaf", 3, () -&gt; new Search().best(new Tree(3), true));
+  }
+  static Tree of(int... v) {
+    Tree[] t = new Tree[v.length];
+    for (int i = 0; i &lt; v.length; i++) t[i] = new Tree(v[i]);
+    return new Tree(t);</pre><pre class="solution">import java.util.*;
+
+class Tree {
+  final int value; final List&lt;Tree&gt; kids;
+  Tree(int value) { this.value = value; this.kids = List.of(); }
+  Tree(Tree... kids) { this.value = 0; this.kids = List.of(kids); }
+}
+class Search {
+  int leaves;
+
+  int best(Tree t, boolean max) {
+    return go(t, max, Integer.MIN_VALUE, Integer.MAX_VALUE);
+  }
+  private int go(Tree t, boolean max, int alpha, int beta) {
+    if (t.kids.isEmpty()) {
+      leaves++;
+      return t.value;
+    }
+    for (Tree k : t.kids) {
+      int v = go(k, !max, alpha, beta);
+      if (max) alpha = Math.max(alpha, v);
+      else beta = Math.min(beta, v);
+      if (beta &lt;= alpha) break;
+    }
+    return max ? alpha : beta;
+  }
+}</pre></div>
+<h2 id="chaining">5 · Forward chaining with counters</h2>
+<p><span class="small muted">Topic 18 · medium</span></p><p>Rules look like <code>"A B -> C"</code>, facts like <code>"-> A"</code>. Return all propositions that follow. Keep the number of missing conditions for each rule; do not scan all rules again and again.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>Take a proposition from a queue, lower the counter of every rule that has it as a condition, and queue the conclusion of a rule whose counter reaches 0.</p>
+</div></details>
+<div data-widget="exercise" data-name="forward"><pre class="start">import java.util.*;
+
+class Rules {
+  static SortedSet&lt;String&gt; follow(String... rules) {
+    return new TreeSet&lt;&gt;();
+  }
+}</pre><pre class="tests">    check("a fact only", "[A]", () -&gt; Rules.follow("-&gt; A").toString());
+    check("a chain", "[A, B, C]", () -&gt; Rules.follow("-&gt; A", "B -&gt; C", "A -&gt; B").toString());
+    check("two conditions", "[A, B, C]", () -&gt; Rules.follow("A B -&gt; C", "-&gt; A", "-&gt; B").toString());
+    check("a missing condition", "[A]", () -&gt; Rules.follow("A B -&gt; C", "-&gt; A").toString());
+    check("a loop", "[A, B, C]", () -&gt; Rules.follow("-&gt; A", "A -&gt; B", "B -&gt; C", "C -&gt; A").toString());
+    check("the same fact twice", "[A]", () -&gt; Rules.follow("-&gt; A", "-&gt; A", "A B -&gt; C").toString());</pre><pre class="solution">import java.util.*;
+
+class Rules {
+  static SortedSet&lt;String&gt; follow(String... rules) {
+    SortedSet&lt;String&gt; known = new TreeSet&lt;&gt;();
+    ArrayDeque&lt;String&gt; queue = new ArrayDeque&lt;&gt;();
+    int[] missing = new int[rules.length];
+    String[] head = new String[rules.length];
+    Map&lt;String, List&lt;Integer&gt;&gt; needs = new HashMap&lt;&gt;();
+    for (int i = 0; i &lt; rules.length; i++) {
+      String[] parts = rules[i].split("-&gt;");
+      head[i] = parts[1].strip();
+      Set&lt;String&gt; body = new HashSet&lt;&gt;();
+      for (String w : parts[0].strip().split(" ")) if (!w.isEmpty()) body.add(w);
+      missing[i] = body.size();
+      for (String w : body) needs.computeIfAbsent(w, k -&gt; new ArrayList&lt;&gt;()).add(i);
+      if (body.isEmpty()) queue.add(head[i]);
+    }
+    while (!queue.isEmpty()) {
+      String p = queue.poll();
+      if (!known.add(p)) continue;
+      for (int i : needs.getOrDefault(p, List.of()))
+        if (--missing[i] == 0) queue.add(head[i]);
+    }
+    return known;
+  }
+}</pre></div>
+<h2 id="resolution">6 · Proof by resolution</h2>
+<p><span class="small muted">Topic 17 · hard</span></p><p>Clauses look like <code>"-A B"</code> (¬A ∨ B). Return <code>true</code> if the empty clause can be derived. Stop when nothing new comes out.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>Make a clause a <code>TreeSet<String></code>: a repeated literal goes away by itself and equal clauses are found by <code>equals</code>. Drop clauses that contain both A and ¬A.</p>
+</div></details>
+<div data-widget="exercise" data-name="resolution"><pre class="start">import java.util.*;
+
+class Resolution {
+  static boolean contradiction(String... clauses) {
+    return false;
+  }
+}</pre><pre class="tests">    check("A, ¬A", true, () -&gt; Resolution.contradiction("A", "-A"));
+    check("modus ponens", true, () -&gt; Resolution.contradiction("-A B", "A", "-B"));
+    check("does not follow", false, () -&gt; Resolution.contradiction("-A B", "B", "-A"));
+    check("three steps", true, () -&gt; Resolution.contradiction("A B", "-A C", "-B C", "-C"));
+    check("the four corners", true, () -&gt; Resolution.contradiction("A B", "-A B", "A -B", "-A -B"));
+    check("a clause that is always true", false, () -&gt; Resolution.contradiction("A -A", "B"));</pre><pre class="solution">import java.util.*;
+
+class Resolution {
+  static boolean contradiction(String... clauses) {
+    Set&lt;Set&lt;String&gt;&gt; known = new HashSet&lt;&gt;();
+    ArrayDeque&lt;Set&lt;String&gt;&gt; agenda = new ArrayDeque&lt;&gt;();
+    for (String c : clauses) agenda.add(new TreeSet&lt;&gt;(List.of(c.split(" "))));
+    while (!agenda.isEmpty()) {
+      Set&lt;String&gt; a = agenda.poll();
+      if (a.isEmpty()) return true;
+      if (idle(a) || !known.add(a)) continue;
+      for (Set&lt;String&gt; b : new ArrayList&lt;&gt;(known))
+        for (String l : a)
+          if (b.contains(not(l))) {
+            Set&lt;String&gt; r = new TreeSet&lt;&gt;(a);
+            r.remove(l);
+            for (String m : b) if (!m.equals(not(l))) r.add(m);
+            agenda.add(r);
+          }
+    }
+    return false;
+  }
+  private static String not(String l) {
+    return l.startsWith("-") ? l.substring(1) : "-" + l;
+  }
+  private static boolean idle(Set&lt;String&gt; c) {
+    for (String l : c) if (c.contains(not(l))) return true;
+    return false;
+  }
+}</pre></div>
+<h2 id="filtering">7 · Filtering</h2>
+<p><span class="small muted">Topic 24 · easy</span></p><p>You are given the start, transition and sign tables of a hidden Markov model and the signs that were seen. Compute the belief of the last day.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>There is no “move” on the first day. On every later day: move, multiply, normalise. Write the new belief into an array of its own.</p>
+</div></details>
+<div data-widget="exercise" data-name="filtering"><pre class="start">import java.util.*;
+
+class Hmm {
+  static double[] filter(double[] start, double[][] t, double[][] e, int... seen) {
+    return start;
+  }
+}</pre><pre class="tests">    double[] s = {0.8, 0.2};
+    double[][] t = {{0.9, 0.1}, {0.3, 0.7}}, e = {{0.8, 0.2}, {0.3, 0.7}};
+    check("one day", "0.533", () -&gt; show(Hmm.filter(s, t, e, 1)));
+    check("two days", "0.318", () -&gt; show(Hmm.filter(s, t, e, 1, 1)));
+    check("three days", "0.720", () -&gt; show(Hmm.filter(s, t, e, 1, 1, 0)));
+    check("the sum is 1", true, () -&gt; { double[] b = Hmm.filter(s, t, e, 0, 1, 0, 1); return Math.abs(b[0] + b[1] - 1) &lt; 1e-9; });
+    check("the tables are unchanged", true, () -&gt; { Hmm.filter(s, t, e, 1, 0); return s[0] == 0.8 &amp;&amp; t[1][0] == 0.3; });
+  }
+  static String show(double[] b) {
+    return String.format(Locale.ROOT, "%.3f", b[0]);</pre><pre class="solution">import java.util.*;
+
+class Hmm {
+  static double[] filter(double[] start, double[][] t, double[][] e, int... seen) {
+    int n = start.length;
+    double[] belief = start;
+    for (int k = 0; k &lt; seen.length; k++) {
+      double[] next = new double[n];
+      double sum = 0;
+      for (int j = 0; j &lt; n; j++) {
+        if (k == 0) next[j] = start[j];
+        else for (int i = 0; i &lt; n; i++) next[j] += belief[i] * t[i][j];
+        next[j] *= e[j][seen[k]];
+        sum += next[j];
+      }
+      for (int j = 0; j &lt; n; j++) next[j] /= sum;
+      belief = next;
+    }
+    return belief;
+  }
+}</pre></div>
+<h2 id="entropy">8 · The root of the tree</h2>
+<p><span class="small muted">Topic 26 · medium</span></p><p>The last column of a row is the answer. Compute the entropy and the information gain of a column, and return the number of the best column (the smaller one if they tie).</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>Group the rows in a <code>Map<String, List<String[]>></code>. log₂ x = <code>Math.log(x) / Math.log(2)</code>. Leave a small margin (1e-9) when you compare.</p>
+</div></details>
+<div data-widget="exercise" data-name="entropy"><pre class="start">import java.util.*;
+
+class DecisionTree {
+  static double entropy(List&lt;String[]&gt; rows) {
+    return 0;
+  }
+  static double gain(List&lt;String[]&gt; rows, int column) {
+    return 0;
+  }
+  static int best(List&lt;String[]&gt; rows) {
+    return 0;
+  }
+}</pre><pre class="tests">    List&lt;String[]&gt; r = rows("a x +", "a y +", "b x +", "b y -", "c x -", "c y -");
+    check("entropy 3/3", "1.000", () -&gt; show(DecisionTree.entropy(r)));
+    check("entropy 2/0", "0.000", () -&gt; show(DecisionTree.entropy(rows("a +", "b +"))));
+    check("entropy 1/3", "0.811", () -&gt; show(DecisionTree.entropy(rows("a +", "a -", "a -", "b -"))));
+    check("gain 0", "0.667", () -&gt; show(DecisionTree.gain(r, 0)));
+    check("gain 1", "0.082", () -&gt; show(DecisionTree.gain(r, 1)));
+    check("best", 0, () -&gt; DecisionTree.best(r));
+    check("the last column is the answer", 1, () -&gt; DecisionTree.best(rows("a x +", "a y -", "b x +", "b y -")));
+  }
+  static List&lt;String[]&gt; rows(String... lines) {
+    List&lt;String[]&gt; out = new ArrayList&lt;&gt;();
+    for (String l : lines) out.add(l.split(" "));
+    return out;
+  }
+  static String show(double x) {
+    return String.format(Locale.ROOT, "%.3f", Math.abs(x));</pre><pre class="solution">import java.util.*;
+
+class DecisionTree {
+  static double entropy(List&lt;String[]&gt; rows) {
+    double h = 0;
+    for (List&lt;String[]&gt; g : groups(rows, rows.get(0).length - 1).values()) {
+      double p = (double) g.size() / rows.size();
+      h -= p * Math.log(p) / Math.log(2);
+    }
+    return h;
+  }
+  static double gain(List&lt;String[]&gt; rows, int column) {
+    double left = 0;
+    for (List&lt;String[]&gt; g : groups(rows, column).values())
+      left += entropy(g) * g.size() / rows.size();
+    return entropy(rows) - left;
+  }
+  static int best(List&lt;String[]&gt; rows) {
+    int best = 0;
+    for (int c = 1; c &lt; rows.get(0).length - 1; c++)
+      if (gain(rows, c) &gt; gain(rows, best) + 1e-9) best = c;
+    return best;
+  }
+  private static Map&lt;String, List&lt;String[]&gt;&gt; groups(List&lt;String[]&gt; rows, int column) {
+    Map&lt;String, List&lt;String[]&gt;&gt; m = new TreeMap&lt;&gt;();
+    for (String[] r : rows) m.computeIfAbsent(r[column], k -&gt; new ArrayList&lt;&gt;()).add(r);
+    return m;
+  }
+}</pre></div>
+<h2 id="perceptron">9 · The perceptron</h2>
+<p><span class="small muted">Topic 28 · easy</span></p><p>The weights start at 0, η = 1; <code>y · s <= 0</code> counts as wrong. When a pass has no mistake return the weights <code>{w0, w1, w2}</code>; if <code>passes</code> passes are not enough, <code>null</code>.</p>
+<div data-widget="exercise" data-name="perceptron"><pre class="start">import java.util.*;
+
+class Perceptron {
+  /** data: {x1, x2, y}, y = 1 or -1 */
+  static int[] learn(int[][] data, int passes) {
+    return null;
+  }
+}</pre><pre class="tests">    int[][] or = {{0, 0, -1}, {0, 1, 1}, {1, 0, 1}, {1, 1, 1}}, and = {{0, 0, -1}, {0, 1, -1}, {1, 0, -1}, {1, 1, 1}}, xor = {{0, 0, -1}, {0, 1, 1}, {1, 0, 1}, {1, 1, -1}};
+    check("OR", "[-1, 2, 2]", () -&gt; Arrays.toString(Perceptron.learn(or, 20)));
+    check("AND", "[-4, 3, 2]", () -&gt; Arrays.toString(Perceptron.learn(and, 20)));
+    check("XOR cannot be learnt", true, () -&gt; Perceptron.learn(xor, 1000) == null);
+    check("not enough passes", true, () -&gt; Perceptron.learn(or, 5) == null);</pre><pre class="solution">import java.util.*;
+
+class Perceptron {
+  /** data: {x1, x2, y}, y = 1 or -1 */
+  static int[] learn(int[][] data, int passes) {
+    int[] w = new int[3];
+    for (int p = 0; p &lt; passes; p++) {
+      boolean clean = true;
+      for (int[] d : data) {
+        int s = w[0] + w[1] * d[0] + w[2] * d[1];
+        if (d[2] * s &gt; 0) continue;
+        clean = false;
+        w[0] += d[2];
+        w[1] += d[2] * d[0];
+        w[2] += d[2] * d[1];
+      }
+      if (clean) return w;
+    }
+    return null;
+  }
+}</pre></div>
+<h2 id="kmeans">10 · k-means on numbers</h2>
+<p><span class="small muted">Topic 30 · medium</span></p><p>Repeat until the centres stop changing; at equal distance the centre with the smaller number wins, and a centre without points stays where it is. Return the final centres and leave the given array as it is.</p>
+<div data-widget="exercise" data-name="kmeans"><pre class="start">import java.util.*;
+
+class KMeans {
+  static double[] centres(double[] points, double... start) {
+    return start;
+  }
+}</pre><pre class="tests">    double[] p = {1, 2, 4, 10, 11, 13};
+    check("two clusters", "2.33 11.33", () -&gt; show(KMeans.centres(p, 1, 2)));
+    check("one centre: the mean", "6.83", () -&gt; show(KMeans.centres(p, 0)));
+    check("an empty cluster", "6.83 99.00", () -&gt; show(KMeans.centres(p, 0, 99)));
+    check("three centres", "1.50 4.00 11.33", () -&gt; show(KMeans.centres(p, 1, 4, 10)));
+    check("the given array is the same", 1.0, () -&gt; { double[] c = {1, 2}; KMeans.centres(p, c); return c[0]; });
+  }
+  static String show(double[] c) {
+    StringBuilder s = new StringBuilder();
+    for (double x : c) s.append(String.format(Locale.ROOT, "%.2f ", x));
+    return s.toString().strip();</pre><pre class="solution">import java.util.*;
+
+class KMeans {
+  static double[] centres(double[] points, double... start) {
+    double[] c = start.clone();
+    boolean moved = true;
+    while (moved) {
+      double[] sum = new double[c.length];
+      int[] n = new int[c.length];
+      for (double p : points) {
+        int near = 0;
+        for (int i = 1; i &lt; c.length; i++)
+          if (Math.abs(p - c[i]) &lt; Math.abs(p - c[near])) near = i;
+        sum[near] += p;
+        n[near]++;
+      }
+      moved = false;
+      for (int i = 0; i &lt; c.length; i++) {
+        double now = n[i] == 0 ? c[i] : sum[i] / n[i];
+        if (now != c[i]) moved = true;
+        c[i] = now;
+      }
+    }
+    return c;
+  }
+}</pre></div>
+<h2 id="next">When you are done</h2>
+<p>Join two pieces: solve the 8-puzzle with your own A* and compare how many states the two estimates open; connect alpha–beta to noughts and crosses; turn the method that finds the root into a recursive tree builder. Write your guess down first, then measure.</p>
+
+</div></main>
+</body>
+</html>

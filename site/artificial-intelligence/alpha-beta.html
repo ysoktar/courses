@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alfa–beta budaması · Yapay Zekâ</title>
+<meta name="description" content="Sonucu değiştirmeyecek dalları hiç açmamak; değerlendirme fonksiyonu.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="alpha-beta">
+<main><div class="content">
+
+<h1>Alfa–beta budama</h1>
+<p class="lead">Bir hamlenin kötü olduğunu anladıysanız <em>ne kadar</em> kötü olduğunu hesaplamak boş iştir. Alfa–beta tam olarak bunu yapar: minimax ile aynı yanıtı, çok daha az konuma bakarak verir.</p>
+<div class="callout goals"><ul>
+<li>Bir ağacı alfa ve beta değerleriyle yürütmek</li>
+<li>Hangi yaprakların budandığını ve nedenini söylemek</li>
+<li>Hamle sırasının etkisini açıklamak</li>
+</ul></div>
+<h2 id="idea">Fikir</h2>
+<p>İlk hamle size 3 garanti ediyor. İkinci hamlenin altında rakibin ilk yanıtı 2 çıktı. Rakip orada <em>en çok 2</em> bırakır; ötekilere bakmanın anlamı yok, çünkü elinizde 3 var.</p>
+<div data-widget="gametree" data-kind="alphabeta"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Anlamı</th><th>Kim günceller?</th><th>Başta</th></tr></thead><tbody><tr><td>\(\alpha\)</td><td>MAX'ın bu yol üzerinde şimdiden garantilediği (en az)</td><td>MAX</td><td>\(-\infty\)</td></tr><tr><td>\(\beta\)</td><td>MIN'in bu yol üzerinde şimdiden garantilediği (en çok)</td><td>MIN</td><td>\(+\infty\)</td></tr></tbody></table></div>
+<div class="callout key" data-label="Kural">
+<p>\(\alpha\) ve \(\beta\) yukarıdan aşağıya <strong>geçirilir</strong>, değerler aşağıdan yukarıya döner. Bir düğümde \(\beta \le \alpha\) olduğu anda kalan çocuklar budanır: üstteki oyuncu buraya gelmeye zaten izin vermez.</p>
+</div>
+<h2 id="hand">Elle: üç katlı ağaç</h2>
+<div class="callout example" data-label="Sınavdaki gibi">
+<p>Kökte MAX: <code>[[[5 6] [7 4]] [[3 2] [9 8]]]</code>. Soldan sağa hangi yapraklara bakılmaz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ol>
+<li>Sol MIN'in ilk MAX çocuğu: 5, 6 → 6. MIN için \(\beta = 6\).</li>
+<li>İkinci MAX çocuğu: 7 geldi, \(\alpha = 7 \ge \beta = 6\). MIN buraya gelmez: <strong>4 budanır</strong>. Sol MIN = 6; kökte \(\alpha = 6\).</li>
+<li>Sağ MIN'in ilk MAX çocuğu: 3, 2 → 3. \(\beta = 3 \le \alpha = 6\): kök buraya gelmez, <strong>[9 8] bütünüyle budanır</strong>.</li>
+</ol>
+<p>Kökün değeri 6; 8 yapraktan 5'ine bakıldı.</p>
+</div></details>
+<div data-widget="gametree" data-kind="alphabeta" data-tree="[[[5 6] [7 4]] [[3 2] [9 8]]]" data-title="Denetleyin"></div>
+</div>
+<h2 id="order">Sıra her şeydir</h2>
+<p>Araçta çocukları iyiden kötüye ve kötüden iyiye dizen düğmeleri deneyin. Kötü sırada hiçbir şey budanmayabilir; en iyi sırada bakılan yaprak sayısı yaklaşık \(b^{m/2}\) olur. Yani aynı sürede <strong>iki kat derine</strong> bakılır. Rastgele sırada üs yaklaşık \(3m/4\)'tür.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Boş XOX tahtası</th><th>Bakılan konum</th></tr></thead><tbody><tr><td>minimax</td><td>549 946</td></tr><tr><td>alfa–beta, kareler soldan sağa</td><td>20 866</td></tr><tr><td>alfa–beta, önce merkez ve köşeler</td><td><strong>7865</strong></td></tr></tbody></table></div>
+<p>İyi sırayı oyunu bitirmeden nereden bilirsiniz? <strong>Yinelemeli derinleşme</strong>: önce 1, sonra 2, sonra 3 hamle derine bakın; her turun en iyi hamlesini sonraki turda önce deneyin. Süre bitince elinizde her zaman bitmiş bir turun yanıtı vardır.</p>
+<div class="callout note" data-label="Aynı konuma başka yoldan">
+<p>Hamlelerin sırası değişince aynı konum çıkabilir. Değerleri bir <strong>konum tablosunda</strong> (karma tablo) saklamak ikinci kez aramayı önler; bu, aramadaki kapalı listenin oyunlardaki karşılığıdır.</p>
+</div>
+<div class="callout warning" data-label="Ara değerlere güvenmeyin">
+<p>Kökün değeri hep doğrudur. Ama budanan bir düğümün değeri yalnız bir <em>sınırdır</em>: “2” değil, “en çok 2”. Bu yüzden kökte eşit görünen iki hamleden ikincisi gerçekte daha kötü olabilir; ilk bulunanı oynayın.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>Bir MIN düğümünde \(\alpha = 5\). İlk çocuk 4 döndü. Ne olur?</p>
+<ol>
+<li data-why="MIN düğümü alfayı değiştirmez.">\(\alpha\) 4 olur, devam edilir</li>
+<li>\(\beta = 4 \le \alpha\): kalan çocuklar budanır</li>
+<li data-why="Değer artık en çok 4; MAX'ın elinde 5 var.">Hiçbir şey; bütün çocuklara bakılmalı</li>
+</ol>
+<div class="explain">Buradan 4'ten çok çıkmaz, MAX yukarıda 5'i garantilemiş.</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>\(b = 30\). Minimax bir dakikada 4 yarım hamle derine bakıyor. En iyi sırayla alfa–beta aynı sürede kaç yarım hamleye varır?</p>
+<ol>
+<li data-why="Kazanç sabit değil, üs yarıya iner.">5</li>
+<li data-why="Derinlik iki katına çıkar, karesi alınmaz.">16</li>
+<li>~8</li>
+</ol>
+<div class="explain">\(30^4 = 30^{8/2}\).</div>
+</div>
+<div data-widget="drill" data-topic="alpha-beta"></div>
+
+</div></main>
+</body>
+</html>

@@ -115,6 +115,13 @@ export const COURSES = [
     logo: '<rect x="3" y="4" width="22" height="16" rx="3" fill="none" stroke="var(--text-2)" stroke-width="2"/><path d="M3 9h22" stroke="var(--text-2)" stroke-width="2"/><path d="M8 13h7M8 16.500h4" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/><path d="M19 12v11m-3.500-3.500L19 23l3.500-3.500" fill="none" stroke="var(--accent)" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>',
   },
   {
+    id: "artificial-intelligence", code: "YAP 441", layout: "suffix", accent: ["#8b2fa0", "#dc9cec"],
+    title: "Yapay Zekâ", title_en: "Artificial Intelligence", brand: "Yapay Zekâ", brand_en: "Artificial Intelligence",
+    desc: "Aracılardan arama, oyun, mantık, olasılık ve öğrenmeye otuz iki konu; her yöntem kendi ağacınızda, cümlenizde ya da verinizde adım adım çalışır.",
+    desc_en: "Thirty-two topics from agents to search, games, logic, probability and learning; every method runs step by step on your own tree, sentences or data.",
+    logo: '<path d="M14 5v5M14 10 6 16M14 10l8 6M6 16l-2.500 6M6 16l3 6" stroke="var(--text-2)" stroke-width="1.800"/><circle cx="14" cy="6" r="3" fill="var(--accent)"/><circle cx="6" cy="15.500" r="2.600" fill="var(--text-2)"/><circle cx="22" cy="16" r="3.600" fill="none" stroke="var(--accent)" stroke-width="2.200"/><circle cx="3.500" cy="22.500" r="2" fill="var(--text-2)"/><circle cx="9.500" cy="22.500" r="2" fill="var(--text-2)"/>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

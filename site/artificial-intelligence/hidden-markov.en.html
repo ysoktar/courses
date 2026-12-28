@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hidden Markov models · Artificial Intelligence</title>
+<meta name="description" content="Tracking a state you cannot see: filtering, smoothing, the most likely path.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="hidden-markov">
+<main><div class="content">
+
+<h1>Hidden Markov models</h1>
+<p class="lead">You cannot see whether the machine is worn, you only hear it. Sound can mislead. After listening for days, how much should you believe in the state you cannot see?</p>
+<div class="callout goals"><ul>
+<li>write the three tables of a hidden Markov model</li>
+<li>run filtering as “move, multiply, normalise”</li>
+<li>tell filtering, smoothing and the likeliest path apart</li>
+</ul></div>
+<h2 id="model">Two layers</h2>
+<p>Below runs a Markov chain you cannot see; at every step a <strong>sign</strong> appears that depends only on the state of that day.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Table</th><th>Example</th></tr></thead><tbody><tr><td>start</td><td>sound 0.8; worn 0.2</td></tr><tr><td>transition \(P(X_{t+1} \mid X_t)\)</td><td>sound → sound 0.9; worn → worn 0.7 (now and then it is serviced)</td></tr><tr><td>sign \(P(E_t \mid X_t)\)</td><td>noise: 0.2 when sound; 0.7 when worn</td></tr></tbody></table></div>
+<h2 id="filter">Filtering: now?</h2>
+<div data-widget="hmm" data-states="sound;worn" data-signs="quiet;noise" data-start="0.8 0.2" data-t="0.9 0.1;0.3 0.7" data-e="0.8 0.2;0.3 0.7" data-seen="1 1 0" data-kind="filter" data-sub="Tap a sign to change it."></div>
+<div class="callout key" data-label="The same three jobs every day">
+<p><strong>Move</strong>: carry yesterday's belief one day on with the transition table. <strong>Multiply</strong>: by the probability of today's sign. <strong>Normalise</strong>: make the sum 1. The past need not be stored; yesterday's belief sums it up.</p>
+</div>
+<div class="callout example" data-label="Two days of noise">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>sound</th><th>worn</th></tr></thead><tbody><tr><td>day 1, before the sign</td><td>0.8</td><td>0.2</td></tr><tr><td>× P(noise)</td><td>\(0.8 \cdot 0.2 = 0.16\)</td><td>\(0.2 \cdot 0.7 = 0.14\)</td></tr><tr><td>normalise (÷ 0.30)</td><td><strong>0.533</strong></td><td><strong>0.467</strong></td></tr><tr><td>move to day 2</td><td>\(0.533 \cdot 0.9 + 0.467 \cdot 0.3 = 0.62\)</td><td>\(0.533 \cdot 0.1 + 0.467 \cdot 0.7 = 0.38\)</td></tr><tr><td>× P(noise)</td><td>\(0.62 \cdot 0.2 = 0.124\)</td><td>\(0.38 \cdot 0.7 = 0.266\)</td></tr><tr><td>normalise (÷ 0.39)</td><td><strong>0.318</strong></td><td><strong>0.682</strong></td></tr></tbody></table></div>
+<p>One noise changed the belief without turning it; the second turned it. If the third day is quiet the belief in “sound” rises to 0.72.</p>
+</div>
+<h2 id="questions">Four questions</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Question</th><th>Computation</th><th>In our three days (noise, noise, quiet)</th></tr></thead><tbody><tr><td><strong>filtering</strong>: the present state</td><td>forward pass</td><td>day 3 sound 0.72</td></tr><tr><td><strong>prediction</strong>: a future state</td><td>only “move”, no multiplying</td><td>day 4 sound \(0.72 \cdot 0.9 + 0.28 \cdot 0.3 = 0.73\)</td></tr><tr><td><strong>smoothing</strong>: a past day, knowing what came later</td><td>forward × backward</td><td>day 1 worn 0.58, day 2 0.56</td></tr><tr><td><strong>the likeliest path</strong>: one story for the whole sequence</td><td>Viterbi: maximum instead of sum</td><td>sound, sound, sound</td></tr></tbody></table></div>
+<div class="callout warning" data-label="Surprising but right">
+<p>Looked at one by one, the likeliest state of the first two days is “worn”; but among all <em>paths</em> the likeliest is “always sound”. No contradiction: the worn days are spread over several paths, each less likely by itself. Choose all three questions in the tool and compare.</p>
+</div>
+<div class="callout example" data-label="The likeliest path by hand (Viterbi)">
+<p>For each day write the probability of the <em>best</em> path that arrives there. Day 1: 0.16 and 0.14. Day 2 sound: \(\max(0.16 \cdot 0.9,\ 0.14 \cdot 0.3) \cdot 0.2 = 0.144 \cdot 0.2 = 0.0288\), from sound. Day 2 worn: \(\max(0.016,\ 0.098) \cdot 0.7 = 0.0686\), from worn. Day 3 sound: \(\max(0.0259,\ 0.0206) \cdot 0.8 = 0.0207\), from sound; worn: \(\max(0.0029,\ 0.0480) \cdot 0.3 = 0.0144\). The largest is 0.0207: read back, sound–sound–sound.</p>
+</div>
+<h2 id="robot">The same idea: where is the robot?</h2>
+<p>The robot has a map: doors at cells 1, 4 and 6. It does not know where it is. Press “Sense” and “Move right” in turn.</p>
+<div data-widget="robot"></div>
+<p>It sees a door: each of the three doors gets 0.26. It moves and sees a wall, moves again and sees a door: cell 6 has 0.61, since 4 and 6 are the only doors two cells apart. <strong>Sensing</strong> sharpens the belief, <strong>moving</strong> blurs it.</p>
+<div class="quiz" data-answer="3">
+<p>Finding the spoken sentence from a complete recording is which question?</p>
+<ol>
+<li data-why="It gives only the last state.">filtering</li>
+<li>prediction</li>
+<li>the likeliest path</li>
+</ol>
+<div class="explain">The likeliest sounds one by one may make no sense together; we want the whole sequence.</div>
+</div>
+<div class="quiz" data-answer="2">
+<p>If a sign is equally likely in both states, what does the “multiply” step do in filtering?</p>
+<ol>
+<li data-why="Transitions may do that over time, not the sign.">Makes the belief fifty-fifty</li>
+<li>Changes nothing</li>
+<li>Moves towards sound</li>
+</ol>
+<div class="explain">Both sides are multiplied by the same number and normalising undoes it: the sign carries no information.</div>
+</div>
+<div data-widget="drill" data-topic="hidden-markov"></div>
+
+</div></main>
+</body>
+</html>

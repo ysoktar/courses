@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Önermeli mantık ve takip · Yapay Zekâ</title>
+<meta name="description" content="Bilgi tabanı, model, mantıksal takip; Wumpus mağarası.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="logic">
+<main><div class="content">
+
+<h1>Önermeli mantık ve takip</h1>
+<p class="lead">Karanlık bir mağarada bir esinti hissettiniz. Çukuru görmeden nerede olduğunu <em>bilebilir misiniz?</em> Mantık, bildiklerinizden görmediğiniz şeyleri kesin olarak çıkarma sanatıdır.</p>
+<div class="callout goals"><ul>
+<li>Bilgi tabanı, model ve takip kavramlarını ayırmak</li>
+<li>Doğruluk tablosuyla bir sonucu sınamak</li>
+<li>Sağlamlık ile tamlığı karıştırmamak</li>
+</ul></div>
+<h2 id="cave">Önce kendiniz akıl yürütün</h2>
+<div data-widget="wumpus"></div>
+<p>Esinti olmayan karenin hiçbir komşusu çukur değildir; esinti varsa <em>en az bir</em> komşu çukurdur. Tek ipucu çoğu zaman yetmez, ama iki ipucu birleşince kesinlik doğar. “Mantığın kesin bildiklerini göster” kutusunu işaretleyince gördüğünüz etiketler, <strong>gördüklerinizle uyumlu bütün mağaralarda</strong> doğru olanlardır.</p>
+<h2 id="syntax">Dil: sözdizim ve anlam</h2>
+<p>Önerme ya doğru ya yanlıştır. Beş bağlaç vardır; en sıkı bağlanandan en gevşeğe: ¬, ∧, ∨, →, ↔.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>A</th><th>B</th><th>¬A</th><th>A ∧ B</th><th>A ∨ B</th><th>A → B</th><th>A ↔ B</th></tr></thead><tbody><tr><td>D</td><td>D</td><td>Y</td><td>D</td><td>D</td><td>D</td><td>D</td></tr><tr><td>D</td><td>Y</td><td>Y</td><td>Y</td><td>D</td><td><strong>Y</strong></td><td>Y</td></tr><tr><td>Y</td><td>D</td><td>D</td><td>Y</td><td>D</td><td><strong>D</strong></td><td>Y</td></tr><tr><td>Y</td><td>Y</td><td>D</td><td>Y</td><td>Y</td><td><strong>D</strong></td><td>D</td></tr></tbody></table></div>
+<div class="callout warning" data-label="→ bir söz vermedir">
+<p>“Yağmur yağarsa maç iptal” sözü ancak yağmur yağıp maç oynandığında bozulur. Yağmur yoksa söz <em>tutulmuştur</em>, maç oynansın ya da oynanmasın. “A → B” ile “B → A” aynı değildir; ama “¬B → ¬A” (<strong>karşıt ters</strong>) aynıdır.</p>
+</div>
+<h2 id="entail">Takip etmek</h2>
+<p><strong>Model</strong>, her önermeye doğru/yanlış veren bir dünyadır. <strong>Bilgi tabanı</strong> (BT) doğru saydığımız cümlelerdir. \(BT \models \alpha\) şu demektir: BT'nin doğru olduğu <strong>her</strong> modelde \(\alpha\) da doğrudur.</p>
+<div data-widget="truth" data-kb="K → E; ¬E ∨ I; ¬I" data-q="¬K"></div>
+<p>K: kapı açık, E: esinti var, I: ışık titriyor. Yalnız bir satırda bütün cümleler doğru; orada K yanlış. Demek ki kapının kapalı olduğu <em>bakmadan</em> bilinir. Soruyu E yapın, sonra bir cümleyi silin: takip bozulur.</p>
+<div class="callout key" data-label="Bilinmiyor da bir yanıttır">
+<p>\(BT \not\models \alpha\) ise \(\alpha\) yanlış demek <em>değildir</em>. \(BT \models \neg\alpha\) da olmayabilir: o zaman bilgi yetmez. Üç yanıt vardır: evet, hayır, bilinmiyor.</p>
+</div>
+<h2 id="kinds">Her zaman, bazen, hiçbir zaman</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Cümle</th><th>Doğru olduğu modeller</th><th>Örnek</th></tr></thead><tbody><tr><td><strong>geçerli</strong> (totoloji)</td><td>hepsi</td><td>(A → B) ↔ (¬B → ¬A)</td></tr><tr><td><strong>sağlanabilir</strong></td><td>en az biri</td><td>(A → B) ↔ (B → A)</td></tr><tr><td><strong>sağlanamaz</strong> (çelişki)</td><td>hiçbiri</td><td>A ∧ ¬A</td></tr></tbody></table></div>
+<div data-widget="truth"></div>
+<p>İki eşdeğerlik ispat yöntemlerinin kapısını açar: \(BT \models \alpha\) ancak ve ancak \(BT \to \alpha\) geçerliyse; ve ancak ve ancak <strong>\(BT \land \neg\alpha\) sağlanamazsa</strong>. İkincisi, sonraki konudaki çürütmenin temelidir.</p>
+<h2 id="sound">Sağlam ve tam</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Çıkarım yöntemi</th><th>Anlamı</th><th>Bozulursa</th></tr></thead><tbody><tr><td><strong>sağlam</strong></td><td>çıkardığı her şey gerçekten takip eder</td><td>uydurur</td></tr><tr><td><strong>tam</strong></td><td>takip eden her şeyi çıkarabilir</td><td>bazı doğruları bulamaz</td></tr></tbody></table></div>
+<p>Doğruluk tablosu ikisidir de; ama \(n\) önerme için \(2^n\) satır ister: 30 önermede bir milyardan çok. Kurallarla ispat, tabloyu yazmadan sonuca varmaya çalışır.</p>
+<div class="callout example" data-label="Sözden cümleye">
+<p>P: ödev teslim edildi, S: sınava girilebilir, R: rapor var. Yazın: (a) Ödev teslim edilmedikçe sınava girilemez. (b) Rapor varsa ödev teslim edilmese de sınava girilebilir. (c) Ancak ödevi teslim eden sınava girebilir.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) ¬P → ¬S, yani S → P. (b) (R ∧ ¬P) → S. (c) S → P; “ancak” oku tersine çevirir, P → S değil. (a) ile (c) aynı şeydir. Üçünü birlikte kabul edin: R ∧ ¬P doğruysa (b) S, (a) ¬S der; demek ki \(\models\) ¬(R ∧ ¬P): kurallar, raporu olan herkesin ödevini teslim ettiğini söylüyor. Kuralları yazan bunu istememişti; mantık çelişkiyi gösterir.</p>
+</div></details>
+</div>
+<div class="quiz" data-answer="3">
+<p>A ∨ B ve A ∨ ¬B biliniyor. Hangisi takip eder?</p>
+<ol>
+<li data-why="A doğru, B yanlış olan model iki cümleyi de sağlar.">B</li>
+<li data-why="B'nin doğru olması gerekmez.">A ∧ B</li>
+<li>A</li>
+</ol>
+<div class="explain">B doğru da olsa yanlış da olsa birinden A çıkar.</div>
+</div>
+<div class="quiz" data-answer="2">
+<p>Bir çıkarım programı her soruya “evet, takip eder” diyor. Bu program nedir?</p>
+<ol>
+<li data-why="Yanlış şeyleri de çıkarıyor: sağlam değil.">Sağlam ama tam değil</li>
+<li>Tam ama sağlam değil</li>
+<li data-why="Takip eden hiçbir şeyi kaçırmıyor.">Ne sağlam ne tam</li>
+</ol>
+<div class="explain">Takip eden her şeye “evet” diyor (tam), etmeyene de (sağlam değil).</div>
+</div>
+<div data-widget="drill" data-topic="logic"></div>
+
+</div></main>
+</body>
+</html>

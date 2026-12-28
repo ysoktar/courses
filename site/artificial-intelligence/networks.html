@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Çok katmanlı ağlar · Yapay Zekâ</title>
+<meta name="description" content="Sigmoid, gradyan iniş, geriye yayılım ve ağın aşırı öğrenmesi.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="networks">
+<main><div class="content">
+
+<h1>Çok katmanlı ağlar</h1>
+<p class="lead">Gizli katmandaki bir hücrenin doğru yanıtını kimse söylemez. O hâlde hatada payı ne kadardır? Geriye yayılım, bu suç payını çıkıştan girişe doğru zincir kuralıyla dağıtır.</p>
+<div class="callout goals"><ul>
+<li>Bir ağın ileri geçişini hesaplamak</li>
+<li>Bir geriye yayılım adımını elle yapmak</li>
+<li>Öğrenme hızı ve gizli birim sayısının etkisini anlatmak</li>
+</ul></div>
+<h2 id="sigmoid">Yumuşak bir eşik</h2>
+<div class="formula"><div class="formula-name">Sigmoid</div>
+\[\sigma(z) = \frac{1}{1 + e^{-z}}, \qquad \sigma'(z) = \sigma(z)\,\bigl(1 - \sigma(z)\bigr)\]
+</div>
+<p>Perceptronun basamağında eğim yoktur: ağırlığı biraz oynatmak çıktıyı ya hiç ya bütünüyle değiştirir. Sigmoid basamağı yumuşatır; artık “bu ağırlığı artırırsam hata <em>ne kadar</em> azalır?” diye sorulabilir. \(\sigma(0) = 0,5\); eğimi en çok 0,25'tir ve uçlarda 0'a yaklaşır.</p>
+<h2 id="descent">Yokuş aşağı</h2>
+<p>Bir örneğin hatası \(E = \tfrac12 (t - o)^2\). <strong>Gradyan iniş</strong> her ağırlığı, hatanın en hızlı azaldığı yöne küçük bir adım iter:</p>
+\[w \leftarrow w - \eta\, \frac{\partial E}{\partial w}\]
+<p>\(\eta\) çok küçükse öğrenme sürünür, çok büyükse çukurun üstünden atlar. Bu, tepe tırmanmanın sürekli hâlidir; yerel çukurlarda durabilir.</p>
+<h2 id="backprop">Geriye yayılım, bir adım</h2>
+<div data-widget="network" data-kind="step"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Suç payı \(\delta\)</th><th>Formül</th></tr></thead><tbody><tr><td>çıktı birimi</td><td>\(\delta_o = (t - o)\, o\,(1 - o)\)</td></tr><tr><td>gizli birim</td><td>\(\delta_h = h\,(1 - h) \sum_k w_{hk}\, \delta_k\)</td></tr><tr><td>her ağırlık</td><td>\(\Delta w_{ij} = \eta\, x_i\, \delta_j\)</td></tr></tbody></table></div>
+<div class="callout example" data-label="Araçtaki sayılarla">
+<p>Girdi (1; 0,5), istenen 1, \(\eta = 0,5\).</p>
+<ol>
+<li>İleri: \(h_1 = \sigma(0,1 + 0,4 - 0,1) = \sigma(0,4) = 0,599\), \(h_2 = \sigma(-0,1 + 0,3 + 0,25) = \sigma(0,45) = 0,611\).</li>
+<li>\(o = \sigma(0,2 + 0,6 \cdot 0,599 - 0,4 \cdot 0,611) = \sigma(0,315) = 0,578\), \(E = 0,0890\).</li>
+<li>\(\delta_o = (1 - 0,578) \cdot 0,578 \cdot 0,422 = 0,1029\).</li>
+<li>\(\delta_{h_1} = 0,599 \cdot 0,401 \cdot 0,6 \cdot 0,1029 = 0,0148\), \(\delta_{h_2} = 0,611 \cdot 0,389 \cdot (-0,4) \cdot 0,1029 = -0,0098\).</li>
+<li>\(h_1 \to o\) ağırlığı: \(0,6 + 0,5 \cdot 0,599 \cdot 0,1029 = 0,631\); \(x_1 \to h_1\): \(0,4 + 0,5 \cdot 1 \cdot 0,0148 = 0,407\).</li>
+</ol>
+<p>Gizli birimlerin payı <strong>eski</strong> ağırlıklarla hesaplanır; önce bütün \(\delta\)'lar, sonra bütün güncellemeler. \(h_2\)'nin payı eksidir: çıktıya eksi ağırlıkla bağlı olduğu için onun azalması gerekir.</p>
+</div>
+<h2 id="train">XOR artık öğreniliyor</h2>
+<div data-widget="network" data-kind="train" data-set="xor" data-hidden="2"></div>
+<p>Gizli birim sayısını ve başlangıcı değiştirin. 30 farklı rastgele başlangıçtan kaçı 3000 geçişte XOR'u öğrendi: 1 gizli birimle 0, 2 ile 19, 3 ile 28, 4 ile 30. İki birim <em>yeter</em>, ama yerel çukurlara takılmak kolaydır; birkaç fazla birim yol açar.</p>
+<div class="callout warning" data-label="Hepsini sıfırla başlatmayın">
+<p>Bütün ağırlıklar eşitse bütün gizli birimler aynı çıktıyı, aynı \(\delta\)'yı ve aynı güncellemeyi alır: sonsuza dek ikiz kalırlar. Küçük rastgele sayılarla başlayın.</p>
+</div>
+<h2 id="practice">Uygulamada</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Sorun</th><th>Neden?</th><th>Çare</th></tr></thead><tbody><tr><td>Aşırı öğrenme</td><td>ağırlık sayısı örneklerden çok</td><td>doğrulama hatası yükselince dur (erken durdurma); ağırlıklara ceza</td></tr><tr><td>Kaybolan gradyan</td><td>her katmanda ≤ 0,25 ile çarpılır</td><td>\(\max(0, z)\) gibi eğimi kaybolmayan birimler</td></tr><tr><td>Yerel çukur</td><td>yokuş aşağı gitmek çıkarmaz</td><td>birkaç başlangıç; örnekleri rastgele sırayla, küçük öbeklerle göstermek</td></tr><tr><td>Farklı ölçekler</td><td>büyük girdinin sigmoidi uçta donar</td><td>girdileri ölçekle</td></tr></tbody></table></div>
+<div class="quiz" data-answer="2">
+<p>\(h = 0,5\), çıktıya ağırlığı 2, \(\delta_o = 0,1\). \(\delta_h\)?</p>
+<ol>
+<li data-why="h(1 - h) çarpanı unutuldu.">0,2</li>
+<li>0,05</li>
+<li>0,1</li>
+</ol>
+<div class="explain">\(0,5 \cdot 0,5 \cdot 2 \cdot 0,1 = 0,05\).</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>Eğitim hatası düşmeye devam ediyor, doğrulama hatası 40. geçişten beri yükseliyor. Ne yapmalı?</p>
+<ol>
+<li data-why="Ara daha da açılır.">Daha uzun eğitmek</li>
+<li>Öğrenme hızını artırmak</li>
+<li>40. geçişteki ağırlıkları kullanmak</li>
+</ol>
+<div class="explain">Erken durdurma: o noktadan sonra ağ gürültüyü ezberliyor.</div>
+</div>
+<div data-widget="drill" data-topic="networks"></div>
+
+</div></main>
+</body>
+</html>

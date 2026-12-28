@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulanık mantık ve çıkarsama · Yapay Zekâ</title>
+<meta name="description" content="Üyelik derecesi, bulanık kurallar, Mamdani ve Sugeno.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="fuzzy">
+<main><div class="content">
+
+<h1>Bulanık mantık ve çıkarsama</h1>
+<p class="lead">26 °C sıcak mı? Klima için “24'ün üstü sıcaktır” kuralı, 23,9 ile 24,1 arasında bir uçurum açar. Bulanık mantık “biraz sıcak, biraz ılık” demenize izin verir.</p>
+<div class="callout goals"><ul>
+<li>Üyelik derecesini üçgen ve yamuk kümelerde hesaplamak</li>
+<li>Mamdani ve Sugeno çıkarsamasını elle yapmak</li>
+<li>Bulanıklık ile olasılığı ayırmak</li>
+</ul></div>
+<h2 id="degree">Üyelik derecesi</h2>
+<div data-widget="member"></div>
+<p>“Ilık” kümesi 18'de 0'dan başlar, 23'te 1 olur, 28'de yine 0'a iner. 26 için sağ kenardayız: \((28 - 26)/(28 - 23) = 0,4\). “Sıcak” 24'te başlar, 32'de 1 olur: \((26 - 24)/(32 - 24) = 0,25\). Toplamları 1 olmak zorunda değildir.</p>
+<div class="callout warning" data-label="Olasılık değildir">
+<p>“%40 ılık” ile “%40 olasılıkla ılık” farklıdır. Sıcaklığı <em>biliyoruz</em>: 26. Belirsiz olan dünya değil, “ılık” sözcüğünün sınırıdır. Olasılık ise sonucu bilmediğimizde konuşur; termometreye bakınca biter.</p>
+</div>
+<h2 id="operations">Ve, veya, değil</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>İşlem</th><th>Formül</th><th>ılık 0,4 ve nemli 0,375 için</th></tr></thead><tbody><tr><td>ve</td><td>\(\min(a, b)\)</td><td>0,375</td></tr><tr><td>veya</td><td>\(\max(a, b)\)</td><td>0,4</td></tr><tr><td>değil</td><td>\(1 - a\)</td><td>0,6</td></tr><tr><td>çok</td><td>\(a^2\)</td><td>0,16</td></tr><tr><td>oldukça</td><td>\(\sqrt{a}\)</td><td>0,63</td></tr></tbody></table></div>
+<p>Dereceler yalnız 0 ve 1 ise bunlar bildiğimiz mantığa döner. Ama “A ve değil A” artık 0 değildir: \(\min(0,4, 0,6) = 0,4\). Ilık ile ılık olmayan arasındaki sınır bulanıktır.</p>
+<h2 id="inference">Dört adımda çıkarsama</h2>
+<div data-widget="inference" data-t="26" data-h="55"></div>
+<ol>
+<li><strong>Bulanıklaştır</strong>: girdilerin derecelerini bul. 26 °C: serin 0, ılık 0,40, sıcak 0,25. %55 nem: kuru \(5/30 = 0,17\), nemli \(15/40 = 0,375\).</li>
+<li><strong>Kuralları ateşle</strong>: her kuralın gücü koşullarının en küçüğüdür.</li>
+<li><strong>Birleştir</strong>: aynı sonucu söyleyen kuralların en büyüğünü al.</li>
+<li><strong>Durula</strong>: bulanık sonucu tek bir sayıya çevir.</li>
+</ol>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kural</th><th>Gücü</th></tr></thead><tbody><tr><td>serin → yavaş</td><td>0</td></tr><tr><td>ılık ve kuru → yavaş</td><td>\(\min(0,4, 0,17) = 0,17\)</td></tr><tr><td>ılık ve nemli → orta</td><td>\(\min(0,4, 0,375) = 0,375\)</td></tr><tr><td>sıcak ve kuru → orta</td><td>\(\min(0,25, 0,17) = 0,17\)</td></tr><tr><td>sıcak ve nemli → hızlı</td><td>\(\min(0,25, 0,375) = 0,25\)</td></tr></tbody></table></div>
+<p>Yavaş 0,17; orta \(\max(0,375, 0,17) = 0,375\); hızlı 0,25.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Mamdani</th><th>Sugeno</th></tr></thead><tbody><tr><td>Sonuç</td><td>bulanık küme (“hızlı”)</td><td>sayı ya da girdilerin formülü (90)</td></tr><tr><td>Durulama</td><td>kesilmiş kümelerin birleşiminin <strong>ağırlık merkezi</strong></td><td><strong>ağırlıklı ortalama</strong></td></tr><tr><td>Bizim örnekte</td><td>53,3 %</td><td>\(\dfrac{0,17 \cdot 15 + 0,375 \cdot 50 + 0,25 \cdot 90}{0,17 + 0,375 + 0,25} = 55,3\) %</td></tr><tr><td>Ne zaman?</td><td>kuralları uzman yazıyorsa: okunur</td><td>hızlı denetim ya da parametreler veriden öğrenilecekse</td></tr></tbody></table></div>
+<div class="callout key" data-label="Neden denetimde sevilir?">
+<p>Sıcaklığı araçta 24'ten 32'ye yavaşça kaydırın: fan basamak basamak değil, <em>akarak</em> hızlanır. Birkaç kural uzmanın sözleriyle yazılır, aradaki değerleri çıkarsama doldurur. Bedeli: küme sınırlarını seçmek bir ustalık işidir ve kural sayısı girdilerle çarpılarak büyür (3 girdi, 5'er küme: 125 kural).</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>Yamuk küme: 10'da 0, 20'de 1, 30'da 1, 40'ta 0. 34'ün derecesi?</p>
+<ol>
+<li data-why="Bu sağ uçtan değil sol uçtan ölçülmüş.">0,4</li>
+<li>0,6</li>
+<li data-why="Düz kısım 30'da biter.">1</li>
+</ol>
+<div class="explain">\((40 - 34)/(40 - 30) = 0,6\).</div>
+</div>
+<div class="quiz" data-answer="1">
+<p>Kural: “hızlı ve ıslak → fren hafif”. hızlı 0,7, ıslak 0,2. Kuralın gücü?</p>
+<ol>
+<li>0,2</li>
+<li data-why="“ve” en küçüğü alır.">0,7</li>
+<li data-why="Dereceler toplanmaz.">0,9</li>
+</ol>
+<div class="explain">\(\min(0,7, 0,2)\).</div>
+</div>
+<div data-widget="drill" data-topic="fuzzy"></div>
+
+</div></main>
+</body>
+</html>

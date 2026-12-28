@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saklı Markov modelleri · Yapay Zekâ</title>
+<meta name="description" content="Görünmeyen durumu izlemek: filtreleme, düzleştirme, en olası yol.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="hidden-markov">
+<main><div class="content">
+
+<h1>Saklı Markov modelleri</h1>
+<p class="lead">Makinenin aşınıp aşınmadığını göremiyorsunuz, yalnız sesini duyuyorsunuz. Ses bazen yanıltır. Günlerce dinleyerek görmediğiniz duruma ne kadar inanmalısınız?</p>
+<div class="callout goals"><ul>
+<li>Bir saklı Markov modelinin üç tablosunu yazmak</li>
+<li>Filtrelemeyi “ilerle, çarp, normalle” diye yürütmek</li>
+<li>Filtreleme, düzleştirme ve en olası yolu ayırmak</li>
+</ul></div>
+<h2 id="model">İki katman</h2>
+<p>Altta görünmeyen bir Markov zinciri yürür; her adımda yalnız o günkü duruma bağlı bir <strong>işaret</strong> görünür.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Tablo</th><th>Örnek</th></tr></thead><tbody><tr><td>başlangıç</td><td>sağlam 0,8; aşınmış 0,2</td></tr><tr><td>geçiş \(P(X_{t+1} \mid X_t)\)</td><td>sağlam → sağlam 0,9; aşınmış → aşınmış 0,7 (ara sıra bakım yapılır)</td></tr><tr><td>işaret \(P(E_t \mid X_t)\)</td><td>gürültü: sağlamken 0,2; aşınmışken 0,7</td></tr></tbody></table></div>
+<h2 id="filter">Filtreleme: şu an?</h2>
+<div data-widget="hmm" data-states="sağlam;aşınmış" data-signs="sessiz;gürültü" data-start="0.8 0.2" data-t="0.9 0.1;0.3 0.7" data-e="0.8 0.2;0.3 0.7" data-seen="1 1 0" data-kind="filter" data-sub="Bir işarete dokunarak değiştirin."></div>
+<div class="callout key" data-label="Her gün aynı üç iş">
+<p><strong>İlerle</strong>: dünkü inancı geçiş tablosuyla bir gün taşı. <strong>Çarp</strong>: bugünkü işaretin olasılığıyla. <strong>Normalle</strong>: toplam 1 olsun. Geçmişi saklamak gerekmez; dünkü inanç hepsini özetler.</p>
+</div>
+<div class="callout example" data-label="İki gün gürültü">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>sağlam</th><th>aşınmış</th></tr></thead><tbody><tr><td>1. gün, işaretten önce</td><td>0,8</td><td>0,2</td></tr><tr><td>× P(gürültü)</td><td>\(0,8 \cdot 0,2 = 0,16\)</td><td>\(0,2 \cdot 0,7 = 0,14\)</td></tr><tr><td>normalle (÷ 0,30)</td><td><strong>0,533</strong></td><td><strong>0,467</strong></td></tr><tr><td>2. güne ilerle</td><td>\(0,533 \cdot 0,9 + 0,467 \cdot 0,3 = 0,62\)</td><td>\(0,533 \cdot 0,1 + 0,467 \cdot 0,7 = 0,38\)</td></tr><tr><td>× P(gürültü)</td><td>\(0,62 \cdot 0,2 = 0,124\)</td><td>\(0,38 \cdot 0,7 = 0,266\)</td></tr><tr><td>normalle (÷ 0,39)</td><td><strong>0,318</strong></td><td><strong>0,682</strong></td></tr></tbody></table></div>
+<p>Tek gürültü inancı değiştirdi ama çevirmedi; ikincisi çevirdi. Üçüncü gün sessizse sağlam olma inancı 0,72'ye çıkar.</p>
+</div>
+<h2 id="questions">Dört soru</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Soru</th><th>Hesap</th><th>Bizim üç günde (gürültü, gürültü, sessiz)</th></tr></thead><tbody><tr><td><strong>filtreleme</strong>: şu anki durum</td><td>ileri geçiş</td><td>3. gün sağlam 0,72</td></tr><tr><td><strong>kestirim</strong>: gelecekteki durum</td><td>yalnız “ilerle”, çarpma yok</td><td>4. gün sağlam \(0,72 \cdot 0,9 + 0,28 \cdot 0,3 = 0,73\)</td></tr><tr><td><strong>düzleştirme</strong>: geçmiş bir gün, sonrasını da bilerek</td><td>ileri × geri</td><td>1. gün aşınmış 0,58, 2. gün 0,56</td></tr><tr><td><strong>en olası yol</strong>: bütün diziye tek açıklama</td><td>Viterbi: toplam yerine en büyük</td><td>sağlam, sağlam, sağlam</td></tr></tbody></table></div>
+<div class="callout warning" data-label="Şaşırtıcı ama doğru">
+<p>Tek tek bakınca ilk iki gün en olası durum “aşınmış”; ama bütün <em>yollar</em> içinde en olası olan “hep sağlam”. Çelişki yok: aşınmış günler birkaç farklı yola dağılmıştır, her biri tek başına daha az olasıdır. Araçta üçünü de seçip karşılaştırın.</p>
+</div>
+<div class="callout example" data-label="En olası yolu elle bulmak">
+<p>Her güne, oraya varan <em>en iyi</em> yolun olasılığını yazın. 1. gün: 0,16 ve 0,14. 2. gün sağlam: \(\max(0,16 \cdot 0,9,\ 0,14 \cdot 0,3) \cdot 0,2 = 0,144 \cdot 0,2 = 0,0288\), sağlamdan geldi. 2. gün aşınmış: \(\max(0,016,\ 0,098) \cdot 0,7 = 0,0686\), aşınmıştan geldi. 3. gün sağlam: \(\max(0,0259,\ 0,0206) \cdot 0,8 = 0,0207\), sağlamdan; aşınmış: \(\max(0,0029,\ 0,0480) \cdot 0,3 = 0,0144\). En büyük 0,0207: geriye okuyun, sağlam–sağlam–sağlam.</p>
+</div>
+<h2 id="robot">Aynı fikir: robot nerede?</h2>
+<p>Robotun haritası var: 1., 4. ve 6. gözde kapı. Nerede olduğunu bilmiyor. “Algıla” ve “Sağa git” düğmelerine sırayla basın.</p>
+<div data-widget="robot"></div>
+<p>Kapı gördü: üç kapının her biri 0,26. İlerledi, duvar gördü; ilerledi, yine kapı gördü: 6. göz 0,61. Çünkü aralarında iki göz olan tek kapı çifti 4 ile 6'dır. <strong>Algılamak</strong> inancı keskinleştirir, <strong>hareket etmek</strong> bulandırır.</p>
+<div class="quiz" data-answer="3">
+<p>Bir ses kaydının tamamından söylenen cümleyi bulmak hangi sorudur?</p>
+<ol>
+<li data-why="Yalnız son andaki durumu verir.">filtreleme</li>
+<li>kestirim</li>
+<li>en olası yol</li>
+</ol>
+<div class="explain">Tek tek en olası sesler yan yana anlamsız olabilir; istenen bütün dizidir.</div>
+</div>
+<div class="quiz" data-answer="2">
+<p>Filtrelemede işaret iki durumda da aynı olasılıkla çıkıyorsa “çarp” adımı ne yapar?</p>
+<ol>
+<li data-why="Bunu geçişler zamanla yapabilir, işaret değil.">İnancı yarı yarıya yapar</li>
+<li>Hiçbir şeyi değiştirmez</li>
+<li>Sağlama yaklaştırır</li>
+</ol>
+<div class="explain">İki taraf aynı sayıyla çarpılır, normalleme bunu geri alır: işaret bilgi taşımıyordur.</div>
+</div>
+<div data-widget="drill" data-topic="hidden-markov"></div>
+
+</div></main>
+</body>
+</html>

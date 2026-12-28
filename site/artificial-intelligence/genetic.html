@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genetik algoritmalar · Yapay Zekâ</title>
+<meta name="description" content="Kodlama, uygunluk, seçim, çaprazlama, mutasyon; gezgin satıcıda çaprazlama.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="genetic">
+<main><div class="content">
+
+<h1>Genetik algoritmalar</h1>
+<p class="lead">Tek bir çözümü düzeltmek yerine bir topluluk tutun; iyiler daha çok çoğalsın, çocuklar ebeveynlerinin parçalarını birleştirsin, arada bir gen rastgele değişsin.</p>
+<div class="callout goals"><ul>
+<li>Bir problemi kromozom ve uygunlukla kodlamak</li>
+<li>Rulet tekeriyle seçilme paylarını hesaplamak</li>
+<li>Gezgin satıcıda sıra çaprazlamasını elle yapmak</li>
+</ul></div>
+<h2 id="loop">Döngü</h2>
+<ol>
+<li><strong>Başlat</strong>: rastgele \(N\) kromozom üret.</li>
+<li><strong>Değerle</strong>: her birinin uygunluğunu hesapla.</li>
+<li><strong>Seç</strong>: uygunlukla orantılı olasılıkla ebeveynler al.</li>
+<li><strong>Çaprazla</strong>: ikisinin parçalarından çocuk yap.</li>
+<li><strong>Mutasyon</strong>: küçük olasılıkla bir geni değiştir.</li>
+<li>Yeni kuşakla 2. adıma dön; iyi yeter ya da süre biter.</li>
+</ol>
+<div class="callout example" data-label="Rulet tekeri">
+<p>Dört kromozomun uygunluğu 8, 6, 4, 2; toplam 20. Seçilme olasılıkları \(0,4\), \(0,3\), \(0,2\), \(0,1\). Çekilen \(r = 0,65\) ikinci dilime düşer (\(0,4\) ile \(0,7\) arası). En kötünün de şansı vardır: içinde işe yarar bir parça olabilir.</p>
+</div>
+<h2 id="queens">Vezirleri evrimleştirmek</h2>
+<div data-widget="evolution"></div>
+<p>Mutasyonu 0 yapın: topluluk kısa sürede birbirinin aynısı olur, 28'e çoğu zaman varılamaz. 0,5 yapın: iyi parçalar da bozulur, ortalama hiç yükselmez. Mutasyon kaybolan genleri geri getirir; fazlası rastgele aramadır. En iyiyi bozulmadan sonraki kuşağa geçirmeye <strong>seçkincilik</strong> denir; araçtaki en iyi eğrisi bu yüzden hiç düşmez.</p>
+<div class="callout note" data-label="Her çiviye çekiç değil">
+<p>Aynı iş için en az çatışma yöntemi 200 hamle içinde 300 tahtadan 273'ünü çözüyor; genetik algoritma ise çoğu denemede 400 kuşakta bile bitiremiyor. Genetik algoritma, komşuluğu ve yapısı <em>bilinmeyen</em>, yalnız “şu ne kadar iyi?” diye sorulabilen işlerde anlamlıdır.</p>
+</div>
+<h2 id="tsp">Kodlama bozulursa</h2>
+<p>Turu şehir sırası olarak yazalım. Düz çaprazlama işe yaramaz: ABC|DE ile CDA|EB kesilince <strong>ABCEB</strong> çıkar; B iki kez, D hiç. Çocuğun geçerli kalması için <strong>sıra çaprazlaması</strong> kullanılır.</p>
+<div data-widget="tours"></div>
+<div class="callout example" data-label="Elle">
+<p>1. ebeveyn A B [C D E] F G, 2. ebeveyn D G B E A C F. Parça C D E yerinde kalır. 2. ebeveyni parçanın bittiği yerden (6. yer) okuyun: C F D G B E A. C, D, E atılır: F G B A. Bunları 6. yerden başlayıp başa sararak yazın: 6 F, 7 G, 1 B, 2 A. Çocuk: <strong>B A C D E F G</strong>.</p>
+</div>
+<h2 id="design">Uygunluğu yazmak</h2>
+<p>Rulet için uygunluk pozitif ve <em>büyük = iyi</em> olmalı. En kısa tur ararken \(1/\text{uzunluk}\) ya da \(\text{en uzun} - \text{uzunluk}\) kullanılır. Değerler birbirine çok yakınsa (1001 ile 1000) herkes eşit şansla seçilir; o zaman farkı büyütün ya da değere değil <em>sıraya</em> göre seçin.</p>
+<div class="callout warning" data-label="Kısıtları çiğneyen çocuk">
+<p>Üç yol var: geçersizi üretmeyen bir kodlama ve çaprazlama seçmek (en iyisi), bozulanı onarmak, ya da uygunluğundan ceza düşmek. Cezayı çok büyük yaparsanız geçerliye yakın iyi çözümler de ölür.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>Topluluktaki bütün kromozomlar aynı oldu ama çözüm kötü. Hangisi yardım eder?</p>
+<ol>
+<li data-why="Aynı iki ebeveynin çocuğu yine aynıdır.">Çaprazlama olasılığını artırmak</li>
+<li>Mutasyon olasılığını artırmak</li>
+<li data-why="Aynılığı daha da korur.">Daha çok seçkin saklamak</li>
+</ol>
+<div class="explain">Yeni gen yalnız mutasyonla (ya da yeni bireylerle) gelir.</div>
+</div>
+<div class="quiz" data-answer="1">
+<p>Uygunluklar 5, 3, 2. İkinci kromozomun seçilme olasılığı?</p>
+<ol>
+<li>0,3</li>
+<li data-why="Bu eşit şans olurdu.">0,33</li>
+<li data-why="Birinciye oranı değil, toplama oranı.">0,6</li>
+</ol>
+<div class="explain">\(3 / 10\).</div>
+</div>
+<div data-widget="drill" data-topic="genetic"></div>
+
+</div></main>
+</body>
+</html>

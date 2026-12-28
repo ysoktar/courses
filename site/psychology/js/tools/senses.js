@@ -1,0 +1,133 @@
+// Experiments on the reader's own senses: the just noticeable difference, detection, tones, direction of sound, grouping, depth, illusions.
+import { h, t, tool, slider, choice, select, button, show, chart, sample, stats } from "../../../shared/js/ui.js";
+import { randomFrom } from "../../../shared/js/practice.js";
+import { outcomes, sensitivity } from "../lib/method.js";
+import { fmt, live, s, still, svg } from "../lib/draw.js";
+
+const r = randomFrom(), pct = (x, d = 0) => t(`%${(100 * x).toFixed(d).replace(".", ",")}`, `${(100 * x).toFixed(d)}%`);
+
+/** Which line is longer? A staircase for a short and a long line; the difference is made smaller after two right answers. */
+export function jnd(host) {
+  const out = h("div", { class: "tool-body" }), BASES = [60, 240], TRIALS = 12;
+  const start = () => {
+    const runs = BASES.map((base) => ({ base, step: 0.2, streak: 0, done: 0, levels: [] })), next = () => {
+      const open = runs.filter((q) => q.done < TRIALS); if (!open.length) { end(); return; }
+      const q = r.pick(open), extra = q.base * q.step, first = r.pick([true, false]), a = q.base + (first ? extra : 0), b = q.base + (first ? 0 : extra), shift = [r.num(0, 60, 1), r.num(0, 60, 1)], total = runs.reduce((n, x) => n + x.done, 0);
+      const say = (upper) => { const ok = upper === first; q.levels.push(q.step); q.done++; if (ok) { q.streak++; if (q.streak === 2) { q.streak = 0; q.step = Math.max(0.006, q.step * 0.6); } } else { q.streak = 0; q.step = Math.min(0.4, q.step / 0.6); } next(); };
+      show(out, svg(340, 110, t("İki çizgi", "Two lines"), s("rect", { x: 10 + shift[0] / 2, y: 30, width: a, height: 4, class: "ink" }), s("rect", { x: 10 + shift[1] / 2, y: 80, width: b, height: 4, class: "ink" })), h("div", { class: "acts" }, button(t("Üstteki uzun", "Upper is longer"), () => say(true)), button(t("Alttaki uzun", "Lower is longer"), () => say(false))), h("p", { class: "small muted" }, `${total + 1} / ${TRIALS * 2}`));
+      if (total) out.querySelector("button").focus({ preventScroll: true });
+    };
+    next();
+    const end = () => { const got = runs.map((q) => { const last = q.levels.slice(-6); return last.reduce((x, y) => x + y, 0) / last.length; }); show(out, stats(runs.map((q, i) => [t(`${i ? "Uzun" : "Kısa"} çizgi (${q.base} birim)`, `${i ? "Long" : "Short"} line (${q.base} units)`), t(`${fmt(q.base * got[i], 2)} birim`, `${fmt(q.base * got[i], 2)} units`), t(`oran: ${pct(got[i], 1)}`, `ratio: ${pct(got[i], 1)}`)])), h("p", { class: "say" }, t("Weber yasası şunu bekler: uzun çizgide fark edilen miktar daha büyük, oran ise ikisinde benzer. 24 deneme az olduğundan sonucunuz oynayabilir.", "Weber's law expects this: the noticeable amount is larger for the long line, while the ratio is similar for both. With 24 trials your result may wobble.")), button(t("Yeniden", "Again"), start)); };
+  };
+  tool(host, { title: t("Kendi fark eşiğinizi ölçün", "Measure your own difference threshold"), sub: t("Hangi çizgi daha uzun? 24 kısa deneme; emin değilseniz tahmin edin.", "Which line is longer? 24 short trials; guess when you are not sure."), body: [out] });
+  show(out, button(t("Başla", "Start"), start, "primary"));
+}
+/** The size of the smallest noticeable step grows with the stimulus. */
+export function weber(host) {
+  const K = { weight: [0.02, t("ağırlık (yaklaşık 1/50)", "weight (about 1/50)"), "g", 100, 5000], light: [0.017, t("ışık (yaklaşık 1/60)", "light (about 1/60)"), "", 10, 1000], tone: [0.003, t("ses frekansı (yaklaşık 1/333)", "pitch (about 1/333)"), "Hz", 200, 4000], salt: [0.2, t("tuz tadı (yaklaşık 1/5)", "saltiness (about 1/5)"), "g", 1, 50] }, out = live(); let key = "weight", level = 0.3;
+  const paint = () => { const [k, , unit, lo, hi] = K[key], v = lo + level * (hi - lo); show(out, stats([[t("Başlangıç uyarıcısı", "Standard stimulus"), `${fmt(v, 3)} ${unit}`], [t("Ancak fark edilen fark (JND)", "Just noticeable difference (JND)"), `${fmt(v * k, 2)} ${unit}`, `${fmt(k, 2)} × ${fmt(v, 3)}`, true], [t("Farkı duyuran yeni değer", "First value that feels different"), `${fmt(v * (1 + k), 4)} ${unit}`]])); };
+  tool(host, { title: t("Weber yasası", "Weber's law"), sub: t("Uyarıcıyı büyütün: oran sabit kalır, gereken fark büyür.", "Make the stimulus stronger: the ratio stays, the difference needed grows."), controls: [select({ label: t("Duyu", "Sense"), options: Object.entries(K).map(([k, v]) => [k, v[1]]), value: key, onChange: (v) => { key = v; paint(); } }).el, slider({ label: t("uyarıcının şiddeti", "strength of the stimulus"), min: 0, max: 1, step: 0.01, value: level, format: (v) => pct(v), onInput: (v) => { level = v; paint(); } }).el], body: [out], note: t("Oranlar klasik ders kitabı değerleridir; kişiye ve koşula göre değişir.", "The ratios are classic textbook values; they change with person and conditions.") });
+  paint();
+}
+
+export function sdt(host) {
+  const out = live(), bell = (m) => (x) => Math.exp(-((x - m) ** 2) / 2) / Math.sqrt(2 * Math.PI);
+  const paint = () => {
+    const d = sens.value, c = crit.value, q = outcomes(d, c), cell = (name, v, good) => h("td", { class: good ? "good" : "bad" }, h("b", {}, name), ` ${pct(v)}`), b = sensitivity(Math.min(0.9999, Math.max(1e-4, q.hit)), Math.min(0.9999, Math.max(1e-4, q.alarm))).bias;
+    show(out, chart({ x: { label: t("içteki duyumun şiddeti", "strength of the inner sensation"), min: -3.5, max: 6.5 }, y: { label: t("sıklık", "frequency"), min: 0, max: 0.45 }, series: [{ name: t("yalnız gürültü", "noise only"), color: "var(--s1)", points: sample(bell(0), -3.5, 6.5) }, { name: t("sinyal + gürültü", "signal + noise"), color: "var(--s2)", points: sample(bell(d), -3.5, 6.5) }], guides: [{ x: c, label: t("ölçüt: sağı “var”", "criterion: right of it “yes”") }], height: 240 }),
+      h("div", { class: "scroll-x", tabindex: 0 }, h("table", { class: "tab sdt" }, h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, t("“var” dedi", "said “yes”")), h("th", {}, t("“yok” dedi", "said “no”")))), h("tbody", {}, h("tr", {}, h("th", {}, t("sinyal vardı", "signal present")), cell(t("isabet (hit)", "hit"), q.hit, true), cell(t("kaçırma (miss)", "miss"), q.miss)), h("tr", {}, h("th", {}, t("sinyal yoktu", "signal absent")), cell(t("yanlış alarm (false alarm)", "false alarm"), q.alarm), cell(t("doğru ret (correct rejection)", "correct rejection"), q.reject, true))))),
+      h("p", { class: "say" }, Math.abs(b) < 0.15 ? t("Ölçüt ortada: yanlılık yok denecek kadar az.", "The criterion is in the middle: almost no bias.") : b < 0 ? t("“Var” demeye yatkın: isabet artar, ama yanlış alarm da artar.", "Inclined to say “yes”: more hits, but more false alarms too.") : t("“Yok” demeye yatkın: yanlış alarm azalır, ama daha çok sinyal kaçar.", "Inclined to say “no”: fewer false alarms, but more signals are missed.")));
+  };
+  const sens = slider({ label: t("Duyarlılık d′", "Sensitivity d′"), min: 0, max: 4, step: 0.1, value: 1.5, format: (v) => fmt(v, 2), onInput: paint }), crit = slider({ label: t("Ölçüt (criterion)", "Criterion"), min: -2, max: 5, step: 0.1, value: 0.8, format: (v) => fmt(v, 2), onInput: paint });
+  const go = (v) => { crit.value = v; paint(); };
+  tool(host, { title: t("Sinyal mi, gürültü mü?", "Signal or noise?"), sub: t("Ölçütü kaydırın: isabet ve yanlış alarm birlikte oynar. Duyarlılığı artırın: ikisi ayrılır.", "Move the criterion: hits and false alarms move together. Raise the sensitivity: they part."), controls: [sens.el, crit.el, h("div", { class: "acts" }, button(t("“Tümörü kaçırma!”", "“Don't miss a tumour!”"), () => go(-0.4)), button(t("“Boş yere alarm verme!”", "“No false alarms!”"), () => go(2.4)))], body: [out] });
+  paint();
+}
+
+let audio;
+const sound = () => { audio ??= new (window.AudioContext ?? window.webkitAudioContext)(); audio.resume(); return audio; };
+/** Where along the basilar membrane a frequency peaks, 0 at the far end (low), 1 at the oval window (high): Greenwood's function. */
+export const place = (f) => Math.min(1, Math.max(0, Math.log10(f / 165.4 + 0.88) / 2.1));
+const MIX = { pure: [1], flute: [1, 0.25, 0.08], violin: [1, 0.7, 0.55, 0.4, 0.3, 0.2, 0.15] };
+export function tone(host) {
+  const out = live(); let mix = "pure";
+  const note = (k) => 20 * 2 ** (k / 12), wave = (p) => MIX[mix].reduce((q, a, i) => q + a * Math.sin(2 * Math.PI * (i + 1) * p), 0) / MIX[mix].reduce((a, b) => a + b, 0);
+  const paint = () => {
+    const f = note(fr.value), a = am.value, x = 50 + place(f) * 420, W = 500;
+    show(out, svg(W, 150, t("Ses dalgası, 10 milisaniye", "The sound wave, 10 milliseconds"), s("line", { x1: 10, x2: 490, y1: 75, y2: 75, class: "ch-axis" }), s("path", { d: `M${Array.from({ length: 1201 }, (_, i) => `${(10 + i * 0.4).toFixed(1)} ${(75 - 62 * a * wave((f * i * 0.01) / 1200)).toFixed(1)}`).join("L")}`, class: "wave" })),
+      svg(W, 96, t("Baziler zarın açılmış hâli", "The basilar membrane unrolled"), s("path", { d: "M50 20L470 35V51L50 66Z", class: "cell" }), s("ellipse", { cx: x, cy: 43, rx: 24, ry: 17, class: "hotspot" }), s("text", { x: 470, y: 86, class: "ch-note", "text-anchor": "end" }, t("oval pencere: tiz", "oval window: high")), s("text", { x: 50, y: 86, class: "ch-note" }, t("uç: pes", "far end: low"))),
+      stats([[t("Frekans → perde (pitch)", "Frequency → pitch"), `${fmt(f, 3)} Hz`], [t("Genlik → gürlük (loudness)", "Amplitude → loudness"), pct(a)], [t("Dalga biçimi → tını (timbre)", "Wave shape → timbre"), MIX[mix].length === 1 ? t("tek sinüs", "one sine") : t(`${MIX[mix].length} bileşen`, `${MIX[mix].length} components`)]]),
+      h("p", { class: "say" }, f < 500 ? t("Pes ses: zar neredeyse baştan sona titrer, yer pek bilgi vermez. Burada frekans kuramı daha başarılıdır.", "A low tone: nearly the whole membrane moves and the place says little. Here frequency theory does better.") : f < 4000 ? t("Orta bölge: hem yer hem frekans (nöronlar sırayla ateşleyerek, volley ilkesi) bilgi verir.", "The middle range: both place and frequency (neurons firing in turns, the volley principle) carry information.") : t("Tiz ses: nöronlar bu kadar hızlı ateşleyemez; perdeyi zarın yeri söyler (yer kuramı).", "A high tone: neurons cannot fire this fast; the place on the membrane tells the pitch (place theory).")));
+  };
+  const play = () => { const c = sound(), g = c.createGain(), f = note(fr.value), now = c.currentTime, sum = MIX[mix].reduce((a, b) => a + b, 0); g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.18 * am.value, now + 0.05); g.gain.setValueAtTime(0.18 * am.value, now + 1.1); g.gain.linearRampToValueAtTime(0, now + 1.2); g.connect(c.destination); MIX[mix].forEach((a, i) => { if (f * (i + 1) > 20000) return; const o = c.createOscillator(), v = c.createGain(); v.gain.value = a / sum; o.frequency.value = f * (i + 1); o.connect(v).connect(g); o.start(now); o.stop(now + 1.25); }); };
+  const fr = slider({ label: t("Frekans", "Frequency"), min: 0, max: 118, step: 1, value: 53, format: (v) => `${fmt(note(v), 3)} Hz`, onInput: paint }), am = slider({ label: t("Genlik", "Amplitude"), min: 0.1, max: 1, step: 0.05, value: 0.7, format: (v) => pct(v), onInput: paint });
+  tool(host, { title: t("Bir ses, üç boyut", "One sound, three dimensions"), sub: t("Sesi kısık başlatın. Aynı frekansta tınıyı değiştirip dinleyin.", "Start with the volume low. Change the timbre at the same frequency and listen."), controls: [fr.el, am.el, choice({ label: t("Tını", "Timbre"), options: [["pure", t("saf ton", "pure tone")], ["flute", t("yumuşak", "soft")], ["violin", t("zengin", "rich")]], value: mix, onChange: (v) => { mix = v; paint(); } }).el, button(t("▶ Dinle", "▶ Listen"), play, "primary")], body: [out] });
+  paint();
+}
+/** The time between the ears tells the direction. */
+export function direction(host) {
+  const out = live(), delay = (deg) => { const a = (Math.abs(deg) * Math.PI) / 180; return (Math.sign(deg) * 0.0875 * (a + Math.sin(a))) / 343 * 1e6; };
+  const paint = () => { const g = angle.value, d = delay(g), a = (g * Math.PI) / 180, x = 200 + 130 * Math.sin(a), y = 165 - 130 * Math.cos(a); show(out, svg(400, 210, t("Baş, kulaklar ve ses kaynağı", "The head, the ears and the source"), s("circle", { cx: 200, cy: 165, r: 36, class: "cell" }), s("path", { d: "M192 130L200 118L208 130", class: "cell" }), [[164, 165], [236, 165]].map(([ex, ey]) => [s("line", { x1: x, y1: y, x2: ex, y2: ey, class: "p-mean thin" }), s("circle", { cx: ex, cy: ey, r: 6, class: "p-hi" })]), s("circle", { cx: x, cy: y, r: 11, class: "hotspot" })), stats([[t("Kulaklar arası süre farkı", "Time between the ears"), `${fmt(Math.abs(d), 3)} µs`, Math.abs(d) < 1 ? t("ikisine aynı anda", "both at once") : d > 0 ? t("önce sağ kulağa", "right ear first") : t("önce sol kulağa", "left ear first"), true]])); };
+  const play = () => { const c = sound(), d = delay(angle.value) / 1e6, m = c.createChannelMerger(2), b = c.createBuffer(1, c.sampleRate * 0.5, c.sampleRate), z = b.getChannelData(0); for (let i = 0; i < z.length; i++) z[i] = Math.floor(i / (c.sampleRate * 0.125)) * c.sampleRate * 0.125 + 200 > i ? (Math.random() - 0.5) * 0.5 : 0; const src = c.createBufferSource(); src.buffer = b; [Math.max(0, d), Math.max(0, -d)].forEach((q, i) => { const e = c.createDelay(0.01); e.delayTime.value = q; src.connect(e).connect(m, 0, i); }); m.connect(c.destination); src.start(); };
+  const angle = slider({ label: t("Ses kaynağının yönü", "Direction of the source"), min: -90, max: 90, step: 5, value: 45, format: (v) => (v === 0 ? t("tam karşı", "straight ahead") : `${Math.abs(v)}° ${v > 0 ? t("sağ", "right") : t("sol", "left")}`), onInput: paint });
+  tool(host, { title: t("Ses nereden geldi?", "Where did the sound come from?"), sub: t("Kulaklıkla dinleyin: iki kulağa giden sesin tek farkı bu birkaç yüz mikrosaniyedir.", "Use headphones: these few hundred microseconds are the only difference between the ears."), controls: [angle.el, button(t("▶ Dinle (kulaklık)", "▶ Listen (headphones)"), play, "primary")], body: [out] });
+  paint();
+}
+
+/** Dots, arcs and lines that fall into groups by themselves. */
+export function gestalt(host) {
+  const LAWS = {
+    proximity: [t("yakınlık", "proximity"), t("Satırların arası açıldıkça noktalar satır olur; sütunların arası açılınca sütun.", "As the rows move apart the dots become rows; as the columns move apart, columns."), t("aralık", "gap"), (v) => { const dx = 44 - 20 * v, dy = 24 + 20 * v; return Array.from({ length: 36 }, (_, i) => s("circle", { cx: 200 + ((i % 6) - 2.5) * dx, cy: 125 + (Math.floor(i / 6) - 2.5) * dy * 0.85, r: 6, class: "ink" })); }],
+    similarity: [t("benzerlik", "similarity"), t("Aralıklar eşit; yine de benzeyenler bir araya gelir.", "The gaps are equal, and still like joins like."), t("renk farkı", "difference in colour"), (v) => Array.from({ length: 36 }, (_, i) => { const c = i % 6, y = Math.floor(i / 6), odd = c % 2; return s(odd ? "rect" : "circle", { ...(odd ? { x: 200 + (c - 2.5) * 34 - 6, y: 125 + (y - 2.5) * 34 - 6, width: 12, height: 12, rx: 6 * (1 - v) } : { cx: 200 + (c - 2.5) * 34, cy: 125 + (y - 2.5) * 34, r: 6 }), class: "ink", style: odd ? { fill: `color-mix(in oklab, var(--accent) ${Math.round(100 * v)}%, var(--text))` } : {} }); })],
+    continuation: [t("iyi devam", "good continuation"), t("Ortadan geçen iki yumuşak eğri görürsünüz, köşeli iki parça değil. Aradaki boşluğu açın; eğriler yine sürer.", "You see two smooth curves crossing, not two pieces with corners. Widen the gap; the curves still go on."), t("ortadaki boşluk", "gap in the middle"), (v) => [s("path", { d: "M50 60C150 60 250 190 350 190", class: "stroke" }), s("path", { d: "M50 190C150 190 250 60 350 60", class: "stroke" }), s("circle", { cx: 200, cy: 125, r: 2 + 34 * v, class: "hole" })]],
+    closure: [t("kapanma", "closure"), t("Boşluklar büyüse de bir süre daha daire ve kare görürsünüz.", "Even as the gaps grow you go on seeing a circle and a square for a while."), t("eksik parça", "missing part"), (v) => [s("circle", { cx: 120, cy: 125, r: 56, class: "stroke", pathLength: 60, "stroke-dasharray": `${10 * (1 - 0.8 * v)} ${8 * v}` }), s("rect", { x: 230, y: 70, width: 110, height: 110, class: "stroke", pathLength: 80, "stroke-dasharray": `${10 * (1 - 0.8 * v)} ${8 * v}`, "stroke-dashoffset": -4 * v })]],
+    fate: [t("ortak kader", "common fate"), t("Dururken hiçbir şey görünmez. “Oynat” deyin: birlikte kayan noktalar bir biçim olur.", "Nothing shows while it is still. Press “Move”: the dots that glide together become a shape."), t("kayma", "shift"), null],
+  };
+  let law = host.dataset.law ?? "proximity", at = 0.5, raf = 0; const out = h("div"), say = h("p", { class: "say", "aria-live": "polite" });
+  const dots = Array.from({ length: 170 }, () => [r.num(10, 390, 1), r.num(8, 242, 1)]), inShape = ([x, y]) => (x > 130 && x < 180 && y > 50 && y < 200) || (x >= 180 && x < 270 && y > 100 && y < 150);
+  const paint = () => { const [, , , draw] = LAWS[law]; show(out, svg(400, 250, LAWS[law][0], draw ? draw(at) : dots.map((p) => { const m = inShape(p); return s("circle", { cx: p[0] + (m ? 26 * (at - 0.5) : 0), cy: p[1], r: 2.6, class: "ink" }); }))); };
+  const amount = slider({ label: " ", min: 0, max: 1, step: 0.02, value: at, format: (v) => pct(v), onInput: (v) => { cancelAnimationFrame(raf); at = v; paint(); } });
+  const move = button(t("Oynat", "Move"), () => { cancelAnimationFrame(raf); const t0 = performance.now(); const go = (now) => { at = 0.5 + 0.5 * Math.sin((now - t0) / (still() ? 900 : 380)); paint(); if (now - t0 < 6000 && host.isConnected) raf = requestAnimationFrame(go); }; raf = requestAnimationFrame(go); });
+  const load = (v) => { cancelAnimationFrame(raf); law = v; at = 0.5; amount.value = at; say.textContent = LAWS[v][1]; amount.el.querySelector(".ctl-label span").textContent = LAWS[v][2]; move.hidden = v !== "fate"; paint(); };
+  tool(host, { title: t("Gestalt yasaları", "The Gestalt laws"), sub: t("Kaydırıcıyı oynatıp gruplamanın ne zaman döndüğünü izleyin.", "Move the slider and watch when the grouping flips."), controls: [choice({ label: t("Yasa", "Law"), options: Object.entries(LAWS).map(([k, v]) => [k, v[0]]), value: law, onChange: load }).el, amount.el, move], body: [out, say] });
+  load(law);
+}
+
+/** Depth cues, one switch each. */
+export function cues(host) {
+  const NAMES = { size: t("göreli büyüklük", "relative size"), over: t("örtme (interposition)", "interposition"), line: t("doğrusal perspektif", "linear perspective"), grain: t("doku gradyanı", "texture gradient") }, on = new Set(), out = h("div"); let side = 0;
+  const tree = (x, y, k, c) => s("g", { transform: `translate(${x} ${y}) scale(${k})` }, s("rect", { x: -5, y: -30, width: 10, height: 30, class: "trunk" }), s("path", { d: "M-34-26L0-110L34-26Z", class: `leaf ${c}` }));
+  const paint = () => {
+    const near = on.has("size") ? 1.45 : 1, far = on.has("size") ? 0.6 : 1, mid = 1, x = on.has("over") ? [190, 240, 285] : [90, 250, 410], y = on.has("line") || on.has("grain") ? [250, 205, 172] : [210, 210, 210], p = [side * 46, side * 20, side * 7];
+    const t3 = () => tree(x[2] - p[2], y[2], far, "l3"), t2 = () => tree(x[1] - p[1], y[1], mid, "l2"), t1 = () => tree(x[0] - p[0], y[0], near, "l1");
+    show(out, svg(500, 270, t("Üç ağaç", "Three trees"), s("rect", { x: 0, y: 0, width: 500, height: 270, class: "sky" }), on.has("grain") && Array.from({ length: 11 }, (_, i) => { const q = i / 10, yy = 148 + 120 * q * q; return Array.from({ length: Math.round(44 - 34 * q) }, (_, k) => s("ellipse", { cx: (k + 0.5) * (500 / Math.round(44 - 34 * q)) + (i % 2) * 5, cy: yy, rx: 1.2 + 7 * q, ry: 0.7 + 2.6 * q, class: "pebble" })); }), on.has("line") && [s("path", { d: "M250 140L40 270H460Z", class: "road" }), s("path", { d: "M250 140L250 270", class: "road-line" })], t3(), t2(), t1()));
+  };
+  const boxes = Object.entries(NAMES).map(([k, name]) => h("label", { class: "tick" }, h("input", { type: "checkbox", onchange: (e) => { if (e.target.checked) on.add(k); else on.delete(k); paint(); } }), " ", name));
+  tool(host, { title: t("Düz bir resme derinlik katın", "Add depth to a flat picture"), sub: t("Hiçbiri işaretli değilken üç ağaç yan yanadır. İpuçlarını tek tek açın.", "With nothing ticked the three trees stand side by side. Switch the cues on one at a time."), controls: [h("div", { class: "ticks", role: "group", "aria-label": t("Resimsel ipuçları", "Pictorial cues") }, boxes), slider({ label: t("başınızı kaydırın (hareket paralaksı)", "move your head (motion parallax)"), min: -1, max: 1, step: 0.05, value: 0, format: (v) => (Math.abs(v) < 0.03 ? t("orta", "centre") : v > 0 ? t("sağ", "right") : t("sol", "left")), onInput: (v) => { side = v; paint(); } }).el], body: [out], note: t("Başınız sağa kayınca yakındaki ağaç sola çok, uzaktaki az kayar.", "When your head moves right the near tree slides far to the left, the distant one only a little.") });
+  paint();
+}
+
+/** Set the two to look equal; then see what they really are. */
+export function illusion(host) {
+  const head = (x, y, dir) => s("path", { d: `M${x + 18 * dir} ${y - 14}L${x} ${y}L${x + 18 * dir} ${y + 14}`, class: "stroke" }), ring = (x, y, big, n) => Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n, d = big ? 66 : 36; return s("circle", { cx: x + d * Math.cos(a), cy: y + d * Math.sin(a), r: big ? 25 : 8, class: "other" }); });
+  const KIND = {
+    muller: ["Müller-Lyer", 160, [90, 230], (v) => [s("line", { x1: 60, x2: 220, y1: 70, y2: 70, class: "stroke" }), head(60, 70, 1), head(220, 70, -1), s("line", { x1: 60, x2: 60 + v, y1: 170, y2: 170, class: "stroke" }), head(60, 170, -1), head(60 + v, 170, 1)], t("Alttaki çizgiyi üsttekiyle eşit görünene dek ayarlayın.", "Adjust the lower line until it looks equal to the upper one."), t("Dışa açılan uçlar çizgiyi uzun gösterir; çoğu kişi alttakini kısa bırakır.", "Wings that open outwards make a line look longer; most people leave the lower one too short.")],
+    ebbing: ["Ebbinghaus (Titchener)", 22, [12, 34], (v) => [ring(120, 120, true, 6), s("circle", { cx: 120, cy: 120, r: 22, class: "bull" }), ring(330, 120, false, 8), s("circle", { cx: 330, cy: 120, r: v, class: "bull" })], t("Sağdaki orta daireyi soldakiyle eşit görünene dek ayarlayın.", "Adjust the right centre circle until it looks equal to the left one."), t("Küçük komşular ortadakini büyük gösterir.", "Small neighbours make the one in the middle look large.")],
+    upright: [t("dikey-yatay", "vertical-horizontal"), 180, [90, 230], (v) => [s("line", { x1: 160, x2: 340, y1: 232, y2: 232, class: "stroke" }), s("line", { x1: 250, x2: 250, y1: 232, y2: 232 - v, class: "stroke" })], t("Dikey çizgiyi yatayla eşit görünene dek ayarlayın.", "Adjust the upright line until it looks equal to the flat one."), t("Dikey ve bölen çizgi olduğundan uzun görünür; çoğu kişi onu kısa bırakır.", "An upright line that divides another looks longer than it is; most people leave it too short.")],
+    light: [t("parlaklık karşıtlığı", "lightness contrast"), 128, [60, 200], (v) => [s("rect", { x: 20, y: 30, width: 220, height: 190, style: { fill: "rgb(30,30,30)" } }), s("rect", { x: 260, y: 30, width: 220, height: 190, style: { fill: "rgb(225,225,225)" } }), s("rect", { x: 95, y: 90, width: 70, height: 70, style: { fill: "rgb(128,128,128)" } }), s("rect", { x: 335, y: 90, width: 70, height: 70, style: { fill: `rgb(${v},${v},${v})` } })], t("Sağdaki küçük kareyi soldakiyle aynı gri görünene dek ayarlayın.", "Adjust the small square on the right until its grey looks the same as the left one."), t("Koyu zeminde gri daha açık görünür; beyin parlaklığı komşulara göre okur.", "Grey looks lighter on a dark ground; the brain reads lightness against the neighbours.")],
+  };
+  let kind = "muller", value; const pic = h("div"), say = live(), ask = h("p", {});
+  const paint = () => show(pic, svg(500, 250, KIND[kind][0], KIND[kind][3](value)));
+  const slide = slider({ label: t("ayar", "adjust"), min: 0, max: 1, step: 0.005, value: 0.1, format: () => "", onInput: (v) => { const [lo, hi] = KIND[kind][2]; value = Math.round((lo + v * (hi - lo)) * 2) / 2; paint(); } });
+  const load = (k) => { kind = k; const from = r.pick([0.06, 0.94]); slide.value = from; const [lo, hi] = KIND[k][2]; value = Math.round(lo + from * (hi - lo)); ask.textContent = KIND[k][4]; show(say); paint(); };
+  tool(host, { title: t("Yanılsamanızı ölçün", "Measure your illusion"), sub: t("Göz kararı ayarlayın, sonra ölçün.", "Adjust by eye, then measure."), controls: [select({ label: t("Yanılsama", "Illusion"), options: Object.entries(KIND).map(([k, v]) => [k, v[0]]), value: kind, onChange: load }).el, slide.el, button(t("Ölç", "Measure"), () => { const goal = KIND[kind][1], off = (value - goal) / goal; show(say, stats([[t("Eşit olan değer", "The equal value"), fmt(goal, 3)], [t("Sizin ayarınız", "Your setting"), fmt(value, 3), `${off > 0 ? "+" : "−"}${pct(Math.abs(off), 1)}`, true]]), h("p", { class: "say" }, Math.abs(off) < 0.015 ? t("Neredeyse tam eşit! ", "Almost exactly equal! ") : "", KIND[kind][5])); }, "primary")], body: [ask, pic, say] });
+  load(kind);
+}
+/** The same strokes, a letter or a number by their neighbours. */
+export function context(host) {
+  let which = null; const out = h("div"), say = h("p", { class: "say", "aria-live": "polite" });
+  const paint = () => { const glyph = (x, y) => s("path", { d: `M${x} ${y - 28}V${y + 28}M${x + 14} ${y - 26}C${x + 48} ${y - 32} ${x + 46} ${y - 2} ${x + 20} ${y}C${x + 54} ${y + 1} ${x + 48} ${y + 34} ${x + 14} ${y + 26}`, class: "stroke thick" }), big = (x, text) => s("text", { x, y: 92, class: "bigletter", "text-anchor": "middle" }, text); show(out, svg(400, 140, t("Ortadaki işaret", "The sign in the middle"), glyph(180, 70), which === "letters" && [big(90, "A"), big(320, "C")], which === "numbers" && [big(90, "12"), big(320, "14")])); say.textContent = which === "letters" ? t("Komşular harf: ortadakini B okudunuz.", "The neighbours are letters: you read a B.") : which === "numbers" ? t("Komşular sayı: aynı çizgileri 13 okudunuz.", "The neighbours are numbers: you read the same strokes as 13.") : t("Bu nedir? Karar verdikten sonra komşularını getirin.", "What is this? Make up your mind, then bring in the neighbours."); };
+  tool(host, { title: t("Aynı çizgiler, iki okuma", "The same strokes, two readings"), sub: t("Ortadaki çizim hiç değişmez.", "The drawing in the middle never changes."), controls: [choice({ label: t("Komşular", "Neighbours"), options: [[null, t("yok", "none")], ["letters", t("harfler", "letters")], ["numbers", t("sayılar", "numbers")]], value: null, onChange: (v) => { which = v; paint(); } }).el], body: [out, say] });
+  paint();
+}

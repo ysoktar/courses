@@ -150,6 +150,13 @@ export const COURSES = [
     logo: '<path d="M14 4v13M14 17L4 23M14 17l10 6" stroke="var(--text-2)" stroke-width="1.800" stroke-linecap="round" fill="none"/><path d="M5.500 9c2.500 9 14.500 9 17 0" fill="none" stroke="var(--accent)" stroke-width="2.400" stroke-linecap="round"/><ellipse cx="14" cy="9" rx="8.500" ry="2.800" fill="none" stroke="var(--accent)" stroke-width="2"/>',
   },
   {
+    id: "differential-equations", code: "MAT 202", layout: "suffix", accent: ["#a03f1c", "#f7a987"],
+    title: "Diferansiyel Denklemler", title_en: "Differential Equations", brand: "Dif. Denklemler", brand_en: "Diff. Equations",
+    desc: "Yön alanından Laplace dönüşümüne otuz dokuz konu; eğriyi alana bırakın, yayı titreştirin, faz düzleminde yürüyün, çözümünüzü yazıp denkleme koydurun.",
+    desc_en: "Thirty-nine topics from direction fields to the Laplace transform; drop a curve into the field, shake the spring, walk in the phase plane, type your solution and have it put into the equation.",
+    logo: '<path d="M4 8l4 2M4 15l4-2M4 22l4-4M12 6.500l4 .500M12 24l4-3M20 5l4-1M20 13l4-.500M20 21l4-1" stroke="var(--text-2)" stroke-width="1.700" stroke-linecap="round"/><path d="M4 24C12 23 11 12 16 10.500S21 9.500 24.500 8.500" fill="none" stroke="var(--accent)" stroke-width="2.600" stroke-linecap="round"/><circle cx="13" cy="15" r="2.400" fill="var(--accent)"/>',
+  },
+  {
     id: "psychology", code: "PSİ 103", layout: "suffix", accent: ["#8c3f79", "#e2a3d1"],
     title: "Psikolojiye Giriş", title_en: "Introduction to Psychology", brand: "Psikoloji", brand_en: "Psychology",
     desc: "Araştırma yöntemlerinden belleğe, nörondan yapay zekâya kırk üç konu; klasik deneyleri kendi üzerinizde yapın, Skinner kutusunda kola siz basın.",

@@ -1,23 +1,23 @@
-// What the questions of this course are made of: exact values and formulas that are typed in, choices, facts and statements.
-import { t } from "../../../shared/js/ui.js";
-import { G, choose } from "../../../shared/js/questions.js";
-import { claims, facts } from "../../../shared/js/lp/questions.js";
-import { compile, diff, parse, same, steps as derive, tex, value } from "../../../shared/js/calc/expr.js";
-import { explain } from "../../../shared/js/calc/input.js";
-import { stepLines } from "../lib/words.js";
+// What the questions of the calculus courses are made of: exact values and formulas that are typed in, choices, facts and statements.
+import { t } from "../ui.js";
+import { G, choose } from "../questions.js";
+import { claims, facts } from "../lp/questions.js";
+import { compile, diff, parse, same, steps as derive, tex, value } from "./expr.js";
+import { explain } from "./input.js";
+import { stepLines } from "./words.js";
 
 export { t, G, choose, parse, diff, tex };
 export const M = (s) => `\\(${s}\\)`, T = (s, vars) => tex(typeof s === "string" ? parse(s, vars) : s);
 export const F = (page, rows) => G(page, "Bilgi ve neden", "Facts and reasons", facts(rows)), C = (page, rows) => G(page, "Doğru mu, yanlış mı?", "True or false?", claims(rows));
 const ast = (a, vars) => (typeof a === "string" ? parse(a, vars) : a);
-const reading = (f) => (typed) => { try { return f(ast(typed)); } catch (e) { if (e.code === undefined) throw e; return { ok: null, say: explain(e) }; } };
+const reading = (f, vars) => (typed) => { try { return f(ast(typed, vars)); } catch (e) { if (e.code === undefined) throw e; return { ok: null, say: explain(e, vars) }; } };
 const near = (x, y, tol) => Math.abs(x - y) <= tol * Math.max(1, Math.abs(y));
 
-/** An exact value: 7/6, sqrt(3)/2, pi/4, ln(3)/2. A decimal that is rounded well is right too. The last step is work = answer. */
+/** An exact value: 7/6, sqrt(3)/2, pi/4, ln(3)/2. A decimal that is rounded well is right too. The last step is work = answer; an answer given as a decimal stays one. */
 export function val(q, answer, steps, work) {
   const a = ast(String(answer), ""), y = value(a);
   if (!Number.isFinite(y)) throw new Error(`no value: ${answer}`);
-  return { q, answer: a, value: y, steps: [...steps, M(`${work} = ${tex(a)}`)], judge: (typed) => {
+  return { q, answer: a, value: y, steps: [...steps, M(`${work ? `${work} = ` : ""}${/^-?\d+\.\d+$/.test(answer) ? answer : tex(a)}`)], judge: (typed) => {
     let b; try { b = ast(typed, ""); } catch (e) { return { ok: null, say: e.code === "letter" ? t("Cevap bir sayı: 7/6, sqrt(3)/2, pi/4 ya da ln 3 gibi yazın.", "The answer is a number: type 7/6, sqrt(3)/2, pi/4 or ln 3.") : explain(e) }; }
     const x = value(b);
     if (near(x, y, 1e-9)) return { ok: true };
@@ -27,21 +27,21 @@ export function val(q, answer, steps, work) {
     return { ok: false, say: t("Yeniden deneyin ya da çözümü açın.", "Try again or open the solution.") };
   } };
 }
-/** A formula in x; any way of writing it is right. */
-export function form(q, answer, steps, name = "y'") {
-  const a = ast(answer);
+/** A formula in x, or in the letters of vars; any way of writing it is right. */
+export function form(q, answer, steps, name = "y'", vars = "x") {
+  const a = ast(answer, vars);
   return { q, answer: a, steps: [...steps, M(`${name} = ${tex(a)}`)], judge: reading((b) => {
-    if (same(a, b)) return { ok: true };
-    const k = ratio(b, a);
+    if (same(a, b, vars)) return { ok: true };
+    const k = ratio(b, a, vars);
     if (k && value(k) === -1) return { ok: false, say: t("İşareti ters.", "The sign is wrong.") };
     if (k) return { ok: false, say: t(`Yalnız bir sabit çarpan yanlış: yazdığınız, doğrusunun ${M(tex(k))} katı.`, `Only a constant factor is wrong: yours is ${M(tex(k))} times the right one.`) };
     return { ok: false, say: t("Yeniden deneyin ya da çözümü açın.", "Try again or open the solution.") };
-  }) };
+  }, vars) };
 }
 /** The number k with a = k·b, as a formula, when it is a small fraction */
-function ratio(a, b) {
-  const f = compile(a), g = compile(b); let k = null;
-  for (const x of [0.419, 0.731, 1.173, 2.237, 3.671, -0.577, -1.367]) { const q = f(x) / g(x); if (!Number.isFinite(q)) continue; if (k === null) k = q; else if (Math.abs(q - k) > 1e-7 * Math.max(1, Math.abs(k))) return null; }
+function ratio(a, b, vars = "x") {
+  const f = compile(a, vars), g = compile(b, vars); let k = null;
+  for (const x of [0.419, 0.731, 1.173, 2.237, 3.671, -0.577, -1.367]) { const at = [...vars].map((_, i) => x * (1 + 0.37 * i)), q = f(...at) / g(...at); if (!Number.isFinite(q)) continue; if (k === null) k = q; else if (Math.abs(q - k) > 1e-7 * Math.max(1, Math.abs(k))) return null; }
   if (!k) return null;
   for (let d = 1; d <= 36; d++) if (Math.abs(Math.round(k * d) / d - k) < 1e-7) return parse(`${Math.round(k * d)}/${d}`);
   return null;

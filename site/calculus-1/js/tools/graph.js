@@ -5,7 +5,7 @@ import { formula } from "../../../shared/js/calc/input.js";
 import { live, plane, piText } from "../../../shared/js/calc/plane.js";
 import { m, n, nt } from "../../../shared/js/calc/math.js";
 import { exactly, gaps, signs as signsOf, zeros } from "../../../shared/js/calc/study.js";
-import { union } from "../lib/set.js";
+import { union } from "../../../shared/js/calc/set.js";
 
 const COLORS = ["var(--s1)", "var(--s2)", "var(--s3)"];
 

@@ -1,6 +1,6 @@
 // Topics 30–41: antiderivatives, the definite integral, methods of integration
-import { C, F, G, M, T, anti, b, choose, form, fr, sg, t, val } from "./ask.js";
-import { interval } from "../lib/set.js";
+import { C, F, G, M, T, anti, b, choose, form, fr, sg, t, val } from "../../../shared/js/calc/ask.js";
+import { interval } from "../../../shared/js/calc/set.js";
 
 const I = (lo, hi, f) => `\\int_{${lo}}^{${hi}} ${f}\\,dx`, par = (f) => `\\left(${T(f)}\\right)`, sub = (u, du) => M(`u = ${u}, \\quad du = ${du}`), plus = (x) => (x < 0 ? `- ${-x}` : `+ ${x}`), co = (x) => (x === 1 ? "" : x === -1 ? "-" : x);
 

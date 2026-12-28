@@ -20,16 +20,16 @@ Formüller klavyeden yazıldığı gibi okunur (`x^2 e^(-3x)`, `ln|x|`, `5pi/6`)
 site/calculus-1/
   <page>.html, <page>.en.html   the pages
   js/nav.js                     every page in reading order
-  js/lib/words.js               the names of the rules, steps of a derivative as text and as lists
-  js/lib/set.js                 intervals and unions
   js/sets.js                    the cards of the sorting tools
   js/tools/*.js                 the tools
-  js/drills/*.js                the question types: ask.js (what they are made of), limits.js (1–12), derivative.js (13–29), integral.js (30–41)
+  js/drills/*.js                the question types: limits.js (1–12), derivative.js (13–29), integral.js (30–41)
   js/mock-data.js, js/glossary-data.js
 site/shared/js/calc/            shared by the mathematics courses
   expr.js                       formulas: reading, exact arithmetic, typesetting, derivatives with steps, comparing
   study.js                      zeros, signs, gaps
   pfrac.js                      partial fractions
+  ask.js                        what questions with typed formulas are made of
+  words.js, set.js              the steps of a derivative in words; intervals
   plane.js, input.js, math.js   the drawing plane, the formula field, typeset text in tools
 courses/calculus-1/test/        tests; journeys.mjs: walk-throughs in a browser
 ```

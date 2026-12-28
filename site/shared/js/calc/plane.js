@@ -41,9 +41,9 @@ export function trace(f, [x0, x1, y0, y1], from = x0, to = x1, n = 420) {
  *   { text: "…", x, y, anchor? }
  *   { band: [a, b], of: "x"|"y", color }                        a strip
  *   { nodes: (X, Y, s) => [svg elements] }                      anything else
- * equal: the same unit on both axes; pi: ticks in multiples of π on the x axis; width: leave it out unless the drawing is always narrow
+ * equal: the same unit on both axes; pi: ticks in multiples of π on the x axis; width: leave it out unless the drawing is always narrow; flat: a number line, nothing on the y axis
  */
-export function plane({ view, items = [], height: tall = 340, width, xName = "x", yName = "y", pi = false, equal = false, label = "", grid = true, onPick, read = true, legend = true }) {
+export function plane({ view, items = [], height: tall = 340, width, xName = "x", yName = "y", pi = false, equal = false, label = "", grid = true, onPick, read = true, legend = true, flat = false }) {
   let [x0, x1, y0, y1] = view;
   // on a phone the drawing gets fewer units, so that its letters stay readable
   const small = !width && globalThis.innerWidth < 600, W = width ?? (small ? 400 : 640), H = small ? Math.round(tall * 0.84) : tall, P = 8;
@@ -78,12 +78,12 @@ export function plane({ view, items = [], height: tall = 340, width, xName = "x"
     if (it.drag) drags.push({ x: X(a), y: Y(b), drag: it.drag });
     return g;
   };
-  const xt = ticks(x0, x1, dx).filter((v) => X(v) > P + 10 && X(v) < W - P - 12), yt = ticks(y0, y1, dy).filter((v) => Y(v) > P + 24 && Y(v) < H - P - 8), zero = (v, d) => Math.abs(v) < d / 1e6, places = (d) => Math.max(0, -Math.floor(Math.log10(d) + 1e-9)), num = (v, d) => (Math.abs(v) >= 1e5 ? v.toExponential(0).replace("e+", "e") : nt(v, places(d)));
-  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart-svg plane-svg", role: "img", "aria-label": label || t("Koordinat düzleminde grafik", "Graph in the coordinate plane") },
+  const xt = ticks(x0, x1, dx).filter((v) => X(v) > P + 10 && X(v) < W - P - 12), yt = (flat ? [] : ticks(y0, y1, dy)).filter((v) => Y(v) > P + 24 && Y(v) < H - P - 8), zero = (v, d) => Math.abs(v) < d / 1e6, places = (d) => Math.max(0, -Math.floor(Math.log10(d) + 1e-9)), num = (v, d) => (Math.abs(v) >= 1e5 ? v.toExponential(0).replace("e+", "e") : nt(v, places(d)));
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart-svg plane-svg", style: width ? { maxWidth: `${width * 1.3}px` } : null, role: "img", "aria-label": label || t("Koordinat düzleminde grafik", "Graph in the coordinate plane") },
     s("clipPath", { id }, s("rect", { x: P, y: P, width: W - 2 * P, height: H - 2 * P })),
     grid && [xt.map((v) => s("line", { x1: X(v), x2: X(v), y1: P, y2: H - P, class: "ch-grid" })), yt.map((v) => s("line", { x1: P, x2: W - P, y1: Y(v), y2: Y(v), class: "ch-grid" }))],
     s("g", { "clip-path": `url(#${id})` }, items.filter((it) => it.band || it.area || it.box).map(draw)),
-    x0 <= 0 && x1 >= 0 && s("line", { x1: X(0), x2: X(0), y1: P, y2: H - P, class: "pl-axis" }), y0 <= 0 && y1 >= 0 && s("line", { x1: P, x2: W - P, y1: Y(0), y2: Y(0), class: "pl-axis" }),
+    !flat && x0 <= 0 && x1 >= 0 && s("line", { x1: X(0), x2: X(0), y1: P, y2: H - P, class: "pl-axis" }), y0 <= 0 && y1 >= 0 && s("line", { x1: P, x2: W - P, y1: Y(0), y2: Y(0), class: "pl-axis" }),
     xt.map((v) => !zero(v, dx) && s("text", { x: X(v), y: ay + 15, class: "ch-tick halo", "text-anchor": "middle" }, pi ? piText(v) : num(v, dx))), yt.map((v) => !zero(v, dy) && s("text", { x: ax - 6, y: Y(v) + 4, class: "ch-tick halo", "text-anchor": ax < 34 ? "start" : "end", dx: ax < 34 ? 10 : 0 }, num(v, dy))),
     s("text", { x: W - P - 3, y: ay - 6, class: "ch-label halo", "text-anchor": "end" }, xName), s("text", { x: ax + 7, y: P + 11, class: "ch-label halo" }, yName),
     s("g", { "clip-path": `url(#${id})` }, items.filter((it) => !(it.band || it.area || it.box)).map(draw)), items.map(point));

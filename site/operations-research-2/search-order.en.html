@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which node first? · Operations Research II</title>
+<meta name="description" content="Depth first, breadth first, best bound; the gap and stopping early.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="search-order">
+<main><div class="content">
+
+<h1>Which node first?</h1>
+<p class="lead">Branch and bound finds the same optimum in every order; but how many linear programs it solves depends on the order. The order weighs two wishes: finding a plan soon and bringing the bound down soon.</p>
+<div class="callout goals"><ul>
+<li>carry out three search orders on a tree</li>
+<li>compute the gap and say what stopping early costs</li>
+<li>know ways to choose the variable to branch on</li>
+</ul></div>
+<h2 id="orders">Three orders</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Rule</th><th>Next node</th><th>Strength</th><th>Weakness</th></tr></thead><tbody><tr><td>depth first</td><td>the newest</td><td>finds a plan soon, needs little memory, the tableau is at hand</td><td>may get stuck in a bad branch</td></tr><tr><td>breadth first</td><td>the oldest</td><td>orderly</td><td>finds plans late; not used in practice</td></tr><tr><td>best bound</td><td>the one whose parent has the best bound</td><td>opens no needless node</td><td>jumps between branches, needs much memory</td></tr></tbody></table></div>
+<p>Solve the same model in all three orders and compare the number of “LPs solved”:</p>
+<div class="model" tabindex="0"><span class="goal">max z = 6x₁ + 9x₂</span><span class="row">3x₁ + 8x₂ ≤ 17</span><span class="row">5x₁ + 4x₂ ≤ 15</span><span class="sgn">x₁, x₂ ≥ 0, integer</span></div>
+<div data-widget="tree" data-lp="max 6x1 + 9x2 ; 3x1 + 8x2 <= 17 ; 5x1 + 4x2 <= 15"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Order</th><th>LPs solved</th><th>Step at which the best plan (2, 1), 21 is found</th></tr></thead><tbody><tr><td>depth first</td><td>13</td><td>11</td></tr><tr><td>breadth first</td><td>11</td><td>10</td></tr><tr><td>best bound</td><td>9</td><td>6</td></tr></tbody></table></div>
+<p>Depth first dives into the side \(x_1 \le 1\) and spends seven programs there; the bounds (21.75 against 23.25) pointed to the other side from the start.</p>
+<div class="callout key" data-label="Which nodes cannot be avoided?">
+<p>Every node whose bound is <strong>better</strong> than the optimum must be opened in any order: there is no other way of knowing that nothing better is inside. The best bound rule opens only these (and ties). An order can only save <em>needless</em> nodes; what shrinks the tree itself is a strong model.</p>
+</div>
+<h2 id="mixed">What do solvers do?</h2>
+<ol><li>They first run a few <strong>heuristics</strong> to have a plan in hand: that is how pruning can begin early.</li><li>For a while they go <strong>deep</strong> (the tableau is at hand, a plan is likely).</li><li>When a branch closes they jump to the node with the <strong>best bound</strong>.</li></ol>
+<h2 id="gap">The gap and stopping early</h2>
+<p>When maximising, the upper bound is the largest of the bounds of the <strong>open</strong> nodes. With the best bound order the search above goes like this:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Solved</th><th>In hand</th><th>Upper bound</th><th>Gap</th></tr></thead><tbody><tr><td>3</td><td>–</td><td>23.25</td><td>∞</td></tr><tr><td>5</td><td>–</td><td>22.2</td><td>∞</td></tr><tr><td>6</td><td>21</td><td>22.2</td><td>5.7%</td></tr><tr><td>7</td><td>21</td><td>21.75</td><td>3.6%</td></tr><tr><td>9</td><td>21</td><td>21</td><td>0</td></tr></tbody></table></div>
+<p>If you stop at step 7 you <em>already have</em> the optimal plan, but you do not know it: you can say “at most 3.6% behind”. The last two programs improve not the plan but the knowledge.</p>
+<div class="callout example" data-label="One remark, two programs">
+<p>\(z = 6x_1 + 9x_2\) is always a multiple of 3. So 22.2 means “at most 21”! The moment the plan with 21 is found, all open nodes close: 6 programs instead of 9. Rounding a bound costs nothing; always do it.</p>
+</div>
+<h2 id="variable">Which variable to branch on?</h2>
+<ul><li><strong>First fractional:</strong> simple; by hand and in exams this is usually what is asked.</li><li><strong>Most fractional</strong> (closest to ½): sounds sensible but is hardly better than chance.</li><li><strong>By importance:</strong> first “do we open the depot?”, then “which van goes?” Once the big decision is fixed the small ones fall into place.</li><li><strong>By trying:</strong> both branches of a few candidates are solved briefly, and the one that moves the bound most is chosen. This is what solvers do.</li></ul>
+<div class="quiz" data-answer="2">
+<p>Maximising; the plan in hand is 80. The open nodes have the bounds 84, 90, 82. The gap?</p>
+<ol>
+<li data-why="84 is not the largest bound.">5%</li>
+<li>12.5%</li>
+<li data-why="Take the largest, not the smallest: that is where the hope lies.">2.5%</li>
+</ol>
+<div class="explain">The upper bound is 90; \((90 - 80)/80 = 0.125\).</div>
+</div>
+<div data-widget="drill" data-topic="search-order"></div>
+
+</div></main>
+</body>
+</html>

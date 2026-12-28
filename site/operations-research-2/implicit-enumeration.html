@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Örtük sayma · Yöneylem Araştırması II</title>
+<meta name="description" content="0–1 programı doğrusal program çözmeden taramak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="implicit-enumeration">
+<main><div class="content">
+
+<h1>Örtük sayma</h1>
+<p class="lead">Dört 0–1 değişkenin 16, kırkının bir trilyon planı var. Örtük sayma hepsini “sayar”, ama çoğunu yazmadan: “bu ikisini sabitledikten sonra ne yaparsan yap olmaz” diyerek. Doğrusal program çözmez, yalnız toplar.</p>
+<div class="callout goals"><ul>
+<li>Bir düğümün en iyi tamamlamasını yazmak</li>
+<li>Bir dalın uygun plan içeremeyeceğini tek kısıttan göstermek</li>
+<li>Küçük bir 0–1 programı bu yolla çözmek</li>
+</ul></div>
+<h2 id="completion">En iyi tamamlama</h2>
+<p>Bir düğümde bazı değişkenler sabit, ötekiler serbesttir. Kısıtları bir an unutun: serbestlere amacın hoşuna giden değeri verin. En büyüklemede katsayısı pozitif olan 1, negatif olan 0 olur. Bu <strong>en iyi tamamlamadır</strong>.</p>
+<div class="formula"><div class="formula-name">Her düğümde üç soru</div>
+<ol><li>En iyi tamamlama <strong>eldekinden iyi mi?</strong> Değilse buda (sınır).</li><li>En iyi tamamlama <strong>uygun mu?</strong> Uygunsa bu dalın en iyisi odur: yeni plan, buda.</li><li>Değilse: <strong>her kısıt tek başına kurtarılabilir mi?</strong> Biri bile umutsuzsa buda. Yoksa dallan.</li></ol>
+</div>
+<h2 id="hopeless">Umutsuz kısıt</h2>
+<p>≤ kısıtı için serbest değişkenlere bu kez <em>o kısıtın</em> hoşuna giden değeri verin: katsayısı negatifse 1, pozitifse 0. Sol taraf böyle bile sağı aşıyorsa hiçbir tamamlama onu sağlayamaz.</p>
+<div class="callout example" data-label="Bir kısıt yeter">
+<p>\(-x_1 + 3x_2 + x_3 \le 1\); \(x_1 = 1\) ve \(x_2 = 1\) sabit. En küçük sol taraf: \(-1 + 3 + 0 = 2 > 1\). Bu dalda uygun plan yok; \(x_3\) ve \(x_4\)'ün dört birleşimine bakmaya gerek yok.</p>
+</div>
+<h2 id="example">Baştan sona bir örnek</h2>
+<div class="model" tabindex="0"><span class="goal">max z = 7x₁ + 9x₂ + 10x₃ + 4x₄</span><span class="row">3x₁ + 5x₂ + 4x₃ + 4x₄ ≤ 12</span><span class="row">−x₁ + 3x₂ + x₃ ≤ 1</span><span class="sgn">x₁, x₂, x₃, x₄ ∈ {0, 1}</span></div>
+<div data-widget="enumeration" data-lp="max 7x1 + 9x2 + 10x3 + 4x4 ; 3x1 + 5x2 + 4x3 + 4x4 <= 12 ; -x1 + 3x2 + x3 <= 1"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Düğüm</th><th>Sabit</th><th>En iyi tamamlama</th><th>\(z\)</th><th>Karar</th></tr></thead><tbody><tr><td>1</td><td>–</td><td>1111</td><td>30</td><td>uygun değil (16 > 12), umutsuz kısıt yok: dallan</td></tr><tr><td>2</td><td>\(x_1 = 1\)</td><td>1111</td><td>30</td><td>dallan</td></tr><tr><td>3</td><td>\(x_1 = 1\), \(x_2 = 1\)</td><td>1111</td><td>30</td><td>(2) umutsuz: 2 > 1, buda</td></tr><tr><td>4</td><td>\(x_1 = 1\), \(x_2 = 0\)</td><td>1011</td><td>21</td><td>uygun: <strong>plan, 21</strong></td></tr><tr><td>5</td><td>\(x_1 = 0\)</td><td>0111</td><td>23</td><td>23 > 21, uygun değil: dallan</td></tr><tr><td>6</td><td>\(x_1 = 0\), \(x_2 = 1\)</td><td>0111</td><td>23</td><td>(2) umutsuz: 3 > 1, buda</td></tr><tr><td>7</td><td>\(x_1 = 0\), \(x_2 = 0\)</td><td>0011</td><td>14</td><td>14 ≤ 21: buda</td></tr></tbody></table></div>
+<p>En iyi: \(x = (1;\, 0;\, 1;\, 1)\), \(z = 21\). 16 planın yalnız biri tam olarak sınandı.</p>
+<div class="callout key" data-label="Dal–sınırla ilişkisi">
+<ul><li>Aynı yöntem, farklı sınır: doğrusal program yerine kısıtsız en iyi değer.</li><li>Sınır <strong>daha gevşek</strong> ama bedava: düğüm çok, her düğüm çok ucuz.</li><li>Umutsuz kısıt sınaması çözücülerde de vardır: bir değişkeni sabitleyince ötekilerin değeri zorunlu hâle gelir.</li></ul>
+</div>
+<div class="callout note" data-label="En küçükleme ve sıra">
+<p>En küçüklemede en iyi tamamlama pozitif katsayılı serbestlere 0 verir. Değişkenleri amaç katsayısı büyükten küçüğe sıralamak genellikle ağacı küçültür: büyük kararlar yukarıda verilir.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>\(\min 5x_1 + 3x_2 + 8x_3\), kısıt \(2x_1 + x_2 + 4x_3 \ge 5\). \(x_3 = 0\) sabitlenince?</p>
+<ol>
+<li data-why="000 kısıtı sağlamaz: 0 < 5.">En iyi tamamlama uygundur: 0</li>
+<li>Dal umutsuz: buda</li>
+<li data-why="Gerek yok: ikisi de 1 olsa bile 3 < 5.">\(x_1\)'de dallan</li>
+</ol>
+<div class="explain">≥ kısıtında en büyük sol tarafa bakılır: \(2 + 1 = 3 < 5\).</div>
+</div>
+<div data-widget="drill" data-topic="implicit-enumeration"></div>
+
+</div></main>
+</body>
+</html>

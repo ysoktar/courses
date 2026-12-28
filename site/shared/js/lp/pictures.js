@@ -1,8 +1,8 @@
-// What the tools of this course share: numbers, a typed model, the plane, a tableau.
-import { h, t, EN, fmt as sig, show } from "../../../shared/js/ui.js";
-import { s } from "../../../shared/js/stats/plot.js";
-import { isZero, lines, parse } from "../../../shared/js/lp/model.js";
-import { meetings, polygon, window2 } from "../../../shared/js/lp/region.js";
+// What the tools of both operations research courses share: numbers, a typed model, the plane, a tableau.
+import { h, t, EN, fmt as sig, show } from "../ui.js";
+import { s } from "../stats/plot.js";
+import { isZero, lines, parse } from "./model.js";
+import { meetings, polygon, window2 } from "./region.js";
 
 const local = (x) => (EN ? x : x.replace(".", ",")).replace("-", "−");
 /** A fraction for a tableau: 3/2, or a decimal when the denominator is long. */
@@ -12,9 +12,9 @@ export const dec = (f) => { for (let k = 0; k <= 3; k++) if ((f.n * 10n ** BigIn
 export const point = (x) => `(${x.map(dec).join(EN ? ", " : "; ")})`;
 export const COLORS = ["var(--s1)", "var(--s2)", "var(--good)", "var(--s8)", "#8a63d2", "#b08a00"];
 /** A model as a block of text. mark(i): is row i to be stressed? */
-export function modelBox(m, { z = "z", mark = () => false, notes = [] } = {}) {
+export function modelBox(m, { z = "z", mark = () => false, notes = [], signs } = {}) {
   const L = lines(m, dec, z);
-  return h("div", { class: "model", tabindex: 0 }, h("span", { class: "goal" }, L.goal), L.rows.map((r, i) => h("span", { class: `row${mark(i) ? " new" : ""}` }, r, notes[i] && h("i", {}, `  ${notes[i]}`))), h("span", { class: "sgn" }, L.signs.join(";  ")));
+  return h("div", { class: "model", tabindex: 0 }, h("span", { class: "goal" }, L.goal), L.rows.map((r, i) => h("span", { class: `row${mark(i) ? " new" : ""}` }, r, notes[i] && h("i", {}, `  ${notes[i]}`))), h("span", { class: "sgn" }, signs ?? L.signs.join(";  ")));
 }
 export const message = (e) => (e instanceof SyntaxError ? (e.message ? t(`Burayı okuyamadım: “${e.message}”`, `I could not read this: “${e.message}”`) : t("Bir amaç ve en az bir kısıt yazın.", "Type an objective and at least one constraint.")) : null);
 /** A text area for a model. onChange(model) runs for every version that can be read. */

@@ -1,30 +1,14 @@
 // The question types of the practice generator. Models are drawn backwards from a chosen optimum, so the numbers stay small; `check`
 // works the answer out another way (corner by corner, or with the simplex core), and the tests compare the two.
 import { t } from "../../shared/js/ui.js";
-import { G, choose as oneOf } from "../../shared/js/questions.js";
+import { G } from "../../shared/js/questions.js";
+import { choose, claims, co, facts, grid, n4, pm, pt, say, show, tab, value } from "../../shared/js/lp/questions.js";
 import { fmt } from "../../shared/js/stats/plot.js";
 import { F, Frac } from "../../shared/js/stats/num.js";
-import { cmp, dot, dual, isZero, linear, lines, lp, neg, relation, sub, valueAt } from "../../shared/js/lp/model.js";
+import { cmp, dot, dual, isZero, linear, lp, neg, relation, sub, valueAt } from "../../shared/js/lp/model.js";
 import { pivot, ratios, sensitivity, solve } from "../../shared/js/lp/simplex.js";
 import { corners } from "../../shared/js/lp/region.js";
 
-const n4 = (x) => fmt(x, 4), T = (tr, en) => t(tr, en);
-/** A fraction as text; long ones as a decimal too. */
-const say = (x) => (x instanceof Frac ? String(x).replace("-", "−") : n4(x));
-const pt = (list) => `(${list.map(say).join("; ")})`, pm = (k, name) => `${k < 0 ? "−" : "+"} ${Math.abs(k) === 1 ? "" : Math.abs(k)}${name}`;
-/** 3y₁, but y₁ for one of it */
-const co = (k, name) => `${k === 1 ? "" : k}${name}`;
-/** A number; the last step is work = answer. */
-const value = (q, code, x, steps, work, check, unit = "") => { const v = x instanceof Frac ? x.value : x; return { q, code, answer: v, unit, tol: 0, tolAbs: Math.max(0.006, Math.abs(v) * 2e-4), steps: [...steps, `${work} = ${say(x)}${x instanceof Frac && !Number.isInteger(v) ? ` ≈ ${fmt(v, 6)}` : ""}${unit ? ` ${unit}` : ""}`], check }; };
-const choose = (r, q, code, right, wrong, steps, check) => ({ ...oneOf(r, q, code, right, wrong, steps), check, right });
-const comma = (s) => s.replace(/(?<=\d)\.(?=\d)/g, ",");
-/** Facts: [question tr, en, right, wrong options, why tr, why en]; an option is a string or [tr, en]. */
-const facts = (rows, ask = "", askE = "") => (r) => { const [q, e, right, wrong, why, whyE] = r.pick(rows), s = (o) => { const [a, b] = Array.isArray(o) ? o : [o, o]; return t(comma(a), b); }; return choose(r, t(`${comma(q)} ${ask}`, `${e} ${askE}`).trim(), undefined, s(right), wrong.map(s), [t(comma(why), whyE)]); };
-const claims = (rows) => (r) => { const [q, e, yes, why, whyE] = r.pick(rows), o = [T("doğru", "true"), T("yanlış", "false")]; return { q: t(`Doğru mu? ${q}`, `True or false? ${e}`), options: o, answer: yes ? 0 : 1, steps: [t(why, whyE), yes ? o[0] : o[1]] }; };
-const show = (m, z) => { const l = lines(m, say, z); return [l.goal, ...l.rows.map((s) => `   ${s}`), `   ${l.signs.join("; ")}`].join("\n"); };
-/** A tableau as text in columns */
-const grid = (head, rows) => { const w = head.map((_, k) => Math.max(...[head, ...rows].map((x) => String(x[k]).length))); return [head, ...rows].map((x) => x.map((s, k) => (k ? String(s).padStart(w[k]) : String(s).padEnd(w[k]))).join("  ")).join("\n"); };
-const tab = (T0, std) => grid(["", ...std.cols.map((c) => c.name), t("sağ", "rhs")], [["z", ...T0.z.map(say), say(T0.z0)], ...T0.A.map((a, i) => [std.cols[T0.basis[i]].name, ...a.map(say), say(T0.b[i])])]);
 const best = (m) => { const list = corners(m).map((c) => valueAt(m, c.x)); return list.reduce((a, x) => (cmp(x, a) * (m.sense === "max" ? 1 : -1) > 0 ? x : a)).value; };
 
 /** Two resources, two products, both binding at a whole corner x with whole shadow prices y. slack: a third constraint with room */
@@ -52,7 +36,7 @@ const TYPES = [
   // ---- 1 linear programs
   G("linear-programs", "Doğrusal mı?", "Is it linear?", (r) => {
     const a = r.num(2, 9, 1), b = r.num(2, 9, 1), good = [`${a}x₁ − ${b}x₂ ≤ 0`, `x₁ + ${a}x₂ ≥ ${b}`, `x₁ = ${a}x₂ + ${b}`, `(x₁ + x₂)/${a} ≤ ${b}`, `${a}(x₁ − x₂) ≤ x₃`], bad = [[`x₁x₂ ≤ ${a * b}`, "x₁x₂"], [`x₁² + x₂ ≤ ${a * b}`, "x₁²"], [`√x₁ + x₂ ≥ ${a}`, "√x₁"], [`${a}/x₁ + x₂ ≤ ${b}`, `${a}/x₁`], [`max(x₁, x₂) ≥ ${a}`, "max(…) ≥"]], w = r.pick(bad);
-    return choose(r, T("Hangisi doğrusal değildir ve doğrusal kısıtlarla da yazılamaz?", "Which one is not linear and cannot be written with linear constraints either?"), undefined, w[0], good, [t(`Sorun ${w[1]} teriminde: değişken yalnız sabitle çarpılıp toplanabilir. Ötekiler düzenlenince a₁x₁ + a₂x₂ + … biçimine girer.`, `The trouble is the term ${w[1]}: a variable may only be multiplied by a constant and added. The others can be rearranged to a₁x₁ + a₂x₂ + …`)]);
+    return choose(r, t("Hangisi doğrusal değildir ve doğrusal kısıtlarla da yazılamaz?", "Which one is not linear and cannot be written with linear constraints either?"), undefined, w[0], good, [t(`Sorun ${w[1]} teriminde: değişken yalnız sabitle çarpılıp toplanabilir. Ötekiler düzenlenince a₁x₁ + a₂x₂ + … biçimine girer.`, `The trouble is the term ${w[1]}: a variable may only be multiplied by a constant and added. The others can be rearranged to a₁x₁ + a₂x₂ + …`)]);
   }),
   G("linear-programs", "Hangi varsayım?", "Which assumption?", facts([
     ["İki kat üretince kâr iki katından az artıyor, çünkü fiyat düşüyor.", "Doubling the output less than doubles the profit, as the price falls.", ["orantılılık", "proportionality"], [["toplanabilirlik", "additivity"], ["bölünebilirlik", "divisibility"], ["kesinlik", "certainty"]], "Bir birimin katkısı miktara bağlı.", "The contribution of a unit depends on the amount."],
@@ -68,7 +52,7 @@ const TYPES = [
     return choose(r, t(`Bir masa ${a}, bir dolap ${b} dakika montaj ister. Montajda günde ${h} saat var. x₁ masa, x₂ dolap sayısı. Kısıt?`, `A table takes ${a} and a cupboard ${b} minutes of assembly. There are ${h} assembly hours a day. x₁ tables, x₂ cupboards. The constraint?`), undefined, right, [`${a}x₁ + ${b}x₂ ≤ ${h}`, `x₁/${a} + x₂/${b} ≤ ${60 * h}`, `${a}x₁ + ${b}x₂ ≥ ${60 * h}`, `${b}x₁ + ${a}x₂ ≤ ${60 * h}`], [t(`Sol yan dakika, sağ yan da dakika olmalı: ${h} · 60 = ${60 * h}. Kaynak kullanımı eldekini geçemez: ≤.`, `The left side is in minutes, so the right side must be too: ${h} · 60 = ${60 * h}. Use cannot exceed what there is: ≤.`)]);
   }),
   G("product-mix", "Planı sınayın", "Test a plan", (r) => {
-    const p = plan(r), u = [p.x[0] + r.num(-2, 2, 1), p.x[1] + r.num(-2, 2, 1)], use = p.A.map((a) => a[0] * u[0] + a[1] * u[1]), over = use.map((v, i) => v > p.b[i]), names = [T("uygun", "feasible"), T("yalnız 1. kısıt bozuk", "only constraint 1 fails"), T("yalnız 2. kısıt bozuk", "only constraint 2 fails"), T("iki kısıt da bozuk", "both constraints fail")], k = over[0] + 2 * over[1];
+    const p = plan(r), u = [p.x[0] + r.num(-2, 2, 1), p.x[1] + r.num(-2, 2, 1)], use = p.A.map((a) => a[0] * u[0] + a[1] * u[1]), over = use.map((v, i) => v > p.b[i]), names = [t("uygun", "feasible"), t("yalnız 1. kısıt bozuk", "only constraint 1 fails"), t("yalnız 2. kısıt bozuk", "only constraint 2 fails"), t("iki kısıt da bozuk", "both constraints fail")], k = over[0] + 2 * over[1];
     return choose(r, t(`x = ${pt(u)} planı için ne doğrudur?`, `What is true of the plan x = ${pt(u)}?`), show(p.m), names[k], names, use.map((v, i) => `(${i + 1}) ${p.A[i][0]}·${u[0]} + ${p.A[i][1]}·${u[1]} = ${v} ${over[i] ? ">" : "≤"} ${p.b[i]}`));
   }),
   // ---- 3 blending
@@ -96,7 +80,7 @@ const TYPES = [
     return value(t(`Başlangıç stoku ${s0}. Talepler ${d.join(", ")}. 1. dönem ${p[0]}, 2. dönem ${p[1]} üretiliyor. 3. dönem sonunda en az ${e} kalması için 3. dönemde en az kaç üretilmeli?`, `Opening inventory ${s0}. Demands ${d.join(", ")}. Production is ${p[0]} in period 1 and ${p[1]} in period 2. How much must be made at least in period 3 to end with at least ${e}?`), undefined, p3, [`I₁ = ${s0} + ${p[0]} − ${d[0]} = ${s1}`, `I₂ = ${s1} + ${p[1]} − ${d[1]} = ${s}`], p3 ? `P₃ = ${d[2]} + ${e} − ${s}` : `P₃ = max(0, ${d[2]} + ${e} − ${s})`, () => Math.max(0, d.reduce((a, b) => a + b) + e - s0 - p[0] - p[1]));
   }),
   G("planning", "Bugün mü, sonra mı?", "Now or later?", (r) => {
-    const c1 = r.num(20, 40, 1), up = r.num(-3, 9, 1), h = r.num(1, 5, 1), n = r.num(1, 3, 1), c2 = c1 + up, now = c1 + n * h, o = [t(`şimdi üretip saklamak (birim ${now})`, `make now and store (unit cost ${now})`), t(`o dönem üretmek (birim ${c2})`, `make in that period (unit cost ${c2})`), T("ikisi eşit", "both the same"), t("tablo olmadan bilinemez", "cannot be told without a table")];
+    const c1 = r.num(20, 40, 1), up = r.num(-3, 9, 1), h = r.num(1, 5, 1), n = r.num(1, 3, 1), c2 = c1 + up, now = c1 + n * h, o = [t(`şimdi üretip saklamak (birim ${now})`, `make now and store (unit cost ${now})`), t(`o dönem üretmek (birim ${c2})`, `make in that period (unit cost ${c2})`), t("ikisi eşit", "both the same"), t("tablo olmadan bilinemez", "cannot be told without a table")];
     return choose(r, t(`Birim üretim maliyeti bugün ${c1}, ${n} dönem sonra ${c2}; bir birimi bir dönem saklamak ${h}. Kapasite boşsa ${n} dönem sonraki talep için hangisi ucuz?`, `Unit production cost is ${c1} today and ${c2} in ${n} period(s); storing a unit for one period costs ${h}. With free capacity, which is cheaper for the demand in ${n} period(s)?`), undefined, now < c2 ? o[0] : now > c2 ? o[1] : o[2], o, [`${c1} + ${n}·${h} = ${now} ${now < c2 ? "<" : now > c2 ? ">" : "="} ${c2}`]);
   }),
   // ---- 6 flows
@@ -125,23 +109,23 @@ const TYPES = [
   // ---- 8 graphical
   G("graphical", "İki değişkenli model", "Two variables", (r) => {
     const p = plan(r, { slack: r.pick([true, false]) });
-    return value(T("En iyi z değeri?", "The optimal value z?"), show(p.m), p.z, [T("Köşeler ve değerleri:", "Corners and values:"), ...corners(p.m).map((c) => `${pt(c.x)} → ${say(valueAt(p.m, c.x))}`), t(`En iyi köşe ${pt(p.x)}, (1) ile (2)'nin kesişimi.`, `The best corner is ${pt(p.x)}, where (1) and (2) cross.`)], `${p.c[0]}·${p.x[0]} + ${p.c[1]}·${p.x[1]}`, () => solve(p.m).z.value);
+    return value(t("En iyi z değeri?", "The optimal value z?"), show(p.m), p.z, [t("Köşeler ve değerleri:", "Corners and values:"), ...corners(p.m).map((c) => `${pt(c.x)} → ${say(valueAt(p.m, c.x))}`), t(`En iyi köşe ${pt(p.x)}, (1) ile (2)'nin kesişimi.`, `The best corner is ${pt(p.x)}, where (1) and (2) cross.`)], `${p.c[0]}·${p.x[0]} + ${p.c[1]}·${p.x[1]}`, () => solve(p.m).z.value);
   }),
   G("graphical", "En küçükleme", "Minimising", (r) => {
     const p = plan(r, { sense: "min" });
-    return value(T("En küçük z?", "The smallest z?"), show(p.m), p.z, corners(p.m).map((c) => `${pt(c.x)} → ${say(valueAt(p.m, c.x))}`), `${p.c[0]}·${p.x[0]} + ${p.c[1]}·${p.x[1]}`, () => solve(p.m).z.value);
+    return value(t("En küçük z?", "The smallest z?"), show(p.m), p.z, corners(p.m).map((c) => `${pt(c.x)} → ${say(valueAt(p.m, c.x))}`), `${p.c[0]}·${p.x[0]} + ${p.c[1]}·${p.x[1]}`, () => solve(p.m).z.value);
   }),
   // ---- 9 special cases
   G("special-cases", "Hangi durum?", "Which case?", (r) => {
-    const o = [T("tek en iyi çözüm", "one optimal solution"), T("sonsuz çoklukta en iyi çözüm", "infinitely many optimal solutions"), T("sınırsız", "unbounded"), T("uygunsuz", "infeasible")], k = r.num(0, 3, 1), a = r.num(1, 4, 1), b = r.num(1, 4, 1), f = r.num(2, 4, 1), q = r.num(4, 12, 1);
+    const o = [t("tek en iyi çözüm", "one optimal solution"), t("sonsuz çoklukta en iyi çözüm", "infinitely many optimal solutions"), t("sınırsız", "unbounded"), t("uygunsuz", "infeasible")], k = r.num(0, 3, 1), a = r.num(1, 4, 1), b = r.num(1, 4, 1), f = r.num(2, 4, 1), q = r.num(4, 12, 1);
     let m;
     if (k === 0) m = plan(r).m;
     else if (k === 1) m = lp("max", [a * f, b * f], [[[a, b], "<=", a * b * q], [[1, 0], "<=", b * q - r.num(1, 3, 1)]]);
     else if (k === 2) m = lp("max", [a, b], [[[1, -f], "<=", q], [[-1, 1], "<=", r.num(2, 6, 1)]]);
     else m = lp("max", [a, b], [[[1, 1], "<=", q], [[1, f], ">=", f * q + r.num(1, 5, 1)]]);
     const s = solve(m), got = s.status === "infeasible" ? 3 : s.status === "unbounded" ? 2 : s.many ? 1 : 0;
-    const why = [T("Eş kâr doğrusu hiçbir bağlayan kısıta koşut değil; tek köşe.", "The isoprofit line is parallel to no binding constraint; one corner."), t(`Amaç, (1)'in sol yanının ${f} katı: eş kâr doğrusu (1)'e koşut.`, `The objective is ${f} times the left side of (1): the isoprofit line is parallel to (1).`), t(`(${f}; 1) yönünde iki kısıt da sağlanır ve z artar.`, `Along (${f}; 1) both constraints hold and z grows.`), t(`x₁ + ${f}x₂ ≤ ${f}(x₁ + x₂) ≤ ${f * q}: (2) sağlanamaz.`, `x₁ + ${f}x₂ ≤ ${f}(x₁ + x₂) ≤ ${f * q}: (2) cannot hold.`)][k];
-    return choose(r, T("Bu modelin sonucu?", "The outcome of this model?"), show(m), o[k], o, [why], () => o[got]);
+    const why = [t("Eş kâr doğrusu hiçbir bağlayan kısıta koşut değil; tek köşe.", "The isoprofit line is parallel to no binding constraint; one corner."), t(`Amaç, (1)'in sol yanının ${f} katı: eş kâr doğrusu (1)'e koşut.`, `The objective is ${f} times the left side of (1): the isoprofit line is parallel to (1).`), t(`(${f}; 1) yönünde iki kısıt da sağlanır ve z artar.`, `Along (${f}; 1) both constraints hold and z grows.`), t(`x₁ + ${f}x₂ ≤ ${f}(x₁ + x₂) ≤ ${f * q}: (2) sağlanamaz.`, `x₁ + ${f}x₂ ≤ ${f}(x₁ + x₂) ≤ ${f * q}: (2) cannot hold.`)][k];
+    return choose(r, t("Bu modelin sonucu?", "The outcome of this model?"), show(m), o[k], o, [why], () => o[got]);
   }),
   // ---- 10 convexity
   G("convexity", "Doğru parçasında bir nokta", "A point of a segment", (r) => {
@@ -169,7 +153,7 @@ const TYPES = [
   // ---- 12 pyomo indexed
   G("pyomo-indexed", "Kaç kısıt?", "How many constraints?", (r) => {
     const p = r.num(2, 9, 1), q = r.num(2, 9, 1), k = r.pick([0, 1, 2]), code = [`def rule(m, i):\n    return sum(m.x[i, j] for j in m.J) <= m.b[i]\nm.c = pyo.Constraint(m.I, rule=rule)`, `def rule(m, j):\n    return sum(m.x[i, j] for i in m.I) >= m.d[j]\nm.c = pyo.Constraint(m.J, rule=rule)`, `def rule(m, i, j):\n    return m.x[i, j] <= m.u[i, j]\nm.c = pyo.Constraint(m.I, m.J, rule=rule)`][k];
-    return value(t(`I kümesinde ${p}, J kümesinde ${q} öğe var. Bu kod kaç kısıt üretir?`, `The set I has ${p} members and J has ${q}. How many constraints does this code make?`), code, [p, q, p * q][k], [T("Constraint'e verilen kümelerin her öğesi için kural bir kez çağrılır; sum içindeki indis kısıt üretmez.", "The rule is called once for each member of the sets given to Constraint; the index inside sum makes no constraints.")], ["|I|", "|J|", `|I|·|J| = ${p}·${q}`][k], () => { let n = 0; for (let i = 0; i < (k === 1 ? 1 : p); i++) for (let j = 0; j < (k === 0 ? 1 : q); j++) n++; return n; });
+    return value(t(`I kümesinde ${p}, J kümesinde ${q} öğe var. Bu kod kaç kısıt üretir?`, `The set I has ${p} members and J has ${q}. How many constraints does this code make?`), code, [p, q, p * q][k], [t("Constraint'e verilen kümelerin her öğesi için kural bir kez çağrılır; sum içindeki indis kısıt üretmez.", "The rule is called once for each member of the sets given to Constraint; the index inside sum makes no constraints.")], ["|I|", "|J|", `|I|·|J| = ${p}·${q}`][k], () => { let n = 0; for (let i = 0; i < (k === 1 ? 1 : p); i++) for (let j = 0; j < (k === 0 ? 1 : q); j++) n++; return n; });
   }),
   // ---- 13 standard form
   G("standard-form", "Kaç sütun?", "How many columns?", (r) => {
@@ -183,7 +167,7 @@ const TYPES = [
   // ---- 14 basic solutions
   G("basic-solutions", "Temel çözüm", "A basic solution", (r) => {
     const p = plan(r), k = r.pick([0, 1]), i = r.pick([0, 1]), x = new Frac(p.b[i], p.A[i][k]), o = 1 - i, s = F(p.b[o]).minus(x.times(p.A[o][k]));
-    return value(t(`Aylaklar s₁, s₂. Taban {x${sub(k + 1)}, s${sub(o + 1)}} ise s${sub(o + 1)}'${o ? "nin" : "in"} değeri? (Negatif çıkabilir.)`, `The slacks are s₁, s₂. With the basis {x${sub(k + 1)}, s${sub(o + 1)}}, what is the value of s${sub(o + 1)}? (It may be negative.)`), show(p.m), s, [t(`Taban dışı x${sub(2 - k)} = 0, s${sub(i + 1)} = 0`, `Nonbasic: x${sub(2 - k)} = 0, s${sub(i + 1)} = 0`), `(${i + 1}): ${co(p.A[i][k], `x${sub(k + 1)}`)} = ${p.b[i]} → x${sub(k + 1)} = ${say(x)}`, s.n < 0n ? T("Negatif: bu temel çözüm uygun değil.", "Negative: this basic solution is infeasible.") : T("Negatif değil: bölgenin bir köşesi.", "Not negative: a corner of the region.")], `s${sub(o + 1)} = ${p.b[o]} − ${p.A[o][k]}·${say(x)}`, () => p.b[o] - (p.A[o][k] * p.b[i]) / p.A[i][k]);
+    return value(t(`Aylaklar s₁, s₂. Taban {x${sub(k + 1)}, s${sub(o + 1)}} ise s${sub(o + 1)}'${o ? "nin" : "in"} değeri? (Negatif çıkabilir.)`, `The slacks are s₁, s₂. With the basis {x${sub(k + 1)}, s${sub(o + 1)}}, what is the value of s${sub(o + 1)}? (It may be negative.)`), show(p.m), s, [t(`Taban dışı x${sub(2 - k)} = 0, s${sub(i + 1)} = 0`, `Nonbasic: x${sub(2 - k)} = 0, s${sub(i + 1)} = 0`), `(${i + 1}): ${co(p.A[i][k], `x${sub(k + 1)}`)} = ${p.b[i]} → x${sub(k + 1)} = ${say(x)}`, s.n < 0n ? t("Negatif: bu temel çözüm uygun değil.", "Negative: this basic solution is infeasible.") : t("Negatif değil: bölgenin bir köşesi.", "Not negative: a corner of the region.")], `s${sub(o + 1)} = ${p.b[o]} − ${p.A[o][k]}·${say(x)}`, () => p.b[o] - (p.A[o][k] * p.b[i]) / p.A[i][k]);
   }),
   G("basic-solutions", "En çok kaç taban?", "How many bases at most?", (r) => {
     const m = r.num(2, 5, 1), n = m + r.num(2, 5, 1), C = (a, b) => { let v = 1; for (let k = 1; k <= b; k++) v = (v * (a - b + k)) / k; return Math.round(v); };
@@ -195,7 +179,7 @@ const TYPES = [
       const { s } = wide(r), T0 = s.steps[r.num(0, 1, 1)].T, j = top(T0.z); if (j < 0) continue;
       const q = ratios(T0, j), list = q.map((x) => (x ? x.value : Infinity)), i = list.indexOf(Math.min(...list)); if (list.filter((x) => x === list[i]).length > 1) continue;
       const nm = (k) => s.std.cols[k].name, line = (a, b) => t(`${a} girer, ${b} çıkar`, `${a} enters, ${b} leaves`), out = T0.basis.map(nm), others = s.std.cols.map((c, k) => k).filter((k) => k !== j && !T0.basis.includes(k)), wrong = [line(nm(j), out[1 - i]), ...others.flatMap((k) => [line(nm(k), out[0]), line(nm(k), out[1])])];
-      return choose(r, T("En büyükleme. En negatif kuralıyla bir sonraki pivot?", "Maximising. The next pivot by the most negative rule?"), tab(T0, s.std), line(nm(j), out[i]), wrong, [t(`0. satırda en negatif ${say(T0.z[j])}: ${nm(j)} girer.`, `Most negative in row 0: ${say(T0.z[j])}, so ${nm(j)} enters.`), ...q.map((x, k) => `${out[k]}: ${x ? `${say(T0.b[k])} ÷ ${say(T0.A[k][j])} = ${say(x)}` : t("katsayı pozitif değil, oran yok", "entry not positive, no ratio")}`)]);
+      return choose(r, t("En büyükleme. En negatif kuralıyla bir sonraki pivot?", "Maximising. The next pivot by the most negative rule?"), tab(T0, s.std), line(nm(j), out[i]), wrong, [t(`0. satırda en negatif ${say(T0.z[j])}: ${nm(j)} girer.`, `Most negative in row 0: ${say(T0.z[j])}, so ${nm(j)} enters.`), ...q.map((x, k) => `${out[k]}: ${x ? `${say(T0.b[k])} ÷ ${say(T0.A[k][j])} = ${say(x)}` : t("katsayı pozitif değil, oran yok", "entry not positive, no ratio")}`)]);
     }
   }),
   G("simplex", "Pivottan sonra z", "z after the pivot", (r) => {
@@ -204,15 +188,15 @@ const TYPES = [
   }),
   G("simplex", "Modelden sonuca", "From model to result", (r) => {
     const p = plan(r);
-    return value(T("Simplex ile çözün. En iyi z?", "Solve with the simplex method. The optimal z?"), show(p.m), p.z, solve(p.m).steps.map((x, k) => t(`${k + 1}. tablo: ${x.T.basis.map((b, i) => `${["x₁", "x₂", "s₁", "s₂"][b]} = ${say(x.T.b[i])}`).join(", ")}; z = ${say(x.T.z0)}`, `Tableau ${k + 1}: ${x.T.basis.map((b, i) => `${["x₁", "x₂", "s₁", "s₂"][b]} = ${say(x.T.b[i])}`).join(", ")}; z = ${say(x.T.z0)}`)), "z", () => best(p.m));
+    return value(t("Simplex ile çözün. En iyi z?", "Solve with the simplex method. The optimal z?"), show(p.m), p.z, solve(p.m).steps.map((x, k) => t(`${k + 1}. tablo: ${x.T.basis.map((b, i) => `${["x₁", "x₂", "s₁", "s₂"][b]} = ${say(x.T.b[i])}`).join(", ")}; z = ${say(x.T.z0)}`, `Tableau ${k + 1}: ${x.T.basis.map((b, i) => `${["x₁", "x₂", "s₁", "s₂"][b]} = ${say(x.T.b[i])}`).join(", ")}; z = ${say(x.T.z0)}`)), "z", () => best(p.m));
   }),
   // ---- 16 tableau cases
   G("tableau-cases", "Tablo ne diyor?", "What does the tableau say?", (r) => {
-    const k = r.num(0, 3, 1), v = () => r.num(1, 9, 1), o = [T("en iyi ve tek", "optimal and unique"), T("en iyi, seçenek çözüm var", "optimal, with alternatives"), T("sınırsız", "unbounded"), T("en iyi değil, pivot yapılmalı", "not optimal, pivot on")];
+    const k = r.num(0, 3, 1), v = () => r.num(1, 9, 1), o = [t("en iyi ve tek", "optimal and unique"), t("en iyi, seçenek çözüm var", "optimal, with alternatives"), t("sınırsız", "unbounded"), t("en iyi değil, pivot yapılmalı", "not optimal, pivot on")];
     const z = [[0, 0, v(), v()], [0, 0, 0, v()], [0, 0, -v(), v()], [0, 0, v(), -v()]][k], col = [[r.num(-3, 3, 1), r.num(1, 4, 1)], [v(), r.num(-3, 3, 1)], [-v(), -r.num(0, 4, 1)], [r.num(-3, 3, 1), r.num(-3, 3, 1)]][k], last = [r.num(-3, 3, 1), k === 3 ? r.num(1, 5, 1) : r.num(-3, 3, 1)], neat = (x) => String(x).replace("-", "−");
     const rows = [["z", ...z, r.num(20, 90, 1)], ["x₁", 1, 0, col[0], last[0], v()], ["x₂", 0, 1, col[1], last[1], v()]].map((x) => x.map(neat));
-    const why = [T("0. satırda negatif yok, taban dışı katsayıların ikisi de pozitif.", "No negative in row 0, and both nonbasic entries are positive."), T("0. satırda negatif yok, ama taban dışı s₁'in katsayısı 0 ve sütununda pozitif sayı var.", "No negative in row 0, but nonbasic s₁ has 0 there and a positive entry in its column."), T("s₁ girmek istiyor, sütununda pozitif sayı yok.", "s₁ wants to enter, and its column has no positive entry."), T("s₂'nin katsayısı negatif ve sütununda pozitif sayı var.", "s₂ has a negative entry in row 0 and a positive one in its column.")][k];
-    return choose(r, T("En büyükleme modelinin bir tablosu. Ne söylenir?", "A tableau of a maximisation model. What does it tell?"), grid(["", "x₁", "x₂", "s₁", "s₂", t("sağ", "rhs")], rows), o[k], o, [why]);
+    const why = [t("0. satırda negatif yok, taban dışı katsayıların ikisi de pozitif.", "No negative in row 0, and both nonbasic entries are positive."), t("0. satırda negatif yok, ama taban dışı s₁'in katsayısı 0 ve sütununda pozitif sayı var.", "No negative in row 0, but nonbasic s₁ has 0 there and a positive entry in its column."), t("s₁ girmek istiyor, sütununda pozitif sayı yok.", "s₁ wants to enter, and its column has no positive entry."), t("s₂'nin katsayısı negatif ve sütununda pozitif sayı var.", "s₂ has a negative entry in row 0 and a positive one in its column.")][k];
+    return choose(r, t("En büyükleme modelinin bir tablosu. Ne söylenir?", "A tableau of a maximisation model. What does it tell?"), grid(["", "x₁", "x₂", "s₁", "s₂", t("sağ", "rhs")], rows), o[k], o, [why]);
   }),
   G("tableau-cases", "Yozlaşma ve döngü", "Degeneracy and cycling", claims([
     ["Oran testinde eşitlik varsa sonraki tablo yozlaşmıştır.", "A tie in the ratio test makes the next tableau degenerate.", true, "Çıkmayan satırın sağ tarafı 0 olur.", "The row that does not leave gets right side 0."],
@@ -226,7 +210,7 @@ const TYPES = [
   G("big-m", "Hangi değişkenler eklenir?", "Which variables are added?", (r) => {
     const c = [r.num(0, 3, 1), r.num(0, 3, 1), r.num(0, 2, 1)]; if (!(c[1] + c[2])) c[1] = 1;
     const what = r.pick([0, 1]), x = what ? c[1] + c[2] : c[0] + 2 * c[1] + c[2];
-    return value(t(`${c[0]} tane ≤, ${c[1]} tane ≥, ${c[2]} tane = kısıtı var (sağ taraflar pozitif). ${what ? "Kaç yapay değişken" : "Aylak, artık ve yapay olarak toplam kaç yeni değişken"} gerekir?`, `There are ${c[0]} constraints ≤, ${c[1]} constraints ≥ and ${c[2]} equations (positive right sides). ${what ? "How many artificial variables" : "How many new variables in all (slack, excess, artificial)"} are needed?`), undefined, x, [T("≤: 1 aylak; ≥: 1 artık + 1 yapay; =: 1 yapay.", "≤: 1 slack; ≥: 1 excess + 1 artificial; =: 1 artificial.")], what ? `${c[1]} + ${c[2]}` : `${c[0]} + 2·${c[1]} + ${c[2]}`, () => solve(lp("min", [1, 1], [...Array(c[0]).fill([[1, 0], "<=", 9]), ...Array(c[1]).fill([[1, 1], ">=", 2]), ...Array(c[2]).fill([[1, 1], "=", 3])])).std.cols.filter((k) => (what ? k.kind === "a" : k.kind !== "x")).length);
+    return value(t(`${c[0]} tane ≤, ${c[1]} tane ≥, ${c[2]} tane = kısıtı var (sağ taraflar pozitif). ${what ? "Kaç yapay değişken" : "Aylak, artık ve yapay olarak toplam kaç yeni değişken"} gerekir?`, `There are ${c[0]} constraints ≤, ${c[1]} constraints ≥ and ${c[2]} equations (positive right sides). ${what ? "How many artificial variables" : "How many new variables in all (slack, excess, artificial)"} are needed?`), undefined, x, [t("≤: 1 aylak; ≥: 1 artık + 1 yapay; =: 1 yapay.", "≤: 1 slack; ≥: 1 excess + 1 artificial; =: 1 artificial.")], what ? `${c[1]} + ${c[2]}` : `${c[0]} + 2·${c[1]} + ${c[2]}`, () => solve(lp("min", [1, 1], [...Array(c[0]).fill([[1, 0], "<=", 9]), ...Array(c[1]).fill([[1, 1], ">=", 2]), ...Array(c[2]).fill([[1, 1], "=", 3])])).std.cols.filter((k) => (what ? k.kind === "a" : k.kind !== "x")).length);
   }),
   G("big-m", "M'li 0. satır", "Row 0 with M", (r) => {
     const c = [r.num(2, 9, 1), r.num(2, 9, 1)], A = [[r.num(1, 5, 1), r.num(1, 5, 1)], [r.num(1, 5, 1), r.num(1, 5, 1)]], b = [r.num(6, 20, 1), r.num(6, 20, 1)], j = r.pick([0, 1]), s = A[0][j] + A[1][j], right = `${s}M − ${c[j]}`, m = lp("min", c, [[A[0], ">=", b[0]], [A[1], ">=", b[1]]]);
@@ -235,12 +219,12 @@ const TYPES = [
   }),
   G("big-m", "En küçüklemeyi çözün", "Solve a minimum", (r) => {
     const p = plan(r, { sense: "min" });
-    return value(T("Büyük M (ya da başka bir yol) ile çözün. x₁ + x₂ toplamı en iyide kaçtır?", "Solve with big M (or another way). What is x₁ + x₂ at the optimum?"), show(p.m), p.x[0] + p.x[1], [t(`İki kısıt da bağlar: x = ${pt(p.x)}, z = ${p.z}. Yapaylar 0.`, `Both constraints bind: x = ${pt(p.x)}, z = ${p.z}. The artificial variables are 0.`)], `${p.x[0]} + ${p.x[1]}`, () => solve(p.m).x.reduce((a, v) => a + v.value, 0));
+    return value(t("Büyük M (ya da başka bir yol) ile çözün. x₁ + x₂ toplamı en iyide kaçtır?", "Solve with big M (or another way). What is x₁ + x₂ at the optimum?"), show(p.m), p.x[0] + p.x[1], [t(`İki kısıt da bağlar: x = ${pt(p.x)}, z = ${p.z}. Yapaylar 0.`, `Both constraints bind: x = ${pt(p.x)}, z = ${p.z}. The artificial variables are 0.`)], `${p.x[0]} + ${p.x[1]}`, () => solve(p.m).x.reduce((a, v) => a + v.value, 0));
   }),
   // ---- 18 two-phase
   G("two-phase", "1. aşamanın sonu", "The end of phase 1", (r) => {
     const bad = r.pick([true, false]), f = r.num(2, 4, 1), q = r.num(3, 9, 1), gap = r.num(1, 6, 1), b = bad ? f * q + gap : r.num(q, f * q, 1), m = lp("max", [r.num(1, 5, 1), r.num(1, 5, 1)], [[[1, 1], "<=", q], [[1, f], ">=", b]]);
-    return value(T("1. aşamanın sonunda w (yapay değişkenlerin toplamı) kaçtır?", "What is w (the sum of the artificial variables) at the end of phase 1?"), show(m), bad ? gap : 0, bad ? [t(`x₁ + ${f}x₂ en çok ${f}·${q} = ${f * q} olabilir (0; ${q} noktasında).`, `x₁ + ${f}x₂ is at most ${f}·${q} = ${f * q} (at (0; ${q})).`), T("w > 0: model uygunsuz.", "w > 0: the model is infeasible.")] : [t(`(0; ${q}) noktası iki kısıtı da sağlar: ${f * q} ≥ ${b}. Uygun çözüm var.`, `The point (0; ${q}) satisfies both constraints: ${f * q} ≥ ${b}. A feasible solution exists.`)], bad ? `w = ${b} − ${f * q}` : "w", () => solve(m, { method: "twoPhase" }).w?.value ?? 0);
+    return value(t("1. aşamanın sonunda w (yapay değişkenlerin toplamı) kaçtır?", "What is w (the sum of the artificial variables) at the end of phase 1?"), show(m), bad ? gap : 0, bad ? [t(`x₁ + ${f}x₂ en çok ${f}·${q} = ${f * q} olabilir (0; ${q} noktasında).`, `x₁ + ${f}x₂ is at most ${f}·${q} = ${f * q} (at (0; ${q})).`), t("w > 0: model uygunsuz.", "w > 0: the model is infeasible.")] : [t(`(0; ${q}) noktası iki kısıtı da sağlar: ${f * q} ≥ ${b}. Uygun çözüm var.`, `The point (0; ${q}) satisfies both constraints: ${f * q} ≥ ${b}. A feasible solution exists.`)], bad ? `w = ${b} − ${f * q}` : "w", () => solve(m, { method: "twoPhase" }).w?.value ?? 0);
   }),
   G("two-phase", "İki aşama", "Two phases", claims([
     ["Özgün model en büyükleme olsa da 1. aşamada w küçültülür.", "Even if the original model is a maximisation, w is minimised in phase 1.", true, "w toplam eksiktir; sıfırlanmak istenir.", "w is the total shortfall; it should become zero."],
@@ -284,17 +268,17 @@ const TYPES = [
     }
   }),
   G("ranges", "%100 kuralı", "The 100% rule", (r) => {
-    const up = [r.num(4, 20, 2), r.num(4, 20, 2)], d = [r.num(1, up[0], 1), r.num(1, up[1], 1)], s = new Frac(d[0], up[0]).plus(new Frac(d[1], up[1])), ok = s.value <= 1, o = [T("taban kesin kalır", "the basis certainly stays"), T("taban kesin değişir", "the basis certainly changes"), T("kural karar veremez", "the rule cannot decide"), T("önce c aralıkları gerekir", "the ranges of c are needed first")];
-    return choose(r, t(`b₁ ${d[0]}, b₂ ${d[1]} birlikte artıyor. İzin verilen artışlar ${up[0]} ve ${up[1]}. %100 kuralı ne der?`, `b₁ rises by ${d[0]} and b₂ by ${d[1]} at the same time. The allowable increases are ${up[0]} and ${up[1]}. What does the 100% rule say?`), undefined, ok ? o[0] : o[2], o, [`${d[0]}/${up[0]} + ${d[1]}/${up[1]} = ${say(s)} ${ok ? "≤" : ">"} 1`, ok ? "" : T("Toplam 1'i aşınca yalnız garanti kalkar.", "Above 1 only the guarantee is lost.")].filter(Boolean));
+    const up = [r.num(4, 20, 2), r.num(4, 20, 2)], d = [r.num(1, up[0], 1), r.num(1, up[1], 1)], s = new Frac(d[0], up[0]).plus(new Frac(d[1], up[1])), ok = s.value <= 1, o = [t("taban kesin kalır", "the basis certainly stays"), t("taban kesin değişir", "the basis certainly changes"), t("kural karar veremez", "the rule cannot decide"), t("önce c aralıkları gerekir", "the ranges of c are needed first")];
+    return choose(r, t(`b₁ ${d[0]}, b₂ ${d[1]} birlikte artıyor. İzin verilen artışlar ${up[0]} ve ${up[1]}. %100 kuralı ne der?`, `b₁ rises by ${d[0]} and b₂ by ${d[1]} at the same time. The allowable increases are ${up[0]} and ${up[1]}. What does the 100% rule say?`), undefined, ok ? o[0] : o[2], o, [`${d[0]}/${up[0]} + ${d[1]}/${up[1]} = ${say(s)} ${ok ? "≤" : ">"} 1`, ok ? "" : t("Toplam 1'i aşınca yalnız garanti kalkar.", "Above 1 only the guarantee is lost.")].filter(Boolean));
   }),
   // ---- 22 changes
   G("changes", "Yeni ürünü fiyatlandırın", "Price out a new product", (r) => {
     const y = [r.num(1, 9, 1), r.num(1, 9, 1), r.pick([0, r.num(1, 5, 1)])], a = [r.num(1, 6, 1), r.num(1, 6, 1), r.num(0, 4, 1)], x = y.reduce((s, v, i) => s + v * a[i], 0);
-    return value(t(`Kaynakların gölge fiyatları ${pt(y)}. Yeni bir ürünün birimi kaynaklardan ${pt(a)} kullanıyor. Üretilmesi için birim kârı en az kaç olmalı?`, `The shadow prices of the resources are ${pt(y)}. A unit of a new product uses ${pt(a)} of them. What unit profit does it need at least to be worth making?`), undefined, x, [T("Vazgeçilen değer: kullanım × gölge fiyat.", "The value given up: use × shadow price.")], y.map((v, i) => `${v}·${a[i]}`).join(" + "), () => dot(y.map((v) => F(v)), a.map((v) => F(v))).value);
+    return value(t(`Kaynakların gölge fiyatları ${pt(y)}. Yeni bir ürünün birimi kaynaklardan ${pt(a)} kullanıyor. Üretilmesi için birim kârı en az kaç olmalı?`, `The shadow prices of the resources are ${pt(y)}. A unit of a new product uses ${pt(a)} of them. What unit profit does it need at least to be worth making?`), undefined, x, [t("Vazgeçilen değer: kullanım × gölge fiyat.", "The value given up: use × shadow price.")], y.map((v, i) => `${v}·${a[i]}`).join(" + "), () => dot(y.map((v) => F(v)), a.map((v) => F(v))).value);
   }),
   G("changes", "Yeni kısıt", "A new constraint", (r) => {
-    const p = plan(r), a = [r.num(1, 4, 1), r.num(1, 4, 1)], use = a[0] * p.x[0] + a[1] * p.x[1], b = use + r.pick([-3, -1, 0, 2, 5]), ok = use <= b, m = { ...p.m, rows: [...p.m.rows, lp("max", [1, 1], [[a, "<=", b]]).rows[0]] }, o = [T("aynı kalır", "stays the same"), T("azalır", "falls")];
-    return { q: t(`En iyi çözüm ${pt(p.x)}, z = ${p.z}. ${co(a[0], "x₁")} + ${co(a[1], "x₂")} ≤ ${b} eklenirse z?`, `The optimum is ${pt(p.x)} with z = ${p.z}. If ${co(a[0], "x₁")} + ${co(a[1], "x₂")} ≤ ${b} is added, z …`), code: show(p.m), options: o, answer: ok ? 0 : 1, right: o[ok ? 0 : 1], steps: [`${a[0]}·${p.x[0]} + ${a[1]}·${p.x[1]} = ${use} ${ok ? "≤" : ">"} ${b}`, ok ? T("Plan uygun kaldı: bölge küçülse de en iyi nokta içinde.", "The plan stays feasible: the region shrinks, but the optimum is still inside.") : T("Plan bozuldu; en iyi köşe tekti, z azalır.", "The plan is upset; the optimal corner was unique, so z falls.")], check: () => o[best(m) < p.z ? 1 : 0] };
+    const p = plan(r), a = [r.num(1, 4, 1), r.num(1, 4, 1)], use = a[0] * p.x[0] + a[1] * p.x[1], b = use + r.pick([-3, -1, 0, 2, 5]), ok = use <= b, m = { ...p.m, rows: [...p.m.rows, lp("max", [1, 1], [[a, "<=", b]]).rows[0]] }, o = [t("aynı kalır", "stays the same"), t("azalır", "falls")];
+    return { q: t(`En iyi çözüm ${pt(p.x)}, z = ${p.z}. ${co(a[0], "x₁")} + ${co(a[1], "x₂")} ≤ ${b} eklenirse z?`, `The optimum is ${pt(p.x)} with z = ${p.z}. If ${co(a[0], "x₁")} + ${co(a[1], "x₂")} ≤ ${b} is added, z …`), code: show(p.m), options: o, answer: ok ? 0 : 1, right: o[ok ? 0 : 1], steps: [`${a[0]}·${p.x[0]} + ${a[1]}·${p.x[1]} = ${use} ${ok ? "≤" : ">"} ${b}`, ok ? t("Plan uygun kaldı: bölge küçülse de en iyi nokta içinde.", "The plan stays feasible: the region shrinks, but the optimum is still inside.") : t("Plan bozuldu; en iyi köşe tekti, z azalır.", "The plan is upset; the optimal corner was unique, so z falls.")], check: () => o[best(m) < p.z ? 1 : 0] };
   }),
   // ---- 23 dual
   G("dual", "Dualin bir kısıtı", "A constraint of the dual", (r) => {
@@ -303,7 +287,7 @@ const TYPES = [
     return choose(r, t(`Dualin x${sub(j + 1)}'${j ? "ye" : "e"} karşılık gelen kısıtı?`, `The dual constraint that belongs to x${sub(j + 1)}?`), show(m), line(row.a, row.op, row.b), [...["<=", ">=", "="].filter((o) => o !== row.op).map((o) => line(row.a, o, row.b)), ...other, line(row.a, row.op, m.rows[j].b), line(row.a, row.op, row.b.plus(1))].filter((w, k, l) => l.indexOf(w) === k), [t(`Katsayılar x${sub(j + 1)}'${j ? "nin" : "in"} sütunu, sağ taraf c${sub(j + 1)} = ${say(m.c[j])}. Dual ${d.sense}.`, `Coefficients: the column of x${sub(j + 1)}; right side c${sub(j + 1)} = ${say(m.c[j])}. The dual is a ${d.sense}.`), [t(`x${sub(j + 1)} ≥ 0 olağan → ${d.sense} için olağan yön ${sense === "max" ? "≥" : "≤"}`, `x${sub(j + 1)} ≥ 0 is normal → the normal direction for ${d.sense}: ${sense === "max" ? "≥" : "≤"}`), t(`x${sub(j + 1)} ≤ 0 ters → ters yön ${sense === "max" ? "≤" : "≥"}`, `x${sub(j + 1)} ≤ 0 is reversed → reversed direction ${sense === "max" ? "≤" : "≥"}`), t(`x${sub(j + 1)} serbest → eşitlik`, `x${sub(j + 1)} is free → an equation`)][side]]);
   }),
   G("dual", "Dual değişkenin işareti", "The sign of a dual variable", (r) => {
-    const sense = r.pick(["max", "min"]), op = r.pick(["<=", ">=", "="]), a = r.num(1, 6, 1), b = r.num(1, 6, 1), d = dual(lp(sense, [1, 1], [[[a, b], op, 8]])).sign[0], o = { "+": "y ≥ 0", "-": "y ≤ 0", u: T("y serbest", "y free") };
+    const sense = r.pick(["max", "min"]), op = r.pick(["<=", ">=", "="]), a = r.num(1, 6, 1), b = r.num(1, 6, 1), d = dual(lp(sense, [1, 1], [[[a, b], op, 8]])).sign[0], o = { "+": "y ≥ 0", "-": "y ≤ 0", u: t("y serbest", "y free") };
     return choose(r, t(`${sense} modelinde ${co(a, "x₁")} ${pm(b, "x₂")} ${relation(op)} ${r.num(5, 30, 1)} kısıtının dual değişkeni?`, `In a ${sense} model, the dual variable of ${co(a, "x₁")} ${pm(b, "x₂")} ${relation(op)} ${r.num(5, 30, 1)}?`), undefined, o[d], [...Object.values(o), "y = 0"], [t(`${sense} için olağan yön ${sense === "max" ? "≤" : "≥"}. ${op === "=" ? "Eşitlik ↔ serbest." : d === "+" ? "Kısıt olağan ↔ y ≥ 0." : "Kısıt ters ↔ y ≤ 0."}`, `The normal direction for ${sense} is ${sense === "max" ? "≤" : "≥"}. ${op === "=" ? "Equation ↔ free." : d === "+" ? "Normal constraint ↔ y ≥ 0." : "Reversed constraint ↔ y ≤ 0."}`)]);
   }),
   // ---- 24 theorems
@@ -340,13 +324,13 @@ const TYPES = [
       const z = [r.num(1, 9, 1), r.num(1, 9, 1), r.num(1, 9, 1)], A = [0, 1].map(() => [r.num(-4, 3, 1), r.num(-4, 3, 1), r.num(-4, 3, 1)]), b = [r.num(-9, 6, 1), r.num(-9, 6, 1)]; if (b[0] === b[1] || Math.min(...b) >= 0) continue;
       const i = b[0] < b[1] ? 0 : 1, q = z.map((v, j) => (A[i][j] < 0 ? v / -A[i][j] : Infinity)), lo = Math.min(...q); if (!Number.isFinite(lo) || q.filter((v) => v === lo).length > 1 || q.filter(Number.isFinite).length < 2) continue;
       const j = q.indexOf(lo), line = (k, l) => t(`s${sub(k + 1)} çıkar, x${sub(l + 1)} girer`, `s${sub(k + 1)} leaves, x${sub(l + 1)} enters`), neat = (v) => String(v).replace("-", "−"), all = [0, 1].flatMap((k) => [0, 1, 2].map((l) => line(k, l)));
-      return choose(r, T("En büyükleme, dual simplex. Sıradaki pivot?", "Maximising, dual simplex. The next pivot?"), grid(["", "x₁", "x₂", "x₃", "s₁", "s₂", t("sağ", "rhs")], [["z", ...z, 0, 0, 0], ["s₁", ...A[0], 1, 0, b[0]], ["s₂", ...A[1], 0, 1, b[1]]].map((x) => x.map(neat))), line(i, j), all, [t(`En negatif sağ taraf ${neat(b[i])}: s${sub(i + 1)} çıkar.`, `Most negative right side ${neat(b[i])}: s${sub(i + 1)} leaves.`), z.map((v, k) => (A[i][k] < 0 ? `x${sub(k + 1)}: ${v}/${-A[i][k]} = ${n4(v / -A[i][k])}` : "")).filter(Boolean).join(", ")]);
+      return choose(r, t("En büyükleme, dual simplex. Sıradaki pivot?", "Maximising, dual simplex. The next pivot?"), grid(["", "x₁", "x₂", "x₃", "s₁", "s₂", t("sağ", "rhs")], [["z", ...z, 0, 0, 0], ["s₁", ...A[0], 1, 0, b[0]], ["s₂", ...A[1], 0, 1, b[1]]].map((x) => x.map(neat))), line(i, j), all, [t(`En negatif sağ taraf ${neat(b[i])}: s${sub(i + 1)} çıkar.`, `Most negative right side ${neat(b[i])}: s${sub(i + 1)} leaves.`), z.map((v, k) => (A[i][k] < 0 ? `x${sub(k + 1)}: ${v}/${-A[i][k]} = ${n4(v / -A[i][k])}` : "")).filter(Boolean).join(", ")]);
     }
   }),
   G("dual-simplex", "Yeni kısıttan sonra", "After a new constraint", (r) => {
     for (;;) {
       const p = plan(r), lim = p.x[1] - 1, m = { ...p.m, rows: [...p.m.rows, lp("max", [1, 1], [[[0, 1], "<=", lim]]).rows[0]] }, s = solve(m); if (s.status !== "optimal" || s.z.value >= p.z || isZero(s.x[0])) continue;
-      return value(t(`Modelin en iyisi ${pt(p.x)}, z = ${p.z}. Şimdi x₂ ≤ ${lim} ekleniyor. Yeni z?`, `The optimum of the model is ${pt(p.x)}, z = ${p.z}. Now x₂ ≤ ${lim} is added. The new z?`), show(p.m), s.z, [T("Kısıt bozuldu; dual simplex bir pivotla yeni köşeye gider: x₂ sınırda.", "The constraint is violated; the dual simplex method moves to the new corner: x₂ is at its limit."), t(`Yeni çözüm x = ${pt(s.x)}`, `New solution x = ${pt(s.x)}`)], `${p.c[0]}·${say(s.x[0])} + ${p.c[1]}·${say(s.x[1])}`, () => best(m));
+      return value(t(`Modelin en iyisi ${pt(p.x)}, z = ${p.z}. Şimdi x₂ ≤ ${lim} ekleniyor. Yeni z?`, `The optimum of the model is ${pt(p.x)}, z = ${p.z}. Now x₂ ≤ ${lim} is added. The new z?`), show(p.m), s.z, [t("Kısıt bozuldu; dual simplex bir pivotla yeni köşeye gider: x₂ sınırda.", "The constraint is violated; the dual simplex method moves to the new corner: x₂ is at its limit."), t(`Yeni çözüm x = ${pt(s.x)}`, `New solution x = ${pt(s.x)}`)], `${p.c[0]}·${say(s.x[0])} + ${p.c[1]}·${say(s.x[1])}`, () => best(m));
     }
   }),
   // ---- 27 economics

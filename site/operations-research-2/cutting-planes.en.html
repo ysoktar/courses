@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cutting planes · Operations Research II</title>
+<meta name="description" content="Writing a Gomory cut from the tableau and going on with the dual simplex method.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="cutting-planes">
+<main><div class="content">
+
+<h1>Cutting planes</h1>
+<p class="lead">Instead of splitting the region we can trim it: with a line that removes the fractional corner but not a single whole plan. The nice thing is that this line is already written in the final simplex tableau.</p>
+<div class="callout goals"><ul>
+<li>take the fractional part of a number correctly, negative ones too</li>
+<li>write a Gomory cut from a tableau row and draw it in terms of \(x\)</li>
+<li>add the cut to the tableau and go on with the dual simplex method</li>
+</ul></div>
+<h2 id="fraction">The fractional part</h2>
+<div class="formula"><div class="formula-name">Definition</div>
+\[\operatorname{f}(a) = a - \lfloor a \rfloor, \qquad 0 \le \operatorname{f}(a) < 1\]
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>\(a\)</th><th>14/5</th><th>7/5</th><th>−3/5</th><th>−7/4</th><th>3</th><th>−2</th></tr></thead><tbody><tr><td>\(\lfloor a \rfloor\)</td><td>2</td><td>1</td><td><strong>−1</strong></td><td><strong>−2</strong></td><td>3</td><td>−2</td></tr><tr><td>fractional part</td><td>4/5</td><td>2/5</td><td><strong>2/5</strong></td><td><strong>1/4</strong></td><td>0</td><td>0</td></tr></tbody></table></div>
+<div class="callout warning" data-label="The trap of negative numbers">
+<p>The fractional part of \(-\tfrac35\) is not \(\tfrac35\) but \(\tfrac25\): rounding down gives \(-1\), and \(-\tfrac35 - (-1) = \tfrac25\).</p>
+</div>
+<h2 id="cut">From a row to a cut</h2>
+<p>The final tableau of the boat model:</p>
+<div class="scroll-x" tabindex="0"><table class="tab"><thead><tr><th>basis</th><th>x₁</th><th>x₂</th><th>s₁</th><th>s₂</th><th class="rhs">rhs</th></tr></thead><tbody><tr class="r0"><th>z</th><td>0</td><td>0</td><td>7/5</td><td>2/5</td><td class="rhs">154/5</td></tr><tr><th>x₁</th><td>1</td><td>0</td><td>7/5</td><td>−3/5</td><td class="rhs">14/5</td></tr><tr><th>x₂</th><td>0</td><td>1</td><td>−3/5</td><td>2/5</td><td class="rhs">14/5</td></tr></tbody></table></div>
+<p>Take a row with a fractional right side, say the row of \(x_1\):</p>
+\[x_1 + \tfrac75 s_1 - \tfrac35 s_2 = \tfrac{14}5\]
+<p>Split every coefficient into its whole and fractional part; collect the whole parts on the left, the fractional ones on the right:</p>
+\[\underbrace{x_1 + s_1 - s_2 - 2}_{\text{an integer}} \;=\; \tfrac45 - \tfrac25 s_1 - \tfrac25 s_2\]
+<p>In a whole plan the left side is an integer, so the right side is too. The right side is at most \(\tfrac45 < 1\). An integer below 1 is at most 0:</p>
+<div class="formula"><div class="formula-name">The Gomory cut</div>
+\[\sum_{j} \operatorname{f}(a_j)\, x_j \;\ge\; \operatorname{f}(b) \qquad\Rightarrow\qquad \tfrac25 s_1 + \tfrac25 s_2 \ge \tfrac45\]
+</div>
+<p>Why does it remove the corner? There \(s_1 = s_2 = 0\), and \(0 \ge \tfrac45\) is false. To draw it, replace the slacks by the constraints:</p>
+\[(14 - 2x_1 - 3x_2) + (28 - 3x_1 - 7x_2) \ge 2 \;\Rightarrow\; 5x_1 + 10x_2 \le 40 \;\Rightarrow\; x_1 + 2x_2 \le 8\]
+<div data-widget="cuts" data-lp="max 4x1 + 7x2 ; 2x1 + 3x2 <= 14 ; 3x1 + 7x2 <= 28"></div>
+<h2 id="continue">Going on in the tableau</h2>
+<p>Write the cut as a new row \(-\tfrac25 s_1 - \tfrac25 s_2 + s_3 = -\tfrac45\). The right side is negative, row 0 is fine: dual simplex.</p>
+<div class="scroll-x"><table class="simple wide"><thead><tr><th>basis</th><th>\({x_1}\)</th><th>\({x_2}\)</th><th>\({s_1}\)</th><th>\({s_2}\)</th><th>\({s_3}\)</th><th>rhs</th></tr></thead><tbody><tr><td>\(z\)</td><td>0</td><td>0</td><td>7/5</td><td>2/5</td><td>0</td><td>154/5</td></tr><tr><td>\({x_1}\)</td><td>1</td><td>0</td><td>7/5</td><td>−3/5</td><td>0</td><td>14/5</td></tr><tr><td>\({x_2}\)</td><td>0</td><td>1</td><td>−3/5</td><td>2/5</td><td>0</td><td>14/5</td></tr><tr><td><strong>\({s_3}\)</strong></td><td>0</td><td>0</td><td>−2/5</td><td><strong>−2/5</strong></td><td>1</td><td><strong>−4/5</strong></td></tr></tbody></table></div>
+<p>\(s_3\) leaves; the ratios are \(\tfrac75 \div \tfrac25 = 3.5\) and \(\tfrac25 \div \tfrac25 = 1\): \(s_2\) enters. After the pivot \(s_2 = 2\), \(x_1 = \tfrac{14}5 + \tfrac35\cdot 2 = 4\), \(x_2 = \tfrac{14}5 - \tfrac25\cdot 2 = 2\), \(z = \tfrac{154}5 - \tfrac25\cdot 2 = 30\). All whole: one cut was enough.</p>
+<h2 id="again">When one cut is not enough</h2>
+<p>In the model below the first cut (\(x_1 + x_2 \le 5.5\)) removes the corner, but the new one is fractional again; a second cut finishes:</p>
+<div data-widget="cuts" data-lp="max 3x1 + 4x2 ; 4x1 + 3x2 <= 20 ; x1 + 2x2 <= 9"></div>
+<p>For whole numbers \(x_1 + x_2 \le 5.5\) means \(x_1 + x_2 \le 5\). <em>You</em> see this at once; the tableau finds it in the second step.</p>
+<div class="callout key" data-label="Condition and use">
+<ul><li><strong>All</strong> variables of the row must be integers, the slacks too. Integer data ensure this; multiply a constraint like \(\tfrac12x_1 \le 3\) by 2 first.</li><li>The method ends eventually, but on its own it can be slow, and rounding errors pile up.</li><li>Solvers combine the two: some rounds of cuts at the root, then branch and bound (<strong>branch and cut</strong>).</li></ul>
+</div>
+<div class="quiz" data-answer="2">
+<p>Row: \(x_2 + \frac{5}{3} s_1 - \frac{1}{3} s_2 = \frac{10}{3}\). The Gomory cut?</p>
+<ol>
+<li>\(\frac{2}{3} s_1 + \frac{2}{3} s_2 \ge \frac{1}{3}\)</li>
+<li data-why="The fractional part of -1/3 is 2/3.">\(\frac{2}{3} s_1 + \frac{1}{3} s_2 \ge \frac{1}{3}\)</li>
+<li data-why="The wrong way round: at the corner 0 ≤ 1/3 holds, nothing is cut.">\(\frac{2}{3} s_1 + \frac{2}{3} s_2 \le \frac{1}{3}\)</li>
+</ol>
+<div class="explain">\(5/3 \to 2/3\), \(-1/3 \to 2/3\), \(10/3 \to 1/3\).</div>
+</div>
+<div data-widget="drill" data-topic="cutting-planes"></div>
+
+</div></main>
+</body>
+</html>

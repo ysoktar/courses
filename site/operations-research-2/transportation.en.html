@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The transportation problem · Operations Research II</title>
+<meta name="description" content="The balanced table and a first plan: northwest corner, cheapest cell, Vogel.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="transportation">
+<main><div class="content">
+
+<h1>The transportation problem</h1>
+<p class="lead">Three nurseries send saplings to four districts, and every road has its own price. This is a linear program, but so regular that its table fits on a scrap of paper and its solution comes out whole by itself.</p>
+<div class="callout goals"><ul>
+<li>set up a transportation model and balance it</li>
+<li>build a first plan in three ways</li>
+<li>check the number of basic cells</li>
+</ul></div>
+<h2 id="model">The model</h2>
+<p>The cost of carrying one case (TL), the supply of the nurseries and the demand of the districts (cases):</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>D1</th><th>D2</th><th>D3</th><th>D4</th><th>Supply</th></tr></thead><tbody><tr><td>S1</td><td>7</td><td>4</td><td>9</td><td>6</td><td>50</td></tr><tr><td>S2</td><td>5</td><td>8</td><td>6</td><td>11</td><td>60</td></tr><tr><td>S3</td><td>10</td><td>3</td><td>7</td><td>8</td><td>40</td></tr><tr><td>Demand</td><td>30</td><td>45</td><td>35</td><td>40</td><td>150</td></tr></tbody></table></div>
+<p>\(x_{ij}\): cases going from \(i\) to \(j\).</p>
+\[\min \sum_i\sum_j c_{ij}x_{ij}, \qquad \sum_j x_{ij} = a_i, \qquad \sum_i x_{ij} = b_j, \qquad x_{ij} \ge 0\]
+<div class="callout key" data-label="Three properties to know">
+<ul><li><strong>Balance:</strong> there is a plan if and only if \(\sum a_i = \sum b_j\).</li><li><strong>Basis:</strong> one of the \(m + n\) constraints follows from the others; there are \(m + n - 1\) basic cells. Here \(3 + 4 - 1 = 6\).</li><li><strong>Integrality:</strong> if supply and demand are integers, so is every basic solution. No branch and bound is needed.</li></ul>
+</div>
+<h2 id="balance">Balancing</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Situation</th><th>What to do</th><th>Meaning</th></tr></thead><tbody><tr><td>supply > demand</td><td>a <strong>dummy destination</strong> for the difference, cost 0 (or storage)</td><td>goods left at the source</td></tr><tr><td>demand > supply</td><td>a <strong>dummy source</strong> for the difference, cost = penalty for shortage</td><td>unmet demand</td></tr><tr><td>a forbidden road</td><td>a very large cost M</td><td>if it is used the problem is infeasible</td></tr><tr><td>maximising</td><td>negate the profits or subtract them from the largest</td><td></td></tr></tbody></table></div>
+<h2 id="first">A first plan: three methods</h2>
+<p>The common step: choose a cell, write there the <strong>smaller of supply and demand</strong>, delete the row or column that is used up. The methods differ only in how they choose the cell.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Method</th><th>Which cell?</th><th>Cost here</th></tr></thead><tbody><tr><td>northwest corner</td><td>always the top left; ignores prices</td><td>1020</td></tr><tr><td>cheapest cell</td><td>the cheapest one left</td><td>755</td></tr><tr><td>Vogel</td><td>the cheapest cell of the row or column with the largest regret</td><td><strong>750</strong></td></tr></tbody></table></div>
+<div data-widget="transport" data-stop="start" data-cost="7 4 9 6; 5 8 6 11; 10 3 7 8" data-supply="50 60 40" data-demand="30 45 35 40" data-method="vogel"></div>
+<div class="callout example" data-label="Vogel by hand: the first two steps">
+<p>The <strong>regret</strong> of a row is the difference of its two cheapest cells: miss the cheapest and you pay at least that much more. Rows: \(6 - 4 = 2\), \(6 - 5 = 1\), \(7 - 3 = 4\); columns 2, 1, 1, 2. The largest is S3 (4): its cheapest cell is D2, 40 cases; S3 is used up, D2 still needs 5. Again without S3: rows 2, 1; columns 2, 4, 3, <strong>5</strong>. D4: cheapest from S1, 40 cases. Then D2 ← S1: 5, D3 ← S2: 35, D1 ← S2: 25, D1 ← S1: 5.</p>
+\[40\cdot 3 + 40\cdot 6 + 5\cdot 4 + 35\cdot 6 + 25\cdot 5 + 5\cdot 7 = 750\]
+</div>
+<div class="callout warning" data-label="When a row and a column end together">
+<p>Delete only <strong>one</strong> of them; the other stays with 0 and later gets a basic cell with 0. If you delete both, you end with one cell fewer than \(m + n - 1\), and the next step (u and v) does not work. It happens here with the northwest corner: S2 and D3 end together, and S3–D3 gets a 0.</p>
+</div>
+<h2 id="disguise">Transportation in disguise</h2>
+<p>A source need not be a place. In production planning a <strong>source</strong> is “overtime in month 2” and a <strong>destination</strong> “the demand of month 4”; the cost is production plus storage. Goods cannot be sent into the past: those cells get M.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Made ↓ Needed →</th><th>Month 1</th><th>Month 2</th><th>Month 3</th><th>Capacity</th></tr></thead><tbody><tr><td>1, regular</td><td>20</td><td>22</td><td>24</td><td>100</td></tr><tr><td>1, overtime</td><td>26</td><td>28</td><td>30</td><td>30</td></tr><tr><td>2, regular</td><td>M</td><td>20</td><td>22</td><td>100</td></tr><tr><td>2, overtime</td><td>M</td><td>26</td><td>28</td><td>30</td></tr></tbody></table></div>
+<div class="quiz" data-answer="2">
+<p>Supplies 70, 50; demands 40, 30, 20. What must be added?</p>
+<ol>
+<li>a dummy destination of 30</li>
+<li data-why="Supply is larger; it is a destination that is missing.">a dummy source of 30</li>
+<li data-why="120 ≠ 90.">nothing</li>
+</ol>
+<div class="explain">Supply 120, demand 90. With the dummy there are \(2 + 4 - 1 = 5\) basic cells.</div>
+</div>
+<div data-widget="drill" data-topic="transportation"></div>
+
+</div></main>
+</body>
+</html>

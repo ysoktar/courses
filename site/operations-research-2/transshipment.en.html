@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transshipment · Operations Research II</title>
+<meta name="description" content="Goods that pass through a depot; turning a flow into a table.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="transshipment">
+<main><div class="content">
+
+<h1>Transshipment</h1>
+<p class="lead">Goods seldom go directly: from factory to depot, from depot to shop. The depot in between neither makes nor uses anything, it only passes goods on. Such a flow is drawn as a network, and a single rule holds at every node.</p>
+<div class="callout goals"><ul>
+<li>write the balance equations of a network</li>
+<li>turn a transshipment problem into a transportation table</li>
+<li>say why network problems have whole solutions</li>
+</ul></div>
+<h2 id="network">Drawing the network</h2>
+<p>Two factories (P 30, Q 20 tons), two depots (T, U), three shops (X 15, Y 20, Z 15 tons). The arcs carry the cost per ton; goods may also go from T to U.</p>
+<div class="formula"><div class="formula-name">The same rule at every node</div>
+\[\text{out} - \text{in} = b_i, \qquad b_i = \begin{cases} +\text{supply} & \text{source}\\ 0 & \text{transshipment}\\ -\text{demand} & \text{destination} \end{cases}\]
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Node</th><th>Balance equation</th></tr></thead><tbody><tr><td>P</td><td>\(x_{PT} + x_{PU} = 30\)</td></tr><tr><td>Q</td><td>\(x_{QT} + x_{QU} = 20\)</td></tr><tr><td>T</td><td>\(x_{TU} + x_{TX} + x_{TY} - x_{PT} - x_{QT} = 0\)</td></tr><tr><td>U</td><td>\(x_{UY} + x_{UZ} - x_{PU} - x_{QU} - x_{TU} = 0\)</td></tr><tr><td>X</td><td>\(-x_{TX} = -15\)</td></tr><tr><td>Y</td><td>\(-x_{TY} - x_{UY} = -20\)</td></tr><tr><td>Z</td><td>\(-x_{UZ} = -15\)</td></tr></tbody></table></div>
+<p>Every variable appears in <strong>exactly two</strong> rows: +1 where it leaves, −1 where it arrives. The cheapest plan costs 405; the tool shows the plan, and also the node prices explained in topic 28:</p>
+<div data-widget="netsimplex" data-tree="P-T T-X T-U Q-U U-Y U-Z" data-nodes="P:0,85,30 Q:0,15,20 T:38,80 U:38,20 X:92,96,-15 Y:98,50,-20 Z:92,4,-15" data-arcs="P-T:2 P-U:5 Q-T:4 Q-U:1 T-U:1 T-X:6 T-Y:7 U-Y:5 U-Z:8"></div>
+<p>The 30 tons of P go to T; 15 go on to X and 15 to U. The indirect way P → T → U (\(2 + 1 = 3\)) is cheaper than P → U directly (5).</p>
+<h2 id="table">Turning it into a table</h2>
+<ol><li>Pure senders are <strong>rows</strong>, pure receivers <strong>columns</strong>; transshipment nodes are <strong>both</strong>.</li><li>\(B\): the most that could pass through; the total supply (50) is enough.</li><li>Add \(B\) to the supply and to the demand of a transshipment node. No arc: cost M; from a node to itself: 0.</li></ol>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>T</th><th>U</th><th>X</th><th>Y</th><th>Z</th><th>Supply</th></tr></thead><tbody><tr><td>P</td><td>2</td><td>5</td><td>M</td><td>M</td><td>M</td><td>30</td></tr><tr><td>Q</td><td>4</td><td>1</td><td>M</td><td>M</td><td>M</td><td>20</td></tr><tr><td>T</td><td><strong>0</strong></td><td>1</td><td>6</td><td>7</td><td>M</td><td>0 + 50</td></tr><tr><td>U</td><td>M</td><td><strong>0</strong></td><td>M</td><td>5</td><td>8</td><td>0 + 50</td></tr><tr><td>Demand</td><td>0 + 50</td><td>0 + 50</td><td>15</td><td>20</td><td>15</td><td>150</td></tr></tbody></table></div>
+<div class="callout key" data-label="What does the 0 on the diagonal mean?">
+<p>\(x_{TT}\) is the <strong>unused</strong> room of T. In the optimal table \(x_{TT} = 20\): \(50 - 20 = 30\) tons went through T. \(x_{UU} = 15\): 35 tons through U. If the depots have capacities, write them in place of \(B\).</p>
+</div>
+<h2 id="whole">Why always whole numbers?</h2>
+<p>Every column has one +1 and one −1, so solving for a basis involves no division: one starts at a leaf of the tree and goes on with additions and subtractions. If supplies and demands are integers, so are the flows. That is why in transportation, assignment, shortest path and maximum flow problems <strong>no integrality condition is written</strong>; it comes free.</p>
+<div class="callout note" data-label="The property is easily broken">
+<p>An extra constraint such as “at most twice as much from P as from Q”, or losses on the way (10 in, 9 out), destroys the guarantee; so do 0-1 decisions about opening.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>40 tons enter a depot, and 12 tons are sold there. \(b\) and the outflow?</p>
+<ol>
+<li>\(b = -12\), 28 tons</li>
+<li data-why="What is sold leaves the network; demand is negative.">\(b = 12\), 52 tons</li>
+<li data-why="12 tons stay here.">\(b = 0\), 40 tons</li>
+</ol>
+<div class="explain">out − in = \(b\): \(28 - 40 = -12\).</div>
+</div>
+<div data-widget="drill" data-topic="transshipment"></div>
+
+</div></main>
+</body>
+</html>

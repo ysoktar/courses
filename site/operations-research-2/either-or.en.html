@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Either-or, if-then, lists of values · Operations Research II</title>
+<meta name="description" content="Turning logic into linear constraints.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="either-or">
+<main><div class="content">
+
+<h1>Either-or, if-then, lists of values</h1>
+<p class="lead">In a linear model all constraints hold at once: there is always an “and” between them. For “or” and “if” we need a switch that can <em>loosen</em> a constraint when necessary: again a 0-1 variable and an M.</p>
+<div class="callout goals"><ul>
+<li>ask for at least one of two constraints</li>
+<li>write “if … then” between constraints</li>
+<li>force a variable to one of several values</li>
+</ul></div>
+<h2 id="either-or">One or the other</h2>
+<p>A bakery will use its old or its new oven. For \(x_1\) trays of bread and \(x_2\) trays of pastry the old oven has the limit \(x_1 + 2x_2 \le 20\), the new one \(3x_1 + x_2 \le 30\) hours. Only the limit of the <strong>chosen</strong> oven matters. For both products \(x \le 15\).</p>
+<div class="formula"><div class="formula-name">Either f ≤ b or g ≤ d</div>
+\[f(x) \le b + M_1\,y, \qquad g(x) \le d + M_2\,(1 - y), \qquad y \in \{0, 1\}\]
+</div>
+<p>With \(y = 0\) the first constraint holds as it is and the second is loosened by \(M_2\); with \(y = 1\) it is the other way round. \(M_1\) is the most by which \(f\) can exceed its limit:</p>
+\[M_1 = (15 + 2\cdot 15) - 20 = 25, \qquad M_2 = (3\cdot 15 + 15) - 30 = 30\]
+\[x_1 + 2x_2 \le 20 + 25y, \qquad 3x_1 + x_2 \le 30 + 30(1 - y)\]
+<div class="callout note" data-label="“Or” accepts both">
+<p>The model says “at least one”. If both limits hold, the value of \(y\) does not matter. “Exactly one, never both” is a different wish, and with continuous variables it is rarely needed.</p>
+</div>
+<h2 id="k-of-n">At least K of N constraints</h2>
+<p>Give every constraint a switch of its own and limit how many may be open:</p>
+\[f_i(x) \le b_i + M_i y_i \;\; (i = 1, \dots, N), \qquad y_1 + \dots + y_N \le N - K\]
+<p>\(y_i = 1\) means “I give up this constraint”; you may give up at most \(N - K\) times. “Either-or” is the case \(N = 2\), \(K = 1\).</p>
+<h2 id="if-then">“If” between constraints</h2>
+<p>“If \(f(x) > 0\) then \(g(x) \ge 0\).” Logic turns it into an “or”: <strong>either</strong> \(f(x) \le 0\) <strong>or</strong> \(g(x) \ge 0\). The rest is the same pattern:</p>
+\[f(x) \le M(1 - y), \qquad -g(x) \le M y\]
+<div class="callout example" data-label="The night shift">
+<p>“If more than 40 trays of pastry a week are made, at least 2 people must work at night.” \(x\) trays (\(\le 70\)), \(n\) people at night. \(f = x - 40\), \(g = n - 2\):</p>
+\[x - 40 \le 30(1 - y), \qquad 2 - n \le 2y\]
+<p>Let \(x = 55\): the first constraint forces \(y = 0\), and then the second says \(n \ge 2\). With \(x = 30\) we may choose \(y = 1\) and \(n\) is free.</p>
+</div>
+<div class="callout warning" data-label="The direction matters">
+<p>“If P then Q” is not the same as “if Q then P”; it is the same as “if not Q then not P”. First say the sentence again as “either not P, or Q”, then write.</p>
+</div>
+<h2 id="values">One of several values</h2>
+<p>Vans for hire come only in 10, 25 or 40 m³; or none is hired. For the capacity \(k\) use one 0-1 variable per option:</p>
+\[k = 10y_1 + 25y_2 + 40y_3, \qquad y_1 + y_2 + y_3 \le 1\]
+<p>The prices of the options (300, 550, 700) enter the objective with the same \(y\)'s: \(300y_1 + 550y_2 + 700y_3\). So even a price list that follows no formula becomes linear. If “none” is not allowed, write \(=\) instead of \(\le\).</p>
+<p>Logical constraints can be tested by listing the 0-1 cases. Wanted: “<strong>exactly one of \(x_1\) and \(x_2\); \(x_3\) only together with \(x_1\)</strong>.” Repair what is in the box:</p>
+<div data-widget="logic" data-lp="max x1 ; x1 + x2 <= 1 ; x3 >= x1" data-want="010 100 101"></div>
+<details class="disclosure"><summary>Answer</summary><div class="disclosure-body">
+<p>\(x_1 + x_2 = 1\) and \(x_3 \le x_1\).</p>
+</div></details>
+<div class="quiz" data-answer="1">
+<p>\(0 \le x \le 50\). Which is right and tightest for “either \(x \le 10\) or \(x \ge 30\)”?</p>
+<ol>
+<li>\(x \le 10 + 40y,\; x \ge 30y\)</li>
+<li data-why="With y = 1 this gives x ≤ 30; everything between 30 and 50 is forbidden.">\(x \le 10 + 20y,\; x \ge 30y\)</li>
+<li data-why="With y = 0 it asks for both x ≤ 0 and x ≥ 30.">\(x \le 10y,\; x \ge 30(1 - y)\)</li>
+</ol>
+<div class="explain">\(y = 0\): \(0 \le x \le 10\). \(y = 1\): \(30 \le x \le 50\). \(M = 50 - 10 = 40\) is the smallest that works.</div>
+</div>
+<div data-widget="drill" data-topic="either-or"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Constructive heuristics · Operations Research II</title>
+<meta name="description" content="Nearest neighbour, insertion, greedy choice, priority rules.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="constructive">
+<main><div class="content">
+
+<h1>Constructive heuristics</h1>
+<p class="lead">The lorry leaves in ten minutes with 80 stops, and an exact solution would take hours. What is needed is not the best plan but a <em>good</em> one right away. A constructive heuristic builds it from nothing, one decision at a time.</p>
+<div class="callout goals"><ul>
+<li>build a tour by nearest neighbour and by cheapest insertion</li>
+<li>adapt the greedy rule to other problems</li>
+<li>compare the result of a heuristic with a bound or the optimum</li>
+</ul></div>
+<h2 id="nearest">Nearest neighbour</h2>
+<p>Start in some city; always go to the <strong>closest city not yet visited</strong>; when all are done, return to the start.</p>
+<div data-widget="construct" data-method="nearest"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Start</th><th>Tour</th><th>Length</th><th>Above the optimum (271)</th></tr></thead><tbody><tr><td>1</td><td>1-8-2-4-7-5-6-3</td><td>297</td><td>9.6%</td></tr><tr><td>2</td><td>2-8-1-3-6-4-7-5</td><td><strong>271</strong></td><td>0</td></tr><tr><td>5</td><td>5-7-4-8-1-3-6-2</td><td>314</td><td>15.9%</td></tr><tr><td>7</td><td>7-5-4-8-1-3-6-2</td><td>339</td><td>25.1%</td></tr></tbody></table></div>
+<p>Start from 7 to see the trap: short steps at first, and at the end two long roads to the far-away 2 and back. The greedy rule sees <strong>today's step</strong>, not what it leaves behind. The cure is cheap: start from every city and keep the best.</p>
+<h2 id="insertion">Cheapest insertion</h2>
+<p>Start with a small tour (1 and its nearest, 8). At every step insert one city at the <strong>place</strong> where it adds the least. The price of putting \(k\) between \(i\) and \(j\):</p>
+<div class="formula"><div class="formula-name">The price of an insertion</div>
+\[c_{ik} + c_{kj} - c_{ij}\]
+</div>
+<div class="callout example" data-label="The first insertion">
+<p>The tour 1-8-1 has length \(24 + 24 = 48\). Inserting 3 costs \(c_{13} + c_{38} - c_{18} = 36 + 40 - 24 = 52\). Inserting 2 costs \(53 + 30 - 24 = 59\). The cheapest is 3: the tour 1-3-8 with length 100. The next prices are 32, 37, 35, 30, 37; in all \(100 + 171 = 271\).</p>
+</div>
+<p>On this map it found the optimum; in general it does not. Choose “cheapest insertion” in the tool and follow the steps.</p>
+<h2 id="greedy">The same idea elsewhere</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Problem</th><th>Greedy rule</th><th>How good?</th></tr></thead><tbody><tr><td>knapsack</td><td>value ÷ weight, largest first</td><td>optimal if items can be split, otherwise not</td></tr><tr><td>covering</td><td>the cheapest set per need not yet covered</td><td>mostly good, no guarantee</td></tr><tr><td>one machine, \(\sum C\)</td><td>shortest job first</td><td><strong>proved optimal</strong></td></tr><tr><td>one machine, \(T_{\max}\)</td><td>earliest due date first</td><td><strong>proved optimal</strong></td></tr><tr><td>one machine, \(\sum wC\)</td><td>\(p/w\), smallest first</td><td><strong>proved optimal</strong></td></tr><tr><td>two machines, last finish</td><td>longest job first, to the free machine</td><td>at most \(\tfrac76\) times</td></tr></tbody></table></div>
+<div class="callout example" data-label="Two machines">
+<p>Jobs 7, 6, 5, 4, 3. Longest first: machine 1: 7, machine 2: 6, then 5 → 2 (11), 4 → 1 (11), 3 → 1 (14). The last finish is 14; but \(7 + 6 = 13\) and \(5 + 4 + 3 = 12\) would give 13. \(14/13\) is below \(\tfrac76\).</p>
+</div>
+<h2 id="judge">How do we know it is good?</h2>
+<div class="formula"><div class="formula-name">Deviation</div>
+\[\frac{z_{\text{heuristic}} - z^{*}}{z^{*}} \qquad \text{if \(z^{*}\) is unknown, use a lower bound instead (minimising)}\]
+</div>
+<ul><li><strong>Proof:</strong> how many times the optimum can it be at worst? Known for few heuristics, and pessimistic.</li><li><strong>Experiment:</strong> average and worst deviation on known examples, together with the time. A single example shows nothing.</li><li><strong>Bound:</strong> if the optimum is unknown, the deviation from a relaxation. “4% above the bound” means <em>at most</em> 4% from the optimum.</li></ul>
+<div class="quiz" data-answer="2">
+<p>\(c_{ij} = 20\), \(c_{ik} = 15\), \(c_{kj} = 12\). The price of inserting \(k\) between \(i\) and \(j\)?</p>
+<ol>
+<li data-why="The 20 no longer travelled must be subtracted.">27</li>
+<li>7</li>
+<li data-why="The 20 is subtracted, not added.">47</li>
+</ol>
+<div class="explain">\(15 + 12 - 20 = 7\)</div>
+</div>
+<div data-widget="drill" data-topic="constructive"></div>
+
+</div></main>
+</body>
+</html>

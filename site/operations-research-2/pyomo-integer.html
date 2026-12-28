@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pyomo ile tam sayılı model · Yöneylem Araştırması II</title>
+<meta name="description" content="Tam sayı ve 0–1 değişkenler, sınır, boşluk ve süre; veriyi dosyadan okumak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pyomo-integer">
+<main><div class="content">
+
+<h1>Pyomo ile tam sayılı model</h1>
+<p class="lead">Doğrusal modelden tam sayılıya geçmek kodda tek sözcüktür. Asıl yenilik çözücüyle konuşmaktır: ne kadar beklesin, ne kadar boşluk yeter, durduğunda ne biliyoruz?</p>
+<div class="callout goals"><ul>
+<li>Tam sayı ve 0–1 değişken tanımlamak</li>
+<li>Veriyi bir dosyadan okuyup kümelere dağıtmak</li>
+<li>Süre ve boşluk sınırı koyup sonucu doğru okumak</li>
+</ul></div>
+<h2 id="domain">Bir sözcüklük fark</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Değişken</th><th><code>domain=</code></th></tr></thead><tbody><tr><td>sürekli, ≥ 0</td><td><code>pyo.NonNegativeReals</code></td></tr><tr><td>tam sayı, ≥ 0</td><td><code>pyo.NonNegativeIntegers</code></td></tr><tr><td>0 ya da 1</td><td><code>pyo.Binary</code></td></tr><tr><td>üst sınırlı tam sayı</td><td><code>pyo.NonNegativeIntegers, bounds=(0, 12)</code></td></tr></tbody></table></div>
+<p><a href="binary.html">2. konudaki</a> mahalle projeleri, bir koşulla: park ancak durak yapılırsa yapılır.</p>
+<pre class="jcode numbered" tabindex="0"><code><span class="jl"><i class="j-k">import</i> pyomo.environ <i class="j-k">as</i> pyo</span><span class="jl">​</span><span class="jl">yarar = {<i class="j-s">"park"</i>: <i class="j-n">24</i>, <i class="j-s">"kres"</i>: <i class="j-n">13</i>, <i class="j-s">"atolye"</i>: <i class="j-n">6</i>, <i class="j-s">"kutuphane"</i>: <i class="j-n">29</i>, <i class="j-s">"durak"</i>: <i class="j-n">21</i>}</span><span class="jl">maliyet = {<i class="j-s">"park"</i>: <i class="j-n">6</i>, <i class="j-s">"kres"</i>: <i class="j-n">3</i>, <i class="j-s">"atolye"</i>: <i class="j-n">2</i>, <i class="j-s">"kutuphane"</i>: <i class="j-n">8</i>, <i class="j-s">"durak"</i>: <i class="j-n">2</i>}</span><span class="jl">​</span><span class="jl">m = pyo.<i class="j-m">ConcreteModel</i>()</span><span class="jl">m.P = pyo.<i class="j-m">Set</i>(initialize=yarar.<i class="j-m">keys</i>())</span><span class="jl">m.x = pyo.<i class="j-m">Var</i>(m.P, domain=pyo.Binary)</span><span class="jl">​</span><span class="jl">m.toplam = pyo.<i class="j-m">Objective</i>(expr=<i class="j-m">sum</i>(yarar[p]*m.x[p] <i class="j-k">for</i> p <i class="j-k">in</i> m.P), sense=pyo.maximize)</span><span class="jl">m.butce = pyo.<i class="j-m">Constraint</i>(expr=<i class="j-m">sum</i>(maliyet[p]*m.x[p] <i class="j-k">for</i> p <i class="j-k">in</i> m.P) &lt;= <i class="j-n">16</i>)</span><span class="jl">m.once = pyo.<i class="j-m">Constraint</i>(expr=m.x[<i class="j-s">"park"</i>] &lt;= m.x[<i class="j-s">"durak"</i>])</span><span class="jl">​</span><span class="jl">cozucu = pyo.<i class="j-m">SolverFactory</i>(<i class="j-s">"appsi_highs"</i>)</span><span class="jl">cozucu.<i class="j-m">solve</i>(m)</span><span class="jl"><i class="j-m">print</i>(pyo.<i class="j-m">value</i>(m.toplam), [p <i class="j-k">for</i> p <i class="j-k">in</i> m.P <i class="j-k">if</i> pyo.<i class="j-m">value</i>(m.x[p]) &gt; <i class="j-n">0.5</i>])</span><span class="jl"><i class="j-c"># 74.0 ['park', 'kutuphane', 'durak']</i></span></code></pre>
+<div class="callout warning" data-label="&quot;= 1&quot; diye sormayın">
+<p>Çözücü 0–1 değişkeni 0.9999999 diye verebilir; <code>== 1</code> o projeyi sessizce kaçırır. <code>&gt; 0.5</code> diye sorun, tam sayıları <code>round()</code> ile okuyun.</p>
+</div>
+<h2 id="file">Veriyi dosyadan okumak</h2>
+<p><a href="covering.html">5. konudaki</a> depo modelinin taşıma maliyetleri bir dosyada dursun: ilk sütun depolar, ilk satır mağazalar.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">depo,M1,M2,M3,M4</span><span class="jl">A,<i class="j-n">12</i>,<i class="j-n">20</i>,<i class="j-n">35</i>,<i class="j-n">40</i></span><span class="jl">B,<i class="j-n">25</i>,<i class="j-n">10</i>,<i class="j-n">15</i>,<i class="j-n">28</i></span><span class="jl">C,<i class="j-n">44</i>,<i class="j-n">30</i>,<i class="j-n">12</i>,<i class="j-n">8</i></span></code></pre>
+<pre class="jcode numbered" tabindex="0"><code><span class="jl"><i class="j-k">import</i> pandas <i class="j-k">as</i> pd</span><span class="jl"><i class="j-k">import</i> pyomo.environ <i class="j-k">as</i> pyo</span><span class="jl">​</span><span class="jl">tablo = pd.<i class="j-m">read_csv</i>(<i class="j-s">"maliyet.csv"</i>, index_col=<i class="j-s">"depo"</i>)</span><span class="jl">c = tablo.<i class="j-m">stack</i>().<i class="j-m">to_dict</i>()              <i class="j-c"># {("A", "M1"): 12, ("A", "M2"): 20, ...}</i></span><span class="jl">f = {<i class="j-s">"A"</i>: <i class="j-n">40</i>, <i class="j-s">"B"</i>: <i class="j-n">30</i>, <i class="j-s">"C"</i>: <i class="j-n">45</i>}</span><span class="jl">​</span><span class="jl">m = pyo.<i class="j-m">ConcreteModel</i>()</span><span class="jl">m.I = pyo.<i class="j-m">Set</i>(initialize=<i class="j-m">list</i>(tablo.index))</span><span class="jl">m.J = pyo.<i class="j-m">Set</i>(initialize=<i class="j-m">list</i>(tablo.columns))</span><span class="jl">m.y = pyo.<i class="j-m">Var</i>(m.I, domain=pyo.Binary)</span><span class="jl">m.x = pyo.<i class="j-m">Var</i>(m.I, m.J, domain=pyo.NonNegativeReals)</span><span class="jl">​</span><span class="jl">m.toplam = pyo.<i class="j-m">Objective</i>(expr=<i class="j-m">sum</i>(f[i]*m.y[i] <i class="j-k">for</i> i <i class="j-k">in</i> m.I)</span><span class="jl">                          + <i class="j-m">sum</i>(c[i, j]*m.x[i, j] <i class="j-k">for</i> i <i class="j-k">in</i> m.I <i class="j-k">for</i> j <i class="j-k">in</i> m.J))</span><span class="jl">​</span><span class="jl">@m.<i class="j-m">Constraint</i>(m.J)</span><span class="jl"><i class="j-k">def</i> <i class="j-m">karsila</i>(m, j):                         <i class="j-c"># her mağazaya bir kez</i></span><span class="jl">    <i class="j-k">return</i> <i class="j-m">sum</i>(m.x[i, j] <i class="j-k">for</i> i <i class="j-k">in</i> m.I) == <i class="j-n">1</i></span><span class="jl">​</span><span class="jl">@m.<i class="j-m">Constraint</i>(m.I, m.J)</span><span class="jl"><i class="j-k">def</i> <i class="j-m">acik</i>(m, i, j):                        <i class="j-c"># yalnız açık depodan</i></span><span class="jl">    <i class="j-k">return</i> m.x[i, j] &lt;= m.y[i]</span></code></pre>
+<p>Dosyaya yeni bir depo satırı eklenince kodda yalnız <code>f</code> değişir (o da dosyadan okunabilir). Excel için <code>pd.read_excel</code> aynı işi görür.</p>
+<h2 id="limits">Ne kadar beklemeli?</h2>
+<p>Çözücü iki sayı tutar: eldeki en iyi plan ve hiçbir planın geçemeyeceği sınır. Aralarındaki fark <strong>boşluktur</strong>. Boşluk 0 olunca en iyi kanıtlanmıştır; ama son yüzde birler çoğu zaman sürenin büyük bölümünü yer.</p>
+<pre class="jcode numbered" tabindex="0"><code><span class="jl">cozucu = pyo.<i class="j-m">SolverFactory</i>(<i class="j-s">"appsi_highs"</i>)</span><span class="jl">cozucu.config.time_limit = <i class="j-n">60</i>              <i class="j-c"># saniye</i></span><span class="jl">cozucu.config.mip_gap = <i class="j-n">0.02</i>               <i class="j-c"># %2 yeter</i></span><span class="jl">sonuc = cozucu.<i class="j-m">solve</i>(m)</span><span class="jl">​</span><span class="jl"><i class="j-m">print</i>(sonuc.problem.upper_bound)            <i class="j-c"># eldeki plan (en küçükleme)</i></span><span class="jl"><i class="j-m">print</i>(sonuc.problem.lower_bound)            <i class="j-c"># kanıtlanmış sınır</i></span><span class="jl"><i class="j-m">print</i>(sonuc.solver.termination_condition)   <i class="j-c"># optimal, maxTimeLimit, infeasible ...</i></span></code></pre>
+<div class="formula"><div class="formula-name">Boşluk</div>
+\[\text{boşluk} = \frac{|\,\text{sınır} - \text{eldeki plan}\,|}{|\,\text{eldeki plan}\,|}\]
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Çözücünün dediği</th><th>Bildiğimiz</th></tr></thead><tbody><tr><td><code>optimal</code></td><td>boşluk, istediğiniz sınırın altında; <code>mip_gap</code> 0,02 ise “en iyiye %2 yakın” demektir</td></tr><tr><td><code>maxTimeLimit</code></td><td>bir plan ve bir sınır var; aradaki fark ne kadar yanılabileceğinizdir</td></tr><tr><td><code>infeasible</code></td><td>hiçbir plan yok: önce veriyi, sonra M sayılarını ve eşitlikleri denetleyin</td></tr></tbody></table></div>
+<h2 id="relax">Gevşetmeye bakmak</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl">pyo.<i class="j-m">TransformationFactory</i>(<i class="j-s">"core.relax_integer_vars"</i>).<i class="j-m">apply_to</i>(m)</span><span class="jl">cozucu.<i class="j-m">solve</i>(m)</span><span class="jl"><i class="j-m">print</i>(pyo.<i class="j-m">value</i>(m.toplam))        <i class="j-c"># 108.0</i></span></code></pre>
+<p>Depo modelinde gevşetme de 108 verir: model o kadar güçlüdür ki dallanmaya hiç gerek kalmaz. <code>x[i, j] &lt;= y[i]</code> yerine depo başına tek bir kısıt yazsaydık 81,25 çıkardı; <a href="strength.html">11. konu</a> bunun üstünedir.</p>
+<div class="callout note" data-label="Dual fiyat yok">
+<p>Tam sayılı modelde gölge fiyat yoktur: bütçeyi 1 artırmak hiçbir şey değiştirmeyebilir ya da birden sıçratabilir. Duyarlılık için sayıyı değiştirip yeniden çözün.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>En büyükleme: eldeki plan 200, sınır 210, süre doldu. Hangisi doğru?</p>
+<ol>
+<li data-why="210'a ulaşan bir plan bilinmiyor.">En iyi değer 210'dur</li>
+<li>En iyi 200 ile 210 arasında; 200 en çok %5 geride</li>
+<li data-why="Uygun bir plandır ve ne kadar iyi olduğu da bellidir.">Plan işe yaramaz, süre bitti</li>
+</ol>
+<div class="explain">Boşluk \(10/200 = 0,05\).</div>
+</div>
+<div data-widget="drill" data-topic="pyomo-integer"></div>
+
+</div></main>
+</body>
+</html>

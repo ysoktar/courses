@@ -5,7 +5,7 @@ import { solve } from "../../../shared/js/lp/simplex.js";
 import { CASES } from "../lib/cases.js";
 import { compare } from "../lib/compare.js";
 import { highlight } from "../lib/python.js";
-import { dec, editor, LEGEND, modelBox, STATUS } from "./pictures.js";
+import { dec, editor, LEGEND, modelBox, STATUS } from "../../../shared/js/lp/pictures.js";
 
 const planText = (names, x) => names.map((n, j) => `${n} = ${dec(x[j])}`).join(", ");
 /** data-case: a case, or several separated by spaces to choose from (none: all) */

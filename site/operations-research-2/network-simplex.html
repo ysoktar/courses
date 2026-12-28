@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ağ simpleksi · Yöneylem Araştırması II</title>
+<meta name="description" content="Ağaç bir tabandır: düğüm fiyatları ve çevrim.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="network-simplex">
+<main><div class="content">
+
+<h1>Ağ simpleksi</h1>
+<p class="lead">Bir ağ probleminde taban bir ağaçtır, gölge fiyatlar düğümlerin üstüne yazılır, pivot bir çevrimin üstünde dönmektir. Tablo yok, bölme yok: yalnız toplama ve çıkarma.</p>
+<div class="callout goals"><ul>
+<li>Bir ağaçtan akışları ve düğüm fiyatlarını hesaplamak</li>
+<li>Giren oku ve çevrimde çıkanı bulmak</li>
+<li>Kapasiteli oklarda kuralın nasıl değiştiğini söylemek</li>
+</ul></div>
+<h2 id="tree">Taban = kapsayan ağaç</h2>
+<p>\(n\) düğümlü ağda bağımsız denge denklemi sayısı \(n - 1\)'dir. Temel çözüm, bütün düğümleri çevrimsiz bağlayan \(n - 1\) oktur: bir <strong>kapsayan ağaç</strong>.</p>
+<div class="callout key" data-label="Bir ağaçtan iki hesap">
+<ul><li><strong>Akışlar uçtan başlar:</strong> tek okla bağlı düğümün akışı bellidir; onu yazın, düğümü silin, sürdürün.</li><li><strong>Fiyatlar kökten başlar:</strong> \(y_P = 0\); her ağaç okunda \(y_i - y_j = c_{ij}\).</li></ul>
+</div>
+<h2 id="pivot">Giren, çevrim, çıkan</h2>
+<div class="formula"><div class="formula-name">Ağaç dışı ok (en küçükleme)</div>
+\[\bar c_{ij} = y_i - y_j - c_{ij} > 0 \;\Rightarrow\; \text{girebilir}\]
+</div>
+<ol><li>En büyük pozitif \(\bar c_{ij}\) girer; ağaçla birlikte <strong>tek bir çevrim</strong> oluşturur.</li><li>Çevrimi giren okun yönünde dolaşın: aynı yöndeki oklarda \(+\theta\), ters yöndekilerde \(-\theta\).</li><li>\(\theta\), ters yöndekilerin en küçük akışıdır; o ok çıkar. Maliyet \(\bar c_{ij}\theta\) düşer.</li></ol>
+<p>25. konunun ağına yeni bir ok geldi: Y'den Z'ye 2 TL. İlk ağaç P-T, Q-T, Q-U, T-X, T-Y, U-Z:</p>
+<div data-widget="netsimplex" data-tree="P-T Q-T Q-U T-X T-Y U-Z" data-nodes="P:0,85,30 Q:0,15,20 T:38,80 U:38,20 X:92,96,-15 Y:98,50,-20 Z:92,4,-15" data-arcs="P-T:2 P-U:5 Q-T:4 Q-U:1 T-U:1 T-X:6 T-Y:7 U-Y:5 U-Z:8 Y-Z:2"></div>
+<div class="callout example" data-label="Birinci pivot, elle">
+<p><strong>Akışlar:</strong> X, Y, Z uçtur: T-X 15, T-Y 20, U-Z 15; öyleyse Q-U 15, Q-T 5, P-T 30. Maliyet 445. <strong>Fiyatlar:</strong> \(y_P = 0\), \(y_T = -2\), \(y_Q = y_T + 4 = 2\), \(y_U = 2 - 1 = 1\), \(y_X = -8\), \(y_Y = -9\), \(y_Z = 1 - 8 = -7\). <strong>Giren:</strong> U-Y: \(1 + 9 - 5 = 5\). <strong>Çevrim:</strong> U → Y (+), T → Y ters (−20), Q → T ters (−5), Q → U aynı yön (+). \(\theta = \min(20, 5) = 5\): Q-T çıkar, maliyet \(445 - 25 = 420\).</p>
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Ağaç</th><th>Maliyet</th><th>Giren</th><th>\(\bar c\)</th><th>\(\theta\)</th><th>Çıkan</th></tr></thead><tbody><tr><td>1</td><td>445</td><td>U → Y</td><td>5</td><td>5</td><td>Q → T</td></tr><tr><td>2</td><td>420</td><td>T → U</td><td>1</td><td>15</td><td>T → Y</td></tr><tr><td>3</td><td>405</td><td>Y → Z</td><td>1</td><td>15</td><td>U → Z</td></tr><tr><td>4</td><td><strong>390</strong></td><td>yok</td><td></td><td></td><td></td></tr></tbody></table></div>
+<p>3. ağaç, 25. konudaki planın ta kendisidir (405). Yeni ok onu 15 TL daha ucuzlattı: Z'nin malı artık Y'nin üstünden geçiyor.</p>
+<h2 id="prices">Fiyatların dili</h2>
+<p>\(y_i\), malın \(i\) düğümündeki değeriyle ilgilidir: \(y_i - y_j\), bir tonu \(i\)'den \(j\)'ye götürmenin şimdiki planda maliyetidir. Bir ok bundan ucuzsa girer. Son tabloda \(y_P - y_Z = 10\): P'den Z'ye bir ton fazla taşımak 10 TL eder (P → T → U → Y → Z: \(2 + 1 + 5 + 2\)).</p>
+<h2 id="capacity">Kapasite varsa</h2>
+<p>Ok kapasitesi varsa ağaç dışı bir ok ya <strong>boş</strong> ya <strong>doludur</strong>:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Ağaç dışı ok</th><th>En iyi olduğu işaret</th><th>Değilse</th></tr></thead><tbody><tr><td>boş (0)</td><td>\(\bar c_{ij} \le 0\)</td><td>akışını artır</td></tr><tr><td>dolu (\(u_{ij}\))</td><td>\(\bar c_{ij} \ge 0\)</td><td>akışını azalt</td></tr></tbody></table></div>
+<p>\(\theta\)'yı artık üç şey sınırlar: ters oklardaki akış, aynı yöndeki oklarda kalan yer, girenin kendi kapasitesi. Sonuncusu bağlarsa ağaç hiç değişmez; ok boştan doluya geçer.</p>
+<div class="callout note" data-label="Dersin çemberi kapanıyor">
+<p>Ulaştırma tablosundaki döngü ile buradaki çevrim aynı şeydir; \(u_i\) ile \(v_j\) de düğüm fiyatlarıdır (\(y_i = u_i\), \(y_j = -v_j\)). Ulaştırma, atama, en kısa yol ve en büyük akış, ağ simpleksinin dört özel hâlidir.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>\(y_3 = 4\), \(y_7 = -3\), \(c_{37} = 9\); ok boş, en küçükleme.</p>
+<ol>
+<li data-why="4 + 3 - 9 = -2: pahalı.">girer</li>
+<li>girmez</li>
+<li data-why="Ağaç okunda fark 0 olurdu.">ağaçtadır</li>
+</ol>
+<div class="explain">Şimdiki plan bir tonu 7'ye götürüyor; 9'luk ok işe yaramaz.</div>
+</div>
+<div data-widget="drill" data-topic="network-simplex"></div>
+
+</div></main>
+</body>
+</html>

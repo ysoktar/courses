@@ -4,7 +4,7 @@ import { F } from "../../../shared/js/stats/num.js";
 import { cmp } from "../../../shared/js/lp/model.js";
 import { corners, recession, window2 } from "../../../shared/js/lp/region.js";
 import { sensitivity, solve } from "../../../shared/js/lp/simplex.js";
-import { dec, editor, modelBox, plane, point, s, show, STATUS, LEGEND } from "./pictures.js";
+import { dec, editor, modelBox, plane, point, s, show, STATUS, LEGEND } from "../../../shared/js/lp/pictures.js";
 import { parse } from "../../../shared/js/lp/model.js";
 
 const twoBest = (m, r) => { if (r.status !== "optimal") return []; const P = corners(m).filter((p) => p.z.eq(r.z)); return P.length ? P.map((p) => p.x) : [r.x]; };

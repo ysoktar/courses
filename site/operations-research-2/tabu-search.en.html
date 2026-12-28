@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tabu search · Operations Research II</title>
+<meta name="description" content="Accepting a worse solution and forbidding the way back.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="tabu-search">
+<main><div class="content">
+
+<h1>Tabu search</h1>
+<p class="lead">To get out of a hollow you must take a step up. But at the next step the hollow is again the most attractive neighbour, and you fall back. Tabu search keeps a small memory: “do not undo what you have just done.”</p>
+<div class="callout goals"><ul>
+<li>carry out the search by hand with a list of forbidden moves</li>
+<li>know when to apply the aspiration rule</li>
+<li>explain the effect of a short and of a long tenure</li>
+</ul></div>
+<h2 id="rules">Three rules</h2>
+<ol><li><strong>Always go to the best neighbour</strong>, even if it is worse than the current plan.</li><li><strong>Forbid the move you made</strong> for a while (the <strong>tabu list</strong>). After that time it is free again.</li><li><strong>Aspiration:</strong> if a forbidden move leads to a plan better than all seen so far, the ban is ignored.</li></ol>
+<p>The best plan is kept separately; the search may move away from it. Stop after a number of steps, or when there has been no record for long.</p>
+<h2 id="by-hand">Four steps by hand</h2>
+<p>The four jobs of <a href="local-search.en.html#trap">topic 18</a>: \(p = 6, 2, 5, 4\); \(d = 12, 8, 16, 10\). Move: exchange two adjacent jobs. An exchanged pair is forbidden for 2 steps (marked T).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Step</th><th>Current</th><th>Neighbours (pair: tardiness)</th><th>Chosen</th><th>Tabu list</th><th>Best</th></tr></thead><tbody><tr><td>1</td><td>1-2-3-4: 7</td><td>1/2: 7,  2/3: 12,  3/4: 3</td><td>3/4</td><td>3/4</td><td>3</td></tr><tr><td>2</td><td>1-2-4-3: 3</td><td>1/2: 3,  2/4: 5,  3/4: 7 T</td><td>1/2</td><td>1/2, 3/4</td><td>3</td></tr><tr><td>3</td><td>2-1-4-3: 3</td><td>1/2: 3 T,  1/4: 1,  3/4: 7 T</td><td>1/4</td><td>1/4, 1/2</td><td><strong>1</strong></td></tr><tr><td>4</td><td>2-4-1-3: 1</td><td>2/4: 1,  1/4: 3 T,  1/3: 5</td><td>2/4</td><td>2/4, 1/4</td><td>1</td></tr></tbody></table></div>
+<p>Descent had stopped at 1-2-4-3. In step 2 tabu search made a move without gain, and in step 3 it found 1. In step 3 the pair 1/2 is forbidden because it leads back to 1-2-4-3. Here 1/4 is better anyway; but had there been no good neighbour, a search without the ban would go back and forth between the same two plans.</p>
+<h2 id="tour">On a tour</h2>
+<p>With the move “exchange any two cities” descent got stuck at 298. Tabu search with tenure 3 <em>climbs</em> from 298 up to 334, and in step 19 finds the optimal tour, 271. Look at the curve; with “tabu” chosen set the tenure to 1 and to 8 and try again.</p>
+<div data-widget="search" data-method="tabu" data-near="swap"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Tenure</th><th>What happens</th></tr></thead><tbody><tr><td>too short</td><td>falls back into the same hollow and goes round in circles</td></tr><tr><td>too long</td><td>good moves are forbidden too, the search goes blind</td></tr><tr><td>suitable</td><td>for \(n\) items often 5–10 or about \(\sqrt n\); to be tried out</td></tr></tbody></table></div>
+<div class="callout key" data-label="What exactly is forbidden?">
+<p>Not a whole plan but an <strong>attribute</strong> of the move: “1 and 2 must not be exchanged”, “this edge must not return”. That is cheap to store, but it may also forbid a good plan never seen before. The aspiration rule is there for that case.</p>
+</div>
+<div class="callout note" data-label="Long memory">
+<p>If the search stays in one corner, moves rarely used get a bonus (<strong>diversification</strong>); when a promising region is found, one returns there to search more closely (<strong>intensification</strong>).</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>Minimising; best known 40, current 44. Neighbours: A 43 (tabu), B 39 (tabu), C 46. Which is chosen?</p>
+<ol>
+<li>B</li>
+<li data-why="B is a new record: the ban is lifted.">C</li>
+<li data-why="Forbidden and no record (43 > 40).">A</li>
+</ol>
+<div class="explain">39 < 40: aspiration. Had B been a forbidden 41, C would be chosen.</div>
+</div>
+<div data-widget="drill" data-topic="tabu-search"></div>
+
+</div></main>
+</body>
+</html>

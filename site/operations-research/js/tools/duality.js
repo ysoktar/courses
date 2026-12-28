@@ -3,7 +3,7 @@ import { h, t, tool, slider, field, stats, button, show, parseNum, EN } from "..
 import { F, Frac } from "../../../shared/js/stats/num.js";
 import { cmp, dot, dual, feasible, holds, isZero, linear, lp, parse, relation, valueAt } from "../../../shared/js/lp/model.js";
 import { sensitivity, solve } from "../../../shared/js/lp/simplex.js";
-import { dec, editor, LEGEND, modelBox, point, STATUS } from "./pictures.js";
+import { dec, editor, LEGEND, modelBox, point, STATUS } from "../../../shared/js/lp/pictures.js";
 
 const ZERO = new Frac(0), signText = { "+": "≥ 0", "-": "≤ 0", u: "urs" };
 /** data-lp: the primal; data-hide: the dual appears after a press */

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kesme düzlemleri · Yöneylem Araştırması II</title>
+<meta name="description" content="Gomory kesmesini tablodan yazmak, dual simplex ile sürdürmek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="cutting-planes">
+<main><div class="content">
+
+<h1>Kesme düzlemleri</h1>
+<p class="lead">Bölgeyi parçalamak yerine fazlasını kesebiliriz: kesirli köşeyi atan, ama hiçbir tam sayılı planı atmayan bir doğru. Güzel yanı şu: o doğru, simplex'in son tablosunda yazılı durur.</p>
+<div class="callout goals"><ul>
+<li>Bir sayının kesirli kısmını doğru almak, negatifte de</li>
+<li>Tablo satırından Gomory kesmesini yazmak ve \(x\) cinsinden çizmek</li>
+<li>Kesmeyi tabloya ekleyip dual simplex ile sürdürmek</li>
+</ul></div>
+<h2 id="fraction">Kesirli kısım</h2>
+<div class="formula"><div class="formula-name">Tanım</div>
+\[\operatorname{f}(a) = a - \lfloor a \rfloor, \qquad 0 \le \operatorname{f}(a) < 1\]
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>\(a\)</th><th>14/5</th><th>7/5</th><th>−3/5</th><th>−7/4</th><th>3</th><th>−2</th></tr></thead><tbody><tr><td>\(\lfloor a \rfloor\)</td><td>2</td><td>1</td><td><strong>−1</strong></td><td><strong>−2</strong></td><td>3</td><td>−2</td></tr><tr><td>kesirli kısım</td><td>4/5</td><td>2/5</td><td><strong>2/5</strong></td><td><strong>1/4</strong></td><td>0</td><td>0</td></tr></tbody></table></div>
+<div class="callout warning" data-label="Negatif sayıda tuzak">
+<p>\(-\tfrac35\)'in kesirli kısmı \(\tfrac35\) değil \(\tfrac25\)'tir: aşağı yuvarlamak \(-1\) verir ve \(-\tfrac35 - (-1) = \tfrac25\).</p>
+</div>
+<h2 id="cut">Satırdan kesmeye</h2>
+<p>Tekne modelinin son tablosu:</p>
+<div class="scroll-x" tabindex="0"><table class="tab"><thead><tr><th>taban</th><th>x₁</th><th>x₂</th><th>s₁</th><th>s₂</th><th class="rhs">sağ</th></tr></thead><tbody><tr class="r0"><th>z</th><td>0</td><td>0</td><td>7/5</td><td>2/5</td><td class="rhs">154/5</td></tr><tr><th>x₁</th><td>1</td><td>0</td><td>7/5</td><td>−3/5</td><td class="rhs">14/5</td></tr><tr><th>x₂</th><td>0</td><td>1</td><td>−3/5</td><td>2/5</td><td class="rhs">14/5</td></tr></tbody></table></div>
+<p>Sağ tarafı kesirli bir satır seçin, diyelim \(x_1\) satırı:</p>
+\[x_1 + \tfrac75 s_1 - \tfrac35 s_2 = \tfrac{14}5\]
+<p>Her katsayıyı tam kısım artı kesirli kısım diye ayırın; tamları sola, kesirlileri sağa toplayın:</p>
+\[\underbrace{x_1 + s_1 - s_2 - 2}_{\text{tam sayı}} \;=\; \tfrac45 - \tfrac25 s_1 - \tfrac25 s_2\]
+<p>Tam sayılı bir planda sol taraf tam sayıdır, öyleyse sağ taraf da. Sağ taraf en çok \(\tfrac45 < 1\)'dir. 1'den küçük bir tam sayı en çok 0 olabilir:</p>
+<div class="formula"><div class="formula-name">Gomory kesmesi</div>
+\[\sum_{j} \operatorname{f}(a_j)\, x_j \;\ge\; \operatorname{f}(b) \qquad\Rightarrow\qquad \tfrac25 s_1 + \tfrac25 s_2 \ge \tfrac45\]
+</div>
+<p>Neden köşeyi atar? Orada \(s_1 = s_2 = 0\): \(0 \ge \tfrac45\) yanlış. Çizmek için aylakların yerine kısıtları yazın:</p>
+\[(14 - 2x_1 - 3x_2) + (28 - 3x_1 - 7x_2) \ge 2 \;\Rightarrow\; 5x_1 + 10x_2 \le 40 \;\Rightarrow\; x_1 + 2x_2 \le 8\]
+<div data-widget="cuts" data-lp="max 4x1 + 7x2 ; 2x1 + 3x2 <= 14 ; 3x1 + 7x2 <= 28"></div>
+<h2 id="continue">Tabloda sürdürmek</h2>
+<p>Kesmeyi \(-\tfrac25 s_1 - \tfrac25 s_2 + s_3 = -\tfrac45\) diye yeni satır yapın. Sağ taraf negatif, 0. satır tamam: dual simplex.</p>
+<div class="scroll-x"><table class="simple wide"><thead><tr><th>taban</th><th>\({x_1}\)</th><th>\({x_2}\)</th><th>\({s_1}\)</th><th>\({s_2}\)</th><th>\({s_3}\)</th><th>sağ</th></tr></thead><tbody><tr><td>\(z\)</td><td>0</td><td>0</td><td>7/5</td><td>2/5</td><td>0</td><td>154/5</td></tr><tr><td>\({x_1}\)</td><td>1</td><td>0</td><td>7/5</td><td>−3/5</td><td>0</td><td>14/5</td></tr><tr><td>\({x_2}\)</td><td>0</td><td>1</td><td>−3/5</td><td>2/5</td><td>0</td><td>14/5</td></tr><tr><td><strong>\({s_3}\)</strong></td><td>0</td><td>0</td><td>−2/5</td><td><strong>−2/5</strong></td><td>1</td><td><strong>−4/5</strong></td></tr></tbody></table></div>
+<p>\(s_3\) çıkar; oranlar \(\tfrac75 \div \tfrac25 = 3,5\) ve \(\tfrac25 \div \tfrac25 = 1\): \(s_2\) girer. Pivottan sonra \(s_2 = 2\), \(x_1 = \tfrac{14}5 + \tfrac35\cdot 2 = 4\), \(x_2 = \tfrac{14}5 - \tfrac25\cdot 2 = 2\), \(z = \tfrac{154}5 - \tfrac25\cdot 2 = 30\). Hepsi tam: tek kesme yetti.</p>
+<h2 id="again">Bir kesme yetmezse</h2>
+<p>Aşağıdaki modelde ilk kesme (\(x_1 + x_2 \le 5,5\)) köşeyi atar ama yeni köşe yine kesirlidir; ikinci kesme bitirir:</p>
+<div data-widget="cuts" data-lp="max 3x1 + 4x2 ; 4x1 + 3x2 <= 20 ; x1 + 2x2 <= 9"></div>
+<p>\(x_1 + x_2 \le 5,5\), tam sayılarda \(x_1 + x_2 \le 5\) demektir. Bunu <em>siz</em> hemen görürsünüz; tablo ise ikinci adımda bulur.</p>
+<div class="callout key" data-label="Koşul ve kullanım">
+<ul><li>Satırdaki <strong>bütün</strong> değişkenler, aylaklar da, tam sayı olmalıdır. Verinin tam sayı olması bunu sağlar; \(\tfrac12x_1 \le 3\) gibi bir kısıtı önce 2 ile çarpın.</li><li>Yöntem sonunda biter, ama tek başına yavaş olabilir ve yuvarlama hataları birikir.</li><li>Çözücüler ikisini birleştirir: kökte birkaç tur kesme, sonra dal–sınır (<strong>dal–kesme</strong>).</li></ul>
+</div>
+<div class="quiz" data-answer="2">
+<p>Satır: \(x_2 + \frac{5}{3} s_1 - \frac{1}{3} s_2 = \frac{10}{3}\). Gomory kesmesi?</p>
+<ol>
+<li>\(\frac{2}{3} s_1 + \frac{2}{3} s_2 \ge \frac{1}{3}\)</li>
+<li data-why="-1/3'ün kesirli kısmı 2/3'tür.">\(\frac{2}{3} s_1 + \frac{1}{3} s_2 \ge \frac{1}{3}\)</li>
+<li data-why="Yön ters: köşede 0 ≤ 1/3 doğrudur, kesmez.">\(\frac{2}{3} s_1 + \frac{2}{3} s_2 \le \frac{1}{3}\)</li>
+</ol>
+<div class="explain">\(5/3 \to 2/3\), \(-1/3 \to 2/3\), \(10/3 \to 1/3\).</div>
+</div>
+<div data-widget="drill" data-topic="cutting-planes"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tavlama benzetimi · Yöneylem Araştırması II</title>
+<meta name="description" content="Kötü adımı bir olasılıkla kabul etmek; sıcaklık ve soğutma.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="annealing">
+<main><div class="content">
+
+<h1>Tavlama benzetimi</h1>
+<p class="lead">Kızgın metal yavaş soğutulursa atomları düzgün yerleşir; birden soğutulursa kusurlu donar. Aramada da öyle: başta kötü adımlara sık sık izin verin, sonra yavaş yavaş kısın.</p>
+<div class="callout goals"><ul>
+<li>Bir kötü adımın kabul olasılığını hesaplamak</li>
+<li>Verilen rastgele sayılarla birkaç adımı yürütmek</li>
+<li>Başlangıç sıcaklığını ve soğutmayı seçmek</li>
+</ul></div>
+<h2 id="rule">Kabul kuralı</h2>
+<p>Şimdiki plan \(x\). Komşulardan <strong>birini</strong> rastgele seçin (tabu gibi hepsine bakılmaz). \(\Delta = f(\text{komşu}) - f(x)\), en küçüklemede:</p>
+<div class="formula"><div class="formula-name">Tavlama kuralı</div>
+\[P(\text{kabul}) = \begin{cases} 1 & \Delta \le 0\\ e^{-\Delta/T} & \Delta > 0 \end{cases}\]
+</div>
+<p>Uygulaması: 0 ile 1 arasında rastgele bir \(u\) çekin; \(u < e^{-\Delta/T}\) ise kötü adım da atılır. \(T\) <strong>sıcaklıktır</strong>.</p>
+<div data-widget="acceptance" data-delta="6" data-t="10"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>\(e^{-\Delta/T}\)</th><th>\(T = 20\)</th><th>\(T = 10\)</th><th>\(T = 2\)</th></tr></thead><tbody><tr><td>\(\Delta = 1\)</td><td>0,951</td><td>0,905</td><td>0,607</td></tr><tr><td>\(\Delta = 6\)</td><td>0,741</td><td>0,549</td><td>0,050</td></tr><tr><td>\(\Delta = 20\)</td><td>0,368</td><td>0,135</td><td>0,00005</td></tr></tbody></table></div>
+<p>Tabloyu iki yönde okuyun: sıcaklık düştükçe her satır küçülür; aynı sıcaklıkta büyük kötüleşme küçüğünden çok daha zor kabul edilir.</p>
+<h2 id="by-hand">Elle dört adım</h2>
+<p>\(f = 50\), \(T = 10\), her adımdan sonra \(T \leftarrow 0,8\,T\). Seçilen komşular ve \(u\) sayıları verilmiş olsun:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Adım</th><th>\(T\)</th><th>Şimdiki</th><th>Komşu</th><th>\(\Delta\)</th><th>\(e^{-\Delta/T}\)</th><th>\(u\)</th><th>Karar</th><th>En iyi</th></tr></thead><tbody><tr><td>1</td><td>10</td><td>50</td><td>47</td><td>−3</td><td>–</td><td>–</td><td>kabul</td><td>47</td></tr><tr><td>2</td><td>8</td><td>47</td><td>52</td><td>+5</td><td>0,535</td><td>0,31</td><td>kabul</td><td>47</td></tr><tr><td>3</td><td>6,4</td><td>52</td><td>56</td><td>+4</td><td>0,535</td><td>0,72</td><td>ret</td><td>47</td></tr><tr><td>4</td><td>5,12</td><td>52</td><td>45</td><td>−7</td><td>–</td><td>–</td><td>kabul</td><td><strong>45</strong></td></tr></tbody></table></div>
+<p>2. adımdaki kötü hareket olmasa 45'e giden yol açılmazdı. En iyi plan her zaman ayrıca saklanır.</p>
+<h2 id="cooling">Soğutma</h2>
+<div data-widget="search" data-method="anneal" data-near="reverse"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Karar</th><th>Alışılmış</th><th>Yanlış olursa</th></tr></thead><tbody><tr><td>başlangıç \(T_0\)</td><td>kötü adımların %50–80'i kabul edilecek kadar</td><td>çok düşük: düz iyileştirme; çok yüksek: boşa gezinti</td></tr><tr><td>soğutma</td><td>\(T \leftarrow \alpha T\), \(\alpha = 0,90\) – \(0,99\)</td><td>çok hızlı: ilk çukurda donar</td></tr><tr><td>her sıcaklıkta adım</td><td>komşuluk büyüklüğü kadar</td><td>az: denge kurulmadan soğur</td></tr><tr><td>durma</td><td>uzun süre kabul yok</td><td></td></tr></tbody></table></div>
+<div class="callout example" data-label="Başlangıç sıcaklığını hesaplamak">
+<p>Tipik bir kötüleşme 12 birim; başta %70'i kabul edilsin: \(e^{-12/T} = 0,7 \Rightarrow T = \dfrac{12}{-\ln 0,7} = \dfrac{12}{0,357} \approx 34\).</p>
+</div>
+<div class="callout note" data-label="Garanti var mı?">
+<p>Sonsuz yavaş soğutulursa olasılıkla en iyiye varılır; bu yalnız kuramsal bir tesellidir. Pratikte birkaç kez, değişik rastgele sayılarla çalıştırılır ve sonuçların dağılımına bakılır.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>En <em>büyükleme</em>: şimdiki kâr 80, komşu 74, \(T = 6\), \(u = 0,40\). Karar?</p>
+<ol>
+<li>ret</li>
+<li data-why="Olasılık 0,368; u = 0,40 ondan küçük değil.">kabul</li>
+<li data-why="En büyüklemede 74 kötüleşmedir.">kabul: 74 < 80</li>
+</ol>
+<div class="explain">Kötüleşme 6, olasılık e üssü −1 = 0,368 < 0,40: ret.</div>
+</div>
+<div data-widget="drill" data-topic="annealing"></div>
+
+</div></main>
+</body>
+</html>

@@ -24,6 +24,7 @@
 | Finansa Giriş (İŞL 161) | [`/finance/`](https://ysoktar.github.io/courses/finance/) | TR, EN |
 | Matematik I (MAT 101) | [`/calculus-1/`](https://ysoktar.github.io/courses/calculus-1/) | TR, EN |
 | Matematik II (MAT 102) | [`/calculus-2/`](https://ysoktar.github.io/courses/calculus-2/) | TR, EN |
+| Diferansiyel Denklemler (MAT 202) | [`/differential-equations/`](https://ysoktar.github.io/courses/differential-equations/) | TR, EN |
 | Psikolojiye Giriş (PSİ 103) | [`/psychology/`](https://ysoktar.github.io/courses/psychology/) | TR, EN |
 | İspanyolca (İSP 001–004) | [`/spanish/`](https://ysoktar.github.io/courses/spanish/) | TR |
 

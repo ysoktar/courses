@@ -9,7 +9,7 @@ import { fromRoot } from "./paths.js";
 const precompose = (tex) => tex.replace(/[çğşöüÇĞŞÖÜİ]/g, (c) => `\\char"${c.codePointAt(0).toString(16).toUpperCase()}{}`);
 // a display formula is typeset in inline mode with \displaystyle, so on a phone it wraps after = + ← and after \quad
 // instead of running off the screen; outside \text{…} every \quad and every "label: " is a place where the line may break
-const breakable = (tex) => tex.split(/(\\text\{[^{}]*\})/).map((p, i) => (i % 2 === 0 ? p.replace(/\\(q?quad)(?![a-z])/g, "\\$1\\allowbreak") : p.endsWith(": }") ? `${p}\\allowbreak` : p)).join("");
+const breakable = (tex) => tex.split(/(\\text\{[^{}]*\})/).map((p, i) => (i % 2 === 0 ? p.replace(/\\(q?quad)(?![a-z])/g, "\\$1\\allowbreak") : p.endsWith(": }") ? `${p}\\allowbreak ` : p)).join("");
 const decode = (s) => s.replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 
 // 0,082 in TeX sets the comma as a list separator with a gap; {,} is a decimal comma

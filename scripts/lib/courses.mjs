@@ -61,6 +61,7 @@ const TERMS = {
   finance: (lang) => lectureTerms("finance", lang),
   "calculus-1": (lang) => lectureTerms("calculus-1", lang),
   "calculus-2": (lang) => lectureTerms("calculus-2", lang),
+  "differential-equations": (lang) => lectureTerms("differential-equations", lang),
   psychology: (lang) => lectureTerms("psychology", lang),
   spanish: async () => {
     const { vocabulary, verbs } = await load("spanish/content.js");

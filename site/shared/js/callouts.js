@@ -41,11 +41,21 @@ export function enhanceCallouts(root, { labels = {}, hint = t("İpucunu göster"
   }
 }
 
-/** On phones, tables become stacked cards: every cell carries its column name (CSS shows it); class="wide" keeps a long table with short cells as it is. */
+/** The number of characters one sees in a cell: a typeset formula also holds a hidden copy for screen readers. */
+const seen = (cell) => $$(".katex-mathml", cell).reduce((n, x) => n - x.textContent.length, cell.textContent.trim().length);
+/** Does the whole table fit on a phone, judged by the longest text of every column? */
+const slim = (table) => {
+  const widest = [];
+  for (const tr of $$("tr", table)) [...tr.children].forEach((c, i) => { widest[i] = Math.max(widest[i] ?? 0, seen(c)); });
+  return widest.reduce((sum, n) => sum + n * 7 + 13, 0) <= 300;
+};
+
+/** On phones, tables become stacked cards: every cell carries its column name (CSS shows it). A small table of numbers stays a table, and so does one with class="wide". */
 export function labelTables(root) {
   for (const table of $$("table.simple:not(.wide)", root)) {
     const cells = $$("thead th", table), heads = cells.map((th) => (th.querySelector(".katex") ? "" : th.textContent.trim()));
     if (!cells.length) continue;
+    if (slim(table)) { table.classList.add("slim"); continue; }
     table.classList.add("stack");
     for (const tr of $$("tbody tr", table)) $$("td", tr).forEach((td, i) => {
       if (heads[i]) td.dataset.label = heads[i];

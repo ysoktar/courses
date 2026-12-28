@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>En büyük akış · Yöneylem Araştırması II</title>
+<meta name="description" content="Artıran yol, geri akış ve en dar kesit.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="max-flow">
+<main><div class="content">
+
+<h1>En büyük akış</h1>
+<p class="lead">Boruların kapasitesi belli; kaynaktan hedefe saatte en çok ne kadar su geçer? Yanıtı bir plan verir, kanıtı ise bir makas: ağı ikiye bölen en dar kesit.</p>
+<div class="callout goals"><ul>
+<li>Artıran yolu bulup dar boğazı kadar akış eklemek</li>
+<li>Bir okun akışını geri çekmek</li>
+<li>En dar kesiti bulup en iyiliği kanıtlamak</li>
+</ul></div>
+<h2 id="augment">Akışı artırmak</h2>
+<ol><li>Kaynaktan hedefe, her okunda <strong>yer olan</strong> bir yol bulun.</li><li>Yolun dar boğazı kadar akış ekleyin.</li><li>Böyle yol kalmayana dek yineleyin.</li></ol>
+<div data-widget="flow" data-from="s" data-to="t" data-nodes="s:0,50 a:32,92 b:32,8 c:68,92 d:68,8 t:100,50" data-arcs="s-a:0/8 s-b:0/10 a-c:0/7 a-d:0/9 b-d:0/2 b-c:0/5 c-t:0/6 d-t:0/9"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Adım</th><th>Artıran yol</th><th>Boş yer</th><th>Ek</th><th>Akış</th></tr></thead><tbody><tr><td>1</td><td>s → a → c → t</td><td>8, 7, 6</td><td>6</td><td>6</td></tr><tr><td>2</td><td>s → a → d → t</td><td>2, 9, 9</td><td>2</td><td>8</td></tr><tr><td>3</td><td>s → b → d → t</td><td>10, 2, 7</td><td>2</td><td>10</td></tr><tr><td>4</td><td>s → b → c <strong>⇠</strong> a → d → t</td><td>8, 5, <strong>6</strong>, 7, 5</td><td>5</td><td><strong>15</strong></td></tr></tbody></table></div>
+<h2 id="back">Geri akış</h2>
+<p>3. adımdan sonra ileri giden bir yol yok: c → t dolu. Ama b'den gelen 5 birim c → t'yi kullansın, a'nın c'ye gönderdiği 5 birim de d'ye <strong>yön değiştirsin</strong>. Bunu, a → c okunu tersine yürüyüp akışını azaltarak yazarız:</p>
+<div class="formula"><div class="formula-name">Kalan yer</div>
+\[\text{ileri}: \; u_{ij} - x_{ij} \qquad\qquad \text{geri}: \; x_{ij}\]
+</div>
+<p>Geri akış suyun ters akması değildir; önceki bir kararı <strong>geri almaktır</strong>. Onsuz açgözlü yöntem 10'da takılırdı.</p>
+<h2 id="cut">En dar kesit</h2>
+<p>Düğümleri iki kümeye ayırın: s'nin yanı ve t'nin yanı. s yanından t yanına geçen okların kapasite toplamı <strong>kesit kapasitesidir</strong>. Bütün su bu oklardan geçmek zorundadır, öyleyse <em>her</em> akış <em>her</em> kesitten küçük ya da ona eşittir.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>s yanı</th><th>Kesilen oklar</th><th>Kapasite</th></tr></thead><tbody><tr><td>{s}</td><td>s-a 8, s-b 10</td><td>18</td></tr><tr><td>{s, a}</td><td>a-c 7, a-d 9, s-b 10</td><td>26</td></tr><tr><td>{s, a, b, c, d}</td><td>c-t 6, d-t 9</td><td><strong>15</strong></td></tr><tr><td>{s, b}</td><td>s-a 8, b-c 5, b-d 2</td><td><strong>15</strong></td></tr></tbody></table></div>
+<div class="callout key" data-label="En büyük akış = en dar kesit">
+<p>Artıran yol kalmayınca s'den hâlâ ulaşılabilen düğümleri işaretleyin (burada s ve b). Onlardan dışarı çıkan bütün oklar dolu, içeri girenler boştur: kesit kapasitesi akışa eşittir. Hem akış en büyük hem kesit en dardır. Bu, dualitenin ağlardaki yüzüdür.</p>
+</div>
+<div class="callout warning" data-label="Kesite hangi oklar girer?">
+<p>Yalnız s yanından t yanına gidenler. Ters yöndekiler sayılmaz.</p>
+</div>
+<h2 id="uses">Su olmayan akışlar</h2>
+<ul><li><strong>Eşleştirme:</strong> s → kişi (1), kişi → yapabildiği iş (1), iş → t (1). En büyük akış, aynı anda doldurulabilecek iş sayısıdır.</li><li><strong>Zayıf nokta:</strong> bir ilçenin su ağında ilk hangi boru büyütülmeli? En dar kesitteki; başka bir boruyu büyütmek hiçbir şey kazandırmaz.</li><li><strong>Doğrusal programı:</strong> t'den s'ye bir ok ekleyip akışını en büyükleyin; her düğümde çıkan = giren, \(0 \le x_{ij} \le u_{ij}\).</li></ul>
+<div class="quiz" data-answer="3">
+<p>Yolda okların kalan yerleri 6, 4 (geri ok: akışı 4), 9. Bu yoldan en çok ne eklenir?</p>
+<ol>
+<li data-why="Geri okta akış 4'ten çok azaltılamaz.">6</li>
+<li data-why="Toplanmaz; en darı belirler.">19</li>
+<li>4</li>
+</ol>
+<div class="explain">\(\min(6, 4, 9) = 4\)</div>
+</div>
+<div data-widget="drill" data-topic="max-flow"></div>
+
+</div></main>
+</body>
+</html>

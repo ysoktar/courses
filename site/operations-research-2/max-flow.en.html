@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maximum flow · Operations Research II</title>
+<meta name="description" content="Augmenting paths, backward flow and the narrowest cut.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="max-flow">
+<main><div class="content">
+
+<h1>Maximum flow</h1>
+<p class="lead">The capacities of the pipes are known; how much water can go from source to sink per hour? A plan gives the answer, and a pair of scissors the proof: the narrowest cut that splits the network in two.</p>
+<div class="callout goals"><ul>
+<li>find an augmenting path and add flow up to its bottleneck</li>
+<li>take back flow on an arc</li>
+<li>find the minimum cut and prove optimality</li>
+</ul></div>
+<h2 id="augment">Raising the flow</h2>
+<ol><li>Find a path from source to sink with <strong>room</strong> on every arc.</li><li>Add as much flow as its bottleneck allows.</li><li>Repeat until no such path is left.</li></ol>
+<div data-widget="flow" data-from="s" data-to="t" data-nodes="s:0,50 a:32,92 b:32,8 c:68,92 d:68,8 t:100,50" data-arcs="s-a:0/8 s-b:0/10 a-c:0/7 a-d:0/9 b-d:0/2 b-c:0/5 c-t:0/6 d-t:0/9"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Step</th><th>Augmenting path</th><th>Room</th><th>Added</th><th>Flow</th></tr></thead><tbody><tr><td>1</td><td>s → a → c → t</td><td>8, 7, 6</td><td>6</td><td>6</td></tr><tr><td>2</td><td>s → a → d → t</td><td>2, 9, 9</td><td>2</td><td>8</td></tr><tr><td>3</td><td>s → b → d → t</td><td>10, 2, 7</td><td>2</td><td>10</td></tr><tr><td>4</td><td>s → b → c <strong>⇠</strong> a → d → t</td><td>8, 5, <strong>6</strong>, 7, 5</td><td>5</td><td><strong>15</strong></td></tr></tbody></table></div>
+<h2 id="back">Backward flow</h2>
+<p>After step 3 no forward path is left: c → t is full. But let 5 units from b use c → t, and let 5 units that a sent to c be <strong>redirected</strong> to d. We write this by walking the arc a → c backwards and reducing its flow:</p>
+<div class="formula"><div class="formula-name">Remaining room</div>
+\[\text{forward}: \; u_{ij} - x_{ij} \qquad\qquad \text{backward}: \; x_{ij}\]
+</div>
+<p>Backward flow is not water running uphill; it <strong>takes back</strong> an earlier decision. Without it the greedy method would be stuck at 10.</p>
+<h2 id="cut">The minimum cut</h2>
+<p>Divide the nodes into two sets: the side of s and the side of t. The capacities of the arcs from the s side to the t side add up to the <strong>capacity of the cut</strong>. All the water must cross these arcs, so <em>every</em> flow is at most <em>every</em> cut.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Side of s</th><th>Arcs cut</th><th>Capacity</th></tr></thead><tbody><tr><td>{s}</td><td>s-a 8, s-b 10</td><td>18</td></tr><tr><td>{s, a}</td><td>a-c 7, a-d 9, s-b 10</td><td>26</td></tr><tr><td>{s, a, b, c, d}</td><td>c-t 6, d-t 9</td><td><strong>15</strong></td></tr><tr><td>{s, b}</td><td>s-a 8, b-c 5, b-d 2</td><td><strong>15</strong></td></tr></tbody></table></div>
+<div class="callout key" data-label="Maximum flow = minimum cut">
+<p>When no augmenting path is left, mark the nodes still reachable from s (here s and b). All arcs leaving them are full, all arcs entering them empty: the capacity of the cut equals the flow. So the flow is maximal and the cut minimal. This is duality as it looks in networks.</p>
+</div>
+<div class="callout warning" data-label="Which arcs belong to a cut?">
+<p>Only those from the s side to the t side. Arcs the other way do not count.</p>
+</div>
+<h2 id="uses">Flows without water</h2>
+<ul><li><strong>Matching:</strong> s → person (1), person → job they can do (1), job → t (1). The maximum flow is the number of jobs that can be filled at once.</li><li><strong>Weak spots:</strong> which water pipe of a district should be enlarged first? One in the minimum cut; enlarging another gains nothing.</li><li><strong>Its linear program:</strong> add an arc from t to s and maximise its flow; at every node out = in, \(0 \le x_{ij} \le u_{ij}\).</li></ul>
+<div class="quiz" data-answer="3">
+<p>On a path the rooms are 6, 4 (a backward arc with flow 4), 9. How much can be added?</p>
+<ol>
+<li data-why="On the backward arc the flow cannot fall by more than 4.">6</li>
+<li data-why="They are not added up; the narrowest decides.">19</li>
+<li>4</li>
+</ol>
+<div class="explain">\(\min(6, 4, 9) = 4\)</div>
+</div>
+<div data-widget="drill" data-topic="max-flow"></div>
+
+</div></main>
+</body>
+</html>

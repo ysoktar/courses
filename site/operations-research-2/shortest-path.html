@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>En kısa yol · Yöneylem Araştırması II</title>
+<meta name="description" content="Dijkstra algoritması ve doğrusal programı.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="shortest-path">
+<main><div class="content">
+
+<h1>En kısa yol</h1>
+<p class="lead">Navigasyonun “en hızlı yol”u, bir makinenin ne zaman yenileneceği, bir stoktan ne zaman sipariş verileceği: hepsi bir ağda en kısa yoldur. Dijkstra'nın fikri şu: en yakın düğümün uzaklığı artık değişemez.</p>
+<div class="callout goals"><ul>
+<li>Dijkstra algoritmasını bir tabloda yürütmek</li>
+<li>Yolu öncül düğümlerden geri okumak</li>
+<li>Problemi bir birimlik akış olarak yazmak</li>
+</ul></div>
+<h2 id="dijkstra">Geçici ve kalıcı uzaklıklar</h2>
+<ol><li>Başlangıcın uzaklığı 0, ötekilerin ∞ (geçici).</li><li>Geçicilerin <strong>en küçüğünü</strong> kalıcı yapın.</li><li>Ondan çıkan her ok için: \(d_j \leftarrow \min(d_j,\; d_i + c_{ij})\). Küçüldüyse öncülünü \(i\) yazın.</li><li>Hedef kalıcı olana dek 2'ye dönün.</li></ol>
+<div data-widget="dijkstra" data-from="A" data-to="F" data-nodes="A:0,50 B:28,92 C:28,8 D:66,92 E:66,8 F:98,50" data-arcs="A-B:7 A-C:3 C-B:2 B-D:4 C-E:8 B-E:6 D-E:1 D-F:7 E-F:3"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kalıcı olan</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr></thead><tbody><tr><td>A (0)</td><td><strong>0</strong></td><td>7</td><td>3</td><td>∞</td><td>∞</td><td>∞</td></tr><tr><td>C (3)</td><td></td><td>5</td><td><strong>3</strong></td><td>∞</td><td>11</td><td>∞</td></tr><tr><td>B (5)</td><td></td><td><strong>5</strong></td><td></td><td>9</td><td>11</td><td>∞</td></tr><tr><td>D (9)</td><td></td><td></td><td></td><td><strong>9</strong></td><td>10</td><td>16</td></tr><tr><td>E (10)</td><td></td><td></td><td></td><td></td><td><strong>10</strong></td><td>13</td></tr><tr><td>F (13)</td><td></td><td></td><td></td><td></td><td></td><td><strong>13</strong></td></tr></tbody></table></div>
+<p>Yol sondan okunur: F ← E ← D ← B ← C ← A. En kısa yol <strong>en çok oklu</strong> yol çıktı: A-C-B-D-E-F, uzunluk \(3 + 2 + 4 + 1 + 3 = 13\). Az durak kısa yol demek değildir.</p>
+<div class="callout warning" data-label="Negatif uzunlukta kullanılmaz">
+<p>Kalıcı kılmak şu güvene dayanır: “buraya başka bir yerden dolaşarak daha kısa gelinemez.” Bir okun uzunluğu negatifse dolaşmak kazandırabilir ve algoritma yanlış sonuç verir.</p>
+</div>
+<h2 id="replace">Yol olmayan bir en kısa yol</h2>
+<p>Bir büro bilgisayarını 5 yıl boyunca hangi yıllarda yenilemeli? Yenisi 20 bin TL. Bakım: 1. yaşında 2, 2. yaşında 5, 3. yaşında 11. İkinci el değeri: 1 yaşında 12, 2'de 10, 3'te 5. <strong>Düğümler</strong> yıl başları 1, …, 6; \(i \to j\) oku “\(i\)'de al, \(j\)'de sat” demek. Uzunluğu yalnız \(j - i\)'ye bağlı:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kullanım</th><th>Hesap</th><th>Uzunluk</th></tr></thead><tbody><tr><td>1</td><td>20 + 2 − 12</td><td>10</td></tr><tr><td>2</td><td>20 + 2 + 5 − 10</td><td>17</td></tr><tr><td>3</td><td>20 + 2 + 5 + 11 − 5</td><td>33</td></tr></tbody></table></div>
+<p>1'den 6'ya en kısa yol: iki kez 2 yıl, bir kez 1 yıl: \(17 + 17 + 10 = 44\) (sırası önemsiz). Her yıl yenilemek 50, bir kez 3 bir kez 2 yıl 50 olurdu.</p>
+<h2 id="lp">Doğrusal programı</h2>
+<p>Başlangıçtan hedefe <strong>bir birim</strong> gönderin; ok uzunluğu birim maliyettir:</p>
+\[\min \sum c_{ij}x_{ij}, \qquad \text{çıkan} - \text{giren} = \begin{cases} 1 & \text{başlangıç}\\ -1 & \text{hedef}\\ 0 & \text{ötekiler} \end{cases}, \qquad x_{ij} \ge 0\]
+<p>25. konudan biliyoruz: çözüm tam sayı çıkar, birim bölünmez. Dual değişkenler de tam olarak Dijkstra'nın uzaklıklarıdır: her okta \(d_j \le d_i + c_{ij}\), yolun üstünde eşitlik.</p>
+<div class="quiz" data-answer="2">
+<p>Geçici uzaklıklar: B 8, C 6, D 11. C kalıcı oldu; C → B 1, C → D 7. Yeni geçiciler?</p>
+<ol>
+<li>B 7, D 11</li>
+<li data-why="6 + 7 = 13 > 11: küçülmüyorsa eskisi kalır.">B 7, D 13</li>
+<li data-why="Ok uzunluğuna C'nin uzaklığı eklenmeli.">B 1, D 7</li>
+</ol>
+<div class="explain">B: \(\min(8, 6 + 1) = 7\). D: \(\min(11, 13) = 11\).</div>
+</div>
+<div data-widget="drill" data-topic="shortest-path"></div>
+
+</div></main>
+</body>
+</html>

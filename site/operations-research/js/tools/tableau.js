@@ -3,7 +3,7 @@ import { h, t, tool, choice, select, stats, button } from "../../../shared/js/ui
 import { stepper } from "../../../shared/js/stepper.js";
 import { dot, isZero, linear, parse } from "../../../shared/js/lp/model.js";
 import { basicSolutions, original, pivot, ratios, solve, standard, values } from "../../../shared/js/lp/simplex.js";
-import { dec, editor, LEGEND, matrix, modelBox, num, plane, point, show, STATUS, tableau } from "./pictures.js";
+import { dec, editor, LEGEND, matrix, modelBox, num, plane, point, show, STATUS, tableau } from "../../../shared/js/lp/pictures.js";
 
 const METHODS = [["bigM", t("büyük M", "big M")], ["twoPhase", t("iki aşamalı", "two-phase")], ["dual", t("dual simplex", "dual simplex")]];
 /** What happens at a step, in words. */

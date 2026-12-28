@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tek makinede sıralama · Yöneylem Araştırması II</title>
+<meta name="description" content="Hangi iş önce? Tamamlanma, gecikme ve üretim süresi modelleri.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="sequencing">
+<main><div class="content">
+
+<h1>Tek makinede sıralama</h1>
+<p class="lead">Beş iş, bir makine. Toplam iş süresi hangi sırayla yapılırsa yapılsın aynıdır; ama kimin ne kadar <em>beklediği</em> sıraya bağlıdır. İki iş aynı anda yapılamaz: bu da bir “ya–ya da”dır.</p>
+<div class="callout goals"><ul>
+<li>Tamamlanma ve gecikmeyi bir sıradan hesaplamak</li>
+<li>Çakışmayı “ya–ya da” kısıtıyla yazmak</li>
+<li>Farklı amaçların farklı sıralar istediğini görmek</li>
+</ul></div>
+<h2 id="measures">Bir sıranın karnesi</h2>
+<p>Bir marangozun beş siparişi var: işlem süresi \(p\), termin \(d\), önem \(w\) (gün). İş \(j\)'nin bittiği an \(C_j\), <strong>gecikmesi</strong> \(T_j = \max(0,\, C_j - d_j)\).</p>
+<div data-widget="jobs" data-jobs="6,9,0,2 3,14,0,1 8,12,0,3 2,5,0,4 5,20,0,2" data-show="flow tardiness weighted worst"></div>
+<p>Elle deneyin, sonra düğmelere basın. Aynı işler için iyi sıra amaca göre değişir:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Sıra</th><th>\(\sum C\)</th><th>\(\sum T\)</th><th>\(\sum wT\)</th><th>\(T_{\max}\)</th></tr></thead><tbody><tr><td>SPT 4-2-5-1-3 (en kısa önce)</td><td><strong>57</strong></td><td>19</td><td>50</td><td>12</td></tr><tr><td>EDD 4-1-3-2-5 (en erken termin)</td><td>69</td><td>13</td><td>25</td><td><strong>5</strong></td></tr><tr><td>4-1-2-3-5</td><td>64</td><td><strong>11</strong></td><td>29</td><td>7</td></tr><tr><td>4-1-3-5-2</td><td>71</td><td>15</td><td><strong>24</strong></td><td>10</td></tr></tbody></table></div>
+<div class="callout key" data-label="Kanıtlanmış iki kural">
+<ul><li>Toplam tamamlanmayı en küçükleyen sıra: <strong>en kısa iş önce</strong> (SPT). Yan yana iki işten uzunu öndeyse yer değiştirmek toplamı düşürür.</li><li>En büyük gecikmeyi en küçükleyen sıra: <strong>en erken termin önce</strong> (EDD).</li><li>Toplam gecikme için böyle bir kural <em>yoktur</em>; model ya da arama gerekir.</li></ul>
+</div>
+<h2 id="model">Modeli yazmak</h2>
+<p>\(s_j\) başlama anı, \(T_j\) gecikme olsun. Her \(i < j\) çifti için <strong>ya</strong> \(i\) önce <strong>ya</strong> \(j\) önce. \(y_{ij} = 1\): \(i\), \(j\)'den önce.</p>
+\[\min \sum_j w_jT_j\]
+\[s_i + p_i \le s_j + M(1 - y_{ij}), \qquad s_j + p_j \le s_i + M y_{ij} \qquad (i < j)\]
+\[T_j \ge s_j + p_j - d_j, \qquad s_j,\, T_j \ge 0, \qquad y_{ij} \in \{0, 1\}\]
+<ul><li><strong>M:</strong> hiçbir iş toplam süreden sonra bitmez: \(M = \sum p_j = 24\) yeter.</li><li><strong>\(T_j\)</strong> için “max” yazmadık: amaç onu aşağı iter, iki kısıt da alttan tutar.</li><li><strong>Kaç 0–1 değişken?</strong> Her çift için bir tane: 5 işte \(\tfrac{5\cdot 4}2 = 10\).</li></ul>
+<div class="callout example" data-label="Bir çifti okumak">
+<p>İş 1 (\(p = 6\)) ve iş 4 (\(p = 2\)). \(y_{14} = 0\) (4 önce): birinci kısıt \(s_1 + 6 \le s_4 + 24\) olur, işe yaramaz; ikincisi \(s_4 + 2 \le s_1\) der: 4 bitmeden 1 başlayamaz.</p>
+</div>
+<h2 id="variants">Kurallar değişirse</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>İstek</th><th>Ek</th></tr></thead><tbody><tr><td>iş \(j\) en erken \(r_j\)'de hazır</td><td>\(s_j \ge r_j\)</td></tr><tr><td>\(i\), \(j\)'den önce bitmeli</td><td>\(s_j \ge s_i + p_i\)</td></tr><tr><td>en büyük gecikme</td><td>\(\min t\), \(t \ge T_j\)</td></tr><tr><td>geç kalan iş sayısı</td><td>\(s_j + p_j \le d_j + M u_j\), \(\min \sum u_j\)</td></tr><tr><td>üretim süresi (son bitiş)</td><td>\(\min C\), \(C \ge s_j + p_j\)</td></tr><tr><td>\(i\)'den \(j\)'ye geçişte hazırlık \(h_{ij}\)</td><td>\(s_i + p_i + h_{ij} \le s_j + M(1 - y_{ij})\)</td></tr></tbody></table></div>
+<p>Tek makinede hazırlık ve bekleme yoksa üretim süresi hep \(\sum p_j\)'dir; bu amaç ancak iki ya da daha çok makinede anlam kazanır. Orada bir de “iş \(j\) hangi makinede?” değişkeni gerekir.</p>
+<div class="quiz" data-answer="2">
+<p>İşler \(p = 4, 1, 3\). SPT sırasında tamamlanma sürelerinin toplamı?</p>
+<ol>
+<li data-why="Bu yalnız son işin bitişi.">8</li>
+<li>13</li>
+<li data-why="Bu 4, 1, 3 sırasının toplamı.">17</li>
+</ol>
+<div class="explain">Sıra 1, 3, 4: bitişler 1, 4, 8; toplam 13.</div>
+</div>
+<div data-widget="drill" data-topic="sequencing"></div>
+
+</div></main>
+</body>
+</html>

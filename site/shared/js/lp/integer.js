@@ -36,16 +36,15 @@ export function branchOn(x, whole, rule = "first") {
  * Branch and bound. order: "depth" (the newest node first), "breadth" (the oldest first) or "best" (the best bound first).
  * up: visit the ≥ branch before the ≤ branch. start: a plan known beforehand.
  * → { nodes, x, z, status, order: the ids in the order they were solved }
- * node: { id, parent, step: [j, op, b], x, z, status, at: its turn, close: null|"infeasible"|"bound"|"whole", split: j, inc: the incumbent after it, best: the bound after it }
+ * node: { id, parent, step: [j, op, b], x, z, status, at: its turn, close: null|"infeasible"|"bound"|"whole", split: j, inc: the incumbent after it, best: the bound after it; cut: the turn that closed it unsolved }
  */
 export function branch(m, { whole = every(m), order = "depth", rule = "first", up = false, tighten = false, start, limit = 300 } = {}) {
   const nodes = [], turn = []; let open = [], x = start ?? null, z = start ? valueAt(m, start) : null, status = "optimal";
-  const add = (parent, step, model) => { const o = { id: nodes.length, parent: parent?.id ?? null, depth: parent ? parent.depth + 1 : 0, step, model, guess: parent?.z ?? null, close: undefined }; nodes.push(o); open.push(o); return o; };
+  const add = (parent, step, model) => { const o = { id: nodes.length, parent: parent?.id ?? null, depth: parent ? parent.depth + 1 : 0, step, model, guess: parent?.bound ?? null, close: undefined }; nodes.push(o); open.push(o); return o; };
   add(null, null, m);
   while (open.length && turn.length < limit) {
     const o = order === "breadth" ? open[0] : order === "depth" ? open.at(-1) : open.reduce((a, b) => (a.guess && b.guess && better(m, b.guess, a.guess) ? b : a));
     open = open.filter((q) => q !== o); o.at = turn.length; turn.push(o.id);
-    // a parent's value already settles some children that were waiting while the incumbent improved
     const r = solve(o.model); o.status = r.status;
     if (r.status === "unbounded") return { nodes, order: turn, status: "unbounded", x: null, z: null };
     if (r.status !== "optimal") o.close = "infeasible";
@@ -54,7 +53,12 @@ export function branch(m, { whole = every(m), order = "depth", rule = "first", u
       if (z && !better(m, o.bound, z)) o.close = "bound";
       else {
         const j = branchOn(r.x, whole, rule);
-        if (j < 0) { o.close = "whole"; x = r.x; z = r.z; }
+        if (j < 0) {
+          o.close = "whole"; x = r.x; z = r.z;
+          // the parent's bound settles waiting nodes that can no longer beat the new plan: they are closed unsolved
+          for (const q of open) if (q.guess && !better(m, q.guess, z)) { q.close = "bound"; q.cut = o.at; }
+          open = open.filter((q) => q.cut === undefined);
+        }
         else {
           o.close = null; o.split = j; const lo = floor(r.x[j]), hi = lo.plus(1), A = [[j, "<=", lo], [j, ">=", hi]], kids = up ? A.toReversed() : A;
           // for depth first the child to be visited first must lie on top of the stack

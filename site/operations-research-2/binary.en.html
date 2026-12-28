@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yes-or-no decisions · Operations Research II</title>
+<meta name="description" content="0-1 variables, knapsacks, capital budgeting and conditions between choices.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="binary">
+<main><div class="content">
+
+<h1>Yes-or-no decisions</h1>
+<p class="lead">The most useful tool of integer modelling is a variable with only two values: 1 for yes, 0 for no. It turns choices into equations, and also the words between choices: “if”, “or”, “at most”.</p>
+<div class="callout goals"><ul>
+<li>write a choice with a 0-1 variable</li>
+<li>set up knapsack and capital budgeting models</li>
+<li>write conditions such as “if A then B” linearly</li>
+</ul></div>
+<h2 id="knapsack">Which projects?</h2>
+<p>A small town will carry out neighbourhood projects with 16 million TL. There are five candidates, each with a benefit score and a cost (million TL):</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>1 Park</th><th>2 Nursery</th><th>3 Workshop</th><th>4 Library</th><th>5 Bus stops</th></tr></thead><tbody><tr><td>benefit</td><td>24</td><td>13</td><td>6</td><td>29</td><td>21</td></tr><tr><td>cost</td><td>6</td><td>3</td><td>2</td><td>8</td><td>2</td></tr></tbody></table></div>
+<p>\(x_j = 1\): project \(j\) is carried out, \(x_j = 0\): it is not. To say “total cost” it is now enough to multiply by \(x_j\): a project left out costs 0 by itself.</p>
+<div class="model" tabindex="0"><span class="goal">max z = 24x₁ + 13x₂ + 6x₃ + 29x₄ + 21x₅</span><span class="row">6x₁ + 3x₂ + 2x₃ + 8x₄ + 2x₅ ≤ 16</span><span class="sgn">x₁, …, x₅ ∈ {0, 1}</span></div>
+<div data-widget="knapsack" data-v="24 13 6 29 21" data-w="6 3 2 8 2" data-cap="16"></div>
+<p>This model is called the <strong>knapsack</strong>. The “Greedy” button chooses by benefit per million: 5, 2, 1, 3 with 64 points and 3 million left over. The best is 1, 4, 5 with 74 points. The ratio is a good guide, but with whole numbers it does not decide: what matters is <em>how the items fill</em> the capacity.</p>
+<div class="callout note" data-label="Several years, several resources">
+<p>If the money is divided into years, write one constraint per year: \(\sum_j a_{tj}x_j \le b_t\). This is <strong>capital budgeting</strong>; the only difference is the number of constraints.</p>
+</div>
+<h2 id="logic">From words to constraints</h2>
+<p>Let \(x_A, x_B, x_C\) be 0-1. The most frequent conditions:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Sentence</th><th>Constraint</th></tr></thead><tbody><tr><td>at most one of A and B</td><td>\(x_A + x_B \le 1\)</td></tr><tr><td>at least two of A, B, C</td><td>\(x_A + x_B + x_C \ge 2\)</td></tr><tr><td>if A then also B</td><td>\(x_A \le x_B\)</td></tr><tr><td>if A then not B</td><td>\(x_A + x_B \le 1\)</td></tr><tr><td>A only if both B and C</td><td>\(x_A \le x_B\), \(x_A \le x_C\)</td></tr><tr><td>if both A and B then C</td><td>\(x_C \ge x_A + x_B - 1\)</td></tr><tr><td>if A or B then C</td><td>\(x_C \ge x_A\), \(x_C \ge x_B\)</td></tr><tr><td>both or neither</td><td>\(x_A = x_B\)</td></tr></tbody></table></div>
+<div class="callout example" data-label="Testing a constraint">
+<p>For “if A and B then C” there are four cases: \(x_A + x_B - 1\) is 1, 0, 0, −1. Only when both are 1 does it force \(x_C \ge 1\); otherwise \(x_C \ge 0\) or \(\ge -1\) asks for nothing. Always test a constraint like this: <strong>does it forbid the forbidden case and allow the allowed ones?</strong></p>
+</div>
+<p>Now it is your turn. Wanted: “<strong>if 1 or 2 is done, 3 cannot be</strong>.” The single constraint in the box gets it wrong; read from the table what it forbids too much and repair it with two constraints.</p>
+<div data-widget="logic" data-lp="max x1 ; x1 + x2 + x3 <= 1" data-want="000 001 010 100 110"></div>
+<details class="disclosure"><summary>Answer</summary><div class="disclosure-body">
+<p>\(x_1 + x_3 \le 1\) and \(x_2 + x_3 \le 1\). (One constraint will also do, \(x_1 + x_2 + 2x_3 \le 2\), but the two are better; topic 11 says why.)</p>
+</div></details>
+<div class="callout warning" data-label="The most frequent mistake">
+<p>Writing \(x_A = x_B\) for “if A then B”. It also forbids doing B alone. “If” goes one way only: \(\le\).</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>“If 4 is chosen, at least one of 1 and 2 must be chosen too.” Which one?</p>
+<ol>
+<li>\(x_4 \le x_1 + x_2\)</li>
+<li data-why="This forces 4 when 1 or 2 is chosen; the wrong way round.">\(x_4 \ge x_1 + x_2\)</li>
+<li data-why="This asks for both.">\(2x_4 \le x_1 + x_2\)</li>
+</ol>
+<div class="explain">With \(x_4 = 1\) the right side must be at least 1; with \(x_4 = 0\) nothing is asked.</div>
+</div>
+<div data-widget="drill" data-topic="binary"></div>
+
+</div></main>
+</body>
+</html>

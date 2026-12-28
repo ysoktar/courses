@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integer models in Pyomo · Operations Research II</title>
+<meta name="description" content="Integer and 0-1 variables, bounds, gaps and time limits; reading data from a file.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pyomo-integer">
+<main><div class="content">
+
+<h1>Integer models in Pyomo</h1>
+<p class="lead">Going from a linear to an integer model is one word of code. The real novelty is talking to the solver: how long should it try, how large a gap is acceptable, and what do we know when it stops?</p>
+<div class="callout goals"><ul>
+<li>declare integer and 0-1 variables</li>
+<li>read data from a file into sets</li>
+<li>set a time limit and a gap and read the result correctly</li>
+</ul></div>
+<h2 id="domain">One word of difference</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Variable</th><th><code>domain=</code></th></tr></thead><tbody><tr><td>continuous, ≥ 0</td><td><code>pyo.NonNegativeReals</code></td></tr><tr><td>integer, ≥ 0</td><td><code>pyo.NonNegativeIntegers</code></td></tr><tr><td>0 or 1</td><td><code>pyo.Binary</code></td></tr><tr><td>integer with an upper limit</td><td><code>pyo.NonNegativeIntegers, bounds=(0, 12)</code></td></tr></tbody></table></div>
+<p>The neighbourhood projects of <a href="binary.en.html">topic 2</a>, with one condition: the park only if the bus stops are built.</p>
+<pre class="jcode numbered" tabindex="0"><code><span class="jl"><i class="j-k">import</i> pyomo.environ <i class="j-k">as</i> pyo</span><span class="jl">​</span><span class="jl">benefit = {<i class="j-s">"park"</i>: <i class="j-n">24</i>, <i class="j-s">"nursery"</i>: <i class="j-n">13</i>, <i class="j-s">"workshop"</i>: <i class="j-n">6</i>, <i class="j-s">"library"</i>: <i class="j-n">29</i>, <i class="j-s">"stops"</i>: <i class="j-n">21</i>}</span><span class="jl">cost = {<i class="j-s">"park"</i>: <i class="j-n">6</i>, <i class="j-s">"nursery"</i>: <i class="j-n">3</i>, <i class="j-s">"workshop"</i>: <i class="j-n">2</i>, <i class="j-s">"library"</i>: <i class="j-n">8</i>, <i class="j-s">"stops"</i>: <i class="j-n">2</i>}</span><span class="jl">​</span><span class="jl">m = pyo.<i class="j-m">ConcreteModel</i>()</span><span class="jl">m.P = pyo.<i class="j-m">Set</i>(initialize=benefit.<i class="j-m">keys</i>())</span><span class="jl">m.x = pyo.<i class="j-m">Var</i>(m.P, domain=pyo.Binary)</span><span class="jl">​</span><span class="jl">m.total = pyo.<i class="j-m">Objective</i>(expr=<i class="j-m">sum</i>(benefit[p]*m.x[p] <i class="j-k">for</i> p <i class="j-k">in</i> m.P), sense=pyo.maximize)</span><span class="jl">m.budget = pyo.<i class="j-m">Constraint</i>(expr=<i class="j-m">sum</i>(cost[p]*m.x[p] <i class="j-k">for</i> p <i class="j-k">in</i> m.P) &lt;= <i class="j-n">16</i>)</span><span class="jl">m.first = pyo.<i class="j-m">Constraint</i>(expr=m.x[<i class="j-s">"park"</i>] &lt;= m.x[<i class="j-s">"stops"</i>])</span><span class="jl">​</span><span class="jl">solver = pyo.<i class="j-m">SolverFactory</i>(<i class="j-s">"appsi_highs"</i>)</span><span class="jl">solver.<i class="j-m">solve</i>(m)</span><span class="jl"><i class="j-m">print</i>(pyo.<i class="j-m">value</i>(m.total), [p <i class="j-k">for</i> p <i class="j-k">in</i> m.P <i class="j-k">if</i> pyo.<i class="j-m">value</i>(m.x[p]) &gt; <i class="j-n">0.5</i>])</span><span class="jl"><i class="j-c"># 74.0 ['park', 'library', 'stops']</i></span></code></pre>
+<div class="callout warning" data-label="Do not ask “= 1”">
+<p>A solver may return a 0-1 variable as 0.9999999; <code>== 1</code> then silently misses that project. Ask <code>&gt; 0.5</code>, and read integers with <code>round()</code>.</p>
+</div>
+<h2 id="file">Reading data from a file</h2>
+<p>Let the carrying costs of the depot model from <a href="covering.en.html">topic 5</a> be in a file: the first column holds the depots, the first row the shops.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">depot,M1,M2,M3,M4</span><span class="jl">A,<i class="j-n">12</i>,<i class="j-n">20</i>,<i class="j-n">35</i>,<i class="j-n">40</i></span><span class="jl">B,<i class="j-n">25</i>,<i class="j-n">10</i>,<i class="j-n">15</i>,<i class="j-n">28</i></span><span class="jl">C,<i class="j-n">44</i>,<i class="j-n">30</i>,<i class="j-n">12</i>,<i class="j-n">8</i></span></code></pre>
+<pre class="jcode numbered" tabindex="0"><code><span class="jl"><i class="j-k">import</i> pandas <i class="j-k">as</i> pd</span><span class="jl"><i class="j-k">import</i> pyomo.environ <i class="j-k">as</i> pyo</span><span class="jl">​</span><span class="jl">table = pd.<i class="j-m">read_csv</i>(<i class="j-s">"costs.csv"</i>, index_col=<i class="j-s">"depot"</i>)</span><span class="jl">c = table.<i class="j-m">stack</i>().<i class="j-m">to_dict</i>()              <i class="j-c"># {("A", "M1"): 12, ("A", "M2"): 20, ...}</i></span><span class="jl">f = {<i class="j-s">"A"</i>: <i class="j-n">40</i>, <i class="j-s">"B"</i>: <i class="j-n">30</i>, <i class="j-s">"C"</i>: <i class="j-n">45</i>}</span><span class="jl">​</span><span class="jl">m = pyo.<i class="j-m">ConcreteModel</i>()</span><span class="jl">m.I = pyo.<i class="j-m">Set</i>(initialize=<i class="j-m">list</i>(table.index))</span><span class="jl">m.J = pyo.<i class="j-m">Set</i>(initialize=<i class="j-m">list</i>(table.columns))</span><span class="jl">m.y = pyo.<i class="j-m">Var</i>(m.I, domain=pyo.Binary)</span><span class="jl">m.x = pyo.<i class="j-m">Var</i>(m.I, m.J, domain=pyo.NonNegativeReals)</span><span class="jl">​</span><span class="jl">m.total = pyo.<i class="j-m">Objective</i>(expr=<i class="j-m">sum</i>(f[i]*m.y[i] <i class="j-k">for</i> i <i class="j-k">in</i> m.I)</span><span class="jl">                          + <i class="j-m">sum</i>(c[i, j]*m.x[i, j] <i class="j-k">for</i> i <i class="j-k">in</i> m.I <i class="j-k">for</i> j <i class="j-k">in</i> m.J))</span><span class="jl">​</span><span class="jl">@m.<i class="j-m">Constraint</i>(m.J)</span><span class="jl"><i class="j-k">def</i> <i class="j-m">serve</i>(m, j):                         <i class="j-c"># every shop once</i></span><span class="jl">    <i class="j-k">return</i> <i class="j-m">sum</i>(m.x[i, j] <i class="j-k">for</i> i <i class="j-k">in</i> m.I) == <i class="j-n">1</i></span><span class="jl">​</span><span class="jl">@m.<i class="j-m">Constraint</i>(m.I, m.J)</span><span class="jl"><i class="j-k">def</i> <i class="j-m">is_open</i>(m, i, j):                        <i class="j-c"># only from an open depot</i></span><span class="jl">    <i class="j-k">return</i> m.x[i, j] &lt;= m.y[i]</span></code></pre>
+<p>When a new row is added to the file, only <code>f</code> changes in the code (and that can be read from a file as well). For Excel, <code>pd.read_excel</code> does the same.</p>
+<h2 id="limits">How long to wait?</h2>
+<p>A solver keeps two numbers: the best plan in hand and a bound no plan can pass. The distance between them is the <strong>gap</strong>. When it is 0 the optimum is proved; but the last few per cent often eat most of the time.</p>
+<pre class="jcode numbered" tabindex="0"><code><span class="jl">solver = pyo.<i class="j-m">SolverFactory</i>(<i class="j-s">"appsi_highs"</i>)</span><span class="jl">solver.config.time_limit = <i class="j-n">60</i>              <i class="j-c"># seconds</i></span><span class="jl">solver.config.mip_gap = <i class="j-n">0.02</i>               <i class="j-c"># 2% is enough</i></span><span class="jl">result = solver.<i class="j-m">solve</i>(m)</span><span class="jl">​</span><span class="jl"><i class="j-m">print</i>(result.problem.upper_bound)            <i class="j-c"># the plan in hand (minimising)</i></span><span class="jl"><i class="j-m">print</i>(result.problem.lower_bound)            <i class="j-c"># the proved bound</i></span><span class="jl"><i class="j-m">print</i>(result.solver.termination_condition)   <i class="j-c"># optimal, maxTimeLimit, infeasible ...</i></span></code></pre>
+<div class="formula"><div class="formula-name">The gap</div>
+\[\text{gap} = \frac{|\,\text{bound} - \text{plan in hand}\,|}{|\,\text{plan in hand}\,|}\]
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>The solver says</th><th>What we know</th></tr></thead><tbody><tr><td><code>optimal</code></td><td>the gap is below what you asked; with <code>mip_gap</code> 0.02 it means “within 2% of the best”</td></tr><tr><td><code>maxTimeLimit</code></td><td>there is a plan and a bound; the difference is how wrong you may be</td></tr><tr><td><code>infeasible</code></td><td>there is no plan: check the data first, then the M's and the equalities</td></tr></tbody></table></div>
+<h2 id="relax">Looking at the relaxation</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl">pyo.<i class="j-m">TransformationFactory</i>(<i class="j-s">"core.relax_integer_vars"</i>).<i class="j-m">apply_to</i>(m)</span><span class="jl">solver.<i class="j-m">solve</i>(m)</span><span class="jl"><i class="j-m">print</i>(pyo.<i class="j-m">value</i>(m.total))        <i class="j-c"># 108.0</i></span></code></pre>
+<p>For the depot model the relaxation gives 108 as well: the model is so strong that no branching is needed. Had we written a single constraint per depot instead of <code>x[i, j] &lt;= y[i]</code>, it would give 81.25; <a href="strength.en.html">topic 11</a> is about this.</p>
+<div class="callout note" data-label="No shadow prices">
+<p>An integer model has no shadow prices: one more unit of budget may change nothing, or make the result jump. For sensitivity change the number and solve again.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>Maximising: the plan in hand is 200, the bound 210, time is up. Which is true?</p>
+<ol>
+<li data-why="No plan is known that reaches 210.">The optimum is 210</li>
+<li>The optimum is between 200 and 210; 200 is at most 5% behind</li>
+<li data-why="It is a feasible plan, and we even know how good it is.">The plan is useless, time ran out</li>
+</ol>
+<div class="explain">The gap is \(10/200 = 0.05\).</div>
+</div>
+<div data-widget="drill" data-topic="pyomo-integer"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ulaştırma simpleksi · Yöneylem Araştırması II</title>
+<meta name="description" content="u ve v sayıları, giren hücre, döngü.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="transportation-simplex">
+<main><div class="content">
+
+<h1>Ulaştırma simpleksi</h1>
+<p class="lead">Simplex'in aynısı, tablosuz: gölge fiyatlar satırların ve sütunların kenarına yazılır, giren değişken tek bir çıkarmayla bulunur, pivot ise hücreler arasında kapalı bir yürüyüştür.</p>
+<div class="callout goals"><ul>
+<li>Temel hücrelerden \(u\) ve \(v\) sayılarını hesaplamak</li>
+<li>Giren hücreyi seçip döngüyü bulmak</li>
+<li>En iyilik ve seçenek planı tablodan okumak</li>
+</ul></div>
+<h2 id="prices">Kenardaki fiyatlar</h2>
+<div class="formula"><div class="formula-name">İki kural</div>
+\[\text{temel hücrede}: \; u_i + v_j = c_{ij} \qquad\qquad \text{öteki hücrede}: \; \bar c_{ij} = u_i + v_j - c_{ij}\]
+</div>
+<ol><li>\(u_1 = 0\) deyin (bir serbestlik var, çünkü bir kısıt fazladır).</li><li>Temel hücreleri dolaşarak bütün \(u\) ve \(v\)'leri bulun.</li><li>Boş hücrelerde \(u_i + v_j - c_{ij}\) hesaplayın. Hepsi \(\le 0\) ise plan <strong>en iyi</strong>; değilse en büyük pozitif <strong>girer</strong>.</li></ol>
+<div class="callout example" data-label="Kuzeybatı planında ilk tur">
+<p>Temel hücreler: S1D1 30, S1D2 20, S2D2 25, S2D3 35, S3D3 0, S3D4 40 (maliyet 1020). \(u_1 = 0\); \(v_1 = 7\), \(v_2 = 4\); S2D2: \(u_2 = 8 - 4 = 4\); S2D3: \(v_3 = 6 - 4 = 2\); S3D3: \(u_3 = 7 - 2 = 5\); S3D4: \(v_4 = 8 - 5 = 3\). Boşlar: S2D1: \(4 + 7 - 5 = 6\), S3D2: \(5 + 4 - 3 = 6\), S3D1: \(5 + 7 - 10 = 2\), ötekiler negatif. S2D1 girer.</p>
+</div>
+<h2 id="loop">Döngü</h2>
+<p>S2D1'e \(\theta\) kasa koyarsak satır ve sütun toplamları bozulmamalı: bir hücre artınca aynı sırada biri azalır. Giren hücreden başlayıp yalnız <strong>temel</strong> hücrelerde köşe yaparak dönen <em>tek</em> kapalı yol vardır:</p>
+\[\text{S2D1} \;(+) \;\to\; \text{S2D2} \;(-) \;\to\; \text{S1D2} \;(+) \;\to\; \text{S1D1} \;(-)\]
+<p>\(\theta\), eksilerin en küçüğüdür: \(\min(25, 30) = 25\). S2D2 çıkar. Yeni maliyet \(1020 - 6\cdot 25 = 870\).</p>
+<div data-widget="transport" data-cost="7 4 9 6; 5 8 6 11; 10 3 7 8" data-supply="50 60 40" data-demand="30 45 35 40" data-method="corner" data-at="6"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Tur</th><th>Maliyet</th><th>Giren</th><th>\(u + v - c\)</th><th>\(\theta\)</th><th>Çıkan</th></tr></thead><tbody><tr><td>1</td><td>1020</td><td>S2D1</td><td>6</td><td>25</td><td>S2D2</td></tr><tr><td>2</td><td>870</td><td>S1D4</td><td>3</td><td>5</td><td>S1D1</td></tr><tr><td>3</td><td>855</td><td>S3D2</td><td>3</td><td>35</td><td>S3D4</td></tr><tr><td>4</td><td><strong>750</strong></td><td>hepsi ≤ 0</td><td></td><td></td><td></td></tr></tbody></table></div>
+<div class="callout key" data-label="Son tablo ne söyler?">
+<ul><li>S1D1'de \(u + v - c = 0\): aynı maliyetli <strong>başka bir plan</strong> var. (Vogel'in bulduğu odur.)</li><li>\(u_i + v_j\), bir kasayı \(i\)'den \(j\)'ye göndermenin piyasa değeridir. \(-6\) olan bir yol, fiyatı 6 TL düşmedikçe kullanılmaz.</li><li>Her adımda \(-6\theta\), \(-3\theta\), …: yeni maliyeti toplamadan denetleyin.</li></ul>
+</div>
+<div class="callout warning" data-label="En sık üç yanlış">
+<ul><li>Döngüyü <em>boş</em> bir hücrede döndürmek. Boş hücrenin üstünden geçilir, orada dönülmez.</li><li>\(\theta\)'yı bütün hücrelerin en küçüğünden almak; yalnız <strong>eksi</strong> hücrelere bakılır.</li><li>Eksilerde eşitlik varsa ikisini birden çıkarmak. Biri çıkar, öteki 0 değerle tabanda kalır.</li></ul>
+</div>
+<div class="quiz" data-answer="3">
+<p>\(u_2 = 3\), \(v_4 = 5\), \(c_{24} = 6\) ve hücre boş. En küçüklemede?</p>
+<ol>
+<li>girmeye aday: birimi 2 kazandırır</li>
+<li data-why="3 + 5 - 6 = +2; pozitif, maliyeti düşürür.">aday değil: 2 pahalı</li>
+<li data-why="Temel hücrede fark 0 olurdu.">zaten temel</li>
+</ol>
+<div class="explain">\(\theta\) birim gönderilirse maliyet \(2\theta\) düşer.</div>
+</div>
+<div data-widget="drill" data-topic="transportation-simplex"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trees made to measure · Operations Research II</title>
+<meta name="description" content="Your own bounds for knapsacks, sequencing and the travelling salesman.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="special-trees">
+<main><div class="content">
+
+<h1>Trees made to measure</h1>
+<p class="lead">Branch and bound is not a recipe but an idea: split, bound, prune. The bound need not come from a linear program. For a knapsack one division will do, for sequencing one addition, for the travelling salesman one assignment.</p>
+<div class="callout goals"><ul>
+<li>design branches and bounds that suit a problem</li>
+<li>build a sequencing tree from the last job backwards</li>
+<li>branch on the arcs of a subtour</li>
+</ul></div>
+<div class="callout key" data-label="Three questions for every tree">
+<ol><li><strong>Branching:</strong> by which question do I split all plans without losing one?</li><li><strong>Bound:</strong> what number is <em>certainly</em> right for every plan in a part, and quick to compute?</li><li><strong>Plan:</strong> when do I hold a complete plan?</li></ol>
+</div>
+<h2 id="knapsack">Knapsack: bound by ratio</h2>
+<p>Five projects, 16 million (topic 2). In order of ratio: 5, 2, 1, 4, 3. Bound: fill in this order and split what does not fit. Branch: take the split project (1) or leave it (0).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Node</th><th>Fixed</th><th>Filling</th><th>Bound</th><th>Decision</th></tr></thead><tbody><tr><td>1</td><td>–</td><td>5, 2, 1, ⅝·4</td><td>76.125 → 76</td><td>branch on 4</td></tr><tr><td>2</td><td>\(x_4 = 1\)</td><td>4, 5, 2, ½·1</td><td>75</td><td>branch on 1</td></tr><tr><td>3</td><td>\(x_4 = 1\), \(x_1 = 1\)</td><td>4, 1, 5</td><td>74</td><td><strong>plan: 74</strong></td></tr><tr><td>4</td><td>\(x_4 = 1\), \(x_1 = 0\)</td><td>4, 5, 2, 3</td><td>69</td><td>69 ≤ 74: prune</td></tr><tr><td>5</td><td>\(x_4 = 0\)</td><td>5, 2, 1, 3</td><td>64</td><td>64 ≤ 74: prune</td></tr></tbody></table></div>
+<p>Five divisions have searched \(2^5 = 32\) plans. The tool builds the same tree (the “take” branch first):</p>
+<div data-widget="tree" data-binary data-up data-only data-edit="no" data-lp="max 24x1 + 13x2 + 6x3 + 29x4 + 21x5 ; 6x1 + 3x2 + 2x3 + 8x4 + 2x5 <= 16"></div>
+<h2 id="jobs">Sequencing: start from the end</h2>
+<p>Minimise the total tardiness: times 3, 7, 6, 5; due dates 13, 4, 19, 6. Which job is <strong>last</strong>? The last job ends at 21 whatever the order. So starting from the end, every step makes one tardiness <em>certain</em>; from the front, the first jobs would mostly be on time and the bound would stay at 0.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Last jobs</th><th>Certain tardiness = lower bound</th><th>Decision</th></tr></thead><tbody><tr><td>…3</td><td>21 − 19 = 2</td><td>the smallest: open it first</td></tr><tr><td>…1-3</td><td>2 + (15 − 13) = 4</td><td>open</td></tr><tr><td>…2-1-3</td><td>4 + (12 − 4) = 12</td><td>4 comes first (on time): <strong>plan 4-2-1-3 = 12</strong></td></tr><tr><td>…4-1-3</td><td>4 + (12 − 6) = 10</td><td>2 comes first (7 − 4 = 3 late): 13</td></tr><tr><td>…4-3</td><td>2 + (15 − 6) = 11</td><td>open: 14 if 1 comes next, 17 if 2 does</td></tr><tr><td>…2-3</td><td>2 + (15 − 4) = 13</td><td>13 ≥ 12: prune</td></tr><tr><td>…1</td><td>21 − 13 = 8</td><td>open: 3 → 8, 2 → 22, 4 → 20</td></tr><tr><td>…3-1</td><td>8 + 0 = 8</td><td>2 → 16, 4 → 14: both pruned</td></tr><tr><td>…4</td><td>21 − 6 = 15</td><td>prune</td></tr><tr><td>…2</td><td>21 − 4 = 17</td><td>prune</td></tr></tbody></table></div>
+<p>The optimum is 4-2-1-3 with a tardiness of 12. In the last two rows one subtraction each discarded six orders. Try it yourself:</p>
+<div data-widget="jobs" data-jobs="3,13 7,4 6,19 5,6" data-show="tardiness flow"></div>
+<h2 id="tsp">Travelling salesman: break the ring</h2>
+<p>The five cities of topic 8. <strong>Bound:</strong> the assignment problem left when the subtour constraints are dropped (solved quickly by the Hungarian method, topic 24). Root: 18, with the rings \(1 \to 2 \to 1\) and \(3 \to 4 \to 5 \to 3\). <strong>Branching:</strong> a real tour leaves out at least one arc of any ring. Take the shortest ring and open one branch per arc, “this arc is forbidden”:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Node</th><th>Forbidden</th><th>Cheapest assignment</th><th>Rings</th><th>Decision</th></tr></thead><tbody><tr><td>1</td><td>–</td><td>18</td><td>1-2-1, 3-4-5-3</td><td>branch on 1 → 2 and 2 → 1</td></tr><tr><td>2</td><td>1 → 2</td><td>24</td><td>1-5-2-1, 3-4-3</td><td>24 ≥ 24: prune</td></tr><tr><td>3</td><td>2 → 1</td><td>24</td><td>1-2-5-1, 3-4-3</td><td>24 ≥ 24: prune</td></tr></tbody></table></div>
+<p>Where did the 24 that prunes come from? We first built a tour by hand: \(1 \to 2 \to 5 \to 4 \to 3 \to 1\), \(3 + 6 + 3 + 4 + 8 = 24\). Neither branch can get below 24: three assignment problems complete the proof.</p>
+<div class="callout note" data-label="A good first plan shrinks the tree">
+<p>Without a plan in hand nodes 2 and 3 would have to be opened. Heuristics (17–21) are not rivals of exact methods but their helpers.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>A tardiness tree built from the end. Times 4, 6, 5; due dates 9, 8, 14. Lower bound with job 2 last?</p>
+<ol>
+<li>7</li>
+<li data-why="Job 2 ends at 15, its due date is 8.">0</li>
+<li data-why="That is the completion time, not the tardiness.">15</li>
+</ol>
+<div class="explain">The total time is 15; \(15 - 8 = 7\). The tardiness of the other two is at least 0.</div>
+</div>
+<div data-widget="drill" data-topic="special-trees"></div>
+
+</div></main>
+</body>
+</html>

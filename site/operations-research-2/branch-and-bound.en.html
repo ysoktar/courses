@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Branch and bound · Operations Research II</title>
+<meta name="description" content="Split the region, bound it, prune it.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="branch-and-bound">
+<main><div class="content">
+
+<h1>Branch and bound</h1>
+<p class="lead">When the solution is fractional, split the region in two so that no whole plan is lost, but the fractional point is in neither part. Then treat each part the same way, and close a part without opening it when it holds no promise.</p>
+<div class="callout goals"><ul>
+<li>branch at a node and write the two subproblems</li>
+<li>prune a node for one of three reasons</li>
+<li>carry a tree through to a proved optimum</li>
+</ul></div>
+<h2 id="branch">Branching</h2>
+<p>The relaxation of the boat model gives \(x = (2.8,\, 2.8)\), \(z = 30.8\). If \(x_1\) is an integer, then \(x_1 \le 2\) or \(x_1 \ge 3\); there is no plan between 2 and 3.</p>
+<div class="formula"><div class="formula-name">The branching rule</div>
+\[x_j = f \text{ fractional}: \qquad x_j \le \lfloor f \rfloor \quad \text{or} \quad x_j \ge \lfloor f \rfloor + 1\]
+</div>
+<div data-widget="tree" data-lp="max 4x1 + 7x2 ; 2x1 + 3x2 <= 14 ; 3x1 + 7x2 <= 28"></div>
+<p>Go step by step and watch how a strip disappears from the picture each time.</p>
+<h2 id="walk">Reading the tree</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Node</th><th>Added constraints</th><th>\(x\)</th><th>\(z\)</th><th>Decision</th><th>In hand</th></tr></thead><tbody><tr><td>1</td><td>–</td><td>(14/5, 14/5)</td><td>30.8</td><td>branch on \(x_1\)</td><td>–</td></tr><tr><td>2</td><td>\(x_1 \le 2\)</td><td>(2, 22/7)</td><td>30</td><td>branch on \(x_2\)</td><td>–</td></tr><tr><td>3</td><td>\(x_1 \le 2\), \(x_2 \le 3\)</td><td>(2, 3)</td><td>29</td><td>whole: a new plan</td><td>29</td></tr><tr><td>4</td><td>\(x_1 \le 2\), \(x_2 \ge 4\)</td><td>(0, 4)</td><td>28</td><td>28 ≤ 29: prune</td><td>29</td></tr><tr><td>5</td><td>\(x_1 \ge 3\)</td><td>(3, 8/3)</td><td>30.67</td><td>branch on \(x_2\)</td><td>29</td></tr><tr><td>6</td><td>\(x_1 \ge 3\), \(x_2 \le 2\)</td><td>(4, 2)</td><td>30</td><td>whole: a new plan</td><td><strong>30</strong></td></tr><tr><td>7</td><td>\(x_1 \ge 3\), \(x_2 \ge 3\)</td><td>–</td><td>–</td><td>infeasible: prune</td><td>30</td></tr></tbody></table></div>
+<p>No node is open: \((4,\, 2)\) is optimal. This is a <strong>proof</strong>, obtained without counting the 23 points.</p>
+<div class="callout key" data-label="Three reasons to prune">
+<ol><li><strong>Infeasible:</strong> the subproblem has no plan at all.</li><li><strong>Whole:</strong> the best of this part has been found; it replaces the plan in hand if it is better.</li><li><strong>Bound:</strong> the relaxation of the part is no better than the plan in hand; the whole plans inside cannot be either.</li></ol>
+</div>
+<div class="callout note" data-label="Pruning earlier">
+<p>Since the objective has integer coefficients, the 30.67 of node 5 really means “at most 30”. Had there been a plan with 30 in hand, the node would have been pruned <em>without branching</em>.</p>
+</div>
+<h2 id="solve">How are the subproblems solved?</h2>
+<p>Not from scratch. A subproblem adds <strong>one</strong> constraint to the final tableau of its parent. The constraint upsets the solution while row 0 still looks optimal: exactly the case for the dual simplex method, which usually ends after a few pivots. On paper, with two variables, a drawing is enough: add a vertical or horizontal line and read off the new corner.</p>
+<div class="callout example" data-label="Node 2 by hand">
+<p>With \(x_1 \le 2\) the old corner is outside. Along \(x_1 = 2\) the first constraint says \(x_2 \le \tfrac{10}3\), the second \(x_2 \le \tfrac{22}7\); the smaller is \(\tfrac{22}7\). \(z = 8 + 22 = 30\).</p>
+</div>
+<h2 id="variants">Three variations</h2>
+<ul><li><strong>Minimising:</strong> everything turns round. The relaxation is a lower bound; a node is pruned if its bound is <em>not smaller</em> than the plan in hand.</li><li><strong>A mixed model:</strong> branch only on variables that must be integers; the others may stay fractional.</li><li><strong>0-1 variables:</strong> \(x \le 0\) or \(x \ge 1\), so the branches fix the variable at 0 or at 1.</li></ul>
+<div class="quiz" data-answer="3">
+<p>Minimising. The plan in hand costs 52. Four open nodes have the bounds 49, 52, 54, 50.5. Which are pruned?</p>
+<ol>
+<li>52 and 54</li>
+<li data-why="The node with 52 cannot give anything better than 52: it is pruned too.">54 only</li>
+<li data-why="These may hold something better; they are the ones to open.">49 and 50.5</li>
+</ol>
+<div class="explain">If the bound is ≥ the plan in hand, nothing cheaper is in that part.</div>
+</div>
+<div data-widget="drill" data-topic="branch-and-bound"></div>
+
+</div></main>
+</body>
+</html>

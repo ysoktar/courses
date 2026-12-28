@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dal–sınır yöntemi · Yöneylem Araştırması II</title>
+<meta name="description" content="Bölgeyi ikiye ayır, sınırla, buda.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="branch-and-bound">
+<main><div class="content">
+
+<h1>Dal–sınır yöntemi</h1>
+<p class="lead">Kesirli bir çözüm çıktığında bölgeyi öyle ikiye ayırın ki hiçbir tam sayılı plan kaybolmasın, ama o kesirli nokta iki parçada da kalmasın. Sonra her parçayı aynı biçimde çözün; umut vermeyen parçayı açmadan kapatın.</p>
+<div class="callout goals"><ul>
+<li>Bir düğümde dallanmak ve iki alt problemi yazmak</li>
+<li>Bir düğümü üç nedenden biriyle budamak</li>
+<li>Bir ağacı baştan sona yürütüp en iyiyi kanıtlamak</li>
+</ul></div>
+<h2 id="branch">Dallanmak</h2>
+<p>Tekne modelinin gevşetmesi \(x = (2,8;\, 2,8)\), \(z = 30,8\). \(x_1\) tam sayı olacaksa ya \(x_1 \le 2\) ya \(x_1 \ge 3\)'tür; 2 ile 3 arasında hiçbir plan yoktur.</p>
+<div class="formula"><div class="formula-name">Dallanma kuralı</div>
+\[x_j = f \text{ kesirli}: \qquad x_j \le \lfloor f \rfloor \quad \text{ya da} \quad x_j \ge \lfloor f \rfloor + 1\]
+</div>
+<div data-widget="tree" data-lp="max 4x1 + 7x2 ; 2x1 + 3x2 <= 14 ; 3x1 + 7x2 <= 28"></div>
+<p>Adım adım ilerleyin; her adımda çizimdeki şeridin nasıl silindiğine bakın.</p>
+<h2 id="walk">Ağacı okumak</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Düğüm</th><th>Ek kısıtlar</th><th>\(x\)</th><th>\(z\)</th><th>Karar</th><th>Eldeki</th></tr></thead><tbody><tr><td>1</td><td>–</td><td>(14/5, 14/5)</td><td>30,8</td><td>\(x_1\)'de dallan</td><td>–</td></tr><tr><td>2</td><td>\(x_1 \le 2\)</td><td>(2, 22/7)</td><td>30</td><td>\(x_2\)'de dallan</td><td>–</td></tr><tr><td>3</td><td>\(x_1 \le 2\), \(x_2 \le 3\)</td><td>(2, 3)</td><td>29</td><td>tam sayı: yeni plan</td><td>29</td></tr><tr><td>4</td><td>\(x_1 \le 2\), \(x_2 \ge 4\)</td><td>(0, 4)</td><td>28</td><td>28 ≤ 29: buda</td><td>29</td></tr><tr><td>5</td><td>\(x_1 \ge 3\)</td><td>(3, 8/3)</td><td>30,67</td><td>\(x_2\)'de dallan</td><td>29</td></tr><tr><td>6</td><td>\(x_1 \ge 3\), \(x_2 \le 2\)</td><td>(4, 2)</td><td>30</td><td>tam sayı: yeni plan</td><td><strong>30</strong></td></tr><tr><td>7</td><td>\(x_1 \ge 3\), \(x_2 \ge 3\)</td><td>–</td><td>–</td><td>uygunsuz: buda</td><td>30</td></tr></tbody></table></div>
+<p>Açık düğüm kalmadı: \((4;\, 2)\) en iyidir. Bu, 23 noktayı saymadan elde edilen bir <strong>kanıttır</strong>.</p>
+<div class="callout key" data-label="Budamanın üç nedeni">
+<ol><li><strong>Uygunsuz:</strong> alt problemin hiç planı yok.</li><li><strong>Tam sayılı:</strong> bu parçanın en iyisi bulundu; eldekinden iyiyse onun yerine geçer.</li><li><strong>Sınır:</strong> parçanın gevşetmesi eldeki plandan iyi değil; içindeki tam sayılı planlar hiç iyi olamaz.</li></ol>
+</div>
+<div class="callout note" data-label="Erken budamak">
+<p>Amaç katsayıları tam sayı olduğundan 5. düğümün 30,67'si aslında “en çok 30” demektir. Elde 30'luk bir plan olsaydı bu düğüm <em>dallanmadan</em> budanırdı.</p>
+</div>
+<h2 id="solve">Alt problemler nasıl çözülür?</h2>
+<p>Baştan değil. Alt problem, ana düğümün son tablosuna <strong>bir</strong> kısıt ekler. O kısıt şimdiki çözümü bozar, 0. satır ise en iyi görünmeyi korur: dual simplex tam bunun içindir ve çoğu zaman birkaç pivotta biter. Kâğıtta iki değişkenli modelde çizim de yeter: dik ya da yatay bir doğru ekleyip yeni köşeyi okuyun.</p>
+<div class="callout example" data-label="Düğüm 2 elle">
+<p>\(x_1 \le 2\) eklenince eski köşe dışarıda kalır. \(x_1 = 2\) boyunca birinci kısıt \(x_2 \le \tfrac{10}3\), ikincisi \(x_2 \le \tfrac{22}7\) der; küçüğü \(\tfrac{22}7\). \(z = 8 + 22 = 30\).</p>
+</div>
+<h2 id="variants">Üç değişiklik</h2>
+<ul><li><strong>En küçükleme:</strong> her şey ters döner. Gevşetme alt sınırdır; bir düğüm, sınırı eldeki plandan <em>küçük değilse</em> budanır.</li><li><strong>Karma model:</strong> yalnız tam sayı olması gereken değişkenlerde dallanılır; ötekiler kesirli kalabilir.</li><li><strong>0–1 değişken:</strong> \(x \le 0\) ya da \(x \ge 1\), yani dallar değişkeni 0'a ya da 1'e sabitler.</li></ul>
+<div class="quiz" data-answer="3">
+<p>En küçükleme. Eldeki plan 52. Dört açık düğümün sınırları 49, 52, 54, 50,5. Hangileri budanır?</p>
+<ol>
+<li>52 ve 54</li>
+<li data-why="52'lik düğümde 52'den iyisi çıkamaz: o da budanır.">yalnız 54</li>
+<li data-why="Bunlar daha iyi olabilir; tam da açılması gerekenler.">49 ve 50,5</li>
+</ol>
+<div class="explain">Sınır ≥ eldeki plan ise o parçada daha ucuzu yoktur.</div>
+</div>
+<div data-widget="drill" data-topic="branch-and-bound"></div>
+
+</div></main>
+</body>
+</html>

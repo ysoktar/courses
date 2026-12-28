@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sequencing one machine · Operations Research II</title>
+<meta name="description" content="Which job first? Models for completion times, tardiness and makespan.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="sequencing">
+<main><div class="content">
+
+<h1>Sequencing one machine</h1>
+<p class="lead">Five jobs, one machine. The total working time is the same in every order; but who <em>waits</em> how long depends on the order. Two jobs cannot be done at once: that is an “either-or” too.</p>
+<div class="callout goals"><ul>
+<li>compute completion times and tardiness from an order</li>
+<li>write “no overlap” as an either-or</li>
+<li>see that different objectives want different orders</li>
+</ul></div>
+<h2 id="measures">The report card of an order</h2>
+<p>A carpenter has five orders: processing time \(p\), due date \(d\), weight \(w\) (days). Job \(j\) is completed at \(C_j\), and its <strong>tardiness</strong> is \(T_j = \max(0,\, C_j - d_j)\).</p>
+<div data-widget="jobs" data-jobs="6,9,0,2 3,14,0,1 8,12,0,3 2,5,0,4 5,20,0,2" data-show="flow tardiness weighted worst"></div>
+<p>Try it by hand, then press the buttons. For the same jobs the good order depends on the objective:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Order</th><th>\(\sum C\)</th><th>\(\sum T\)</th><th>\(\sum wT\)</th><th>\(T_{\max}\)</th></tr></thead><tbody><tr><td>SPT 4-2-5-1-3 (shortest first)</td><td><strong>57</strong></td><td>19</td><td>50</td><td>12</td></tr><tr><td>EDD 4-1-3-2-5 (earliest due date)</td><td>69</td><td>13</td><td>25</td><td><strong>5</strong></td></tr><tr><td>4-1-2-3-5</td><td>64</td><td><strong>11</strong></td><td>29</td><td>7</td></tr><tr><td>4-1-3-5-2</td><td>71</td><td>15</td><td><strong>24</strong></td><td>10</td></tr></tbody></table></div>
+<div class="callout key" data-label="Two rules that are proved">
+<ul><li>The order that minimises the sum of completion times: <strong>shortest job first</strong> (SPT). If of two neighbours the longer comes first, exchanging them lowers the sum.</li><li>The order that minimises the largest tardiness: <strong>earliest due date first</strong> (EDD).</li><li>For the total tardiness there is <em>no</em> such rule; a model or a search is needed.</li></ul>
+</div>
+<h2 id="model">Writing the model</h2>
+<p>Let \(s_j\) be the starting time and \(T_j\) the tardiness. For every pair \(i < j\) <strong>either</strong> \(i\) comes first <strong>or</strong> \(j\). \(y_{ij} = 1\): \(i\) before \(j\).</p>
+\[\min \sum_j w_jT_j\]
+\[s_i + p_i \le s_j + M(1 - y_{ij}), \qquad s_j + p_j \le s_i + M y_{ij} \qquad (i < j)\]
+\[T_j \ge s_j + p_j - d_j, \qquad s_j,\, T_j \ge 0, \qquad y_{ij} \in \{0, 1\}\]
+<ul><li><strong>M:</strong> no job ends after the total time: \(M = \sum p_j = 24\) is enough.</li><li>We wrote no “max” for <strong>\(T_j\)</strong>: the objective pushes it down and two constraints hold it from below.</li><li><strong>How many 0-1 variables?</strong> One per pair: with 5 jobs \(\tfrac{5\cdot 4}2 = 10\).</li></ul>
+<div class="callout example" data-label="Reading one pair">
+<p>Job 1 (\(p = 6\)) and job 4 (\(p = 2\)). \(y_{14} = 0\) (4 first): the first constraint becomes \(s_1 + 6 \le s_4 + 24\) and is idle; the second says \(s_4 + 2 \le s_1\): 1 cannot start before 4 is finished.</p>
+</div>
+<h2 id="variants">If the rules change</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Request</th><th>What to add</th></tr></thead><tbody><tr><td>job \(j\) is ready at \(r_j\)</td><td>\(s_j \ge r_j\)</td></tr><tr><td>\(i\) must precede \(j\)</td><td>\(s_j \ge s_i + p_i\)</td></tr><tr><td>largest tardiness</td><td>\(\min t\), \(t \ge T_j\)</td></tr><tr><td>number of late jobs</td><td>\(s_j + p_j \le d_j + M u_j\), \(\min \sum u_j\)</td></tr><tr><td>makespan (last finish)</td><td>\(\min C\), \(C \ge s_j + p_j\)</td></tr><tr><td>set-up time \(h_{ij}\) from \(i\) to \(j\)</td><td>\(s_i + p_i + h_{ij} \le s_j + M(1 - y_{ij})\)</td></tr></tbody></table></div>
+<p>On one machine without set-ups and waiting the makespan is always \(\sum p_j\); this objective becomes interesting only with two or more machines. There you also need a variable for “on which machine is job \(j\)?”</p>
+<div class="quiz" data-answer="2">
+<p>Jobs with \(p = 4, 1, 3\). The sum of completion times in SPT order?</p>
+<ol>
+<li data-why="That is only the end of the last job.">8</li>
+<li>13</li>
+<li data-why="That is the sum for the order 4, 1, 3.">17</li>
+</ol>
+<div class="explain">Order 1, 3, 4: completions 1, 4, 8; the sum is 13.</div>
+</div>
+<div data-widget="drill" data-topic="sequencing"></div>
+
+</div></main>
+</body>
+</html>

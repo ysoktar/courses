@@ -2,7 +2,7 @@
 import { h, t, EN, tool, slider, choice, stats, button, chart, sample, fmt } from "../../../shared/js/ui.js";
 import { lp } from "../../../shared/js/lp/model.js";
 import { solve } from "../../../shared/js/lp/simplex.js";
-import { dec, s, show } from "./pictures.js";
+import { dec, s, show } from "../../../shared/js/lp/pictures.js";
 
 const list = (x) => x.split(" ").map(Number), money = (x) => fmt(x, 6).replace(/([.,]\d*?)0+$/, "$1").replace(/[.,]$/, "");
 const neat = (v) => String(v).replace("-", "−");

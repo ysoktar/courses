@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The network simplex method · Operations Research II</title>
+<meta name="description" content="A tree is a basis: node prices and cycles.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="network-simplex">
+<main><div class="content">
+
+<h1>The network simplex method</h1>
+<p class="lead">In a network problem a basis is a tree, shadow prices are written on the nodes, and a pivot means going round a cycle. No tableau, no division: only adding and subtracting.</p>
+<div class="callout goals"><ul>
+<li>compute flows and node prices from a tree</li>
+<li>find the entering arc and the one leaving the cycle</li>
+<li>say how the rule changes for arcs with capacities</li>
+</ul></div>
+<h2 id="tree">Basis = spanning tree</h2>
+<p>A network with \(n\) nodes has \(n - 1\) independent balance equations. A basic solution is a set of \(n - 1\) arcs connecting all nodes without a cycle: a <strong>spanning tree</strong>.</p>
+<div class="callout key" data-label="Two computations from a tree">
+<ul><li><strong>Flows start at the leaves:</strong> the flow of a node tied by a single arc is known; write it down, delete the node, go on.</li><li><strong>Prices start at the root:</strong> \(y_P = 0\); on every tree arc \(y_i - y_j = c_{ij}\).</li></ul>
+</div>
+<h2 id="pivot">Enter, go round, leave</h2>
+<div class="formula"><div class="formula-name">An arc outside the tree (minimising)</div>
+\[\bar c_{ij} = y_i - y_j - c_{ij} > 0 \;\Rightarrow\; \text{may enter}\]
+</div>
+<ol><li>The largest positive \(\bar c_{ij}\) enters; together with the tree it forms <strong>one single cycle</strong>.</li><li>Go round the cycle in the direction of the entering arc: \(+\theta\) on arcs pointing the same way, \(-\theta\) on those pointing the other way.</li><li>\(\theta\) is the smallest flow among the opposite arcs; that arc leaves. The cost falls by \(\bar c_{ij}\theta\).</li></ol>
+<p>The network of topic 25 has a new arc: from Y to Z for 2 TL. The first tree is P-T, Q-T, Q-U, T-X, T-Y, U-Z:</p>
+<div data-widget="netsimplex" data-tree="P-T Q-T Q-U T-X T-Y U-Z" data-nodes="P:0,85,30 Q:0,15,20 T:38,80 U:38,20 X:92,96,-15 Y:98,50,-20 Z:92,4,-15" data-arcs="P-T:2 P-U:5 Q-T:4 Q-U:1 T-U:1 T-X:6 T-Y:7 U-Y:5 U-Z:8 Y-Z:2"></div>
+<div class="callout example" data-label="The first pivot by hand">
+<p><strong>Flows:</strong> X, Y, Z are leaves: T-X 15, T-Y 20, U-Z 15; hence Q-U 15, Q-T 5, P-T 30. Cost 445. <strong>Prices:</strong> \(y_P = 0\), \(y_T = -2\), \(y_Q = y_T + 4 = 2\), \(y_U = 2 - 1 = 1\), \(y_X = -8\), \(y_Y = -9\), \(y_Z = 1 - 8 = -7\). <strong>Entering:</strong> U-Y: \(1 + 9 - 5 = 5\). <strong>Cycle:</strong> U → Y (+), T → Y opposite (20), Q → T opposite (5), Q → U same direction (+). \(\theta = \min(20, 5) = 5\): Q-T leaves, and the cost is \(445 - 25 = 420\).</p>
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Tree</th><th>Cost</th><th>Entering</th><th>\(\bar c\)</th><th>\(\theta\)</th><th>Leaving</th></tr></thead><tbody><tr><td>1</td><td>445</td><td>U → Y</td><td>5</td><td>5</td><td>Q → T</td></tr><tr><td>2</td><td>420</td><td>T → U</td><td>1</td><td>15</td><td>T → Y</td></tr><tr><td>3</td><td>405</td><td>Y → Z</td><td>1</td><td>15</td><td>U → Z</td></tr><tr><td>4</td><td><strong>390</strong></td><td>none</td><td></td><td></td><td></td></tr></tbody></table></div>
+<p>Tree 3 is the very plan of topic 25 (405). The new arc makes it 15 TL cheaper: the goods for Z now pass through Y.</p>
+<h2 id="prices">What the prices say</h2>
+<p>The \(y_i\) value the goods at node \(i\): \(y_i - y_j\) is what the present plan pays to bring a ton from \(i\) to \(j\). An arc that is cheaper enters. In the last table \(y_P - y_Z = 10\): one more ton from P to Z costs 10 TL (P → T → U → Y → Z: \(2 + 1 + 5 + 2\)).</p>
+<h2 id="capacity">With capacities</h2>
+<p>If arcs have capacities, an arc outside the tree is either <strong>empty</strong> or <strong>full</strong>:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Arc outside the tree</th><th>Sign that is fine</th><th>Otherwise</th></tr></thead><tbody><tr><td>empty (0)</td><td>\(\bar c_{ij} \le 0\)</td><td>raise its flow</td></tr><tr><td>full (\(u_{ij}\))</td><td>\(\bar c_{ij} \ge 0\)</td><td>lower its flow</td></tr></tbody></table></div>
+<p>Now three things limit \(\theta\): the flow on opposite arcs, the room left on arcs in the same direction, and the capacity of the entering arc itself. If the last one binds, the tree does not change at all; the arc goes from empty to full.</p>
+<div class="callout note" data-label="The course comes full circle">
+<p>The loop in the transportation table and the cycle here are the same thing; \(u_i\) and \(v_j\) are node prices as well (\(y_i = u_i\), \(y_j = -v_j\)). Transportation, assignment, shortest path and maximum flow are four special cases of the network simplex method.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>\(y_3 = 4\), \(y_7 = -3\), \(c_{37} = 9\); the arc is empty, minimising.</p>
+<ol>
+<li data-why="4 + 3 - 9 = -2: too dear.">it enters</li>
+<li>it does not enter</li>
+<li data-why="On a tree arc the difference would be 0.">it is in the tree</li>
+</ol>
+<div class="explain">The present plan moves a ton for 7; an arc for 9 is of no use.</div>
+</div>
+<div data-widget="drill" data-topic="network-simplex"></div>
+
+</div></main>
+</body>
+</html>

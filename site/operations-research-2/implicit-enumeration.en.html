@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Implicit enumeration · Operations Research II</title>
+<meta name="description" content="Searching a 0-1 program without solving linear programs.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="implicit-enumeration">
+<main><div class="content">
+
+<h1>Implicit enumeration</h1>
+<p class="lead">Four 0-1 variables have 16 plans, forty have a million million. Implicit enumeration “counts” them all, but most without writing them down: “after fixing these two, nothing you do will help”. It solves no linear program; it only adds.</p>
+<div class="callout goals"><ul>
+<li>write the best completion of a node</li>
+<li>show from a single constraint that a branch holds no feasible plan</li>
+<li>solve a small 0-1 program this way</li>
+</ul></div>
+<h2 id="completion">The best completion</h2>
+<p>At a node some variables are fixed, the others free. Forget the constraints for a moment and give the free ones the value the objective likes. When maximising, those with positive coefficients become 1, those with negative ones 0. This is the <strong>best completion</strong>.</p>
+<div class="formula"><div class="formula-name">Three questions at every node</div>
+<ol><li>Is the best completion <strong>better than the plan in hand?</strong> If not, prune (bound).</li><li>Is the best completion <strong>feasible?</strong> Then it is the best of this branch: a new plan, prune.</li><li>If not: <strong>can every constraint be saved on its own?</strong> If a single one is hopeless, prune. Otherwise branch.</li></ol>
+</div>
+<h2 id="hopeless">A hopeless constraint</h2>
+<p>For a ≤ constraint give the free variables the value <em>that constraint</em> likes: 1 if the coefficient is negative, 0 if positive. If the left side exceeds the right even so, no completion can satisfy it.</p>
+<div class="callout example" data-label="One constraint is enough">
+<p>\(-x_1 + 3x_2 + x_3 \le 1\), with \(x_1 = 1\) and \(x_2 = 1\) fixed. The smallest left side: \(-1 + 3 + 0 = 2 > 1\). The branch has no feasible plan; there is no need to look at the four combinations of \(x_3\) and \(x_4\).</p>
+</div>
+<h2 id="example">A complete example</h2>
+<div class="model" tabindex="0"><span class="goal">max z = 7x₁ + 9x₂ + 10x₃ + 4x₄</span><span class="row">3x₁ + 5x₂ + 4x₃ + 4x₄ ≤ 12</span><span class="row">−x₁ + 3x₂ + x₃ ≤ 1</span><span class="sgn">x₁, x₂, x₃, x₄ ∈ {0, 1}</span></div>
+<div data-widget="enumeration" data-lp="max 7x1 + 9x2 + 10x3 + 4x4 ; 3x1 + 5x2 + 4x3 + 4x4 <= 12 ; -x1 + 3x2 + x3 <= 1"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Node</th><th>Fixed</th><th>Best completion</th><th>\(z\)</th><th>Decision</th></tr></thead><tbody><tr><td>1</td><td>–</td><td>1111</td><td>30</td><td>infeasible (16 > 12), no hopeless constraint: branch</td></tr><tr><td>2</td><td>\(x_1 = 1\)</td><td>1111</td><td>30</td><td>branch</td></tr><tr><td>3</td><td>\(x_1 = 1\), \(x_2 = 1\)</td><td>1111</td><td>30</td><td>(2) is hopeless: 2 > 1, prune</td></tr><tr><td>4</td><td>\(x_1 = 1\), \(x_2 = 0\)</td><td>1011</td><td>21</td><td>feasible: <strong>a plan, 21</strong></td></tr><tr><td>5</td><td>\(x_1 = 0\)</td><td>0111</td><td>23</td><td>23 > 21, infeasible: branch</td></tr><tr><td>6</td><td>\(x_1 = 0\), \(x_2 = 1\)</td><td>0111</td><td>23</td><td>(2) is hopeless: 3 > 1, prune</td></tr><tr><td>7</td><td>\(x_1 = 0\), \(x_2 = 0\)</td><td>0011</td><td>14</td><td>14 ≤ 21: prune</td></tr></tbody></table></div>
+<p>The optimum: \(x = (1,\, 0,\, 1,\, 1)\), \(z = 21\). Only one of the 16 plans was checked in full.</p>
+<div class="callout key" data-label="How it relates to branch and bound">
+<ul><li>The same method with another bound: the best value without constraints instead of a linear program.</li><li>The bound is <strong>looser</strong> but free: many nodes, each very cheap.</li><li>Solvers use the hopeless-constraint test too: fixing one variable often forces the values of others.</li></ul>
+</div>
+<div class="callout note" data-label="Minimising, and the order">
+<p>When minimising, the best completion gives 0 to the free variables with positive coefficients. Sorting the variables from the largest objective coefficient to the smallest usually makes the tree smaller: the big decisions are taken at the top.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>\(\min 5x_1 + 3x_2 + 8x_3\) subject to \(2x_1 + x_2 + 4x_3 \ge 5\). What if \(x_3 = 0\) is fixed?</p>
+<ol>
+<li data-why="000 violates the constraint: 0 < 5.">The best completion is feasible: 0</li>
+<li>The branch is hopeless: prune</li>
+<li data-why="No need: even with both at 1 the sum is 3 < 5.">branch on \(x_1\)</li>
+</ol>
+<div class="explain">For a ≥ constraint look at the largest left side: \(2 + 1 = 3 < 5\).</div>
+</div>
+<div data-widget="drill" data-topic="implicit-enumeration"></div>
+
+</div></main>
+</body>
+</html>

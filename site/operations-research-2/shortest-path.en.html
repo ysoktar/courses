@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shortest paths · Operations Research II</title>
+<meta name="description" content="Dijkstra's algorithm and its linear program.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="shortest-path">
+<main><div class="content">
+
+<h1>Shortest paths</h1>
+<p class="lead">The “fastest route” of a navigator, when to replace a machine, when to reorder a stock: all are shortest paths in a network. Dijkstra's idea: the distance of the closest node can no longer change.</p>
+<div class="callout goals"><ul>
+<li>carry out Dijkstra's algorithm in a table</li>
+<li>read the path backwards from the predecessors</li>
+<li>write the problem as a flow of one unit</li>
+</ul></div>
+<h2 id="dijkstra">Temporary and permanent distances</h2>
+<ol><li>The start has distance 0, the others ∞ (temporary).</li><li>Make the <strong>smallest</strong> temporary distance permanent.</li><li>For every arc leaving it: \(d_j \leftarrow \min(d_j,\; d_i + c_{ij})\). If it became smaller, write \(i\) as its predecessor.</li><li>Return to 2 until the target is permanent.</li></ol>
+<div data-widget="dijkstra" data-from="A" data-to="F" data-nodes="A:0,50 B:28,92 C:28,8 D:66,92 E:66,8 F:98,50" data-arcs="A-B:7 A-C:3 C-B:2 B-D:4 C-E:8 B-E:6 D-E:1 D-F:7 E-F:3"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Made permanent</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr></thead><tbody><tr><td>A (0)</td><td><strong>0</strong></td><td>7</td><td>3</td><td>∞</td><td>∞</td><td>∞</td></tr><tr><td>C (3)</td><td></td><td>5</td><td><strong>3</strong></td><td>∞</td><td>11</td><td>∞</td></tr><tr><td>B (5)</td><td></td><td><strong>5</strong></td><td></td><td>9</td><td>11</td><td>∞</td></tr><tr><td>D (9)</td><td></td><td></td><td></td><td><strong>9</strong></td><td>10</td><td>16</td></tr><tr><td>E (10)</td><td></td><td></td><td></td><td></td><td><strong>10</strong></td><td>13</td></tr><tr><td>F (13)</td><td></td><td></td><td></td><td></td><td></td><td><strong>13</strong></td></tr></tbody></table></div>
+<p>The path is read from the end: F ← E ← D ← B ← C ← A. The shortest path turned out to have the <strong>most arcs</strong>: A-C-B-D-E-F, length \(3 + 2 + 4 + 1 + 3 = 13\). Fewer stops does not mean shorter.</p>
+<div class="callout warning" data-label="Not for negative lengths">
+<p>Making a distance permanent rests on trust: “no detour can lead here on a shorter way.” If an arc has negative length, a detour may pay and the algorithm gives a wrong result.</p>
+</div>
+<h2 id="replace">A shortest path without a road</h2>
+<p>In which of the next 5 years should an office replace its computer? A new one costs 20 thousand TL. Upkeep: 2 in the first year, 5 in the second, 11 in the third. Resale value: 12 after one year, 10 after two, 5 after three. The <strong>nodes</strong> are the beginnings of the years 1, …, 6; an arc \(i \to j\) means “buy at \(i\), sell at \(j\)”. Its length depends only on \(j - i\):</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Years kept</th><th>Computation</th><th>Length</th></tr></thead><tbody><tr><td>1</td><td>20 + 2 − 12</td><td>10</td></tr><tr><td>2</td><td>20 + 2 + 5 − 10</td><td>17</td></tr><tr><td>3</td><td>20 + 2 + 5 + 11 − 5</td><td>33</td></tr></tbody></table></div>
+<p>The shortest path from 1 to 6: twice 2 years and once 1 year: \(17 + 17 + 10 = 44\) (in any order). Replacing every year would cost 50, keeping for 3 and then 2 years 50 as well.</p>
+<h2 id="lp">Its linear program</h2>
+<p>Send <strong>one unit</strong> from the start to the target; the length of an arc is its unit cost:</p>
+\[\min \sum c_{ij}x_{ij}, \qquad \text{out} - \text{in} = \begin{cases} 1 & \text{start}\\ -1 & \text{target}\\ 0 & \text{others} \end{cases}, \qquad x_{ij} \ge 0\]
+<p>From topic 25 we know that the solution is whole; the unit does not split. The dual variables are exactly Dijkstra's distances: \(d_j \le d_i + c_{ij}\) on every arc, with equality along the path.</p>
+<div class="quiz" data-answer="2">
+<p>Temporary distances: B 8, C 6, D 11. C becomes permanent; C → B 1, C → D 7. The new ones?</p>
+<ol>
+<li>B 7, D 11</li>
+<li data-why="6 + 7 = 13 > 11: if it does not shrink the old value stays.">B 7, D 13</li>
+<li data-why="The distance of C must be added to the arc length.">B 1, D 7</li>
+</ol>
+<div class="explain">B: \(\min(8, 6 + 1) = 7\). D: \(\min(11, 13) = 11\).</div>
+</div>
+<div data-widget="drill" data-topic="shortest-path"></div>
+
+</div></main>
+</body>
+</html>

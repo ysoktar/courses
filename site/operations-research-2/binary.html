@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evet–hayır kararları · Yöneylem Araştırması II</title>
+<meta name="description" content="0–1 değişken, sırt çantası, bütçe seçimi ve seçimler arası koşullar.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="binary">
+<main><div class="content">
+
+<h1>Evet–hayır kararları</h1>
+<p class="lead">Tam sayılı modellemenin en kullanışlı aracı, yalnız iki değer alan bir değişkendir: 1 evet, 0 hayır. Bununla seçimleri, ve seçimler arasındaki “ise, veya, en çok” gibi sözcükleri denkleme çevirirsiniz.</p>
+<div class="callout goals"><ul>
+<li>Seçim kararını 0–1 değişkenle yazmak</li>
+<li>Sırt çantası ve bütçe seçimi modellerini kurmak</li>
+<li>“A yapılırsa B de” gibi koşulları doğrusal yazmak</li>
+</ul></div>
+<h2 id="knapsack">Hangi projeler?</h2>
+<p>Bir belde 16 milyon TL ile mahalle projeleri yapacak. Beş aday var; her birinin yarar puanı ve maliyeti (milyon TL):</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>1 Park</th><th>2 Kreş</th><th>3 Atölye</th><th>4 Kütüphane</th><th>5 Durak</th></tr></thead><tbody><tr><td>yarar</td><td>24</td><td>13</td><td>6</td><td>29</td><td>21</td></tr><tr><td>maliyet</td><td>6</td><td>3</td><td>2</td><td>8</td><td>2</td></tr></tbody></table></div>
+<p>\(x_j = 1\): proje \(j\) yapılır, \(x_j = 0\): yapılmaz. “Toplam maliyet” demek için artık \(x_j\) ile çarpmak yeter; yapılmayan projenin maliyeti kendiliğinden 0 olur.</p>
+<div class="model" tabindex="0"><span class="goal">max z = 24x₁ + 13x₂ + 6x₃ + 29x₄ + 21x₅</span><span class="row">6x₁ + 3x₂ + 2x₃ + 8x₄ + 2x₅ ≤ 16</span><span class="sgn">x₁, …, x₅ ∈ {0, 1}</span></div>
+<div data-widget="knapsack" data-v="24 13 6 29 21" data-w="6 3 2 8 2" data-cap="16"></div>
+<p>Bu modele <strong>sırt çantası</strong> denir. “Açgözlü” düğmesi milyon başına yarara göre seçer: 5, 2, 1, 3 ile 64 puan, 3 milyon boşta. En iyisi 1, 4, 5 ile 74 puandır. Oran iyi bir rehberdir ama tam sayılarda hüküm değildir: önemli olan, eşyaların kapasiteyi <em>nasıl doldurduğudur</em>.</p>
+<div class="callout note" data-label="Birkaç yıl, birkaç kaynak">
+<p>Para yıllara bölünmüşse her yıl için bir kısıt yazılır: \(\sum_j a_{tj}x_j \le b_t\). Buna <strong>bütçe seçimi</strong> denir; tek fark kısıt sayısıdır.</p>
+</div>
+<h2 id="logic">Sözcükten kısıta</h2>
+<p>\(x_A, x_B, x_C\) 0–1 olsun. En sık geçen koşullar:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Cümle</th><th>Kısıt</th></tr></thead><tbody><tr><td>A ile B'den en çok biri</td><td>\(x_A + x_B \le 1\)</td></tr><tr><td>A, B, C'den en az ikisi</td><td>\(x_A + x_B + x_C \ge 2\)</td></tr><tr><td>A yapılırsa B de yapılır</td><td>\(x_A \le x_B\)</td></tr><tr><td>A yapılırsa B yapılamaz</td><td>\(x_A + x_B \le 1\)</td></tr><tr><td>A, ancak B ve C birlikte yapılırsa</td><td>\(x_A \le x_B\), \(x_A \le x_C\)</td></tr><tr><td>A ve B birlikte yapılırsa C de</td><td>\(x_C \ge x_A + x_B - 1\)</td></tr><tr><td>A ya da B yapılırsa C de</td><td>\(x_C \ge x_A\), \(x_C \ge x_B\)</td></tr><tr><td>ya ikisi de ya hiçbiri</td><td>\(x_A = x_B\)</td></tr></tbody></table></div>
+<div class="callout example" data-label="Bir kısıtı sınamak">
+<p>“A ve B yapılırsa C de” için dört önemli durum: \(x_A + x_B - 1\) değeri 1, 0, 0, −1. Yalnız ikisi de 1 iken \(x_C \ge 1\) zorlanır; öteki durumlarda \(x_C \ge 0\) ya da \(\ge -1\) hiçbir şey istemez. Kısıtı hep böyle sınayın: <strong>yasak durumu yasaklıyor mu, izinliye izin veriyor mu?</strong></p>
+</div>
+<p>Şimdi siz yazın. İstenen: “<strong>1 ya da 2 yapılırsa 3 yapılamaz</strong>.” Kutudaki tek kısıt bunu yanlış yapıyor; neyi fazla yasakladığını tablodan okuyup iki kısıtla düzeltin.</p>
+<div data-widget="logic" data-lp="max x1 ; x1 + x2 + x3 <= 1" data-want="000 001 010 100 110"></div>
+<details class="disclosure"><summary>Yanıt</summary><div class="disclosure-body">
+<p>\(x_1 + x_3 \le 1\) ve \(x_2 + x_3 \le 1\). (Tek kısıtla da olur: \(x_1 + x_2 + 2x_3 \le 2\); ama iki kısıt daha iyidir, nedeni 11. konuda.)</p>
+</div></details>
+<div class="callout warning" data-label="En sık yanlış">
+<p>“A yapılırsa B de” için \(x_A = x_B\) yazmak. Bu, B'yi tek başına yapmayı da yasaklar. “İse” tek yönlüdür: \(\le\).</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>“4 seçilirse 1 ile 2'den en az biri de seçilmeli.” Hangisi?</p>
+<ol>
+<li>\(x_4 \le x_1 + x_2\)</li>
+<li data-why="Bu, 1 ya da 2 seçilince 4'ü zorlar; yön ters.">\(x_4 \ge x_1 + x_2\)</li>
+<li data-why="Bu ikisini birden ister.">\(2x_4 \le x_1 + x_2\)</li>
+</ol>
+<div class="explain">\(x_4 = 1\) iken sağın en az 1 olması gerekir; \(x_4 = 0\) iken kısıt hiçbir şey istemez.</div>
+</div>
+<div data-widget="drill" data-topic="binary"></div>
+
+</div></main>
+</body>
+</html>

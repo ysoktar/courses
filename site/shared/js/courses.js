@@ -101,6 +101,13 @@ export const COURSES = [
     logo: '<path d="M4 3.500V24h20.500" stroke="var(--text-2)" stroke-width="1.800" fill="none" stroke-linecap="round"/><path d="M4 9l8 1.500 6.500 6L20 24H4z" fill="var(--accent)" fill-opacity=".45" stroke="var(--accent)" stroke-width="1.800" stroke-linejoin="round"/><path d="M13 5l11 10" stroke="var(--accent)" stroke-width="1.800" stroke-dasharray="3 2.500" stroke-linecap="round"/><circle cx="18.500" cy="16.500" r="2.300" fill="var(--accent)"/>',
   },
   {
+    id: "operations-research-2", code: "END 395", layout: "suffix", accent: ["#8a2f5c", "#e59abf"],
+    title: "Yöneylem Araştırması II", title_en: "Operations Research II", brand: "Yöneylem II", brand_en: "Operations Research II",
+    desc: "Tam sayılı modellerden ağ akışlarına yirmi sekiz konu; dal–sınır ağacını, kesmeleri, sezgiselleri ve ulaştırma tablolarını adım adım çalıştıran araçlarla.",
+    desc_en: "Twenty-eight topics from integer models to network flows, with tools that run branch and bound, cutting planes, heuristics and transportation tables step by step.",
+    logo: '<path d="M14 6.500L7.500 14M14 6.500l6.500 7.500M7.500 14L4.500 22M7.500 14l4 8M20.500 14v8" stroke="var(--text-2)" stroke-width="1.800" stroke-linecap="round"/><circle cx="14" cy="6" r="3" fill="var(--accent)"/><circle cx="7.500" cy="14" r="2.700" fill="var(--accent)"/><circle cx="20.500" cy="14" r="2.700" fill="var(--accent)"/><circle cx="4.500" cy="22" r="2.100" fill="var(--accent)" fill-opacity=".45"/><circle cx="11.500" cy="22" r="2.100" fill="var(--accent)"/><circle cx="20.500" cy="22" r="2.100" fill="var(--accent)" fill-opacity=".45"/>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

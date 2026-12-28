@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aktarmalı taşıma · Yöneylem Araştırması II</title>
+<meta name="description" content="Depodan geçen mal; ağ akışını tabloya çevirmek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="transshipment">
+<main><div class="content">
+
+<h1>Aktarmalı taşıma</h1>
+<p class="lead">Mal çoğu zaman doğrudan gitmez: fabrikadan depoya, depodan mağazaya. Aradaki depo üretmez, tüketmez, yalnız geçirir. Böyle bir taşımayı ağ olarak çizeriz; tek bir kural her düğümde geçerlidir.</p>
+<div class="callout goals"><ul>
+<li>Bir ağın denge denklemlerini yazmak</li>
+<li>Aktarmalı problemi ulaştırma tablosuna çevirmek</li>
+<li>Ağ problemlerinde çözümün neden tam sayı çıktığını söylemek</li>
+</ul></div>
+<h2 id="network">Ağı çizmek</h2>
+<p>İki fabrika (P 30, Q 20 ton), iki depo (T, U), üç mağaza (X 15, Y 20, Z 15 ton). Okların üstünde ton başına maliyet var; T'den U'ya da mal aktarılabilir.</p>
+<div class="formula"><div class="formula-name">Her düğümde aynı kural</div>
+\[\text{çıkan} - \text{giren} = b_i, \qquad b_i = \begin{cases} +\text{arz} & \text{kaynak}\\ 0 & \text{aktarma}\\ -\text{talep} & \text{hedef} \end{cases}\]
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Düğüm</th><th>Denge denklemi</th></tr></thead><tbody><tr><td>P</td><td>\(x_{PT} + x_{PU} = 30\)</td></tr><tr><td>Q</td><td>\(x_{QT} + x_{QU} = 20\)</td></tr><tr><td>T</td><td>\(x_{TU} + x_{TX} + x_{TY} - x_{PT} - x_{QT} = 0\)</td></tr><tr><td>U</td><td>\(x_{UY} + x_{UZ} - x_{PU} - x_{QU} - x_{TU} = 0\)</td></tr><tr><td>X</td><td>\(-x_{TX} = -15\)</td></tr><tr><td>Y</td><td>\(-x_{TY} - x_{UY} = -20\)</td></tr><tr><td>Z</td><td>\(-x_{UZ} = -15\)</td></tr></tbody></table></div>
+<p>Her değişken <strong>tam iki</strong> satırda geçer: çıktığı düğümde +1, girdiği düğümde −1. En ucuz plan 405'tir; araç hem planı hem de 28. konuda anlatılacak düğüm fiyatlarını gösterir:</p>
+<div data-widget="netsimplex" data-tree="P-T T-X T-U Q-U U-Y U-Z" data-nodes="P:0,85,30 Q:0,15,20 T:38,80 U:38,20 X:92,96,-15 Y:98,50,-20 Z:92,4,-15" data-arcs="P-T:2 P-U:5 Q-T:4 Q-U:1 T-U:1 T-X:6 T-Y:7 U-Y:5 U-Z:8"></div>
+<p>P'nin 30 tonu T'ye iner; 15'i X'e, 15'i U'ya geçer. Dolaylı yol P → T → U (\(2 + 1 = 3\)), doğrudan P → U'dan (5) ucuzdur.</p>
+<h2 id="table">Tabloya çevirmek</h2>
+<ol><li>Yalnız gönderenler <strong>satır</strong>, yalnız alanlar <strong>sütun</strong>; aktarma düğümleri <strong>ikisi birden</strong> olur.</li><li>\(B\): bir depodan en çok ne kadar geçebilir; toplam arz (50) yeter.</li><li>Aktarma düğümünün arzına ve talebine \(B\) eklenir. Ok yoksa maliyet M, kendinden kendine 0.</li></ol>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>T</th><th>U</th><th>X</th><th>Y</th><th>Z</th><th>Arz</th></tr></thead><tbody><tr><td>P</td><td>2</td><td>5</td><td>M</td><td>M</td><td>M</td><td>30</td></tr><tr><td>Q</td><td>4</td><td>1</td><td>M</td><td>M</td><td>M</td><td>20</td></tr><tr><td>T</td><td><strong>0</strong></td><td>1</td><td>6</td><td>7</td><td>M</td><td>0 + 50</td></tr><tr><td>U</td><td>M</td><td><strong>0</strong></td><td>M</td><td>5</td><td>8</td><td>0 + 50</td></tr><tr><td>Talep</td><td>0 + 50</td><td>0 + 50</td><td>15</td><td>20</td><td>15</td><td>150</td></tr></tbody></table></div>
+<div class="callout key" data-label="Köşegendeki 0 ne demek?">
+<p>\(x_{TT}\), T'nin <strong>kullanılmayan</strong> geçiş payıdır. En iyi tabloda \(x_{TT} = 20\) çıkar: T'den \(50 - 20 = 30\) ton geçmiştir. \(x_{UU} = 15\): U'dan 35 ton. Depoların kapasitesi varsa \(B\) yerine o kapasite yazılır.</p>
+</div>
+<h2 id="whole">Neden hep tam sayı?</h2>
+<p>Her sütunda bir +1 ve bir −1 olduğundan taban çözülürken hiç bölme yapılmaz: ağacın ucundaki düğümden başlayıp yalnız toplayıp çıkararak ilerlenir. Arz ve talep tam sayıysa akışlar da tam sayıdır. Bu yüzden ulaştırma, atama, en kısa yol ve en büyük akış problemlerinde <strong>tam sayı koşulu yazılmaz</strong>; bedavadır.</p>
+<div class="callout note" data-label="Özellik kolay bozulur">
+<p>“P'den çıkan en çok Q'dan çıkanın iki katı” gibi ek bir kısıt ya da fire (giren 10, çıkan 9) eklenirse garanti kalkar; 0–1 açma kararları da öyle.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>Bir depoya 40 ton giriyor, orada 12 ton satılıyor. \(b\) ve çıkan akış?</p>
+<ol>
+<li>\(b = -12\), 28 ton</li>
+<li data-why="Satılan mal ağdan çıkar; talep eksiyle yazılır.">\(b = 12\), 52 ton</li>
+<li data-why="12 ton burada kalıyor.">\(b = 0\), 40 ton</li>
+</ol>
+<div class="explain">çıkan − giren = \(b\): \(28 - 40 = -12\).</div>
+</div>
+<div data-widget="drill" data-topic="transshipment"></div>
+
+</div></main>
+</body>
+</html>

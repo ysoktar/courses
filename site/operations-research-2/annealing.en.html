@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulated annealing · Operations Research II</title>
+<meta name="description" content="Taking a bad step with some probability; temperature and cooling.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="annealing">
+<main><div class="content">
+
+<h1>Simulated annealing</h1>
+<p class="lead">Hot metal cooled slowly lets its atoms settle in good order; cooled suddenly it freezes with flaws. A search can do the same: allow bad steps often at first, then less and less.</p>
+<div class="callout goals"><ul>
+<li>compute the probability of accepting a bad step</li>
+<li>carry out some steps with given random numbers</li>
+<li>choose a starting temperature and a cooling scheme</li>
+</ul></div>
+<h2 id="rule">The acceptance rule</h2>
+<p>The current plan is \(x\). Pick <strong>one</strong> neighbour at random (not all of them, as in tabu search). With \(\Delta = f(\text{neighbour}) - f(x)\), when minimising:</p>
+<div class="formula"><div class="formula-name">The rule of annealing</div>
+\[P(\text{accept}) = \begin{cases} 1 & \Delta \le 0\\ e^{-\Delta/T} & \Delta > 0 \end{cases}\]
+</div>
+<p>In practice: draw a random \(u\) between 0 and 1; if \(u < e^{-\Delta/T}\) the bad step is taken. \(T\) is the <strong>temperature</strong>.</p>
+<div data-widget="acceptance" data-delta="6" data-t="10"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>\(e^{-\Delta/T}\)</th><th>\(T = 20\)</th><th>\(T = 10\)</th><th>\(T = 2\)</th></tr></thead><tbody><tr><td>\(\Delta = 1\)</td><td>0.951</td><td>0.905</td><td>0.607</td></tr><tr><td>\(\Delta = 6\)</td><td>0.741</td><td>0.549</td><td>0.050</td></tr><tr><td>\(\Delta = 20\)</td><td>0.368</td><td>0.135</td><td>0.00005</td></tr></tbody></table></div>
+<p>Read the table both ways: as the temperature falls every row shrinks; at the same temperature a large worsening is far harder to accept than a small one.</p>
+<h2 id="by-hand">Four steps by hand</h2>
+<p>\(f = 50\), \(T = 10\), and after every step \(T \leftarrow 0.8\,T\). The chosen neighbours and the numbers \(u\) are given:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Step</th><th>\(T\)</th><th>Current</th><th>Neighbour</th><th>\(\Delta\)</th><th>\(e^{-\Delta/T}\)</th><th>\(u\)</th><th>Decision</th><th>Best</th></tr></thead><tbody><tr><td>1</td><td>10</td><td>50</td><td>47</td><td>−3</td><td>–</td><td>–</td><td>accept</td><td>47</td></tr><tr><td>2</td><td>8</td><td>47</td><td>52</td><td>+5</td><td>0.535</td><td>0.31</td><td>accept</td><td>47</td></tr><tr><td>3</td><td>6.4</td><td>52</td><td>56</td><td>+4</td><td>0.535</td><td>0.72</td><td>reject</td><td>47</td></tr><tr><td>4</td><td>5.12</td><td>52</td><td>45</td><td>−7</td><td>–</td><td>–</td><td>accept</td><td><strong>45</strong></td></tr></tbody></table></div>
+<p>Without the bad move of step 2 the way to 45 would not have opened. The best plan is always kept separately.</p>
+<h2 id="cooling">Cooling</h2>
+<div data-widget="search" data-method="anneal" data-near="reverse"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Choice</th><th>Usual</th><th>If it is wrong</th></tr></thead><tbody><tr><td>start \(T_0\)</td><td>so that 50–80% of bad steps are accepted</td><td>too low: plain descent; too high: aimless wandering</td></tr><tr><td>cooling</td><td>\(T \leftarrow \alpha T\), \(\alpha = 0.90\) – \(0.99\)</td><td>too fast: freezes in the first hollow</td></tr><tr><td>steps per temperature</td><td>about the size of the neighbourhood</td><td>too few: cools before settling</td></tr><tr><td>stop</td><td>no acceptance for long</td><td></td></tr></tbody></table></div>
+<div class="callout example" data-label="Computing a starting temperature">
+<p>A typical worsening is 12 units, and 70% should be accepted at first: \(e^{-12/T} = 0.7 \Rightarrow T = \dfrac{12}{-\ln 0.7} = \dfrac{12}{0.357} \approx 34\).</p>
+</div>
+<div class="callout note" data-label="Is there a guarantee?">
+<p>Cooled infinitely slowly it reaches the optimum with probability one; that is only a theoretical comfort. In practice one runs it several times with different random numbers and looks at the spread of the results.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p><em>Maximising</em>: current profit 80, neighbour 74, \(T = 6\), \(u = 0.40\). Decision?</p>
+<ol>
+<li>reject</li>
+<li data-why="The probability is 0.368, and u = 0.40 is not smaller.">accept</li>
+<li data-why="When maximising, 74 is worse.">accept: 74 < 80</li>
+</ol>
+<div class="explain">The worsening is 6, the probability e to the −1 = 0.368 < 0.40: reject.</div>
+</div>
+<div data-widget="drill" data-topic="annealing"></div>
+
+</div></main>
+</body>
+</html>

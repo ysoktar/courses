@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ulaştırma problemi · Yöneylem Araştırması II</title>
+<meta name="description" content="Dengeli tablo ve ilk plan: kuzeybatı köşe, en ucuz hücre, Vogel.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="transportation">
+<main><div class="content">
+
+<h1>Ulaştırma problemi</h1>
+<p class="lead">Üç fidanlıktan dört ilçeye fidan gidecek; her yolun fiyatı ayrı. Bu bir doğrusal programdır, ama öyle düzenlidir ki tablosu bir kâğıt parçasına sığar ve çözümü kendiliğinden tam sayı çıkar.</p>
+<div class="callout goals"><ul>
+<li>Ulaştırma modelini kurmak ve dengelemek</li>
+<li>Üç yöntemle ilk planı kurmak</li>
+<li>Temel hücre sayısını denetlemek</li>
+</ul></div>
+<h2 id="model">Model</h2>
+<p>Kasa başına taşıma maliyeti (TL), fidanlıklardaki arz ve ilçelerin talebi (kasa):</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>D1</th><th>D2</th><th>D3</th><th>D4</th><th>Arz</th></tr></thead><tbody><tr><td>S1</td><td>7</td><td>4</td><td>9</td><td>6</td><td>50</td></tr><tr><td>S2</td><td>5</td><td>8</td><td>6</td><td>11</td><td>60</td></tr><tr><td>S3</td><td>10</td><td>3</td><td>7</td><td>8</td><td>40</td></tr><tr><td>Talep</td><td>30</td><td>45</td><td>35</td><td>40</td><td>150</td></tr></tbody></table></div>
+<p>\(x_{ij}\): \(i\)'den \(j\)'ye giden kasa.</p>
+\[\min \sum_i\sum_j c_{ij}x_{ij}, \qquad \sum_j x_{ij} = a_i, \qquad \sum_i x_{ij} = b_j, \qquad x_{ij} \ge 0\]
+<div class="callout key" data-label="Bilinmesi gereken üç özellik">
+<ul><li><strong>Denge:</strong> \(\sum a_i = \sum b_j\) ise ve yalnız o zaman bir plan vardır.</li><li><strong>Taban:</strong> \(m + n\) kısıttan biri ötekilerden çıkar; temel hücre sayısı \(m + n - 1\)'dir. Burada \(3 + 4 - 1 = 6\).</li><li><strong>Tam sayılık:</strong> arz ve talep tam sayıysa her temel çözüm tam sayıdır. Dal–sınıra gerek yok.</li></ul>
+</div>
+<h2 id="balance">Dengelemek</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Durum</th><th>Yapılacak</th><th>Anlamı</th></tr></thead><tbody><tr><td>arz > talep</td><td>fark kadar talepli <strong>kukla hedef</strong>, maliyeti 0 (ya da depolama)</td><td>kaynakta kalan mal</td></tr><tr><td>talep > arz</td><td>fark kadar arzlı <strong>kukla kaynak</strong>, maliyeti karşılanmama cezası</td><td>karşılanmayan talep</td></tr><tr><td>yasak yol</td><td>maliyeti çok büyük M</td><td>kullanılırsa problem uygunsuz</td></tr><tr><td>en büyükleme</td><td>kârları eksiyle yaz ya da en büyükten çıkar</td><td></td></tr></tbody></table></div>
+<h2 id="first">İlk plan: üç yöntem</h2>
+<p>Ortak adım: bir hücre seç, oraya <strong>arz ile talebin küçüğünü</strong> yaz, tükenen satırı ya da sütunu sil. Yöntemler yalnız hücreyi seçişte ayrılır.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yöntem</th><th>Hangi hücre?</th><th>Buradaki maliyet</th></tr></thead><tbody><tr><td>kuzeybatı köşe</td><td>hep sol üst; fiyata bakmaz</td><td>1020</td></tr><tr><td>en ucuz hücre</td><td>kalanların en ucuzu</td><td>755</td></tr><tr><td>Vogel</td><td>pişmanlığı en büyük satır ya da sütunun en ucuzu</td><td><strong>750</strong></td></tr></tbody></table></div>
+<div data-widget="transport" data-stop="start" data-cost="7 4 9 6; 5 8 6 11; 10 3 7 8" data-supply="50 60 40" data-demand="30 45 35 40" data-method="vogel"></div>
+<div class="callout example" data-label="Vogel elle: ilk iki adım">
+<p>Bir satırın <strong>pişmanlığı</strong>, en ucuz iki hücresinin farkıdır: en ucuzunu kaçırırsan en az bu kadar fazla ödersin. Satırlar: \(6 - 4 = 2\), \(6 - 5 = 1\), \(7 - 3 = 4\); sütunlar 2, 1, 1, 2. En büyüğü S3 (4): en ucuzu D2, 40 kasa; S3 biter, D2'ye 5 kasa kalır. S3'süz yeniden: satırlar 2, 1; sütunlar 2, 4, 3, <strong>5</strong>. D4: en ucuzu S1, 40 kasa. Sonra D2 ← S1: 5, D3 ← S2: 35, D1 ← S2: 25, D1 ← S1: 5.</p>
+\[40\cdot 3 + 40\cdot 6 + 5\cdot 4 + 35\cdot 6 + 25\cdot 5 + 5\cdot 7 = 750\]
+</div>
+<div class="callout warning" data-label="Satır ile sütun birlikte biterse">
+<p>Yalnız <strong>birini</strong> silin; öteki 0 kalanla durur ve sonra 0'lık bir temel hücre alır. İkisini birden silerseniz \(m + n - 1\) yerine bir eksik hücre kalır ve sonraki adım (u ve v) çalışmaz. Kuzeybatı köşede burada tam bu olur: S2 ile D3 birlikte biter, S3–D3'e 0 yazılır.</p>
+</div>
+<h2 id="disguise">Kılık değiştirmiş ulaştırma</h2>
+<p>Kaynak bir yer olmak zorunda değil. Üretim planlamada <strong>kaynak</strong> “2. ayın fazla mesaisi”, <strong>hedef</strong> “4. ayın talebi”dir; maliyet = üretim + bekleme. Geçmişe mal gönderilemez: o hücreler M.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Üretim ↓ Talep →</th><th>Ay 1</th><th>Ay 2</th><th>Ay 3</th><th>Kapasite</th></tr></thead><tbody><tr><td>1, olağan</td><td>20</td><td>22</td><td>24</td><td>100</td></tr><tr><td>1, mesai</td><td>26</td><td>28</td><td>30</td><td>30</td></tr><tr><td>2, olağan</td><td>M</td><td>20</td><td>22</td><td>100</td></tr><tr><td>2, mesai</td><td>M</td><td>26</td><td>28</td><td>30</td></tr></tbody></table></div>
+<div class="quiz" data-answer="2">
+<p>Arzlar 70, 50; talepler 40, 30, 20. Hangi ek gerekir?</p>
+<ol>
+<li>30'luk kukla hedef</li>
+<li data-why="Arz fazla; eksik olan hedef.">30'luk kukla kaynak</li>
+<li data-why="120 ≠ 90.">hiçbir şey</li>
+</ol>
+<div class="explain">Arz 120, talep 90. Kukla ile temel hücre sayısı \(2 + 4 - 1 = 5\).</div>
+</div>
+<div data-widget="drill" data-topic="transportation"></div>
+
+</div></main>
+</body>
+</html>

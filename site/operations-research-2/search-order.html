@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hangi düğüm önce? · Yöneylem Araştırması II</title>
+<meta name="description" content="Derinlik, genişlik, en iyi sınır; boşluk ve erken durdurma.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="search-order">
+<main><div class="content">
+
+<h1>Hangi düğüm önce?</h1>
+<p class="lead">Dal–sınır her sırada aynı en iyiyi bulur; ama kaç doğrusal program çözeceği sıraya bağlıdır. Sıra iki isteği tartar: çabuk bir plan bulmak ve sınırı çabuk indirmek.</p>
+<div class="callout goals"><ul>
+<li>Üç arama sırasını bir ağaçta yürütmek</li>
+<li>Boşluğu hesaplayıp erken durmanın bedelini söylemek</li>
+<li>Dallanacak değişkeni seçmenin yollarını bilmek</li>
+</ul></div>
+<h2 id="orders">Üç sıra</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kural</th><th>Sıradaki düğüm</th><th>İyi yanı</th><th>Kötü yanı</th></tr></thead><tbody><tr><td>önce derinlik</td><td>en son açılan</td><td>çabuk plan bulur, az bellek ister, tablo elde hazırdır</td><td>kötü bir dala saplanabilir</td></tr><tr><td>önce genişlik</td><td>en eski açılan</td><td>düzenli</td><td>planı geç bulur; pratikte kullanılmaz</td></tr><tr><td>en iyi sınır</td><td>ana düğümünün sınırı en iyi olan</td><td>gereksiz düğüm açmaz</td><td>dal değiştirip durur, çok bellek ister</td></tr></tbody></table></div>
+<p>Aynı modeli üç sırayla çözün ve “çözülen DP” sayısına bakın:</p>
+<div class="model" tabindex="0"><span class="goal">max z = 6x₁ + 9x₂</span><span class="row">3x₁ + 8x₂ ≤ 17</span><span class="row">5x₁ + 4x₂ ≤ 15</span><span class="sgn">x₁, x₂ ≥ 0, tam sayı</span></div>
+<div data-widget="tree" data-lp="max 6x1 + 9x2 ; 3x1 + 8x2 <= 17 ; 5x1 + 4x2 <= 15"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Sıra</th><th>Çözülen DP</th><th>En iyi plan (2, 1), 21 kaçıncı adımda?</th></tr></thead><tbody><tr><td>önce derinlik</td><td>13</td><td>11</td></tr><tr><td>önce genişlik</td><td>11</td><td>10</td></tr><tr><td>en iyi sınır</td><td>9</td><td>6</td></tr></tbody></table></div>
+<p>Derinlik önce \(x_1 \le 1\) tarafına dalar ve orada yedi program harcar; oysa sınırlar daha baştan (21,75'e karşı 23,25) öteki tarafı gösteriyordu.</p>
+<div class="callout key" data-label="Hangi düğümler kaçınılmaz?">
+<p>Sınırı en iyi değerden <strong>daha iyi</strong> olan her düğüm, hangi sırada olursa olsun açılmak zorundadır: içinde daha iyi bir plan olmadığını başka türlü bilemeyiz. En iyi sınır kuralı yalnız bunları (ve eşitlikleri) açar. Sıra ancak <em>gereksiz</em> düğümleri azaltır; ağacı kökten küçülten güçlü modeldir.</p>
+</div>
+<h2 id="mixed">Çözücüler ne yapar?</h2>
+<ol><li>Önce birkaç <strong>sezgisel</strong> çalıştırıp elde bir plan tutarlar: erken budama böyle başlar.</li><li>Bir süre <strong>derine</strong> inerler (tablo hazır, plan bulma olasılığı yüksek).</li><li>Dal kapanınca <strong>sınırı en iyi</strong> düğüme sıçrarlar.</li></ol>
+<h2 id="gap">Boşluk ve erken durmak</h2>
+<p>En büyüklemede üst sınır, <strong>açık</strong> düğümlerin sınırlarının en büyüğüdür. En iyi sınır sırasında yukarıdaki arama şöyle ilerler:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Çözülen</th><th>Eldeki</th><th>Üst sınır</th><th>Boşluk</th></tr></thead><tbody><tr><td>3</td><td>–</td><td>23,25</td><td>∞</td></tr><tr><td>5</td><td>–</td><td>22,2</td><td>∞</td></tr><tr><td>6</td><td>21</td><td>22,2</td><td>%5,7</td></tr><tr><td>7</td><td>21</td><td>21,75</td><td>%3,6</td></tr><tr><td>9</td><td>21</td><td>21</td><td>0</td></tr></tbody></table></div>
+<p>7. adımda durursanız elinizde <em>zaten en iyi</em> plan vardır, ama bunu bilmezsiniz: “en çok %3,6 geride” dersiniz. Son iki program planı değil, bilgiyi iyileştirir.</p>
+<div class="callout example" data-label="Bir gözlem, iki program">
+<p>\(z = 6x_1 + 9x_2\) hep 3'ün katıdır. 22,2 demek “en çok 21” demektir! 21'lik plan bulunur bulunmaz bütün açık düğümler kapanır: 9 yerine 6 program. Sınırı yuvarlamak bedavadır; hep yapın.</p>
+</div>
+<h2 id="variable">Hangi değişkende dallanmalı?</h2>
+<ul><li><strong>İlk kesirli:</strong> basit; elle çözerken sınavda istenen genellikle budur.</li><li><strong>En kesirli</strong> (kesri ½'ye en yakın): akla yatkın ama rastgeleden pek iyi değildir.</li><li><strong>Önemine göre:</strong> önce “depo açılsın mı?”, sonra “hangi araç gitsin?” Büyük karar sabitlenince küçükler kendiliğinden yerine oturur.</li><li><strong>Deneyerek:</strong> birkaç adayın iki dalı da kısaca çözülür, sınırı en çok düşüren seçilir. Çözücülerin yaptığı budur.</li></ul>
+<div class="quiz" data-answer="2">
+<p>En büyükleme; eldeki plan 80. Açık düğümlerin sınırları 84, 90, 82. Boşluk?</p>
+<ol>
+<li data-why="84 en büyük sınır değil.">%5</li>
+<li>%12,5</li>
+<li data-why="En küçüğü değil, en büyüğü alınır: umut orada.">%2,5</li>
+</ol>
+<div class="explain">Üst sınır 90; \((90 - 80)/80 = 0,125\).</div>
+</div>
+<div data-widget="drill" data-topic="search-order"></div>
+
+</div></main>
+</body>
+</html>

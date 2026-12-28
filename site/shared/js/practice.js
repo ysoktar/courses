@@ -1,5 +1,5 @@
 // The practice generator and the mock exams of a lecture course.
-import { h, t, fmt, rich, tool, select, field, button, stats, show } from "./ui.js";
+import { h, t, fmt, rich as plain, tool, select, field, button, stats, show } from "./ui.js";
 import { tx } from "./i18n.js";
 import { store } from "./store.js";
 
@@ -14,13 +14,16 @@ export function randomFrom(next = Math.random) {
  * The two tools of a course: { drill, mock }.
  *   nav      the site map
  *   prefix   of the storage keys
- *   drills   [{ page, name, make(r) → { q, answer, unit, steps, tol?, tolAbs? } }]; q, steps and options are text (^(…) and log_b are typeset) or nodes
+ *   drills   [{ page, name, make(r) → { q, answer, unit, steps, tol?, tolAbs? } }]; q, steps and options are text (^(…) and log_b are typeset) or nodes.
+ *            A question answered by a formula has q.judge(typed) → { ok, say? } (ok is null when it cannot be read) and q.answer, a right answer
  *   exams    () => import of the module with EXAMS
  *   hint     (typed / right) → a remark on a typical slip, or undefined
+ *   text     (string) → node: how the texts of questions, options and steps are shown
+ *   entry    ({ label, onInput }) → { el, input, text }: the field for a formula
  *   code     (source) → node; a question may carry a program or a table in q.code (shown as it is unless told otherwise)
  *   howto, allowed   a line under the generator's title; what may be used in the exam
  */
-export function practice({ nav: NAV, prefix, drills: DRILLS, exams, hint, code = (s) => h("pre", {}, s), howto = t("Kâğıtta çözün, sonra yazın.", "Solve on paper first."), allowed = "" }) {
+export function practice({ nav: NAV, prefix, drills: DRILLS, exams, hint, code = (s) => h("pre", {}, s), text: rich = plain, entry, howto = t("Kâğıtta çözün, sonra yazın.", "Solve on paper first."), allowed = "" }) {
   const PAGES = NAV.flatMap((p) => p.items), title = (id) => tx(PAGES.find((p) => p.id === id), "title"), link = (id) => `${id}${document.documentElement.lang === "en" ? ".en" : ""}.html`;
   const SCORE = `${prefix}-drill`; // { right, done, streak }
 
@@ -38,7 +41,16 @@ export function practice({ nav: NAV, prefix, drills: DRILLS, exams, hint, code =
       const count = (right) => { if (tried) return; tried = true; score.done++; if (right) { score.right++; score.streak++; } else score.streak = 0; store.set(SCORE, score); paintTally(); };
       const say = h("p", { class: "say", "aria-live": "polite" }), steps = h("div", {});
       const solution = () => { over = true; show(steps, h("ol", { class: "steps-out" }, q.steps.map((s) => h("li", {}, rich(s)))), h("p", { class: "small" }, h("a", { href: link(last.page) }, t(`Konu: ${title(last.page)}`, `Topic: ${title(last.page)}`)))); };
+      const judge = () => {
+        const { ok, say: what } = q.judge(answer.text);
+        if (ok == null) { say.className = "say no"; say.textContent = what; return; }
+        if (!over) count(ok);
+        say.className = `say ${ok ? "ok" : "no"}`;
+        show(say, ok ? t("✓ Doğru. ", "✓ Right. ") : t("✗ Değil. ", "✗ Not quite. "), what && rich(what));
+        if (ok) solution();
+      };
       const check = () => {
+        if (q.judge) { judge(); return; }
         const x = answer.value;
         if (Number.isNaN(x)) { say.className = "say no"; say.textContent = t("Bir sayı yazın: 0,082, 7/16 ya da 1,8e-5", "Type a number: 0.082, 7/16 or 1.8e-5"); return; }
         const ok = accepts(q, x), ratio = x / q.answer;
@@ -56,7 +68,7 @@ export function practice({ nav: NAV, prefix, drills: DRILLS, exams, hint, code =
         show(say, ok ? t("✓ Doğru. ", "✓ Right. ") : t("✗ Değil. ", "✗ No. "), rich(q.why?.[i] ?? ""));
         if (ok) solution();
       };
-      const answer = q.options ? null : field({ label: q.unit ? t(`Cevap (${q.unit})`, `Answer (${q.unit})`) : t("Cevap", "Answer"), number: true, width: 9 });
+      const answer = q.options ? null : q.judge ? entry({ label: t("Cevabınız", "Your answer") }) : field({ label: q.unit ? t(`Cevap (${q.unit})`, `Answer (${q.unit})`) : t("Cevap", "Answer"), number: true, width: 9 });
       answer?.input.addEventListener("keydown", (e) => { if (e.key === "Enter") check(); });
       show(out, h("p", { class: "small muted" }, last.name), h("div", { class: "dr-q" }, rich(q.q)), q.code && code(q.code),
         q.options && h("div", { class: "dr-options" }, q.options.map((o, i) => { const b = button(rich(o), () => press(i, b)); return b; })),

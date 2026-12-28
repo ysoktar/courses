@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Büyük M yöntemi · Yöneylem Araştırması I</title>
+<meta name="description" content="Başlangıç tabanı yoksa yapay değişken; M'nin görevi.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="big-m">
+<main><div class="content">
+
+<h1>Büyük M yöntemi</h1>
+<p class="lead">≥ ve = kısıtlarında aylak yoktur, orijin de uygun değildir: simplex'in başlayacağı köşe hazır gelmez. Çözüm bir hile: var olmayan değişkenlerle başla, onları tabanda tutmayı dayanılmaz derecede pahalı yap.</p>
+<div class="callout goals"><ul>
+<li>Nereye yapay değişken gerektiğini görmek</li>
+<li>En küçüklemede simplex'i yürütmek</li>
+<li>M'li 0. satırı kurmak ve sonucu yorumlamak</li>
+</ul></div>
+<h2 id="min">En küçükleme: işaretler ters</h2>
+<p>\(z\)'yi küçültmek istiyoruz. 0. satırdaki pozitif bir katsayı, o değişken artınca \(z\)'nin <em>azalacağını</em> söyler. Öyleyse:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>max</th><th>min</th></tr></thead><tbody><tr><td>giren</td><td>en negatif</td><td>en <strong>pozitif</strong></td></tr><tr><td>dur</td><td>negatif yok</td><td><strong>pozitif</strong> yok</td></tr><tr><td>oran testi</td><td>pozitif sütun katsayıları, en küçük oran</td><td><strong>aynısı</strong></td></tr><tr><td>yapayın amaç katsayısı</td><td>\({-M}\)</td><td>\({+M}\)</td></tr></tbody></table></div>
+<p>Oran testi hiç değişmez: o kârla değil uygunlukla ilgilidir.</p>
+<h2 id="artificial">Yapay değişken</h2>
+<div class="model" tabindex="0"><span class="goal">min z = 2x₁ + 3x₂</span><span class="row">x₁ + x₂ ≥ 6</span><span class="row">x₁ + 3x₂ ≥ 12</span><span class="sgn">x₁, x₂ ≥ 0</span></div>
+\[x_1 + x_2 - e_1 + a_1 = 6, \qquad x_1 + 3x_2 - e_2 + a_2 = 12\]
+<p>\(x = 0\) ile \(e_1 = -6\) olurdu; artık değişken başlangıç tabanı olamaz. \(a_1 = 6\), \(a_2 = 12\) ise olur. Ama \(a_1 > 0\) iken özgün kısıt <em>bozuktur</em>. Yapayların sonunda 0 olması için amaca büyük bir ceza ekleriz:</p>
+\[\min\; z = 2x_1 + 3x_2 + Ma_1 + Ma_2\]
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kısıt</th><th>Eklenen</th><th>Başlangıç tabanında</th></tr></thead><tbody><tr><td>≤</td><td>\({+s}\)</td><td>\(s\)</td></tr><tr><td>≥</td><td>\({-e + a}\)</td><td>\(a\)</td></tr><tr><td>=</td><td>\({+a}\)</td><td>\(a\)</td></tr></tbody></table></div>
+<h2 id="row0">0. satırı temizlemek</h2>
+<p>0. satır \(z - 2x_1 - 3x_2 - Ma_1 - Ma_2 = 0\) ile başlar. Tabandaki \(a_1, a_2\)'nin katsayısı 0 <strong>olmalı</strong>: iki satırın \(M\) katını 0. satıra ekleyin.</p>
+<div class="scroll-x" tabindex="0"><table class="tab"><thead><tr><th>taban</th><th>x₁</th><th class="in">x₂</th><th>e₁</th><th>e₂</th><th>a₁</th><th>a₂</th><th class="rhs">sağ</th><th class="ratio">oran</th></tr></thead><tbody><tr class="r0"><th>z</th><td>2M − 2</td><td class="in">4M − 3</td><td>−M</td><td>−M</td><td>0</td><td>0</td><td class="rhs">18M</td><td></td></tr><tr><th>a₁</th><td>1</td><td class="in">1</td><td>−1</td><td>0</td><td>1</td><td>0</td><td class="rhs">6</td><td class="ratio">6</td></tr><tr class="out"><th>a₂</th><td>1</td><td class="in piv">3</td><td>0</td><td>−1</td><td>0</td><td>1</td><td class="rhs">12</td><td class="ratio least">4</td></tr></tbody></table></div>
+<p>\(M\) çok büyük olduğundan önce \(M\)'nin katsayısı karşılaştırılır: \(4M - 3 > 2M - 2\), \(x_2\) girer. Oranlar 6 ve 4: \(a_2\) çıkar. Bir pivot daha sonra:</p>
+<div class="scroll-x" tabindex="0"><table class="tab"><thead><tr><th>taban</th><th>x₁</th><th>x₂</th><th>e₁</th><th>e₂</th><th>a₁</th><th>a₂</th><th class="rhs">sağ</th></tr></thead><tbody><tr class="r0"><th>z</th><td>0</td><td>0</td><td>−3/2</td><td>−1/2</td><td>−M + 3/2</td><td>−M + 1/2</td><td class="rhs">15</td></tr><tr><th>x₁</th><td>1</td><td>0</td><td>−3/2</td><td>1/2</td><td>3/2</td><td>−1/2</td><td class="rhs">3</td></tr><tr><th>x₂</th><td>0</td><td>1</td><td>1/2</td><td>−1/2</td><td>−1/2</td><td>1/2</td><td class="rhs">3</td></tr></tbody></table></div>
+<p>Pozitif katsayı yok (yapaylarınki \(-M + \dots\), çok negatif), yapaylar 0: en iyi \(x = (3; 3)\), \(z = 15\).</p>
+<div data-widget="simplex" data-lp="min 2x1 + 3x2 ; x1 + x2 >= 6 ; x1 + 3x2 >= 12"></div>
+<div class="callout key" data-label="Yapaylar sonunda ne diyor?">
+<p><strong>Hepsi 0:</strong> özgün modelin en iyi çözümünü buldunuz. <strong>Biri pozitif:</strong> sonsuz ceza bile onu kovamadı; öyleyse kısıtlar birlikte sağlanamaz, model <strong>uygunsuzdur</strong>.</p>
+</div>
+<div class="callout example" data-label="Uygunsuz bir model">
+<p>\(\max\, 3x_1 + 2x_2\); \(x_1 + x_2 \le 4\); \(x_1 + 2x_2 \ge 10\). En büyüklemede ceza \(-Ma_2\)'dir. Son tablo:</p>
+<div class="scroll-x" tabindex="0"><table class="tab"><thead><tr><th>taban</th><th>x₁</th><th>x₂</th><th>s₁</th><th>e₂</th><th>a₂</th><th class="rhs">sağ</th></tr></thead><tbody><tr class="r0"><th>z</th><td>M − 1</td><td>0</td><td>2M + 2</td><td>M</td><td>0</td><td class="rhs">−2M + 8</td></tr><tr><th>x₂</th><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td class="rhs">4</td></tr><tr><th>a₂</th><td>−1</td><td>0</td><td>−2</td><td>−1</td><td>1</td><td class="rhs">2</td></tr></tbody></table></div>
+<p>Negatif katsayı yok, ama \(a_2 = 2\): 10 yerine en çok 8'e ulaşılabiliyor, 2 birim eksik.</p>
+</div>
+<div class="callout note" data-label="M kaç olsun?">
+<p>Elle hesapta sayı koymayın, \(M\) olarak taşıyın. Bilgisayarda ise \(M = 10^9\) gibi bir sayı yuvarlama hatalarını büyütür: yanında \(2x_1\) kaybolur. Çözücülerin büyük M yerine iki aşamalı yöntemi yeğlemesinin nedeni budur.</p>
+</div>
+<div class="quiz" data-answer="4">
+<p>Üç kısıt: biri ≤, biri ≥, biri =. Kaç aylak, artık ve yapay değişken gerekir?</p>
+<ol>
+<li data-why="= kısıtı da bir yapay ister.">1, 1, 1</li>
+<li data-why="≤ kısıtının aylağı zaten tabana girer.">1, 1, 3</li>
+<li data-why="≤ kısıtı aylak ister.">0, 1, 2</li>
+<li>1, 1, 2</li>
+</ol>
+<div class="explain">≤ aylak; ≥ artık ve yapay; = yalnız yapay.</div>
+</div>
+<div data-widget="drill" data-topic="big-m"></div>
+
+</div></main>
+</body>
+</html>

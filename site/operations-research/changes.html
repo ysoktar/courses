@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yeni ürün, yeni kısıt, yeni rapor · Yöneylem Araştırması I</title>
+<meta name="description" content="İndirgenmiş maliyet, fiyatlandırma ve çözücünün duyarlılık raporu.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="changes">
+<main><div class="content">
+
+<h1>Yeni ürün, yeni kısıt, yeni rapor</h1>
+<p class="lead">Model çözüldü, plan masada. Kapıdan biri girip “açma da yapsak?” diyor. Bir başkası “enerji sınırı geldi” diyor. İki soruya da elinizdeki tabloyla, çoğu zaman tek satır hesapla yanıt verirsiniz.</p>
+<div class="callout goals"><ul>
+<li>Yeni bir ürünün üretime değip değmediğine karar vermek</li>
+<li>Yeni bir kısıtın planı bozup bozmadığını görmek</li>
+<li>Bir çözücünün duyarlılık raporunu okumak</li>
+</ul></div>
+<h2 id="pricing">Yeni ürün: önce fiyatını biç</h2>
+<p>Açma: tepsisi 2 kg un, 15 dakika fırın, kârı 70 TL. Unun bir kilosu bu planda 14, fırının 10 dakikası 24 TL değerinde. Bir tepsi açma için <em>vazgeçilen</em> değer:</p>
+\[2\cdot 14 + 1,5\cdot 24 = 64 < 70 \;\Rightarrow\; \bar c = 64 - 70 = -6\]
+<p>Kaynakların değerinden 6 TL fazla kazandırıyor: üretilmeli, taban artık en iyi değil. Kârı 60 olsaydı üretilmezdi. Bu hesaba <strong>fiyatlandırma</strong> denir; 12. konudaki şaşırtıcı sonucun (simidin tümüyle kalkması) nedenini de açıklar.</p>
+<div class="formula"><div class="formula-name">İndirgenmiş maliyet</div>
+\[\bar c_j = \underbrace{\sum_i y_i a_{ij}}_{\text{kullandığı kaynakların değeri}} - \underbrace{c_j}_{\text{kazancı}}\]
+</div>
+<p>Üretilmeyen bir ürün için iki okunuşu vardır: (1) bir birim zorla üretilirse kâr bu kadar düşer; (2) üretime girmesi için kârının en az bu kadar artması gerekir.</p>
+<h2 id="column">Teknoloji değişirse</h2>
+<p>Taban dışı bir değişkenin sütunu değişirse aynı fiyatlandırma yeter. <em>Temel</em> bir değişkenin sütunu değişirse \(B\) değişir: \(B^{-1}\) ve her şey yeniden hesaplanır, çoğu zaman baştan çözmek daha kolaydır.</p>
+<h2 id="constraint">Yeni kısıt</h2>
+<ol><li>Eldeki planı yeni kısıta koyun. <strong>Sağlıyorsa</strong> hiçbir şey değişmez: bölge küçüldü ama en iyi nokta hâlâ içinde.</li><li><strong>Sağlamıyorsa</strong> plan değişir ve \(z\) kötüleşir (en iyi hâlde aynı kalır). Baştan çözmek gerekmez: 26. konudaki dual simplex, eldeki tablodan birkaç adımda sonuca gider.</li></ol>
+<div class="callout example" data-label="Enerji sınırı">
+<p>Tepsi başına simit 1, poğaça 2 kWh; en çok 22 kWh. \(8 + 2\cdot 6 = 20 \le 22\): plan aynen kalır, yeni kısıtın gölge fiyatı 0'dır. Sınır 18 olsaydı plan bozulurdu.</p>
+</div>
+<h2 id="report">Çözücü raporu</h2>
+<p>Bütün bu bilgiler çözücüden iki tablo olarak gelir. Aşağıda açmanın 60 TL kazandırdığı fırın modeli var; bir sayıyı değiştirip satırların nasıl değiştiğini izleyin.</p>
+<div data-widget="report" data-lp="max 90x1 + 100x2 + 60x3 ; 3x1 + 2x2 + 2x3 <= 36 ; 2x1 + 3x2 + 1.5x3 <= 34 ; x2 <= 9" data-names="simit|poğaça|açma" data-rows="un|fırın|poğaça talebi"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Sütun</th><th>Gurobi</th><th>Pyomo</th></tr></thead><tbody><tr><td>değer</td><td><code>x.X</code></td><td><code>pyo.value(m.x)</code></td></tr><tr><td>indirgenmiş maliyet</td><td><code>x.RC</code></td><td><code>m.rc[m.x]</code></td></tr><tr><td>amaç aralığı</td><td><code>x.SAObjLow</code>, <code>x.SAObjUp</code></td><td>–</td></tr><tr><td>boşluk</td><td><code>c.Slack</code></td><td><code>m.c.uslack()</code></td></tr><tr><td>gölge fiyat</td><td><code>c.Pi</code></td><td><code>m.dual[m.c]</code></td></tr><tr><td>sağ taraf aralığı</td><td><code>c.SARHSLow</code>, <code>c.SARHSUp</code></td><td>–</td></tr></tbody></table></div>
+<p class="small muted">Çözücüler indirgenmiş maliyeti \(c_j - \sum y_ia_{ij}\) olarak yazar: tablodaki 0. satırın eksilisi. İşareti yadırgarsanız “bir birim zorlanırsa \(z\) ne kadar değişir?” diye okuyun.</p>
+<h2 id="degenerate">Yozlaşmada dikkat</h2>
+<p>Raf modeline \(x_1 \le 3\) ekleyin: en iyi nokta \((3; 4)\)'ten şimdi üç doğru geçer. Fazladan 1 birim tahta artık hiçbir şey kazandırmaz (raf sayısı sınırlı), ama 1 birim <em>eksik</em> tahta 1 kaybettirir. “Gölge fiyat” artışta 0, azalışta 1'dir; rapor bunlardan yalnız birini yazar. Aralık sınırlarından biri bugünkü değerin tam kendisiyse bu durumdasınız.</p>
+<div class="quiz" data-answer="3">
+<p>Yeni ürün 1 kg un ile 30 dakika fırın istiyor. Üretilmesi için kârı en az kaç TL olmalı? (un 14 TL/kg, fırın 24 TL/10 dk)</p>
+<ol>
+<li data-why="30 dakika üç birimdir.">38</li>
+<li data-why="Gölge fiyat 10 dakika içindi.">734</li>
+<li>86</li>
+</ol>
+<div class="explain">\(14 + 3 \cdot 24 = 86\).</div>
+</div>
+<div data-widget="drill" data-topic="changes"></div>
+
+</div></main>
+</body>
+</html>

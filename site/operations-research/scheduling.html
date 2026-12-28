@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vardiya çizelgeleme · Yöneylem Araştırması I</title>
+<meta name="description" content="Kaç kişi değil, kaç kişi hangi gün başlıyor: döngüsel çizelgeler.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="scheduling">
+<main><div class="content">
+
+<h1>Vardiya çizelgeleme</h1>
+<p class="lead">Cumartesi 12 kişi gerekiyor diye “cumartesi 12 kişi çalışsın” demek model değildir: o 12 kişi başka günlerde de işte olacak. Doğru değişkeni seçince her şey kendiliğinden yerine oturur.</p>
+<div class="callout goals"><ul>
+<li>Değişkeni “çalışan” değil “işe başlayan” olarak tanımlamak</li>
+<li>Döngüsel bir çizelgenin kısıtlarını yazmak</li>
+<li>Kesirli çözümü yorumlamak ve bir alt sınır olarak kullanmak</li>
+</ul></div>
+<h2 id="variable">Doğru değişken</h2>
+<p>Bir müzede herkes beş gün üst üste çalışıp iki gün dinleniyor. Günlere göre en az şu kadar görevli gerekiyor:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Gün</th><th>Pzt</th><th>Sal</th><th>Çar</th><th>Per</th><th>Cum</th><th>Cmt</th><th>Paz</th></tr></thead><tbody><tr><td>en az</td><td>6</td><td>5</td><td>7</td><td>6</td><td>9</td><td>12</td><td>10</td></tr></tbody></table></div>
+<p>\(y_d\) = “\(d\) günü çalışan” seçerseniz, bir günkü 12 kişinin ertesi gün kaçının sürdüğünü yazamazsınız. \(x_d\) = “haftasına \(d\) günü <strong>başlayan</strong>” seçerseniz her şey bellidir: pazartesi başlayan cumaya dek çalışır.</p>
+<h2 id="who">O gün kim işte?</h2>
+<p>Bir günün kısıtını yazmak için geriye bakın: çarşamba işte olanlar, son beş günde başlayanlardır.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Başlama → çalışma</th><th>Pzt</th><th>Sal</th><th>Çar</th><th>Per</th><th>Cum</th><th>Cmt</th><th>Paz</th></tr></thead><tbody><tr><td>\({x_1}\) Pzt</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>·</td><td>·</td></tr><tr><td>\({x_2}\) Sal</td><td>·</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>·</td></tr><tr><td>\({x_3}\) Çar</td><td>·</td><td>·</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td></tr><tr><td>\({x_4}\) Per</td><td>●</td><td>·</td><td>·</td><td>●</td><td>●</td><td>●</td><td>●</td></tr><tr><td>\({x_5}\) Cum</td><td>●</td><td>●</td><td>·</td><td>·</td><td>●</td><td>●</td><td>●</td></tr><tr><td>\({x_6}\) Cmt</td><td>●</td><td>●</td><td>●</td><td>·</td><td>·</td><td>●</td><td>●</td></tr><tr><td>\({x_7}\) Paz</td><td>●</td><td>●</td><td>●</td><td>●</td><td>·</td><td>·</td><td>●</td></tr></tbody></table></div>
+<p>Her <strong>satır</strong> bir değişkenin beş gününü gösterir; her <strong>sütun</strong> bir kısıttır:</p>
+\[\min\; x_1 + x_2 + \dots + x_7\]
+\[\text{Çar:}\quad x_1 + x_2 + x_3 + x_6 + x_7 \ge 7\]
+\[\text{Cmt:}\quad x_2 + x_3 + x_4 + x_5 + x_6 \ge 12\]
+<div data-widget="plan" data-kind="shift" data-need="6 5 7 6 9 12 10"></div>
+<h2 id="bound">Hesap yapmadan bir sınır</h2>
+<p>Haftada toplam \(6 + 5 + 7 + 6 + 9 + 12 + 10 = 55\) görev-gün gerekiyor, bir kişi 5 gün çalışıyor: en az \(55/5 = 11\) kişi. Cumartesi tek başına 12 ister. Öyleyse 12'nin altına inilemez; 12 kişiyle bir çizelge bulursanız en iyisidir. Böyle sınırlar 24. konuda dualite adını alacak.</p>
+<div class="callout warning" data-label="Kesirli kişi">
+<p>Doğrusal model 2,33 kişi önerebilir. Yukarı yuvarlamak her zaman uygun bir çizelge verir (gereksinimler ≥), ama en iyisi olmayabilir. Kesirli sonuç yine de değerlidir: tam sayılı çözüm ondan daha iyi <em>olamaz</em>. Toplam 22,33 çıktıysa 23 kişilik bir çizelge kesinlikle en iyidir.</p>
+</div>
+<h2 id="variants">Çeşitlemeler</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>İstek</th><th>Değişiklik</th></tr></thead><tbody><tr><td>Hafta sonu çalışan %50 fazla alır</td><td>amaçta her başlama gününün haftalık ücreti: \({x_1}\) için 5, \({x_2}\) için 5,5, \({x_3}\) için 6 günlük</td></tr><tr><td>Yarı zamanlılar da var</td><td>ikinci bir değişken takımı \({y_d}\); aynı günlerin kısıtlarına eklenir</td></tr><tr><td>Tam zamanlılar en az %60</td><td>oran kısıtı, 3. konudaki gibi</td></tr><tr><td>Gün döngüsel değil (sabah–akşam)</td><td>son dilimde başlayan yok; ilk kısıtta tek değişken</td></tr></tbody></table></div>
+<div data-widget="formulate" data-case="desk"></div>
+<div class="quiz" data-answer="2">
+<p>Günün altı diliminde çalışılıyor, herkes iki dilim üst üste kalıyor, çizelge gece de sürüyor (döngüsel). 1. dilimin kısıtı?</p>
+<ol>
+<li data-why="2. dilimde başlayan 1. dilimde henüz gelmemiştir.">\({x_1 + x_2 \ge b_1}\)</li>
+<li>\({x_6 + x_1 \ge b_1}\)</li>
+<li data-why="6. dilimde başlayan 1. dilimde hâlâ işte.">\({x_1 \ge b_1}\)</li>
+<li data-why="Bu herkesi sayar.">\({x_1 + x_2 + \dots + x_6 \ge b_1}\)</li>
+</ol>
+<div class="explain">O dilimde başlayanlar ve bir önceki dilimde başlayanlar. Döngüde 1'den önce 6 gelir.</div>
+</div>
+<div data-widget="drill" data-topic="scheduling"></div>
+
+</div></main>
+</body>
+</html>

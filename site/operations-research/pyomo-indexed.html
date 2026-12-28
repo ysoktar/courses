@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İndisli modeller · Yöneylem Araştırması I</title>
+<meta name="description" content="Kümeler ve kurallarla büyüyen model; hataları bulmak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pyomo-indexed">
+<main><div class="content">
+
+<h1>İndisli modeller</h1>
+<p class="lead">Üç ürünle üç değişken yazarsınız; üç yüz ürünle yazamazsınız. Kümeler ve kurallar, kâğıttaki \(\sum\) ve “her \(i\) için” işaretlerinin koddaki karşılığıdır. Veri değişir, model aynı kalır.</p>
+<div class="callout goals"><ul>
+<li>Veriyi modelden ayırmak</li>
+<li>“Her \(r\) için” bir kısıtı kuralla yazmak</li>
+<li>Önceki döneme bakan bir kısıtı ve uçlarını yazmak</li>
+</ul></div>
+<h2 id="sets">Kâğıttan koda</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kâğıtta</th><th>Pyomo</th></tr></thead><tbody><tr><td>\({p \in P}\)</td><td><code>m.P = pyo.Set(initialize=…)</code></td></tr><tr><td>\({x_p \ge 0}\)</td><td><code>m.x = pyo.Var(m.P, domain=pyo.NonNegativeReals)</code></td></tr><tr><td>\({\sum_{p} c_p x_p}\)</td><td><code>sum(c[p]*m.x[p] for p in m.P)</code></td></tr><tr><td>\({\sum_{p} a_{rp} x_p \le b_r}\), her \({r}\)</td><td><code>pyo.Constraint(m.R, rule=…)</code></td></tr></tbody></table></div>
+<h2 id="mix">Üretim karması, bu kez genel</h2>
+<pre class="jcode numbered" tabindex="0"><code><span class="jl"><i class="j-k">import</i> pyomo.environ <i class="j-k">as</i> pyo</span><span class="jl">​</span><span class="jl">kar = {<i class="j-s">"simit"</i>: <i class="j-n">90</i>, <i class="j-s">"pogaca"</i>: <i class="j-n">100</i>, <i class="j-s">"acma"</i>: <i class="j-n">70</i>}</span><span class="jl">var_olan = {<i class="j-s">"un"</i>: <i class="j-n">36</i>, <i class="j-s">"firin"</i>: <i class="j-n">340</i>}</span><span class="jl">gerek = {(<i class="j-s">"un"</i>, <i class="j-s">"simit"</i>): <i class="j-n">3</i>, (<i class="j-s">"un"</i>, <i class="j-s">"pogaca"</i>): <i class="j-n">2</i>, (<i class="j-s">"un"</i>, <i class="j-s">"acma"</i>): <i class="j-n">2</i>,</span><span class="jl">         (<i class="j-s">"firin"</i>, <i class="j-s">"simit"</i>): <i class="j-n">20</i>, (<i class="j-s">"firin"</i>, <i class="j-s">"pogaca"</i>): <i class="j-n">30</i>, (<i class="j-s">"firin"</i>, <i class="j-s">"acma"</i>): <i class="j-n">15</i>}</span><span class="jl">​</span><span class="jl">m = pyo.<i class="j-m">ConcreteModel</i>()</span><span class="jl">m.P = pyo.<i class="j-m">Set</i>(initialize=kar.<i class="j-m">keys</i>())</span><span class="jl">m.R = pyo.<i class="j-m">Set</i>(initialize=var_olan.<i class="j-m">keys</i>())</span><span class="jl">m.x = pyo.<i class="j-m">Var</i>(m.P, domain=pyo.NonNegativeReals)</span><span class="jl">​</span><span class="jl">m.toplam = pyo.<i class="j-m">Objective</i>(expr=<i class="j-m">sum</i>(kar[p]*m.x[p] <i class="j-k">for</i> p <i class="j-k">in</i> m.P), sense=pyo.maximize)</span><span class="jl">​</span><span class="jl"><i class="j-k">def</i> <i class="j-m">kapasite</i>(m, r):</span><span class="jl">    <i class="j-k">return</i> <i class="j-m">sum</i>(gerek[r, p]*m.x[p] <i class="j-k">for</i> p <i class="j-k">in</i> m.P) &lt;= var_olan[r]</span><span class="jl">m.kap = pyo.<i class="j-m">Constraint</i>(m.R, rule=kapasite)</span><span class="jl">​</span><span class="jl">pyo.<i class="j-m">SolverFactory</i>(<i class="j-s">"appsi_highs"</i>).<i class="j-m">solve</i>(m)</span><span class="jl"><i class="j-k">for</i> p <i class="j-k">in</i> m.P:</span><span class="jl">    <i class="j-m">print</i>(p, <i class="j-m">round</i>(pyo.<i class="j-m">value</i>(m.x[p]), <i class="j-n">3</i>))</span></code></pre>
+<pre class="printed">simit 0.0
+pogaca 4.667
+acma 13.333</pre>
+<p><strong>Kural nasıl çalışır?</strong> Pyomo, <code>m.R</code>'nin her elemanı için işlevi bir kez çağırır: <code>kapasite(m, "un")</code>, <code>kapasite(m, "firin")</code>. Her çağrı bir kısıt döndürür. Yeni bir kaynak eklemek için sözlüklere veri girmek yeter; 8. satırdan aşağısı değişmez.</p>
+<p>Sonuç da bir şey öğretiyor: tepsisi 90 TL kazandıran simit, 70 TL'lik açma gelince tümüyle üretimden kalktı. Birim kâra değil, tüketilen kaynağa bakın (22. konu).</p>
+<h2 id="time">Zamanla bağlanan kısıtlar</h2>
+<p>Stok dengesi bir önceki döneme bakar; ilk dönemin öncesi yoktur. Uç durumu kuralın içinde çözün:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">talep = {<i class="j-n">1</i>: <i class="j-n">40</i>, <i class="j-n">2</i>: <i class="j-n">70</i>, <i class="j-n">3</i>: <i class="j-n">60</i>}</span><span class="jl">maliyet = {<i class="j-n">1</i>: <i class="j-n">50</i>, <i class="j-n">2</i>: <i class="j-n">54</i>, <i class="j-n">3</i>: <i class="j-n">60</i>}</span><span class="jl">kapasite, saklama, s0 = <i class="j-n">60</i>, <i class="j-n">3</i>, <i class="j-n">0</i></span><span class="jl">​</span><span class="jl">m = pyo.<i class="j-m">ConcreteModel</i>()</span><span class="jl">m.T = pyo.<i class="j-m">RangeSet</i>(<i class="j-n">1</i>, <i class="j-n">3</i>)</span><span class="jl">m.p = pyo.<i class="j-m">Var</i>(m.T, domain=pyo.NonNegativeReals, bounds=(<i class="j-n">0</i>, kapasite))</span><span class="jl">m.s = pyo.<i class="j-m">Var</i>(m.T, domain=pyo.NonNegativeReals)</span><span class="jl">m.toplam = pyo.<i class="j-m">Objective</i>(expr=<i class="j-m">sum</i>(maliyet[t]*m.p[t] + saklama*m.s[t] <i class="j-k">for</i> t <i class="j-k">in</i> m.T))</span><span class="jl">​</span><span class="jl"><i class="j-k">def</i> <i class="j-m">denge</i>(m, t):</span><span class="jl">    onceki = s0 <i class="j-k">if</i> t == <i class="j-n">1</i> <i class="j-k">else</i> m.s[t-<i class="j-n">1</i>]</span><span class="jl">    <i class="j-k">return</i> onceki + m.p[t] - talep[t] == m.s[t]</span><span class="jl">m.denge = pyo.<i class="j-m">Constraint</i>(m.T, rule=denge)</span></code></pre>
+<p>Çıktı 5. konudaki plandır: üretim 60, 60, 50; stok 20, 10, 0; maliyet 9330. Tek değişkenli üst sınırlar için kısıt yazmak gerekmez: <code>bounds=(0, 60)</code>.</p>
+<div class="callout warning" data-label="return unutulursa">
+<p><code>rule returned None</code> iletisi hep aynı nedenle gelir: kural kısıtı hesaplar ama <code>return</code> etmez. Bazı elemanlar için kısıt istemiyorsanız <code>return pyo.Constraint.Skip</code> yazın.</p>
+</div>
+<h2 id="two">İki indis: taşıma</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl">m.x = pyo.<i class="j-m">Var</i>(m.Depo, m.Dukkan, domain=pyo.NonNegativeReals)</span><span class="jl">​</span><span class="jl">m.arz = pyo.<i class="j-m">Constraint</i>(m.Depo, rule=<i class="j-k">lambda</i> m, i: <i class="j-m">sum</i>(m.x[i, j] <i class="j-k">for</i> j <i class="j-k">in</i> m.Dukkan) &lt;= arz[i])</span><span class="jl">m.istek = pyo.<i class="j-m">Constraint</i>(m.Dukkan, rule=<i class="j-k">lambda</i> m, j: <i class="j-m">sum</i>(m.x[i, j] <i class="j-k">for</i> i <i class="j-k">in</i> m.Depo) &gt;= istek[j])</span></code></pre>
+<p>Hangi küme <code>Constraint</code>'in içindeyse “her … için”, hangisi <code>sum</code>'ın içindeyse “toplam” odur. İkisini karıştırmak bu bölümün en sık hatasıdır; <code>m.arz.pprint()</code> hemen gösterir.</p>
+<div class="quiz" data-answer="3">
+<p>5 depo, 8 dükkân var. <code>pyo.Constraint(m.Depo, m.Dukkan, rule=…)</code> kaç kısıt üretir?</p>
+<ol>
+<li data-why="Bu, arz ve talep kısıtlarının toplamıdır: iki ayrı Constraint.">13</li>
+<li data-why="Yalnız dükkânlar üzerinden yazılsaydı.">8</li>
+<li>40</li>
+</ol>
+<div class="explain">Her (depo, dükkân) çifti için bir tane: \(5 \cdot 8\). Yol kapasitesi gibi bir kısıt için doğru, arz için yanlış yazımdır.</div>
+</div>
+<div data-widget="drill" data-topic="pyomo-indexed"></div>
+
+</div></main>
+</body>
+</html>

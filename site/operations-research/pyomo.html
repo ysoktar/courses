@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pyomo ile ilk model · Yöneylem Araştırması I</title>
+<meta name="description" content="Veri, değişken, amaç, kısıt, çözücü; çıktıyı okumak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pyomo">
+<main><div class="content">
+
+<h1>Pyomo ile ilk model</h1>
+<p class="lead">Kâğıttaki modeli bilgisayara anlatmanın yolu, onu kâğıttakine olabildiğince benzer yazmaktır. Pyomo tam bunu yapar: değişken, amaç ve kısıtı siz yazarsınız; çözmek Gurobi ya da HiGHS gibi bir çözücünün işidir.</p>
+<div class="callout goals"><ul>
+<li>Küçük bir modeli Pyomo'da yazıp çözdürmek</li>
+<li>Durum, değer, boşluk ve gölge fiyatı çıktıdan okumak</li>
+<li>Dört yaygın hata iletisini tanımak</li>
+</ul></div>
+<h2 id="install">Kurulum</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl">pip install pyomo highspy gurobipy</span></code></pre>
+<p>Pyomo yalnız modeli yazar. Çözücü ayrı kurulur: HiGHS (<code>highspy</code>) özgür ve sınırsızdır; Gurobi (<code>gurobipy</code>) lisans ister, lisanssız kurulumu ancak küçük modelleri (en çok 2000 değişken ve 2000 kısıt) çözer. Bu sayfadaki kodda çözücüyü değiştirmek için tek sözcük yeter: <code>"appsi_highs"</code> yerine <code>"gurobi_direct"</code>.</p>
+<h2 id="model">Modelin beş parçası</h2>
+<pre class="jcode numbered" tabindex="0"><code><span class="jl"><i class="j-k">import</i> pyomo.environ <i class="j-k">as</i> pyo</span><span class="jl">​</span><span class="jl">m = pyo.<i class="j-m">ConcreteModel</i>()</span><span class="jl">​</span><span class="jl"><i class="j-c"># karar değişkenleri: tepsi sayıları</i></span><span class="jl">m.simit = pyo.<i class="j-m">Var</i>(domain=pyo.NonNegativeReals)</span><span class="jl">m.pogaca = pyo.<i class="j-m">Var</i>(domain=pyo.NonNegativeReals)</span><span class="jl">​</span><span class="jl">m.kar = pyo.<i class="j-m">Objective</i>(expr=<i class="j-n">90</i>*m.simit + <i class="j-n">100</i>*m.pogaca, sense=pyo.maximize)</span><span class="jl">​</span><span class="jl">m.un = pyo.<i class="j-m">Constraint</i>(expr=<i class="j-n">3</i>*m.simit + <i class="j-n">2</i>*m.pogaca &lt;= <i class="j-n">36</i>)</span><span class="jl">m.firin = pyo.<i class="j-m">Constraint</i>(expr=<i class="j-n">20</i>*m.simit + <i class="j-n">30</i>*m.pogaca &lt;= <i class="j-n">340</i>)</span><span class="jl">m.talep = pyo.<i class="j-m">Constraint</i>(expr=m.pogaca &lt;= <i class="j-n">9</i>)</span><span class="jl">​</span><span class="jl">cozucu = pyo.<i class="j-m">SolverFactory</i>(<i class="j-s">"appsi_highs"</i>)</span><span class="jl">sonuc = cozucu.<i class="j-m">solve</i>(m)</span></code></pre>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Satır</th><th>Görevi</th></tr></thead><tbody><tr><td>3</td><td>Boş model. Her parça ona <code>m.ad = …</code> ile eklenir.</td></tr><tr><td>6–7</td><td>Değişkenler. <code>domain</code> işaret koşuludur; <code>Reals</code> serbest, <code>NonPositiveReals</code> ≤ 0 demektir.</td></tr><tr><td>9</td><td>Amaç. <code>sense</code> yazılmazsa <strong>en küçüklenir</strong>.</td></tr><tr><td>11–13</td><td>Kısıtlar: <code>&lt;=</code>, <code>&gt;=</code> ya da <code>==</code>.</td></tr><tr><td>15–16</td><td>Çözücüyü seç, çöz. Değerler modelin içine yazılır.</td></tr></tbody></table></div>
+<h2 id="output">Sonucu okumak</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-m">print</i>(sonuc.solver.termination_condition)     <i class="j-c"># optimal</i></span><span class="jl"><i class="j-m">print</i>(pyo.<i class="j-m">value</i>(m.kar))                       <i class="j-c"># 1320.0</i></span><span class="jl"><i class="j-m">print</i>(pyo.<i class="j-m">value</i>(m.simit), pyo.<i class="j-m">value</i>(m.pogaca)) <i class="j-c"># 8.0 6.0</i></span><span class="jl"><i class="j-m">print</i>(m.un.<i class="j-m">uslack</i>(), m.talep.<i class="j-m">uslack</i>())          <i class="j-c"># 0.0 3.0</i></span></code></pre>
+<p><strong>Önce durumu yazdırın.</strong> <code>optimal</code> değilse sayıların hiçbir anlamı yoktur. <code>uslack()</code>, ≤ kısıtının boşluğudur (≥ için <code>lslack()</code>): un bitmiş, 3 tepsilik talep kalmış.</p>
+<p>Gölge fiyatlar (19. konu) için çözmeden <em>önce</em> modele bir <code>Suffix</code> ekleyin:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">m.dual = pyo.<i class="j-m">Suffix</i>(direction=pyo.Suffix.IMPORT)</span><span class="jl">cozucu.<i class="j-m">solve</i>(m)</span><span class="jl"><i class="j-k">for</i> k <i class="j-k">in</i> (m.un, m.firin, m.talep):</span><span class="jl">    <i class="j-m">print</i>(k.name, m.dual[k])     <i class="j-c"># un 14.0, firin 2.4, talep 0.0</i></span></code></pre>
+<h2 id="yours">Kendi modeliniz</h2>
+<div data-widget="topyomo" data-lp="max 90x1 + 100x2 ; 3x1 + 2x2 <= 36 ; 20x1 + 30x2 <= 340 ; x2 <= 9"></div>
+<h2 id="errors">Dört hata iletisi</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>İleti</th><th>Neden</th><th>Çare</th></tr></thead><tbody><tr><td><code>encountered a strict inequality expression</code></td><td><code>&lt;</code> yazılmış</td><td><code>&lt;=</code> kullanın</td></tr><tr><td><code>No value for uninitialized … object x</code></td><td>çözmeden değer istenmiş</td><td>önce <code>solve</code></td></tr><tr><td><code>A feasible solution was not found, so no solution can be loaded</code></td><td>model uygunsuz ya da sınırsız</td><td><code>solve(m, load_solutions=False)</code> ile çözüp durumu yazdırın</td></tr><tr><td><code>Cannot convert non-constant Pyomo expression … to bool</code></td><td><code>if</code> içinde bir değişken karşılaştırılmış</td><td>koşul bir <em>kısıt</em> olmalı</td></tr></tbody></table></div>
+<div class="callout key" data-label="Ne yazdığınızı görün">
+<p><code>m.pprint()</code> bütün modeli okunur biçimde döker. Sonuç garipse önce çözücüyü değil, bu dökümü sorgulayın: katsayılar kâğıttakiyle aynı mı?</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>Kâr modeli çalıştı, durum <code>optimal</code>, ama bütün değişkenler 0. En olası neden?</p>
+<ol>
+<li><code>sense=pyo.maximize</code> unutulmuş</li>
+<li data-why="O zaman hata iletisi alırdınız.">Çözücü kurulu değil</li>
+<li data-why="Durum optimal olmazdı.">Model uygunsuz</li>
+<li data-why="Hiçbir şey üretmemek ancak kâr yoksa en iyidir.">Kısıtlar çok sıkı</li>
+</ol>
+<div class="explain">Yazılmayınca en küçükler; pozitif kârların en küçüğü 0'dır.</div>
+</div>
+<div data-widget="drill" data-topic="pyomo"></div>
+
+</div></main>
+</body>
+</html>

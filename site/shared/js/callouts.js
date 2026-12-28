@@ -44,9 +44,12 @@ export function enhanceCallouts(root, { labels = {}, hint = t("İpucunu göster"
 /** On phones, tables become stacked cards: every cell carries its column name (CSS shows it); class="wide" keeps a long table with short cells as it is. */
 export function labelTables(root) {
   for (const table of $$("table.simple:not(.wide)", root)) {
-    const heads = $$("thead th", table).map((th) => th.textContent.trim());
-    if (!heads.length) continue;
+    const cells = $$("thead th", table), heads = cells.map((th) => (th.querySelector(".katex") ? "" : th.textContent.trim()));
+    if (!cells.length) continue;
     table.classList.add("stack");
-    for (const tr of $$("tbody tr", table)) $$("td", tr).forEach((td, i) => { if (heads[i]) td.dataset.label = heads[i]; });
+    for (const tr of $$("tbody tr", table)) $$("td", tr).forEach((td, i) => {
+      if (heads[i]) td.dataset.label = heads[i];
+      else if (i && cells[i]?.querySelector(".katex")) td.prepend(h("span", { class: "cell-label", "aria-hidden": "true" }, [...cells[i].childNodes].map((n) => n.cloneNode(true)))); // a formula cannot go into an attribute
+    });
   }
 }

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The two-phase method · Operations Research I</title>
+<meta name="description" content="First a feasible corner, then the best one; no M needed.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="two-phase">
+<main><div class="content">
+
+<h1>The two-phase method</h1>
+<p class="lead">Big M does two jobs at once: it looks for a feasible corner and improves it. The two-phase method separates them. First only the question “is there a feasible corner?”, then the real objective.</p>
+<div class="callout goals"><ul>
+<li>set up and solve the objective of phase 1</li>
+<li>move to phase 2 with the right row 0</li>
+<li>tell the three outcomes of phase 1 apart</li>
+</ul></div>
+<h2 id="idea">Two objectives</h2>
+<div class="formula"><div class="formula-name">Phase 1</div>
+\[\min\; w = a_1 + a_2 + \dots \qquad w^* = 0 \iff \text{a feasible solution exists}\]
+</div>
+<p>\(w\) is the total “shortfall” of the constraints. <strong>Even if the original model is a maximisation, \(w\) is always minimised</strong>: we want the shortfall to vanish.</p>
+<h2 id="phase1">Phase 1</h2>
+<div class="model" tabindex="0"><span class="goal">min z = x₁ + 4x₂</span><span class="row">2x₁ + x₂ ≥ 8</span><span class="row">x₁ + 2x₂ = 7</span><span class="sgn">x₁, x₂ ≥ 0</span></div>
+<p>Both constraints have an artificial variable. Adding both constraint rows to \(w - a_1 - a_2 = 0\) clears their coefficients:</p>
+<div class="scroll-x" tabindex="0"><table class="tab"><thead><tr><th>basis</th><th class="in">x₁</th><th>x₂</th><th>e₁</th><th>a₁</th><th>a₂</th><th class="rhs">rhs</th><th class="ratio">ratio</th></tr></thead><tbody><tr class="r0"><th>w</th><td class="in">3</td><td>3</td><td>−1</td><td>0</td><td>0</td><td class="rhs">15</td><td></td></tr><tr class="out"><th>a₁</th><td class="in piv">2</td><td>1</td><td>−1</td><td>1</td><td>0</td><td class="rhs">8</td><td class="ratio least">4</td></tr><tr><th>a₂</th><td class="in">1</td><td>2</td><td>0</td><td>0</td><td>1</td><td class="rhs">7</td><td class="ratio">7</td></tr></tbody></table></div>
+<p>\(x_1\) and \(x_2\) tie (3), take either. \(x_1\) enters and \(a_1\) leaves; then \(x_2\) enters and \(a_2\) leaves:</p>
+<div class="scroll-x" tabindex="0"><table class="tab"><thead><tr><th>basis</th><th>x₁</th><th>x₂</th><th>e₁</th><th>a₁</th><th>a₂</th><th class="rhs">rhs</th></tr></thead><tbody><tr class="r0"><th>w</th><td>0</td><td>0</td><td>0</td><td>−1</td><td>−1</td><td class="rhs">0</td></tr><tr><th>x₁</th><td>1</td><td>0</td><td>−2/3</td><td>2/3</td><td>−1/3</td><td class="rhs">3</td></tr><tr><th>x₂</th><td>0</td><td>1</td><td>1/3</td><td>−1/3</td><td>2/3</td><td class="rhs">2</td></tr></tbody></table></div>
+<p>\(w = 0\): \((3, 2)\) is a feasible corner. This is <em>not</em> the optimum; phase 1 never looked at the objective.</p>
+<h2 id="phase2">Phase 2</h2>
+<ol><li>Delete the artificial columns.</li><li>Write row 0 anew with the <strong>original</strong> objective: \(z - x_1 - 4x_2 = 0\).</li><li>Clear the coefficients of the basic \(x_1, x_2\): add 1 times row 1 and 4 times row 2.</li></ol>
+\[z + \Big(-\tfrac23 + \tfrac43\Big)e_1 = 3 + 8 \;\Rightarrow\; z + \tfrac23 e_1 = 11\]
+<div class="scroll-x" tabindex="0"><table class="tab"><thead><tr><th>basis</th><th>x₁</th><th>x₂</th><th class="in">e₁</th><th class="rhs">rhs</th><th class="ratio">ratio</th></tr></thead><tbody><tr class="r0"><th>z</th><td>0</td><td>0</td><td class="in">2/3</td><td class="rhs">11</td><td></td></tr><tr><th>x₁</th><td>1</td><td>0</td><td class="in">−2/3</td><td class="rhs">3</td><td class="ratio">–</td></tr><tr class="out"><th>x₂</th><td>0</td><td>1</td><td class="in piv">1/3</td><td class="rhs">2</td><td class="ratio least">6</td></tr></tbody></table></div>
+<p>When minimising, a positive coefficient enters: \(e_1\). The only ratio is in row 2, \(x_2\) leaves:</p>
+<div class="scroll-x" tabindex="0"><table class="tab"><thead><tr><th>basis</th><th>x₁</th><th>x₂</th><th>e₁</th><th class="rhs">rhs</th></tr></thead><tbody><tr class="r0"><th>z</th><td>0</td><td>−2</td><td>0</td><td class="rhs">7</td></tr><tr><th>x₁</th><td>1</td><td>2</td><td>0</td><td class="rhs">7</td></tr><tr><th>e₁</th><td>0</td><td>3</td><td>1</td><td class="rhs">6</td></tr></tbody></table></div>
+<p>The optimum is \(x = (7, 0)\), \(z = 7\). Follow the same path with a model of your own:</p>
+<div data-widget="simplex" data-method="twoPhase" data-lp="min x1 + 4x2 ; 2x1 + x2 >= 8 ; x1 + 2x2 = 7"></div>
+<div class="callout warning" data-label="The most common mistake">
+<p>Writing down the original coefficients in phase 2 and <em>forgetting to clear them</em>. If a basic variable has a nonzero coefficient in row 0, \(z\) is wrong and the wrong variable enters.</p>
+</div>
+<h2 id="cases">Three outcomes of phase 1</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Outcome</th><th>Meaning</th><th>What to do</th></tr></thead><tbody><tr><td>\({w^* > 0}\)</td><td>infeasible</td><td>stop; there is no phase 2</td></tr><tr><td>\({w^* = 0}\), artificials nonbasic</td><td>a feasible corner is ready</td><td>delete the columns and go on</td></tr><tr><td>\({w^* = 0}\), an artificial is basic at 0</td><td>degeneracy or a redundant equation</td><td>pivot it out on a nonzero entry of its row; if all are 0, delete the row</td></tr></tbody></table></div>
+<h2 id="compare">Which one to use?</h2>
+<p>The two methods mostly visit <em>the same corners</em>; the \(M\) coefficients in row 0 of big M are exactly the row \(w\) of phase 1. By hand: big M is handy with few artificial variables, two phases when row 0 gets messy. If the question names a method, use that one.</p>
+<div class="quiz" data-answer="1">
+<p>How is phase 1 set up for a <em>maximisation</em> model?</p>
+<ol>
+<li>\({\min w = \sum a_i}\)</li>
+<li data-why="That would enlarge the shortfalls.">\({\max w = \sum a_i}\)</li>
+<li data-why="That resembles big M; phase 1 ignores z.">\({\max w = z - \sum a_i}\)</li>
+</ol>
+<div class="explain">Phase 1 does not know the original objective. Its direction matters only in phase 2.</div>
+</div>
+<div data-widget="drill" data-topic="two-phase"></div>
+
+</div></main>
+</body>
+</html>

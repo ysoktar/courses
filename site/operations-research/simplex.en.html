@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The simplex algorithm · Operations Research I</title>
+<meta name="description" content="Entering, leaving, pivoting: three steps from corner to corner.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="simplex">
+<main><div class="content">
+
+<h1>The simplex algorithm</h1>
+<p class="lead">You are at a corner. Along which edge does the profit rise? How far can I walk? Ask again where you stop. That is all the simplex method is; the tableau only keeps the calculation for these questions tidy.</p>
+<div class="callout goals"><ul>
+<li>turn a model into its starting tableau</li>
+<li>find the entering and leaving variable and compute the new tableau</li>
+<li>say what every number in a tableau means</li>
+</ul></div>
+<h2 id="start">The starting tableau</h2>
+<div class="model" tabindex="0"><span class="goal">max z = 4x₁ + 3x₂</span><span class="row">2x₁ + x₂ ≤ 10</span><span class="row">x₁ + x₂ ≤ 7</span><span class="sgn">x₁, x₂ ≥ 0</span></div>
+<p>Turn the objective into an equation as well: \(z - 4x_1 - 3x_2 = 0\). This is <strong>row 0</strong>; the coefficients enter with their <em>signs changed</em>. The slacks give a ready basis: \(s_1 = 10\), \(s_2 = 7\), \(z = 0\), the origin.</p>
+<div class="scroll-x" tabindex="0"><table class="tab"><thead><tr><th>basis</th><th class="in">x₁</th><th>x₂</th><th>s₁</th><th>s₂</th><th class="rhs">rhs</th><th class="ratio">ratio</th></tr></thead><tbody><tr class="r0"><th>z</th><td class="in">−4</td><td>−3</td><td>0</td><td>0</td><td class="rhs">0</td><td></td></tr><tr class="out"><th>s₁</th><td class="in piv">2</td><td>1</td><td>1</td><td>0</td><td class="rhs">10</td><td class="ratio least">5</td></tr><tr><th>s₂</th><td class="in">1</td><td>1</td><td>0</td><td>1</td><td class="rhs">7</td><td class="ratio">7</td></tr></tbody></table></div>
+<h2 id="steps">One step</h2>
+<ol><li><strong>Who enters?</strong> The most negative coefficient of row 0: \(x_1\) (\(-4\)). If \(x_1\) grows by one unit, \(z\) grows by 4. If there is no negative one, stop: you are at the optimum.</li><li><strong>Who leaves?</strong> As \(x_1\) grows, the basic variables shrink; the first to reach zero blocks the way. <strong>Ratio test:</strong> right side ÷ <em>positive</em> entry of the column, the smallest: \(10/2 = 5\), \(7/1 = 7\). \(s_1\) leaves.</li><li><strong>Pivot.</strong> Make the number at the crossing 1 and the rest of the column 0: divide the pivot row by 2, then subtract suitable multiples of it from the other rows (row 0 too).</li></ol>
+<div class="scroll-x" tabindex="0"><table class="tab"><thead><tr><th>basis</th><th>x₁</th><th class="in">x₂</th><th>s₁</th><th>s₂</th><th class="rhs">rhs</th><th class="ratio">ratio</th></tr></thead><tbody><tr class="r0"><th>z</th><td>0</td><td class="in">−1</td><td>2</td><td>0</td><td class="rhs">20</td><td></td></tr><tr><th>x₁</th><td>1</td><td class="in">1/2</td><td>1/2</td><td>0</td><td class="rhs">5</td><td class="ratio">10</td></tr><tr class="out"><th>s₂</th><td>0</td><td class="in piv">1/2</td><td>−1/2</td><td>1</td><td class="rhs">2</td><td class="ratio least">4</td></tr></tbody></table></div>
+<div class="callout example" data-label="The row operations">
+<p>New row 1 = old ÷ 2: \((1,\, 1/2,\, 1/2,\, 0 \mid 5)\). New row 2 = old − 1 × new row 1: \((0,\, 1/2,\, -1/2,\, 1 \mid 2)\). New row 0 = old + 4 × new row 1: \((0,\, -1,\, 2,\, 0 \mid 20)\).</p>
+</div>
+<p>Now we are at the corner \((5, 0)\) with \(z = 20\). Row 0 still has a negative entry (\(x_2\): \(-1\)). The ratios are \(5 \div \tfrac12 = 10\) and \(2 \div \tfrac12 = 4\): \(s_2\) leaves.</p>
+<div class="scroll-x" tabindex="0"><table class="tab"><thead><tr><th>basis</th><th>x₁</th><th>x₂</th><th>s₁</th><th>s₂</th><th class="rhs">rhs</th></tr></thead><tbody><tr class="r0"><th>z</th><td>0</td><td>0</td><td>1</td><td>2</td><td class="rhs">24</td></tr><tr><th>x₁</th><td>1</td><td>0</td><td>1</td><td>−1</td><td class="rhs">3</td></tr><tr><th>x₂</th><td>0</td><td>1</td><td>−1</td><td>2</td><td class="rhs">4</td></tr></tbody></table></div>
+<p>No negative left: \(x_1 = 3\), \(x_2 = 4\), \(z = 24\). Why is row 0 a proof? Read it as an equation: \(z = 24 - s_1 - 2s_2\). As \(s_1, s_2 \ge 0\), no feasible plan can give more than 24.</p>
+<h2 id="walk">Tableau and graph side by side</h2>
+<div data-widget="simplex" data-lp="max 90x1 + 100x2 ; 3x1 + 2x2 <= 36 ; 2x1 + 3x2 <= 34 ; x2 <= 9"></div>
+<h2 id="read">Reading a tableau</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Place</th><th>Meaning</th></tr></thead><tbody><tr><td>right column</td><td>the values of the basic variables and \(z\); the others are 0</td></tr><tr><td>row 0, nonbasic \({x_j}\)</td><td>if \({x_j}\) grows by one unit, \(z\) <em>falls</em> by this much (rises if negative)</td></tr><tr><td>entry \({a_{ij}}\) in the body</td><td>if \({x_j}\) grows by one unit, the basic variable of row \(i\) falls by this much</td></tr><tr><td>basic columns</td><td>unit columns with 0 in row 0. If not, there is a mistake</td></tr></tbody></table></div>
+<div class="callout warning" data-label="Three checks by hand">
+<p>(1) The right side never turns negative; if it does, the ratio test went wrong. (2) \(z\) never falls (when maximising). (3) Put the \(x\) values of the right column into the <em>original</em> objective: the same \(z\) must come out.</p>
+</div>
+<h2 id="yours">Choose the pivots yourself</h2>
+<p>Try breaking the rule too: the tool tells you what happens if you do not take the smallest ratio.</p>
+<div data-widget="pivoting" data-lp="max 6x1 + 8x2 + 5x3 ; 2x1 + x2 + x3 <= 40 ; x1 + 2x2 + x3 <= 50 ; x1 + x2 + 2x3 <= 60 || max 3x1 + 5x2 ; x1 <= 4 ; x2 <= 5 ; x1 + x2 <= 7 || max 5x1 + 2x2 + 4x3 ; x1 + x2 + x3 <= 12 ; 2x1 + x3 <= 14 ; x2 + 3x3 <= 24"></div>
+<div class="quiz" data-answer="2">
+<p>Why does the ratio test use only the <em>positive</em> entries?</p>
+<ol>
+<li data-why="It is not forbidden, only pointless.">Dividing by a negative number is forbidden</li>
+<li>With a negative or zero entry that basic variable does not fall as the entering one grows</li>
+<li data-why="The issue is feasibility, not z.">A negative ratio would be the smallest and \(z\) would not grow</li>
+</ol>
+<div class="explain">A variable that does not fall does not block the way. If none does, the model is unbounded (topic 16).</div>
+</div>
+<div data-widget="drill" data-topic="simplex"></div>
+
+</div></main>
+</body>
+</html>

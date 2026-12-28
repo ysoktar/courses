@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New product, new constraint, solver report · Operations Research I</title>
+<meta name="description" content="Reduced cost, pricing out and the sensitivity report of a solver.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="changes">
+<main><div class="content">
+
+<h1>New product, new constraint, solver report</h1>
+<p class="lead">The model is solved, the plan is on the table. Someone walks in: “what if we made rolls as well?” Somebody else: “there is now an energy limit”. Both questions can be answered from the tableau you have, mostly in one line.</p>
+<div class="callout goals"><ul>
+<li>decide whether a new product is worth making</li>
+<li>see whether a new constraint upsets the plan</li>
+<li>read the sensitivity report of a solver</li>
+</ul></div>
+<h2 id="pricing">A new product: price it first</h2>
+<p>Rolls: 2 kg of flour and 15 minutes of oven time per tray, profit 70 TL. In this plan a kilo of flour is worth 14 TL and 10 minutes of oven time 24 TL. The value <em>given up</em> for one tray of rolls:</p>
+\[2\cdot 14 + 1.5\cdot 24 = 64 < 70 \;\Rightarrow\; \bar c = 64 - 70 = -6\]
+<p>It earns 6 TL more than its resources are worth: make it, the basis is no longer optimal. At a profit of 60 it would not be made. This is called <strong>pricing out</strong>; it also explains the surprising result of topic 12 (bagels being dropped).</p>
+<div class="formula"><div class="formula-name">Reduced cost</div>
+\[\bar c_j = \underbrace{\sum_i y_i a_{ij}}_{\text{value of the resources used}} - \underbrace{c_j}_{\text{its profit}}\]
+</div>
+<p>For a product that is not made it reads in two ways: (1) forcing one unit lowers the profit by this much; (2) its profit has to rise by at least this much before it is made.</p>
+<h2 id="column">If the technology changes</h2>
+<p>If the column of a nonbasic variable changes, the same pricing is enough. If the column of a <em>basic</em> variable changes, \(B\) itself changes: \(B^{-1}\) and everything else must be recomputed; it is mostly easier to solve again.</p>
+<h2 id="constraint">A new constraint</h2>
+<ol><li>Put the present plan into the new constraint. <strong>If it holds</strong>, nothing changes: the region shrank, but the optimum is still inside.</li><li><strong>If it does not</strong>, the plan changes and \(z\) gets worse (at best stays equal). You need not start again: the dual simplex method of topic 26 gets there from the present tableau in a few steps.</li></ol>
+<div class="callout example" data-label="An energy limit">
+<p>A tray of bagels takes 1 kWh and one of buns 2 kWh; at most 22 kWh. \(8 + 2\cdot 6 = 20 \le 22\): the plan stays and the shadow price of the new constraint is 0. With a limit of 18 the plan would be upset.</p>
+</div>
+<h2 id="report">The report of a solver</h2>
+<p>All of this comes from a solver as two tables. Below is the bakery with rolls earning 60 TL; change a number and watch the rows change.</p>
+<div data-widget="report" data-lp="max 90x1 + 100x2 + 60x3 ; 3x1 + 2x2 + 2x3 <= 36 ; 2x1 + 3x2 + 1.5x3 <= 34 ; x2 <= 9" data-names="bagels|buns|rolls" data-rows="flour|oven|demand for buns"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Column</th><th>Gurobi</th><th>Pyomo</th></tr></thead><tbody><tr><td>value</td><td><code>x.X</code></td><td><code>pyo.value(m.x)</code></td></tr><tr><td>reduced cost</td><td><code>x.RC</code></td><td><code>m.rc[m.x]</code></td></tr><tr><td>objective range</td><td><code>x.SAObjLow</code>, <code>x.SAObjUp</code></td><td>–</td></tr><tr><td>slack</td><td><code>c.Slack</code></td><td><code>m.c.uslack()</code></td></tr><tr><td>shadow price</td><td><code>c.Pi</code></td><td><code>m.dual[m.c]</code></td></tr><tr><td>right side range</td><td><code>c.SARHSLow</code>, <code>c.SARHSUp</code></td><td>–</td></tr></tbody></table></div>
+<p class="small muted">Solvers print the reduced cost as \(c_j - \sum y_ia_{ij}\): minus the entry of row 0. If the sign puzzles you, read it as “by how much does \(z\) change if one unit is forced in?”.</p>
+<h2 id="degenerate">Careful when degenerate</h2>
+<p>Add \(x_1 \le 3\) to the shelf model: now three lines pass through the optimum \((3, 4)\). One more unit of wood earns nothing (the number of shelves is limited), but one unit <em>less</em> costs 1. The “shadow price” is 0 upwards and 1 downwards; the report prints only one of them. You are in this situation if one end of a range is exactly the present value.</p>
+<div class="quiz" data-answer="3">
+<p>A new product needs 1 kg of flour and 30 minutes of oven time. What profit does it need at least to be made? (flour 14 TL/kg, oven 24 TL/10 min)</p>
+<ol>
+<li data-why="30 minutes are three units.">38</li>
+<li data-why="The shadow price was for 10 minutes.">734</li>
+<li>86</li>
+</ol>
+<div class="explain">\(14 + 3 \cdot 24 = 86\).</div>
+</div>
+<div data-widget="drill" data-topic="changes"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shift scheduling · Operations Research I</title>
+<meta name="description" content="Not how many work but how many start on each day: cyclic schedules.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="scheduling">
+<main><div class="content">
+
+<h1>Shift scheduling</h1>
+<p class="lead">Needing 12 people on Saturday does not mean “let 12 people work on Saturday”: those 12 will be at work on other days too. Choose the right variable and everything falls into place.</p>
+<div class="callout goals"><ul>
+<li>define the variable as “starting”, not “working”</li>
+<li>write the constraints of a cyclic schedule</li>
+<li>interpret a fractional solution and use it as a lower bound</li>
+</ul></div>
+<h2 id="variable">The right variable</h2>
+<p>In a museum everybody works five days in a row and then has two days off. The guards needed each day:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Day</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr></thead><tbody><tr><td>at least</td><td>6</td><td>5</td><td>7</td><td>6</td><td>9</td><td>12</td><td>10</td></tr></tbody></table></div>
+<p>If you choose \(y_d\) = “working on day \(d\)”, you cannot say how many of the 12 people of one day go on the next. With \(x_d\) = “<strong>starting</strong> the week on day \(d\)” everything is settled: who starts on Monday works until Friday.</p>
+<h2 id="who">Who is at work that day?</h2>
+<p>To write the constraint of a day, look back: those at work on Wednesday started within the last five days.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>start → working</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr></thead><tbody><tr><td>\({x_1}\) Mon</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>·</td><td>·</td></tr><tr><td>\({x_2}\) Tue</td><td>·</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>·</td></tr><tr><td>\({x_3}\) Wed</td><td>·</td><td>·</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td></tr><tr><td>\({x_4}\) Thu</td><td>●</td><td>·</td><td>·</td><td>●</td><td>●</td><td>●</td><td>●</td></tr><tr><td>\({x_5}\) Fri</td><td>●</td><td>●</td><td>·</td><td>·</td><td>●</td><td>●</td><td>●</td></tr><tr><td>\({x_6}\) Sat</td><td>●</td><td>●</td><td>●</td><td>·</td><td>·</td><td>●</td><td>●</td></tr><tr><td>\({x_7}\) Sun</td><td>●</td><td>●</td><td>●</td><td>●</td><td>·</td><td>·</td><td>●</td></tr></tbody></table></div>
+<p>Each <strong>row</strong> shows the five days of a variable; each <strong>column</strong> is a constraint:</p>
+\[\min\; x_1 + x_2 + \dots + x_7\]
+\[\text{Wed:}\quad x_1 + x_2 + x_3 + x_6 + x_7 \ge 7\]
+\[\text{Sat:}\quad x_2 + x_3 + x_4 + x_5 + x_6 \ge 12\]
+<div data-widget="plan" data-kind="shift" data-need="6 5 7 6 9 12 10"></div>
+<h2 id="bound">A bound without computing</h2>
+<p>The week needs \(6 + 5 + 7 + 6 + 9 + 12 + 10 = 55\) guard-days and a person works 5: at least \(55/5 = 11\) people. Saturday alone needs 12. So there is no way below 12, and a schedule with 12 people is optimal. In topic 24 such bounds will be called duality.</p>
+<div class="callout warning" data-label="Fractions of people">
+<p>The linear model may suggest 2.33 people. Rounding up always gives a feasible schedule (the needs are ≥), but maybe not the best one. The fractional result is still valuable: a whole-number solution <em>cannot</em> be better. If the total is 22.33, a schedule with 23 people is certainly optimal.</p>
+</div>
+<h2 id="variants">Variations</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Wish</th><th>Change</th></tr></thead><tbody><tr><td>Weekend work is paid 50% more</td><td>the objective uses the weekly pay of each start: 5 days' pay for \({x_1}\), 5.5 for \({x_2}\), 6 for \({x_3}\)</td></tr><tr><td>There are part-timers</td><td>a second set of variables \({y_d}\), added to the constraints of the same days</td></tr><tr><td>At least 60% are full-time</td><td>a ratio constraint as in topic 3</td></tr><tr><td>The day is no cycle (morning–evening)</td><td>nobody starts in the last part; one variable in the first constraint</td></tr></tbody></table></div>
+<div data-widget="formulate" data-case="desk"></div>
+<div class="quiz" data-answer="2">
+<p>There are six parts in a day, everyone stays for two in a row and the schedule goes on overnight (cyclic). The constraint of part 1?</p>
+<ol>
+<li data-why="Those starting in part 2 have not arrived in part 1.">\({x_1 + x_2 \ge b_1}\)</li>
+<li>\({x_6 + x_1 \ge b_1}\)</li>
+<li data-why="Those who started in part 6 are still there.">\({x_1 \ge b_1}\)</li>
+<li data-why="This counts everybody.">\({x_1 + x_2 + \dots + x_6 \ge b_1}\)</li>
+</ol>
+<div class="explain">Those starting in it and those who started one part before. In a cycle 6 comes before 1.</div>
+</div>
+<div data-widget="drill" data-topic="scheduling"></div>
+
+</div></main>
+</body>
+</html>

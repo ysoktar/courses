@@ -94,6 +94,13 @@ export const COURSES = [
     logo: '<path d="M4 4v20h20" stroke="var(--text-2)" stroke-width="1.800" fill="none" stroke-linecap="round"/><path d="M7 21L23 7" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/><g fill="var(--accent)"><circle cx="9" cy="16" r="1.900"/><circle cx="13" cy="19" r="1.900"/><circle cx="16.500" cy="10" r="1.900"/><circle cx="21" cy="12.500" r="1.900"/></g>',
   },
   {
+    id: "operations-research", code: "END 294", layout: "suffix", accent: ["#a3490f", "#f0a873"],
+    title: "Yöneylem Araştırması I", title_en: "Operations Research I", brand: "Yöneylem", brand_en: "Operations Research",
+    desc: "Modellemekten dualiteye yirmi yedi konu; yazdığınız modeli denetleyen, bölgeyi çizen ve simplex tablolarını adım adım kuran araçlarla.",
+    desc_en: "Twenty-seven topics from modelling to duality, with tools that check the model you write, draw the region and build the simplex tableaus step by step.",
+    logo: '<path d="M4 3.500V24h20.500" stroke="var(--text-2)" stroke-width="1.800" fill="none" stroke-linecap="round"/><path d="M4 9l8 1.500 6.500 6L20 24H4z" fill="var(--accent)" fill-opacity=".45" stroke="var(--accent)" stroke-width="1.800" stroke-linejoin="round"/><path d="M13 5l11 10" stroke="var(--accent)" stroke-width="1.800" stroke-dasharray="3 2.500" stroke-linecap="round"/><circle cx="18.500" cy="16.500" r="2.300" fill="var(--accent)"/>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

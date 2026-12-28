@@ -1,5 +1,5 @@
 // Bounds on tails, sums of many draws, and the distributions of what a sample tells.
-import * as D from "./dist.js";
+import * as D from "../../../shared/js/stats/dist.js";
 /** The bounds on P(X ≥ a): each null where it says nothing. mgf: ln E[e^(sX)] */
 export function bounds(d, a, lnM, sMax = Infinity) {
   const out = { exact: d.discrete ? 1 - d.cdf(Math.ceil(a - 1e-9) - 1) : 1 - d.cdf(a) };

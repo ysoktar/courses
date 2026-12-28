@@ -1,10 +1,10 @@
 // Two continuous variables, functions of a variable, sums, and how two variables move together.
 import { h, t, fix, tool, slider, select, choice, stats, show, chart, sample } from "../../../shared/js/ui.js";
-import { integral } from "../lib/num.js";
-import * as D from "../lib/dist.js";
+import { integral } from "../../../shared/js/stats/num.js";
+import * as D from "../../../shared/js/stats/dist.js";
 import { PLANES, CUTS } from "../lib/planes.js";
 import { GS, XS, imageDensity, parts } from "../lib/derived.js";
-import { bars, fmt, pr, s, shape } from "./plot.js";
+import { bars, fmt, pr, s, shape } from "../../../shared/js/stats/plot.js";
 
 /** P of a cut, by adding up slices. */
 export const massOf = (pl, cut, c) => integral((x) => { const [a, b] = cut.keep(x, c)(...pl.y(x)); return b > a ? integral((y) => pl.f(x, y), a, b, 2) : 0; }, ...pl.x, 400);

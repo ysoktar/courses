@@ -1,9 +1,9 @@
 // Tail bounds, the law of large numbers and the central limit theorem.
 import { h, t, fix, tool, slider, select, choice, field, button, stats, show, chart } from "../../../shared/js/ui.js";
-import * as D from "../lib/dist.js";
-import { Phi } from "../lib/num.js";
+import * as D from "../../../shared/js/stats/dist.js";
+import { Phi } from "../../../shared/js/stats/num.js";
 import { BASES, BOUNDED, bounds, momentsOf, sumOf } from "../lib/limits.js";
-import { bars, fmt, pr } from "./plot.js";
+import { bars, fmt, pr } from "../../../shared/js/stats/plot.js";
 
 /** Markov, Chebyshev and Chernoff against the truth. */
 export function tails(host) {

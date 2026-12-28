@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { EXAMS } from "../../../site/probability/js/mock-data.js";
 import { NAV } from "../../../site/probability/js/nav.js";
-import * as D from "../../../site/probability/js/lib/dist.js";
-import { choose, integral, Phi } from "../../../site/probability/js/lib/num.js";
+import * as D from "../../../site/shared/js/stats/dist.js";
+import { choose, integral, Phi } from "../../../site/shared/js/stats/num.js";
 
 const PAGES = new Map(NAV.flatMap((p) => p.items).map((p) => [p.id, p]));
 for (const [name, exam] of Object.entries(EXAMS)) {

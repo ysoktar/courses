@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The method of maximum likelihood · Probability and Statistics II</title>
+<meta name="description" content="The parameter that makes the observed data most likely; four steps and a case where derivatives fail.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="likelihood">
+<main><div class="content">
+
+<h1>The method of maximum likelihood</h1>
+<p class="lead">A coin gave three heads in four tosses. Is the probability of heads 0.2 or 0.75? Both are possible, but the second makes what you saw far less surprising. That is the whole idea: choose the parameter that explains the data best.</p>
+<div class="callout goals"><ul>
+<li>write down the likelihood function of a model</li>
+<li>find the maximum likelihood estimate in four steps</li>
+<li>recognise the case where differentiating does not help</li>
+</ul></div>
+<h2 id="idea">The likelihood function</h2>
+<div class="formula"><div class="formula-name">For independent observations</div>
+\[L(\theta) = f(x_1; \theta)\,f(x_2; \theta)\cdots f(x_n; \theta) = \prod_{i=1}^n f(x_i; \theta)\]
+</div>
+<p>It is the formula of the joint density, but seen the other way round: the \(x\)'s are now <em>known numbers</em> and \(\theta\) is the variable. \(L\) is not a probability distribution; its area over \(\theta\) need not be 1.</p>
+<div class="callout example" data-label="The coin">
+<p>Three heads, one tail: \(L(p) = p^3(1 - p)\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>\(p\)</th><th>0.2</th><th>0.4</th><th>0.6</th><th>0.7</th><th>0.75</th><th>0.8</th></tr></thead><tbody><tr><td>\(L(p)\)</td><td>0.0064</td><td>0.0384</td><td>0.0864</td><td>0.1029</td><td><strong>0.1055</strong></td><td>0.1024</td></tr></tbody></table></div>
+</div>
+<h2 id="steps">Four steps</h2>
+<ol><li>Write down \(L(\theta)\).</li><li>Take the logarithm. \(\ln\) is increasing, so the peak stays where it is, and the product becomes a sum.</li><li>Set the derivative with respect to \(\theta\) to zero and solve.</li><li>Is it really a maximum? Is the second derivative negative, or does the first go from plus to minus?</li></ol>
+<div class="callout example" data-label="The mean of an exponential">
+<p>\(f(x) = \frac1\lambda e^{-x/\lambda}\):</p>
+\[L(\lambda) = \lambda^{-n}e^{-\sum x_i/\lambda} \;\Rightarrow\; \ln L = -n\ln\lambda - \frac{\sum x_i}{\lambda} \;\Rightarrow\; \frac{d\ln L}{d\lambda} = -\frac n\lambda + \frac{\sum x_i}{\lambda^2} = 0 \;\Rightarrow\; \hat\lambda = \frac{\sum x_i}{n} = \bar x\]
+<p>The derivative can be written \(\frac{n}{\lambda^2}(\bar x - \lambda)\): positive for \(\lambda < \bar x\), negative after. A peak.</p>
+</div>
+<div class="callout example" data-label="The power density">
+<p>\(f(x) = \theta x^{\theta - 1}\), \(0 < x < 1\). Data: 0.7, 0.9, 0.5, 0.8.</p>
+\[\ln L = n\ln\theta + (\theta - 1)\sum\ln x_i, \qquad \frac n\theta + \sum\ln x_i = 0 \;\Rightarrow\; \hat\theta = -\frac{n}{\sum\ln x_i} = \frac{4}{1.378} \approx 2.90\]
+<p>The \(\ln x_i\) are negative, so the result is positive; losing the sign is the most common slip.</p>
+</div>
+<div data-widget="likelihood" data-models="exponential,power,bernoulli,geometric,poisson"></div>
+<details class="disclosure"><summary>Discrete models: Bernoulli, Poisson, geometric</summary><div class="disclosure-body">
+\[\text{Bernoulli: } \ln L = s\ln p + (n - s)\ln(1 - p),\ s = \textstyle\sum x_i \;\Rightarrow\; \frac sp = \frac{n - s}{1 - p} \;\Rightarrow\; \hat p = \frac sn = \bar x\]
+\[\text{Poisson: } \ln L = -n\lambda + s\ln\lambda - \textstyle\sum\ln x_i! \;\Rightarrow\; \hat\lambda = \bar x\]
+\[\text{Geometric: } \ln L = n\ln p + (s - n)\ln(1 - p) \;\Rightarrow\; \hat p = \frac ns = \frac1{\bar x}\]
+</div></details>
+<h2 id="two">Two parameters: the normal distribution</h2>
+\[\ln L = -\frac n2\ln(2\pi) - \frac n2\ln\sigma^2 - \frac{1}{2\sigma^2}\sum(x_i - \mu)^2\]
+<p>The derivative with respect to \(\mu\) gives \(\hat\mu = \bar x\). With respect to \(\sigma^2\) (the variable is \(\sigma^2\), not \(\sigma\)):</p>
+\[-\frac{n}{2\sigma^2} + \frac{\sum(x_i - \bar x)^2}{2\sigma^4} = 0 \;\Rightarrow\; \hat\sigma^2 = \frac1n\sum(x_i - \bar x)^2\]
+<p>The denominator is \(n\), not \(n - 1\): maximum likelihood need not be <a href="unbiased.en.html">unbiased</a>.</p>
+<h2 id="edge">Where the derivative fails</h2>
+<p>\(X_i \sim U(0, \theta)\): \(f(x) = \frac1\theta\), but only for \(0 < x < \theta\). Hence</p>
+\[L(\theta) = \begin{cases}\theta^{-n}, & \theta \ge \max x_i\\[2pt] 0, & \theta < \max x_i\end{cases}\]
+<p>The derivative of \(\theta^{-n}\) is nowhere zero. As the function only falls, its maximum is at the <em>smallest</em> \(\theta\) allowed: \(\hat\theta = \max x_i\). The rule: <strong>if the range depends on the parameter, draw first</strong>.</p>
+<div data-widget="likelihood" data-models="uniform,triangle"></div>
+<h2 id="invariance">Invariance</h2>
+<p>If \(\hat\theta\) is the maximum likelihood estimate of \(\theta\), then \(g(\hat\theta)\) is that of \(g(\theta)\). For the exponential \(\hat\lambda = \bar x\); so the estimate of the probability of lasting more than 100 hours is \(e^{-100/\bar x}\). No new derivative is needed.</p>
+<div class="quiz" data-answer="1">
+<p>\(f(x) = \frac{2x}{\theta^2}\), \(0 < x < \theta\). Data 3, 5, 2, 4. The maximum likelihood estimate of \(\theta\)?</p>
+<ol>
+<li>5</li>
+<li data-why="3x̄/2 is the estimate by moments.">5.25</li>
+<li data-why="The maximum can sit on the boundary even if the derivative is never zero.">None; the derivative is never zero</li>
+</ol>
+<div class="explain">\(L \propto \theta^{-2n}\) falls, and \(\theta \ge \max x_i = 5\) is required.</div>
+</div>
+<div data-widget="drill" data-topic="likelihood"></div>
+
+</div></main>
+</body>
+</html>

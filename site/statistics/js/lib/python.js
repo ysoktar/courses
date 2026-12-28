@@ -1,0 +1,3 @@
+// Python → coloured parts, line by line: [[class, text], …] with the classes of the code blocks.
+const RE = /(#.*$)|("[^"]*"|'[^']*')|(\d+(?:\.\d+)?)|([A-Za-z_]\w*)|([\s\S])/g, KEY = new Set(["import", "as", "from", "for", "in", "if", "else", "def", "return", "lambda", "and", "or", "not"]), CONST = new Set(["True", "False", "None"]);
+export const highlight = (source) => source.split("\n").map((line) => { const out = []; for (const m of line.matchAll(RE)) { const c = m[1] ? "c" : m[2] ? "s" : m[3] ? "n" : m[4] ? (KEY.has(m[4]) ? "k" : CONST.has(m[4]) ? "a" : line[m.index + m[4].length] === "(" ? "m" : "") : "", last = out.at(-1); if (last?.[0] === c) last[1] += m[0]; else out.push([c, m[0]]); } return out; });

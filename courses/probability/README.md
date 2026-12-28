@@ -22,14 +22,13 @@ site/probability/
   <page>.html, <page>.en.html   the pages
   js/nav.js                     every page in reading order
   js/lib/                       no drawing here
-    num         gamma, beta and Φ functions, roots, integrals, exact fractions
-    dist        the distributions: p, cdf, mean, variance, draws; quantiles
     experiments, networks       simulated questions; systems of parts
     planes, derived, limits     regions on the plane; Y = g(X); tail bounds and sums of n terms
     infer       samples, likelihoods, tests of a mean, errors of a threshold
   js/tools/                     what a page shows; loaded when a <div data-widget="name"> comes into view (js/widgets.js)
   js/drill-data.js              question generators; `check` works each answer out a second way
   js/mock-data.js, js/glossary-data.js
+site/shared/js/stats/           num (gamma, beta and Φ, roots, integrals, exact fractions), dist (the distributions), plots; shared with site/statistics
 courses/probability/test/       tests: known table values, sums and simulations, the numbers printed on the pages
 courses/probability/journeys.mjs   walk-throughs in a browser
 ```

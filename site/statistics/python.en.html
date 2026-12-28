@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Describing data with Python · Probability and Statistics II</title>
+<meta name="description" content="A first look with pandas and seaborn: describe, groupby, histograms, box plots.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="python">
+<main><div class="content">
+
+<h1>Describing data with Python</h1>
+<p class="lead">Working by hand teaches what a measure is; for a table of sixty rows we leave the work to a library. pandas holds the table, seaborn draws it. The hard part is not the command but the question to put to its output.</p>
+<div class="callout goals"><ul>
+<li>read a CSV file and carry out the first five-minute check</li>
+<li>interpret the output of describe, value_counts and groupby</li>
+<li>draw histograms, box plots and scatter plots in code</li>
+</ul></div>
+<h2 id="start">Getting started</h2>
+<p>You can try the code in any notebook (Jupyter, Colab).</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">import</i> pandas <i class="j-k">as</i> pd</span><span class="jl"><i class="j-k">import</i> seaborn <i class="j-k">as</i> sns</span><span class="jl"><i class="j-k">import</i> matplotlib.pyplot <i class="j-k">as</i> plt</span><span class="jl">​</span><span class="jl">df = pd.<i class="j-m">read_csv</i>(<i class="j-s">"teslimat.csv"</i>)   <i class="j-c"># the first line of the file holds the column names</i></span><span class="jl">df.shape                           <i class="j-c"># (rows, columns)</i></span><span class="jl">df.<i class="j-m">head</i>()                          <i class="j-c"># the first five records</i></span></code></pre>
+<h2 id="tour">A data set in nine commands</h2>
+<p>Choose them in order. For each output ask “what have I learnt?” before reading the comment below it.</p>
+<div data-widget="pandas" data-op="head"></div>
+<div class="callout key" data-label="The order of exploration">
+<ol><li><strong>Size and types</strong>: how many rows, which columns are numbers, which are text?</li><li><strong>Missing values</strong>: <code>df.isna().sum()</code></li><li><strong>One variable</strong>: the shape, centre and ends of its distribution.</li><li><strong>Two variables</strong>: compare groups or draw a scatter plot.</li><li><strong>The question</strong>: could the difference you see be chance? That is what <a href="testing.en.html">tests</a> answer.</li></ol>
+</div>
+<h2 id="same">Why is my number different?</h2>
+<ul><li><strong>Variance</strong>: <code>df["sure"].var()</code> divides by \(n - 1\) (sample). NumPy's <code>np.var(x)</code> divides by \(n\); for \(n - 1\) write <code>np.var(x, ddof=1)</code>.</li><li><strong>Quartiles</strong>: pandas <em>interpolates</em> at position \(q(n - 1)\) of the sorted data; we take the medians of the halves. For large data the difference vanishes.</li></ul>
+<div data-widget="quartiles"></div>
+<h2 id="own">Your own calculation in ten lines</h2>
+<p>Write it yourself once before trusting the ready-made function:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">def</i> <i class="j-m">summary</i>(x):</span><span class="jl">    n = <i class="j-m">len</i>(x)</span><span class="jl">    mean = <i class="j-m">sum</i>(x) / n</span><span class="jl">    s2 = <i class="j-m">sum</i>((v - mean) ** <i class="j-n">2</i> <i class="j-k">for</i> v <i class="j-k">in</i> x) / (n - <i class="j-n">1</i>)</span><span class="jl">    y = <i class="j-m">sorted</i>(x)</span><span class="jl">    mid = n // <i class="j-n">2</i></span><span class="jl">    median = y[mid] <i class="j-k">if</i> n % <i class="j-n">2</i> == <i class="j-n">1</i> <i class="j-k">else</i> (y[mid - <i class="j-n">1</i>] + y[mid]) / <i class="j-n">2</i></span><span class="jl">    <i class="j-k">return</i> {<i class="j-s">"n"</i>: n, <i class="j-s">"mean"</i>: mean, <i class="j-s">"median"</i>: median, <i class="j-s">"s"</i>: s2 ** <i class="j-n">0.5</i>}</span><span class="jl">​</span><span class="jl"><i class="j-m">summary</i>([<i class="j-n">4</i>, <i class="j-n">7</i>, <i class="j-n">8</i>, <i class="j-n">10</i>, <i class="j-n">11</i>, <i class="j-n">15</i>, <i class="j-n">22</i>])   <i class="j-c"># mean 11, median 10, s ≈ 5.94</i></span></code></pre>
+<div class="callout warning" data-label="Three common mistakes">
+<ul><li>Drawing two charts before <code>plt.show()</code>: they land on top of each other. Put <code>plt.figure()</code> between them.</li><li>Numbers read as text: for files with decimal commas use <code>pd.read_csv(..., sep=";", decimal=",")</code>.</li><li>Dropping missing values silently: always check how many rows <code>dropna()</code> took away.</li></ul>
+</div>
+<div class="quiz" data-answer="2">
+<p>In the output of <code>describe()</code> a column has mean = 48, 50% = 21, max = 2900. What do you do first?</p>
+<ol>
+<li data-why="The mean is more than twice the median: a few values are pulling it.">Put the mean into the report</li>
+<li>Look at the largest values and draw the distribution</li>
+<li data-why="Never before you know why it is there.">Delete the 2900</li>
+</ol>
+<div class="explain"><code>df.nlargest(5, "x")</code> and a histogram: is it an error or a naturally long tail?</div>
+</div>
+<div data-widget="drill" data-topic="python"></div>
+
+</div></main>
+</body>
+</html>

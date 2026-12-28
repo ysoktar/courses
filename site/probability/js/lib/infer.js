@@ -1,5 +1,5 @@
 // Estimates, intervals and tests, as numbers.
-import * as D from "./dist.js";
+import * as D from "../../../shared/js/stats/dist.js";
 export const mean = (x) => x.reduce((a, b) => a + b, 0) / x.length;
 export const variance = (x) => { const m = mean(x); return x.reduce((a, b) => a + (b - m) ** 2, 0) / (x.length - 1); };
 /** Models with one parameter: ln L, its best value, and the range worth drawing. */

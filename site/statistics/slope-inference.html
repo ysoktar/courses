@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eğim üzerine çıkarım ve öngörü · Olasılık ve İstatistik II</title>
+<meta name="description" content="Eğim testi, güven bandı, öngörü bandı, artıkların denetimi.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="slope-inference">
+<main><div class="content">
+
+<h1>Eğim üzerine çıkarım ve öngörü</h1>
+<p class="lead">Başka altı teslimat ölçseydik başka bir eğim bulurduk. O hâlde eğimin de bir standart hatası, bir güven aralığı ve bir testi var. Yeni olan tek şey, bir <em>doğrunun</em> çevresindeki belirsizliktir.</p>
+<div class="callout goals"><ul>
+<li>Eğimin sıfırdan farklı olup olmadığını sınamak</li>
+<li>Ortalama için bant ile tek gözlem için bandı ayırmak</li>
+<li>Artıklara bakıp varsayımları denetlemek</li>
+</ul></div>
+<h2 id="s">Artıkların yayılımı</h2>
+\[s^2 = \frac{\text{AKT}}{n - 2} \qquad \text{(iki sayı tahmin edildi: b₀ ve b₁)}\]
+<p>\(s\), noktaların doğrudan tipik uzaklığıdır ve \(y\)'nin birimini taşır. Altı teslimatta \(s^2 = 6,738/4 = 1,685\), \(s = 1,30\) dakika.</p>
+<h2 id="slope">Eğim testi</h2>
+<div class="formula"><div class="formula-name">Eğimin standart hatası ve testi</div>
+\[\operatorname{se}(b_1) = \frac{s}{\sqrt{S_{xx}}}, \quad S_{xx} = \sum(x_i - \bar x)^2; \qquad t = \frac{b_1 - \beta_{1,0}}{\operatorname{se}(b_1)}, \quad \nu = n - 2\]
+</div>
+<div class="callout example" data-label="Uzaklık gerçekten etkili mi?">
+<p>\(H_0: \beta_1 = 0\) (uzaklığın doğrusal etkisi yok). \(\operatorname{se}(b_1) = 1,298/\sqrt{42} = 0,200\).</p>
+\[t = \frac{3,881}{0,200} = 19,4 > t_{0,025, 4} = 2,776 \;\Rightarrow\; H_0 \text{ reddedilir}\]
+\[\beta_1 \in 3,881 \pm 2,776\cdot 0,200 = 3,881 \pm 0,556: \quad 3,32 < \beta_1 < 4,44\]
+</div>
+<p>Eğimi daha iyi bilmek istiyorsanız \(S_{xx}\)'i büyütün: ölçümleri \(x\) ekseninde <em>yayın</em>. Hepsi 6–8 km arasındaki kırk teslimat, 3–11 km'ye yayılmış on teslimattan daha az şey öğretebilir.</p>
+<h2 id="bands">İki bant</h2>
+<div class="formula"><div class="formula-name">x* noktasında</div>
+\[\text{ortalama y: } \hat y \pm t\,s\sqrt{\frac1n + \frac{(x^* - \bar x)^2}{S_{xx}}}, \qquad \text{tek bir y: } \hat y \pm t\,s\sqrt{1 + \frac1n + \frac{(x^* - \bar x)^2}{S_{xx}}}\]
+</div>
+<div data-widget="regress" data-show="bands" data-data="3 5 6 8 9 11 | 21 29 31 42 43 52" data-at="7" data-x="km" data-x-en="km" data-y="dakika" data-y-en="minutes"></div>
+<p>7 km için: “bu uzaklıktaki teslimatların <em>ortalaması</em>” 36,3 ± 1,5 dakika; “<em>benim</em> teslimatım” 36,3 ± 3,9 dakika. Fark, köklü ifadedeki 1'dir: tek bir gözlemin kendi \(\varepsilon\)'u. Veri ne kadar çoğalırsa çoğalsın ikinci bant \(\pm t\,s\)'nin altına inmez.</p>
+<p>İki bant da \(\bar x\)'te en dar, uçlarda geniştir: doğru \((\bar x, \bar y)\) çevresinde döner ve hata uçlarda büyür.</p>
+<h2 id="residuals">Varsayımlar ve artıklar</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Varsayım</th><th>Artık grafiğinde bozulduğu</th><th>Çare</th></tr></thead><tbody><tr><td>ilişki doğrusal</td><td>yay biçimi</td><td><a href="nonlinear.html">eğri model</a></td></tr><tr><td>yayılım sabit</td><td>huni</td><td>\(\ln y\) almak</td></tr><tr><td>hatalar bağımsız</td><td>zamana göre dalga</td><td>zaman serisi yöntemleri</td></tr><tr><td>hatalar normal</td><td>bir iki dev artık</td><td>noktayı inceleyin</td></tr></tbody></table></div>
+<p>Aşağıdaki verinin \(R^2\)'si 0,97; yine de doğru yanlış modeldir. Artıklara bakın.</p>
+<div data-widget="regress" data-show="residuals" data-data="1 2 3 4 5 6 7 8 | 4.1 5.2 7.0 9.1 12.2 15.0 19.1 23.2" data-title="Yüksek R², yanlış model"></div>
+<div class="quiz" data-answer="1">
+<p>\(n = 200\) gözlemde \(b_1 = 0,02\), \(\operatorname{se}(b_1) = 0,005\), \(R^2 = 0,07\). Doğru yorum?</p>
+<ol>
+<li>İlişki var ama zayıf: tek bir y'yi öngörmeye yaramaz</li>
+<li data-why="t = 4: eğim sıfırdan açıkça farklı.">R² küçük olduğundan ilişki yok</li>
+<li data-why="Değişimin %93'ü açıklanmıyor.">t büyük olduğundan öngörüler isabetlidir</li>
+</ol>
+<div class="explain">\(t = 0,02/0,005 = 4\) ilişkinin <em>varlığını</em>, \(R^2\) ise <em>gücünü</em> anlatır.</div>
+</div>
+<div data-widget="drill" data-topic="slope-inference"></div>
+
+</div></main>
+</body>
+</html>

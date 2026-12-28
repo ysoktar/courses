@@ -1,4 +1,4 @@
-// Numbers the course needs: special functions, integrals, roots, exact fractions. No drawing here.
+// Numbers the probability and statistics courses need: special functions, integrals, roots, exact fractions. No drawing here.
 const LANCZOS = [676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
 /** ln Γ(x) for x > 0. */
 export function lgamma(x) {

@@ -1,5 +1,5 @@
 // Experiments a page can repeat: how to run one trial, and the exact probability of the event it asks for.
-import { choose } from "./num.js";
+import { choose } from "../../../shared/js/stats/num.js";
 
 const roll = (r, n = 6) => 1 + Math.floor(r() * n), shuffled = (r, n) => { const a = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const same = (text) => [text, text];

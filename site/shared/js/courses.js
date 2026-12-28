@@ -136,6 +136,13 @@ export const COURSES = [
     logo: '<path d="M4 24h20" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round"/><path d="M7 21v-5M12.500 21v-8M18 21v-11" stroke="var(--text-2)" stroke-width="3"/><path d="M4 12.500C10 11 16 8 23.500 3.500" fill="none" stroke="var(--accent)" stroke-width="2.400" stroke-linecap="round"/><circle cx="23.500" cy="4" r="2.600" fill="var(--accent)"/>',
   },
   {
+    id: "calculus-1", code: "MAT 101", layout: "suffix", accent: ["#2f5d8a", "#9cc3ea"],
+    title: "Matematik I", title_en: "Calculus I", brand: "Matematik I", brand_en: "Calculus I",
+    desc: "Limitten türeve, türevden integrale kırk bir konu; grafikleri sürükleyerek görün, türevi adım adım açın, cevabı formül olarak yazıp denetleyin.",
+    desc_en: "Forty-one topics from limits to derivatives to integrals; drag the graphs, open a derivative step by step, type your answer as a formula and have it checked.",
+    logo: '<path d="M4 24h20M6 25V4" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round"/><path d="M6 21C12 21 12 8 23 7" fill="none" stroke="var(--accent)" stroke-width="2.400" stroke-linecap="round"/><path d="M8.500 21.500L20 5.500" stroke="var(--text-2)" stroke-width="1.600" stroke-linecap="round"/><circle cx="14" cy="13.800" r="2.400" fill="var(--accent)"/>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

@@ -68,7 +68,7 @@ export function choice({ label, options, value, onChange }) {
 export function field({ label, value = "", number = false, width = 9, onInput }) {
   const input = h("input", { type: "text", value: number && typeof value === "number" ? (EN ? String(value) : String(value).replace(".", ",")) : value, inputmode: number ? "text" : null, autocomplete: "off", autocapitalize: "off", spellcheck: "false", style: { width: `${width}em` } });
   const read = () => (number ? parseNum(input.value) : input.value);
-  input.addEventListener("input", () => { input.toggleAttribute("aria-invalid", number && Number.isNaN(read())); onInput?.(read()); });
+  input.addEventListener("input", () => { if (number && Number.isNaN(read())) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid"); onInput?.(read()); });
   return { el: h("label", { class: "ctl ctl-field" }, h("span", { class: "ctl-label" }, label), input), input, get value() { return read(); }, set value(v) { input.value = v; } };
 }
 export const button = (text, onClick, cls = "") => h("button", { type: "button", class: `btn ${cls}`.trim(), onclick: onClick }, text);

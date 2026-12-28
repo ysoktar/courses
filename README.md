@@ -22,6 +22,7 @@
 | Yapay Zekâ (YAP 441) | [`/artificial-intelligence/`](https://ysoktar.github.io/courses/artificial-intelligence/) | TR, EN |
 | Atatürk İlkeleri ve İnkılap Tarihi II (AİT 202) | [`/revolution-history/`](https://ysoktar.github.io/courses/revolution-history/) | TR, EN |
 | Finansa Giriş (İŞL 161) | [`/finance/`](https://ysoktar.github.io/courses/finance/) | TR, EN |
+| Matematik I (MAT 101) | [`/calculus-1/`](https://ysoktar.github.io/courses/calculus-1/) | TR, EN |
 | İspanyolca (İSP 001–004) | [`/spanish/`](https://ysoktar.github.io/courses/spanish/) | TR |
 
 Bütün derslerde ortak: tek arama (`/`), her sayfada ders menüsü, dersler arasında korunan dil ve tema, kalınan yer,

@@ -59,6 +59,7 @@ const TERMS = {
   "artificial-intelligence": (lang) => lectureTerms("artificial-intelligence", lang),
   "revolution-history": (lang) => lectureTerms("revolution-history", lang),
   finance: (lang) => lectureTerms("finance", lang),
+  "calculus-1": (lang) => lectureTerms("calculus-1", lang),
   spanish: async () => {
     const { vocabulary, verbs } = await load("spanish/content.js");
     const seen = new Set(), out = [];

@@ -83,7 +83,7 @@ export function molarmass(host) {
           h("tbody", {}, [...f.atoms].map(([k, n]) => h("tr", {}, [`${k} (${t(elementOf(k).tr, elementOf(k).en)})`, String(n), fix(elementOf(k).mass, 3), fix(n * elementOf(k).mass, 2), fix(pct.get(k), 1)].map((c) => h("td", {}, c))))))));
       paintAmount();
     } catch (e) {
-      input.input.setAttribute("aria-invalid", "");
+      input.input.setAttribute("aria-invalid", "true");
       show(table, h("p", { class: "say no" }, t(`Formül anlaşılmadı: “${e.message}”. Büyük harflere dikkat: CO karbonmonoksit, Co kobalt.`, `The formula was not understood: “${e.message}”. Mind the capitals: CO is carbon monoxide, Co is cobalt.`)));
       show(amounts);
     }

@@ -19,7 +19,7 @@ export function articleHtml(course, id, lang) {
 const KATEX_CSS = '<link rel="stylesheet" href="../shared/vendor/katex/katex.min.css">';
 const OWN_CSS = '<link rel="stylesheet" href="css/style.css">';
 /** Courses whose formulas are typeset here, so their readers get them without running KaTeX in the browser. */
-const TYPESET = { "machine-learning": {}, chemistry: { comma: true }, combinatorics: {}, finance: { comma: true }, java: { comma: true }, "data-structures": { comma: true }, "systems-programming": { comma: true }, algorithms: { comma: true }, probability: { comma: true }, statistics: { comma: true }, "operations-research": { comma: true }, "operations-research-2": { comma: true }, "artificial-intelligence": { comma: true } };
+const TYPESET = { "machine-learning": {}, chemistry: { comma: true }, combinatorics: {}, finance: { comma: true }, "calculus-1": { comma: true }, java: { comma: true }, "data-structures": { comma: true }, "systems-programming": { comma: true }, algorithms: { comma: true }, probability: { comma: true }, statistics: { comma: true }, "operations-research": { comma: true }, "operations-research-2": { comma: true }, "artificial-intelligence": { comma: true } };
 function typesetPage(html, where, { comma = false }) {
   const warn = console.warn;
   console.warn = () => {}; // "No character metrics for 'ç'": the browser draws it from the fallback font, which is fine

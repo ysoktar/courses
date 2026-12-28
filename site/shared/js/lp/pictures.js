@@ -23,7 +23,7 @@ export function editor({ value, onChange, rows = 5, label = t("Model", "Model"),
   if (!EN) area.value = area.value.replace(/(\d)\.(\d)/g, "$1,$2");
   const fit = () => { area.rows = Math.max(rows, area.value.split("\n").length); };
   fit();
-  const read = () => { fit(); try { const m = parse(area.value); if (n && m.names.length !== n) throw new RangeError(t(`Bu araç ${n} değişkenli modelleri çizer.`, `This tool draws models with ${n} variables.`)); if (m.names.length > 9 || m.rows.length > 9) throw new RangeError(t("En çok 9 değişken ve 9 kısıt.", "At most 9 variables and 9 constraints.")); area.removeAttribute("aria-invalid"); err.textContent = ""; return m; } catch (e) { const text = message(e) ?? (e instanceof RangeError && e.message); if (!text) throw e; area.setAttribute("aria-invalid", ""); err.textContent = text; return null; } };
+  const read = () => { fit(); try { const m = parse(area.value); if (n && m.names.length !== n) throw new RangeError(t(`Bu araç ${n} değişkenli modelleri çizer.`, `This tool draws models with ${n} variables.`)); if (m.names.length > 9 || m.rows.length > 9) throw new RangeError(t("En çok 9 değişken ve 9 kısıt.", "At most 9 variables and 9 constraints.")); area.removeAttribute("aria-invalid"); err.textContent = ""; return m; } catch (e) { const text = message(e) ?? (e instanceof RangeError && e.message); if (!text) throw e; area.setAttribute("aria-invalid", "true"); err.textContent = text; return null; } };
   area.addEventListener("input", () => { const m = read(); if (m) onChange(m); });
   return { el: h("div", { class: "ctl ctl-area" }, h("span", { class: "ctl-label" }, label), area, err), read, area, set value(v) { area.value = v; } };
 }

@@ -1,7 +1,7 @@
 // The names of the rules used in a derivative, and the derivative as a list of steps
-import { h, t } from "../../../shared/js/ui.js";
-import { tex, isNum } from "../../../shared/js/calc/expr.js";
-import { m } from "../../../shared/js/calc/math.js";
+import { h, t } from "../ui.js";
+import { tex, isNum } from "./expr.js";
+import { m } from "./math.js";
 
 const NAMES = { constant: ["sabitin türevi 0", "a constant has derivative 0"], variable: ["x'in türevi 1", "the derivative of x is 1"], power: ["kuvvet kuralı", "power rule"], multiple: ["sabit çarpan dışarı", "constant factor comes out"], sum: ["toplam: terim terim", "sum: term by term"], product: ["çarpım kuralı", "product rule"], quotient: ["bölüm kuralı", "quotient rule"], exp: ["üstel fonksiyon", "exponential function"], function: ["bilinen türev", "known derivative"], general: ["logaritmik türev: tabanda da üste de x var", "logarithmic differentiation: x in base and exponent"] };
 export const ruleName = (s) => `${t(...NAMES[s.rule])}${s.chain ? t(" + zincir kuralı", " + chain rule") : ""}`;

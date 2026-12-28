@@ -143,6 +143,13 @@ export const COURSES = [
     logo: '<path d="M4 24h20M6 25V4" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round"/><path d="M6 21C12 21 12 8 23 7" fill="none" stroke="var(--accent)" stroke-width="2.400" stroke-linecap="round"/><path d="M8.500 21.500L20 5.500" stroke="var(--text-2)" stroke-width="1.600" stroke-linecap="round"/><circle cx="14" cy="13.800" r="2.400" fill="var(--accent)"/>',
   },
   {
+    id: "calculus-2", code: "MAT 102", layout: "suffix", accent: ["#1d6276", "#8fcbe0"],
+    title: "Matematik II", title_en: "Calculus II", brand: "Matematik II", brand_en: "Calculus II",
+    desc: "Dönel cisimlerden serilere, yüzeylerden katlı integrallere otuz yedi konu; cisimleri döndürün, serileri toplayın, cevabı formül olarak yazıp denetleyin.",
+    desc_en: "Thirty-seven topics from solids of revolution to series, surfaces and multiple integrals; turn the solids, add up the series, type your answer as a formula and have it checked.",
+    logo: '<path d="M14 4v13M14 17L4 23M14 17l10 6" stroke="var(--text-2)" stroke-width="1.800" stroke-linecap="round" fill="none"/><path d="M5.500 9c2.500 9 14.500 9 17 0" fill="none" stroke="var(--accent)" stroke-width="2.400" stroke-linecap="round"/><ellipse cx="14" cy="9" rx="8.500" ry="2.800" fill="none" stroke="var(--accent)" stroke-width="2"/>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

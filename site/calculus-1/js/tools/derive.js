@@ -6,7 +6,7 @@ import { live, plane } from "../../../shared/js/calc/plane.js";
 import { m, n, nt } from "../../../shared/js/calc/math.js";
 import { randomFrom } from "../../../shared/js/practice.js";
 import { shuffle } from "../../../shared/js/questions.js";
-import { stepList } from "../lib/words.js";
+import { stepList } from "../../../shared/js/calc/words.js";
 
 const sgn = (v, s = "") => (Math.abs(v) < 5e-4 ? "" : ` ${v > 0 ? "+" : "-"} ${n(Math.abs(v), 3)}${s}`);
 /** y = k(x − a) + b as y = kx + c */

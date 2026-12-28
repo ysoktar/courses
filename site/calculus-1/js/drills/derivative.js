@@ -1,6 +1,6 @@
 // Topics 13–29: derivatives and what they are good for
-import { C, F, G, M, T, b, choose, diff, form, fr, parse, sg, slope, t, tex, val } from "./ask.js";
-import { interval, union } from "../lib/set.js";
+import { C, F, G, M, T, b, choose, diff, form, fr, parse, sg, slope, t, tex, val } from "../../../shared/js/calc/ask.js";
+import { interval, union } from "../../../shared/js/calc/set.js";
 
 const INF = Infinity, D = (f) => tex(diff(parse(f))), F2 = (f) => tex(diff(diff(parse(f)))), fac = (p) => T(`x-${b(p)}`);
 const cases = (f, p, g, q) => `\\begin{cases} ${f}, & ${p} \\\\ ${g}, & ${q} \\end{cases}`;

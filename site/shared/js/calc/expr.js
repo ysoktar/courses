@@ -84,8 +84,9 @@ const NAMES = {
   ln: "ln", log: "log", exp: "exp", sqrt: "sqrt", "karekök": "sqrt", cbrt: "cbrt", abs: "abs",
 };
 const WORDS = [...Object.keys(NAMES), "pi"].sort((a, b) => b.length - a.length), SUPER = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+const GREEK = { theta: "θ", phi: "φ", rho: "ρ" };
 const INVERSE = { sin: "arcsin", cos: "arccos", tan: "arctan", cot: "arccot", sinh: "arsinh", cosh: "arcosh", tanh: "artanh" };
-/** Read a formula. Both decimal marks are understood; 2x, xsinx, sin 2x, sin^2 x, |x|, √x, x² too. vars: the letters allowed. Throws FormulaError. */
+/** Read a formula. Both decimal marks are understood; 2x, xsinx, sin 2x, sin^2 x, |x|, √x, x², n! too. vars: the letters allowed; θ, φ, ρ are typed theta, phi, rho. Throws FormulaError. */
 export function parse(text, vars = "x") {
   const s = String(text).replace(/[−–]/g, "-").replace(/[·×]/g, "*").replace(/[÷:]/g, "/").replace(/π/g, " pi ").replace(/\*\*/g, "^").replace(/√/g, " sqrt ").replace(/∛/g, " cbrt ").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (m) => `^${[...m].map((c) => SUPER.indexOf(c)).join("")} `).toLowerCase();
   const T = []; let i = 0;
@@ -94,12 +95,13 @@ export function parse(text, vars = "x") {
     if (/\s/.test(c)) { i++; continue; }
     const n = /^(\d+(?:[.,]\d+)?|[.,]\d+)/.exec(s.slice(i)); if (n) { T.push({ t: "n", v: Frac.of(n[0].replace(/^[.,]/, "0.")), at: i }); i += n[0].length; continue; }
     if (/\p{L}/u.test(c)) {
+      const g = Object.keys(GREEK).find((q) => vars.includes(GREEK[q]) && s.startsWith(q, i)); if (g) { T.push({ t: "a", x: v(GREEK[g]), at: i }); i += g.length; continue; }
       const w = WORDS.find((q) => s.startsWith(q, i));
       if (w) { T.push(w === "pi" ? { t: "a", x: PI, at: i } : { t: "f", f: NAMES[w], at: i }); i += w.length; continue; }
       if (vars.includes(c)) T.push({ t: "a", x: v(c), at: i }); else if (c === "e") T.push({ t: "a", x: E, at: i }); else throw new FormulaError("letter", s.slice(i).match(/^\p{L}+/u)[0]);
       i++; continue;
     }
-    if ("+-*/^()|[]_".includes(c)) { T.push({ t: c === "[" ? "(" : c === "]" ? ")" : c, at: i }); i++; continue; }
+    if ("+-*/^()|[]_!".includes(c)) { T.push({ t: c === "[" ? "(" : c === "]" ? ")" : c, at: i }); i++; continue; }
     throw new FormulaError("sign", c);
   }
   if (!T.length) throw new FormulaError("empty");
@@ -109,10 +111,9 @@ export function parse(text, vars = "x") {
   const sum = () => { let a = eat("-") ? neg(term()) : (eat("+"), term()); for (;;) { if (eat("+")) a = add(a, term()); else if (eat("-")) a = sub(a, term()); else return a; } };
   const term = () => { let a = unary(); for (;;) { if (eat("*")) a = mul(a, unary()); else if (eat("/")) { const d = unary(); if (isNum(d, 0)) throw new FormulaError("zero"); a = div(a, d); } else if (starts()) a = mul(a, power()); else return a; } };
   const unary = () => (eat("-") ? neg(unary()) : eat("+") ? unary() : power());
-  const power = () => { const a = atom(); return eat("^") ? pow(a, unary()) : a; };
+  const power = () => { let a = atom(); while (eat("!")) a = fn("fact", a); return eat("^") ? pow(a, unary()) : a; };
   // sin 2x: the argument is the numbers, letters and powers that follow, up to the next sign or function
-  const argument = () => { if (is("(") || is("|")) return power2(); let a = null; if (is("-")) { p++; return neg(argument()); } while (is("n") || is("a")) a = a ? mul(a, power()) : power(); if (!a) { if (is("f")) return atom(); throw new FormulaError("argument"); } return a; };
-  const power2 = () => atom();
+  const argument = () => { if (is("(") || is("|")) return atom(); let a = null; if (is("-")) { p++; return neg(argument()); } while (is("n") || is("a")) a = a ? mul(a, power()) : power(); if (!a) { if (is("f")) return atom(); throw new FormulaError("argument"); } return a; };
   const atom = () => {
     const q = T[p]; if (!q) throw new FormulaError("end");
     if (eat("n")) return num(q.v);
@@ -134,7 +135,7 @@ export function parse(text, vars = "x") {
 /* ---------- working out ---------- */
 const F1 = {
   sin: Math.sin, cos: Math.cos, tan: Math.tan, cot: (x) => 1 / Math.tan(x), sec: (x) => 1 / Math.cos(x), csc: (x) => 1 / Math.sin(x), arcsin: Math.asin, arccos: Math.acos, arctan: Math.atan, arccot: (x) => Math.PI / 2 - Math.atan(x), arcsec: (x) => Math.acos(1 / x), arccsc: (x) => Math.asin(1 / x),
-  sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh, coth: (x) => 1 / Math.tanh(x), sech: (x) => 1 / Math.cosh(x), csch: (x) => 1 / Math.sinh(x), arsinh: Math.asinh, arcosh: Math.acosh, artanh: Math.atanh, ln: (x) => (x > 0 ? Math.log(x) : NaN), abs: Math.abs,
+  sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh, coth: (x) => 1 / Math.tanh(x), sech: (x) => 1 / Math.cosh(x), csch: (x) => 1 / Math.sinh(x), arsinh: Math.asinh, arcosh: Math.acosh, artanh: Math.atanh, ln: (x) => (x > 0 ? Math.log(x) : NaN), abs: Math.abs, fact: (x) => { const k = Math.round(x); if (k < 0 || Math.abs(x - k) > 1e-9) return NaN; let p = 1; for (let i = 2; i <= k; i++) p *= i; return p; },
 };
 /** The formula as a function of its variables, in the order of `vars`; NaN where it has no real value. Odd roots of negative numbers exist. */
 export function compile(a, vars = "x") {
@@ -216,41 +217,48 @@ export const diff = (a, x = "x") => steps(a, x).is;
 const NAME = { arcsin: "\\arcsin", arccos: "\\arccos", arctan: "\\arctan", sin: "\\sin", cos: "\\cos", tan: "\\tan", cot: "\\cot", sec: "\\sec", csc: "\\csc", sinh: "\\sinh", cosh: "\\cosh", tanh: "\\tanh", coth: "\\coth", ln: "\\ln", log: "\\log" };
 const name = (f) => NAME[f] ?? `\\operatorname{${f}}`;
 const negative = (a) => split(a)[0].n < 0n;
+const letter = (y) => (y.k === "v" ? y.name : y.b?.name) ?? "";
+const sinks = (q) => q.k === "^" && q.e.k !== "n" && q.b.k !== "c" && has(q.e, "n") && negative(q.e);
+// 1 + 1/n, not 1/n + 1; 1 + cos θ
+const lead = (l) => { const c = l.at(-1); return c.k === "n" && c.v.n > 0n && (l.slice(0, -1).every((q) => has(q, "n") && fraction(q)[1].k !== "n") || l.slice(0, -1).every((q) => has(q, "θ") && !negative(q))) ? [c, ...l.slice(0, -1)] : l; };
 /** The formula as TeX */
 export function tex(a) {
   const par = (s) => `\\left(${s}\\right)`;
   // 1 − x², not −x² + 1
   const order = (l) => { const i = l.findIndex((q) => !negative(q)); return i > 0 ? [l[i], ...l.slice(0, i), ...l.slice(i + 1)] : l; };
   const plain = (q) => q.k === "v" || q.k === "c" || (q.k === "n" && q.v.d === 1n && q.v.n >= 0n);
-  const arg = (q) => (plain(q) || (q.k === "*" && q.a.length === 2 && plain(q.a[0]) && plain(q.a[1]) && q.a[1].k !== "n") ? ` ${tex(q)}` : q.k === "f" && q.f === "abs" ? tex(q) : par(tex(q)));
+  const arg = (q) => (plain(q) || (q.k === "*" && q.a.length === 2 && plain(q.a[0]) && plain(q.a[1]) && q.a[0].k !== "v" && q.a[1].k !== "n") ? ` ${tex(q)}` : q.k === "f" && q.f === "abs" ? tex(q) : par(tex(q)));
   const factor = (q) => (q.k === "+" || (q.k === "n" && (q.v.n < 0n || q.v.d !== 1n)) ? par(tex(q)) : tex(q));
   const product = (q) => {
     if (q.k !== "*") return tex(q);
     // numbers first, then letters and powers, then functions and brackets, in the order they came
-    const rank = (y) => (y.k === "n" ? 0 : y.k === "c" ? 1 : y.k === "v" || (y.k === "^" && ["v", "c"].includes(y.b.k) && !(y.b.k === "c")) ? 2 : y.k === "^" && y.b.k === "c" ? 3 : 4), l = q.a.map((y, i) => [rank(y), i, y]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map((y) => y[2]);
+    const rank = (y) => (y.k === "n" ? 0 : y.k === "c" ? 1 : y.k === "v" || (y.k === "^" && ["v", "c"].includes(y.b.k) && !(y.b.k === "c")) ? 2 : y.k === "^" && y.b.k === "c" ? 3 : 4), l = q.a.map((y, i) => [rank(y), i, y]).sort((x, y) => x[0] - y[0] || (x[0] === 2 && letter(x[2]) !== letter(y[2]) ? (letter(x[2]) < letter(y[2]) ? -1 : 1) : x[1] - y[1])).map((y) => y[2]);
     return l.map((y, i) => { const s = factor(y); if (!i) return isNum(y, -1) ? "-" : s; return isNum(l[i - 1], -1) && i === 1 ? s : /^\d/.test(s) || (l[i - 1].k === "n" && (y.k === "n" || (y.k === "^" && y.b.k === "n"))) ? ` \\cdot ${s}` : ` ${l[i - 1].k === "f" || (l[i - 1].k === "^" && l[i - 1].b.k === "f") ? "\\," : ""}${s}`; }).join("");
   };
   switch (a.k) {
     case "n": return a.v.d === 1n ? String(a.v.n) : `${a.v.n < 0n ? "-" : ""}\\frac{${a.v.n < 0n ? -a.v.n : a.v.n}}{${a.v.d}}`;
     case "c": return a.name === "pi" ? "\\pi" : "e";
-    case "v": return a.name === "θ" ? "\\theta" : a.name;
-    case "+": return order(a.a).map((q, i) => (negative(q) ? `-${i ? " " : ""}${neg(q).k === "+" ? par(tex(neg(q))) : tex(neg(q))}` : `${i ? "+ " : ""}${tex(q)}`)).join(" ");
+    case "v": return { θ: "\\theta", φ: "\\varphi", ρ: "\\rho" }[a.name] ?? a.name;
+    case "+": return order(lead(a.a)).map((q, i) => (negative(q) ? `-${i ? " " : ""}${neg(q).k === "+" ? par(tex(neg(q))) : tex(neg(q))}` : `${i ? "+ " : ""}${tex(q)}`)).join(" ");
     case "*": {
       if (negative(a)) { const r = neg(a); return `-${r.k === "+" ? par(tex(r)) : tex(r)}`; }
-      const [u, w] = fraction(a);
+      // terms of a series: n²/2ⁿ, not n² 2⁻ⁿ
+      const [u, w] = fraction({ k: "*", a: a.a.filter((q) => !sinks(q)) }), low = a.a.filter(sinks).map((q) => pow(q.b, neg(q.e)));
+      if (low.length) return `\\frac{${product(u)}}{${product(isNum(w, 1) ? (low.length > 1 ? { k: "*", a: low } : low[0]) : { k: "*", a: [...(w.k === "*" ? w.a : [w]), ...low] })}}`;
       if (isNum(w, 1)) return product(a);
       // ½ x is shown as x/2; a long numerator stands beside the number
       return `\\frac{${product(u)}}{${product(w)}}`;
     }
     case "^": {
+      if (sinks(a)) return `\\frac{1}{${tex(pow(a.b, neg(a.e)))}}`;
       if (a.e.k === "n") {
         if (a.e.v.n < 0n) return `\\frac{1}{${tex(pow(a.b, num(new Frac(0).minus(a.e.v))))}}`;
         if (a.e.v.n === 1n && a.e.v.d > 1n) return `\\sqrt${a.e.v.d === 2n ? "" : `[${a.e.v.d}]`}{${tex(a.b)}}`;
-        if (a.b.k === "f" && a.b.f !== "abs" && a.e.v.d === 1n) return `${name(a.b.f)}${a.b.base ? `_{${tex(a.b.base)}}` : ""}^{${a.e.v.n}}${arg(a.b.x)}`;
+        if (a.b.k === "f" && a.b.f !== "abs" && a.b.f !== "fact" && a.e.v.d === 1n) return `${name(a.b.f)}${a.b.base ? `_{${tex(a.b.base)}}` : ""}^{${a.e.v.n}}${arg(a.b.x)}`;
       }
       const e = a.e.k === "n" && a.e.v.d !== 1n ? `${a.e.v.n}/${a.e.v.d}` : tex(a.e);
       return `${plain(a.b) || (a.b.k === "f" && a.b.f === "abs") ? tex(a.b) : par(tex(a.b))}^{${e}}`;
     }
-    default: return a.f === "abs" ? `\\left|${tex(a.x)}\\right|` : `${name(a.f)}${a.base ? `_{${tex(a.base)}}` : ""}${arg(a.x)}`;
+    default: if (a.f === "fact") return `${plain(a.x) ? tex(a.x) : par(tex(a.x))}!`; return a.f === "abs" ? `\\left|${tex(a.x)}\\right|` : `${name(a.f)}${a.base ? `_{${tex(a.base)}}` : ""}${arg(a.x)}`;
   }
 }

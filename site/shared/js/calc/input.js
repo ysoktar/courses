@@ -9,14 +9,14 @@ const SAY = {
   bracket: () => t("Parantezler eşleşmiyor.", "The brackets do not match."),
   argument: () => t("Fonksiyonun içi boş: sin x ya da sin(2x) gibi yazın.", "The function has no argument: write sin x or sin(2x)."),
   zero: () => t("Sıfıra bölme var.", "There is a division by zero."),
-  letter: (x) => t(`“${x}” anlaşılmadı. Değişken x'tir; bilinen fonksiyonlar: sin, cos, tan, sec, ln, sqrt, arctan…`, `“${x}” was not understood. The variable is x; known functions: sin, cos, tan, sec, ln, sqrt, arctan…`),
+  letter: (x, v = "x") => t(`“${x}” anlaşılmadı. Kullanılabilen harfler: ${v}; bilinen fonksiyonlar: sin, cos, tan, sec, ln, sqrt, arctan…`, `“${x}” was not understood. Letters you can use: ${v}; known functions: sin, cos, tan, sec, ln, sqrt, arctan…`),
   sign: (x) => t(`“${x}” işareti kullanılamaz.`, `The sign “${x}” cannot be used.`),
   place: (x) => t(`“${x}” burada olamaz.`, `“${x}” cannot stand here.`),
 };
 /** What is wrong with a typed formula, in words */
-export const explain = (e) => (SAY[e.code] ? SAY[e.code](e.at) : t("Formül okunamadı.", "The formula could not be read."));
+export const explain = (e, vars) => (SAY[e.code] ? SAY[e.code](e.at, vars && [...vars].join(", ")) : t("Formül okunamadı.", "The formula could not be read."));
 /** { ast, f } or { error } */
-export function read(text, vars = "x") { try { const ast = parse(text, vars); return { ast, f: compile(ast, vars) }; } catch (e) { return { error: explain(e), empty: e.code === "empty" }; } }
+export function read(text, vars = "x") { try { const ast = parse(text, vars); return { ast, f: compile(ast, vars) }; } catch (e) { return { error: explain(e, vars), empty: e.code === "empty" }; } }
 /**
  * A formula field with its preview. onRead({ ast, f }) after every change that can be read.
  *   name: what stands before "=" in the preview; examples: formulas to try, as buttons

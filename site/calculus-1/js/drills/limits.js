@@ -1,6 +1,6 @@
 // Topics 1–12: functions, limits, continuity
-import { C, F, G, M, T, b, choose, form, fr, gcd, sg, t, val } from "./ask.js";
-import { interval, union } from "../lib/set.js";
+import { C, F, G, M, T, b, choose, form, fr, gcd, sg, t, val } from "../../../shared/js/calc/ask.js";
+import { interval, union } from "../../../shared/js/calc/set.js";
 
 const INF = Infinity, REL = { ">": "\\gt", "<": "\\lt", "≥": "\\ge", "≤": "\\le" }, V = { sin: { 0: "0", 30: "1/2", 45: "sqrt(2)/2", 60: "sqrt(3)/2", 90: "1" }, tan: { 0: "0", 30: "sqrt(3)/3", 45: "1", 60: "sqrt(3)" } };
 /** The exact value of sin, cos, tan at a multiple of 15° that is special, as text */

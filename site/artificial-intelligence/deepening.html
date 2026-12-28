@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yinelemeli derinleşme ve tekrarlar · Yapay Zekâ</title>
+<meta name="description" content="Derinlik sınırı, iki yönlü arama ve görülen durumları tutmak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="deepening">
+<main><div class="content">
+
+<h1>Yinelemeli derinleşme ve tekrarlar</h1>
+<p class="lead">Genişlik en sığ çözümü bulur ama belleği doldurur; derinlik belleği korur ama kaybolur. İkisinin iyi yanını almanın yolu şaşırtıcı biçimde basittir: baştan başlamak.</p>
+<div class="callout goals"><ul>
+<li>Derinlik sınırlı aramanın neyi kaçırdığını söylemek</li>
+<li>Yinelemeli derinleşmeyi elle yürütüp ek maliyetini hesaplamak</li>
+<li>Tekrar eden durumlarla üç başa çıkma yolunu ayırmak</li>
+</ul></div>
+<h2 id="limit">Derinliğe sınır koymak</h2>
+<p>Sınırı 2 yapın: arama biter ama amacı bulamaz. 3 yapın: bulur. Sınırdaki düğümün çocukları <em>üretilmez</em>.</p>
+<div data-widget="searchtree" data-graph="S>A 5, S>E 4, A>B 7, B>C 7, B>D 2, B>F 6, C>E 6, C>G 1, D>G 1, E>F 7, F>G 6; goal: G" data-kind="depth" data-limit="2" data-one data-seen="no" data-title="Derinlik sınırlı arama"></div>
+<p>Sınırlı aramanın üç yanıtı vardır: <strong>çözüm</strong>, <strong>çözüm yok</strong> (sınır hiçbir dalı kesmedi) ve <strong>kesildi</strong> (belki daha derinde). Son ikisini ayırmak gerekir; ilkinde durulur, ötekinde sınır büyütülür.</p>
+<h2 id="ids">0, 1, 2, 3 …</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Sınır</th><th>Açma sırası</th><th>Sonuç</th></tr></thead><tbody><tr><td>0</td><td>S</td><td>kesildi</td></tr><tr><td>1</td><td>S A E</td><td>kesildi</td></tr><tr><td>2</td><td>S A B E F</td><td>kesildi</td></tr><tr><td>3</td><td>S A B C D F E F G</td><td>S–E–F–G bulundu</td></tr></tbody></table></div>
+<p>Bulunan yol genişlik aramasınınkiyle aynı: en sığ amaç. Bellek ise derinlik aramasınınki kadar.</p>
+<div class="callout example" data-label="Yeniden başlamak israf mı?">
+<p>\(b = 10\), \(d = 5\) olsun. Tek seferde: \(1 + 10 + 100 + \dots + 100000 = 111111\) düğüm. Yinelemeli derinleşmede kök 6 kez, birinci kat 5 kez, …, son kat 1 kez üretilir:</p>
+\[6 \cdot 1 + 5 \cdot 10 + 4 \cdot 100 + 3 \cdot 1000 + 2 \cdot 10000 + 1 \cdot 100000 = 123456\]
+<p>Yalnız %11 fazla. Çünkü ağacın <strong>neredeyse tamamı son kattadır</strong>; üst katları yinelemek ucuzdur. \(b = 3\), \(d = 4\) için oran \(179/121 \approx 1,48\): dallanma küçüldükçe ek yük büyür.</p>
+</div>
+<h2 id="both">İki uçtan birden</h2>
+<p>Amaç belliyse ve eylemler geri alınabiliyorsa bir arama baştan, öteki amaçtan yürür; sınırları kesişince biter. İki yarım ağaç, bir bütünden çok küçüktür: \(b^{d/2} + b^{d/2} \ll b^d\). \(b = 10\), \(d = 6\) için 1 111 111 yerine 2222 düğüm. Bedeli: amaç açıkça yazılabilmeli (satrançta “mat” tek bir durum değildir), ve kesişmeyi görmek için en az bir sınır bellekte durmalı.</p>
+<h2 id="repeats">Aynı yere yine gelmek</h2>
+<p>Geri dönülebilen dünyada arama ağacı, durum uzayı küçük bile olsa sonsuzdur. Üç çare, artan bellekle:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Çare</th><th>Bellek</th><th>Neyi önler?</th></tr></thead><tbody><tr><td>Geldiğin duruma hemen dönme</td><td>yok gibi</td><td>ikili gidip gelmeyi</td></tr><tr><td>Kökten buraya olan yolda geçen duruma girme</td><td>yol kadar</td><td>bütün döngüleri</td></tr><tr><td>Açılan bütün durumları tut (kapalı liste)</td><td>durum sayısı kadar</td><td>döngüleri ve aynı alt ağacı iki kez gezmeyi</td></tr></tbody></table></div>
+<div class="callout example" data-label="Tekrarın bedeli">
+<p>\(n\) adımlık bir koridorda her odadan sonrakine iki kapı olsun. Durum sayısı \(n + 1\). Tekrarı görmeyen bir arama ise \(2^n\) yol yürür: 20 odada 21 durum yerine bir milyondan çok düğüm.</p>
+</div>
+<div class="callout warning" data-label="Kapalı liste ve derinlik">
+<p>Derinlik araması kapalı liste tutarsa asıl üstünlüğünü, küçük belleğini, yitirir. Derinlik <em>sınırıyla</em> birlikte kullanırsa çözüm de kaçırabilir: bir duruma önce uzun yoldan gelinip sınırda kesilir, sonra kısa yoldan gelindiğinde “görüldü” diye atılır.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>\(b = 2\), \(d = 3\) için yinelemeli derinleşme en çok kaç düğüm üretir?</p>
+<ol>
+<li>26</li>
+<li data-why="Bu tek bir tam ağaç.">15</li>
+<li data-why="Üst katlar daha çok, son kat bir kez sayılır.">30</li>
+</ol>
+<div class="explain">\(4 \cdot 1 + 3 \cdot 2 + 2 \cdot 4 + 1 \cdot 8 = 26\).</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>Hangi iş için iki yönlü arama <em>uygun değildir</em>?</p>
+<ol>
+<li data-why="Amaç belli, yollar geri yürünür.">Haritada iki şehir arası yol</li>
+<li data-why="Uygundur; amaç tek ve hamleler geri alınır.">Sekiz taş bulmacası</li>
+<li>Satrançta herhangi bir matı bulmak</li>
+</ol>
+<div class="explain">Geriye yürümek için hangi mat durumundan başlayacağınızı bilmezsiniz; sayılamayacak kadar çoktur.</div>
+</div>
+<div data-widget="drill" data-topic="deepening"></div>
+
+</div></main>
+</body>
+</html>

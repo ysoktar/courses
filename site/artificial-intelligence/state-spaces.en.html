@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turning a task into a search problem · Artificial Intelligence</title>
+<meta name="description" content="States, actions, transitions, goal, cost; the size of a state space.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="state-spaces">
+<main><div class="content">
+
+<h1>Turning a task into a search problem</h1>
+<p class="lead">Search algorithms know nothing of rivers, tiles or towns. You give them five things: a start, actions, transitions, a goal, costs. The hard part is not the algorithm but choosing these five well.</p>
+<div class="callout goals"><ul>
+<li>define a task by its five parts</li>
+<li>decide what to keep in a state and what to leave out</li>
+<li>count the size of the state space</li>
+<li>tell the state space from the search tree</li>
+</ul></div>
+<h2 id="river">First play it by hand</h2>
+<div data-widget="river"></div>
+<p>While playing you searched without noticing. Let us write the same knowledge down:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Part</th><th>Crossing the river</th></tr></thead><tbody><tr><td><strong>State</strong></td><td>(farmer, fox, hen, corn), each 0 = left bank, 1 = right bank</td></tr><tr><td><strong>Start</strong></td><td>(0, 0, 0, 0)</td></tr><tr><td><strong>Actions and transitions</strong></td><td>The farmer crosses alone or with one thing from their own bank. An action is forbidden if it leaves fox–hen or hen–corn without the farmer.</td></tr><tr><td><strong>Goal</strong></td><td>(1, 1, 1, 1)</td></tr><tr><td><strong>Path cost</strong></td><td>1 for every crossing</td></tr></tbody></table></div>
+<p>Four 0/1 values give \(2^4 = 16\) combinations; without the forbidden and unreachable ones <strong>10 states</strong> are left. The “Ask the search” button finds the shortest solution, 7 crossings.</p>
+<h2 id="abstraction">What belongs in a state?</h2>
+<p>The rule: <strong>everything that actions and the goal depend on, and nothing else.</strong> The colour of the boat changes no action, so leave it out. But if you forget which bank the boat is on, you cannot tell which actions are possible.</p>
+<div data-widget="river" data-kind="groups"></div>
+<div class="callout example" data-label="3 guards, 3 prisoners">
+<p>Writing down every person gives \(2^6\) arrangements. But all guards are alike: only <em>how many</em> matters. State = (guards on the left, prisoners on the left, is the boat on the left): \(4 \cdot 4 \cdot 2 = 32\) combinations, of which 16 can be reached. The shortest solution takes 11 crossings. A good representation makes the search smaller before it starts.</p>
+</div>
+<h2 id="size">How large is it?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Problem</th><th>State</th><th>How many?</th></tr></thead><tbody><tr><td>jugs of 5 and 3 litres</td><td>(in the large, in the small)</td><td>\(6 \cdot 4 = 24\); 16 reachable</td></tr><tr><td>the eight puzzle</td><td>the arrangement on 9 squares</td><td>\(9! = 362880\); half of them reachable, 181,440</td></tr><tr><td>the fifteen puzzle</td><td>the arrangement on 16 squares</td><td>\(16!/2 \approx 10^{13}\)</td></tr><tr><td>visiting \(n\) towns once</td><td>(the present town, the towns visited)</td><td>about \(n \cdot 2^{n-1}\)</td></tr></tbody></table></div>
+<div data-widget="river" data-kind="jugs"></div>
+<h2 id="tree">The space is not the tree</h2>
+<p>The <strong>state space</strong> is a graph: every state exists once. The <strong>search tree</strong> consists of the paths the search has walked: if a state is reached in two ways there are two <em>nodes</em> in the tree. A node holds the state, its parent, the action that led to it, its depth and the path cost. The solution is read by walking from the goal node up through the parents.</p>
+<div class="callout key" data-label="The loop of every search">
+<p><strong>Frontier</strong> = {start}. Repeat: <em>choose</em> a node from it; stop if it is a goal; otherwise <em>expand</em> it: add its children. All algorithms of the next four topics are this loop; only the meaning of “choose” changes.</p>
+</div>
+<div class="callout example" data-label="As in an exam: the bridge at night">
+<p>Ada crosses a bridge in 1 minute, Bora in 2, Can in 5, Defne in 8. The bridge holds two people at most, there is one torch and it must be carried on every crossing; two people walk at the slower one's pace. Define the search problem for getting everyone across in the shortest time.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p><strong>State</strong>: the set of people on the left bank and the bank of the torch; \(2^4 \cdot 2 = 32\) combinations. <strong>Start</strong>: ({Ada, Bora, Can, Defne}, left). <strong>Action</strong>: one or two people from the torch's bank cross. <strong>Transition</strong>: they and the torch change banks. <strong>Goal</strong>: (∅, right). <strong>Cost</strong>: the time of the slowest who crosses. The costs differ, so we want the least <em>total time</em>, not the fewest <em>crossings</em>: breadth-first search is not enough, we need uniform-cost search (topic 5). The best is 15 minutes: 1–2 cross (2), 1 returns (1), 5–8 cross (8), 2 returns (2), 1–2 cross (2).</p>
+</div></details>
+</div>
+<div class="quiz" data-answer="2">
+<p>A courier visits 6 addresses. What goes wrong if the state is only “where am I now”?</p>
+<ol>
+<li data-why="The path is in the node, not in the state; a search that drops repeated states would prune wrongly.">Nothing; the path can be read back.</li>
+<li>The goal cannot be read from the state: we do not know which addresses were visited.</li>
+<li data-why="On the contrary, it shrinks, too much.">The number of states grows.</li>
+</ol>
+<div class="explain">The goal is “all visited”, so the state must contain the information that tells it: the set of visited places.</div>
+</div>
+<div data-widget="drill" data-topic="state-spaces"></div>
+
+</div></main>
+</body>
+</html>

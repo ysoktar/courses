@@ -19,6 +19,7 @@
 | Yöneylem Araştırması I (END 294) | [`/operations-research/`](https://ysoktar.github.io/courses/operations-research/) | TR, EN |
 | Yöneylem Araştırması II (END 395) | [`/operations-research-2/`](https://ysoktar.github.io/courses/operations-research-2/) | TR, EN |
 | Veri Kazıma | [`/web-scraping/`](https://ysoktar.github.io/courses/web-scraping/) | TR, EN |
+| Yapay Zekâ (YAP 441) | [`/artificial-intelligence/`](https://ysoktar.github.io/courses/artificial-intelligence/) | TR, EN |
 | İspanyolca (İSP 001–004) | [`/spanish/`](https://ysoktar.github.io/courses/spanish/) | TR |
 
 Bütün derslerde ortak: tek arama (`/`), her sayfada ders menüsü, dersler arasında korunan dil ve tema, kalınan yer,

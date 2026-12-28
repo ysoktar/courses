@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuzzy logic and inference · Artificial Intelligence</title>
+<meta name="description" content="Degrees of membership, fuzzy rules, Mamdani and Sugeno.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="fuzzy">
+<main><div class="content">
+
+<h1>Fuzzy logic and inference</h1>
+<p class="lead">Is 26 °C hot? For an air conditioner the rule “above 24 is hot” opens a cliff between 23.9 and 24.1. Fuzzy logic lets you say “somewhat hot, somewhat mild”.</p>
+<div class="callout goals"><ul>
+<li>compute degrees of membership in triangles and trapezoids</li>
+<li>do Mamdani and Sugeno inference by hand</li>
+<li>tell fuzziness from probability</li>
+</ul></div>
+<h2 id="degree">Degree of membership</h2>
+<div data-widget="member"></div>
+<p>The set “mild” starts at 0 for 18, is 1 at 23 and falls to 0 at 28. For 26 we are on the right side: \((28 - 26)/(28 - 23) = 0.4\). “Hot” starts at 24 and reaches 1 at 32: \((26 - 24)/(32 - 24) = 0.25\). The degrees need not add up to 1.</p>
+<div class="callout warning" data-label="This is not probability">
+<p>“40% mild” is not “mild with probability 40%”. We <em>know</em> the temperature: 26. What is vague is not the world but the border of the word “mild”. Probability speaks when we do not know the result; it is over once we read the thermometer.</p>
+</div>
+<h2 id="operations">And, or, not</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Operation</th><th>Formula</th><th>for mild 0.4 and humid 0.375</th></tr></thead><tbody><tr><td>and</td><td>\(\min(a, b)\)</td><td>0.375</td></tr><tr><td>or</td><td>\(\max(a, b)\)</td><td>0.4</td></tr><tr><td>not</td><td>\(1 - a\)</td><td>0.6</td></tr><tr><td>very</td><td>\(a^2\)</td><td>0.16</td></tr><tr><td>fairly</td><td>\(\sqrt{a}\)</td><td>0.63</td></tr></tbody></table></div>
+<p>If all degrees are 0 or 1 these become ordinary logic. But “A and not A” is no longer 0: \(\min(0.4, 0.6) = 0.4\). The border between mild and not mild is blurred.</p>
+<h2 id="inference">Inference in four steps</h2>
+<div data-widget="inference" data-t="26" data-h="55"></div>
+<ol>
+<li><strong>Fuzzify</strong>: find the degrees of the inputs. 26 °C: cool 0, mild 0.40, hot 0.25. 55% humidity: dry \(5/30 = 0.17\), humid \(15/40 = 0.375\).</li>
+<li><strong>Fire the rules</strong>: the strength of a rule is the smallest of its conditions.</li>
+<li><strong>Combine</strong>: among rules with the same conclusion take the largest.</li>
+<li><strong>Defuzzify</strong>: turn the fuzzy result into one number.</li>
+</ol>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Rule</th><th>Strength</th></tr></thead><tbody><tr><td>cool → slow</td><td>0</td></tr><tr><td>mild and dry → slow</td><td>\(\min(0.4, 0.17) = 0.17\)</td></tr><tr><td>mild and humid → medium</td><td>\(\min(0.4, 0.375) = 0.375\)</td></tr><tr><td>hot and dry → medium</td><td>\(\min(0.25, 0.17) = 0.17\)</td></tr><tr><td>hot and humid → fast</td><td>\(\min(0.25, 0.375) = 0.25\)</td></tr></tbody></table></div>
+<p>Slow 0.17; medium \(\max(0.375, 0.17) = 0.375\); fast 0.25.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Mamdani</th><th>Sugeno</th></tr></thead><tbody><tr><td>Conclusion</td><td>a fuzzy set (“fast”)</td><td>a number or a formula of the inputs (90)</td></tr><tr><td>Defuzzifying</td><td>the <strong>centre of gravity</strong> of the cut sets joined together</td><td>the <strong>weighted mean</strong></td></tr><tr><td>In our example</td><td>53.3 %</td><td>\(\dfrac{0.17 \cdot 15 + 0.375 \cdot 50 + 0.25 \cdot 90}{0.17 + 0.375 + 0.25} = 55.3\) %</td></tr><tr><td>When?</td><td>when a specialist writes the rules: readable</td><td>for fast control or when parameters are learnt from data</td></tr></tbody></table></div>
+<div class="callout key" data-label="Why is it liked in control?">
+<p>Slide the temperature from 24 to 32 in the tool: the fan does not speed up in steps but <em>smoothly</em>. A few rules are written in the words of a specialist and inference fills in between. The price: choosing the borders of the sets is a craft, and the number of rules multiplies with the inputs (3 inputs with 5 sets each: 125 rules).</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>A trapezoid: 0 at 10, 1 at 20, 1 at 30, 0 at 40. The degree of 34?</p>
+<ol>
+<li data-why="That is measured from the wrong end.">0.4</li>
+<li>0.6</li>
+<li data-why="The flat part ends at 30.">1</li>
+</ol>
+<div class="explain">\((40 - 34)/(40 - 30) = 0.6\).</div>
+</div>
+<div class="quiz" data-answer="1">
+<p>The rule “fast and wet → brake gently”; fast 0.7, wet 0.2. Its strength?</p>
+<ol>
+<li>0.2</li>
+<li data-why="“and” takes the smaller one.">0.7</li>
+<li data-why="Degrees are not added.">0.9</li>
+</ol>
+<div class="explain">\(\min(0.7, 0.2)\).</div>
+</div>
+<div data-widget="drill" data-topic="fuzzy"></div>
+
+</div></main>
+</body>
+</html>

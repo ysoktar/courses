@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iterative deepening and repeats · Artificial Intelligence</title>
+<meta name="description" content="Depth limits, searching from both ends, and remembering seen states.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="deepening">
+<main><div class="content">
+
+<h1>Iterative deepening and repeats</h1>
+<p class="lead">Breadth-first search finds the shallowest solution but fills the memory; depth-first search spares the memory but gets lost. The way to keep the best of both is surprisingly simple: start over.</p>
+<div class="callout goals"><ul>
+<li>say what a depth-limited search misses</li>
+<li>run iterative deepening and compute its extra cost</li>
+<li>tell three ways of handling repeated states apart</li>
+</ul></div>
+<h2 id="limit">Limiting the depth</h2>
+<p>Set the limit to 2: the search ends without the goal. Set it to 3: it finds one. The children of a node at the limit are <em>not made</em>.</p>
+<div data-widget="searchtree" data-graph="S>A 5, S>E 4, A>B 7, B>C 7, B>D 2, B>F 6, C>E 6, C>G 1, D>G 1, E>F 7, F>G 6; goal: G" data-kind="depth" data-limit="2" data-one data-seen="no" data-title="Depth-limited search"></div>
+<p>A limited search has three answers: a <strong>solution</strong>, <strong>no solution</strong> (the limit cut nothing) and <strong>cut off</strong> (perhaps deeper). The last two must be told apart: in one case we stop, in the other we raise the limit.</p>
+<h2 id="ids">0, 1, 2, 3 …</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Limit</th><th>Order of opening</th><th>Result</th></tr></thead><tbody><tr><td>0</td><td>S</td><td>cut off</td></tr><tr><td>1</td><td>S A E</td><td>cut off</td></tr><tr><td>2</td><td>S A B E F</td><td>cut off</td></tr><tr><td>3</td><td>S A B C D F E F G</td><td>S–E–F–G found</td></tr></tbody></table></div>
+<p>The path is the one breadth-first search finds: the shallowest goal. The memory is that of depth-first search.</p>
+<div class="callout example" data-label="Is starting over a waste?">
+<p>Let \(b = 10\), \(d = 5\). In one go: \(1 + 10 + 100 + \dots + 100000 = 111111\) nodes. In iterative deepening the root is made 6 times, the first level 5 times, …, the last level once:</p>
+\[6 \cdot 1 + 5 \cdot 10 + 4 \cdot 100 + 3 \cdot 1000 + 2 \cdot 10000 + 1 \cdot 100000 = 123456\]
+<p>Only 11% more, because <strong>almost the whole tree is in its last level</strong>; repeating the upper levels is cheap. For \(b = 3\), \(d = 4\) the ratio is \(179/121 \approx 1.48\): the smaller the branching, the larger the overhead.</p>
+</div>
+<h2 id="both">From both ends</h2>
+<p>If the goal is known and the actions can be undone, one search starts from the start and another from the goal, and they stop when the frontiers meet. Two half trees are much smaller than a whole one: \(b^{d/2} + b^{d/2} \ll b^d\). For \(b = 10\), \(d = 6\) that is 2222 nodes instead of 1,111,111. The price: the goal must be written explicitly (“checkmate” is not one state), and at least one frontier must be kept in memory to notice the meeting.</p>
+<h2 id="repeats">Coming back to the same place</h2>
+<p>In a world where you can go back, the search tree is infinite even if the state space is small. Three remedies, with growing memory:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Remedy</th><th>Memory</th><th>What does it prevent?</th></tr></thead><tbody><tr><td>Do not return to the state you came from</td><td>almost none</td><td>going to and fro</td></tr><tr><td>Do not enter a state on the path from the root</td><td>the path</td><td>all cycles</td></tr><tr><td>Keep all opened states (closed list)</td><td>all states</td><td>cycles, and walking the same subtree twice</td></tr></tbody></table></div>
+<div class="callout example" data-label="The price of repeats">
+<p>In a corridor of \(n\) steps let two doors lead from each room to the next. There are \(n + 1\) states. A search that does not notice repeats walks \(2^n\) paths: with 20 rooms, over a million nodes instead of 21 states.</p>
+</div>
+<div class="callout warning" data-label="The closed list and depth-first search">
+<p>If depth-first search keeps a closed list it loses its real advantage, the small memory. Together with a depth <em>limit</em> it may even miss solutions: a state is first reached by a long path and cut off, and when the short path arrives it is dropped as “seen”.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>How many nodes does iterative deepening make at most for \(b = 2\), \(d = 3\)?</p>
+<ol>
+<li>26</li>
+<li data-why="That is one full tree.">15</li>
+<li data-why="The last level is counted once, not twice.">30</li>
+</ol>
+<div class="explain">\(4 \cdot 1 + 3 \cdot 2 + 2 \cdot 4 + 1 \cdot 8 = 26\).</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>For which task is bidirectional search <em>not</em> suitable?</p>
+<ol>
+<li data-why="The goal is known and roads can be walked back.">A road between two towns</li>
+<li data-why="It is suitable: one goal, and moves can be undone.">The eight puzzle</li>
+<li>Finding any checkmate in chess</li>
+</ol>
+<div class="explain">You do not know from which mate to walk back; there are far too many.</div>
+</div>
+<div data-widget="drill" data-topic="deepening"></div>
+
+</div></main>
+</body>
+</html>

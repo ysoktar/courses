@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breadth, depth, uniform cost · Artificial Intelligence</title>
+<meta name="description" content="The order in which the frontier is emptied gives a search its name.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="uninformed">
+<main><div class="content">
+
+<h1>Breadth, depth, uniform cost</h1>
+<p class="lead">You have no hint where the goal is; all you can do is open doors. Which door you open first decides the path you find, the time you spend and the memory you need.</p>
+<div class="callout goals"><ul>
+<li>run the three searches on a tree by hand</li>
+<li>write down the order of opening, the path and the cost separately</li>
+<li>compare completeness, optimality, time and memory</li>
+</ul></div>
+<h2 id="three">One graph, three orders</h2>
+<p>A courier goes from S to G; the numbers are minutes and the arrows one-way roads. Switch between the methods and walk step by step. The place to watch is the <strong>frontier</strong>: which node comes to its front?</p>
+<div data-widget="searchtree" data-graph="S>A 5, S>E 4, A>B 7, B>C 7, B>D 2, B>F 6, C>E 6, C>G 1, D>G 1, E>F 7, F>G 6; goal: G" data-kind="breadth"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Search</th><th>Which one first?</th><th>How the list works</th><th>Opened</th><th>Path</th><th>Time</th></tr></thead><tbody><tr><td>Breadth</td><td>the shallowest</td><td>queue: new ones to the back</td><td>S A E B F C D G</td><td>S–E–F–G</td><td>17</td></tr><tr><td>Depth</td><td>the deepest</td><td>stack: new ones to the front</td><td>S A B C E F G</td><td>S–A–B–C–E–F–G</td><td>38</td></tr><tr><td>Uniform cost</td><td>smallest \(g\)</td><td>sorted by \(g\)</td><td>S E A F B D G</td><td>S–A–B–D–G</td><td><strong>15</strong></td></tr></tbody></table></div>
+<p>\(g(n)\) is the cost of the path from the start to node \(n\). Breadth-first search found the fewest <em>roads</em> (3) but not the shortest time. Uniform cost found the path of 4 roads that takes 15 minutes.</p>
+<div class="callout warning" data-label="Test for the goal when opening, not when making">
+<p>In uniform-cost search G first joins the frontier with 17, when F is opened. Had we stopped there, we would have missed the path of 15. When G reaches the <em>front</em> of the list, nothing cheaper is waiting; only then do we know we are done.</p>
+</div>
+<h2 id="paper">How to write it on paper</h2>
+<p>In an exam show how the list changes, not just the result. For uniform cost each line holds the opened node and the sorted frontier (with \(g\)).</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">S(0)   | E(4)  A(5)</span><span class="jl">E(4)   | A(5)  F(11)</span><span class="jl">A(5)   | F(11) B(12)</span><span class="jl">F(11)  | B(12) G(17)</span><span class="jl">B(12)  | D(14) G(17) C(19)        F reached with 18: skip</span><span class="jl">D(14)  | G(15) G(17) C(19)</span><span class="jl">G(15)  | done: S-A-B-D-G, 15</span></code></pre>
+<p>There are two Gs in the list: the same <em>state</em>, two different <em>nodes</em>. The cheaper one moves ahead.</p>
+<h2 id="measures">Four measures</h2>
+<p>\(b\): the largest number of children, \(d\): the depth of the shallowest goal, \(m\): the length of the longest path, \(C^*\): the cost of the cheapest solution, \(\varepsilon\): the cheapest step.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Breadth</th><th>Depth</th><th>Uniform cost</th></tr></thead><tbody><tr><td>Complete?</td><td>yes (if \(b\) is finite)</td><td>no, on an infinite branch</td><td>yes (\(\varepsilon > 0\))</td></tr><tr><td>Optimal?</td><td>if all steps cost the same</td><td>no</td><td>yes</td></tr><tr><td>Time</td><td>\(O(b^d)\)</td><td>\(O(b^m)\)</td><td>\(O(b^{1+C^*/\varepsilon})\)</td></tr><tr><td>Memory</td><td>\(O(b^d)\)</td><td><strong>\(O(bm)\)</strong></td><td>\(O(b^{1+C^*/\varepsilon})\)</td></tr></tbody></table></div>
+<div data-widget="growth"></div>
+<p>Move the sliders: what stops breadth-first search first is <strong>memory</strong>. Depth-first search keeps only the branch it is on, with the siblings, but it may enter a branch that never ends.</p>
+<h2 id="maze">In a maze</h2>
+<p>If every step costs 1, breadth-first and uniform cost follow the same order. Choose the “mud” map (entering mud costs 5): breadth-first walks through it for 21, uniform cost goes round it and finds 15. Try depth-first as well.</p>
+<div data-widget="maze" data-map="mud" data-kind="uniform"></div>
+<div class="quiz" data-answer="2">
+<p>The step costs differ. Memory is plentiful and the <em>cheapest</em> path is wanted. Which search?</p>
+<ol>
+<li data-why="It finds the path with the fewest steps.">Breadth-first</li>
+<li>Uniform cost</li>
+<li data-why="It gives the first path it meets.">Depth-first</li>
+</ol>
+<div class="explain">It opens nodes in the order of \(g\), so nothing cheaper is left when G is opened.</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>The state space is infinite and the goal is at depth 5. Which one surely finds it?</p>
+<ol>
+<li data-why="It may enter an infinite branch and never return.">Depth-first</li>
+<li>Both</li>
+<li>Breadth-first</li>
+</ol>
+<div class="explain">It goes level by level, so it must reach level 5.</div>
+</div>
+<div data-widget="drill" data-topic="uninformed"></div>
+
+</div></main>
+</body>
+</html>

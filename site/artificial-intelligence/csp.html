@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kısıt sağlama problemleri · Yapay Zekâ</title>
+<meta name="description" content="Değişken, değer kümesi, kısıt; geri izlemeli arama.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="csp">
+<main><div class="content">
+
+<h1>Kısıt sağlama problemleri</h1>
+<p class="lead">Şimdiye kadar durumun içi kapalı bir kutuydu. Kutuyu açın: içinde değişkenler, alabilecekleri değerler ve kurallar olsun. O zaman arama, nerede hata yaptığını <em>erkenden</em> görebilir.</p>
+<div class="callout goals"><ul>
+<li>Bir işi değişken, alan ve kısıtla yazmak</li>
+<li>Geri izlemeli aramayı elle yürütmek</li>
+<li>Sıradaki değişkeni ve değeri akıllıca seçmek</li>
+</ul></div>
+<h2 id="parts">Üç parça</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Problem</th><th>Değişkenler</th><th>Alanlar</th><th>Kısıtlar</th></tr></thead><tbody><tr><td>Harita boyama</td><td>bölgeler</td><td>renkler</td><td>komşular farklı</td></tr><tr><td>Sudoku</td><td>81 kare</td><td>1–9</td><td>satır, sütun ve kutuda tekrar yok</td></tr><tr><td>Sınav takvimi</td><td>sınavlar</td><td>(saat, salon) çiftleri</td><td>ortak öğrencisi olanlar aynı saatte değil; salon yeterince büyük</td></tr><tr><td>\(n\) vezir</td><td>sütunlar</td><td>satırlar 1–\(n\)</td><td>aynı satır ya da çapraz yok</td></tr></tbody></table></div>
+<p>Kısıt <strong>tekli</strong> (A ≠ kırmızı), <strong>ikili</strong> (A ≠ B) ya da <strong>çoklu</strong> (hepsi farklı) olabilir. Yalnız ikili kısıtlar varsa problem bir çizgedir: değişkenler düğüm, kısıtlar kenar. “Olmasa iyi olur” türünden istekler <em>yumuşak</em> kısıttır; maliyet olarak eklenir.</p>
+<h2 id="backtracking">Geri izlemeli arama</h2>
+<p>\(n\) değişken ve \(d\) değer için \(d^n\) tam atama vardır. Sıra önemsiz olduğu için her katta <strong>tek bir değişkene</strong> bakmak yeter: önce A'yı sonra B'yi boyamakla tersi aynı yere varır. Atama bir kuralı çiğnediği anda geri dönülür.</p>
+<div data-widget="mapcolour" data-map="quarter" data-order="given" data-look="none"></div>
+<p>Sıra E, A, G, F, H, B, D, C. Arama ilk dört mahalleyi rahatça boyar, sonra yanlışın bedelini öder: 269 renk denemesi, 84 geri dönüş. Oysa çözüm vardır, hem de 6 tane. Aşağıdaki iki soru bunu kökten değiştirir.</p>
+<h2 id="order">Hangi değişken? Hangi değer?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kural</th><th>Ne yapar?</th><th>Neden?</th></tr></thead><tbody><tr><td><strong>En az kalan değer</strong> (MRV)</td><td>kalan değeri en az olan değişkeni seçer</td><td>başarısız olacaksa <em>hemen</em> olsun</td></tr><tr><td><strong>Derece</strong></td><td>eşitlikte, atanmamış komşusu en çok olanı</td><td>sonraki seçenekleri en çok o daraltır</td></tr><tr><td><strong>En az kısıtlayan değer</strong> (LCV)</td><td>komşulardan en az değeri eleyen değeri önce dener</td><td>bir çözüm yeter; en umutlusundan başla</td></tr></tbody></table></div>
+<div class="callout key" data-label="Neden biri “en kötü”, öteki “en iyi”?">
+<p>Çözümde <strong>bütün değişkenler</strong> er geç atanacaktır: en zorunu öne almak ağacı küçültür. Ama <strong>bütün değerler</strong> denenmek zorunda değildir: işe yarayacak olanla başlamak ağacın kalanını hiç gezdirmez.</p>
+</div>
+<div class="callout example" data-label="Elle bir adım">
+<p>Beş oda P, Q, R, S, T üç renge boyanacak; kapılar: P–Q, P–R, Q–R, Q–S, R–S, S–T. P = kırmızı atandı. Sıradaki oda hangisi?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Kalan değer sayıları: Q 2, R 2, S 3, T 3. MRV Q ile R'yi öne çıkarır. Derece: Q'nun atanmamış komşuları R, S (2); R'ninkiler Q, S (2). Hâlâ eşit: alfabeyle Q. Q = yeşil dersek R'ye yalnız mavi, S'ye (Q ve R'den sonra) yalnız kırmızı kalır; T yeşil ya da mavi. Hiç geri dönmeden biter.</p>
+</div></details>
+</div>
+<h2 id="letters">Harfli toplama</h2>
+<div data-widget="letters"></div>
+<p>KAR + KAR = ARTI işlemini kâğıtta çözmek kısıtların nasıl <em>zincirlendiğini</em> gösterir. İki üç basamaklı sayının toplamı en çok 1998: demek ki <strong>A = 1</strong>. Onlar basamağı: \(1 + 1 + c = T\), yani T 2 ya da 3. Yüzler: \(2K = 10 + R\), yani R çift ve \(K = 5 + R/2\). R'yi tek tek deneyin: 0 → I = 0, çakışır; 2 → T = 2, çakışır; 4, 6, 8 → 714, 816, 918. Rakamların 30 240 dağılımı beş denemeye indi.</p>
+<div class="quiz" data-answer="1">
+<p>Bir değişkenin kalan değeri 0. Geri izleme ne yapmalı?</p>
+<ol>
+<li>Hemen son atamayı geri almalı</li>
+<li data-why="Altındaki bütün ağaç boşuna gezilir.">Öteki değişkenlerle devam edip onu sona bırakmalı</li>
+<li data-why="Çözüm bütün değişkenleri ister.">Değişkeni silmeli</li>
+</ol>
+<div class="explain">MRV'nin seçeceği değişken de budur: 0 değer, en az değerdir.</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>9 değişkenli bir problemde kısıtlar değişkenleri 4 ve 5'lik iki ayrı gruba bölüyor; her alan 3 değerli. En çok kaç tam atama gezilir?</p>
+<ol>
+<li data-why="Gruplar birbirini etkilemez; ayrı çözülür.">\(3^9 = 19683\)</li>
+<li data-why="Bu yine 3⁹'dur.">\(3^4 \cdot 3^5\)</li>
+<li>\(3^4 + 3^5 = 324\)</li>
+</ol>
+<div class="explain">Bağımsız alt problemler çarpılmaz, toplanır.</div>
+</div>
+<div data-widget="drill" data-topic="csp"></div>
+
+</div></main>
+</body>
+</html>

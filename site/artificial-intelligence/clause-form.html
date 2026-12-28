@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yantümce biçimi ve denkleştirme · Yapay Zekâ</title>
+<meta name="description" content="Skolem fonksiyonları, yerine koyma ve en genel denkleştirici.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="clause-form">
+<main><div class="content">
+
+<h1>Yantümce biçimi ve denkleştirme</h1>
+<p class="lead">Çözüm kuralını birinci derece mantığa taşımak için iki iş gerekir: niceleyicilerden kurtulmak ve <code>Sever(Ada, x)</code> ile <code>Sever(y, Pati)</code> gibi iki ifadeyi aynı yapan değerleri bulmak.</p>
+<div class="callout goals"><ul>
+<li>Bir formülü altı adımda yantümcelere çevirmek</li>
+<li>Skolem sabiti ile fonksiyonunu doğru seçmek</li>
+<li>En genel denkleştiriciyi bulmak</li>
+</ul></div>
+<h2 id="steps">Altı adım</h2>
+<div data-widget="clauseform" data-q="∀x (∀y (Hayvan(y) → Sever(x, y)) → ∃y Sever(y, x))"></div>
+<p>Cümle: “Bütün hayvanları seveni, birisi sever.” Adımları tek tek okuyun:</p>
+<ol>
+<li><strong>Oklar</strong> kalkar.</li>
+<li><strong>Değiller</strong> yüklemin önüne kadar iner; ¬∀ → ∃¬, ¬∃ → ∀¬.</li>
+<li><strong>Ad ayırma</strong>: her niceleyiciye kendi değişkeni.</li>
+<li><strong>Skolem</strong>: ∃ kalkar (aşağıda).</li>
+<li><strong>∀ silinir</strong>: kalan her değişken zaten “her” demektir.</li>
+<li><strong>Dağıtma</strong>: ∨, ∧ üzerine; ∧'ler ayrı yantümce olur.</li>
+</ol>
+<h2 id="skolem">Skolem: “bazı”ya bir ad vermek</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Formül</th><th>Skolem'den sonra</th><th>Neden?</th></tr></thead><tbody><tr><td>∃x Kral(x)</td><td>Kral(C)</td><td>bir kişi var; ona <em>yeni</em> bir ad verdik</td></tr><tr><td>∀x ∃y Anne(y, x)</td><td>Anne(f(x), x)</td><td>anne, x'e bağlı: herkesinki ayrı</td></tr><tr><td>∃y ∀x Sever(x, y)</td><td>Sever(x, C)</td><td>∃ dışarıda: herkes için aynı kişi</td></tr><tr><td>∀x ∀z ∃y Arada(x, y, z)</td><td>Arada(x, f(x, z), z)</td><td>iki ∀'nın içinde: ikisine de bağlı</td></tr></tbody></table></div>
+<div class="callout warning" data-label="En sık hata">
+<p>∀x ∃y Anne(y, x) için Anne(C, x) yazmak, <em>herkesin annesi aynı kişi</em> demektir. ∃'yi saran her ∀ değişkeni, fonksiyonun içine girer. Önce ¬'leri içeri almak da bu yüzden şarttır: ¬∀ aslında bir ∃'dir.</p>
+</div>
+<h2 id="unify">Denkleştirme</h2>
+<p>İki ifadeyi aynı yapan <strong>yerine koymayı</strong> \(\theta\) arıyoruz. Yalnız <em>değişkenler</em> değiştirilebilir. Soldan sağa ilk farkı bulun: biri değişkense ötekine bağlayın, bu bağı <em>her yere</em> uygulayın, sürdürün.</p>
+<div data-widget="unify" data-a="Biliyor(Ali, x)" data-b="Biliyor(y, anne(y))"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Birinci</th><th>İkinci</th><th>\(\theta\)</th></tr></thead><tbody><tr><td>Biliyor(Ali, x)</td><td>Biliyor(Ali, Banu)</td><td>{x/Banu}</td></tr><tr><td>Biliyor(Ali, x)</td><td>Biliyor(y, anne(y))</td><td>{y/Ali, x/anne(Ali)}</td></tr><tr><td>Biliyor(Ali, x)</td><td>Biliyor(x, Cem)</td><td><strong>olmaz</strong>: x hem Ali hem Cem</td></tr><tr><td>P(x, f(x))</td><td>P(y, y)</td><td><strong>olmaz</strong>: x, f(x) içinde geçiyor</td></tr><tr><td>Q(f(x), y)</td><td>Q(z, g(z))</td><td>{z/f(x), y/g(f(x))}</td></tr></tbody></table></div>
+<p>Üçüncüsü yalnız <em>ad çakışması</em> yüzünden olmadı: iki yantümcedeki x'ler başka başka x'lerdir. İkincide x'e x₂ deyin: {x/Cem, x₂/Ali}. Bu yüzden çözümden önce yantümcelerin değişkenleri ayrılır.</p>
+<div class="callout note" data-label="En genel olanı">
+<p>Sever(Ada, x) ile Sever(y, z) için {y/Ada, x/z} de olur, {y/Ada, x/Pati, z/Pati} de. Birincisi <strong>en genel denkleştiricidir</strong>: gereğinden fazla söz vermez, ötekiler ondan elde edilir.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>∀x (Bölüm(x) → ∃y Yönetir(y, x)) için doğru yantümce?</p>
+<ol>
+<li data-why="Bütün bölümleri aynı kişi yönetir demek.">¬Bölüm(x) ∨ Yönetir(C, x)</li>
+<li>¬Bölüm(x) ∨ Yönetir(f(x), x)</li>
+<li data-why="Ok kalkınca sol taraf değillenir.">Bölüm(x) ∨ Yönetir(f(x), x)</li>
+</ol>
+<div class="explain">∃y, ∀x'in içinde: y, x'e bağlı bir f(x) olur.</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>P(x, B, z) ile P(A, y, y) için \(\theta\)?</p>
+<ol>
+<li data-why="z de y'ye, yani B'ye eşit olmalı.">{x/A, y/B}</li>
+<li>Olmaz</li>
+<li>{x/A, y/B, z/B}</li>
+</ol>
+<div class="explain">y = B olunca üçüncü yer z = B verir.</div>
+</div>
+<div data-widget="drill" data-topic="clause-form"></div>
+
+</div></main>
+</body>
+</html>

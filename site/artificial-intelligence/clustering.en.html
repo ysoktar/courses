@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clustering and measures of success · Artificial Intelligence</title>
+<meta name="description" content="k-means; the confusion matrix, the ROC curve and measures for regression.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="clustering">
+<main><div class="content">
+
+<h1>Clustering and measures of success</h1>
+<p class="lead">Without labels, can similar things group themselves? With labels, why should you not at once believe “98% correct”? This topic answers both.</p>
+<div class="callout goals"><ul>
+<li>run k-means by hand</li>
+<li>derive measures from a confusion matrix</li>
+<li>choose the measure and threshold that suit the task</li>
+</ul></div>
+<h2 id="kmeans">k-means</h2>
+<p>Two steps repeat: <strong>join each point to the nearest centre</strong>; <strong>move each centre to the mean of its points</strong>. Stop when no assignment changes.</p>
+<div data-widget="kmeans"></div>
+<div class="callout example" data-label="On a number line">
+<p>1, 2, 4, 10, 11, 13; \(k = 2\), starting centres 1 and 2.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Centres</th><th>Clusters</th><th>New centres</th></tr></thead><tbody><tr><td>1; 2</td><td>{1} {2, 4, 10, 11, 13}</td><td>1; 8</td></tr><tr><td>1; 8</td><td>{1, 2, 4} {10, 11, 13}</td><td>2.33; 11.33</td></tr><tr><td>2.33; 11.33</td><td>the same</td><td>stop</td></tr></tbody></table></div>
+<p>The sum of squares goes 270 → 90 → 48 → 9.33: it falls with every half step, so the method must stop. But not necessarily at the best.</p>
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Question</th><th>Answer</th></tr></thead><tbody><tr><td>A bad start?</td><td>start several times, keep the smallest sum</td></tr><tr><td>Which k?</td><td>the sum always falls with k; look for the <em>elbow</em> where it slows down</td></tr><tr><td>Which shapes?</td><td>round clusters of similar size; it misses long or nested ones</td></tr><tr><td>Scale?</td><td>as with k-NN: scale first</td></tr></tbody></table></div>
+<h2 id="confusion">The confusion matrix</h2>
+<div data-widget="threshold" data-at="0.5"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>called “+”</th><th>called “−”</th></tr></thead><tbody><tr><td>really +</td><td>TP: true positive</td><td>FN: false negative (missed)</td></tr><tr><td>really −</td><td>FP: false positive (false alarm)</td><td>TN: true negative</td></tr></tbody></table></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Measure</th><th>Formula</th><th>The question it answers</th><th>At threshold 0.5</th></tr></thead><tbody><tr><td>accuracy</td><td>(TP + TN) / all</td><td>how often am I right?</td><td>\(11/16 = 0.69\)</td></tr><tr><td>precision</td><td>TP / (TP + FP)</td><td>when I say “+”, am I right?</td><td>\(5/8 = 0.63\)</td></tr><tr><td>recall</td><td>TP / (TP + FN)</td><td>how many of the + did I catch?</td><td>\(5/7 = 0.71\)</td></tr><tr><td>specificity</td><td>TN / (TN + FP)</td><td>how many of the − did I leave alone?</td><td>\(6/9 = 0.67\)</td></tr><tr><td>\(F_1\)</td><td>2 · precision · recall / their sum</td><td>are both good?</td><td>\(10/15 = 0.67\)</td></tr></tbody></table></div>
+<div class="callout warning" data-label="The secret of 98% accuracy">
+<p>If 20 of 1000 people are ill, a program that calls everyone “healthy” is 98% accurate and finds not one patient: its recall is 0. With unbalanced classes look at recall and precision, not at accuracy.</p>
+</div>
+<h2 id="roc">The threshold and the ROC curve</h2>
+<p>Lower the threshold to 0.3: all + are caught (recall 1) with 5 false alarms. Raise it to 0.7: precision 0.80, recall 0.57. You win one and give up the other. The <strong>ROC curve</strong> shows all thresholds at once: the false alarm rate across, the recall up. An area of 0.5 below it is no better than a coin, 1 is perfect; here it is 0.81. It means: a random + scores higher than a random − with probability 81%.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Task</th><th>The costly mistake</th><th>Priority</th></tr></thead><tbody><tr><td>cancer screening</td><td>missing a patient</td><td>recall, a low threshold</td></tr><tr><td>a spam filter</td><td>deleting a good mail</td><td>precision, a high threshold</td></tr></tbody></table></div>
+<h2 id="regression">When the answer is a number</h2>
+<div class="callout example" data-label="Three houses">
+<p>True prices 100, 150, 200; predictions 110, 145, 170. The errors are 10, −5, −30. <strong>Mean absolute error</strong> \((10 + 5 + 30)/3 = 15\). <strong>Root mean square error</strong> \(\sqrt{(100 + 25 + 900)/3} = 18.5\): it punishes large errors more. \(R^2 = 1 - \tfrac{1025}{5000} = 0.795\): 79.5% of the error is gone compared with always saying the mean (150).</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>TP 30, FP 10, FN 20, TN 40. Recall?</p>
+<ol>
+<li>0.60</li>
+<li data-why="That is precision: 30/40.">0.75</li>
+<li data-why="That is accuracy: 70/100.">0.70</li>
+</ol>
+<div class="explain">\(30 / (30 + 20)\).</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>What is the sum of squares in k-means if k equals the number of points?</p>
+<ol>
+<li>the largest</li>
+<li>as for k = 1</li>
+<li>0</li>
+</ol>
+<div class="explain">Every point is its own centre. That is why k cannot be chosen by the sum alone.</div>
+</div>
+<div data-widget="drill" data-topic="clustering"></div>
+
+</div></main>
+</body>
+</html>

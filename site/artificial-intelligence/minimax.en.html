@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minimax · Artificial Intelligence</title>
+<meta name="description" content="The best move for you is the best against the best reply.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="minimax">
+<main><div class="content">
+
+<h1>Games and minimax</h1>
+<p class="lead">A maze does not play against you; an opponent does. We no longer look for a path but for a <strong>strategy</strong> that says what to do for every answer of the opponent.</p>
+<div class="callout goals"><ul>
+<li>define a game as a search problem</li>
+<li>carry minimax values from the leaves to the root</li>
+<li>use an evaluation function when the tree is too deep</li>
+</ul></div>
+<h2 id="tree">Through the opponent's eyes</h2>
+<p>Two players take turns, everything is open, and one's gain is the other's loss (<strong>zero-sum</strong>). MAX wants a large score, MIN a small one. The leaves hold the ends of the game with their scores. Carry them up step by step:</p>
+<div data-widget="gametree" data-kind="minimax"></div>
+<p>If MAX says “the largest number is 14, I go there”, MIN plays the 2. The right question: <em>what is left for me if the opponent does their best?</em> The three moves guarantee 3, 2 and 2; MAX takes the left one.</p>
+<div class="formula"><div class="formula-name">The minimax value</div>
+\[V(s) = \begin{cases} \text{score}(s) & \text{if the game is over} \\ \max_a V(\text{result}(s, a)) & \text{if MAX moves} \\ \min_a V(\text{result}(s, a)) & \text{if MIN moves} \end{cases}\]
+</div>
+<div class="callout note" data-label="What if the opponent plays badly?">
+<p>The minimax move still gives at least what it promised, perhaps more. If you know <em>how</em> the opponent errs, another move may win more; if you do not, that move is a gamble.</p>
+</div>
+<h2 id="ttt">A program that never loses</h2>
+<div data-widget="tictactoe" data-values></div>
+<p>On the empty board minimax looks at 549,946 positions and says “draw”. The value on each square is for X. The score is 10 − the number of moves so that an early win is preferred; otherwise the program might drag the game out, since it “wins anyway”.</p>
+<div class="callout example" data-label="The only saving move">
+<p>The board: X O X on top and only an O in the centre; X moves. O wins by taking bottom middle. Four of X's five moves have value −8 (O wins two half-moves later); bottom middle has value 0. Minimax finds this without a rule that says “block”.</p>
+<div data-widget="tictactoe" data-board="XOX.O...." data-values data-title="X to move"></div>
+</div>
+<h2 id="cost">Why chess is not solved this way</h2>
+<p>Minimax is a depth-first search: time \(O(b^m)\), memory \(O(bm)\). In chess \(b \approx 35\) and \(m \approx 80\): about \(10^{123}\) positions. The remedy is to stop at some depth and mark the position with an <strong>evaluation function</strong>:</p>
+\[E(s) = w_1 f_1(s) + w_2 f_2(s) + \dots + w_n f_n(s)\]
+<div class="callout example" data-label="A mark for noughts and crosses">
+<p>\(E\) = lines still open for X − lines still open for O. With X in the centre 8 lines are open for X and 4 for O, \(E = 4\). If O takes a corner, 3 lines of X are closed: \(5 - 4 = 1\). If O takes an edge, 2 are closed: \(6 - 4 = 2\). A MIN that looks one move ahead takes the corner, which is indeed the right answer.</p>
+</div>
+<p>A good evaluation (1) ranks finished games correctly, (2) is quick to compute, (3) grows with the chance of winning. Only the <em>order</em> matters: pass all marks through the same increasing function and minimax picks the same move.</p>
+<div class="callout warning" data-label="The horizon problem">
+<p>If you stop in the middle of an exchange you say “I took the queen, wonderful”, while yours is lost on the next move. So the search is stopped only in <strong>quiet</strong> positions: a branch with captures going on is followed a little further.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>MIN is at the root: [[8 3] [6 7] [2 9]]. What is the value of the root?</p>
+<ol>
+<li>7</li>
+<li data-why="The smallest leaf, but MAX will not allow it.">2</li>
+<li data-why="In the second node MAX takes 7.">6</li>
+</ol>
+<div class="explain">The MAX nodes are 8, 7, 9; MIN takes the smallest, 7.</div>
+</div>
+<div class="quiz" data-answer="2">
+<p>If all leaf values (all positive) are squared, does the minimax move change?</p>
+<ol>
+<li data-why="That happens where averages are taken (dice).">Yes, large numbers weigh more</li>
+<li>No, the order stays the same</li>
+<li>Only MIN's does</li>
+</ol>
+<div class="explain">Max and min only compare; squaring is increasing on positive numbers.</div>
+</div>
+<div data-widget="drill" data-topic="minimax"></div>
+
+</div></main>
+</body>
+</html>

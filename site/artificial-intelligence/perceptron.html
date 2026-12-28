@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perceptron · Yapay Zekâ</title>
+<meta name="description" content="Yanlış yaptıkça doğruyu çevirmek; neden XOR öğrenilemez.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="perceptron">
+<main><div class="content">
+
+<h1>Perceptron</h1>
+<p class="lead">Tek bir yapay hücre: girdileri ağırlıklarla çarp, topla, eşiği geçtiyse “evet” de. Öğrenme kuralı bir cümle: <em>yanıldıysan, ağırlıkları doğru yanıtın yönüne it.</em></p>
+<div class="callout goals"><ul>
+<li>Perceptronun çıktısını ve ayırma doğrusunu bulmak</li>
+<li>Öğrenme kuralını tabloyla elle yürütmek</li>
+<li>XOR'un neden öğrenilemediğini göstermek</li>
+</ul></div>
+<h2 id="cell">Bir hücre, bir doğru</h2>
+\[s = w_0 + w_1 x_1 + w_2 x_2, \qquad \text{çıktı} = \begin{cases} +1 & s > 0 \\ -1 & s \le 0 \end{cases}\]
+<p>\(s = 0\) düzlemde bir <strong>doğrudur</strong>: bir yanı +1, öteki yanı −1. \(w_1\) ve \(w_2\) doğrunun yönünü, \(w_0\) (eğilim) yerini belirler. \(w = (-1, 2, 2)\) için doğru \(x_1 + x_2 = 0,5\)'tir: (0, 0) altta, öteki üç köşe üstte kalır. Bu hücre <strong>VEYA</strong> hesaplar.</p>
+<h2 id="rule">Yanlıştan öğrenmek</h2>
+<div class="formula"><div class="formula-name">Perceptron kuralı</div>
+\[\text{yanlışsa}\quad w \leftarrow w + \eta\, y\, x \qquad (x_0 = 1,\ y = \pm 1)\]
+</div>
+<div data-widget="perceptron" data-set="apart"></div>
+<p>“Ayrılabilir” noktalarda iki yanlıştan sonra durur. “Bir aykırı” ile hiç durmaz; her geçişte aykırı nokta doğruyu yeniden çeker.</p>
+<div class="callout example" data-label="VEYA'yı elle öğretmek">
+<p>\(w = (0, 0, 0)\), \(\eta = 1\); \(s = 0\) yanlış sayılır. İlk geçiş:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>\(x_1, x_2\)</th><th>\(y\)</th><th>\(w\) önce</th><th>\(s\)</th><th>Yanlış mı?</th><th>\(w\) sonra</th></tr></thead><tbody><tr><td>0, 0</td><td>−1</td><td>(0, 0, 0)</td><td>0</td><td>evet</td><td>(−1, 0, 0)</td></tr><tr><td>0, 1</td><td>+1</td><td>(−1, 0, 0)</td><td>−1</td><td>evet</td><td>(0, 0, 1)</td></tr><tr><td>1, 0</td><td>+1</td><td>(0, 0, 1)</td><td>0</td><td>evet</td><td>(1, 1, 1)</td></tr><tr><td>1, 1</td><td>+1</td><td>(1, 1, 1)</td><td>3</td><td>hayır</td><td>(1, 1, 1)</td></tr></tbody></table></div>
+<p>Sürdürürseniz 9 düzeltmeden sonra \(w = (-1, 2, 2)\) olur; 6. geçişte hiç yanlış çıkmaz ve durulur. Sıra ya da başlangıç değişirse başka bir doğru bulunur; hepsi doğrudur ama hiçbiri “en iyi” olduğunu söylemez.</p>
+</div>
+<div class="callout key" data-label="Yakınsama">
+<p>Sınıflar bir doğruyla <strong>ayrılabiliyorsa</strong> perceptron sonlu sayıda yanlıştan sonra kesin durur. Ayrılamıyorsa hiç durmaz; o zaman en iyi ağırlıkları cebinizde saklayın ya da hatayı küçültmeyi hedefleyen bir kural kullanın.</p>
+</div>
+<h2 id="xor">XOR</h2>
+<p>XOR yalnız girdiler <em>farklıysa</em> 1 verir. Dört köşeyi çizin: aynı sınıftakiler çaprazda karşı karşıyadır; hiçbir tek doğru onları ayıramaz. Cebirle:</p>
+\[w_0 \le 0, \quad w_0 + w_1 > 0, \quad w_0 + w_2 > 0, \quad w_0 + w_1 + w_2 \le 0\]
+<p>Ortadaki ikisini toplayın: \(2w_0 + w_1 + w_2 > 0\). Birinci ile sonuncuyu toplayın: \(2w_0 + w_1 + w_2 \le 0\). Çelişki; öyle ağırlık yoktur.</p>
+<div class="callout example" data-label="Üç hücreyle olur">
+<p>XOR = “en az biri” VE “ikisi birden değil”. \(h_1\): VEYA, \((-0,5, 1, 1)\). \(h_2\): VE DEĞİL, \((1,5, -1, -1)\). Çıktı: \(h_1\) VE \(h_2\). Girdileri 0/1, çıktıları da 0/1 alırsak çıktı hücresi \((-1,5, 1, 1)\). Denetleyin: (1, 1) için \(h_1 = 1\), \(h_2 = 0\), çıktı \(-0,5 \to 0\). Gizli katman, düzlemi ayrılabilir hâle büker. Bu ağırlıkları <em>veriden</em> bulmak sonraki konudur.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>\(w = (-3, 2, 2)\) hangi işlemi yapar? (girdiler 0/1)</p>
+<ol>
+<li data-why="(1, 0): -3 + 2 = -1, hayır.">VEYA</li>
+<li data-why="Tek hücre XOR yapamaz.">XOR</li>
+<li>VE</li>
+</ol>
+<div class="explain">Yalnız (1, 1): \(-3 + 4 = 1 > 0\).</div>
+</div>
+<div class="quiz" data-answer="1">
+<p>\(w = (1, -1, 2)\), örnek (2, 0), \(y = +1\), \(\eta = 1\). Yeni ağırlık?</p>
+<ol>
+<li>(2, 1, 2)</li>
+<li data-why="s = 1 - 2 = -1: yanlış, düzeltilmeli.">(1, −1, 2)</li>
+<li data-why="x₂ = 0: üçüncü ağırlık değişmez.">(2, 1, 3)</li>
+</ol>
+<div class="explain">\((1, -1, 2) + (1, 2, 0)\).</div>
+</div>
+<div data-widget="drill" data-topic="perceptron"></div>
+
+</div></main>
+</body>
+</html>

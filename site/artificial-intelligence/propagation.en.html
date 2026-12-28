@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Propagating constraints · Artificial Intelligence</title>
+<meta name="description" content="Which variable, which value; forward checking, AC-3 and min-conflicts.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="propagation">
+<main><div class="content">
+
+<h1>Constraint propagation</h1>
+<p class="lead">When you write a number into a sudoku you cross it out in the squares around it; sometimes a single choice is left and a chain begins. We will let the computer do the same before the search, during it, and sometimes instead of it.</p>
+<div class="callout goals"><ul>
+<li>run forward checking by hand</li>
+<li>narrow domains with AC-3</li>
+<li>know what arc consistency cannot see</li>
+</ul></div>
+<h2 id="forward">Forward checking</h2>
+<p>When a variable gets a value, delete the values that do not fit from its <strong>unassigned neighbours</strong>. If a domain becomes empty, step back at once. See the difference on the same map; then switch the order to MRV too.</p>
+<div data-widget="mapcolour" data-map="quarter" data-order="given" data-look="forward"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Method</th><th>Colours tried</th><th>Steps back</th></tr></thead><tbody><tr><td>backtracking only</td><td>269</td><td>84</td></tr><tr><td>+ forward checking</td><td>58</td><td>25</td></tr><tr><td>+ arc consistency</td><td>11</td><td>1</td></tr><tr><td>forward checking + MRV</td><td><strong>8</strong></td><td><strong>0</strong></td></tr></tbody></table></div>
+<p>Eight quarters, eight tries: it cannot be less. The two complete each other: forward checking counts the values left and MRV looks at that count.</p>
+<h2 id="ac3">Arc consistency and AC-3</h2>
+<p>The arc \(X \to Y\) is <strong>consistent</strong> if every value of \(X\) has at least one matching value in \(Y\). Values without a match are deleted from \(X\). When \(X\) shrinks, the neighbours that look at it go back into the queue, since the value they relied on may be gone.</p>
+<div data-widget="arcs"></div>
+<div class="callout example" data-label="A < B < C, 1 to 5">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Arc</th><th>Removed</th><th>Why?</th><th>Joins the queue</th></tr></thead><tbody><tr><td>A→B</td><td>A ≠ 5</td><td>nothing above 5 in B</td><td>–</td></tr><tr><td>B→A</td><td>B ≠ 1</td><td>nothing below 1 in A</td><td>–</td></tr><tr><td>B→C</td><td>B ≠ 5</td><td>nothing above 5 in C</td><td>A→B</td></tr><tr><td>C→B</td><td>C ≠ 1, 2</td><td>B is now 2, 3, 4</td><td>–</td></tr><tr><td>A→B</td><td>A ≠ 4</td><td>the largest in B is 4</td><td>–</td></tr></tbody></table></div>
+<p>The result: A {1, 2, 3}, B {2, 3, 4}, C {3, 4, 5}. Without any search 125 combinations shrank to 27. With \(c\) constraints and \(d\) values AC-3 does at most \(O(c\,d^3)\) work: every arc returns at most \(d\) times and each look compares \(d^2\) pairs.</p>
+</div>
+<p>Sometimes propagation does nearly the whole job. Five talks, four hours: P before Q; Q and R differ; R is two hours after S; T after R; S and P differ.</p>
+<div data-widget="arcs" data-vars="P 1-4; Q 1-4; R 1-4; S 1-4; T 1-4" data-rules="P<Q, Q≠R, R=S+2, T>R, S≠P" data-title="A programme of talks"></div>
+<p>All that is left is “is P 2 or 3?”, and both are solutions.</p>
+<h2 id="limits">What it cannot see</h2>
+<div class="callout example" data-label="Three rooms, two colours">
+<p>A, B, C are mutual neighbours, colours {1, 2}. For A = 1 there is a 2 in B; for B = 1 there is a 2 in C; … Every arc is consistent and nothing is deleted. But there is no solution! AC-3 looks at variables <em>two at a time</em> and does not see three of them squeezed together.</p>
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>When AC-3 ends</th><th>It means</th></tr></thead><tbody><tr><td>a domain is empty</td><td><strong>no solution</strong>, for sure</td></tr><tr><td>one value in every domain</td><td>the <strong>only solution</strong> is found</td></tr><tr><td>several values in some domains</td><td><strong>unknown</strong>: none, one or many solutions; go on searching</td></tr></tbody></table></div>
+<h2 id="structure">Problems shaped like a tree</h2>
+<p>If the constraint graph has no cycle, the problem is solved in \(O(n\,d^2)\): choose a root, make the arcs consistent from the leaves to the root, then assign from the root to the leaves without ever stepping back. If it is almost a tree, first assign the few variables that break the cycles (a <strong>cutset</strong>): with 80 variables of two values, a cutset of 20 means about \(2^{20}\) small jobs instead of \(2^{80}\).</p>
+<h2 id="minconflicts">Another way: min-conflicts</h2>
+<p>Give every variable a value at once, then pick a random conflicting variable and move it to the value with the <strong>fewest conflicts</strong>. It solves 273 of 300 random boards within 200 steps. It cannot tell you that there is no solution; backtracking can.</p>
+<div data-widget="queens" data-kind="conflicts"></div>
+<div class="quiz" data-answer="2">
+<p>X {1, 2, 3}, Y {1, 2, 3}, constraint \(X = Y + 1\). What is left when X→Y and Y→X are consistent?</p>
+<ol>
+<li data-why="X = 1 needs Y = 0, which is missing.">X {1, 2, 3}, Y {1, 2}</li>
+<li>X {2, 3}, Y {1, 2}</li>
+<li data-why="Y = 3 needs X = 4, which is missing.">X {2, 3}, Y {1, 2, 3}</li>
+</ol>
+<div class="explain">1 is deleted from X and 3 from Y; two pairs remain: (2, 1), (3, 2).</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>Why are the arcs from the neighbours to \(X\) checked again when a value of \(X\) is deleted?</p>
+<ol>
+<li data-why="Propagation only deletes.">X may have gained values</li>
+<li>Every arc must be checked twice</li>
+<li>A value of the neighbour may have relied on the deleted one</li>
+</ol>
+<div class="explain">A value that lost its partner is no longer consistent.</div>
+</div>
+<div data-widget="drill" data-topic="propagation"></div>
+
+</div></main>
+</body>
+</html>

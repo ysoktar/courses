@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İyi sezgisel bulmak · Yapay Zekâ</title>
+<meta name="description" content="Kabul edilebilir, tutarlı, baskın; kuralları gevşeterek sezgisel üretmek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="heuristics">
+<main><div class="content">
+
+<h1>İyi sezgisel bulmak</h1>
+<p class="lead">A* ne kadar iyiyse sezgiseli o kadar iyidir. Aynı bulmacada bir tahmin 181 439 durum açtırır, başka bir tahmin 6744. İyi tahminler ilhamla değil, bir yöntemle bulunur: kuralları gevşetmek.</p>
+<div class="callout goals"><ul>
+<li>Bir sezgiselin kabul edilebilir ve tutarlı olup olmadığını sınamak</li>
+<li>Gevşetilmiş problemden sezgisel üretmek</li>
+<li>İki sezgiseli baskınlıkla karşılaştırmak</li>
+</ul></div>
+<h2 id="puzzle">Sekiz taş</h2>
+<div data-widget="puzzle" data-board="867254301"></div>
+<p>Bu diziliş en zorlardan biridir: 31 hamle. “Sezgiselleri ölç” düğmesine basın. Üçü de aynı uzunlukta çözüm bulur; farklı olan, açtıkları durum sayısıdır.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Sezgisel</th><th>Bu dizilişte</th><th>A*'ın açtığı durum</th></tr></thead><tbody><tr><td>\(h = 0\)</td><td>0</td><td>181 439</td></tr><tr><td>\(h_1\): yanlış yerdeki taş sayısı</td><td>7</td><td>121 528</td></tr><tr><td>\(h_2\): taşların satır + sütun uzaklıkları toplamı (Manhattan)</td><td>21</td><td><strong>6744</strong></td></tr></tbody></table></div>
+<h2 id="relax">Kuralları gevşetin</h2>
+<p>Gerçek kural: “Bir taş A karesinden B karesine geçebilir, eğer A ile B <em>komşuysa</em> ve B <em>boşsa</em>.” Koşulları silin:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Silinen koşul</th><th>Yeni oyunda bir taş</th><th>Çözüm maliyeti</th></tr></thead><tbody><tr><td>ikisi de</td><td>havadan yerine konur</td><td>\(h_1\)</td></tr><tr><td>“B boş”</td><td>öteki taşların üstünden kayar</td><td>\(h_2\)</td></tr></tbody></table></div>
+<div class="callout key" data-label="Neden hep kabul edilebilir?">
+<p>Kural silmek yeni yollar <em>ekler</em>, eskileri kapatmaz. Gerçek problemin en iyi çözümü gevşek problemde de geçerlidir; gevşek problemin en iyisi ondan pahalı olamaz. Demek ki <strong>gevşetilmiş problemin çözüm maliyeti hep kabul edilebilir</strong> bir sezgiseldir.</p>
+</div>
+<div class="callout example" data-label="Kuryeye sezgisel">
+<p>Bir kurye kalan adreslere uğrayıp depoya dönecek. “Tek bir tur olmalı” koşulunu silip yalnız “bütün noktalar bağlı olsun” deyin: en ucuz bağlantı, <em>en küçük kapsayan ağaçtır</em>. Bir tur, bir kenarı çıkarılınca kapsayan ağaç olur; demek ki ağacın maliyeti turdan büyük olamaz ve çabucak hesaplanır.</p>
+</div>
+<h2 id="dominance">Hangisi daha iyi?</h2>
+<p>İkisi de kabul edilebilir ve her durumda \(h_2(n) \ge h_1(n)\) ise \(h_2\) <strong>baskındır</strong>: A* onunla (eşitlikler dışında) daha çok düğüm açmaz. Biri her yerde baskın değilse \(h(n) = \max(h_1(n), h_2(n))\) alın: o da kabul edilebilirdir ve ikisine de baskındır. Toplamlarını almayın; toplam gerçeği aşabilir.</p>
+<div class="callout note" data-label="Bilerek abartmak">
+<p>En iyiyi şart koşmuyorsanız \(f = g + w \cdot h\) ile \(w > 1\) alın. Yukarıdaki dizilişte \(w = 2\): yalnız 400 durum açılır ve şans eseri yine 31 hamle bulunur. \(w = 5\): 269 durum, 45 hamle. \(h\) tutarlıysa çözüm en iyinin \(w\) katından pahalı olamaz.</p>
+</div>
+<h2 id="consistent">Tutarlılık</h2>
+<p>Görülen durumu bir daha açmayan A* için kabul edilebilirlik yetmez. Kapalı listeyi açıp kapatarak deneyin:</p>
+<div data-widget="searchtree" data-graph="S>A 1, S>B 1, A>C 1, B>C 3, C>G 4; h: S=2, A=5, B=1, C=1; goal: G" data-kind="astar" data-title="Kabul edilebilir ama tutarsız"></div>
+<p>\(h(A) = 5\) doğru bir tahmindir (gerçek 5), ama A'dan 1 maliyetle C'ye geçince tahmin birden 1'e iner. A geç açılır; C'ye önce pahalı yoldan (4) girilir ve kapanır. Ucuz yol (2) geldiğinde C “görüldü” diye atılır: sonuç 6 yerine 8.</p>
+<div class="formula"><div class="formula-name">Tutarlılık</div>
+\[h(n) \le c(n, n') + h(n')\]
+</div>
+<p>Üçgen eşitsizliği: tahmin, bir adımda o adımın maliyetinden çok düşemez. Tutarlı \(h\) ile \(f\) yol boyunca hiç azalmaz ve bir durum ilk açıldığında en ucuz yoluyla gelinmiştir. Tutarlı her sezgisel kabul edilebilirdir; tersi doğru değildir. Gevşetmeyle bulunanlar tutarlıdır.</p>
+<h2 id="parity">Çözülemeyen dizilişler</h2>
+<div data-widget="puzzle" data-board="123456870" data-bad data-title="Bu çözülür mü?"></div>
+<p>Küçükten büyüğe sıraya aykırı her çift bir <em>ters çifttir</em>. Yatay hamle sırayı değiştirmez; dikey hamle taşı iki taşın üstünden atlatır, ters çift sayısını çift miktarda değiştirir. Demek ki sayının tek/çift oluşu hiç değişmez. 1 2 3 4 5 6 8 7'de bir ters çift var, amaçta sıfır: hiçbir hamle dizisi oraya varamaz. Aramadan önce bakılan böyle bir <strong>değişmez</strong>, 181 440 durumu boşuna gezmekten kurtarır.</p>
+<div class="quiz" data-answer="3">
+<p>Izgarada <em>çapraz</em> adım da atılabiliyor ve her adım 1. Hangisi kabul edilebilirdir?</p>
+<ol>
+<li data-why="(1, 1) farkı tek çapraz adımla kapanır, Manhattan 2 der.">Manhattan, \(\lvert dx\rvert + \lvert dy\rvert\)</li>
+<li data-why="Gerçeğin iki katı.">\(2 \cdot \max(\lvert dx\rvert, \lvert dy\rvert)\)</li>
+<li>\(\max(\lvert dx\rvert, \lvert dy\rvert)\)</li>
+</ol>
+<div class="explain">Her adım her koordinatı en çok 1 değiştirir; en az \(\max\) kadar adım gerekir. Kurallar değişince sezgisel de yeniden sınanmalı.</div>
+</div>
+<div class="quiz" data-answer="1">
+<p>Gerçek kalan maliyet 9; \(h_1 = 4\), \(h_2 = 7\), \(h_3 = 11\). A* için hangisi seçilmeli?</p>
+<ol>
+<li>\(h_2\)</li>
+<li data-why="Gerçeği aşıyor: en iyi yol kaçabilir.">\(h_3\)</li>
+<li data-why="Toplam 11, o da aşıyor.">\(h_1 + h_2\)</li>
+</ol>
+<div class="explain">Aşmayanların en büyüğü.</div>
+</div>
+<div data-widget="drill" data-topic="heuristics"></div>
+
+</div></main>
+</body>
+</html>

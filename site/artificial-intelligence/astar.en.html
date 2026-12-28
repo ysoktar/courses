@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heuristic search and A* · Artificial Intelligence</title>
+<meta name="description" content="Greedy search only looks ahead; A* counts the past as well.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="astar">
+<main><div class="content">
+
+<h1>Heuristic search and A*</h1>
+<p class="lead">On the way from Ankara to İzmir a navigator does not try the road to Erzurum, because it has an answer, however rough, to “how far is it still?”. That estimate is what makes a search see.</p>
+<div class="callout goals"><ul>
+<li>tell \(g\), \(h\) and \(f\) apart</li>
+<li>run greedy search and A* by hand</li>
+<li>explain when and why A* finds the cheapest path</li>
+</ul></div>
+<h2 id="h">An estimate of what is left</h2>
+<p>The <strong>heuristic function</strong> \(h(n)\) estimates the cheapest cost from state \(n\) to the goal. It is 0 at the goal. The usual heuristic for finding roads is the straight-line distance: no road can be shorter.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Search</th><th>Smallest …</th><th>What does it look at?</th></tr></thead><tbody><tr><td>Uniform cost</td><td>\(g(n)\)</td><td>the past: what did it cost to get here</td></tr><tr><td>Greedy</td><td>\(h(n)\)</td><td>the future: how much is left</td></tr><tr><td>A*</td><td>\(f(n) = g(n) + h(n)\)</td><td>both: an estimate of the whole path through this node</td></tr></tbody></table></div>
+<h2 id="try">The courier's graph, now with hints</h2>
+<div data-widget="searchtree" data-graph="S>A 5, S>E 4, A>B 7, B>C 7, B>D 2, B>F 6, C>E 6, C>G 1, D>G 1, E>F 7, F>G 6; h: S=13, A=10, E=12, B=3, C=1, D=1, F=5; goal: G" data-kind="astar"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Opened</th><th>Path</th><th>Cost</th></tr></thead><tbody><tr><td>Uniform cost</td><td>S E A F B D G</td><td>S–A–B–D–G</td><td>15</td></tr><tr><td>Greedy</td><td>S A B C G</td><td>S–A–B–C–G</td><td>20</td></tr><tr><td>A*</td><td>S A B D G</td><td>S–A–B–D–G</td><td><strong>15</strong></td></tr></tbody></table></div>
+<p>When B is opened, C and D join the frontier, both with \(h = 1\). Greedy search takes C by the alphabet and does not see that getting there took 7 minutes. A* computes \(14 + 1 = 15\) for D and \(19 + 1 = 20\) for C. And it never went towards E: \(4 + 12 = 16\) is more than 15.</p>
+<h2 id="maze">How the estimate narrows the search</h2>
+<div data-widget="maze" data-map="trap" data-kind="greedy"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Map</th><th>Uniform cost</th><th>Greedy</th><th>A*</th></tr></thead><tbody><tr><td>open</td><td>55 opened, path 7</td><td>8 opened, path 7</td><td>8 opened, path 7</td></tr><tr><td>wall</td><td>73 opened, path 13</td><td>18 opened, path 13</td><td>36 opened, path 13</td></tr><tr><td>trap</td><td>65 opened, path 13</td><td>32 opened, path <strong>21</strong></td><td>32 opened, path 13</td></tr><tr><td>mud</td><td>79 opened, path 15</td><td>10 opened, path <strong>21</strong></td><td>32 opened, path 15</td></tr></tbody></table></div>
+<p>Greedy search is fast, but it walks into the trap and sticks to the way it came. A* enters the trap as well, but as the path grows so does \(g\), and the ways outside move ahead.</p>
+<h2 id="why">Why does it find the cheapest?</h2>
+<div class="callout key" data-label="Admissible heuristics">
+<p>\(h\) is admissible if it is <strong>never larger</strong> than the true remaining cost. With an admissible \(h\), A* (as a tree search) finds the cheapest path.</p>
+</div>
+<p>The proof takes three lines. Let \(C^*\) be the cost of the cheapest solution and let a more expensive goal node \(G_2\) wait in the frontier. Some node \(n\) on the cheapest path must be waiting there too.</p>
+<ol>
+<li>\(f(G_2) = g(G_2) + 0 > C^*\), because it is an expensive solution.</li>
+<li>\(f(n) = g(n) + h(n) \le g(n) + h^*(n) = C^*\), because \(h\) does not overestimate.</li>
+<li>So \(f(n) < f(G_2)\) and A* opens \(n\) first. The cheapest path is finished before it is \(G_2\)'s turn.</li>
+</ol>
+<div class="callout note" data-label="What stays in the frontier?">
+<p>A* may still fill the memory: it opens every node with \(f(n) < C^*\). The remedies are to deepen with a limit on \(f\) (<strong>IDA*</strong>) or to forget the worst leaf when memory is full (<strong>SMA*</strong>).</p>
+</div>
+<div class="callout example" data-label="Run it yourself">
+<p>Edges: S→A 7, S→D 3, S→E 6, S→F 2, A→F 2, D→G 7, E→G 3, F→G 5. Heuristic: S 4, A 4, D 4, E 2, F 4, G 0. Find the path and cost of all five methods (ties by the alphabet).</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Breadth S–D–G (10), depth S–A–F–G (14), uniform cost S–F–G (7), greedy S–E–G (9), A* S–F–G (7). In A*, after S: F 6, D 7, E 8, A 11. F is opened and G joins with 7. Now D and G tie at 7; by the alphabet D is opened and G joins once more with 10; then the G of 7 is opened.</p>
+</div></details>
+</div>
+<div class="quiz" data-answer="2">
+<p>What does A* become if \(h(n) = 0\) everywhere?</p>
+<ol>
+<li data-why="That one has no g.">Greedy search</li>
+<li>Uniform-cost search</li>
+<li>Depth-first search</li>
+</ol>
+<div class="explain">\(f = g\) remains. It is an admissible heuristic that says nothing.</div>
+</div>
+<div data-widget="drill" data-topic="astar"></div>
+
+</div></main>
+</body>
+</html>

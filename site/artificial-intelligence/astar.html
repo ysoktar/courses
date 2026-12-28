@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sezgisel arama ve A* · Yapay Zekâ</title>
+<meta name="description" content="Açgözlü arama yalnız ileriye bakar; A* geçmişi de sayar.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="astar">
+<main><div class="content">
+
+<h1>Sezgisel arama ve A*</h1>
+<p class="lead">Navigasyon Ankara'dan İzmir'e giderken Erzurum yönünü denemez. Çünkü “ne kadar kaldı?” sorusuna kaba da olsa bir yanıtı vardır. Bu tahmin, aramayı kör olmaktan çıkarır.</p>
+<div class="callout goals"><ul>
+<li>\(g\), \(h\) ve \(f\) değerlerini ayırmak</li>
+<li>Açgözlü arama ve A*'ı elle yürütmek</li>
+<li>A*'ın ne zaman ve neden en ucuz yolu bulduğunu açıklamak</li>
+</ul></div>
+<h2 id="h">Kalan yolun tahmini</h2>
+<p><strong>Sezgisel fonksiyon</strong> \(h(n)\), \(n\) durumundan amaca kalan en ucuz maliyetin tahminidir. Amaçta 0'dır. Yol bulurken en yaygın sezgisel kuş uçuşu uzaklıktır: hiçbir yol ondan kısa olamaz.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Arama</th><th>En küçük …</th><th>Neye bakar?</th></tr></thead><tbody><tr><td>Eşit masraf</td><td>\(g(n)\)</td><td>geçmişe: buraya kaça geldim</td></tr><tr><td>Açgözlü</td><td>\(h(n)\)</td><td>geleceğe: ne kadar kaldı</td></tr><tr><td>A*</td><td>\(f(n) = g(n) + h(n)\)</td><td>ikisine: bu düğümden geçen bütün yolun tahmini</td></tr></tbody></table></div>
+<h2 id="try">Kuryenin çizgesi, bu kez ipuçlarıyla</h2>
+<div data-widget="searchtree" data-graph="S>A 5, S>E 4, A>B 7, B>C 7, B>D 2, B>F 6, C>E 6, C>G 1, D>G 1, E>F 7, F>G 6; h: S=13, A=10, E=12, B=3, C=1, D=1, F=5; goal: G" data-kind="astar"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Açılanlar</th><th>Yol</th><th>Maliyet</th></tr></thead><tbody><tr><td>Eşit masraf</td><td>S E A F B D G</td><td>S–A–B–D–G</td><td>15</td></tr><tr><td>Açgözlü</td><td>S A B C G</td><td>S–A–B–C–G</td><td>20</td></tr><tr><td>A*</td><td>S A B D G</td><td>S–A–B–D–G</td><td><strong>15</strong></td></tr></tbody></table></div>
+<p>B açıldığında C ve D sınıra girer; ikisinin de \(h\)'si 1. Açgözlü arama harf sırasıyla C'yi alır ve oraya 7 dakikada gelindiğini görmez. A* ise D için \(14 + 1 = 15\), C için \(19 + 1 = 20\) hesaplar. Üstelik E yönüne hiç gitmedi: \(4 + 12 = 16\), 15'ten büyük.</p>
+<h2 id="maze">Tahmin aramayı nasıl daraltır?</h2>
+<div data-widget="maze" data-map="trap" data-kind="greedy"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Harita</th><th>Eşit masraf</th><th>Açgözlü</th><th>A*</th></tr></thead><tbody><tr><td>boş</td><td>55 açılan, yol 7</td><td>8 açılan, yol 7</td><td>8 açılan, yol 7</td></tr><tr><td>duvar</td><td>73 açılan, yol 13</td><td>18 açılan, yol 13</td><td>36 açılan, yol 13</td></tr><tr><td>tuzak</td><td>65 açılan, yol 13</td><td>32 açılan, yol <strong>21</strong></td><td>32 açılan, yol 13</td></tr><tr><td>çamur</td><td>79 açılan, yol 15</td><td>10 açılan, yol <strong>21</strong></td><td>32 açılan, yol 15</td></tr></tbody></table></div>
+<p>Açgözlü arama hızlıdır ama tuzağın içine girer ve girdiği yoldan vazgeçmez. A* da tuzağa girer; ama uzadıkça \(g\) büyüdüğü için dışarıdaki yollar öne geçer.</p>
+<h2 id="why">Neden en ucuzu bulur?</h2>
+<div class="callout key" data-label="Kabul edilebilir sezgisel">
+<p>\(h\) hiçbir durumda gerçek kalan maliyetten <strong>büyük değilse</strong> kabul edilebilirdir. Kabul edilebilir \(h\) ile (ağaç aramasında) A* en ucuz yolu bulur.</p>
+</div>
+<p>İspat üç satır. En ucuz çözümün maliyeti \(C^*\) olsun; daha pahalı bir amaç düğümü \(G_2\) sınırda beklesin. En ucuz yolun üzerinde, sınırda bekleyen bir \(n\) düğümü mutlaka vardır.</p>
+<ol>
+<li>\(f(G_2) = g(G_2) + 0 > C^*\), çünkü pahalı bir çözümdür.</li>
+<li>\(f(n) = g(n) + h(n) \le g(n) + h^*(n) = C^*\), çünkü \(h\) fazla tahmin etmez.</li>
+<li>Demek ki \(f(n) < f(G_2)\): A* önce \(n\)'yi açar. \(G_2\)'ye sıra gelmeden en ucuz yol tamamlanır.</li>
+</ol>
+<div class="callout note" data-label="Sınırda ne kaldı?">
+<p>A* yine de belleği doldurabilir: \(f(n) < C^*\) olan bütün düğümleri açar. Çare derinleşmeyi \(f\) sınırıyla yapmak (<strong>IDA*</strong>) ya da bellek dolunca en kötü yaprağı unutmaktır (<strong>SMA*</strong>).</p>
+</div>
+<div class="callout example" data-label="Kendiniz yürütün">
+<p>Kenarlar: S→A 7, S→D 3, S→E 6, S→F 2, A→F 2, D→G 7, E→G 3, F→G 5. Sezgisel: S 4, A 4, D 4, E 2, F 4, G 0. Beş yöntemin yolunu ve maliyetini bulun (eşitlikte alfabe).</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Genişlik S–D–G (10), derinlik S–A–F–G (14), eşit masraf S–F–G (7), açgözlü S–E–G (9), A* S–F–G (7). A*'da S'den sonra: F 6, D 7, E 8, A 11. F açılır, G 7 ile girer. Şimdi D ile G eşit (7); alfabeyle D açılır ve G 10 ile bir kez daha girer; sonra 7'lik G açılır.</p>
+</div></details>
+</div>
+<div class="quiz" data-answer="2">
+<p>Her durumda \(h(n) = 0\) alınırsa A* neye dönüşür?</p>
+<ol>
+<li data-why="Onda g yoktur.">Açgözlü aramaya</li>
+<li>Eşit masraflı aramaya</li>
+<li>Derinlik aramasına</li>
+</ol>
+<div class="explain">\(f = g\) kalır. Kabul edilebilir ama hiçbir şey söylemeyen bir sezgiseldir.</div>
+</div>
+<div data-widget="drill" data-topic="astar"></div>
+
+</div></main>
+</body>
+</html>

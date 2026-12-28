@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CNF and resolution · Artificial Intelligence</title>
+<meta name="description" content="Turning every sentence into clauses and then looking for a contradiction.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="resolution">
+<main><div class="content">
+
+<h1>CNF and resolution</h1>
+<p class="lead">Instead of memorising a dozen rules of inference, just one: from “A or B” and “not A or C” conclude “B or C”. If you put all sentences into the same form, this single rule is enough.</p>
+<div class="callout goals"><ul>
+<li>turn a sentence into CNF in four steps</li>
+<li>write a proof by refutation</li>
+<li>avoid three common mistakes</li>
+</ul></div>
+<h2 id="cnf">One form: CNF</h2>
+<p>A <strong>literal</strong> is a proposition or its negation. A <strong>clause</strong> joins literals by ∨. <strong>CNF</strong> joins clauses by ∧. Every sentence takes this form in four steps:</p>
+<ol>
+<li>↔ goes: (A → B) ∧ (B → A) for A ↔ B.</li>
+<li>→ goes: ¬A ∨ B for A → B.</li>
+<li>¬ moves inwards (De Morgan): ¬A ∨ ¬B for ¬(A ∧ B); ¬A ∧ ¬B for ¬(A ∨ B); A for ¬¬A.</li>
+<li>∨ is spread over ∧: (A ∨ B) ∧ (A ∨ C) for A ∨ (B ∧ C).</li>
+</ol>
+<div data-widget="cnf"></div>
+<div class="callout example" data-label="Try by hand">
+<p>(a) (A ∧ B) → C (b) (A → B) → C (c) ¬(A → (B ∧ C))</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) ¬(A ∧ B) ∨ C = ¬A ∨ ¬B ∨ C: one clause. (b) ¬(¬A ∨ B) ∨ C = (A ∧ ¬B) ∨ C = (A ∨ C) ∧ (¬B ∨ C): two clauses. (c) ¬(¬A ∨ (B ∧ C)) = A ∧ ¬(B ∧ C) = A ∧ (¬B ∨ ¬C): two clauses. Mind the difference between (a) and (b): an arrow inside brackets behaves differently.</p>
+</div></details>
+</div>
+<h2 id="rule">The rule</h2>
+<div class="formula"><div class="formula-name">Resolution</div>
+\[\frac{A \lor B \qquad \neg A \lor C}{B \lor C}\]
+</div>
+<p>Why is it right? A is either true or false. If true, the second sentence needs C; if false, the first needs B. Either way B ∨ C. From A and ¬A nothing is left: the <strong>empty clause □</strong>, a contradiction.</p>
+<h2 id="refute">Proof by refutation</h2>
+<p>To show \(KB \models \alpha\): (1) add \(\neg\alpha\) to KB, (2) turn everything into CNF, (3) resolve until □ appears. If it does, \(\alpha\) follows. If no new clause can be made, it does not.</p>
+<div data-widget="resolve"></div>
+<div class="callout example" data-label="The alarm">
+<p>If the alarm rings there is a burglar or an earthquake. With a burglar the police are called, with an earthquake too. The alarm rang. Are the police called? A: alarm, H: burglar, E: earthquake, S: police.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">1  ¬A ∨ H ∨ E</span><span class="jl">2  ¬H ∨ S</span><span class="jl">3  ¬E ∨ S</span><span class="jl">4  A</span><span class="jl">5  ¬S                  the negated question</span><span class="jl">6  ¬H        5, 2</span><span class="jl">7  ¬E        5, 3</span><span class="jl">8  ¬A ∨ E    6, 1</span><span class="jl">9  ¬A        8, 7</span><span class="jl">10 □         9, 4</span></code></pre>
+<p>We do <em>not know</em> whether it is a burglar or an earthquake, yet we know the police are called. That is the power of reasoning with ∨.</p>
+</div></details>
+</div>
+<h2 id="errors">Three common mistakes</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Mistake</th><th>Why wrong?</th></tr></thead><tbody><tr><td>deriving □ from A ∨ B and ¬A ∨ ¬B</td><td><strong>Only one</strong> pair is cancelled in a step. Resolving on A gives B ∨ ¬B: always true and useless. A true, B false satisfies both.</td></tr><tr><td>adding the question without negating it</td><td>You would assume what you want to prove.</td></tr><tr><td>turning ¬(A ∨ B) into the clause ¬A ∨ ¬B</td><td>It is ¬A ∧ ¬B: <em>two</em> clauses.</td></tr></tbody></table></div>
+<div class="callout note" data-label="How strong is it?">
+<p>In propositional logic, refutation by resolution is sound and <strong>complete</strong>: it can show everything that follows. But in the worst case the number of clauses grows exponentially. In practice two habits shrink the search a lot: prefer short clauses, and use in every step a clause that <em>comes from the question</em> (set of support).</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>Resolving P ∨ Q ∨ R with ¬Q ∨ S gives?</p>
+<ol>
+<li>P ∨ R ∨ S</li>
+<li data-why="S stays too.">P ∨ R</li>
+<li data-why="Q and ¬Q cancel.">P ∨ Q ∨ R ∨ S</li>
+</ol>
+<div class="explain">Q cancels and all the rest is joined.</div>
+</div>
+<div class="quiz" data-answer="2">
+<p>Resolution stopped without □ and no new clause can be made. What have we learnt?</p>
+<ol>
+<li data-why="Its negation may not follow either.">The question is false</li>
+<li>The question does not follow from KB</li>
+<li data-why="In propositional logic the method is complete; no □ is certain knowledge.">Nothing</li>
+</ol>
+<div class="explain">There is a model of \(KB \land \neg\alpha\).</div>
+</div>
+<div data-widget="drill" data-topic="resolution"></div>
+
+</div></main>
+</body>
+</html>

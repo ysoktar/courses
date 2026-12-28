@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Naive Bayes ve en yakın komşu · Yapay Zekâ</title>
+<meta name="description" content="Sayarak öğrenmek ve ezberleyip benzerine bakmak; ölçekleme.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="simple-learners">
+<main><div class="content">
+
+<h1>Naive Bayes ve en yakın komşu</h1>
+<p class="lead">İki basit fikir, ikisi de şaşırtıcı derecede iyi çalışır. Biri <em>sayar</em> ve çarpar; öteki hiçbir şey öğrenmez, yalnız hatırlar ve en benzerine sorar.</p>
+<div class="callout goals"><ul>
+<li>Naive Bayes hesabını tablodan yapmak</li>
+<li>Laplace düzeltmesinin neden gerektiğini göstermek</li>
+<li>k değerini ve ölçeklemeyi seçmek</li>
+</ul></div>
+<h2 id="naive">Saymak ve çarpmak</h2>
+<p>Bayes kuralı ile sınıfı bulmak istiyoruz: \(P(c \mid x_1, \dots, x_n) = \alpha\,P(c)\,P(x_1, \dots, x_n \mid c)\). Son çarpan devasa bir tablo ister. “Saf” varsayım: <strong>sınıf bilinince öznitelikler bağımsız</strong>.</p>
+<div class="formula"><div class="formula-name">Naive Bayes</div>
+\[c^* = \arg\max_c\ P(c) \prod_{i=1}^{n} P(x_i \mid c)\]
+</div>
+<div data-widget="counting"></div>
+<div class="callout example" data-label="Açık, zayıf rüzgâr, tatil">
+<p><a href="decision-trees.html">Önceki konunun</a> 12 günü. Düzeltmesiz sayalım:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>\(P(c)\)</th><th>açık</th><th>zayıf</th><th>tatil</th><th>Çarpım</th></tr></thead><tbody><tr><td>piknik</td><td>8/12</td><td>2/8</td><td>6/8</td><td>6/8</td><td>0,0938</td></tr><tr><td>değil</td><td>4/12</td><td>2/4</td><td>1/4</td><td>1/4</td><td>0,0104</td></tr></tbody></table></div>
+<p>\(0,0938 / (0,0938 + 0,0104) = 0,90\): piknik. Karar için bölmeye bile gerek yoktur; büyük olan kazanır.</p>
+</div>
+<h2 id="laplace">Görülmeyen imkânsız değildir</h2>
+<p>Havayı “bulutlu” yapın ve düzeltmeyi kapatın: dört bulutlu günün hepsi piknikti, “değil” sınıfında bulutlu 0/4. Tek bir sıfır bütün çarpımı 0 yapar ve sonuç %100 olur; başka kanıt ne derse desin. <strong>Laplace düzeltmesi</strong> her değere bir hayalî örnek ekler:</p>
+\[P(x_i = v \mid c) = \frac{n(v, c) + 1}{n(c) + \text{değer sayısı}}\]
+<p>Hava 3 değerli olduğu için 0/4 yerine \(1/7\). Yukarıdaki örnekte sonuç 0,90'dan 0,85'e iner: az veriye az güvenmek.</p>
+<div class="callout note" data-label="Varsayım yanlış, sonuç iyi">
+<p>Sözcükler bağımsız değildir (“yapay” görünce “zekâ” beklersiniz). Bu yüzden verdiği olasılıklar 0'a ya da 1'e fazla yakındır; ama <em>hangi sınıfın büyük olduğu</em> çoğu zaman doğru çıkar. Uzun metinlerde çarpım bilgisayara göre fazla küçülür; yerine logaritmalar toplanır.</p>
+</div>
+<h2 id="knn">En yakın k komşu</h2>
+<div data-widget="neighbours" data-k="1"></div>
+<p>\(k = 1\): her aykırı nokta kendi çevresinde bir ada kurar; örnekleri tek tek dışarıda bırakıp sınarsak 16'da 4 yanlış. \(k = 3\): 1 yanlış. \(k = 15\): herkes oy verir, yeni noktanın <em>nerede</em> olduğu önemsizleşir; dışarıda bırakılan her örnek kendi sınıfını azınlığa düşürür ve 16 yanlış! Çok küçük k aşırı, çok büyük k yetersiz öğrenir. k çapraz doğrulamayla seçilir; iki sınıfta tek sayı alınır ki oylar eşit kalmasın.</p>
+<div class="callout example" data-label="Ölçek belirler">
+<p>Müşteri: yaş 30, gelir 50 000. A: yaş 60, gelir 50 100. B: yaş 31, gelir 51 000. Uzaklıklar: A için \(\sqrt{30^2 + 100^2} = 104\), B için \(\sqrt{1 + 1000^2} = 1000\). “En yakın” A çıkar; çünkü gelir sayı olarak büyüktür. Her özniteliği \([0, 1]\) aralığına getirin: yaş 20–70, gelir 20 000–120 000 ise A: \(\sqrt{0,6^2 + 0,001^2} = 0,6\), B: \(\sqrt{0,02^2 + 0,01^2} = 0,022\). Şimdi B.</p>
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Naive Bayes</th><th>k-NN</th><th>Karar ağacı</th></tr></thead><tbody><tr><td>Öğrenme</td><td>bir kez say: çok hızlı</td><td>yok, sakla</td><td>orta</td></tr><tr><td>Yanıt verme</td><td>çok hızlı</td><td>yavaş: hepsine bak</td><td>çok hızlı</td></tr><tr><td>Zayıf yanı</td><td>bağlantılı öznitelikler</td><td>ölçek ve ilgisiz öznitelikler</td><td>küçük veri değişince ağaç değişir</td></tr><tr><td>Açıklaması</td><td>her özniteliğin payı</td><td>“şu örneklere benziyor”</td><td>okunur kurallar</td></tr></tbody></table></div>
+<div class="quiz" data-answer="2">
+<p>İstenmeyen postaların 20'sinden 0'ında “toplantı” geçiyor. Laplace ile (var/yok, 2 değer) \(P(\text{toplantı} \mid \text{istenmeyen})\)?</p>
+<ol>
+<li data-why="Tek sıfır bütün çarpımı yok eder.">0</li>
+<li>1/22</li>
+<li data-why="Paydaya da değer sayısı eklenir.">1/20</li>
+</ol>
+<div class="explain">\((0 + 1)/(20 + 2)\).</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>k-NN'de k, örnek sayısına eşitse ne tahmin edilir?</p>
+<ol>
+<li data-why="Bu k = 1.">Her zaman en yakınının sınıfı</li>
+<li>Rastgele bir sınıf</li>
+<li>Her yerde en kalabalık sınıf</li>
+</ol>
+<div class="explain">Herkes oy verir; yer önemini yitirir.</div>
+</div>
+<div data-widget="drill" data-topic="simple-learners"></div>
+
+</div></main>
+</body>
+</html>

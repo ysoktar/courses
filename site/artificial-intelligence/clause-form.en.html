@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clause form and unification · Artificial Intelligence</title>
+<meta name="description" content="Skolem functions, substitutions and the most general unifier.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="clause-form">
+<main><div class="content">
+
+<h1>Clause form and unification</h1>
+<p class="lead">Two things are needed to bring resolution to first-order logic: getting rid of the quantifiers, and finding the values that make two expressions like <code>Likes(Ada, x)</code> and <code>Likes(y, Pati)</code> the same.</p>
+<div class="callout goals"><ul>
+<li>turn a formula into clauses in six steps</li>
+<li>choose correctly between Skolem constants and functions</li>
+<li>find the most general unifier</li>
+</ul></div>
+<h2 id="steps">Six steps</h2>
+<div data-widget="clauseform" data-q="∀x (∀y (Animal(y) → Likes(x, y)) → ∃y Likes(y, x))"></div>
+<p>The sentence: “Everyone who likes all animals is liked by someone.” Read the steps one by one:</p>
+<ol>
+<li>The <strong>arrows</strong> go.</li>
+<li><strong>Negations</strong> move in front of the predicates; ¬∀ → ∃¬, ¬∃ → ∀¬.</li>
+<li><strong>Renaming</strong>: a variable of its own for each quantifier.</li>
+<li><strong>Skolem</strong>: ∃ goes (see below).</li>
+<li><strong>∀ is dropped</strong>: every variable left means “every” anyway.</li>
+<li><strong>Spreading</strong>: ∨ over ∧; each part between ∧ becomes a clause.</li>
+</ol>
+<h2 id="skolem">Skolem: giving “some” a name</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Formula</th><th>After Skolem</th><th>Why?</th></tr></thead><tbody><tr><td>∃x King(x)</td><td>King(C)</td><td>there is one; we gave it a <em>new</em> name</td></tr><tr><td>∀x ∃y Mother(y, x)</td><td>Mother(f(x), x)</td><td>the mother depends on x: each has their own</td></tr><tr><td>∃y ∀x Likes(x, y)</td><td>Likes(x, C)</td><td>∃ is outside: the same one for everybody</td></tr><tr><td>∀x ∀z ∃y Between(x, y, z)</td><td>Between(x, f(x, z), z)</td><td>inside two ∀: it depends on both</td></tr></tbody></table></div>
+<div class="callout warning" data-label="The most common mistake">
+<p>Writing Mother(C, x) for ∀x ∃y Mother(y, x) says that <em>everybody has the same mother</em>. Every ∀ variable around the ∃ goes into the function. That is also why ¬ must move inwards first: ¬∀ is really an ∃.</p>
+</div>
+<h2 id="unify">Unification</h2>
+<p>We look for a <strong>substitution</strong> \(\theta\) that makes two expressions the same. Only <em>variables</em> may be replaced. Find the first difference from the left: if one side is a variable, bind it to the other, apply this <em>everywhere</em>, and go on.</p>
+<div data-widget="unify" data-a="Knows(Ali, x)" data-b="Knows(y, mother(y))"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>First</th><th>Second</th><th>\(\theta\)</th></tr></thead><tbody><tr><td>Knows(Ali, x)</td><td>Knows(Ali, Banu)</td><td>{x/Banu}</td></tr><tr><td>Knows(Ali, x)</td><td>Knows(y, mother(y))</td><td>{y/Ali, x/mother(Ali)}</td></tr><tr><td>Knows(Ali, x)</td><td>Knows(x, Cem)</td><td><strong>impossible</strong>: x is both Ali and Cem</td></tr><tr><td>P(x, f(x))</td><td>P(y, y)</td><td><strong>impossible</strong>: x occurs in f(x)</td></tr><tr><td>Q(f(x), y)</td><td>Q(z, g(z))</td><td>{z/f(x), y/g(f(x))}</td></tr></tbody></table></div>
+<p>The third fails only because of a <em>clash of names</em>: the x of one clause is not the x of the other. Call the second one x₂: {x/Cem, x₂/Ali}. That is why the variables of two clauses are made different before resolving.</p>
+<div class="callout note" data-label="The most general one">
+<p>For Likes(Ada, x) and Likes(y, z) both {y/Ada, x/z} and {y/Ada, x/Pati, z/Pati} work. The first is the <strong>most general unifier</strong>: it promises no more than needed, and all others can be got from it.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>Which clause is right for ∀x (Department(x) → ∃y Leads(y, x))?</p>
+<ol>
+<li data-why="That says one person leads all departments.">¬Department(x) ∨ Leads(C, x)</li>
+<li>¬Department(x) ∨ Leads(f(x), x)</li>
+<li data-why="The left side is negated when the arrow goes.">Department(x) ∨ Leads(f(x), x)</li>
+</ol>
+<div class="explain">∃y is inside ∀x: y becomes f(x), which depends on x.</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>What is \(\theta\) for P(x, B, z) and P(A, y, y)?</p>
+<ol>
+<li data-why="z must equal y too, that is B.">{x/A, y/B}</li>
+<li>Impossible</li>
+<li>{x/A, y/B, z/B}</li>
+</ol>
+<div class="explain">Once y = B, the third place gives z = B.</div>
+</div>
+<div data-widget="drill" data-topic="clause-form"></div>
+
+</div></main>
+</body>
+</html>

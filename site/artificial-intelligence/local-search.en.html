@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local search · Artificial Intelligence</title>
+<meta name="description" content="When the result matters and not the path: hill climbing, simulated annealing, beams.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="local-search">
+<main><div class="content">
+
+<h1>Local search</h1>
+<p class="lead">When you make a timetable nobody cares in which order you arrived at it; only whether it is good. If the path does not matter, throw away the tree and the lists: keep one solution and change it a little.</p>
+<div class="callout goals"><ul>
+<li>tell tasks where the path matters from those where it does not</li>
+<li>explain where hill climbing gets stuck</li>
+<li>compute the chance that annealing accepts a step</li>
+</ul></div>
+<h2 id="climb">Climbing in fog</h2>
+<p><strong>Hill climbing</strong>: look at the best neighbour; move if it is better than where you are, otherwise stop. Change the start and watch where it ends.</p>
+<div data-widget="landscape" data-kind="climb" data-x="30"></div>
+<p>Starting at 30 it stays on the low hill at 37; starting at 54 it climbs the highest one, at 68. Only 29 of the 101 starts get there. Three places to get stuck:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Place</th><th>What happens?</th><th>Remedy</th></tr></thead><tbody><tr><td>local peak</td><td>every way is down but there is a higher peak elsewhere</td><td>restart from a random place</td></tr><tr><td>plateau</td><td>all neighbours are equal, no direction</td><td>allow a limited number of sideways steps</td></tr><tr><td>ridge</td><td>the way up exists, but no single step goes there</td><td>try two changes at once</td></tr></tbody></table></div>
+<h2 id="queens">Queens</h2>
+<p>A state: one queen per column. A neighbour: move one queen within its column (\(8 \cdot 7 = 56\) neighbours). The value: pairs that attack each other; this time we <em>minimise</em>.</p>
+<div data-widget="queens"></div>
+<p>On 300 random boards hill climbing succeeds 42 times (14%), but then in about 4 moves. When it fails, start on a new board: with success probability \(p\) the expected number of tries is \(1/p \approx 7\).</p>
+<h2 id="anneal">Simulated annealing</h2>
+<p>If metal is cooled slowly its atoms settle in good order. The idea is the same: while it is “hot”, allow bad steps too, and grow stricter as it cools. A random neighbour is chosen; a better one is taken; a worse one is taken with probability</p>
+<div class="formula"><div class="formula-name">Accepting a bad step</div>
+\[P = e^{\Delta / T}, \qquad \Delta = \text{new − old} < 0\]
+</div>
+<div class="callout example" data-label="A step that is 5 worse">
+<p>\(\Delta = -5\). \(T = 10\): \(e^{-0.5} = 0.61\). \(T = 2\): \(e^{-2.5} = 0.08\). \(T = 1\): \(e^{-5} = 0.007\). The same step is accepted more than half the time when hot and less than one time in a hundred when cold.</p>
+</div>
+<div data-widget="landscape" data-kind="anneal" data-x="30"></div>
+<p>The cooling schedule decides. From x = 30, 200 runs of 120 steps: with \(T_0 = 40\) and factor 0.95 it ended on the highest hill only 6 times; with \(T_0 = 120\) and 0.99, 51 times. Measure it yourself with “Try many times”. In theory, cooled slowly <em>enough</em>, it finds the best with probability approaching 1; “enough” often takes longer than looking everywhere.</p>
+<h2 id="beam">Several together: beam search</h2>
+<p><strong>Local beam search</strong> keeps \(k\) states, makes all their neighbours and takes the best \(k\) <em>of them all</em>. That is the difference from \(k\) separate climbs: a promising region calls the others. The danger is that all gather on one hill; to soften this, neighbours are chosen with a <em>probability</em> proportional to their value. One more step and you have a genetic algorithm.</p>
+<div class="quiz" data-answer="2">
+<p>Which task is <em>not</em> suited to local search?</p>
+<ol>
+<li data-why="Only the final assignment matters: suitable.">Assigning invigilators to rooms</li>
+<li>Telling a driver the turns one by one</li>
+<li data-why="Only the final layout matters: suitable.">Placing machines in a factory</li>
+</ol>
+<div class="explain">In navigation the solution <em>is the path</em>.</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>What is annealing like when \(T\) is very large? And when \(T \to 0\)?</p>
+<ol>
+<li data-why="The other way round.">climbing; a random walk</li>
+<li>climbing in both cases</li>
+<li>a random walk; climbing</li>
+</ol>
+<div class="explain">\(e^{\Delta/T}\) goes to 1 for large \(T\) and to 0 for small \(T\).</div>
+</div>
+<div data-widget="drill" data-topic="local-search"></div>
+
+</div></main>
+</body>
+</html>

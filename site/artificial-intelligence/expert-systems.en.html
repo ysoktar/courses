@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expert systems and choosing a method · Artificial Intelligence</title>
+<meta name="description" content="Rule bases, certainty factors; which method for which job, and when two together.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="expert-systems">
+<main><div class="content">
+
+<h1>Expert systems and choosing a method</h1>
+<p class="lead">At the end of the course your bag holds search, logic, probability and learning. Expert systems were their first large application. Now comes the real question: which one suits the task before you?</p>
+<div class="callout goals"><ul>
+<li>describe the parts and limits of an expert system</li>
+<li>combine certainty factors</li>
+<li>choose a method for a task and give reasons</li>
+</ul></div>
+<h2 id="parts">Inside an expert system</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Part</th><th>Its job</th><th>In this course</th></tr></thead><tbody><tr><td>knowledge base</td><td>IF–THEN rules taken from a specialist</td><td><a href="chaining.en.html">Horn rules</a></td></tr><tr><td>working memory</td><td>what is known of this case</td><td>facts</td></tr><tr><td>inference engine</td><td>applies the rules; decides which comes first when several fit</td><td>forward / backward chaining</td></tr><tr><td>explanation facility</td><td>“why do you ask?”, “how did you conclude that?”</td><td>the proof tree</td></tr></tbody></table></div>
+<p>Keeping the rules <strong>separate</strong> from the engine was the great idea: when the knowledge changes, the program does not. To add a rule you need a specialist, not a programmer.</p>
+<div class="callout warning" data-label="Why are they not everywhere?">
+<p>Specialists find it hard to put what they know into rules (the <em>knowledge acquisition bottleneck</em>). Beyond a few thousand rules they get in each other's way. The system does <em>not know</em> when it is outside its field: a program for cars answers about a lorry with the same confidence. And it does not learn from experience.</p>
+</div>
+<h2 id="certainty">Rules that are not sure</h2>
+<p>A specialist says “with a cough it is <em>usually</em> a cold”. A <strong>certainty factor</strong> is a trust between −1 (certainly false) and 1 (certainly true). A rule gives: factor of the condition × factor of the rule (and: the smallest, or: the largest). If two rules speak about the same conclusion:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Signs</th><th>Combination</th><th>Example</th></tr></thead><tbody><tr><td>both \(\ge 0\)</td><td>\(a + b\,(1 - a)\)</td><td>0.6 and 0.5 → 0.80</td></tr><tr><td>both \(< 0\)</td><td>\(a + b\,(1 + a)\)</td><td>−0.5 and −0.4 → −0.70</td></tr><tr><td>opposite</td><td>\(\dfrac{a + b}{1 - \min(\lvert a\rvert, \lvert b\rvert)}\)</td><td>0.6 and −0.4 → 0.33</td></tr></tbody></table></div>
+<div data-widget="certainty"></div>
+<p>Evidence raises the trust but never beyond 1, and the order of arrival does not matter. Still, these are <em>not probabilities</em>: two related pieces of evidence (two thermometers) count as two separate ones. Today probabilistic models have mostly taken their place.</p>
+<h2 id="choose">Which method for which task?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>What do you have?</th><th>Method</th><th>Example</th></tr></thead><tbody><tr><td>actions, a goal, known results</td><td><a href="astar.en.html">search, A*</a></td><td>the path of a warehouse robot</td></tr><tr><td>variables and rules, the path does not matter</td><td><a href="csp.en.html">constraint satisfaction</a></td><td>a timetable</td></tr><tr><td>just a score “how good is it?”</td><td><a href="local-search.en.html">local search</a>, <a href="genetic.en.html">genetic</a></td><td>the shape of an antenna</td></tr><tr><td>someone who plays against you</td><td><a href="alpha-beta.en.html">alpha–beta</a></td><td>draughts</td></tr><tr><td>exact rules, reasons required</td><td><a href="chaining.en.html">rules and logic</a></td><td>tax exemption</td></tr><tr><td>control described in words, smooth transitions</td><td><a href="fuzzy.en.html">fuzzy logic</a></td><td>a washing machine</td></tr><tr><td>noisy signs, a state that changes in time</td><td><a href="hidden-markov.en.html">hidden Markov</a></td><td>locating a robot</td></tr><tr><td>many examples, no rule anyone can write</td><td><a href="networks.en.html">learning</a></td><td>reading handwriting</td></tr><tr><td>many examples and the decision must be explained</td><td><a href="decision-trees.en.html">decision tree</a></td><td>a loan application</td></tr></tbody></table></div>
+<h2 id="hybrid">Two together</h2>
+<p>Real systems are mostly <strong>hybrid</strong>. Three common combinations:</p>
+<ul>
+<li><strong>Learning + search</strong>: a network marks a game position and suggests hopeful moves; the search looks ahead with these marks.</li>
+<li><strong>Fuzzy + neural</strong>: a specialist writes the rules, and the borders of the sets are tuned from data by gradient descent, as in a network.</li>
+<li><strong>Genetic + network</strong>: a genetic search picks the shape of the network (layers, units), backpropagation finds the weights.</li>
+</ul>
+<div class="callout example" data-label="As in an exam: a water plant">
+<p>For thirty years the operators have worked by “if the water is cloudy and the flow is low, add a little more chemical”. Hourly measurements of the last two years exist. When an alarm is raised for a sudden fault, the reason must be given in writing. Suggest methods.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p><strong>Dosing</strong>: a fuzzy controller; the knowledge is in words and the transition must be smooth. The borders are tuned with the two years of data (fuzzy + learning). <strong>The alarm</strong>: forward-chaining rules; they react to incoming data, and the rule that fired <em>is</em> the reason. If the sensors are noisy, put a hidden Markov filter in front so that one false reading raises no alarm. <strong>Why not just a neural network?</strong> There are few examples of faults, and an explanation is required.</p>
+</div></details>
+</div>
+<div class="quiz" data-answer="2">
+<p>A bank must give a written reason for every loan it refuses and has 50,000 old applications. What would you try first?</p>
+<ol>
+<li data-why="Perhaps slightly more accurate, but its reasons cannot be read.">A deep neural network</li>
+<li>A pruned decision tree</li>
+<li data-why="We are not looking for a best object but for a rule from examples.">A genetic algorithm</li>
+</ol>
+<div class="explain">It learns from data, and the path from root to leaf is the reason.</div>
+</div>
+<div class="quiz" data-answer="1">
+<p>Two rules with factors 0.5 and 0.4 support a conclusion. The combined factor?</p>
+<ol>
+<li>0.70</li>
+<li data-why="They are not simply added; that could exceed 1.">0.90</li>
+<li data-why="A product would lower the trust.">0.20</li>
+</ol>
+<div class="explain">\(0.5 + 0.4 \cdot 0.5 = 0.7\).</div>
+</div>
+<div data-widget="drill" data-topic="expert-systems"></div>
+
+</div></main>
+</body>
+</html>

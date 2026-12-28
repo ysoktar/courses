@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bir işi arama problemi yapmak · Yapay Zekâ</title>
+<meta name="description" content="Durum, eylem, geçiş, amaç, maliyet; durum uzayının büyüklüğü.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="state-spaces">
+<main><div class="content">
+
+<h1>Bir işi arama problemi yapmak</h1>
+<p class="lead">Arama algoritmaları nehir, taş ya da şehir bilmez. Onlara beş şey verirsiniz: başlangıç, eylemler, geçiş, amaç, maliyet. Zor kısım algoritma değil, bu beşini iyi seçmektir.</p>
+<div class="callout goals"><ul>
+<li>Bir işi beş parçayla tanımlamak</li>
+<li>Durumda neyin tutulup neyin atılacağına karar vermek</li>
+<li>Durum uzayının büyüklüğünü saymak</li>
+<li>Durum uzayı ile arama ağacını ayırmak</li>
+</ul></div>
+<h2 id="river">Önce elle oynayın</h2>
+<div data-widget="river"></div>
+<p>Oynarken farkında olmadan bir arama yaptınız. Aynı bilgiyi yazıya dökelim:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Parça</th><th>Nehir geçme</th></tr></thead><tbody><tr><td><strong>Durum</strong></td><td>(çiftçi, tilki, tavuk, mısır); her biri 0 = sol kıyı, 1 = sağ kıyı</td></tr><tr><td><strong>Başlangıç</strong></td><td>(0, 0, 0, 0)</td></tr><tr><td><strong>Eylemler ve geçiş</strong></td><td>Çiftçi tek başına ya da kendi kıyısındaki bir şeyle karşıya geçer. Sonuçta tilki–tavuk ya da tavuk–mısır çiftçisiz kalıyorsa eylem yasaktır.</td></tr><tr><td><strong>Amaç</strong></td><td>(1, 1, 1, 1)</td></tr><tr><td><strong>Yol maliyeti</strong></td><td>her geçiş 1</td></tr></tbody></table></div>
+<p>Dört tane 0/1 değer \(2^4 = 16\) bileşim verir; yasaklar ve ulaşılamayanlar çıkınca <strong>10 durum</strong> kalır. “Aramaya sor” düğmesi en kısa çözümü 7 geçişte bulur.</p>
+<h2 id="abstraction">Durumda ne olmalı?</h2>
+<p>Kural: <strong>eylemlerin ve amacın bağlı olduğu her şey, başka hiçbir şey.</strong> Kayığın rengi hiçbir eylemi değiştirmez, atılır. Ama kayığın hangi kıyıda olduğu unutulursa hangi eylemlerin yapılabileceği bilinemez.</p>
+<div data-widget="river" data-kind="groups"></div>
+<div class="callout example" data-label="3 bekçi, 3 mahkûm">
+<p>Kişileri tek tek yazmak \(2^6\) yerleşim verir. Oysa bekçiler birbirinin aynısıdır: yalnız <em>kaç kişi</em> olduğu önemlidir. Durum = (soldaki bekçi, soldaki mahkûm, kayık solda mı): \(4 \cdot 4 \cdot 2 = 32\) bileşim, bunlardan 16'sına ulaşılır. En kısa çözüm 11 geçiş. İyi bir gösterim, aramayı daha başlamadan küçültür.</p>
+</div>
+<h2 id="size">Ne kadar büyük?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Problem</th><th>Durum</th><th>Kaç durum?</th></tr></thead><tbody><tr><td>5 ve 3 litrelik iki sürahi</td><td>(büyükteki, küçükteki)</td><td>\(6 \cdot 4 = 24\); ulaşılan 16</td></tr><tr><td>Sekiz taş bulmacası</td><td>9 karedeki dizilim</td><td>\(9! = 362880\); ulaşılan yarısı, 181440</td></tr><tr><td>On beş taş bulmacası</td><td>16 karedeki dizilim</td><td>\(16!/2 \approx 10^{13}\)</td></tr><tr><td>\(n\) şehirden birer kez geçmek</td><td>(bulunulan şehir, gezilenler)</td><td>yaklaşık \(n \cdot 2^{n-1}\)</td></tr></tbody></table></div>
+<div data-widget="river" data-kind="jugs"></div>
+<h2 id="tree">Uzay başka, ağaç başka</h2>
+<p><strong>Durum uzayı</strong> bir çizgedir: her durum bir kez vardır. <strong>Arama ağacı</strong> ise aramanın geçtiği yollardır: aynı duruma iki yoldan varılırsa ağaçta iki <em>düğüm</em> olur. Düğüm; durumu, atasını, gelinen eylemi, derinliği ve yol maliyetini tutar. Çözüm, amaç düğümünden atalara doğru yürüyerek okunur.</p>
+<div class="callout key" data-label="Bütün aramaların döngüsü">
+<p><strong>Sınır listesi</strong> = {başlangıç}. Yinele: listeden bir düğüm <em>seç</em>; amaçsa bitir; değilse <em>aç</em>: çocuklarını listeye ekle. Sonraki dört konudaki bütün algoritmalar bu döngüdür; yalnız “seç” sözcüğünün anlamı değişir.</p>
+</div>
+<div class="callout example" data-label="Sınavdaki gibi: gece köprüsü">
+<p>Ada 1, Bora 2, Can 5, Defne 8 dakikada köprüyü geçiyor. Köprü en çok iki kişi taşır, tek fener var ve geçişte taşınmalı; iki kişi yavaş olanın hızında yürür. Hepsinin karşıya en kısa sürede geçmesi için arama problemini tanımlayın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p><strong>Durum</strong>: sol kıyıdaki kişiler kümesi ve fenerin kıyısı; \(2^4 \cdot 2 = 32\) bileşim. <strong>Başlangıç</strong>: ({Ada, Bora, Can, Defne}, sol). <strong>Eylem</strong>: fenerin olduğu kıyıdan bir ya da iki kişi geçer. <strong>Geçiş</strong>: o kişiler ve fener kıyı değiştirir. <strong>Amaç</strong>: (∅, sağ). <strong>Maliyet</strong>: geçenlerin en yavaşının süresi. Maliyetler eşit olmadığı için en az <em>geçiş</em> değil en az <em>toplam süre</em> aranır: genişlik araması yetmez, eşit masraflı arama gerekir (5. konu). En iyisi 15 dakikadır: 1–2 geçer (2), 1 döner (1), 5–8 geçer (8), 2 döner (2), 1–2 geçer (2).</p>
+</div></details>
+</div>
+<div class="quiz" data-answer="2">
+<p>Bir kurye 6 pakete sırayla uğrayacak. Durumu yalnız “şu an neredeyim” diye tutarsak ne bozulur?</p>
+<ol>
+<li data-why="Yol düğümde vardır ama durum değildir; görülen durumları atan arama yanlış budar.">Hiçbir şey; yol geri okunabilir.</li>
+<li>Amaç durumdan anlaşılamaz: hangi adreslere uğrandığı bilinmez.</li>
+<li data-why="Tersine, çok azalır; fazla azalır.">Durum sayısı çok artar.</li>
+</ol>
+<div class="explain">Amaç “hepsine uğrandı”dır; bunu söyleyecek bilgi (gezilenler kümesi) durumda olmalı.</div>
+</div>
+<div data-widget="drill" data-topic="state-spaces"></div>
+
+</div></main>
+</body>
+</html>

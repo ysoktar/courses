@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genetic algorithms · Artificial Intelligence</title>
+<meta name="description" content="Encoding, fitness, selection, crossover, mutation; crossover for a travelling salesman.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="genetic">
+<main><div class="content">
+
+<h1>Genetic algorithms</h1>
+<p class="lead">Instead of repairing one solution keep a population; let good ones multiply more, let children join parts of their parents, and let a gene change at random now and then.</p>
+<div class="callout goals"><ul>
+<li>encode a problem with a chromosome and a fitness</li>
+<li>compute the shares of a roulette wheel</li>
+<li>do order crossover for the travelling salesman by hand</li>
+</ul></div>
+<h2 id="loop">The loop</h2>
+<ol>
+<li><strong>Start</strong>: make \(N\) random chromosomes.</li>
+<li><strong>Evaluate</strong>: compute the fitness of each.</li>
+<li><strong>Select</strong>: take parents with probability proportional to fitness.</li>
+<li><strong>Cross</strong>: make a child from parts of both.</li>
+<li><strong>Mutate</strong>: change a gene with a small probability.</li>
+<li>Go to step 2 with the new generation, until good enough or out of time.</li>
+</ol>
+<div class="callout example" data-label="The roulette wheel">
+<p>Four chromosomes have fitness 8, 6, 4, 2, in total 20. They are chosen with probability \(0.4\), \(0.3\), \(0.2\), \(0.1\). A draw of \(r = 0.65\) falls into the second slice (between \(0.4\) and \(0.7\)). Even the worst has a chance: it may hold a useful piece.</p>
+</div>
+<h2 id="queens">Evolving queens</h2>
+<div data-widget="evolution"></div>
+<p>Set mutation to 0: the population soon consists of copies and mostly never reaches 28. Set it to 0.5: good parts are destroyed too and the mean never rises. Mutation brings lost genes back; too much of it is random search. Passing the best one on unchanged is called <strong>elitism</strong>; that is why the best curve in the tool never falls.</p>
+<div class="callout note" data-label="Not a hammer for every nail">
+<p>For the same task min-conflicts solves 273 of 300 boards within 200 moves; the genetic algorithm often does not finish in 400 generations. Genetic algorithms make sense where the structure is <em>unknown</em> and all you can ask is “how good is this one?”.</p>
+</div>
+<h2 id="tsp">When the encoding breaks</h2>
+<p>Write a tour as the order of the towns. Plain crossover fails: cutting ABC|DE and CDA|EB gives <strong>ABCEB</strong>, with B twice and no D. To keep the child valid use <strong>order crossover</strong>.</p>
+<div data-widget="tours"></div>
+<div class="callout example" data-label="By hand">
+<p>Parent 1 is A B [C D E] F G, parent 2 D G B E A C F. The piece C D E stays. Read parent 2 from where the piece ends (place 6): C F D G B E A. Drop C, D, E: F G B A. Write them from place 6 on, wrapping round: 6 F, 7 G, 1 B, 2 A. The child: <strong>B A C D E F G</strong>.</p>
+</div>
+<h2 id="design">Writing the fitness</h2>
+<p>The wheel needs a positive fitness where <em>larger is better</em>. For the shortest tour use \(1/\text{length}\) or \(\text{longest} - \text{length}\). If the values are very close (1001 and 1000) all are chosen with the same chance; then stretch the differences or select by <em>rank</em> instead of value.</p>
+<div class="callout warning" data-label="A child that breaks the rules">
+<p>Three ways: choose an encoding and a crossover that never produce invalid children (best), repair them, or subtract a penalty from their fitness. If the penalty is too large, good solutions close to valid ones die as well.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>All chromosomes have become the same but the solution is bad. What helps?</p>
+<ol>
+<li data-why="The child of two equal parents is the same again.">A higher crossover rate</li>
+<li>A higher mutation rate</li>
+<li data-why="It protects the sameness.">Keeping more elites</li>
+</ol>
+<div class="explain">New genes come only from mutation (or from new individuals).</div>
+</div>
+<div class="quiz" data-answer="1">
+<p>The fitnesses are 5, 3, 2. What is the probability of choosing the second?</p>
+<ol>
+<li>0.3</li>
+<li data-why="That would be equal chances.">0.33</li>
+<li data-why="Divide by the total, not by the first.">0.6</li>
+</ol>
+<div class="explain">\(3 / 10\).</div>
+</div>
+<div data-widget="drill" data-topic="genetic"></div>
+
+</div></main>
+</body>
+</html>

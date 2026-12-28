@@ -14,8 +14,8 @@ const { values: args } = parseArgs({ options: { only: { type: "string", default:
 const { chromium } = createRequire(import.meta.url)("playwright");
 const WIDTHS = [[1366, 850], [390, 844]];
 const DEAD = "[data-widget], [data-learning]:not(.learning-widget), .err"; // tools that did not start; a running tool drops the mark
-/** Tools load their code and data after the page: wait for them, however busy the machine. What is still there after 15 s is broken. */
-const started = (page) => page.waitForFunction((q) => ![...document.querySelectorAll(q)].some((e) => !e.closest("template")), DEAD, { timeout: 15000 }).catch(() => {});
+/** The frame and the tools load their code after the page: wait for them, however busy the machine. What is still missing after 15 s is broken. */
+const started = (page) => page.waitForFunction((q) => (!document.body.dataset.page || document.querySelector(".site-header, .topbar, main.hub")) && ![...document.querySelectorAll(q)].some((e) => !e.closest("template")), DEAD, { timeout: 15000 }).catch(() => {});
 
 const paths = ["index.html", "en/index.html"];
 for (const course of COURSES) for (const lang of languagesOf(course)) {

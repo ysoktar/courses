@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Constraint satisfaction problems · Artificial Intelligence</title>
+<meta name="description" content="Variables, domains, constraints; backtracking search.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="csp">
+<main><div class="content">
+
+<h1>Constraint satisfaction problems</h1>
+<p class="lead">So far a state was a closed box. Open it: inside are variables, the values they may take and rules. Then the search can see <em>early</em> where it went wrong.</p>
+<div class="callout goals"><ul>
+<li>write a task as variables, domains and constraints</li>
+<li>run backtracking search by hand</li>
+<li>choose the next variable and value wisely</li>
+</ul></div>
+<h2 id="parts">Three parts</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Problem</th><th>Variables</th><th>Domains</th><th>Constraints</th></tr></thead><tbody><tr><td>Map colouring</td><td>regions</td><td>colours</td><td>neighbours differ</td></tr><tr><td>Sudoku</td><td>81 squares</td><td>1–9</td><td>no repeats in a row, column or box</td></tr><tr><td>Exam timetable</td><td>exams</td><td>(hour, room) pairs</td><td>no shared students at one hour; the room is large enough</td></tr><tr><td>\(n\) queens</td><td>columns</td><td>rows 1–\(n\)</td><td>no shared row or diagonal</td></tr></tbody></table></div>
+<p>A constraint may be <strong>unary</strong> (A ≠ red), <strong>binary</strong> (A ≠ B) or of <strong>higher order</strong> (all different). With binary constraints only, the problem is a graph: variables are nodes and constraints edges. Wishes of the kind “better not” are <em>soft</em> constraints and enter as a cost.</p>
+<h2 id="backtracking">Backtracking search</h2>
+<p>With \(n\) variables and \(d\) values there are \(d^n\) complete assignments. Because order does not matter, it is enough to look at <strong>one variable</strong> on each level: colouring A then B arrives at the same place as B then A. As soon as an assignment breaks a rule we step back.</p>
+<div data-widget="mapcolour" data-map="quarter" data-order="given" data-look="none"></div>
+<p>The order is E, A, G, F, H, B, D, C. The search colours the first four with ease and then pays for its mistakes: 269 colours tried, 84 steps back. Yet there are solutions, 6 of them. Two questions change this completely.</p>
+<h2 id="order">Which variable? Which value?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Rule</th><th>What does it do?</th><th>Why?</th></tr></thead><tbody><tr><td><strong>Minimum remaining values</strong> (MRV)</td><td>takes the variable with the fewest values left</td><td>if it must fail, let it fail <em>now</em></td></tr><tr><td><strong>Degree</strong></td><td>on a tie, the one with the most unassigned neighbours</td><td>it narrows the later choices most</td></tr><tr><td><strong>Least constraining value</strong> (LCV)</td><td>tries first the value that removes fewest from the neighbours</td><td>one solution is enough; start with the most hopeful</td></tr></tbody></table></div>
+<div class="callout key" data-label="Why the “worst” variable but the “best” value?">
+<p><strong>Every variable</strong> must be assigned sooner or later: taking the hardest first makes the tree smaller. But <strong>not every value</strong> has to be tried: starting with one that works spares us the rest of the tree.</p>
+</div>
+<div class="callout example" data-label="One step by hand">
+<p>Five rooms P, Q, R, S, T get three colours; doors: P–Q, P–R, Q–R, Q–S, R–S, S–T. P = red is assigned. Which room is next?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Values left: Q 2, R 2, S 3, T 3. MRV puts Q and R ahead. Degree: Q has the unassigned neighbours R, S (2), R has Q, S (2). Still a tie: Q by the alphabet. With Q = green only blue is left for R, and then only red for S; T is green or blue. It ends without a single step back.</p>
+</div></details>
+</div>
+<h2 id="letters">A sum with letters</h2>
+<div data-widget="letters"></div>
+<p>Solving KAR + KAR = ARTI on paper shows how constraints <em>chain</em>. Two three-digit numbers add up to at most 1998, so <strong>A = 1</strong>. Tens: \(1 + 1 + c = T\), so T is 2 or 3. Hundreds: \(2K = 10 + R\), so R is even and \(K = 5 + R/2\). Try R: 0 → I = 0, a clash; 2 → T = 2, a clash; 4, 6, 8 → 714, 816, 918. 30,240 ways to hand out the digits shrank to five tries.</p>
+<div class="quiz" data-answer="1">
+<p>A variable has 0 values left. What should backtracking do?</p>
+<ol>
+<li>Undo the last assignment at once</li>
+<li data-why="The whole tree below is walked in vain.">Go on with the others and leave it for last</li>
+<li data-why="A solution needs all variables.">Delete the variable</li>
+</ol>
+<div class="explain">MRV would choose this very variable: 0 is the fewest.</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>In a problem with 9 variables the constraints split them into separate groups of 4 and 5; each domain has 3 values. How many complete assignments at most?</p>
+<ol>
+<li data-why="The groups do not affect each other; solve them separately.">\(3^9 = 19683\)</li>
+<li data-why="That is 3⁹ again.">\(3^4 \cdot 3^5\)</li>
+<li>\(3^4 + 3^5 = 324\)</li>
+</ol>
+<div class="explain">Independent subproblems add instead of multiplying.</div>
+</div>
+<div data-widget="drill" data-topic="csp"></div>
+
+</div></main>
+</body>
+</html>

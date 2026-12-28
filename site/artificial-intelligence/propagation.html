@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kısıtları yaymak · Yapay Zekâ</title>
+<meta name="description" content="Hangi değişken, hangi değer; ileri denetim, AC-3 ve en az çatışma.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="propagation">
+<main><div class="content">
+
+<h1>Kısıt yayılımı</h1>
+<p class="lead">Sudoku çözerken bir sayı yazınca komşu karelerden onu silersiniz; bazen geriye tek seçenek kalır ve zincir başlar. Bilgisayara da aramadan önce, ararken ve bazen aramanın yerine bunu yaptıracağız.</p>
+<div class="callout goals"><ul>
+<li>İleri denetimi elle yürütmek</li>
+<li>AC-3 ile alanları daraltmak</li>
+<li>Yay tutarlılığının neyi göremediğini bilmek</li>
+</ul></div>
+<h2 id="forward">İleri denetim</h2>
+<p>Bir değişkene değer verince, <strong>atanmamış komşularından</strong> uymayan değerleri silin. Birinin alanı boşalırsa hemen geri dönün. Aynı haritada farkı görün; ardından sırayı da MRV yapın.</p>
+<div data-widget="mapcolour" data-map="quarter" data-order="given" data-look="forward"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yöntem</th><th>Denenen renk</th><th>Geri dönüş</th></tr></thead><tbody><tr><td>yalnız geri izleme</td><td>269</td><td>84</td></tr><tr><td>+ ileri denetim</td><td>58</td><td>25</td></tr><tr><td>+ yay tutarlılığı</td><td>11</td><td>1</td></tr><tr><td>ileri denetim + MRV</td><td><strong>8</strong></td><td><strong>0</strong></td></tr></tbody></table></div>
+<p>Sekiz mahalle, sekiz deneme: daha azı olamaz. Birbirini tamamlarlar: ileri denetim kalan değerleri sayar, MRV o sayıya bakar.</p>
+<h2 id="ac3">Yay tutarlılığı ve AC-3</h2>
+<p>\(X \to Y\) yayı <strong>tutarlıdır</strong>, eğer \(X\)'in her değeri için \(Y\)'de ona uyan en az bir değer varsa. Uymayan değer \(X\)'ten silinir. \(X\) küçülünce ona bakan komşular yeniden kuyruğa girer, çünkü dayandıkları değer gitmiş olabilir.</p>
+<div data-widget="arcs"></div>
+<div class="callout example" data-label="A < B < C, 1'den 5'e">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yay</th><th>Silinen</th><th>Neden?</th><th>Kuyruğa giren</th></tr></thead><tbody><tr><td>A→B</td><td>A ≠ 5</td><td>B'de 5'ten büyük yok</td><td>–</td></tr><tr><td>B→A</td><td>B ≠ 1</td><td>A'da 1'den küçük yok</td><td>–</td></tr><tr><td>B→C</td><td>B ≠ 5</td><td>C'de 5'ten büyük yok</td><td>A→B</td></tr><tr><td>C→B</td><td>C ≠ 1, 2</td><td>B artık 2, 3, 4</td><td>–</td></tr><tr><td>A→B</td><td>A ≠ 4</td><td>B'nin en büyüğü 4</td><td>–</td></tr></tbody></table></div>
+<p>Sonuç: A {1, 2, 3}, B {2, 3, 4}, C {3, 4, 5}. Hiç arama yapmadan 125 bileşim 27'ye indi. \(n\) değişkenli, \(c\) kısıtlı, \(d\) değerli problemde AC-3 en çok \(O(c\,d^3)\) iş yapar: her yay en çok \(d\) kez kuyruğa döner, her bakış \(d^2\) çifttir.</p>
+</div>
+<p>Bazen yayılım işin neredeyse tamamını bitirir. Beş sunum, dört saat: P, Q'dan önce; Q ile R ayrı; R, S'den iki saat sonra; T, R'den sonra; S ile P ayrı.</p>
+<div data-widget="arcs" data-vars="P 1-4; Q 1-4; R 1-4; S 1-4; T 1-4" data-rules="P<Q, Q≠R, R=S+2, T>R, S≠P" data-title="Sunum programı"></div>
+<p>Geriye yalnız “P 2 mi 3 mü?” kalır; ikisi de çözümdür.</p>
+<h2 id="limits">Göremediği şey</h2>
+<div class="callout example" data-label="Üç oda, iki renk">
+<p>A, B, C birbirine komşu, renkler {1, 2}. A = 1 için B'de 2 var; B = 1 için C'de 2 var; … Her yay tutarlı, hiçbir şey silinmez. Ama çözüm yoktur! AC-3 değişkenlere <em>ikişer ikişer</em> bakar; üçünün birden sıkıştığını görmez.</p>
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>AC-3 bittiğinde</th><th>Anlamı</th></tr></thead><tbody><tr><td>bir alan boş</td><td><strong>çözüm yok</strong>, kesin</td></tr><tr><td>her alanda tek değer</td><td><strong>tek çözüm</strong> bulundu</td></tr><tr><td>bazı alanlarda birden çok değer</td><td><strong>bilinmiyor</strong>: çözüm yok, bir ya da çok olabilir; aramaya devam</td></tr></tbody></table></div>
+<h2 id="structure">Ağaç biçimli problemler</h2>
+<p>Kısıt çizgesinde döngü yoksa problem \(O(n\,d^2)\) zamanda çözülür: bir kök seçin, yapraklardan köke doğru yayları tutarlı kılın, sonra kökten yapraklara hiç geri dönmeden değer verin. Neredeyse ağaçsa, döngüleri kıran birkaç değişkeni (<strong>kesme kümesi</strong>) önce atayın: 80 iki değerli değişkende 20'lik bir kesme kümesi, \(2^{80}\) yerine yaklaşık \(2^{20}\) kez küçük bir iş demektir.</p>
+<h2 id="minconflicts">Bir başka yol: en az çatışma</h2>
+<p>Hepsine baştan bir değer verin, sonra çatışan bir değişkeni rastgele seçip onu <strong>en az çatışan</strong> değere geçirin. Rastgele 300 tahtanın 273'ünü 200 adım içinde çözer. Çözüm yoksa bunu söyleyemez; geri izleme söyler.</p>
+<div data-widget="queens" data-kind="conflicts"></div>
+<div class="quiz" data-answer="2">
+<p>X {1, 2, 3}, Y {1, 2, 3}, kısıt \(X = Y + 1\). X→Y ve Y→X tutarlı kılınınca ne kalır?</p>
+<ol>
+<li data-why="X = 1 için Y = 0 gerekir, yok.">X {1, 2, 3}, Y {1, 2}</li>
+<li>X {2, 3}, Y {1, 2}</li>
+<li data-why="Y = 3 için X = 4 gerekir, yok.">X {2, 3}, Y {1, 2, 3}</li>
+</ol>
+<div class="explain">X'ten 1, Y'den 3 silinir; iki çift kalır: (2, 1), (3, 2).</div>
+</div>
+<div class="quiz" data-answer="3">
+<p>\(X\)'ten bir değer silinince neden komşulardan \(X\)'e giden yaylar yeniden bakılır?</p>
+<ol>
+<li data-why="Yayılım yalnız siler.">X'in değerleri artmış olabilir</li>
+<li>Bütün yaylara iki kez bakmak gerekir</li>
+<li>Komşunun bir değeri, silinen değere dayanıyor olabilir</li>
+</ol>
+<div class="explain">Eşini yitiren değer artık tutarsızdır.</div>
+</div>
+<div data-widget="drill" data-topic="propagation"></div>
+
+</div></main>
+</body>
+</html>

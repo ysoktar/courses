@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karar ağaçları · Yapay Zekâ</title>
+<meta name="description" content="Entropi, bilgi kazanımı, durma ve budama; sayısal öznitelikler.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="decision-trees">
+<main><div class="content">
+
+<h1>Karar ağaçları</h1>
+<p class="lead">“20 soruda bil” oyununda iyi oyuncu, kalan olasılıkları en çok azaltan soruyu sorar. Karar ağacı aynı oyunu verilerle oynar ve sonunda herkesin okuyabileceği kurallar bırakır.</p>
+<div class="callout goals"><ul>
+<li>Entropi ve bilgi kazanımını elle hesaplamak</li>
+<li>Ağacı kökten yaprağa kurmak</li>
+<li>Sayısal öznitelikte bölme noktası bulmak</li>
+</ul></div>
+<h2 id="entropy">Belirsizliği ölçmek</h2>
+<div class="formula"><div class="formula-name">Entropi</div>
+\[H = -\sum_i p_i \log_2 p_i\]
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Dağılım</th><th>\(H\)</th><th>Anlamı</th></tr></thead><tbody><tr><td>5+ 5−</td><td>1</td><td>tam belirsiz: bir evet/hayır sorusu gerekir</td></tr><tr><td>8+ 4−</td><td>0,918</td><td>biraz ipucu var</td></tr><tr><td>8+ 2−</td><td>0,722</td><td>çoğunlukla +</td></tr><tr><td>10+ 0−</td><td>0</td><td>saf: soruya gerek yok</td></tr></tbody></table></div>
+<p>8+ 4− için: \(-\tfrac{8}{12}\log_2\tfrac{8}{12} - \tfrac{4}{12}\log_2\tfrac{4}{12} = 0,390 + 0,528 = 0,918\). Hesap makinesinde \(\log_2 x = \ln x / \ln 2\); ve \(0 \cdot \log_2 0 = 0\) sayılır.</p>
+<h2 id="gain">Hangi soru en iyi?</h2>
+<div class="formula"><div class="formula-name">Bilgi kazanımı</div>
+\[\text{Kazanç}(A) = H(\text{önce}) - \sum_v \frac{n_v}{n}\, H(\text{v dalı})\]
+</div>
+<div data-widget="entropytree"></div>
+<div class="callout example" data-label="Kök, elle">
+<p>12 gün: 8 piknik, 4 değil; \(H = 0,918\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Soru</th><th>Dallar</th><th>Kalan belirsizlik</th><th>Kazanç</th></tr></thead><tbody><tr><td>Hava</td><td>açık 2+2−, bulutlu 4+0−, yağmurlu 2+2−</td><td>\(\tfrac{4}{12}\cdot 1 + 0 + \tfrac{4}{12}\cdot 1 = 0,667\)</td><td><strong>0,252</strong></td></tr><tr><td>Rüzgâr</td><td>zayıf 6+1−, güçlü 2+3−</td><td>\(\tfrac{7}{12}\cdot 0,592 + \tfrac{5}{12}\cdot 0,971 = 0,750\)</td><td>0,169</td></tr><tr><td>Gün</td><td>tatil 6+1−, iş 2+3−</td><td>0,750</td><td>0,169</td></tr></tbody></table></div>
+<p>Kök Hava. Bulutlu dalı saf: yaprak. Açık dalında <em>yalnız o dört örnekle</em> yeniden hesaplanır: Gün kazancı 1, Rüzgâr 0. Yağmurlu dalında tersi: Rüzgâr 1, Gün 0. Aynı kattaki dallar farklı sorular sorabilir.</p>
+</div>
+<h2 id="stop">Ne zaman durulur?</h2>
+<ul>
+<li>Daldaki bütün örnekler aynı sınıfta: o sınıfı yaz.</li>
+<li>Soru kalmadı: çoğunluğu yaz (veride gürültü var demektir).</li>
+<li>Dalda örnek yok: bir üst düğümün çoğunluğunu yaz.</li>
+</ul>
+<div class="callout key" data-label="Açgözlü ama işe yarar">
+<p>En küçük ağacı bulmak çok zordur; biz her düğümde o an en iyi soruyu seçip geri dönmeyiz. XOR gibi bir veride her tek sorunun kazancı 0'dır; ilk adımda duran bir ağaç, iki soru birlikte sorulunca her şeyin çözüldüğünü göremez.</p>
+</div>
+<h2 id="numeric">Sayısal öznitelik</h2>
+<div class="callout example" data-label="Sıcaklık">
+<p>Altı gün: 18+, 21+, 24+, 27−, 29+, 33−. Sıralayın; komşu değerlerin ortasını aday alın: 19,5 (kazanç 0,109), 22,5 (0,252), <strong>25,5 (0,459)</strong>, 28 (0,044), 31 (0,317). En iyi soru: “sıcaklık &lt; 25,5 mi?”. Sınıfın değişmediği yerler (18 ile 21 arası gibi) hiçbir zaman en iyi olmaz; atlanabilir. Aynı öznitelik aşağıda başka eşikle yeniden sorulabilir.</p>
+</div>
+<h2 id="prune">Ezberleyen ağaç</h2>
+<p>Yaprakta tek örnek kalana dek bölen ağaç eğitimde kusursuz, yeni günde kötüdür. İki çare: <strong>erken durmak</strong> (en az örnek sayısı, en çok derinlik) ya da tam ağacı kurup <strong>budamak</strong>: doğrulama hatasını artırmayan dalı yaprağa çevir. Budama genelde daha iyidir, çünkü erken durmak XOR'daki gibi “şimdi değersiz ama birazdan değerli” soruyu kaçırır.</p>
+<div class="callout warning" data-label="Çok değerli özniteliğin tuzağı">
+<p>“Tarih” diye bir sütun her örneği ayrı dala koyar: kazancı en büyüktür, yararı sıfırdır. Çare <em>kazanç oranı</em>: kazancı, bölmenin kendi entropisine bölmek; ya da yalnız iki dallı sorular sormak.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>Bir soru 10 örneği (5+ 5−) iki dala ayırıyor: 5+ 1− ve 0+ 4−. Kazancı? (\(H(5, 1) = 0,65\))</p>
+<ol>
+<li data-why="Dal ağırlığını (6/10) unuttunuz.">0,35</li>
+<li>0,65</li>
+<li>0,61</li>
+</ol>
+<div class="explain">\(1 - \tfrac{6}{10} \cdot 0,65 - \tfrac{4}{10} \cdot 0 = 0,61\).</div>
+</div>
+<div class="quiz" data-answer="1">
+<p>Bir yaprakta 3+ 2− kaldı ve soracak öznitelik yok. Ne yazılır?</p>
+<ol>
+<li>+ (istenirse 0,6 olasılıkla)</li>
+<li data-why="Gürültülü veride olağandır.">Hata: ağaç kurulamaz</li>
+<li data-why="Soracak soru kalmadı.">Yeni bir dal</li>
+</ol>
+<div class="explain">Çoğunluk.</div>
+</div>
+<div data-widget="drill" data-topic="decision-trees"></div>
+
+</div></main>
+</body>
+</html>

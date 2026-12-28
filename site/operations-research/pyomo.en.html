@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A first model in Pyomo · Operations Research I</title>
+<meta name="description" content="Data, variables, objective, constraints, solver; reading the output.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pyomo">
+<main><div class="content">
+
+<h1>A first model in Pyomo</h1>
+<p class="lead">The way to explain a model to a computer is to write it as much as possible as you would on paper. That is what Pyomo does: you write variables, objective and constraints; solving is the job of a solver such as Gurobi or HiGHS.</p>
+<div class="callout goals"><ul>
+<li>write a small model in Pyomo and have it solved</li>
+<li>read status, values, slacks and shadow prices from the output</li>
+<li>recognise four common error messages</li>
+</ul></div>
+<h2 id="install">Installation</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl">pip install pyomo highspy gurobipy</span></code></pre>
+<p>Pyomo only writes the model. The solver is installed separately: HiGHS (<code>highspy</code>) is free and unlimited; Gurobi (<code>gurobipy</code>) needs a licence, and without one it solves only small models (at most 2000 variables and 2000 constraints). In the code of this page one word changes the solver: <code>"gurobi_direct"</code> instead of <code>"appsi_highs"</code>.</p>
+<h2 id="model">The five parts of a program</h2>
+<pre class="jcode numbered" tabindex="0"><code><span class="jl"><i class="j-k">import</i> pyomo.environ <i class="j-k">as</i> pyo</span><span class="jl">​</span><span class="jl">m = pyo.<i class="j-m">ConcreteModel</i>()</span><span class="jl">​</span><span class="jl"><i class="j-c"># decision variables: numbers of trays</i></span><span class="jl">m.bagels = pyo.<i class="j-m">Var</i>(domain=pyo.NonNegativeReals)</span><span class="jl">m.buns = pyo.<i class="j-m">Var</i>(domain=pyo.NonNegativeReals)</span><span class="jl">​</span><span class="jl">m.profit = pyo.<i class="j-m">Objective</i>(expr=<i class="j-n">90</i>*m.bagels + <i class="j-n">100</i>*m.buns, sense=pyo.maximize)</span><span class="jl">​</span><span class="jl">m.flour = pyo.<i class="j-m">Constraint</i>(expr=<i class="j-n">3</i>*m.bagels + <i class="j-n">2</i>*m.buns &lt;= <i class="j-n">36</i>)</span><span class="jl">m.oven = pyo.<i class="j-m">Constraint</i>(expr=<i class="j-n">20</i>*m.bagels + <i class="j-n">30</i>*m.buns &lt;= <i class="j-n">340</i>)</span><span class="jl">m.demand = pyo.<i class="j-m">Constraint</i>(expr=m.buns &lt;= <i class="j-n">9</i>)</span><span class="jl">​</span><span class="jl">solver = pyo.<i class="j-m">SolverFactory</i>(<i class="j-s">"appsi_highs"</i>)</span><span class="jl">result = solver.<i class="j-m">solve</i>(m)</span></code></pre>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Line</th><th>Its job</th></tr></thead><tbody><tr><td>3</td><td>An empty model. Every part is added to it as <code>m.name = …</code>.</td></tr><tr><td>6–7</td><td>The variables. <code>domain</code> is the sign condition; <code>Reals</code> means free, <code>NonPositiveReals</code> means ≤ 0.</td></tr><tr><td>9</td><td>The objective. Without <code>sense</code> it is <strong>minimised</strong>.</td></tr><tr><td>11–13</td><td>The constraints: <code>&lt;=</code>, <code>&gt;=</code> or <code>==</code>.</td></tr><tr><td>15–16</td><td>Choose the solver and solve. The values are written into the model.</td></tr></tbody></table></div>
+<h2 id="output">Reading the result</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-m">print</i>(result.solver.termination_condition)     <i class="j-c"># optimal</i></span><span class="jl"><i class="j-m">print</i>(pyo.<i class="j-m">value</i>(m.profit))                       <i class="j-c"># 1320.0</i></span><span class="jl"><i class="j-m">print</i>(pyo.<i class="j-m">value</i>(m.bagels), pyo.<i class="j-m">value</i>(m.buns)) <i class="j-c"># 8.0 6.0</i></span><span class="jl"><i class="j-m">print</i>(m.flour.<i class="j-m">uslack</i>(), m.demand.<i class="j-m">uslack</i>())          <i class="j-c"># 0.0 3.0</i></span></code></pre>
+<p><strong>Print the status first.</strong> If it is not <code>optimal</code>, the numbers mean nothing. <code>uslack()</code> is the slack of a ≤ constraint (<code>lslack()</code> for ≥): the flour is used up, demand for 3 trays is left.</p>
+<p>For shadow prices (topic 19) add a <code>Suffix</code> to the model <em>before</em> solving:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">m.dual = pyo.<i class="j-m">Suffix</i>(direction=pyo.Suffix.IMPORT)</span><span class="jl">solver.<i class="j-m">solve</i>(m)</span><span class="jl"><i class="j-k">for</i> k <i class="j-k">in</i> (m.flour, m.oven, m.demand):</span><span class="jl">    <i class="j-m">print</i>(k.name, m.dual[k])     <i class="j-c"># flour 14.0, oven 2.4, demand 0.0</i></span></code></pre>
+<h2 id="yours">Your own model</h2>
+<div data-widget="topyomo" data-lp="max 90x1 + 100x2 ; 3x1 + 2x2 <= 36 ; 20x1 + 30x2 <= 340 ; x2 <= 9"></div>
+<h2 id="errors">Four error messages</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Message</th><th>Cause</th><th>Remedy</th></tr></thead><tbody><tr><td><code>encountered a strict inequality expression</code></td><td><code>&lt;</code> was written</td><td>use <code>&lt;=</code></td></tr><tr><td><code>No value for uninitialized … object x</code></td><td>a value was asked for before solving</td><td><code>solve</code> first</td></tr><tr><td><code>A feasible solution was not found, so no solution can be loaded</code></td><td>the model is infeasible or unbounded</td><td>solve with <code>solve(m, load_solutions=False)</code> and print the status</td></tr><tr><td><code>Cannot convert non-constant Pyomo expression … to bool</code></td><td>a variable is compared inside an <code>if</code></td><td>the condition has to be a <em>constraint</em></td></tr></tbody></table></div>
+<div class="callout key" data-label="See what you wrote">
+<p><code>m.pprint()</code> prints the whole model in readable form. If the result is strange, question this listing before you question the solver: are the coefficients those on your paper?</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>The profit model ran, the status is <code>optimal</code>, but all variables are 0. The most likely reason?</p>
+<ol>
+<li><code>sense=pyo.maximize</code> is missing</li>
+<li data-why="Then you would get an error message.">The solver is not installed</li>
+<li data-why="The status would not be optimal.">The model is infeasible</li>
+<li data-why="Making nothing is best only if there is no profit.">The constraints are too tight</li>
+</ol>
+<div class="explain">Without it Pyomo minimises, and the least of a positive profit is 0.</div>
+</div>
+<div data-widget="drill" data-topic="pyomo"></div>
+
+</div></main>
+</body>
+</html>

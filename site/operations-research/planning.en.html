@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planning over several periods · Operations Research I</title>
+<meta name="description" content="The inventory balance, overtime, hiring and laying off.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="planning">
+<main><div class="content">
+
+<h1>Planning over several periods</h1>
+<p class="lead">Make more today and store it, or make it tomorrow at a higher cost? The only thing that links the periods is the stock; the one-line equation that describes it is the backbone of every planning model.</p>
+<div class="callout goals"><ul>
+<li>write the inventory balance for every period</li>
+<li>add overtime, hiring and laying off</li>
+<li>tell a real decision from a variable that merely follows</li>
+</ul></div>
+<h2 id="balance">The inventory balance</h2>
+<div class="formula"><div class="formula-name">For every period</div>
+\[s_{t-1} + p_t - d_t = s_t, \qquad s_t \ge 0\]
+</div>
+<p>What you had, plus what you make, minus what you sell = what is left. \(p_t\) is production, \(d_t\) demand (data), \(s_t\) the stock at the <strong>end</strong> of the period. It does two jobs at once: it defines the stock and, together with \(s_t \ge 0\), forces demand to be met.</p>
+<div class="callout example" data-label="The candle workshop">
+<p>The orders of three months are 40, 70 and 60 boxes. At most 60 boxes can be made a month. A box costs 50, 54 and 60 TL to make; storing one at the end of a month costs 3 TL. No stock at the start or the end.</p>
+<div class="model" tabindex="0"><span class="goal">min z = 50p₁ + 54p₂ + 60p₃ + 3s₁ + 3s₂</span><span class="row">p₁ − s₁ = 40</span><span class="row">p₂ + s₁ − s₂ = 70</span><span class="row">p₃ + s₂ = 60</span><span class="row">p₁ ≤ 60</span><span class="row">p₂ ≤ 60</span><span class="row">p₃ ≤ 60</span><span class="sgn">p₁, p₂, p₃, s₁, s₂ ≥ 0</span></div>
+<p>Month 2 needs 70 but capacity is 60: at least 10 boxes must be made in month 1. And there is more: a box from month 2 costs \(54 + 3 = 57 < 60\) TL when used in month 3. Try it yourself first.</p>
+</div>
+<div data-widget="plan" data-kind="stock" data-need="40 70 60" data-cap="60" data-cost="50 54 60" data-hold="3"></div>
+<p>The best plan is 60, 60, 50 and costs 9330 TL. Why 60 in month 1? Because a box carried from month 1 to month 3 costs \(50 + 3 + 3 = 56\) TL, still less than 60. Here such comparisons would find it without solving the model; with four products and twelve months they do not.</p>
+<h2 id="overtime">Overtime</h2>
+<p>If the same work can be done at two prices, two variables are needed: \(p_t\) for regular and \(o_t\) for overtime production.</p>
+\[s_{t-1} + p_t + o_t - d_t = s_t, \qquad p_t \le 60, \quad o_t \le 20\]
+<p>You need no constraint saying “fill regular capacity first”: if overtime is dearer, the model uses the cheap one first anyway. <strong>Careful:</strong> if the extra units were <em>cheaper</em> (a volume discount), the model would use the cheap price from the first unit on and be wrong. Topic 7 shows why.</p>
+<h2 id="workers">Hiring and laying off</h2>
+<p>The number of workers is a stock too and uses the same balance:</p>
+\[w_t = w_{t-1} + h_t - f_t\]
+<div class="scroll-x"><table class="simple"><thead><tr><th>Variable</th><th>Meaning</th><th>In the objective</th></tr></thead><tbody><tr><td>\({w_t}\)</td><td>workers in month \(t\)</td><td>monthly wage</td></tr><tr><td>\({h_t}\)</td><td>hired at the start of the month</td><td>hiring cost</td></tr><tr><td>\({f_t}\)</td><td>laid off at the start of the month</td><td>severance pay</td></tr><tr><td>\({p_t \le 30w_t}\)</td><td>a worker makes 30 boxes a month</td><td>–</td></tr></tbody></table></div>
+<p>This time the right side of the production constraint holds a <em>variable</em>; moved to the left it reads \(p_t - 30w_t \le 0\). It is still linear: 30 is data.</p>
+<div class="callout key" data-label="A decision or a consequence?">
+<p>Once \(p_t\) is chosen, \(s_t\) follows from the equation; the stock is really a consequence. Make it a variable all the same: the model is readable, the storage cost has a place and \(s_t \ge 0\) can be stated. A few extra variables mean nothing to a solver.</p>
+</div>
+<h2 id="ends">The two ends</h2>
+<ul><li>The <strong>opening stock</strong> \(s_0\) is data; it moves to the right side of month 1: \(p_1 - s_1 = d_1 - s_0\).</li><li>If you say nothing about the <strong>final stock</strong>, the model always makes it 0: for the model the world ends with the last month. If goods are needed after it, write \(s_T \ge\) target.</li><li>If <strong>late delivery</strong> is allowed, the stock may be negative. Split it: \(s_t = s_t^+ - s_t^-\); \(s_t^-\) is the amount owed and has a cost of its own.</li></ul>
+<div data-widget="formulate" data-case="candles"></div>
+<div class="quiz" data-answer="3">
+<p>Month 2 opens with 15 units in stock, demand is 80 and production 70. What does the balance say?</p>
+<ol>
+<li data-why="15 + 70 = 85, more than the demand.">Demand is not met</li>
+<li data-why="The opening stock was forgotten.">\({s_2 = -10}\)</li>
+<li>\({s_2 = 5}\)</li>
+<li data-why="One of the signs is wrong.">\({s_2 = 25}\)</li>
+</ol>
+<div class="explain">\({s_2 = 15 + 70 - 80 = 5}\).</div>
+</div>
+<div data-widget="drill" data-topic="planning"></div>
+
+</div></main>
+</body>
+</html>

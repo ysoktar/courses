@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The big M method · Operations Research I</title>
+<meta name="description" content="Artificial variables when there is no starting basis; what M is for.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="big-m">
+<main><div class="content">
+
+<h1>The big M method</h1>
+<p class="lead">With ≥ and = constraints there is no slack and the origin is not feasible: the simplex method has no corner to start from. The way out is a trick: start with variables that do not exist and make it unbearably expensive to keep them.</p>
+<div class="callout goals"><ul>
+<li>see where artificial variables are needed</li>
+<li>run the simplex method for a minimum</li>
+<li>set up row 0 with M and interpret the result</li>
+</ul></div>
+<h2 id="min">Minimising: the signs turn round</h2>
+<p>We want \(z\) to fall. A positive coefficient in row 0 says that \(z\) <em>falls</em> as the variable grows. So:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>max</th><th>min</th></tr></thead><tbody><tr><td>entering</td><td>most negative</td><td>most <strong>positive</strong></td></tr><tr><td>stop</td><td>no negative</td><td>no <strong>positive</strong></td></tr><tr><td>ratio test</td><td>positive column entries, smallest ratio</td><td><strong>the same</strong></td></tr><tr><td>objective coefficient of an artificial variable</td><td>\({-M}\)</td><td>\({+M}\)</td></tr></tbody></table></div>
+<p>The ratio test never changes: it is about feasibility, not about profit.</p>
+<h2 id="artificial">Artificial variables</h2>
+<div class="model" tabindex="0"><span class="goal">min z = 2x₁ + 3x₂</span><span class="row">x₁ + x₂ ≥ 6</span><span class="row">x₁ + 3x₂ ≥ 12</span><span class="sgn">x₁, x₂ ≥ 0</span></div>
+\[x_1 + x_2 - e_1 + a_1 = 6, \qquad x_1 + 3x_2 - e_2 + a_2 = 12\]
+<p>With \(x = 0\) we would have \(e_1 = -6\); an excess variable cannot start the basis. \(a_1 = 6\), \(a_2 = 12\) can. But while \(a_1 > 0\) the original constraint is <em>violated</em>. To drive the artificial variables to 0 we add a huge penalty to the objective:</p>
+\[\min\; z = 2x_1 + 3x_2 + Ma_1 + Ma_2\]
+<div class="scroll-x"><table class="simple"><thead><tr><th>Constraint</th><th>Added</th><th>In the starting basis</th></tr></thead><tbody><tr><td>≤</td><td>\({+s}\)</td><td>\(s\)</td></tr><tr><td>≥</td><td>\({-e + a}\)</td><td>\(a\)</td></tr><tr><td>=</td><td>\({+a}\)</td><td>\(a\)</td></tr></tbody></table></div>
+<h2 id="row0">Clearing row 0</h2>
+<p>Row 0 starts as \(z - 2x_1 - 3x_2 - Ma_1 - Ma_2 = 0\). The coefficients of the basic \(a_1, a_2\) <strong>must</strong> be 0: add \(M\) times both rows to row 0.</p>
+<div class="scroll-x" tabindex="0"><table class="tab"><thead><tr><th>basis</th><th>x₁</th><th class="in">x₂</th><th>e₁</th><th>e₂</th><th>a₁</th><th>a₂</th><th class="rhs">rhs</th><th class="ratio">ratio</th></tr></thead><tbody><tr class="r0"><th>z</th><td>2M − 2</td><td class="in">4M − 3</td><td>−M</td><td>−M</td><td>0</td><td>0</td><td class="rhs">18M</td><td></td></tr><tr><th>a₁</th><td>1</td><td class="in">1</td><td>−1</td><td>0</td><td>1</td><td>0</td><td class="rhs">6</td><td class="ratio">6</td></tr><tr class="out"><th>a₂</th><td>1</td><td class="in piv">3</td><td>0</td><td>−1</td><td>0</td><td>1</td><td class="rhs">12</td><td class="ratio least">4</td></tr></tbody></table></div>
+<p>As \(M\) is huge, compare the coefficients of \(M\) first: \(4M - 3 > 2M - 2\), so \(x_2\) enters. The ratios are 6 and 4: \(a_2\) leaves. One more pivot later:</p>
+<div class="scroll-x" tabindex="0"><table class="tab"><thead><tr><th>basis</th><th>x₁</th><th>x₂</th><th>e₁</th><th>e₂</th><th>a₁</th><th>a₂</th><th class="rhs">rhs</th></tr></thead><tbody><tr class="r0"><th>z</th><td>0</td><td>0</td><td>−3/2</td><td>−1/2</td><td>−M + 3/2</td><td>−M + 1/2</td><td class="rhs">15</td></tr><tr><th>x₁</th><td>1</td><td>0</td><td>−3/2</td><td>1/2</td><td>3/2</td><td>−1/2</td><td class="rhs">3</td></tr><tr><th>x₂</th><td>0</td><td>1</td><td>1/2</td><td>−1/2</td><td>−1/2</td><td>1/2</td><td class="rhs">3</td></tr></tbody></table></div>
+<p>There is no positive coefficient (those of the artificial variables are \(-M + \dots\), very negative) and the artificial variables are 0: the optimum is \(x = (3, 3)\), \(z = 15\).</p>
+<div data-widget="simplex" data-lp="min 2x1 + 3x2 ; x1 + x2 >= 6 ; x1 + 3x2 >= 12"></div>
+<div class="callout key" data-label="What the artificial variables say in the end">
+<p><strong>All 0:</strong> you found the optimum of the original model. <strong>One is positive:</strong> not even an endless penalty could drive it out; the constraints cannot be satisfied together, the model is <strong>infeasible</strong>.</p>
+</div>
+<div class="callout example" data-label="An infeasible model">
+<p>\(\max\, 3x_1 + 2x_2\); \(x_1 + x_2 \le 4\); \(x_1 + 2x_2 \ge 10\). When maximising the penalty is \(-Ma_2\). The final tableau:</p>
+<div class="scroll-x" tabindex="0"><table class="tab"><thead><tr><th>basis</th><th>x₁</th><th>x₂</th><th>s₁</th><th>e₂</th><th>a₂</th><th class="rhs">rhs</th></tr></thead><tbody><tr class="r0"><th>z</th><td>M − 1</td><td>0</td><td>2M + 2</td><td>M</td><td>0</td><td class="rhs">−2M + 8</td></tr><tr><th>x₂</th><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td class="rhs">4</td></tr><tr><th>a₂</th><td>−1</td><td>0</td><td>−2</td><td>−1</td><td>1</td><td class="rhs">2</td></tr></tbody></table></div>
+<p>No negative coefficient, but \(a_2 = 2\): at most 8 can be reached instead of 10, 2 units short.</p>
+</div>
+<div class="callout note" data-label="How large is M?">
+<p>By hand do not choose a number, carry it as \(M\). On a computer a number like \(M = 10^9\) blows up rounding errors: next to it \(2x_1\) gets lost. That is why solvers prefer the two-phase method.</p>
+</div>
+<div class="quiz" data-answer="4">
+<p>Three constraints: one ≤, one ≥, one =. How many slack, excess and artificial variables are needed?</p>
+<ol>
+<li data-why="The = constraint needs an artificial variable too.">1, 1, 1</li>
+<li data-why="The slack of the ≤ constraint starts in the basis already.">1, 1, 3</li>
+<li data-why="The ≤ constraint needs a slack.">0, 1, 2</li>
+<li>1, 1, 2</li>
+</ol>
+<div class="explain">≤ a slack; ≥ an excess and an artificial; = only an artificial.</div>
+</div>
+<div data-widget="drill" data-topic="big-m"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indexed models · Operations Research I</title>
+<meta name="description" content="Models that grow with sets and rules; finding mistakes.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pyomo-indexed">
+<main><div class="content">
+
+<h1>Indexed models</h1>
+<p class="lead">With three products you write three variables; with three hundred you do not. Sets and rules are the code for \(\sum\) and “for every \(i\)” on paper. The data change, the model stays the same.</p>
+<div class="callout goals"><ul>
+<li>keep the data apart from the model</li>
+<li>write a constraint “for every \(r\)” as a rule</li>
+<li>write a constraint that looks at the previous period, with its ends</li>
+</ul></div>
+<h2 id="sets">From paper to code</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>On paper</th><th>Pyomo</th></tr></thead><tbody><tr><td>\({p \in P}\)</td><td><code>m.P = pyo.Set(initialize=…)</code></td></tr><tr><td>\({x_p \ge 0}\)</td><td><code>m.x = pyo.Var(m.P, domain=pyo.NonNegativeReals)</code></td></tr><tr><td>\({\sum_{p} c_p x_p}\)</td><td><code>sum(c[p]*m.x[p] for p in m.P)</code></td></tr><tr><td>\({\sum_{p} a_{rp} x_p \le b_r}\), for each \({r}\)</td><td><code>pyo.Constraint(m.R, rule=…)</code></td></tr></tbody></table></div>
+<h2 id="mix">The product mix, now in general</h2>
+<pre class="jcode numbered" tabindex="0"><code><span class="jl"><i class="j-k">import</i> pyomo.environ <i class="j-k">as</i> pyo</span><span class="jl">​</span><span class="jl">profit = {<i class="j-s">"bagels"</i>: <i class="j-n">90</i>, <i class="j-s">"buns"</i>: <i class="j-n">100</i>, <i class="j-s">"rolls"</i>: <i class="j-n">70</i>}</span><span class="jl">available = {<i class="j-s">"flour"</i>: <i class="j-n">36</i>, <i class="j-s">"oven"</i>: <i class="j-n">340</i>}</span><span class="jl">need = {(<i class="j-s">"flour"</i>, <i class="j-s">"bagels"</i>): <i class="j-n">3</i>, (<i class="j-s">"flour"</i>, <i class="j-s">"buns"</i>): <i class="j-n">2</i>, (<i class="j-s">"flour"</i>, <i class="j-s">"rolls"</i>): <i class="j-n">2</i>,</span><span class="jl">         (<i class="j-s">"oven"</i>, <i class="j-s">"bagels"</i>): <i class="j-n">20</i>, (<i class="j-s">"oven"</i>, <i class="j-s">"buns"</i>): <i class="j-n">30</i>, (<i class="j-s">"oven"</i>, <i class="j-s">"rolls"</i>): <i class="j-n">15</i>}</span><span class="jl">​</span><span class="jl">m = pyo.<i class="j-m">ConcreteModel</i>()</span><span class="jl">m.P = pyo.<i class="j-m">Set</i>(initialize=profit.<i class="j-m">keys</i>())</span><span class="jl">m.R = pyo.<i class="j-m">Set</i>(initialize=available.<i class="j-m">keys</i>())</span><span class="jl">m.x = pyo.<i class="j-m">Var</i>(m.P, domain=pyo.NonNegativeReals)</span><span class="jl">​</span><span class="jl">m.total = pyo.<i class="j-m">Objective</i>(expr=<i class="j-m">sum</i>(profit[p]*m.x[p] <i class="j-k">for</i> p <i class="j-k">in</i> m.P), sense=pyo.maximize)</span><span class="jl">​</span><span class="jl"><i class="j-k">def</i> <i class="j-m">capacity</i>(m, r):</span><span class="jl">    <i class="j-k">return</i> <i class="j-m">sum</i>(need[r, p]*m.x[p] <i class="j-k">for</i> p <i class="j-k">in</i> m.P) &lt;= available[r]</span><span class="jl">m.cap = pyo.<i class="j-m">Constraint</i>(m.R, rule=capacity)</span><span class="jl">​</span><span class="jl">pyo.<i class="j-m">SolverFactory</i>(<i class="j-s">"appsi_highs"</i>).<i class="j-m">solve</i>(m)</span><span class="jl"><i class="j-k">for</i> p <i class="j-k">in</i> m.P:</span><span class="jl">    <i class="j-m">print</i>(p, <i class="j-m">round</i>(pyo.<i class="j-m">value</i>(m.x[p]), <i class="j-n">3</i>))</span></code></pre>
+<pre class="printed">bagels 0.0
+buns 4.667
+rolls 13.333</pre>
+<p><strong>How does a rule work?</strong> Pyomo calls the function once for each element of <code>m.R</code>: <code>capacity(m, "flour")</code>, <code>capacity(m, "oven")</code>. Each call returns one constraint. To add a resource you only add data to the dictionaries; nothing from line 8 on changes.</p>
+<p>The result teaches something too: bagels, earning 90 TL a tray, are dropped completely once rolls at 70 TL are available. Look at the resources used, not at the unit profit (topic 22).</p>
+<h2 id="time">Constraints linked by time</h2>
+<p>The inventory balance looks at the previous period; the first period has none. Deal with the end inside the rule:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">demand = {<i class="j-n">1</i>: <i class="j-n">40</i>, <i class="j-n">2</i>: <i class="j-n">70</i>, <i class="j-n">3</i>: <i class="j-n">60</i>}</span><span class="jl">cost = {<i class="j-n">1</i>: <i class="j-n">50</i>, <i class="j-n">2</i>: <i class="j-n">54</i>, <i class="j-n">3</i>: <i class="j-n">60</i>}</span><span class="jl">capacity, storage, s0 = <i class="j-n">60</i>, <i class="j-n">3</i>, <i class="j-n">0</i></span><span class="jl">​</span><span class="jl">m = pyo.<i class="j-m">ConcreteModel</i>()</span><span class="jl">m.T = pyo.<i class="j-m">RangeSet</i>(<i class="j-n">1</i>, <i class="j-n">3</i>)</span><span class="jl">m.p = pyo.<i class="j-m">Var</i>(m.T, domain=pyo.NonNegativeReals, bounds=(<i class="j-n">0</i>, capacity))</span><span class="jl">m.s = pyo.<i class="j-m">Var</i>(m.T, domain=pyo.NonNegativeReals)</span><span class="jl">m.total = pyo.<i class="j-m">Objective</i>(expr=<i class="j-m">sum</i>(cost[t]*m.p[t] + storage*m.s[t] <i class="j-k">for</i> t <i class="j-k">in</i> m.T))</span><span class="jl">​</span><span class="jl"><i class="j-k">def</i> <i class="j-m">balance</i>(m, t):</span><span class="jl">    before = s0 <i class="j-k">if</i> t == <i class="j-n">1</i> <i class="j-k">else</i> m.s[t-<i class="j-n">1</i>]</span><span class="jl">    <i class="j-k">return</i> before + m.p[t] - demand[t] == m.s[t]</span><span class="jl">m.balance = pyo.<i class="j-m">Constraint</i>(m.T, rule=balance)</span></code></pre>
+<p>The output is the plan of topic 5: production 60, 60, 50; stock 20, 10, 0; cost 9330. Upper limits on a single variable need no constraint: <code>bounds=(0, 60)</code>.</p>
+<div class="callout warning" data-label="If return is missing">
+<p>The message <code>rule returned None</code> always has the same cause: the rule computes the constraint but does not <code>return</code> it. If some elements should have no constraint, write <code>return pyo.Constraint.Skip</code>.</p>
+</div>
+<h2 id="two">Two subscripts: shipping</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl">m.x = pyo.<i class="j-m">Var</i>(m.Depot, m.Shop, domain=pyo.NonNegativeReals)</span><span class="jl">​</span><span class="jl">m.supply = pyo.<i class="j-m">Constraint</i>(m.Depot, rule=<i class="j-k">lambda</i> m, i: <i class="j-m">sum</i>(m.x[i, j] <i class="j-k">for</i> j <i class="j-k">in</i> m.Shop) &lt;= supply[i])</span><span class="jl">m.demand = pyo.<i class="j-m">Constraint</i>(m.Shop, rule=<i class="j-k">lambda</i> m, j: <i class="j-m">sum</i>(m.x[i, j] <i class="j-k">for</i> i <i class="j-k">in</i> m.Depot) &gt;= demand[j])</span></code></pre>
+<p>The set inside <code>Constraint</code> is the “for every …”, the set inside <code>sum</code> is the total. Swapping the two is the most common mistake here; <code>m.supply.pprint()</code> shows it at once.</p>
+<div class="quiz" data-answer="3">
+<p>There are 5 depots and 8 shops. How many constraints does <code>pyo.Constraint(m.Depot, m.Shop, rule=…)</code> create?</p>
+<ol>
+<li data-why="That is supply plus demand constraints: two separate Constraint objects.">13</li>
+<li data-why="That would be over the shops only.">8</li>
+<li>40</li>
+</ol>
+<div class="explain">One for every pair (depot, shop): \(5 \cdot 8\). Right for route capacities, wrong for supplies.</div>
+</div>
+<div data-widget="drill" data-topic="pyomo-indexed"></div>
+
+</div></main>
+</body>
+</html>

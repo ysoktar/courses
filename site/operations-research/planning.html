@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Çok dönemli planlama · Yöneylem Araştırması I</title>
+<meta name="description" content="Stok denge denklemi, fazla mesai, işe alma ve çıkarma.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="planning">
+<main><div class="content">
+
+<h1>Çok dönemli planlama</h1>
+<p class="lead">Bugün fazla üretip saklamak mı, yarın pahalıya üretmek mi? Dönemleri birbirine bağlayan tek şey stoktur; onu yazan tek satırlık denklem, bütün planlama modellerinin omurgasıdır.</p>
+<div class="callout goals"><ul>
+<li>Stok denge denklemini her dönem için yazmak</li>
+<li>Fazla mesai, işe alma ve çıkarma kararlarını eklemek</li>
+<li>Karar değişkeni ile sonuç değişkenini ayırt etmek</li>
+</ul></div>
+<h2 id="balance">Stok denge denklemi</h2>
+<div class="formula"><div class="formula-name">Her dönem için</div>
+\[s_{t-1} + p_t - d_t = s_t, \qquad s_t \ge 0\]
+</div>
+<p>Eldeki, artı üretilen, eksi satılan = kalan. \(p_t\) üretim, \(d_t\) talep (veri), \(s_t\) dönem <strong>sonundaki</strong> stok. İki ayrı işi birden görür: stoku tanımlar, \(s_t \ge 0\) ile birlikte de talebin karşılanmasını zorunlu kılar.</p>
+<div class="callout example" data-label="Mum atölyesi">
+<p>Üç ayın siparişi 40, 70 ve 60 kutu. Ayda en çok 60 kutu üretiliyor. Kutu maliyeti 50, 54, 60 TL; ay sonunda kalan her kutunun saklaması 3 TL. Başta ve sonda stok yok.</p>
+<div class="model" tabindex="0"><span class="goal">min z = 50p₁ + 54p₂ + 60p₃ + 3s₁ + 3s₂</span><span class="row">p₁ − s₁ = 40</span><span class="row">p₂ + s₁ − s₂ = 70</span><span class="row">p₃ + s₂ = 60</span><span class="row">p₁ ≤ 60</span><span class="row">p₂ ≤ 60</span><span class="row">p₃ ≤ 60</span><span class="sgn">p₁, p₂, p₃, s₁, s₂ ≥ 0</span></div>
+<p>2. ayda 70 gerekiyor ama kapasite 60: en az 10 kutu 1. ayda yapılmalı. Dahası var: 2. ayın kutusu 3. ay için \(54 + 3 = 57 < 60\) TL'ye gelir. Önce kendiniz deneyin.</p>
+</div>
+<div data-widget="plan" data-kind="stock" data-need="40 70 60" data-cap="60" data-cost="50 54 60" data-hold="3"></div>
+<p>En iyi plan 60, 60, 50'dir ve 9330 TL tutar. Neden 1. ayda 60? Çünkü 1. aydan 3. aya taşınan kutu \(50 + 3 + 3 = 56\) TL'dir, hâlâ 60'tan ucuz. Modeli çözmeden de bu karşılaştırmayla bulunabilirdi; dört ürün ve on iki ay olunca bulunmaz.</p>
+<h2 id="overtime">Fazla mesai</h2>
+<p>Aynı iş iki ayrı fiyata yapılabiliyorsa iki ayrı değişken gerekir: \(p_t\) olağan, \(o_t\) fazla mesai üretimi.</p>
+\[s_{t-1} + p_t + o_t - d_t = s_t, \qquad p_t \le 60, \quad o_t \le 20\]
+<p>“Önce olağan kapasite dolsun” diye bir kısıt yazmanız gerekmez: fazla mesai pahalıysa model zaten önce ucuzunu kullanır. <strong>Dikkat:</strong> Fazlası <em>daha ucuz</em> olsaydı (toptan indirimi) model ucuzunu ilk birimden başlatırdı ve sonuç yanlış olurdu. 7. konuda neden böyle olduğunu göreceksiniz.</p>
+<h2 id="workers">İşe alma ve çıkarma</h2>
+<p>İşçi sayısı da bir stoktur: aynı denge denklemini kullanır.</p>
+\[w_t = w_{t-1} + h_t - f_t\]
+<div class="scroll-x"><table class="simple"><thead><tr><th>Değişken</th><th>Anlamı</th><th>Amaca katkısı</th></tr></thead><tbody><tr><td>\({w_t}\)</td><td>\(t\) ayında çalışan</td><td>aylık ücret</td></tr><tr><td>\({h_t}\)</td><td>ay başında işe alınan</td><td>işe alma maliyeti</td></tr><tr><td>\({f_t}\)</td><td>ay başında çıkarılan</td><td>tazminat</td></tr><tr><td>\({p_t \le 30w_t}\)</td><td>bir işçi ayda 30 kutu yapar</td><td>–</td></tr></tbody></table></div>
+<p>Üretim kısıtının sağ yanında bu kez bir <em>değişken</em> var; sola alınca \(p_t - 30w_t \le 0\) olur. Doğrusallık bozulmaz: 30 veridir.</p>
+<div class="callout key" data-label="Karar mı, sonuç mu?">
+<p>\(p_t\) seçilince \(s_t\) denklemden çıkar; stok aslında bir sonuçtur. Yine de değişken olarak yazın: model okunur olur, maliyetine yer bulunur, \(s_t \ge 0\) yazılabilir. Çözücü için fazladan birkaç değişkenin önemi yoktur.</p>
+</div>
+<h2 id="ends">İki uç: başlangıç ve son</h2>
+<ul><li><strong>Başlangıç stoku</strong> \(s_0\) veridir; 1. ayın denkleminde sağ yana geçer: \(p_1 - s_1 = d_1 - s_0\).</li><li><strong>Son stok</strong> için bir şey söylemezseniz model onu hep 0 yapar: ona göre dünya son ayda biter. Gerçekte sonraki aya mal gerekiyorsa \(s_T \ge\) hedef yazın.</li><li><strong>Geç teslim</strong> olabiliyorsa stok negatif de olabilir. Onu ikiye ayırın: \(s_t = s_t^+ - s_t^-\); \(s_t^-\) borçlu kalınan miktardır ve kendi maliyeti vardır.</li></ul>
+<div data-widget="formulate" data-case="candles"></div>
+<div class="quiz" data-answer="3">
+<p>2. ayın başında 15 birim stok var, talep 80, üretim 70. Denge denklemine göre ne olur?</p>
+<ol>
+<li data-why="15 + 70 = 85, talepten fazla.">Talep karşılanmaz</li>
+<li data-why="Başlangıç stoku unutulmuş.">\({s_2 = -10}\)</li>
+<li>\({s_2 = 5}\)</li>
+<li data-why="İşaretlerden biri ters.">\({s_2 = 25}\)</li>
+</ol>
+<div class="explain">\({s_2 = 15 + 70 - 80 = 5}\).</div>
+</div>
+<div data-widget="drill" data-topic="planning"></div>
+
+</div></main>
+</body>
+</html>

@@ -122,6 +122,13 @@ export const COURSES = [
     logo: '<path d="M14 5v5M14 10 6 16M14 10l8 6M6 16l-2.500 6M6 16l3 6" stroke="var(--text-2)" stroke-width="1.800"/><circle cx="14" cy="6" r="3" fill="var(--accent)"/><circle cx="6" cy="15.500" r="2.600" fill="var(--text-2)"/><circle cx="22" cy="16" r="3.600" fill="none" stroke="var(--accent)" stroke-width="2.200"/><circle cx="3.500" cy="22.500" r="2" fill="var(--text-2)"/><circle cx="9.500" cy="22.500" r="2" fill="var(--text-2)"/>',
   },
   {
+    id: "revolution-history", code: "AİT 202", layout: "suffix", accent: ["#ab2330", "#f6a09f"],
+    title: "Atatürk İlkeleri ve İnkılap Tarihi II", title_en: "History of the Turkish Revolution II", brand: "İnkılap Tarihi II", brand_en: "Turkish Revolution II",
+    desc: "Saltanatın kaldırılmasından 1960'a yirmi dokuz konu; olaylar zaman çizelgesinde, haritada, eski takvimde ve sandıkta denenerek öğrenilir.",
+    desc_en: "Twenty-nine topics from the end of the sultanate to 1960; learn the events by trying them out on a timeline, on maps, in the old calendar and at the ballot box.",
+    logo: '<path d="M4 23h20" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round"/><path d="M6.500 20v-8M12 20v-8M17 20v-8M21.500 20v-8" stroke="var(--text-2)" stroke-width="2"/><path d="M3.500 11L14 4.500 24.500 11z" fill="var(--accent)"/>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

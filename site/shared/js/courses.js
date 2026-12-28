@@ -150,6 +150,13 @@ export const COURSES = [
     logo: '<path d="M14 4v13M14 17L4 23M14 17l10 6" stroke="var(--text-2)" stroke-width="1.800" stroke-linecap="round" fill="none"/><path d="M5.500 9c2.500 9 14.500 9 17 0" fill="none" stroke="var(--accent)" stroke-width="2.400" stroke-linecap="round"/><ellipse cx="14" cy="9" rx="8.500" ry="2.800" fill="none" stroke="var(--accent)" stroke-width="2"/>',
   },
   {
+    id: "psychology", code: "PSİ 103", layout: "suffix", accent: ["#8c3f79", "#e2a3d1"],
+    title: "Psikolojiye Giriş", title_en: "Introduction to Psychology", brand: "Psikoloji", brand_en: "Psychology",
+    desc: "Araştırma yöntemlerinden belleğe, nörondan yapay zekâya kırk üç konu; klasik deneyleri kendi üzerinizde yapın, Skinner kutusunda kola siz basın.",
+    desc_en: "Forty-three topics from research methods to memory, from the neuron to artificial intelligence; run the classic experiments on yourself and press the lever in the Skinner box.",
+    logo: '<path d="M14 23.500V6M14 19.500C7.500 19.500 5.500 15.500 5.500 8M14 19.500c6.500 0 8.500-4 8.500-11.500" fill="none" stroke="var(--accent)" stroke-width="2.600" stroke-linecap="round"/><circle cx="14" cy="4.500" r="2" fill="var(--text-2)"/><path d="M10.500 24.500h7" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round"/>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

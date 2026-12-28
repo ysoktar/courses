@@ -18,7 +18,8 @@ export default {
     const page = await open("project.html"), box = tool(page, "Projenin hesabına girer mi?");
     await box.scrollIntoViewIfNeeded();
     const left = async () => Number(/Kalan: (\d+)/.exec(await box.textContent())?.[1]), n = await left(); assert.ok(n >= 5);
-    for (const name of ["hesaba katılır", "hesaba katılmaz"]) if ((await left()) === n) await box.getByRole("button", { name, exact: true }).click();
+    // A card put in the wrong group goes to the back, so one group's button is pressed until a card of that group comes up.
+    for (let i = 0; i < n && (await left()) === n; i++) await box.getByRole("button", { name: "hesaba katılır", exact: true }).click();
     assert.equal(await left(), n - 1);
   },
   async "a generator question is solved, and the mock exam is marked"(open) {

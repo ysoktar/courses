@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concurrent scraping · Web Scraping</title>
+<meta name="description" content="Thread pools, parallel work across sites, a speed limit for each site.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="threads">
+<main><div class="content">
+
+<h1>Concurrent scraping</h1>
+<p class="lead">A scraper spends most of its time waiting: for the answer, and out of good manners. If you wait for four sites <strong>at the same time</strong> instead of one after the other, the time falls to a quarter, and no site sees you more often.</p>
+<div class="callout goals"><ul>
+<li>cover several sites side by side with a thread pool</li>
+<li>keep the speed limit for each site</li>
+<li>keep shared data from being damaged</li>
+</ul></div>
+<h2 id="limit">What it speeds up and what it does not</h2>
+<div data-widget="pool"></div>
+<ol><li>Start with 4 sites and 1 thread; raise the number to 4. What happened to the time?</li><li>Go up to 8 threads. Why does hardly anything change?</li><li>Set the number of sites to 1. What good are a hundred threads?</li><li>Remove the “apart” tick: the time falls, but look at the requests that hit a site one after another.</li></ol>
+<p>The limit is not your processor but <strong>the number of sites × the speed they allow</strong>. If you scrape a single site at one request per second, concurrency gains you nothing.</p>
+<h2 id="pool">The thread pool</h2>
+<p>Instead of opening a new <code>Thread</code> for each job you set up a <strong>pool</strong> of fixed size and hand it the jobs. <code>submit</code> returns at once and gives a <code>Future</code>: not the result but a <strong>receipt for the result</strong>. <code>get()</code> waits until the result is ready.</p>
+<div data-widget="java" data-title="Four publishers, four threads"><pre>import java.util.*;
+import java.util.concurrent.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  static List&lt;String&gt; site(String host) throws Exception {
+    List&lt;String&gt; titles = new ArrayList&lt;&gt;();
+    String url = "https://" + host + "/list";
+    while (url != null) {
+      Document page = Jsoup.connect(url).userAgent("CourseBot/1.0").get();
+      titles.addAll(page.select("ul.list li b").eachText());
+      Element next = page.selectFirst("a[rel=next]");
+      url = next == null ? null : next.absUrl("href");
+      Thread.sleep(1000);
+    }
+    return titles;
+  }
+
+  public static void main(String[] args) throws Exception {
+    List&lt;String&gt; hosts = List.of("blue.example", "pomegranate.example",
+        "compass.example", "sail.example");
+    ExecutorService pool = Executors.newFixedThreadPool(4);
+    Map&lt;String, Future&lt;List&lt;String&gt;&gt;&gt; waiting = new LinkedHashMap&lt;&gt;();
+    for (String host : hosts) waiting.put(host, pool.submit(() -&gt; site(host)));
+    pool.shutdown();
+    for (String host : hosts) {
+      try {
+        System.out.println(host + ": " + waiting.get(host).get().size());
+      } catch (ExecutionException e) {
+        System.out.println(host + ": ERROR " + e.getCause().getMessage());
+      }
+    }
+  }
+}</pre></div>
+<ul><li>Look at the table of requests: four sites are visited at once, but the requests <strong>to each site</strong> are one second apart. Set the pool to 1 and compare the time.</li><li>An error at one site does not stop the others; it comes out at <code>get()</code>, inside an <code>ExecutionException</code>. If you never call <code>get()</code>, you will <strong>never see the error</strong>.</li><li>If you forget <code>shutdown()</code>, the program does not end: the pool waits for new jobs.</li></ul>
+<div class="callout key" data-label="The simplest concurrency: one job per site">
+<p>If you divide the work <strong>by site</strong>, the speed limit is kept by itself (only one thread goes to a site) and there is no shared data. Choose this form whenever you can.</p>
+</div>
+<h2 id="race">Shared data and races</h2>
+<p>Two threads look at the same set. While one asks “has it been seen?” and fetches the page, the other asks the same question and gets the same answer: “no”.</p>
+<div data-widget="vary" data-title="Ask, then act ↔ in one step"><pre>import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+
+public class Main {
+  static final Set&lt;String&gt; SEEN = ConcurrentHashMap.newKeySet();
+  static final AtomicInteger FETCHED = new AtomicInteger();
+
+  static void visit(String url) throws InterruptedException {
+    if (⟪SEEN.contains(url)¦!SEEN.add(url)⟫) return;
+    Thread.sleep(100);
+    FETCHED.incrementAndGet();
+    SEEN.add(url);
+  }
+
+  public static void main(String[] args) throws Exception {
+    ExecutorService pool = Executors.newFixedThreadPool(⟪4¦1⟫);
+    for (int i = 0; i &lt; 4; i++)
+      pool.submit(() -&gt; { visit("/a"); return null; });
+    pool.shutdown();
+    pool.awaitTermination(10, TimeUnit.SECONDS);
+    System.out.println(FETCHED.get() + " times fetched");
+  }
+}</pre></div>
+<p>Try all four combinations. With one thread both ways are right; the error only shows in a crowd. The cure is to ask and to record <strong>in one step</strong>: <code>add</code> answers “was it I who added it?”.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Shared object</th><th>Safe version</th></tr></thead><tbody><tr><td><code>HashMap</code>, <code>HashSet</code></td><td><code>ConcurrentHashMap</code>, <code>ConcurrentHashMap.newKeySet()</code></td></tr><tr><td><code>count++</code></td><td><code>AtomicInteger.incrementAndGet()</code></td></tr><tr><td><code>ArrayList</code></td><td>let each job return its own list; join them at the end</td></tr><tr><td>a file, a database connection</td><td>one thread writes; the others hand it things through a queue</td></tr></tbody></table></div>
+<h2 id="rate">A speed limit for each site</h2>
+<p>If you cannot divide the work by site (a crawler, a mixed list of addresses) you need a shared <strong>rate limiter</strong> that puts the requests in line. For each site it keeps “the next free moment”; whoever comes <strong>books</strong> a moment and sleeps until then.</p>
+<div data-widget="java" data-title="A mixed list, one shared limiter"><pre>import java.net.URI;
+import java.util.*;
+import java.util.concurrent.*;
+import org.jsoup.*;
+
+class Limiter {
+  private final Map&lt;String, Long&gt; next = new HashMap&lt;&gt;();
+  private final long gap;
+
+  Limiter(long gap) { this.gap = gap; }
+
+  void await(String host) throws InterruptedException {
+    long turn;
+    synchronized (this) {
+      turn = Math.max(System.currentTimeMillis(), next.getOrDefault(host, 0L));
+      next.put(host, turn + gap);
+    }
+    Thread.sleep(Math.max(0, turn - System.currentTimeMillis()));
+  }
+}
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    List&lt;String&gt; urls = new ArrayList&lt;&gt;();
+    for (int n = 1; n &lt;= 2; n++)
+      for (String site : List.of("blue", "pomegranate", "compass"))
+        urls.add("https://" + site + ".example/list?page=" + n);
+    Limiter limiter = new Limiter(1000);
+    ExecutorService pool = Executors.newFixedThreadPool(6);
+    List&lt;Future&lt;Integer&gt;&gt; counts = new ArrayList&lt;&gt;();
+    for (String url : urls)
+      counts.add(pool.submit(() -&gt; {
+        limiter.await(URI.create(url).getHost());
+        return Jsoup.connect(url).userAgent("CourseBot/1.0").get().select("li b").size();
+      }));
+    pool.shutdown();
+    int total = 0;
+    for (Future&lt;Integer&gt; f : counts) total += f.get();
+    System.out.println(total + " books");
+  }
+}</pre></div>
+<p>There are only two lines inside the <code>synchronized</code> block; <strong>the sleep is outside</strong>. If it slept inside, whoever waits for one site would hold up all sites. This mistake is very common, and it silently turns the program into a single-threaded one.</p>
+<div class="callout note" data-label="How many threads?">
+<p>As many as there are requests open at once: number of sites × (answer time ÷ delay), and at least the number of sites. In Java 21 <code>Executors.newVirtualThreadPerTaskExecutor()</code> opens a cheap <strong>virtual thread</strong> for each job; then the rate limiter is the only limit, so never use it without one.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>You need 600 pages from a single site at no more than one request per second; an answer takes 0.3 s. To what do 10 threads reduce the time?</p>
+<ol>
+<li data-why="For that you would have to break the limit tenfold.">About 1 minute</li>
+<li>It does not change: about 10 minutes</li>
+<li data-why="600 × 0.3 s is the time of one thread without any delay.">About 3 minutes</li>
+<li data-why="That is one thread that waits 1 s after each answer.">About 13 minutes</li>
+</ol>
+<div class="explain">600 requests at one per second: 600 seconds. The site sets the limit.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>Write a method that runs the given jobs with <code>n</code> threads and returns the results <strong>in the order the jobs were given</strong>. Put <code>null</code> in place of a job that fails.</p>
+<div data-widget="exercise" data-name="threads"><pre class="start">import java.util.*;
+import java.util.concurrent.*;
+
+class Parallel {
+  static &lt;T&gt; List&lt;T&gt; run(List&lt;Callable&lt;T&gt;&gt; jobs, int n) throws InterruptedException {
+    return new ArrayList&lt;&gt;();
+  }
+}</pre><pre class="tests">    Callable&lt;Integer&gt; slow = () -&gt; { Thread.sleep(300); return 1; }, fast = () -&gt; 2, bad = () -&gt; { throw new IllegalStateException("x"); };
+    check("the order is kept", "[1, 2]", () -&gt; Parallel.run(List.of(slow, fast), 2).toString());
+    check("an error becomes null", "[2, null, 1]", () -&gt; Parallel.run(List.of(fast, bad, slow), 2).toString());
+    check("really side by side", true, () -&gt; { long t = System.currentTimeMillis(); Parallel.run(List.of(slow, slow, slow, slow), 4); return System.currentTimeMillis() - t &lt; 900; });
+    check("no jobs", 0, () -&gt; Parallel.run(new ArrayList&lt;Callable&lt;Integer&gt;&gt;(), 3).size());</pre><pre class="solution">import java.util.*;
+import java.util.concurrent.*;
+
+class Parallel {
+  static &lt;T&gt; List&lt;T&gt; run(List&lt;Callable&lt;T&gt;&gt; jobs, int n) throws InterruptedException {
+    ExecutorService pool = Executors.newFixedThreadPool(n);
+    List&lt;Future&lt;T&gt;&gt; waiting = new ArrayList&lt;&gt;();
+    for (Callable&lt;T&gt; job : jobs) waiting.add(pool.submit(job));
+    pool.shutdown();
+    List&lt;T&gt; out = new ArrayList&lt;&gt;();
+    for (Future&lt;T&gt; f : waiting) {
+      try {
+        out.add(f.get());
+      } catch (ExecutionException e) {
+        out.add(null);
+      }
+    }
+    return out;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="threads"></div>
+
+</div></main>
+</body>
+</html>

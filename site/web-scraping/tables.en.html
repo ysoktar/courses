@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tables and records · Web Scraping</title>
+<meta name="description" content="Turning rows into objects, finding a column by its heading, missing fields.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="tables">
+<main><div class="content">
+
+<h1>Tables and records</h1>
+<p class="lead">Most data on the web sits either in repeating cards or in tables. The goal is the same for both: to make from every row a <strong>record</strong> whose fields and types are fixed. After this topic our program will produce objects, not text.</p>
+<div class="callout goals"><ul>
+<li>turn rows into <code>record</code> objects</li>
+<li>find a column by its heading, not by its number</li>
+<li>handle an empty cell, a unit and a summary row properly</li>
+</ul></div>
+<h2 id="look">A realistic table</h2>
+<p>Look at the page of the weather station. There are five traps; how many can you see before reading on?</p>
+<div data-widget="browse" data-path="https://weather.example/" data-title="Weather readings"></div>
+<details class="disclosure"><summary>The five traps</summary><div class="disclosure-body">
+<ol><li>The minus sign is not a hyphen but <code>−</code> (U+2212): <code>Double.parseDouble</code> cannot read it.</li><li>“–” and “none” differ: “–” means <strong>not measured</strong>, while “none” in the rain column means <strong>0 mm</strong>.</li><li><code>1.240 m</code> is one thousand two hundred and forty; the comma in <code>21,4 °C</code> is the decimal one.</li><li>The units are inside the cells, and the per cent sign stands <strong>before</strong> the number.</li><li>Below the table is a row that is not data (<code>&lt;tfoot&gt;</code>).</li></ol>
+</div></details>
+<h2 id="record">record</h2>
+<p>In Java a type that only carries data takes one line. A <code>record</code> gives you the constructor, the reading methods, <code>equals</code>, <code>hashCode</code> and a readable <code>toString</code>; its fields do not change afterwards.</p>
+<div data-widget="java" data-title="What a record is" data-predict="3"><pre>public class Main {
+  record Book(int id, String title, Double price) {
+    boolean available() { return price != null; }
+  }
+
+  public static void main(String[] args) {
+    Book a = new Book(103, "Salt Wind", null);
+    System.out.println(a);
+    System.out.println(a.title() + " " + a.available());
+    System.out.println(a.equals(new Book(103, "Salt Wind", null)));
+  }
+}</pre></div>
+<p>The type of the price is <code>Double</code>, not <code>double</code>: it may be missing. With <code>double</code> we would have to make up a number for a sold-out book. Choosing the type means answering “may this field be empty?”.</p>
+<h2 id="columns">Finding a column by name</h2>
+<p><code>row.select("td").get(3)</code> gives the humidity today; if a “Pressure” column is put in front of it tomorrow, it still gives a number, but the wrong one. Read the headings once and build a map from name to position; if a column is missing, the program should stop <strong>at once</strong>.</p>
+<div data-widget="java" data-title="From the weather table to records"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+import org.jsoup.select.Elements;
+
+public class Main {
+  record Reading(String station, Double temperature, Double humidity, Double rain) {}
+
+  // "−3,4 °C" → -3.4 ; "–" → null ; "none" → 0
+  static Double number(String s) {
+    if (s.equals("–")) return null;
+    if (s.equals("none")) return 0.0;
+    s = s.replace('\u2212', '-').replace(".", "").replace(',', '.');
+    return Double.valueOf(s.replaceAll("[^0-9.-]", ""));
+  }
+
+  static int column(Elements heads, String name) {
+    for (int i = 0; i &lt; heads.size(); i++)
+      if (heads.get(i).text().equals(name)) return i;
+    throw new IllegalStateException("no such column: " + name);
+  }
+
+  public static void main(String[] args) throws Exception {
+    Document page = Jsoup.connect("https://weather.example/")
+        .userAgent("CourseBot/1.0").get();
+    Element table = page.selectFirst("table");
+    Elements heads = table.select("thead th");
+    int station = column(heads, "Station"), t = column(heads, "Temperature");
+    int h = column(heads, "Humidity"), rain = column(heads, "Rain");
+
+    List&lt;Reading&gt; list = new ArrayList&lt;&gt;();
+    for (Element row : table.select("tbody tr")) {
+      Elements c = row.select("td");
+      list.add(new Reading(c.get(station).text(), number(c.get(t).text()),
+          number(c.get(h).text()), number(c.get(rain).text())));
+    }
+    double sum = 0;
+    int count = 0;
+    for (Reading r : list) {
+      System.out.println(r);
+      if (r.humidity() != null) { sum += r.humidity(); count++; }
+    }
+    System.out.printf(Locale.ROOT, "%d rows, %d humidity readings, average %.2f%n",
+        list.size(), count, sum / count);
+  }
+}</pre></div>
+<div class="callout warning" data-label="Merged cells">
+<p>In tables with <code>rowspan</code> or <code>colspan</code> the rows do not have the same number of cells, and reading by position slips. Compare the number of cells in each row with the headings; if they differ, either spread out the merged cells or stop.</p>
+</div>
+<h2 id="cards">From card to record</h2>
+<p>The method is the same for cards: a small method that makes <strong>one record from one element</strong>. It knows nothing of the network; you give it an <code>Element</code> and get a record. This simplicity will make testing easy in <a href="testing.en.html">topic 16</a>.</p>
+<div data-widget="java" data-title="Eight cards, eight records"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  record Book(int id, String title, String author, Double price, boolean sale) {}
+
+  static Double price(String s) {
+    s = s.replace(".", "").replace(",", ".").replace("TL", "").strip();
+    return s.isEmpty() ? null : Double.valueOf(s);
+  }
+
+  static Book book(Element card) {
+    return new Book(
+        Integer.parseInt(card.attr("data-id")),
+        card.selectFirst("h3").text(),
+        card.selectFirst(".author").text(),
+        price(card.select(".price span").text()),
+        card.hasClass("sale"));
+  }
+
+  public static void main(String[] args) throws Exception {
+    Document page = Jsoup.connect("https://bookshelf.example/books")
+        .userAgent("CourseBot/1.0").get();
+    List&lt;Book&gt; books = new ArrayList&lt;&gt;();
+    for (Element card : page.select("article.book")) books.add(book(card));
+    books.sort(Comparator.comparing(Book::title));
+    for (Book b : books) System.out.println(b);
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>What should be done with the row whose temperature is “–”?</p>
+<ol>
+<li data-why="0 °C is a real reading; the average would be wrong.">Write 0 for the temperature</li>
+<li data-why="Humidity and wind may have been measured; you would lose them too.">Drop the row</li>
+<li>Keep the row and store the temperature as “none” (null)</li>
+<li data-why="That is an estimate; it must not be mixed into the raw data.">Write the value of a station nearby</li>
+</ol>
+<div class="explain">If you store that it is missing, the analyst can decide what to do. A scraper should not erase that knowledge.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>Return the column with the given heading. The total in the last row is not data.</p>
+<div data-widget="exercise" data-name="tables"><pre class="start">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+import org.jsoup.select.Elements;
+
+class Table {
+  // The cell texts of the column headed &lt;name&gt;.
+  // IllegalArgumentException if there is none.
+  static List&lt;String&gt; column(Element table, String name) {
+    return List.of();
+  }
+}</pre><pre class="tests">    Element t = Jsoup.parse("""
+        &lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;Product&lt;/th&gt;&lt;th&gt;Count&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+        &lt;tbody&gt;&lt;tr&gt;&lt;td&gt;Pen&lt;/td&gt;&lt;td&gt;12&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;Rubber&lt;/td&gt;&lt;td&gt;7&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;
+        &lt;tfoot&gt;&lt;tr&gt;&lt;td&gt;Total&lt;/td&gt;&lt;td&gt;19&lt;/td&gt;&lt;/tr&gt;&lt;/tfoot&gt;&lt;/table&gt;""").selectFirst("table");
+    check("second column", "[12, 7]", () -&gt; Table.column(t, "Count").toString());
+    check("first column", "[Pen, Rubber]", () -&gt; Table.column(t, "Product").toString());
+    fails("a column that is not there", IllegalArgumentException.class, () -&gt; Table.column(t, "Colour"));</pre><pre class="solution">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+import org.jsoup.select.Elements;
+
+class Table {
+  static List&lt;String&gt; column(Element table, String name) {
+    Elements heads = table.select("thead th");
+    int at = -1;
+    for (int i = 0; i &lt; heads.size(); i++) if (heads.get(i).text().equals(name)) at = i;
+    if (at &lt; 0) throw new IllegalArgumentException(name);
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    for (Element row : table.select("tbody tr")) out.add(row.child(at).text());
+    return out;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="tables"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sayfayı indirmek · Veri Kazıma</title>
+<meta name="description" content="HttpClient ile istek kurmak, zaman aşımı, durum denetimi, yönlendirme ve karakter kodlaması.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="fetching">
+<main><div class="content">
+
+<h1>Sayfayı indirmek</h1>
+<p class="lead">Bir satırda sayfa indirilir. Ama o satır, sunucu yanıt vermezse sonsuza dek bekler; sunucu hata sayfası gönderirse onu veri sanır; sayfa taşınmışsa boş döner. İyi bir indirici bu üç durumu baştan bilir.</p>
+<div class="callout goals"><ul>
+<li>Java'nın <code>HttpClient</code>'ıyla istek kurmak ve göndermek</li>
+<li>Her isteğe zaman aşımı koymak, durum kodunu denetlemek</li>
+<li>Yönlendirmeyi ve karakter kodlamasını doğru ele almak</li>
+</ul></div>
+<h2 id="client">Üç nesne</h2>
+<p><code>HttpClient</code> istemcinin ayarlarını tutar ve bağlantıları yeniden kullanır: programda <strong>bir tane</strong> kurun. <code>HttpRequest</code> tek bir isteği anlatır. <code>HttpResponse</code> geleni taşır.</p>
+<div data-widget="java" data-title="Eksiksiz bir istek"><pre>import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    HttpClient client = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(5))
+        .followRedirects(HttpClient.Redirect.NORMAL)
+        .build();
+    URI address = URI.create("https://kitaplik.example/eski/105");
+    HttpRequest request = HttpRequest.newBuilder(address)
+        .timeout(Duration.ofSeconds(10))
+        .header("User-Agent", "DersBot/1.0 (+https://ders.example/bot)")
+        .GET()
+        .build();
+    HttpResponse&lt;String&gt; response =
+        client.send(request, HttpResponse.BodyHandlers.ofString());
+    System.out.println(response.statusCode() + " " + response.uri());
+    System.out.println(response.headers().firstValue("Content-Type").orElse("?"));
+    System.out.println(response.body().length() + " karakter");
+  }
+}</pre></div>
+<p>Eski adresi istedik, yanıt yeni adresten geldi: yol üstünde iki 301 vardı, toplam üç istek gönderildi. <code>response.uri()</code> <strong>son</strong> adrestir; göreli bağlantıları buna göre çözün. <code>followRedirects</code> satırını silip yeniden çalıştırın: Java yönlendirmeyi kendiliğinden izlemez, 301 ve kısa bir gövde alırsınız.</p>
+<h2 id="timeout">Zaman aşımı seçenek değildir</h2>
+<p>Aşağıdaki sunucu bağlantıyı kabul eder ama hiç yanıt vermez. Süreyi 3 saniyeden 10'a çıkarın, sonra <code>.timeout(…)</code> satırını tamamen silin.</p>
+<div data-widget="java" data-title="Yanıt vermeyen sunucu"><pre>import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    HttpClient client = HttpClient.newHttpClient();
+    URI address = URI.create("https://arizali.example/asili");
+    HttpRequest request = HttpRequest.newBuilder(address)
+        .timeout(Duration.ofSeconds(3))
+        .header("User-Agent", "DersBot/1.0")
+        .build();
+    try {
+      client.send(request, HttpResponse.BodyHandlers.ofString());
+      System.out.println("geldi");
+    } catch (HttpTimeoutException e) {
+      System.out.println("vazgeçildi: " + e.getMessage());
+    }
+  }
+}</pre></div>
+<div class="callout warning" data-label="Gece 02.00'de duran program">
+<p>Zaman aşımı olmadan program sonsuza dek bekler: hata yok, günlükte satır yok, sabah veri yok. Bağlantı (<code>connectTimeout</code>) ve yanıt (<code>timeout</code>) süreleri ayrıdır; ikisini de koyun. 10–30 saniye çoğu site için yeter.</p>
+</div>
+<h2 id="status">Durumu denetlemek</h2>
+<p><code>HttpClient</code> için 404 ve 500 hata değildir: yanıt gelmiştir, istisna fırlamaz. Denetlemek size kalır. jsoup'un <code>connect(…).get()</code>'i ise 200 dışındaki kodlarda <code>HttpStatusException</code> fırlatır ve HTML olmayan yanıtı reddeder.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th><code>HttpClient</code></th><th><code>Jsoup.connect</code></th></tr></thead><tbody><tr><td>Nereden gelir?</td><td>Java'nın içinde</td><td>jsoup kütüphanesi</td></tr><tr><td>404, 500</td><td>olağan yanıt</td><td><code>HttpStatusException</code></td></tr><tr><td>Yönlendirme</td><td>siz söylerseniz izler</td><td>izler</td></tr><tr><td>JSON, CSV</td><td>evet</td><td>yalnızca <code>ignoreContentType(true)</code> ile</td></tr><tr><td>Varsayılan User-Agent</td><td><code>Java-http-client/21</code></td><td>bir tarayıcı gibi görünür: değiştirin</td></tr><tr><td>Ne zaman?</td><td>denetim ve hız gerektiğinde, API'lerde</td><td>birkaç HTML sayfası için kısa yol</td></tr></tbody></table></div>
+<h2 id="fetch">Bir metotta toplamak</h2>
+<p>Dersin geri kalanında kullanacağımız küçük indirici budur. İki karar verdi: 200 dışındaki her şey istisnadır ve istisnanın mesajı <strong>adresi</strong> de söyler.</p>
+<div data-widget="java" data-title="Yeniden kullanılacak indirici"><pre>import java.io.IOException;
+import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
+
+public class Main {
+  static final HttpClient CLIENT = HttpClient.newBuilder()
+      .connectTimeout(Duration.ofSeconds(5))
+      .followRedirects(HttpClient.Redirect.NORMAL).build();
+
+  static String fetch(String url) throws IOException, InterruptedException {
+    HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+        .timeout(Duration.ofSeconds(10))
+        .header("User-Agent", "DersBot/1.0 (+https://ders.example/bot)").build();
+    HttpResponse&lt;String&gt; r = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    if (r.statusCode() != 200) throw new IOException(r.statusCode() + " " + url);
+    return r.body();
+  }
+
+  public static void main(String[] args) throws Exception {
+    String site = "https://kitaplik.example";
+    for (String path : new String[] {"/hakkinda", "/boyle-bir-sayfa-yok"}) {
+      try {
+        System.out.println(path + ": " + fetch(site + path).length());
+      } catch (IOException e) {
+        System.out.println("alınamadı: " + e.getMessage());
+      }
+      Thread.sleep(1000);
+    }
+  }
+}</pre></div>
+<h2 id="encoding">Ğ yerine Ä: karakter kodlaması</h2>
+<p>Sunucu bayt gönderir; hangi baytın hangi harf olduğunu <strong>kodlama</strong> söyler. <code>BodyHandlers.ofString()</code> kodlamayı <code>Content-Type</code> başlığından okur, yazmıyorsa UTF-8 sayar. Yanlış kodlamayla okunan metin böyle görünür:</p>
+<div data-widget="java" data-title="Aynı baytlar, iki kodlama" data-predict="2"><pre>import java.nio.charset.StandardCharsets;
+
+public class Main {
+  public static void main(String[] args) {
+    byte[] bytes = "Tuzlu Rüzgâr".getBytes(StandardCharsets.UTF_8);
+    System.out.println(bytes.length);
+    System.out.println(new String(bytes, StandardCharsets.UTF_8));
+    System.out.println(new String(bytes, StandardCharsets.ISO_8859_1));
+  }
+}</pre></div>
+<p>On iki harf 14 bayt tuttu, çünkü ü ve â UTF-8'de ikişer bayttır. Üçüncü satırdaki <code>Ã¼</code> görüntüsünü bir yerde görürseniz tanısı bellidir: UTF-8 metin, Latin-1 diye okunmuş. Eski Türkçe sitelerde <code>windows-1254</code> ya da <code>ISO-8859-9</code> da çıkabilir; o zaman gövdeyi <code>ofByteArray()</code> ile alıp jsoup'a bırakın: <code>Jsoup.parse(akış, null, adres)</code> kodlamayı sayfanın <code>&lt;meta charset&gt;</code> etiketinden de arar.</p>
+<div class="quiz" data-answer="2">
+<p>Aşağıdakilerden hangisi <code>HttpClient.send</code>'in istisna fırlatmasına neden <strong>olmaz</strong>?</p>
+<ol>
+<li data-why="<code>ConnectException</code> fırlar: yanıt yok.">Alan adının var olmaması</li>
+<li data-why="<code>HttpTimeoutException</code> fırlar."><code>timeout</code> süresinin dolması</li>
+<li>Sunucunun 500 döndürmesi</li>
+<li data-why="<code>IOException</code> fırlar.">Bağlantının yarıda kopması</li>
+</ol>
+<div class="explain">500 de bir yanıttır. İstisna, yanıt <em>alınamadığında</em> fırlar.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Bir bağlantı listesinin hâlâ geçerli olup olmadığını denetleyeceksiniz. Gövdeyi indirmek gereksiz: <code>HEAD</code> yeter. Sunucu hatasını “sayfa yok” saymak ise yanlış olur.</p>
+<div data-widget="exercise" data-name="fetching"><pre class="start">import java.io.IOException;
+import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
+
+class Fetcher {
+  static final HttpClient CLIENT = HttpClient.newHttpClient();
+
+  // Sayfa var mı? Gövdeyi indirmeden (HEAD) sorun.
+  // 200 → true, 404 ve 410 → false, başka her kod → IOException
+  static boolean exists(String url) throws IOException, InterruptedException {
+    return true;
+  }
+}</pre><pre class="tests">    String site = "https://arizali.example";
+    check("ana sayfa var", true, () -&gt; Fetcher.exists(site + "/"));
+    check("olmayan sayfa", false, () -&gt; Fetcher.exists(site + "/yok"));
+    check("silinmiş sayfa", false, () -&gt; Fetcher.exists(site + "/silindi"));
+    fails("sunucu hatası “yok” demek değildir", IOException.class, () -&gt; Fetcher.exists(site + "/bozuk"));</pre><pre class="solution">import java.io.IOException;
+import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
+
+class Fetcher {
+  static final HttpClient CLIENT = HttpClient.newHttpClient();
+
+  static boolean exists(String url) throws IOException, InterruptedException {
+    HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+        .method("HEAD", HttpRequest.BodyPublishers.noBody())
+        .timeout(Duration.ofSeconds(10))
+        .header("User-Agent", "DersBot/1.0").build();
+    int status = CLIENT.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+    if (status == 200) return true;
+    if (status == 404 || status == 410) return false;
+    throw new IOException(status + " " + url);
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="fetching"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Permission and manners · Web Scraping</title>
+<meta name="description" content="robots.txt, terms of use, personal data, copyright and sparing the server.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="permission">
+<main><div class="content">
+
+<h1>Permission and manners</h1>
+<p class="lead">That you can open a page in a browser does not mean you may download it a hundred times a second and sell it. This topic is not left for the end of the course, because it does not decide what you scrape but <strong>whether you scrape at all</strong>.</p>
+<div class="callout goals"><ul>
+<li>read a robots.txt file and say whether a path is open</li>
+<li>ask about personal data, copyright and contracts before scraping</li>
+<li>write a program that spares the server and says who it is</li>
+</ul></div>
+<h2 id="robots">robots.txt</h2>
+<p>The owner of a site writes what they ask of bots in the file <code>/robots.txt</code> at the root. The file is made of groups: each begins with the name of a crawler, with rules below it. If there is a group for your name, <strong>only that one</strong> applies; otherwise the group <code>*</code>.</p>
+<div data-widget="robots"></div>
+<ul><li><strong>The longest rule wins.</strong> Open the “Publisher” file: <code>/draft/</code> is closed, but the longer <code>Allow: /draft/news</code> opens that path.</li><li><code>*</code> stands for anything in between: <code>/search?*sort=</code> leaves searching open and closes sorted searches.</li><li>An empty <code>Disallow:</code> forbids nothing; <code>Disallow: /</code> forbids everything. A difference of one character!</li><li><code>Crawl-delay</code> is not in the standard but is common: the seconds asked for between two requests.</li><li>Set the crawler's name to <code>GreedyBot</code>: it has a group of its own.</li></ul>
+<div class="callout note" data-label="robots.txt is a request, not a lock">
+<p>Technically the file blocks nothing. You can ignore it, but then you have knowingly broken a request the site stated openly, and in a dispute that will count against you. In this course our programs always follow it. If there is no file (404), nothing is restricted; if the server answers 5xx, wait and stay out.</p>
+</div>
+<h2 id="law">The law: three separate questions</h2>
+<p>What follows is not legal advice; it shows which questions to ask. The answers depend on the country and on the purpose; for commercial work ask a lawyer.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Question</th><th>Why it matters</th><th>Rule of thumb</th></tr></thead><tbody><tr><td>Is there <strong>personal data</strong>?</td><td>Names, e-mails, phones, photos… are personal data even on a public page. The GDPR in the European Union and similar laws elsewhere (KVKK in Türkiye) require a valid reason for collecting them.</td><td>If you do not need it, do not collect it. When scraping book prices, leave out the names of reviewers.</td></tr><tr><td>Whose <strong>work</strong> is the content?</td><td>Texts and photos are protected by copyright. Taking a whole database may touch a separate right of the maker of the database.</td><td>Take facts (price, year, count); do not republish texts and images.</td></tr><tr><td>Which <strong>contract</strong> did you accept?</td><td>The terms you accepted when signing up may forbid automated access.</td><td>Read the terms. Do not scrape what needs a login without permission.</td></tr></tbody></table></div>
+<div class="callout key" data-label="A block is an answer">
+<p>If a site stops you with a 403, a CAPTCHA or by closing your address, it has given its answer. Getting around the block by hiding who you are or changing addresses is not part of this course, and in most places it puts you in the wrong. The right step is to write and ask, or to give up.</p>
+</div>
+<h2 id="manners">Five rules of good manners</h2>
+<ol><li><strong>Say who you are.</strong> Put the name of your bot and an address where you can be reached into the <code>User-Agent</code> header.</li><li><strong>Do not hurry.</strong> One request at a time per site, with a pause in between. If robots.txt gives no time, one second is a good start.</li><li><strong>Download once.</strong> Keep the raw page; do not go back to the site while you repair your parser.</li><li><strong>Choose the quiet hour.</strong> Put big jobs where the site is used least.</li><li><strong>Take only what you need.</strong> If you need prices, do not download the images.</li></ol>
+<p>The program below fetches three pages. Run it, look at the warnings under it, then <strong>remove all three</strong>. Putting in <code>Thread.sleep(1000)</code> will not make you wait: the clock in the page is simulated.</p>
+<div data-widget="java" data-title="A scraper without manners: repair it" data-any><pre>import org.jsoup.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    String site = "https://bookshelf.example";
+    String[] paths = {"/books", "/calendar?month=1", "/books?page=2"};
+    for (String path : paths) {
+      System.out.println(Jsoup.connect(site + path).get().title());
+    }
+  }
+}</pre></div>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Write your own name in place of the default <code>User-Agent</code>, which pretends to be a browser; wait at the end of the loop; and drop the path <code>/calendar</code>, which robots.txt closes.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">String</i>[] paths = {<i class="j-s">"/books"</i>, <i class="j-s">"/books?page=2"</i>};</span><span class="jl"><i class="j-k">for</i> (<i class="j-t">String</i> path : paths) {</span><span class="jl">  <i class="j-t">System</i>.out.<i class="j-m">println</i>(<i class="j-t">Jsoup</i>.<i class="j-m">connect</i>(site + path)</span><span class="jl">      .<i class="j-m">userAgent</i>(<i class="j-s">"CourseBot/1.0 (+https://course.example/bot)"</i>)</span><span class="jl">      .<i class="j-m">get</i>().<i class="j-m">title</i>());</span><span class="jl">  <i class="j-t">Thread</i>.<i class="j-m">sleep</i>(<i class="j-n">1000</i>);</span><span class="jl">}</span></code></pre>
+</div></details>
+<div class="quiz" data-answer="4">
+<p>For a study you will count <em>word frequencies</em> in forum posts. robots.txt leaves the forum open. User names stand beside the posts. What is best?</p>
+<ol>
+<li data-why="Being public does not stop it from being personal data.">Store everything; the page is public anyway</li>
+<li data-why="Collecting and storing count as processing too, and you do not need them.">Store the user names but do not publish them</li>
+<li data-why="robots.txt speaks only of access to the site, not of personal data or copyright.">robots.txt allows it, so there is nothing else to ask</li>
+<li>Read the post, count the words and never take the names</li>
+</ol>
+<div class="explain">Not collecting what you do not need is the cheapest way, legally and technically: nothing is left to protect.</div>
+</div>
+<div data-widget="drill" data-topic="permission"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parsing a page · Web Scraping</title>
+<meta name="description" content="jsoup: Document, Element and Elements; moving in the tree and coping with what is not there.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="parsing">
+<main><div class="content">
+
+<h1>Parsing a page</h1>
+<p class="lead">You have the HTML text. jsoup turns it into a tree; from the tree you take the cards, from a card the title, from the title the link. The art is not in finding things but in coping with what is <strong>not there</strong>.</p>
+<div class="callout goals"><ul>
+<li>use the types <code>Document</code>, <code>Element</code> and <code>Elements</code></li>
+<li>choose deliberately between <code>select</code> and <code>selectFirst</code></li>
+<li>write the loop that finds the box first and then looks inside it</li>
+</ul></div>
+<h2 id="types">Three types</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Type</th><th>What it is</th><th>Where it comes from</th></tr></thead><tbody><tr><td><code>Document</code></td><td>the whole page; it is an <code>Element</code> itself</td><td><code>Jsoup.parse(html, url)</code>, <code>Jsoup.connect(url).get()</code></td></tr><tr><td><code>Element</code></td><td>one element</td><td><code>selectFirst(…)</code>, <code>elements.first()</code></td></tr><tr><td><code>Elements</code></td><td>a list of elements; may be empty, never <code>null</code></td><td><code>select(…)</code></td></tr></tbody></table></div>
+<p>Give <code>Jsoup.parse</code> the address of the page as its second value: <code>absUrl</code> works from it. Without it <code>absUrl("href")</code> returns an empty string.</p>
+<h2 id="read">Reading: text and attributes</h2>
+<div data-widget="java" data-title="Four facts from one element" data-predict="5"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) {
+    String html = """
+        &lt;div class="book sale" data-id="105"&gt;
+          &lt;a href="/book/105"&gt;Dark Matter&lt;/a&gt; &lt;b&gt;320,00 TL&lt;/b&gt;
+        &lt;/div&gt;""";
+    Document page = Jsoup.parse(html, "https://bookshelf.example/books");
+    Element box = page.selectFirst("div");
+    System.out.println(box.attr("data-id"));
+    System.out.println(box.hasClass("sale"));
+    System.out.println(box.selectFirst("a").attr("href"));
+    System.out.println(box.selectFirst("a").absUrl("href"));
+    System.out.println("[" + box.attr("title") + "]");
+  }
+}</pre></div>
+<p>Look at the last line: an attribute that is not there gives an <strong>empty string</strong>, not <code>null</code>. If you need to tell the difference, ask <code>hasAttr("title")</code>.</p>
+<h2 id="missing">The missing element: two behaviours</h2>
+<p>The card of a sold-out book has no price. Ask the same question in two ways:</p>
+<div data-widget="vary" data-title="The card without a price"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Document page = Jsoup.parse("&lt;article&gt;&lt;h3&gt;Salt Wind&lt;/h3&gt;&lt;/article&gt;");
+    Element card = page.selectFirst("article");
+    String price = card.⟪selectFirst(".price")¦select(".price")⟫.text();
+    System.out.println("[" + price + "]");
+  }
+}</pre></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>If nothing is found</th><th>When to use it</th></tr></thead><tbody><tr><td><code>selectFirst</code></td><td><code>null</code>: calling <code>.text()</code> on it is a <code>NullPointerException</code></td><td>when the element <strong>must</strong> be there: you want to know at once</td></tr><tr><td><code>select(…).text()</code></td><td>an empty string</td><td>when it <strong>may</strong> be missing; but deal with the gap yourself</td></tr></tbody></table></div>
+<div class="callout key" data-label="An empty string is a silent error">
+<p>If the design changes and the class <code>.price</code> becomes <code>.amount</code>, a program that uses <code>select</code> does not crash; it stores every book without a price. Check required fields openly: <code>if (el == null) throw new IllegalStateException("no price: " + url);</code></p>
+</div>
+<h2 id="scope">The box first, then its inside</h2>
+<p>The beginner's way: take all titles on the page into one list, all prices into another, and put them side by side. Look at the output below.</p>
+<div data-widget="java" data-title="Prices that slip"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+import org.jsoup.select.Elements;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Document page = Jsoup.connect("https://bookshelf.example/books")
+        .userAgent("CourseBot/1.0").get();
+    Elements titles = page.select("article h3");
+    Elements prices = page.select("article .price span");
+    System.out.println(titles.size() + " titles, " + prices.size() + " prices");
+    for (int i = 0; i &lt; prices.size(); i++)
+      System.out.println(titles.get(i).text() + " = " + prices.get(i).text());
+  }
+}</pre></div>
+<p>The third book is sold out and has no price, so <strong>every price after it slipped to the book above</strong>. There was no error, the numbers were real and the pairs were wrong. The right way: first select the <strong>box</strong> of each book, then search inside the box. <code>card.select(…)</code> looks only below that card.</p>
+<div data-widget="java" data-title="Card by card"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Document page = Jsoup.connect("https://bookshelf.example/books")
+        .userAgent("CourseBot/1.0").get();
+    for (Element card : page.select("article.book")) {
+      Element link = card.selectFirst("h3 a");
+      Element price = card.selectFirst(".price span");
+      System.out.println(link.absUrl("href"));
+      String text = price == null ? "sold out" : price.text();
+      System.out.println("   " + link.text() + " = " + text);
+    }
+  }
+}</pre></div>
+<div class="quiz" data-answer="1">
+<p>What does <code>page.select("h1").text()</code> return if the page has <strong>two</strong> <code>&lt;h1&gt;</code> elements?</p>
+<ol>
+<li>The text of both headings with a space between</li>
+<li data-why="That is what <code>selectFirst</code> does.">Only the text of the first</li>
+<li data-why="An <code>Elements</code> list can hold any number of elements.">An exception is thrown</li>
+<li data-why="<code>text()</code> never returns <code>null</code>."><code>null</code></li>
+</ol>
+<div class="explain"><code>Elements.text()</code> joins the text of all the elements. If you expect one heading, check the count.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>Make “title: price” from every card. One card has no price, one has two prices, and one element is not a card.</p>
+<div data-widget="exercise" data-name="parsing"><pre class="start">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Cards {
+  // For each card "title: price"; "title: none" if there is no price
+  static List&lt;String&gt; read(Document page) {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    return out;
+  }
+}</pre><pre class="tests">    Document p = Jsoup.parse("""
+        &lt;article class="book"&gt;&lt;h3&gt;A&lt;/h3&gt;&lt;p class="price"&gt;&lt;span&gt;10 TL&lt;/span&gt;&lt;/p&gt;&lt;/article&gt;
+        &lt;article class="book"&gt;&lt;h3&gt;B&lt;/h3&gt;&lt;/article&gt;
+        &lt;aside&gt;&lt;h3&gt;Advert&lt;/h3&gt;&lt;/aside&gt;
+        &lt;article class="book"&gt;&lt;h3&gt;C&lt;/h3&gt;&lt;p class="price"&gt;&lt;del&gt;9 TL&lt;/del&gt; &lt;span&gt;7 TL&lt;/span&gt;&lt;/p&gt;&lt;/article&gt;""");
+    check("three cards", 3, () -&gt; Cards.read(p).size());
+    check("with a price", "A: 10 TL", () -&gt; Cards.read(p).get(0));
+    check("without a price", "B: none", () -&gt; Cards.read(p).get(1));
+    check("on sale", "C: 7 TL", () -&gt; Cards.read(p).get(2));
+    check("empty page", "[]", () -&gt; Cards.read(Jsoup.parse("")).toString());</pre><pre class="solution">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Cards {
+  static List&lt;String&gt; read(Document page) {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    for (Element card : page.select("article.book")) {
+      Element price = card.selectFirst(".price span");
+      out.add(card.select("h3").text() + ": " + (price == null ? "none" : price.text()));
+    }
+    return out;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="parsing"></div>
+
+</div></main>
+</body>
+</html>

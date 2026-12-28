@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Following links · Web Scraping</title>
+<meta name="description" content="A queue and a set of seen pages, normalising addresses, limits and crawler traps.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="crawling">
+<main><div class="content">
+
+<h1>Following links</h1>
+<p class="lead">Pagination follows a single trail. A crawler walks a web: every page gives new links, and those give more. A queue and a set are enough to walk a whole site. Forget the set and the program never ends.</p>
+<div class="callout goals"><ul>
+<li>write a crawler with a queue and a set of seen pages</li>
+<li>turn the different addresses of one page into a single one</li>
+<li>limit a crawler by site, depth and number</li>
+</ul></div>
+<h2 id="idea">A queue and a set</h2>
+<p>The queue holds the addresses “to visit”, the set those “heard of”. In each step the page at the head of the queue is fetched, and those of its links that have <strong>not been heard of before</strong> go into both the set and the queue.</p>
+<div data-widget="crawl"></div>
+<ol><li>Go step by step and watch the queue grow and shrink. How many requests for eight pages?</li><li>Switch off <strong>remember seen pages</strong>. It goes round and round between the same few pages: every page links back to the home page.</li><li>Switch it on again and switch off <strong>normalise addresses</strong>. <code>/2</code> is fetched three times: <code>/2</code>, <code>/2#yorum</code>, <code>/2?sira=ad</code>.</li><li>Switch on <strong>enter the calendar</strong>: the set of seen pages does not help, because every month really is a new address.</li></ol>
+<div class="callout note" data-label="Queue or stack?">
+<p>A queue visits pages in order of <strong>closeness</strong> to the start (breadth first); important pages are mostly close, so if you are cut short you have them. A stack dives down one branch (depth first) and, once in a trap, never comes out. Use a queue for crawlers.</p>
+</div>
+<h2 id="code">On the real site</h2>
+<p>The crawler below enters only book and list pages and stops after 12 requests.</p>
+<div data-widget="java" data-title="A crawler with limits"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  static final String SITE = "https://bookshelf.example";
+
+  // Shall we follow this address?
+  static boolean wanted(String url) {
+    return url.startsWith(SITE + "/book/") || url.startsWith(SITE + "/books");
+  }
+
+  static String clean(String url) {
+    int hash = url.indexOf('#');
+    return hash &lt; 0 ? url : url.substring(0, hash);
+  }
+
+  public static void main(String[] args) throws Exception {
+    Deque&lt;String&gt; queue = new ArrayDeque&lt;&gt;();
+    Set&lt;String&gt; seen = new HashSet&lt;&gt;();
+    queue.add(SITE + "/books");
+    seen.add(SITE + "/books");
+    int books = 0;
+    for (int n = 0; n &lt; 12 &amp;&amp; !queue.isEmpty(); n++) {
+      Document page = Jsoup.connect(queue.poll()).userAgent("CourseBot/1.0").get();
+      Element isbn = page.selectFirst("dt:contains(ISBN) + dd");
+      if (isbn != null) {
+        books++;
+        System.out.println(isbn.text() + "  " + page.selectFirst("h1").text());
+      }
+      for (Element a : page.select("a[href]")) {
+        String url = clean(a.absUrl("href"));
+        if (wanted(url) &amp;&amp; seen.add(url)) queue.add(url);
+      }
+      Thread.sleep(1000);
+    }
+    System.out.println(books + " books, waiting: " + queue.size());
+  }
+}</pre></div>
+<p><code>seen.add(url)</code> does two jobs: it adds the address and returns <code>true</code> <strong>if it is new</strong>. We mark an address when it <em>enters</em> the queue, not when it leaves; otherwise a book would enter ten times because of the ten pages that link to it.</p>
+<h2 id="normalise">One page, five addresses</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Written</th><th>What to do</th></tr></thead><tbody><tr><td><code>/book/101#reviews</code></td><td>drop the fragment: it is never sent</td></tr><tr><td><code>/book/101?utm_source=mail</code></td><td>drop tracking parameters</td></tr><tr><td><code>/books?b=2&amp;a=1</code></td><td>sort the parameters</td></tr><tr><td><code>HTTPS://Bookshelf.Example/book/101</code></td><td>lower-case the scheme and the host, but <strong>not</strong> the path</td></tr><tr><td><code>/book/101/</code></td><td>a slash at the end depends on the site; look at the redirect or the canonical link</td></tr></tbody></table></div>
+<p>The site itself often tells the right address: <code>&lt;link rel=&quot;canonical&quot; href=&quot;…&quot;&gt;</code>. Our book pages have it. Use it as the key of your records.</p>
+<h2 id="traps">Traps and limits</h2>
+<p>Calendars, combinations of sort orders and filters, session numbers inside addresses: no harm is meant, but the number of links is endless. A disciplined crawler has four limits:</p>
+<ol><li><strong>Site:</strong> only addresses of your own target; do not enter links that lead out.</li><li><strong>Path:</strong> a list of what is allowed (<code>/book/</code>, <code>/books</code>) is safer than a list of what is not.</li><li><strong>Depth and number:</strong> at most so many steps, at most so many pages.</li><li><strong>robots.txt:</strong> the site has closed its calendar already.</li></ol>
+<h2 id="sitemap">Look at the map before you walk</h2>
+<p>Many sites list their pages in a file <code>sitemap.xml</code>; robots.txt says where. Forty addresses arrive with <strong>one</strong> request, not forty, and <code>&lt;lastmod&gt;</code> tells which have changed.</p>
+<div data-widget="java" data-title="The latest changes from the sitemap"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+import org.jsoup.parser.Parser;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Document map = Jsoup.connect("https://bookshelf.example/sitemap.xml")
+        .userAgent("CourseBot/1.0").parser(Parser.xmlParser()).get();
+    System.out.println(map.select("url").size() + " addresses");
+    for (Element u : map.select("url"))
+      if (u.select("lastmod").text().compareTo("2024-11-01") &gt; 0)
+        System.out.println(u.select("lastmod").text() + " " + u.select("loc").text());
+  }
+}</pre></div>
+<div class="quiz" data-answer="3">
+<p>What happens if a crawler adds an address to the seen set when it <strong>leaves</strong> the queue?</p>
+<ol>
+<li data-why="Addresses found again while waiting enter a second time.">Nothing changes</li>
+<li data-why="The opposite: they are visited too often.">Some pages are never visited</li>
+<li>The same address may enter the queue several times</li>
+<li data-why="The compiler cannot know.">The program does not compile</li>
+</ol>
+<div class="explain">While the address waits in the queue other pages link to it too; as it does not count as seen yet, it is added again.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>The pages are in a <code>Map</code>; no network is needed. Build the queue, the set and the depth limit.</p>
+<div data-widget="exercise" data-name="crawling"><pre class="start">import java.util.*;
+
+class Crawler {
+  // Breadth first. links: page → the links on it.
+  // Each page once, in order of visiting. The start has depth 0;
+  // never go deeper than &lt;depth&gt;. A page not in links has no links.
+  static List&lt;String&gt; visit(Map&lt;String, List&lt;String&gt;&gt; links, String start, int depth) {
+    return List.of(start);
+  }
+}</pre><pre class="tests">    Map&lt;String, List&lt;String&gt;&gt; web = Map.of("/", List.of("/a", "/b"), "/a", List.of("/", "/c", "/b"), "/b", List.of("/c", "/d"), "/c", List.of("/e"), "/d", List.of("/"));
+    check("the whole site", "[/, /a, /b, /c, /d, /e]", () -&gt; Crawler.visit(web, "/", 9).toString());
+    check("depth 1", "[/, /a, /b]", () -&gt; Crawler.visit(web, "/", 1).toString());
+    check("depth 0", "[/]", () -&gt; Crawler.visit(web, "/", 0).toString());
+    check("another start", "[/d, /, /a, /b, /c, /e]", () -&gt; Crawler.visit(web, "/d", 9).toString());
+    check("a link to itself", "[/x]", () -&gt; Crawler.visit(Map.of("/x", List.of("/x", "/x")), "/x", 5).toString());</pre><pre class="solution">import java.util.*;
+
+class Crawler {
+  static List&lt;String&gt; visit(Map&lt;String, List&lt;String&gt;&gt; links, String start, int depth) {
+    Map&lt;String, Integer&gt; level = new HashMap&lt;&gt;();
+    Deque&lt;String&gt; queue = new ArrayDeque&lt;&gt;();
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    level.put(start, 0);
+    queue.add(start);
+    while (!queue.isEmpty()) {
+      String page = queue.poll();
+      out.add(page);
+      if (level.get(page) == depth) continue;
+      for (String next : links.getOrDefault(page, List.of()))
+        if (!level.containsKey(next)) {
+          level.put(next, level.get(page) + 1);
+          queue.add(next);
+        }
+    }
+    return out;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="crawling"></div>
+
+</div></main>
+</body>
+</html>

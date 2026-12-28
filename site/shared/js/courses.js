@@ -108,6 +108,13 @@ export const COURSES = [
     logo: '<path d="M14 6.500L7.500 14M14 6.500l6.500 7.500M7.500 14L4.500 22M7.500 14l4 8M20.500 14v8" stroke="var(--text-2)" stroke-width="1.800" stroke-linecap="round"/><circle cx="14" cy="6" r="3" fill="var(--accent)"/><circle cx="7.500" cy="14" r="2.700" fill="var(--accent)"/><circle cx="20.500" cy="14" r="2.700" fill="var(--accent)"/><circle cx="4.500" cy="22" r="2.100" fill="var(--accent)" fill-opacity=".45"/><circle cx="11.500" cy="22" r="2.100" fill="var(--accent)"/><circle cx="20.500" cy="22" r="2.100" fill="var(--accent)" fill-opacity=".45"/>',
   },
   {
+    id: "web-scraping", code: "Java", layout: "suffix", accent: ["#9a3412", "#fb9a6b"],
+    title: "Veri Kazıma", title_en: "Web Scraping", brand: "Veri Kazıma", brand_en: "Web Scraping",
+    desc: "HTTP'den dağıtık gezginlere yirmi üç konu; sayfanın içinde derlenen Java kazıyıcıları uydurma bir ağdan veri toplar.",
+    desc_en: "Twenty-three topics from HTTP to distributed crawlers; Java scrapers compiled in the page collect data from an invented web.",
+    logo: '<rect x="3" y="4" width="22" height="16" rx="3" fill="none" stroke="var(--text-2)" stroke-width="2"/><path d="M3 9h22" stroke="var(--text-2)" stroke-width="2"/><path d="M8 13h7M8 16.500h4" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/><path d="M19 12v11m-3.500-3.500L19 23l3.500-3.500" fill="none" stroke="var(--accent)" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

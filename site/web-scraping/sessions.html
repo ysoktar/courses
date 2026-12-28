@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Çerezler ve oturum · Veri Kazıma</title>
+<meta name="description" content="Sunucunun sizi hatırlaması: çerez, giriş ve oturumun bitmesi.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="sessions">
+<main><div class="content">
+
+<h1>Çerezler ve oturum</h1>
+<p class="lead">HTTP unutkandır: sunucu, bir saniye önce giriş yapanın siz olduğunuzu bilmez. Hatırlamasının yolu, size küçük bir kâğıt verip her gelişinizde onu göstermenizi istemektir. O kâğıdın adı çerezdir.</p>
+<div class="callout goals"><ul>
+<li>Çerezin gidiş gelişini istek ve yanıtta göstermek</li>
+<li>Girişten sonra çerezleri taşıyan bir istemci yazmak</li>
+<li>Biten oturumu fark edip yeniden giriş yapmak</li>
+</ul></div>
+<h2 id="trip">Çerezin yolculuğu</h2>
+<ol><li>Sunucu yanıta <code>Set-Cookie: oturum=s7f3k; Path=/; HttpOnly</code> başlığını koyar.</li><li>İstemci bunu o siteye ait kavanoza atar.</li><li>Aynı siteye giden <strong>her</strong> istekte <code>Cookie: oturum=s7f3k</code> başlığını gönderir.</li><li>Sunucu numaraya bakar: “bu, okur”.</li></ol>
+<p>Deneme hesabıyla (<strong>okur</strong>, <strong>elma123</strong>) giriş yapın ve <strong>Mesajlar</strong> görünümünde üç adımı bulun: POST, 302 ile gelen <code>Set-Cookie</code>, ardından <code>Cookie</code> taşıyan GET.</p>
+<div data-widget="browse" data-path="/giris"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Çerezin eki</th><th>Anlamı</th></tr></thead><tbody><tr><td><code>Path=/</code></td><td>sitenin hangi yollarına gönderilir</td></tr><tr><td><code>Max-Age=3600</code>, <code>Expires=…</code></td><td>ne zaman silinir; yoksa tarayıcı kapanınca</td></tr><tr><td><code>Secure</code></td><td>yalnızca https ile gönderilir</td></tr><tr><td><code>HttpOnly</code></td><td>sayfadaki betikler okuyamaz (kazıyıcıyı ilgilendirmez)</td></tr></tbody></table></div>
+<h2 id="jsoup">jsoup ile: çerezleri elden ele</h2>
+<div data-widget="java" data-title="Giriş yap, istek listesini oku"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  static final String SITE = "https://kitaplik.example", BOT = "DersBot/1.0";
+
+  static Map&lt;String, String&gt; login(String user, String password) throws Exception {
+    Document form = Jsoup.connect(SITE + "/giris").userAgent(BOT).get();
+    Thread.sleep(1000);
+    Connection.Response r = Jsoup.connect(SITE + "/giris").userAgent(BOT)
+        .data("kullanici", user).data("parola", password)
+        .data("belirtec", form.select("input[name=belirtec]").attr("value"))
+        .method(Connection.Method.POST).followRedirects(false).execute();
+    return r.cookies();
+  }
+
+  public static void main(String[] args) throws Exception {
+    Document stranger = Jsoup.connect(SITE + "/hesap").userAgent(BOT).get();
+    System.out.println("çerezsiz: " + stranger.select("h1").text());
+
+    Thread.sleep(1000);
+    Map&lt;String, String&gt; cookies = login("okur", "elma123");
+    System.out.println("çerez: " + cookies.keySet());
+
+    Thread.sleep(1000);
+    Document page = Jsoup.connect(SITE + "/hesap").userAgent(BOT)
+        .cookies(cookies).get();
+    System.out.println("çerezle: " + page.select("h1").text());
+    for (Element li : page.select(".istek-listesi li"))
+      System.out.println("  " + li.text());
+  }
+}</pre></div>
+<p>İlk isteğin sonucuna dikkat: hata yok, 200 geldi, ama gelen <strong>giriş sayfası</strong>. Site çerezsiz ziyaretçiyi yönlendirdi. Yalnızca durum koduna bakan bir kazıyıcı bunu “hesap sayfası” diye kaydederdi.</p>
+<h2 id="manager">HttpClient ile: kavanozu ona bırakın</h2>
+<p><code>CookieManager</code> gelen çerezleri saklar ve doğru siteye kendiliğinden geri gönderir. Aynı <code>HttpClient</code> nesnesini kullandığınız sürece oturum sürer.</p>
+<div data-widget="java" data-title="Çerez kavanozu"><pre>import java.net.*;
+import java.net.http.*;
+import org.jsoup.*;
+
+public class Main {
+  static final String SITE = "https://kitaplik.example";
+  static final CookieManager JAR = new CookieManager();
+  static final HttpClient CLIENT = HttpClient.newBuilder().cookieHandler(JAR)
+      .followRedirects(HttpClient.Redirect.NORMAL).build();
+
+  static HttpRequest.Builder to(String path) {
+    return HttpRequest.newBuilder(URI.create(SITE + path))
+        .header("User-Agent", "DersBot/1.0");
+  }
+
+  static String send(HttpRequest r) throws Exception {
+    Thread.sleep(1000);
+    return CLIENT.send(r, HttpResponse.BodyHandlers.ofString()).body();
+  }
+
+  public static void main(String[] args) throws Exception {
+    String form = send(to("/giris").build());
+    String token = Jsoup.parse(form).select("input[name=belirtec]").attr("value");
+    String data = "kullanici=okur&amp;parola=elma123&amp;belirtec=" + token;
+    String page = send(to("/giris")
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .POST(HttpRequest.BodyPublishers.ofString(data)).build());
+    System.out.println(Jsoup.parse(page).select("h1").text());
+    System.out.println(JAR.getCookieStore().getCookies().size() + " çerez");
+    page = send(to("/hesap").build());
+    System.out.println(Jsoup.parse(page).select("h1").text());
+  }
+}</pre></div>
+<h2 id="end">Oturum biter</h2>
+<p>Sunucu, numaranızı bir süre sonra unutur. Bizim dükkânda bu yarım dakika sürüyor. Uzun çalışan bir kazıyıcı <strong>her sayfada</strong> “hâlâ içeride miyim?” diye sormalıdır; sınav basittir: sayfada yalnızca girişliyken görünen bir öğe var mı?</p>
+<div data-widget="java" data-title="Biten oturumu fark etmek"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  static final String SITE = "https://kitaplik.example", BOT = "DersBot/1.0";
+  static Map&lt;String, String&gt; cookies = Map.of();
+
+  static void login() throws Exception {
+    System.out.println("giriş yapılıyor");
+    Document form = Jsoup.connect(SITE + "/giris").userAgent(BOT).get();
+    Thread.sleep(1000);
+    cookies = Jsoup.connect(SITE + "/giris").userAgent(BOT)
+        .data("kullanici", "okur").data("parola", "elma123")
+        .data("belirtec", form.select("input[name=belirtec]").attr("value"))
+        .method(Connection.Method.POST).followRedirects(false).execute().cookies();
+    Thread.sleep(1000);
+  }
+
+  static Document inside(String path) throws Exception {
+    for (int n = 0; n &lt; 2; n++) {
+      Document page = Jsoup.connect(SITE + path).userAgent(BOT).cookies(cookies).get();
+      if (page.selectFirst("a[href=/cikis]") != null) return page;
+      Thread.sleep(1000);
+      login();
+    }
+    throw new IllegalStateException("giriş yapılamıyor");
+  }
+
+  public static void main(String[] args) throws Exception {
+    System.out.println(inside("/hesap").select("h1").text());
+    Thread.sleep(5000);
+    System.out.println(inside("/hesap").select("h1").text());
+    Thread.sleep(31000);
+    System.out.println(inside("/hesap").select("h1").text());
+  }
+}</pre></div>
+<p><code>inside</code> en çok iki kez dener. Sınır olmasaydı parolası değişmiş bir hesap, siteye sonsuz giriş denemesi yağdırırdı; site de sizi haklı olarak engellerdi.</p>
+<div class="callout warning" data-label="Giriş, iznin sınırını değiştirir">
+<p>Giriş yaptığınızda artık bir <strong>sözleşmenin</strong> tarafısınız. Üye koşulları otomatik erişimi yasaklıyorsa kazımayın; başkasının hesabını kullanmayın; girişin ardındaki kişisel verileri toplamayın. Burada kendi deneme hesabımızla, sitenin izin verdiği bir sayfayı okuyoruz.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>Kazıyıcınız 500 hesap sayfasını hatasız indirdi, ama hepsinin başlığı “Giriş”. En olası neden?</p>
+<ol>
+<li>Çerez gönderilmiyor ya da oturum bitmiş; site giriş sayfasına yönlendiriyor</li>
+<li data-why="Başlık doğru okunuyor; gelen sayfa yanlış.">Seçici yanlış</li>
+<li data-why="Hata olsaydı görürdünüz.">Sunucu 500 hatası veriyor</li>
+<li data-why="robots.txt sayfayı değiştirmez; yalnızca ister.">robots.txt engelliyor</li>
+</ol>
+<div class="explain">Yönlendirme sessizce izlenince 200 ve giriş sayfası gelir. İçerik denetimi bunu ilk sayfada yakalardı.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Küçük bir kavanoz yazın: <code>Set-Cookie</code> satırlarını alsın, <code>Cookie</code> başlığını versin.</p>
+<div data-widget="exercise" data-name="sessions"><pre class="start">import java.util.*;
+
+class Jar {
+  // "oturum=s7; Path=/; HttpOnly" ; Max-Age=0 gelirse çerez silinir
+  void set(String line) {
+  }
+
+  // "a=1; b=2" (geliş sırasıyla), çerez yoksa ""
+  String header() {
+    return "";
+  }
+}</pre><pre class="tests">    Jar j = new Jar();
+    check("başta boş", "", () -&gt; j.header());
+    check("bir çerez", "s=7", () -&gt; { j.set("s=7; Path=/; HttpOnly"); return j.header(); });
+    check("iki çerez", "s=7; dil=tr", () -&gt; { j.set("dil=tr"); return j.header(); });
+    check("değer değişir", "s=8; dil=tr", () -&gt; { j.set("s=8; Path=/"); return j.header(); });
+    check("değerde eşittir", true, () -&gt; { j.set("t=a=b; Path=/"); return j.header().endsWith("t=a=b"); });
+    check("silinir", "dil=tr; t=a=b", () -&gt; { j.set("s=; Path=/; Max-Age=0"); return j.header(); });</pre><pre class="solution">import java.util.*;
+
+class Jar {
+  private final Map&lt;String, String&gt; cookies = new LinkedHashMap&lt;&gt;();
+
+  void set(String line) {
+    String pair = line.split(";")[0];
+    int i = pair.indexOf('=');
+    String name = pair.substring(0, i).strip();
+    if (line.contains("Max-Age=0")) cookies.remove(name);
+    else cookies.put(name, pair.substring(i + 1).strip());
+  }
+
+  String header() {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    for (String name : cookies.keySet()) out.add(name + "=" + cookies.get(name));
+    return String.join("; ", out);
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="sessions"></div>
+
+</div></main>
+</body>
+</html>

@@ -25,6 +25,9 @@ const ENDS = {
   limit: ["Program çok uzun sürdü ve durduruldu: sonsuz döngü olabilir.", "The program ran too long and was stopped: it may contain an endless loop."],
   deadlock: ["Kilitlenme: bitmemiş bütün iş parçacıkları birbirini bekliyor. Gerçek Java'da program burada asılı kalır.", "Deadlock: every unfinished thread is waiting for another. In real Java the program would hang here."],
 };
+/** What a course adds under the output of a finished run: functions (machine, options) → node or null. */
+export const afterRun = [];
+const extra = (m, opts) => afterRun.map((f) => f(m, opts));
 /** Runs a program in pieces so that the page stays alive. */
 export async function execute(program, opts = {}, { total = 6e6, alive = () => true } = {}) {
   const m = new Machine(program, opts);
@@ -99,7 +102,7 @@ export function java(host) {
     show(out, h("p", { class: "small muted" }, t("Çalışıyor…", "Running…")));
     const m = await execute(program, options(), { alive: () => mine === run });
     if (mine !== run) return null;
-    show(out, consoleBox(m.out), ENDS[m.status] && h("p", { class: "say no" }, t(...ENDS[m.status])), m.status === "exit" && m.exitCode !== 0 && h("p", { class: "small muted" }, `exit code ${m.exitCode}`), filesBox(m, files));
+    show(out, consoleBox(m.out), ENDS[m.status] && h("p", { class: "say no" }, t(...ENDS[m.status])), m.status === "exit" && m.exitCode !== 0 && h("p", { class: "small muted" }, `exit code ${m.exitCode}`), filesBox(m, files), extra(m, host.dataset));
     return m;
   };
   let desk = null;

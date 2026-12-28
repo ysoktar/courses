@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kazıma kâğıdı · Veri Kazıma</title>
+<meta name="description" content="HTTP, jsoup, seçiciler, düzenli ifadeler ve kalıplar tek sayfada.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="cheatsheet">
+<main><div class="content">
+
+<h1>Kazıma kâğıdı</h1>
+<p class="lead">Dersin kuralları ve kalıpları birkaç sayfada. Tarayıcının yazdırma düğmesiyle kâğıda basabilirsiniz.</p>
+<h2>Ağ</h2>
+<div class="formula-grid">
+<div class="formula"><div class="formula-name">Durum kodları</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kod</th><th>Anlamı</th><th>Yapılacak</th></tr></thead><tbody><tr><td>200</td><td>tamam</td><td>içeriği yine de denetle</td></tr><tr><td>301, 302</td><td>başka adres</td><td>izle, yenisini kaydet</td></tr><tr><td>304</td><td>değişmedi</td><td>eldeki kopyayı kullan</td></tr><tr><td>401, 403</td><td>izin yok</td><td>dur</td></tr><tr><td>404, 410</td><td>yok</td><td>atla, not et</td></tr><tr><td>429, 503</td><td>şimdi değil</td><td>bekle, Retry-After'a bak</td></tr></tbody></table></div>
+</div>
+<div class="formula"><div class="formula-name">Göreli adresler (<code>https://a.example/x/y.html</code>)</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Bağlantı</th><th>Tam adres</th></tr></thead><tbody><tr><td><code>z.html</code></td><td><code>/x/z.html</code></td></tr><tr><td><code>/z.html</code></td><td><code>/z.html</code></td></tr><tr><td><code>../z.html</code></td><td><code>/z.html</code></td></tr><tr><td><code>?p=2</code></td><td><code>/x/y.html?p=2</code></td></tr><tr><td><code>//b.example/z</code></td><td><code>https://b.example/z</code></td></tr></tbody></table></div>
+</div>
+<div class="formula"><div class="formula-name"><code>HttpClient</code></div>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">HttpClient</i> client = <i class="j-t">HttpClient</i>.<i class="j-m">newBuilder</i>()</span><span class="jl">    .<i class="j-m">followRedirects</i>(<i class="j-t">HttpClient</i>.<i class="j-t">Redirect</i>.NORMAL)</span><span class="jl">    .<i class="j-m">connectTimeout</i>(<i class="j-t">Duration</i>.<i class="j-m">ofSeconds</i>(<i class="j-n">5</i>)).<i class="j-m">build</i>();</span><span class="jl"><i class="j-k">var</i> request = <i class="j-t">HttpRequest</i>.<i class="j-m">newBuilder</i>(URI.<i class="j-m">create</i>(url))</span><span class="jl">    .<i class="j-m">timeout</i>(<i class="j-t">Duration</i>.<i class="j-m">ofSeconds</i>(<i class="j-n">10</i>))</span><span class="jl">    .<i class="j-m">header</i>(<i class="j-s">"User-Agent"</i>, <i class="j-s">"DersBot/1.0"</i>).<i class="j-m">build</i>();</span><span class="jl"><i class="j-k">var</i> r = client.<i class="j-m">send</i>(request, <i class="j-t">BodyHandlers</i>.<i class="j-m">ofString</i>());</span><span class="jl"><i class="j-k">if</i> (r.<i class="j-m">statusCode</i>() != <i class="j-n">200</i>) <i class="j-k">throw</i> <i class="j-k">new</i> <i class="j-t">IOException</i>(…);</span></code></pre>
+</div>
+<div class="formula"><div class="formula-name">robots.txt</div>
+<ul><li>Size en iyi uyan <strong>tek</strong> bölüm geçerlidir; yoksa <code>*</code>.</li><li>Uyan kuralların <strong>en uzunu</strong> kazanır; eşitlikte <code>Allow</code>.</li><li><code>*</code> her şey, <code>$</code> adresin sonu.</li><li>Kural yoksa serbest; dosya yoksa (404) hepsi serbest.</li></ul>
+</div>
+</div>
+<h2>jsoup</h2>
+<div class="formula-grid">
+<div class="formula"><div class="formula-name">Almak ve okumak</div>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">Document</i> d = <i class="j-t">Jsoup</i>.<i class="j-m">connect</i>(url).<i class="j-m">userAgent</i>(BOT).<i class="j-m">timeout</i>(<i class="j-n">10_000</i>).<i class="j-m">get</i>();</span><span class="jl"><i class="j-t">Document</i> e = <i class="j-t">Jsoup</i>.<i class="j-m">parse</i>(html, url);   <i class="j-c">// url: absUrl için</i></span><span class="jl">d.<i class="j-m">select</i>(q)          <i class="j-c">// Elements, boş olabilir</i></span><span class="jl">d.<i class="j-m">selectFirst</i>(q)     <i class="j-c">// Element ya da null</i></span><span class="jl">el.<i class="j-m">text</i>()  el.<i class="j-m">ownText</i>()  el.<i class="j-m">attr</i>(<i class="j-s">"href"</i>)  el.<i class="j-m">absUrl</i>(<i class="j-s">"href"</i>)</span><span class="jl">el.<i class="j-m">parent</i>()  el.<i class="j-m">children</i>()  el.<i class="j-m">nextElementSibling</i>()</span></code></pre>
+</div>
+<div class="formula"><div class="formula-name">Seçiciler</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Seçici</th><th>Seçtiği</th></tr></thead><tbody><tr><td><code>.a.b</code></td><td>iki sınıfı da olan</td></tr><tr><td><code>.a .b</code></td><td>a'nın içindeki b</td></tr><tr><td><code>.a > .b</code></td><td>a'nın çocuğu b</td></tr><tr><td><code>a + b</code>, <code>a ~ b</code></td><td>hemen sonraki / sonraki kardeş</td></tr><tr><td><code>[href^=/x]</code>, <code>[href*=x]</code></td><td>x ile başlayan / x içeren</td></tr><tr><td><code>:nth-child(2)</code>, <code>:not(.a)</code></td><td>ikinci çocuk, a olmayan</td></tr><tr><td><code>:has(p)</code>, <code>:contains(ISBN)</code></td><td>içinde p / bu metin olan (jsoup)</td></tr><tr><td><code>dt:contains(X) + dd</code></td><td>etiketinden değeri bulmak</td></tr></tbody></table></div>
+</div>
+<div class="formula"><div class="formula-name">Temizlemek</div>
+<pre class="jcode" tabindex="0"><code><span class="jl">s = s.<i class="j-m">replace</i>(<i class="j-s">'\u00a0'</i>, <i class="j-s">' '</i>).<i class="j-m">strip</i>();</span><span class="jl">s = s.<i class="j-m">replace</i>(<i class="j-s">"."</i>, <i class="j-s">""</i>).<i class="j-m">replace</i>(<i class="j-s">","</i>, <i class="j-s">"."</i>);   <i class="j-c">// önce nokta!</i></span><span class="jl"><i class="j-t">Matcher</i> m = <i class="j-t">Pattern</i>.<i class="j-m">compile</i>(<i class="j-s">"(\\d+) TL"</i>).<i class="j-m">matcher</i>(s);</span><span class="jl"><i class="j-k">if</i> (m.<i class="j-m">find</i>()) x = <i class="j-t">Integer</i>.<i class="j-m">parseInt</i>(m.<i class="j-m">group</i>(<i class="j-n">1</i>));</span><span class="jl"><i class="j-t">LocalDate</i>.<i class="j-m">parse</i>(<i class="j-s">"14.01.2025"</i>, <i class="j-t">DateTimeFormatter</i>.<i class="j-m">ofPattern</i>(<i class="j-s">"dd.MM.yyyy"</i>));</span></code></pre>
+</div>
+<div class="formula"><div class="formula-name">Düzenli ifadeler</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kalıp</th><th>Anlamı</th></tr></thead><tbody><tr><td><code>\d</code> <code>\w</code> <code>\s</code> <code>.</code></td><td>rakam, harf/rakam/_, boşluk, herhangi biri</td></tr><tr><td><code>+</code> <code>*</code> <code>?</code> <code>{2,4}</code></td><td>1+, 0+, 0–1, 2–4 kez</td></tr><tr><td><code>[abc]</code> <code>[^,]</code></td><td>bunlardan biri, virgül dışında</td></tr><tr><td><code>(…)</code> <code>^</code> <code>$</code></td><td>grup, baş, son</td></tr></tbody></table></div>
+</div>
+</div>
+<h2>Kalıplar</h2>
+<div class="formula-grid">
+<div class="formula"><div class="formula-name">Sayfalama</div>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">while</i> (url != <i class="j-k">null</i> &amp;&amp; seen.<i class="j-m">add</i>(url) &amp;&amp; pages++ &lt; LIMIT) {</span><span class="jl">  <i class="j-t">Document</i> d = <i class="j-m">fetch</i>(url);</span><span class="jl">  <i class="j-m">save</i>(d);</span><span class="jl">  <i class="j-t">Element</i> next = d.<i class="j-m">selectFirst</i>(<i class="j-s">"a[rel=next]"</i>);</span><span class="jl">  url = next == <i class="j-k">null</i> ? <i class="j-k">null</i> : next.<i class="j-m">absUrl</i>(<i class="j-s">"href"</i>);</span><span class="jl">}</span></code></pre>
+</div>
+<div class="formula"><div class="formula-name">Gezgin</div>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">Deque</i>&lt;<i class="j-t">String</i>&gt; queue = <i class="j-k">new</i> <i class="j-t">ArrayDeque</i>&lt;&gt;(<i class="j-t">List</i>.<i class="j-m">of</i>(start));</span><span class="jl"><i class="j-t">Set</i>&lt;<i class="j-t">String</i>&gt; seen = <i class="j-k">new</i> <i class="j-t">HashSet</i>&lt;&gt;(queue);</span><span class="jl"><i class="j-k">while</i> (!queue.<i class="j-m">isEmpty</i>() &amp;&amp; n++ &lt; LIMIT)</span><span class="jl">  <i class="j-k">for</i> (<i class="j-t">String</i> link : <i class="j-m">links</i>(<i class="j-m">fetch</i>(queue.<i class="j-m">poll</i>()))) {</span><span class="jl">    <i class="j-t">String</i> u = <i class="j-m">normal</i>(link);</span><span class="jl">    <i class="j-k">if</i> (<i class="j-m">allowed</i>(u) &amp;&amp; seen.<i class="j-m">add</i>(u)) queue.<i class="j-m">add</i>(u);</span><span class="jl">  }</span></code></pre>
+</div>
+<div class="formula"><div class="formula-name">Yeniden deneme</div>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">for</i> (<i class="j-k">int</i> k = <i class="j-n">1</i>; ; k++) {</span><span class="jl">  <i class="j-k">try</i> { <i class="j-k">return</i> <i class="j-m">fetch</i>(url); }</span><span class="jl">  <i class="j-k">catch</i> (<i class="j-t">IOException</i> e) {</span><span class="jl">    <i class="j-k">if</i> (k == MAX || !<i class="j-m">temporary</i>(e)) <i class="j-k">throw</i> e;</span><span class="jl">    <i class="j-t">Thread</i>.<i class="j-m">sleep</i>((<i class="j-n">1L</i> &lt;&lt; k) * <i class="j-n">500</i> + random.<i class="j-m">nextInt</i>(<i class="j-n">500</i>));</span><span class="jl">  }</span><span class="jl">}</span></code></pre>
+</div>
+<div class="formula"><div class="formula-name">Ekle ya da güncelle</div>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">INSERT</i> <i class="j-k">INTO</i> fiyat (kitap_id, gun, tutar)</span><span class="jl"><i class="j-k">VALUES</i> (?, ?, ?)</span><span class="jl"><i class="j-k">ON</i> <i class="j-k">CONFLICT</i> (kitap_id, gun)</span><span class="jl"><i class="j-k">DO</i> <i class="j-k">UPDATE</i> <i class="j-k">SET</i> tutar = excluded.tutar;</span></code></pre>
+</div>
+<div class="formula"><div class="formula-name">Giriş</div>
+<ol><li>GET form → gizli alanları oku</li><li>POST: kullanıcı, parola, <strong>belirteç</strong></li><li>302 + <code>Set-Cookie</code> → çerezi sakla</li><li>Her sayfada: “hâlâ içeride miyim?”</li></ol>
+</div>
+<div class="formula"><div class="formula-name">Havuz</div>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">ExecutorService</i> pool = <i class="j-t">Executors</i>.<i class="j-m">newFixedThreadPool</i>(sites.<i class="j-m">size</i>());</span><span class="jl"><i class="j-t">List</i>&lt;<i class="j-t">Future</i>&lt;<i class="j-t">Integer</i>&gt;&gt; all = <i class="j-k">new</i> <i class="j-t">ArrayList</i>&lt;&gt;();</span><span class="jl"><i class="j-k">for</i> (<i class="j-t">String</i> s : sites) all.<i class="j-m">add</i>(pool.<i class="j-m">submit</i>(() -&gt; <i class="j-m">scrape</i>(s)));</span><span class="jl">pool.<i class="j-m">shutdown</i>();</span><span class="jl"><i class="j-k">for</i> (<i class="j-t">Future</i>&lt;<i class="j-t">Integer</i>&gt; f : all) total += f.<i class="j-m">get</i>();</span></code></pre>
+</div>
+</div>
+<h2>Göndermeden önce</h2>
+<ul class="checks"><li>API ya da indirilebilir dosya var mı?</li><li>robots.txt ve kullanım koşulları okundu mu? Kişisel veri var mı?</li><li><code>User-Agent</code> adınızı ve adresinizi taşıyor mu?</li><li>İstekler arasında en az 1 s (ya da <code>Crawl-delay</code>) var mı? Zaman aşımı kondu mu?</li><li>Döngülerin üst sınırı var mı? Beklenmeyen sayfada duruyor mu?</li><li>Ham sayfalar saklanıyor mu? Aynı iş iki kez çalışırsa sonuç aynı mı?</li><li>“Bitti” haberi gelmeyince size kim söyleyecek?</li></ul>
+
+</div></main>
+</body>
+</html>

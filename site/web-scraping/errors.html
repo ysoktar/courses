@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hatalar ve yeniden deneme · Veri Kazıma</title>
+<meta name="description" content="Hangi hata geçicidir; üstel bekleme, Retry-After ve vazgeçmeyi bilmek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="errors">
+<main><div class="content">
+
+<h1>Hatalar ve yeniden deneme</h1>
+<p class="lead">On bin sayfa indiren bir programda her şey en az bir kez ters gider: sunucu yeniden başlar, bağlantı kopar, sayfa silinir. Soru hatanın olup olmayacağı değil, programın onunla ne yapacağıdır: <strong>yeniden dene, atla ya da dur</strong>.</p>
+<div class="callout goals"><ul>
+<li>Geçici hatayı kalıcı hatadan ayırmak</li>
+<li>Üstel bekleme ve rastgele sapmayla yeniden denemek</li>
+<li><code>Retry-After</code> başlığına uymak ve ne zaman vazgeçileceğini bilmek</li>
+</ul></div>
+<h2 id="kinds">Üç karar</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Ne oldu?</th><th>Karar</th><th>Neden?</th></tr></thead><tbody><tr><td>zaman aşımı, kopan bağlantı</td><td>yeniden dene</td><td>anlık olabilir</td></tr><tr><td>500, 502, 503, 504</td><td>yeniden dene</td><td>sunucu toparlanabilir</td></tr><tr><td>429</td><td>bekle, sonra dene, <strong>yavaşla</strong></td><td>hız sizin hatanız</td></tr><tr><td>404, 410</td><td>günlüğe yaz, atla</td><td>sayfa gerçekten yok</td></tr><tr><td>401, 403</td><td><strong>dur</strong></td><td>izniniz yok; ısrar etmeyin</td></tr><tr><td>ayrıştırma hatası</td><td>ham sayfayı sakla, atla, say</td><td>yeniden indirmek aynı sayfayı getirir</td></tr></tbody></table></div>
+<h2 id="retry">Yeniden deneyen indirici</h2>
+<p><code>/nazli</code> sayfası ilk iki istekte 503, üçüncüde 200 veriyor. Bekleme süresi her denemede ikiye katlanıyor: 1 s, 2 s, 4 s… Buna <strong>üstel bekleme</strong> denir.</p>
+<div data-widget="java" data-title="Üstel bekleme"><pre>import java.io.IOException;
+import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
+
+public class Main {
+  static final HttpClient CLIENT = HttpClient.newHttpClient();
+
+  static boolean temporary(int status) {
+    return status == 429 || status &gt;= 500;
+  }
+
+  static String fetch(String url, int tries) throws IOException, InterruptedException {
+    long wait = 1000;
+    for (int n = 1; ; n++) {
+      String problem;
+      try {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+            .timeout(Duration.ofSeconds(3))
+            .header("User-Agent", "DersBot/1.0").build();
+        var r = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        if (r.statusCode() == 200) return r.body();
+        int status = r.statusCode();
+        if (!temporary(status)) throw new IOException("kalıcı: " + status);
+        problem = "" + status;
+      } catch (HttpTimeoutException e) {
+        problem = "zaman aşımı";
+      }
+      if (n == tries) throw new IOException(n + " denemede olmadı: " + problem);
+      System.out.println("   " + problem + ", " + wait + " ms");
+      Thread.sleep(wait);
+      wait *= 2;
+    }
+  }
+
+  public static void main(String[] args) throws Exception {
+    for (String path : new String[] {"/nazli", "/silindi", "/bozuk"}) {
+      System.out.println(path);
+      try {
+        String body = fetch("https://arizali.example" + path, 4);
+        System.out.println("   geldi, " + (body.length() &gt; 0));
+      } catch (IOException e) {
+        System.out.println("   " + e.getMessage());
+      }
+    }
+  }
+}</pre></div>
+<p>Üç sayfa, üç kader: biri üçüncü denemede geldi, biri <strong>ilk yanıtta</strong> bırakıldı (410 geçmez), biri dört denemeden sonra. Toplam deneme sayısının sınırlı olduğuna dikkat edin; sınırsız deneyen program, kapanmış bir siteyi sonsuza dek yoklar.</p>
+<h2 id="herd">Neden beklemek, neden rastgele?</h2>
+<p>Sunucu bir an tökezledi ve kırk istemci aynı saniyede hata aldı. Hepsi hemen yeniden denerse sunucu ayağa kalkamaz. Hepsi <em>aynı</em> süre beklerse yine aynı anda dönerler. Aşağıda üç kuralı deneyin, sonra rastgele sapmayı açın.</p>
+<div data-widget="retry"></div>
+<details class="disclosure"><summary>Ne görmeliydiniz?</summary><div class="disclosure-body">
+<p>Beklemeden deneyenler altı hakkını iki saniyede tüketti; kimse yanıt alamadı. Hep 1 saniye bekleyenler tam sunucu toparlanırken pes etti. Üstel bekleme 30 istemciyi kurtardı ama dalgalar hâlinde geldiler; sunucu saniyede 10 isteği kaldırdığı için her dalgada 30'u geri döndü. Rastgele sapma dalgaları yaydı: kırkının kırkı da yanıt aldı, hem de daha az istekle.</p>
+</div></details>
+<p>Kodda bu tek satırdır: <code>Thread.sleep(wait / 2 + random.nextLong(wait));</code></p>
+<h2 id="after">Retry-After</h2>
+<p>429 ya da 503 yanıtı bazen ne kadar bekleneceğini de söyler: <code>Retry-After: 2</code>. Sunucu bir sayı verdiyse kendi hesabınızı bırakıp ona uyun. (Başlık saniye yerine bir tarih de taşıyabilir.)</p>
+<div data-widget="java" data-title="Sunucunun dediği kadar" data-any><pre>import java.net.URI;
+import java.net.http.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    HttpClient client = HttpClient.newHttpClient();
+    URI address = URI.create("https://arizali.example/sinirli");
+    var request = HttpRequest.newBuilder(address)
+        .header("User-Agent", "DersBot/1.0").build();
+    for (int done = 0; done &lt; 3; ) {
+      var r = client.send(request, HttpResponse.BodyHandlers.ofString());
+      if (r.statusCode() == 429) {
+        long seconds = r.headers().firstValueAsLong("Retry-After").orElse(5);
+        System.out.println("429 → " + seconds + " s");
+        Thread.sleep(seconds * 1000);
+      } else {
+        done++;
+        System.out.println(r.statusCode() + " (" + done + ")");
+      }
+    }
+  }
+}</pre></div>
+<p>İki 429'dan sonra akıllı bir program yalnız beklemekle kalmaz, <strong>kalıcı olarak yavaşlar</strong>: istekler arasındaki süreyi 2 saniyeye çıkarırsa hiç 429 almaz. Döngünün sonuna <code>Thread.sleep(2000)</code> koyup sınayın.</p>
+<div class="callout warning" data-label="Devre kesici">
+<p>Art arda yirmi hata aldıysanız sorun tek sayfada değildir: site kapalıdır, ağınız gitmiştir ya da engellendiniz. Sayaç tutun; başarıda sıfırlayın, sınırı aşınca programı durdurun ve haber verin. On bin sayfanın her biri için dört kez denemek, kapalı bir siteye kırk bin istek demektir.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>Bekleme 1 s'den başlayıp her seferinde ikiye katlanıyor, en çok 5 deneme yapılıyor. Beşi de başarısız olursa program bu sayfa için toplam ne kadar <strong>beklemiş</strong> olur?</p>
+<ol>
+<li>15 s</li>
+<li data-why="Son denemeden sonra beklenmez.">31 s</li>
+<li data-why="Bu, sabit bekleme olurdu.">5 s</li>
+<li data-why="1 + 2 + 4 + 8'i toplayın.">16 s</li>
+</ol>
+<div class="explain">Beş denemenin arasında dört bekleme var: 1 + 2 + 4 + 8 = 15.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Herhangi bir işi yeniden deneyen genel bir metot yazın. Beklemek için <code>pause</code>'u çağırın; testler kaç ms beklediğinizi ölçüyor.</p>
+<div data-widget="exercise" data-name="errors"><pre class="start">import java.util.concurrent.Callable;
+
+class Retry {
+  static long waited = 0;                           // testler buna bakar
+  static void pause(long ms) { waited += ms; }      // beklemek için bunu çağırın
+
+  // İşi en çok &lt;tries&gt; kez dener. IllegalStateException geçicidir:
+  // 100, 200, 400… ms bekleyip yeniden dener. Başka istisna hemen dışarı çıkar.
+  // Haklar bitince son istisna fırlatılır.
+  static &lt;T&gt; T call(int tries, Callable&lt;T&gt; job) throws Exception {
+    return job.call();
+  }
+}</pre><pre class="tests">    int[] n = {0};
+    check("üçüncüde olur", "ok 3", () -&gt; { n[0] = 0; return Retry.call(5, () -&gt; { if (++n[0] &lt; 3) throw new IllegalStateException("503"); return "ok " + n[0]; }); });
+    check("bekleme", 300L, () -&gt; Retry.waited);
+    fails("haklar biter", IllegalStateException.class, () -&gt; { n[0] = 0; Retry.waited = 0; Retry.call(4, () -&gt; { n[0]++; throw new IllegalStateException("503"); }); });
+    check("dört deneme", 4, () -&gt; n[0]);
+    check("üç bekleme", 700L, () -&gt; Retry.waited);
+    fails("kalıcı hata", IllegalArgumentException.class, () -&gt; { n[0] = 0; Retry.call(4, () -&gt; { n[0]++; throw new IllegalArgumentException("404"); }); });
+    check("yalnız bir kez denenir", 1, () -&gt; n[0]);</pre><pre class="solution">import java.util.concurrent.Callable;
+
+class Retry {
+  static long waited = 0;
+  static void pause(long ms) { waited += ms; }
+
+  static &lt;T&gt; T call(int tries, Callable&lt;T&gt; job) throws Exception {
+    long wait = 100;
+    for (int n = 1; ; n++) {
+      try {
+        return job.call();
+      } catch (IllegalStateException e) {
+        if (n == tries) throw e;
+        pause(wait);
+        wait *= 2;
+      }
+    }
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="errors"></div>
+
+</div></main>
+</body>
+</html>

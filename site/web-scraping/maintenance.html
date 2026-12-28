@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bakım ve veri kalitesi · Veri Kazıma</title>
+<meta name="description" content="Site değişince anlamak: doğrulama, ölçütler, yapılandırılmış veri ve zamanlama.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="maintenance">
+<main><div class="content">
+
+<h1>Bakım ve veri kalitesi</h1>
+<p class="lead">Bozulan kazıyıcıların çoğu çökmez. Her gece yeşil ışıkla biter ve tabloya kırk satır <strong>boş fiyat</strong> yazar. Bunu üç ay sonra, grafiği çizerken fark edersiniz. Bu son konu, o üç ayı bir güne indirmek içindir.</p>
+<div class="callout goals"><ul>
+<li>Kayıtları doğrulayan kurallar yazmak</li>
+<li>Bugünkü çalışmayı öncekilerle karşılaştırmak</li>
+<li>Yapılandırılmış veriyi (JSON-LD) okumak ve işi zamanlamak</li>
+</ul></div>
+<h2 id="record">Birinci kapı: kaydı doğrulamak</h2>
+<p>Kayıt depoya girmeden önce birkaç ucuz soruya yanıt vermeli. Uymayanı <strong>sessizce atmayın</strong>: ayrı bir listeye, nedeniyle birlikte yazın.</p>
+<div data-widget="java" data-title="Kural listesi"><pre>import java.util.*;
+import java.util.function.Predicate;
+
+record Book(String url, String title, Double price, Integer pages) {}
+
+record Rule(String name, Predicate&lt;Book&gt; ok) {}
+
+public class Main {
+  static final List&lt;Rule&gt; RULES = List.of(
+      new Rule("ad var", b -&gt; b.title() != null &amp;&amp; !b.title().isBlank()),
+      new Rule("fiyat 5–5000", b -&gt; within(b.price(), 5, 5000)),
+      new Rule("sayfa 10–3000", b -&gt; within(b.pages(), 10, 3000)));
+
+  static boolean within(Number n, int low, int high) {
+    return n == null || n.doubleValue() &gt;= low &amp;&amp; n.doubleValue() &lt;= high;
+  }
+
+  static List&lt;String&gt; problems(Book b) {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    for (Rule r : RULES) if (!r.ok().test(b)) out.add(r.name());
+    return out;
+  }
+
+  public static void main(String[] args) {
+    List&lt;Book&gt; books = List.of(new Book("/1", "Kuzey Garı", 160.0, 312),
+        new Book("/2", "On Üçüncü Basamak", 24990.0, 288),
+        new Book("/3", " ", null, 210));
+    for (Book b : books) {
+      List&lt;String&gt; p = problems(b);
+      System.out.println(b.url() + " " + (p.isEmpty() ? "ok" : "KARANTİNA " + p));
+    }
+  }
+}</pre></div>
+<p><code>/2</code> tanıdık gelmeli: virgülü atılmış bir fiyat (249,90 → 24990). Aralık kuralı tam da böyle hataları yakalar. Eksik değere izin veren kuralın (<code>n == null</code>) bilerek yazıldığına dikkat edin: “tükendi” bir hata değildir.</p>
+<h2 id="run">İkinci kapı: çalışmayı doğrulamak</h2>
+<p>Tek tek kayıtlar geçerli, ama bugün 40 yerine 8 kitap geldi. Bunu hiçbir kayıt kuralı göremez; <strong>çalışmanın bütününe</strong> bakmak gerekir. Her gece birkaç sayıyı saklayın ve öncekilerle karşılaştırın.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Ölçüt</th><th>Neyi yakalar?</th><th>Uyarı eşiği (örnek)</th></tr></thead><tbody><tr><td>kayıt sayısı</td><td>sayfalama koptu, liste kısaldı</td><td>ortancanın %80'inin altı</td></tr><tr><td>alan doluluk oranı</td><td>seçici artık bulmuyor</td><td>10 puandan çok düşüş</td></tr><tr><td>ortanca fiyat</td><td>birim ya da biçim değişti</td><td>%30'dan çok sapma</td></tr><tr><td>hata oranı</td><td>site yavaş ya da engelliyor</td><td>%5'in üstü</td></tr><tr><td>değişmeyen kayıt oranı</td><td>eski bir kopyayı okuyorsunuz</td><td>günlerce tam %100</td></tr></tbody></table></div>
+<div data-widget="java" data-title="Bugün olağan mı?"><pre>import java.util.*;
+
+public class Main {
+  static double median(List&lt;Integer&gt; l) {
+    List&lt;Integer&gt; s = new ArrayList&lt;&gt;(l);
+    Collections.sort(s);
+    int n = s.size();
+    return (s.get((n - 1) / 2) + s.get(n / 2)) / 2.0;
+  }
+
+  static String check(String name, List&lt;Integer&gt; before, int today, double most) {
+    double usual = median(before), change = (today - usual) / usual;
+    return String.format(Locale.US, "%-8s %5.0f → %5d  %+4.0f%%  %s",
+        name, usual, today, change * 100, Math.abs(change) &gt; most ? "BAKIN" : "ok");
+  }
+
+  public static void main(String[] args) {
+    System.out.println(check("kayıt", List.of(40, 40, 39, 40, 41, 40, 12), 40, 0.2));
+    System.out.println(check("fiyatlı", List.of(35, 34, 35, 36, 35, 35, 10), 8, 0.2));
+    System.out.println(check("ortanca", List.of(190, 192, 190, 195, 198, 197), 199, 0.3));
+  }
+}</pre></div>
+<p>Ortalama yerine <strong>ortanca</strong>: geçen haftanın bozuk gecesi (12) “olağan”ı bozmasın. Burada kayıt sayısı tamam, ama fiyatı olan kitap 35'ten 8'e düşmüş: büyük olasılıkla fiyatın sınıfı değişti.</p>
+<h2 id="ld">Daha dayanıklı bir kaynak: JSON-LD</h2>
+<p>Birçok site, arama motorları için verisini sayfanın içine bir kez daha, düzgün adlarla yazar: <code>&lt;script type="application/ld+json"&gt;</code>. Tasarım değişse de arama sonuçları bozulmasın diye bu bölüme genellikle dokunulmaz. Varsa ilk tercihiniz o olsun; seçiciler <strong>yedek</strong> kalsın.</p>
+<div data-widget="java" data-title="Aynı fiyat, iki kaynak"><pre>import org.json.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  static Double fromData(Document page) {
+    for (Element s : page.select("script[type=application/ld+json]")) {
+      JSONObject offer = new JSONObject(s.data()).optJSONObject("offers");
+      if (offer != null &amp;&amp; offer.has("price")) return offer.getDouble("price");
+    }
+    return null;
+  }
+
+  static Double fromPage(Document page) {
+    String text = page.select(".fiyat span").text();
+    if (text.isEmpty()) return null;
+    return Double.valueOf(text.replace(".", "").replace(",", ".").replace(" TL", ""));
+  }
+
+  public static void main(String[] args) throws Exception {
+    String site = "https://kitaplik.example/kitap/";
+    Document page = Jsoup.connect(site + "101-sisin-ardindaki-ada")
+        .userAgent("DersBot/1.0").get();
+    Double a = fromData(page), b = fromPage(page);
+    System.out.println(a + " " + b);
+    if (a != null &amp;&amp; !a.equals(b)) System.out.println("İki kaynak uyuşmuyor");
+  }
+}</pre></div>
+<p>İki kaynağı da okuyup karşılaştırmak bedava bir denetimdir: uyuşmazlık, birinin bozulduğunu ilk gün söyler.</p>
+<h2 id="schedule">Zamanlama</h2>
+<p>Program bir kez doğru çalıştıktan sonra her gün kendi kendine çalışmalı. Linux'ta bunu <strong>cron</strong> yapar; beş alan sırayla dakika, saat, ayın günü, ay ve haftanın günüdür.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"># dk sa gün ay hg</span><span class="jl">17  4  *  *  *    flock -n /tmp/fiyat.lock java -jar fiyat.jar &gt;&gt; fiyat.log 2&gt;&amp;1</span><span class="jl">40  6  *  *  1    java -jar fiyat.jar --rapor</span></code></pre>
+<ul><li><strong>04.17</strong>, 04.00 değil: herkes tam saatte başlar. Site için de sakin bir saattir.</li><li><code>flock -n</code>: önceki çalışma bitmediyse yenisi başlamaz.</li><li>“Hata olunca haber ver” yetmez; program hiç başlamazsa hata da olmaz. <strong>“Bitti” haberi gelmeyince</strong> uyarın.</li></ul>
+<h2 id="end">Bozulduğunda</h2>
+<ol><li><strong>Durdurun</strong>: yanlış veri, eksik veriden kötüdür.</li><li>Bugünkü ham sayfayı eskisiyle karşılaştırın (<a href="files.html">14. konu</a>).</li><li>Yeni sayfayı teste ekleyin, seçiciyi düzeltin, eski sayfanın testi de geçsin (<a href="testing.html">16. konu</a>).</li><li>Bozuk günlerin kayıtlarını ham sayfalardan yeniden üretin.</li><li>Kendinize sorun: hangi kural bunu ilk gece yakalardı? Onu ekleyin.</li></ol>
+<div class="quiz" data-answer="4">
+<p>Kazıyıcı üç gündür hatasız çalışıyor, 40 kayıt yazıyor ve bütün fiyatlar üç gündür kuruşu kuruşuna aynı. En makul ilk şüphe?</p>
+<ol>
+<li data-why="Olabilir, ama 40 kitapta üç gün az rastlanır; bakmak bir dakika sürer.">Dükkân fiyat değiştirmedi; sorun yok</li>
+<li data-why="O zaman fiyatlar boş ya da saçma olurdu.">Seçici bozuldu</li>
+<li data-why="Kayıt sayısı tam.">Sayfalama koptu</li>
+<li>Önbellekteki eski sayfalar yeniden okunuyor</li>
+</ol>
+<div class="explain">Disk önbelleğinin tarihi denetlenmiyorsa program siteye hiç gitmiyor olabilir. İstek sayısını da ölçüt olarak saklayın.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>İki günün fiyatlarını karşılaştırıp olayları çıkarın: yeni, kalkmış, değişmiş.</p>
+<div data-widget="exercise" data-name="maintenance"><pre class="start">import java.util.*;
+
+class Diff {
+  // Kitap adı sırasıyla: "+ad" (yeni), "-ad" (kalkmış), "ad: 90.0 -&gt; 75.0" (değişmiş).
+  // Aynı kalanlar yazılmaz.
+  static List&lt;String&gt; events(Map&lt;String, Double&gt; before, Map&lt;String, Double&gt; after) {
+    return List.of();
+  }
+}</pre><pre class="tests">    check("değişen", "[A: 90.0 -&gt; 75.0]", () -&gt; Diff.events(Map.of("A", 90.0, "B", 20.0), Map.of("A", 75.0, "B", 20.0)).toString());
+    check("yeni ve kalkmış", "[-A, +B]", () -&gt; Diff.events(Map.of("A", 1.0), Map.of("B", 1.0)).toString());
+    check("sıra", "[+A, B: 1.0 -&gt; 2.0, -C]", () -&gt; Diff.events(Map.of("C", 3.0, "B", 1.0), Map.of("B", 2.0, "A", 5.0)).toString());
+    check("hiç değişmemiş", 0, () -&gt; Diff.events(Map.of("A", 1000.5), Map.of("A", 1000.5)).size());
+    check("boş gün", "[-A, -B]", () -&gt; Diff.events(Map.of("A", 1.0, "B", 2.0), Map.of()).toString());</pre><pre class="solution">import java.util.*;
+
+class Diff {
+  static List&lt;String&gt; events(Map&lt;String, Double&gt; before, Map&lt;String, Double&gt; after) {
+    Set&lt;String&gt; all = new TreeSet&lt;&gt;(before.keySet());
+    all.addAll(after.keySet());
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    for (String t : all) {
+      Double a = before.get(t), b = after.get(t);
+      if (a == null) out.add("+" + t);
+      else if (b == null) out.add("-" + t);
+      else if (!a.equals(b)) out.add(t + ": " + a + " -&gt; " + b);
+    }
+    return out;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="maintenance"></div>
+
+</div></main>
+</body>
+</html>

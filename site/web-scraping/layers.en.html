@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splitting into layers · Web Scraping</title>
+<meta name="description" content="Parts that fetch, parse and store; interfaces, settings and logging.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="layers">
+<main><div class="content">
+
+<h1>Splitting into layers</h1>
+<p class="lead">So far everything has been in <code>main</code>. That is fine for fifteen lines, but not for three sites, two file formats and a database. In this topic we split the same program into parts that do one job each.</p>
+<div class="callout goals"><ul>
+<li>separate the parts that fetch, parse and store with interfaces</li>
+<li>take the settings out of the code</li>
+<li>write a useful log and summary</li>
+</ul></div>
+<h2 id="why">Which change should break what?</h2>
+<p>In a well-divided program every change touches one place. As a test, ask your program these three questions:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>What changed tomorrow?</th><th>The one place to touch</th><th>Those who need not know</th></tr></thead><tbody><tr><td>The site changed the class of the price</td><td>the parser</td><td>fetcher, store</td></tr><tr><td>A database is wanted instead of CSV</td><td>the store</td><td>fetcher, parser</td></tr><tr><td>A wait of 2 s is needed for the site</td><td>the fetcher</td><td>parser, store</td></tr></tbody></table></div>
+<h2 id="interfaces">Three interfaces</h2>
+<p>An interface says what a part does, not how. The contracts of our three layers fit into three lines:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">interface</i> <i class="j-t">Fetcher</i> { <i class="j-t">String</i> <i class="j-m">fetch</i>(<i class="j-t">String</i> url) <i class="j-k">throws</i> <i class="j-t">IOException</i>, <i class="j-t">InterruptedException</i>; }</span><span class="jl"><i class="j-k">interface</i> <i class="j-t">Parser</i>&lt;<i class="j-t">T</i>&gt; { <i class="j-t">List</i>&lt;<i class="j-t">T</i>&gt; <i class="j-m">parse</i>(<i class="j-t">String</i> html, <i class="j-t">String</i> url); }</span><span class="jl"><i class="j-k">interface</i> <i class="j-t">Store</i>&lt;<i class="j-t">T</i>&gt; { <i class="j-k">void</i> <i class="j-m">save</i>(<i class="j-t">List</i>&lt;<i class="j-t">T</i>&gt; records) <i class="j-k">throws</i> <i class="j-t">IOException</i>; }</span></code></pre>
+<p>The parser takes <strong>text</strong> and gives <strong>records</strong>; there is no <code>Jsoup.connect</code> in it. So you can also run it on a page from the disk.</p>
+<div data-widget="java" data-title="The same program in four parts"><pre>import java.io.IOException;
+import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
+import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+interface Fetcher { String fetch(String url) throws IOException, InterruptedException; }
+interface Parser&lt;T&gt; { List&lt;T&gt; parse(String html, String url); }
+interface Store&lt;T&gt; { void save(List&lt;T&gt; records) throws IOException; }
+
+record Book(String url, String title, String price) {}
+
+class PoliteFetcher implements Fetcher {
+  private final HttpClient client = HttpClient.newHttpClient();
+  private final String agent;
+  private final long delay;
+
+  PoliteFetcher(String agent, long delay) { this.agent = agent; this.delay = delay; }
+
+  public String fetch(String url) throws IOException, InterruptedException {
+    Thread.sleep(delay);
+    var request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10))
+        .header("User-Agent", agent).build();
+    var r = client.send(request, HttpResponse.BodyHandlers.ofString());
+    if (r.statusCode() != 200) throw new IOException(r.statusCode() + " " + url);
+    return r.body();
+  }
+}
+
+class ListParser implements Parser&lt;Book&gt; {
+  public List&lt;Book&gt; parse(String html, String url) {
+    List&lt;Book&gt; out = new ArrayList&lt;&gt;();
+    for (Element card : Jsoup.parse(html, url).select("article.book")) {
+      Element link = card.selectFirst("h3 a");
+      String price = card.select(".price span").text();
+      out.add(new Book(link.absUrl("href"), link.text(), price));
+    }
+    return out;
+  }
+}
+
+class Scraper&lt;T&gt; {
+  private final Fetcher fetcher;
+  private final Parser&lt;T&gt; parser;
+  private final Store&lt;T&gt; store;
+
+  Scraper(Fetcher f, Parser&lt;T&gt; p, Store&lt;T&gt; s) { fetcher = f; parser = p; store = s; }
+
+  void run(List&lt;String&gt; urls) {
+    int records = 0, failed = 0;
+    for (String url : urls) {
+      try {
+        List&lt;T&gt; found = parser.parse(fetcher.fetch(url), url);
+        store.save(found);
+        records += found.size();
+      } catch (Exception e) {
+        failed++;
+        System.err.println("ERROR " + url + ": " + e.getMessage());
+      }
+    }
+    System.out.printf("%d pages, %d records, %d errors%n", urls.size(), records, failed);
+  }
+}
+
+public class Main {
+  public static void main(String[] args) {
+    String list = "https://bookshelf.example/books?page=";
+    Store&lt;Book&gt; console = books -&gt; books.stream().limit(2).forEach(System.out::println);
+    new Scraper&lt;&gt;(new PoliteFetcher("CourseBot/1.0", 1000), new ListParser(), console)
+        .run(List.of(list + 1, list + 2, list + 77));
+  }
+}</pre></div>
+<p>The store here is a lambda of one line that prints two records. Tomorrow <code>new CsvStore("books.csv")</code> will take its place and no other line will change. <code>Scraper</code> does not even know which site it is dealing with.</p>
+<div class="callout note" data-label="Pass it in through the constructor">
+<p><code>Scraper</code> does not create its parts, it <strong>is given them</strong>. This is called “dependency injection”, but the idea is plain: whoever uses a part does not choose it. That is why we can pass a fake part in a test (<a href="testing.en.html">topic 16</a>).</p>
+</div>
+<h2 id="settings">Settings outside the code</h2>
+<p>The delay, the page limit, the file name, the User-Agent: changing them should not need a new compilation. The simplest way is a file of <code>name=value</code> lines. Secrets such as a password do not belong in the file either; they are read from an environment variable and <strong>never committed to a repository</strong>.</p>
+<div data-widget="java" data-title="Reading a file of name=value lines" data-files="ayar.txt=# kitaplik.example|bekleme=1000|sinir = 5||ajan=DersBot/1.0"><pre>import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+
+public class Main {
+  static Map&lt;String, String&gt; settings(Path file) throws IOException {
+    Map&lt;String, String&gt; out = new TreeMap&lt;&gt;();
+    for (String line : Files.readAllLines(file)) {
+      line = line.strip();
+      if (line.isEmpty() || line.startsWith("#")) continue;
+      String[] p = line.split("=", 2);
+      out.put(p[0].strip(), p[1].strip());
+    }
+    return out;
+  }
+
+  public static void main(String[] args) throws IOException {
+    Map&lt;String, String&gt; s = settings(Path.of("ayar.txt"));
+    System.out.println(s);
+    System.out.println(Integer.parseInt(s.getOrDefault("sinir", "100")) * 2);
+  }
+}</pre></div>
+<h2 id="log">The log: a story to read in the morning</h2>
+<p>The program runs at night and you look in the morning. From the log you should be able to answer three questions <strong>within a minute</strong>: Did it finish? How many records came? What went wrong? Every line should have the time, the level and the <strong>address</strong>.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Level</th><th>What to write</th><th>Example</th></tr></thead><tbody><tr><td>INFO</td><td>start, end, summary</td><td><code>5 pages, 40 records, 0 errors, 5.6 s</code></td></tr><tr><td>WARN</td><td>the program goes on, but have a look</td><td><code>no price: /book/103…</code></td></tr><tr><td>ERROR</td><td>a page or a job was lost</td><td><code>500, 4 attempts: /book/117…</code></td></tr></tbody></table></div>
+<p>In a real project use <code>java.util.logging</code> or SLF4J; date, level and writing to a file come ready. Do not write personal data or passwords into the log.</p>
+<div class="quiz" data-answer="4">
+<p>What is the real drawback of calling <code>Jsoup.connect(url).get()</code> inside <code>ListParser</code>?</p>
+<ol>
+<li data-why="The same library is used anyway.">jsoup is slow</li>
+<li data-why="It compiles and runs.">Java does not allow it</li>
+<li data-why="It gets shorter; length is not the problem.">The code grows by two lines</li>
+<li>The parser can no longer be tried without the network, and the delay and the retries are bypassed</li>
+</ol>
+<div class="explain">When two jobs enter one part, you lose the chance to change and to test them separately.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>Write a <strong>decorator</strong>: a class that is a <code>Fetcher</code> itself, calls the fetcher it was given, but never asks for the same address twice. <code>Scraper</code> will not know the difference.</p>
+<div data-widget="exercise" data-name="layers"><pre class="start">import java.util.*;
+
+interface Fetcher { String fetch(String url) throws Exception; }
+
+class CachingFetcher implements Fetcher {
+  CachingFetcher(Fetcher inner) {
+  }
+
+  public String fetch(String url) throws Exception {
+    return null;
+  }
+}</pre><pre class="tests">    List&lt;String&gt; asked = new ArrayList&lt;&gt;();
+    Fetcher f = new CachingFetcher(u -&gt; { asked.add(u); if (u.endsWith("x")) throw new IllegalStateException("503"); return "&lt;" + u + "&gt;"; });
+    check("passes the content on", "&lt;/a&gt;", () -&gt; f.fetch("/a"));
+    check("the same the second time", "&lt;/a&gt;", () -&gt; f.fetch("/a"));
+    check("another address", "&lt;/b&gt;", () -&gt; f.fetch("/b"));
+    check("the inner one was called twice", "[/a, /b]", () -&gt; asked.toString());
+    fails("an error passes through", IllegalStateException.class, () -&gt; f.fetch("/x"));
+    fails("an error is not cached", IllegalStateException.class, () -&gt; f.fetch("/x"));
+    check("a failed address is asked again", 4, () -&gt; asked.size());</pre><pre class="solution">import java.util.*;
+
+interface Fetcher { String fetch(String url) throws Exception; }
+
+class CachingFetcher implements Fetcher {
+  private final Fetcher inner;
+  private final Map&lt;String, String&gt; pages = new HashMap&lt;&gt;();
+
+  CachingFetcher(Fetcher inner) { this.inner = inner; }
+
+  public String fetch(String url) throws Exception {
+    String page = pages.get(url);
+    if (page == null) {
+      page = inner.fetch(url);
+      pages.put(url, page);
+    }
+    return page;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="layers"></div>
+
+</div></main>
+</body>
+</html>

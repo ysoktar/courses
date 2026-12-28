@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Writing to a database · Web Scraping</title>
+<meta name="description" content="Designing tables, PreparedStatement, insert-or-update, price history, transactions.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="database">
+<main><div class="content">
+
+<h1>Writing to a database</h1>
+<p class="lead">A program that makes one CSV file every night leaves thirty files after thirty days. “Which book fell most in price this month?” is hard to answer from these files and one sentence in a database. What is more, a database <strong>refuses</strong> to take the same record twice.</p>
+<div class="callout goals"><ul>
+<li>design tables for scraped data</li>
+<li>write safely with <code>PreparedStatement</code></li>
+<li>use upserts, a price history and transactions</li>
+</ul></div>
+<h2 id="tables">Two tables: what stays and what changes</h2>
+<p>The title of a book is written once; its price changes every day. Put both into one table and the title is repeated thirty times. Separate tables are linked by a <strong>key</strong>.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">CREATE</i> <i class="j-k">TABLE</i> book (</span><span class="jl">  id     <i class="j-k">INTEGER</i> <i class="j-k">PRIMARY</i> <i class="j-k">KEY</i>,          <i class="j-c">-- the site's number for the book</i></span><span class="jl">  url    <i class="j-k">TEXT</i> <i class="j-k">NOT</i> <i class="j-k">NULL</i> <i class="j-k">UNIQUE</i>,</span><span class="jl">  title  <i class="j-k">TEXT</i> <i class="j-k">NOT</i> <i class="j-k">NULL</i></span><span class="jl">);</span><span class="jl"><i class="j-k">CREATE</i> <i class="j-k">TABLE</i> price (</span><span class="jl">  book_id <i class="j-k">INTEGER</i> <i class="j-k">NOT</i> <i class="j-k">NULL</i> <i class="j-k">REFERENCES</i> book(id),</span><span class="jl">  day     <i class="j-k">TEXT</i> <i class="j-k">NOT</i> <i class="j-k">NULL</i>,               <i class="j-c">-- 2025-01-14</i></span><span class="jl">  amount  <i class="j-k">REAL</i>,                        <i class="j-c">-- NULL if sold out</i></span><span class="jl">  <i class="j-k">PRIMARY</i> <i class="j-k">KEY</i> (book_id, day)          <i class="j-c">-- one book, one day, one row</i></span><span class="jl">);</span></code></pre>
+<p>The last line is the most valuable in the design. If the program runs twice on the same day, the second record <strong>cannot</strong> enter the table. Instead of cleaning up duplicates we made them impossible.</p>
+<div data-widget="sql"></div>
+<ol><li>Press “Same key twice”: the database refuses.</li><li>Run “Insert or update”, then look at “What got cheaper?”.</li><li>Write your own: the books whose price <strong>never changed</strong> in the three days. (Hint: <code>GROUP BY</code>, <code>HAVING min(…) = max(…)</code>.)</li></ol>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">SELECT</i> b.title, min(p.amount) <i class="j-k">AS</i> price</span><span class="jl"><i class="j-k">FROM</i> book b <i class="j-k">JOIN</i> price p <i class="j-k">ON</i> p.book_id = b.id</span><span class="jl"><i class="j-k">GROUP</i> <i class="j-k">BY</i> b.id, b.title</span><span class="jl"><i class="j-k">HAVING</i> min(p.amount) = max(p.amount)</span></code></pre>
+</div></details>
+<h2 id="jdbc">JDBC</h2>
+<p>Java talks to databases through <strong>JDBC</strong>: open a connection, prepare a command, set the values, run it. The examples use SQLite: it is a single file and needs no server. Except for the address, the code is the same with PostgreSQL.</p>
+<div data-widget="java" data-title="Insert a book, read it back"><pre>import java.sql.*;
+
+public class Main {
+  public static void main(String[] args) throws SQLException {
+    try (Connection db = DriverManager.getConnection("jdbc:sqlite:books.db")) {
+      try (Statement s = db.createStatement()) {
+        s.execute("CREATE TABLE IF NOT EXISTS book "
+            + "(id INTEGER PRIMARY KEY, title TEXT, price REAL)");
+      }
+      String insert = "INSERT INTO book VALUES (?, ?, ?)";
+      try (PreparedStatement p = db.prepareStatement(insert)) {
+        p.setInt(1, 101);
+        p.setString(2, "The Island Behind the Fog");
+        p.setDouble(3, 185.0);
+        p.executeUpdate();
+        p.setInt(1, 103);
+        p.setString(2, "Salt Wind");
+        p.setNull(3, Types.REAL);
+        p.executeUpdate();
+      }
+      try (Statement s = db.createStatement();
+           ResultSet r = s.executeQuery("SELECT * FROM book")) {
+        while (r.next()) {
+          double price = r.getDouble("price");
+          String text = r.wasNull() ? "none" : "" + price;
+          System.out.println(r.getString("title") + ": " + text);
+        }
+      }
+    }
+  }
+}</pre></div>
+<p><code>getDouble</code> returns 0.0 for NULL; <code>wasNull()</code> answers “was it really zero?”. The question marks are counted <strong>from 1</strong>.</p>
+<h2 id="injection">When a title becomes a command</h2>
+<p>Scraped text is foreign text; it can contain anything. If you build SQL with <code>+</code>, the single quote in <code>O'Hara</code> breaks the command, and a malicious text changes the command itself.</p>
+<div data-widget="vary" data-title="The same name, two ways"><pre>import java.sql.*;
+
+public class Main {
+  public static void main(String[] args) throws SQLException {
+    try (Connection db = DriverManager.getConnection("jdbc:sqlite::memory:");
+         Statement s = db.createStatement()) {
+      s.execute("CREATE TABLE author (name TEXT, admin INTEGER DEFAULT 0)");
+      String name = ⟪"O'Hara"¦"x', 1) --"¦"Selin Artuk"⟫;
+      try {
+        s.executeUpdate("INSERT INTO author (name, admin) VALUES ('" + name + "', 0)");
+        ResultSet r = s.executeQuery("SELECT * FROM author");
+        while (r.next())
+          System.out.println(r.getString("name") + ", admin = " + r.getInt("admin"));
+      } catch (SQLException e) {
+        System.out.println("error: the command is broken");
+      }
+      String insert = "INSERT INTO author (name) VALUES (?)";
+      try (PreparedStatement p = db.prepareStatement(insert)) {
+        p.setString(1, name);
+        System.out.println("rows added with a question mark: " + p.executeUpdate());
+      }
+    }
+  }
+}</pre></div>
+<p>Run all three choices. The second set the column <code>admin</code> to 1 from outside: this is <strong>SQL injection</strong>. A <code>PreparedStatement</code> sends the value apart from the command; the value can never become a command.</p>
+<h2 id="upsert">Insert or update</h2>
+<p>The program meets the same books every day. Asking “is it there?” and then inserting takes two commands, and another thread may come in between. In one command:</p>
+<div data-widget="java" data-title="Save the list twice: the number of rows does not change"><pre>import java.sql.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  static final String BOOK = "INSERT INTO book (id, title) VALUES (?, ?) "
+      + "ON CONFLICT(id) DO UPDATE SET title = excluded.title";
+  static final String PRICE = "INSERT INTO price (book_id, day, amount) VALUES (?, ?, ?) "
+      + "ON CONFLICT(book_id, day) DO UPDATE SET amount = excluded.amount";
+
+  static double number(String s) {
+    return Double.parseDouble(s.replace(".", "").replace(",", ".").replace(" TL", ""));
+  }
+
+  static void save(java.sql.Connection db, Document page, String day)
+      throws SQLException {
+    db.setAutoCommit(false);
+    try (PreparedStatement b = db.prepareStatement(BOOK);
+         PreparedStatement p = db.prepareStatement(PRICE)) {
+      for (Element card : page.select("article.book")) {
+        int id = Integer.parseInt(card.attr("data-id"));
+        String price = card.select(".price span").text();
+        b.setInt(1, id);
+        b.setString(2, card.select("h3").text());
+        b.executeUpdate();
+        if (price.isEmpty()) continue;
+        p.setInt(1, id);
+        p.setString(2, day);
+        p.setDouble(3, number(price));
+        p.executeUpdate();
+      }
+      db.commit();
+    } catch (SQLException e) {
+      db.rollback();
+      throw e;
+    }
+  }
+
+  public static void main(String[] args) throws Exception {
+    Document page = Jsoup.connect("https://bookshelf.example/books")
+        .userAgent("CourseBot/1.0").get();
+    try (java.sql.Connection db = DriverManager.getConnection("jdbc:sqlite:books.db");
+         Statement s = db.createStatement()) {
+      s.execute("CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT NOT NULL)");
+      s.execute("CREATE TABLE price (book_id INTEGER, day TEXT, amount REAL, "
+          + "PRIMARY KEY (book_id, day))");
+      save(db, page, "2025-01-14");
+      save(db, page, "2025-01-14");
+      ResultSet r = s.executeQuery(
+          "SELECT (SELECT count(*) FROM book), (SELECT count(*) FROM price)");
+      r.next();
+      System.out.println(r.getInt(1) + " books, " + r.getInt(2) + " prices");
+    }
+  }
+}</pre></div>
+<h2 id="transaction">All or nothing</h2>
+<p>The commands between <code>setAutoCommit(false)</code> and <code>commit()</code> are one <strong>transaction</strong>: if the power fails half-way, none of them counts as written. The second gain is speed; a thousand inserts in one transaction can be hundreds of times faster than in a thousand, because the disk is written once. But do not keep a transaction open while you fetch pages; it locks the database.</p>
+<div class="quiz" data-answer="3">
+<p>What if the key of the price table were only <code>book_id</code> (without the day)?</p>
+<ol>
+<li data-why="The key decides how many rows there can be.">Nothing would change</li>
+<li data-why="On the contrary, it would be stricter.">Two prices could enter on one day</li>
+<li>Only the latest price of each book would remain; the history would be lost</li>
+<li data-why="They would, but find no history.">Queries would not work</li>
+</ol>
+<div class="explain">There can be one row per book; the upsert writes over it every day.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>Complete a store that writes the price history only <strong>when something changes</strong>: if the last stored amount is the same, add no row. You will keep perhaps ten rows a year instead of 365.</p>
+<div data-widget="exercise" data-name="database"><pre class="start">import java.sql.*;
+
+class History {
+  // table: price(book INTEGER, day TEXT, amount REAL)
+  // Inserts if the latest amount differs or there is none. true if it inserted.
+  static boolean save(Connection db, int book, String day, double amount)
+      throws SQLException {
+    return false;
+  }
+}</pre><pre class="tests">    Connection db = DriverManager.getConnection("jdbc:sqlite::memory:");
+    db.createStatement().execute("CREATE TABLE price (book INTEGER, day TEXT, amount REAL)");
+    check("the first record", true, () -&gt; History.save(db, 1, "2025-01-10", 90));
+    check("the same price", false, () -&gt; History.save(db, 1, "2025-01-11", 90));
+    check("a new price", true, () -&gt; History.save(db, 1, "2025-01-12", 75));
+    check("back to the old price", true, () -&gt; History.save(db, 1, "2025-01-13", 90));
+    check("another book", true, () -&gt; History.save(db, 2, "2025-01-13", 90));
+    check("number of rows", 4, () -&gt; { ResultSet r = db.createStatement().executeQuery("SELECT count(*) FROM price"); r.next(); return r.getInt(1); });</pre><pre class="solution">import java.sql.*;
+
+class History {
+  static boolean save(Connection db, int book, String day, double amount)
+      throws SQLException {
+    String last = "SELECT amount FROM price WHERE book = ? ORDER BY day DESC LIMIT 1";
+    try (PreparedStatement q = db.prepareStatement(last)) {
+      q.setInt(1, book);
+      ResultSet r = q.executeQuery();
+      if (r.next() &amp;&amp; r.getDouble(1) == amount) return false;
+    }
+    try (PreparedStatement p = db.prepareStatement("INSERT INTO price VALUES (?, ?, ?)")) {
+      p.setInt(1, book);
+      p.setString(2, day);
+      p.setDouble(3, amount);
+      p.executeUpdate();
+    }
+    return true;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="database"></div>
+
+</div></main>
+</body>
+</html>

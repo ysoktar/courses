@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scraping exercises · Web Scraping</title>
+<meta name="description" content="Twelve exercises checked by tests, with hints and solutions.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="projects">
+<main><div class="content">
+
+<h1>Scraping exercises</h1>
+<p class="lead">The exercises on the topic pages test one idea; these combine several. The tests are full of oddities from real life: missing fields, two prices, endless lists. Three of them really connect to the practice web.</p>
+<div class="callout key" data-label="How to work">
+<ol><li>Read the names of the tests; they are the list of what is wanted.</li><li>Write the smallest piece that passes one test, run it, go on to the next.</li><li>When stuck, try for <strong>20 minutes</strong> yourself; then open the hint, and the solution last. Write it again from scratch the next day.</li></ol>
+</div>
+<h2 id="permission">1 · A reader for robots.txt</h2>
+<p><span class="small muted">Topic 4 · medium</span></p><p>Given the text of a robots.txt and a path, say whether it is allowed. If there is a group for the name of your bot, only that one counts, otherwise the group <code>*</code>. The longest rule that fits wins. You may ignore wildcards.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>While reading the lines keep track of “does the current group belong to me or to the star?” and put the rules into two lists. At the end look at your own list if you have one, otherwise at the star. “There is a group without rules” and “there is no group” are different things.</p>
+</div></details>
+<div data-widget="exercise" data-name="robots"><pre class="start">import java.util.*;
+
+class Robots {
+  private final String text, bot;
+
+  Robots(String text, String bot) {
+    this.text = text;
+    this.bot = bot;
+  }
+
+  boolean allows(String path) {
+    return true;
+  }
+}</pre><pre class="tests">    String a = "User-agent: *\nDisallow: /ara\nDisallow: /kitap/\nAllow: /kitap/yeni\n\nUser-agent: DersBot\nDisallow: /hesap\n";
+    check("no rule", true, () -&gt; new Robots(a, "X").allows("/liste"));
+    check("forbidden", false, () -&gt; new Robots(a, "X").allows("/ara?q=1"));
+    check("the longer rule wins", true, () -&gt; new Robots(a, "X").allows("/kitap/yeni/3"));
+    check("the shorter rule", false, () -&gt; new Robots(a, "X").allows("/kitap/7"));
+    check("my own group", false, () -&gt; new Robots(a, "DersBot").allows("/hesap"));
+    check("the star no longer counts", true, () -&gt; new Robots(a, "DersBot").allows("/ara"));
+    check("an empty Disallow means free", true, () -&gt; new Robots("User-agent: *\nDisallow:\n", "X").allows("/a"));
+    check("comments and capitals", false, () -&gt; new Robots("USER-AGENT: *  # x\nDISALLOW: /a # y\n", "X").allows("/a"));
+    check("an empty file", true, () -&gt; new Robots("", "X").allows("/a"));</pre><pre class="solution">import java.util.*;
+
+class Robots {
+  private final List&lt;String[]&gt; rules;
+
+  Robots(String text, String bot) {
+    List&lt;String[]&gt; mine = null, star = new ArrayList&lt;&gt;(), now = null;
+    for (String line : text.split("\n")) {
+      int hash = line.indexOf('#'), colon = line.indexOf(':');
+      if (hash &gt;= 0 &amp;&amp; hash &lt; colon || colon &lt; 0) continue;
+      String key = line.substring(0, colon).strip().toLowerCase();
+      String value = (hash &lt; 0 ? line.substring(colon + 1) : line.substring(colon + 1, hash)).strip();
+      if (key.equals("user-agent")) {
+        if (value.equalsIgnoreCase(bot)) now = mine = mine == null ? new ArrayList&lt;&gt;() : mine;
+        else now = value.equals("*") ? star : null;
+      } else if (now != null &amp;&amp; !value.isEmpty()) now.add(new String[] {key, value});
+    }
+    rules = mine != null ? mine : star;
+  }
+
+  boolean allows(String path) {
+    String[] best = null;
+    for (String[] r : rules)
+      if (path.startsWith(r[1]) &amp;&amp; (best == null || r[1].length() &gt; best[1].length())) best = r;
+    return best == null || best[0].equals("allow");
+  }
+}</pre></div>
+<h2 id="parsing">2 · A table of contents</h2>
+<p><span class="small muted">Topics 3 and 6 · easy</span></p><p>From the headings <code>h1</code>, <code>h2</code> and <code>h3</code> of a page make an indented table of contents: two spaces per level. Leave out empty headings.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>A selector with commas gives the matches in the order of the page. The level is the second character of <code>tagName()</code>. For spaces use <code>" ".repeat(n)</code>.</p>
+</div></details>
+<div data-widget="exercise" data-name="contents"><pre class="start">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Contents {
+  static List&lt;String&gt; of(String html) {
+    return List.of();
+  }
+}</pre><pre class="tests">    check("three levels", List.of("A", "  B", "    C", "  D"), () -&gt; Contents.of("&lt;h1&gt;A&lt;/h1&gt;&lt;h2&gt;B&lt;/h2&gt;&lt;h3&gt;C&lt;/h3&gt;&lt;p&gt;x&lt;/p&gt;&lt;h2&gt;D&lt;/h2&gt;"));
+    check("inner elements", List.of("A b"), () -&gt; Contents.of("&lt;h1&gt;A &lt;a href=#&gt;b&lt;/a&gt;&lt;/h1&gt;"));
+    check("an empty heading", List.of("A"), () -&gt; Contents.of("&lt;h1&gt;A&lt;/h1&gt;&lt;h2&gt; &lt;/h2&gt;"));
+    check("nested boxes", List.of("  B", "  C"), () -&gt; Contents.of("&lt;div&gt;&lt;section&gt;&lt;h2&gt;B&lt;/h2&gt;&lt;/section&gt;&lt;/div&gt;&lt;h2&gt;C&lt;/h2&gt;"));
+    check("h4 does not count", 0, () -&gt; Contents.of("&lt;h4&gt;x&lt;/h4&gt;").size());</pre><pre class="solution">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Contents {
+  static List&lt;String&gt; of(String html) {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    for (Element h : Jsoup.parse(html).select("h1, h2, h3")) {
+      int level = h.tagName().charAt(1) - '1';
+      if (!h.text().isBlank()) out.add("  ".repeat(level) + h.text());
+    }
+    return out;
+  }
+}</pre></div>
+<h2 id="selectors">3 · An item card</h2>
+<p><span class="small muted">Topics 6–8 · medium</span></p><p>Make an <code>Item</code> record from a card of the shop. If there is a sale, the new price counts; if it is sold out, the price is <code>null</code>. The discount is 0 if there is none, otherwise rounded to the nearest whole per cent.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>First write a small method that turns a price text into a number and use it twice: for <code>.price span</code> and <code>.price del</code>. The discount: <code>Math.round(100 * (old − now) / old)</code>.</p>
+</div></details>
+<div data-widget="exercise" data-name="card"><pre class="start">import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+record Item(String title, Double price, int discount) {}
+
+class Cards {
+  // &lt;article&gt;&lt;h3&gt;Title&lt;/h3&gt;
+  // &lt;p class="price"&gt;&lt;del&gt;240,00 TL&lt;/del&gt; &lt;span&gt;185,00 TL&lt;/span&gt;&lt;/p&gt;&lt;/article&gt;
+  static Item read(Element card) {
+    return null;
+  }
+}</pre><pre class="tests">    java.util.function.Function&lt;String, Item&gt; r = h -&gt; Cards.read(Jsoup.parse("&lt;article&gt;" + h + "&lt;/article&gt;").selectFirst("article"));
+    check("a plain price", new Item("A", 160.0, 0), () -&gt; r.apply("&lt;h3&gt;A&lt;/h3&gt;&lt;p class=price&gt;&lt;span&gt;160,00 TL&lt;/span&gt;&lt;/p&gt;"));
+    check("a sale", new Item("B", 185.0, 23), () -&gt; r.apply("&lt;h3&gt;B&lt;/h3&gt;&lt;p class=price&gt;&lt;del&gt;240,00 TL&lt;/del&gt; &lt;span&gt;185,00 TL&lt;/span&gt;&lt;/p&gt;"));
+    check("thousands separator", new Item("C", 1249.9, 0), () -&gt; r.apply("&lt;h3&gt;C&lt;/h3&gt;&lt;p class=price&gt;&lt;span&gt;1.249,90 TL&lt;/span&gt;&lt;/p&gt;"));
+    check("sold out", new Item("D", null, 0), () -&gt; r.apply("&lt;h3&gt;D&lt;/h3&gt;&lt;p class=state&gt;-&lt;/p&gt;"));
+    check("a title with a link", "E f", () -&gt; r.apply("&lt;h3&gt;&lt;a href=/5&gt;E &lt;i&gt;f&lt;/i&gt;&lt;/a&gt;&lt;/h3&gt;").title());</pre><pre class="solution">import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+record Item(String title, Double price, int discount) {}
+
+class Cards {
+  static Item read(Element card) {
+    Double now = number(card, ".price span"), old = number(card, ".price del");
+    int discount = now == null || old == null ? 0 : (int) Math.round(100 * (old - now) / old);
+    return new Item(card.select("h3").text(), now, discount);
+  }
+
+  static Double number(Element card, String query) {
+    String s = card.select(query).text();
+    if (s.isEmpty()) return null;
+    return Double.valueOf(s.replace(" TL", "").replace(".", "").replace(",", "."));
+  }
+}</pre></div>
+<h2 id="cleaning">4 · A muddle of dates</h2>
+<p><span class="small muted">Topic 8 · medium</span></p><p>Bring dates from different sites into one format, <code>2025-01-14</code>. There are four formats; for anything you do not recognise return <code>null</code>, and <strong>do not guess</strong>.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>One regular expression for each format: <code>(\d{4})-(\d\d)-(\d\d)</code>, <code>(\d{1,2})[./](\d{1,2})[./](\d{4})</code>, <code>(\d{1,2}) (\S+) (\d{4})</code>. Look the month up in a list; <code>indexOf</code> gives −1 if it is not there. At the end <code>LocalDate.of(…)</code> refuses days that do not exist (31 February).</p>
+</div></details>
+<div data-widget="exercise" data-name="dates"><pre class="start">import java.time.*;
+import java.util.*;
+import java.util.regex.*;
+
+class Dates {
+  static final List&lt;String&gt; MONTHS = List.of("january", "february", "march", "april", "may",
+      "june", "july", "august", "september", "october", "november", "december");
+
+  // "2025-01-14", "14.01.2025", "14/1/2025", "14 January 2025"
+  static String iso(String s) {
+    return null;
+  }
+}</pre><pre class="tests">    check("already right", "2025-01-14", () -&gt; Dates.iso("2025-01-14"));
+    check("with points", "2025-01-14", () -&gt; Dates.iso("14.01.2025"));
+    check("slashes, one digit", "2025-01-04", () -&gt; Dates.iso("4/1/2025"));
+    check("with the name of the month", "2024-08-05", () -&gt; Dates.iso(" 5 August 2024 "));
+    check("a day that does not exist", null, () -&gt; Dates.iso("31.02.2025"));
+    check("not a month", null, () -&gt; Dates.iso("5 Sunday 2024"));
+    check("not a date", null, () -&gt; Dates.iso("yesterday"));</pre><pre class="solution">import java.time.*;
+import java.util.*;
+import java.util.regex.*;
+
+class Dates {
+  static final List&lt;String&gt; MONTHS = List.of("january", "february", "march", "april", "may",
+      "june", "july", "august", "september", "october", "november", "december");
+
+  static String iso(String s) {
+    s = s.strip();
+    Matcher a = Pattern.compile("(\\d{4})-(\\d\\d)-(\\d\\d)").matcher(s);
+    if (a.matches()) return date(a.group(1), number(a.group(2)), a.group(3));
+    Matcher b = Pattern.compile("(\\d{1,2})[./](\\d{1,2})[./](\\d{4})").matcher(s);
+    if (b.matches()) return date(b.group(3), number(b.group(2)), b.group(1));
+    Matcher c = Pattern.compile("(\\d{1,2}) (\\S+) (\\d{4})").matcher(s);
+    if (c.matches()) return date(c.group(3), MONTHS.indexOf(c.group(2).toLowerCase()) + 1, c.group(1));
+    return null;
+  }
+
+  static int number(String s) { return Integer.parseInt(s); }
+
+  static String date(String year, int month, String day) {
+    try {
+      return LocalDate.of(number(year), month, number(day)).toString();
+    } catch (DateTimeException e) {
+      return null;
+    }
+  }
+}</pre></div>
+<h2 id="tables">5 · Records from any table</h2>
+<p><span class="small muted">Topic 9 · medium</span></p><p>Turn any table into a list of maps “heading → value”. “–” and empty cells do <strong>not</strong> enter the map. Rows whose number of cells differs from the number of headings (subtotals, notes) are skipped.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>The headings are the <code>th</code> elements of <code>select("tr").first()</code>. Then come the rows <code>tr:has(td)</code>. Use a <code>LinkedHashMap</code> to keep the order.</p>
+</div></details>
+<div data-widget="exercise" data-name="table"><pre class="start">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+import org.jsoup.select.*;
+
+class Table {
+  static List&lt;Map&lt;String, String&gt;&gt; read(String html) {
+    return List.of();
+  }
+}</pre><pre class="tests">    String t = "&lt;table&gt;&lt;tr&gt;&lt;th&gt;City&lt;/th&gt;&lt;th&gt;°C&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;Sinop&lt;/td&gt;&lt;td&gt;9&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;Van&lt;/td&gt;&lt;td&gt;–&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td colspan=2&gt;a note&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;";
+    check("the first record", "{City=Sinop, °C=9}", () -&gt; Table.read(t).get(0).toString());
+    check("a missing value", "{City=Van}", () -&gt; Table.read(t).get(1).toString());
+    check("the note is skipped", 2, () -&gt; Table.read(t).size());
+    check("headings only", 0, () -&gt; Table.read("&lt;table&gt;&lt;tr&gt;&lt;th&gt;A&lt;/th&gt;&lt;/tr&gt;&lt;/table&gt;").size());
+    check("no table", 0, () -&gt; Table.read("&lt;p&gt;x&lt;/p&gt;").size());</pre><pre class="solution">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+import org.jsoup.select.*;
+
+class Table {
+  static List&lt;Map&lt;String, String&gt;&gt; read(String html) {
+    List&lt;Map&lt;String, String&gt;&gt; out = new ArrayList&lt;&gt;();
+    Document d = Jsoup.parse(html);
+    List&lt;String&gt; heads = d.select("tr th").eachText();
+    for (Element row : d.select("tr:has(td)")) {
+      Elements cells = row.select("td");
+      if (cells.size() != heads.size()) continue;
+      Map&lt;String, String&gt; record = new LinkedHashMap&lt;&gt;();
+      for (int i = 0; i &lt; cells.size(); i++) {
+        String value = cells.get(i).text();
+        if (!value.isEmpty() &amp;&amp; !value.equals("–")) record.put(heads.get(i), value);
+      }
+      out.add(record);
+    }
+    return out;
+  }
+}</pre></div>
+<h2 id="pagination">6 · The whole shop</h2>
+<p><span class="small muted">Topics 5–10 · medium · on the practice web</span></p><p>Go through the whole list of the shop and sort the books in stock from cheap to dear. Give your <code>User-Agent</code> and wait one second between requests: the last test measures the time.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>The list has <code>a.next</code>; on the last page it is missing. Sold-out cards have the class <code>sold-out</code>. The method is called several times; going through the list each time is fine.</p>
+</div></details>
+<div data-widget="exercise" data-name="shop"><pre class="start">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Shop {
+  static final String LIST = "https://bookshelf.example/books";
+
+  record Book(String title, double price) {}
+
+  static List&lt;Book&gt; cheapestFirst() throws Exception {
+    return List.of();
+  }
+}</pre><pre class="tests">    long start = System.currentTimeMillis();
+    List&lt;Shop.Book&gt; all = Shop.cheapestFirst();
+    long took = System.currentTimeMillis() - start;
+    check("the cheapest", "The Empty Chair", () -&gt; all.get(0).title());
+    check("its price", 64.0, () -&gt; all.get(0).price());
+    check("no sold-out books", false, () -&gt; all.stream().anyMatch(b -&gt; b.title().equals("Salt Wind")));
+    check("sorted", true, () -&gt; { for (int i = 1; i &lt; all.size(); i++) if (all.get(i).price() &lt; all.get(i - 1).price()) return false; return all.size() &gt; 30; });
+    check("no hurry", true, () -&gt; took &gt;= 4000);</pre><pre class="solution">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Shop {
+  static final String LIST = "https://bookshelf.example/books";
+
+  record Book(String title, double price) {}
+
+  static List&lt;Book&gt; cheapestFirst() throws Exception {
+    List&lt;Book&gt; out = new ArrayList&lt;&gt;();
+    String url = LIST;
+    while (url != null) {
+      Document page = Jsoup.connect(url).userAgent("CourseBot/1.0").get();
+      for (Element card : page.select("article.book:not(.sold-out)"))
+        out.add(new Book(card.select("h3").text(), number(card.select(".price span").text())));
+      Element next = page.selectFirst("a.next");
+      url = next == null ? null : next.absUrl("href");
+      if (url != null) Thread.sleep(1000);
+    }
+    out.sort(Comparator.comparingDouble(Book::price));
+    return out;
+  }
+
+  static double number(String s) {
+    return Double.parseDouble(s.replace(" TL", "").replace(".", "").replace(",", "."));
+  }
+}</pre></div>
+<h2 id="crawling">7 · One address for each page</h2>
+<p><span class="small muted">Topic 11 · medium</span></p><p>Bring the different spellings of a page down to one address: scheme and host in lower case, no <code>#…</code>, no parameters that begin with <code>utm_</code>, the remaining parameters sorted by name, no <code>/</code> at the end (except for the root).</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p><code>URI.create(s)</code> gives you <code>getScheme()</code>, <code>getHost()</code>, <code>getPath()</code> and <code>getQuery()</code>; the query is <code>null</code> if there is none. Split the parameters at <code>&amp;</code>, filter, sort and join them again. Leave the letters of the path alone.</p>
+</div></details>
+<div data-widget="exercise" data-name="address"><pre class="start">import java.net.URI;
+import java.util.*;
+
+class Address {
+  static String normal(String url) {
+    return url;
+  }
+}</pre><pre class="tests">    check("host in capitals", "https://a.example/X", () -&gt; Address.normal("HTTPS://A.Example/X"));
+    check("a fragment", "https://a.example/x", () -&gt; Address.normal("https://a.example/x#son"));
+    check("order of parameters", "https://a.example/x?a=1&amp;b=2", () -&gt; Address.normal("https://a.example/x?b=2&amp;a=1"));
+    check("a tracking parameter", "https://a.example/x?s=3", () -&gt; Address.normal("https://a.example/x?utm_source=q&amp;s=3"));
+    check("tracking only", "https://a.example/x", () -&gt; Address.normal("https://a.example/x?utm_medium=mail"));
+    check("a slash at the end", "https://a.example/x", () -&gt; Address.normal("https://a.example/x/"));
+    check("the root", "https://a.example/", () -&gt; Address.normal("https://a.example/"));</pre><pre class="solution">import java.net.URI;
+import java.util.*;
+
+class Address {
+  static String normal(String url) {
+    URI u = URI.create(url);
+    String path = u.getPath().isEmpty() ? "/" : u.getPath();
+    if (path.length() &gt; 1 &amp;&amp; path.endsWith("/")) path = path.substring(0, path.length() - 1);
+    List&lt;String&gt; keep = new ArrayList&lt;&gt;();
+    if (u.getQuery() != null)
+      for (String p : u.getQuery().split("&amp;")) if (!p.startsWith("utm_")) keep.add(p);
+    Collections.sort(keep);
+    String query = keep.isEmpty() ? "" : "?" + String.join("&amp;", keep);
+    return u.getScheme().toLowerCase() + "://" + u.getHost().toLowerCase() + path + query;
+  }
+}</pre></div>
+<h2 id="errors">8 · A patient fetcher</h2>
+<p><span class="small muted">Topics 12 and 13 · hard</span></p><p>Write a class that wraps another fetcher and tries again after errors that pass. The waits are 1, 2, 4… seconds; if the server gave a <code>retryAfter</code>, that is used. At most <code>max</code> attempts. 4xx (except 429) are never tried again. Do not sleep: waiting is the job of the <code>Clock</code> you are given.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>The loop goes from 1 to <code>max</code>. In the <code>catch</code> first ask “should I give up?”: if it was the last attempt or the code is permanent, throw the same exception again. Then the wait: <code>1L &lt;&lt; (k − 1)</code>.</p>
+</div></details>
+<div data-widget="exercise" data-name="patient"><pre class="start">import java.util.*;
+
+class HttpError extends Exception {
+  final int status;
+  final Integer retryAfter;   // seconds, or null
+
+  HttpError(int status, Integer retryAfter) {
+    super("HTTP " + status);
+    this.status = status;
+    this.retryAfter = retryAfter;
+  }
+}
+
+interface Fetcher { String fetch(String url) throws HttpError; }
+
+interface Clock { void pause(long seconds); }
+
+class Patient implements Fetcher {
+  Patient(Fetcher inner, Clock clock, int max) {
+  }
+
+  public String fetch(String url) throws HttpError {
+    return null;
+  }
+}</pre><pre class="tests">    List&lt;Long&gt; waits = new ArrayList&lt;&gt;();
+    Iterator&lt;Integer&gt; plan = List.of(503, 503, 429, 200, 404, 500, 500, 500, 500).iterator();
+    Fetcher server = u -&gt; { int s = plan.next(); if (s != 200) throw new HttpError(s, s == 429 ? 30 : null); return "ok"; };
+    Fetcher p = new Patient(server, waits::add, 4);
+    check("works at the fourth", "ok", () -&gt; p.fetch("/"));
+    check("the waits", "[1, 2, 30]", () -&gt; waits.toString());
+    fails("404 is not tried again", HttpError.class, () -&gt; p.fetch("/"));
+    check("no wait for a 404", 3, () -&gt; waits.size());
+    fails("gives up after four 500s", HttpError.class, () -&gt; p.fetch("/"));
+    check("three more waits", "[1, 2, 30, 1, 2, 4]", () -&gt; waits.toString());</pre><pre class="solution">import java.util.*;
+
+class HttpError extends Exception {
+  final int status;
+  final Integer retryAfter;
+
+  HttpError(int status, Integer retryAfter) {
+    super("HTTP " + status);
+    this.status = status;
+    this.retryAfter = retryAfter;
+  }
+}
+
+interface Fetcher { String fetch(String url) throws HttpError; }
+
+interface Clock { void pause(long seconds); }
+
+class Patient implements Fetcher {
+  private final Fetcher inner;
+  private final Clock clock;
+  private final int max;
+
+  Patient(Fetcher inner, Clock clock, int max) {
+    this.inner = inner;
+    this.clock = clock;
+    this.max = max;
+  }
+
+  public String fetch(String url) throws HttpError {
+    for (int k = 1; ; k++) {
+      try {
+        return inner.fetch(url);
+      } catch (HttpError e) {
+        boolean passes = e.status == 429 || e.status &gt;= 500;
+        if (k == max || !passes) throw e;
+        clock.pause(e.retryAfter != null ? e.retryAfter : 1L &lt;&lt; (k - 1));
+      }
+    }
+  }
+}</pre></div>
+<h2 id="files">9 · A CSV that grows</h2>
+<p><span class="small muted">Topic 14 · medium</span></p><p>A store that adds records to a CSV file: if there is no file it writes the headings first, otherwise it appends. Cells are escaped by the rule, <code>null</code> is an empty cell. A record whose first column was written before is <strong>not written again</strong>.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>In the constructor, if the file exists, read its lines and put the first cells into a set (the first column is always a number without commas). <code>Files.writeString(path, text, CREATE, APPEND)</code> appends.</p>
+</div></details>
+<div data-widget="exercise" data-name="csv-store"><pre class="start">import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+
+class CsvStore {
+  CsvStore(Path file, String... heads) throws IOException {
+  }
+
+  // true if it was written, false if the number is already there
+  boolean save(Object... cells) throws IOException {
+    return false;
+  }
+}</pre><pre class="tests">    Path f = Path.of("a.csv");
+    CsvStore s = new CsvStore(f, "id", "ad", "fiyat");
+    check("writes", true, () -&gt; s.save(1, "Ada", 90.5));
+    check("comma and quote", true, () -&gt; s.save(2, "5\" x, y", null));
+    check("a duplicate", false, () -&gt; s.save(1, "Ada", 80));
+    check("the file", "id,ad,fiyat\n1,Ada,90.5\n2,\"5\"\" x, y\",\n", () -&gt; Files.readString(f));
+    CsvStore again = new CsvStore(f, "id", "ad", "fiyat");
+    check("remembers after reopening", false, () -&gt; again.save(2, "x", 1));
+    check("headings once", 4, () -&gt; { again.save(3, "Son", 1); return Files.readAllLines(f).size(); });</pre><pre class="solution">import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+
+class CsvStore {
+  private final Path file;
+  private final Set&lt;String&gt; known = new HashSet&lt;&gt;();
+
+  CsvStore(Path file, String... heads) throws IOException {
+    this.file = file;
+    if (Files.exists(file))
+      for (String line : Files.readAllLines(file)) known.add(line.split(",")[0]);
+    else append((Object[]) heads);
+  }
+
+  boolean save(Object... cells) throws IOException {
+    if (!known.add(String.valueOf(cells[0]))) return false;
+    append(cells);
+    return true;
+  }
+
+  private void append(Object... cells) throws IOException {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    for (Object c : cells) out.add(cell(c));
+    Files.writeString(file, String.join(",", out) + "\n",
+        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+  }
+
+  private static String cell(Object o) {
+    if (o == null) return "";
+    String s = o.toString();
+    boolean special = s.contains(",") || s.contains("\"") || s.contains("\n");
+    return special ? "\"" + s.replace("\"", "\"\"") + "\"" : s;
+  }
+}</pre></div>
+<h2 id="database">10 · Price drops of the day</h2>
+<p><span class="small muted">Topic 15 · hard</span></p><p>From the table of the price history find the books that are cheaper on the given day than at their <strong>previous recorded</strong> price, with the biggest drop first. There may be no record for the day before: compare with the latest recorded day.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>Think in two steps: first read the prices of the day; then for each book <code>WHERE book = ? AND day &lt; ? ORDER BY day DESC LIMIT 1</code>. Prepare the second query once and use it in the loop.</p>
+</div></details>
+<div data-widget="exercise" data-name="drops"><pre class="start">import java.sql.*;
+import java.util.*;
+
+class Drops {
+  record Drop(int book, double from, double to) {}
+
+  // table: price(book INTEGER, day TEXT, amount REAL)
+  static List&lt;Drop&gt; on(Connection db, String day) throws SQLException {
+    return List.of();
+  }
+}</pre><pre class="tests">    Connection db = DriverManager.getConnection("jdbc:sqlite::memory:");
+    Statement s = db.createStatement();
+    s.execute("CREATE TABLE price (book INTEGER, day TEXT, amount REAL)");
+    s.execute("INSERT INTO price VALUES (1,'01-10',90),(1,'01-12',75),(2,'01-11',200),(2,'01-12',150),(3,'01-11',50),(3,'01-12',60),(4,'01-12',10),(1,'01-13',75),(2,'01-13',149)");
+    check("biggest drop first", "[2, 1]", () -&gt; Drops.on(db, "01-12").stream().map(d -&gt; d.book()).toList().toString());
+    check("a day without a record is skipped", new Drops.Drop(1, 90, 75), () -&gt; Drops.on(db, "01-12").get(1));
+    check("no change does not count", 1, () -&gt; Drops.on(db, "01-13").size());
+    check("no new and no dearer books", 2, () -&gt; Drops.on(db, "01-12").size());
+    check("a day without records", 0, () -&gt; Drops.on(db, "02-01").size());</pre><pre class="solution">import java.sql.*;
+import java.util.*;
+
+class Drops {
+  record Drop(int book, double from, double to) {}
+
+  static List&lt;Drop&gt; on(Connection db, String day) throws SQLException {
+    Map&lt;Integer, Double&gt; today = new TreeMap&lt;&gt;();
+    try (PreparedStatement p = db.prepareStatement("SELECT book, amount FROM price WHERE day = ?")) {
+      p.setString(1, day);
+      ResultSet r = p.executeQuery();
+      while (r.next()) today.put(r.getInt(1), r.getDouble(2));
+    }
+    List&lt;Drop&gt; out = new ArrayList&lt;&gt;();
+    String last = "SELECT amount FROM price WHERE book = ? AND day &lt; ? ORDER BY day DESC LIMIT 1";
+    try (PreparedStatement p = db.prepareStatement(last)) {
+      for (int book : today.keySet()) {
+        p.setInt(1, book);
+        p.setString(2, day);
+        ResultSet r = p.executeQuery();
+        if (r.next() &amp;&amp; r.getDouble(1) &gt; today.get(book))
+          out.add(new Drop(book, r.getDouble(1), today.get(book)));
+      }
+    }
+    out.sort(Comparator.comparingDouble(d -&gt; d.to() - d.from()));
+    return out;
+  }
+}</pre></div>
+<h2 id="sessions">11 · What the wishlist costs</h2>
+<p><span class="small muted">Topics 17 and 18 · medium · on the practice web</span></p><p>Log in with the trial account (<code>reader</code> / <code>apple123</code>) and find the total price of the books on the wishlist. If the login fails, throw an <code>IllegalStateException</code>.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>Three requests: get the form (the token!), send it, get the account page. The answer to a wrong password is a 401; jsoup throws an exception for it, or with <code>ignoreHttpErrors(true)</code> you can look at the code yourself. The prices are in <code>.wishlist li span</code>.</p>
+</div></details>
+<div data-widget="exercise" data-name="wishlist"><pre class="start">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Wishlist {
+  static final String SITE = "https://bookshelf.example";
+
+  static double total(String user, String password) throws Exception {
+    return 0;
+  }
+}</pre><pre class="tests">    check("the sum of three books", 593.0, () -&gt; Wishlist.total("reader", "apple123"));
+    fails("a wrong password", IllegalStateException.class, () -&gt; Wishlist.total("reader", "x"));
+    check("works a second time", 593.0, () -&gt; Wishlist.total("reader", "apple123"));</pre><pre class="solution">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Wishlist {
+  static final String SITE = "https://bookshelf.example";
+
+  static Connection to(String path) throws InterruptedException {
+    Thread.sleep(1000);
+    return Jsoup.connect(SITE + path).userAgent("CourseBot/1.0");
+  }
+
+  static double total(String user, String password) throws Exception {
+    Document form = to("/login").get();
+    Connection.Response r = to("/login").data("user", user).data("password", password)
+        .data("token", form.select("input[name=token]").attr("value"))
+        .method(Connection.Method.POST).ignoreHttpErrors(true).followRedirects(false).execute();
+    if (r.statusCode() != 302) throw new IllegalStateException("" + r.statusCode());
+    double sum = 0;
+    for (Element price : to("/account").cookies(r.cookies()).get().select(".wishlist li span"))
+      sum += Double.parseDouble(price.text().replace(" TL", "").replace(".", "").replace(",", "."));
+    return sum;
+  }
+}</pre></div>
+<h2 id="threads">12 · Four publishers compared</h2>
+<p><span class="small muted">Topic 21 · hard · on the practice web</span></p><p>Go through the price lists of four publishers <strong>side by side</strong> and collect all books in one map by title. Requests to one site must be at least half a second apart; the total time must be clearly shorter than one site after another.</p>
+<details class="disclosure"><summary>Hint</summary><div class="disclosure-body">
+<p>Divide the work by site: one <code>Callable&lt;Map&lt;String, Double&gt;&gt;</code> per site. Let each job return its own map and let the main thread join them; then there is no shared data.</p>
+</div></details>
+<div data-widget="exercise" data-name="publishers"><pre class="start">import java.util.*;
+import java.util.concurrent.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Publishers {
+  static final List&lt;String&gt; SITES = List.of("blue", "pomegranate", "compass", "sail");
+  // https://….example/list ; ul.list li: b (title), i (price); a[rel=next]
+
+  static SortedMap&lt;String, Double&gt; prices() throws Exception {
+    return new TreeMap&lt;&gt;();
+  }
+}</pre><pre class="tests">    long start = System.currentTimeMillis();
+    SortedMap&lt;String, Double&gt; all = Publishers.prices();
+    long took = System.currentTimeMillis() - start;
+    check("number of books", 40, () -&gt; all.size());
+    check("one price", 61.0, () -&gt; all.get("The Empty Chair"));
+    check("thousands separator", 1125.0, () -&gt; all.get("Inns of the Silk Road"));
+    check("the sum", true, () -&gt; all.values().stream().mapToDouble(x -&gt; x).sum() &gt; 8000);
+    check("side by side but without hurry", true, () -&gt; took &gt; 1500 &amp;&amp; took &lt; 6000);</pre><pre class="solution">import java.util.*;
+import java.util.concurrent.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Publishers {
+  static final List&lt;String&gt; SITES = List.of("blue", "pomegranate", "compass", "sail");
+
+  static Map&lt;String, Double&gt; site(String name) throws Exception {
+    Map&lt;String, Double&gt; out = new HashMap&lt;&gt;();
+    String url = "https://" + name + ".example/list";
+    while (url != null) {
+      Document page = Jsoup.connect(url).userAgent("CourseBot/1.0").get();
+      for (Element li : page.select("ul.list li")) {
+        String price = li.select("i").text().replace(" TL", "").replace(".", "").replace(",", ".");
+        out.put(li.select("b").text(), Double.valueOf(price));
+      }
+      Element next = page.selectFirst("a[rel=next]");
+      url = next == null ? null : next.absUrl("href");
+      if (url != null) Thread.sleep(600);
+    }
+    return out;
+  }
+
+  static SortedMap&lt;String, Double&gt; prices() throws Exception {
+    ExecutorService pool = Executors.newFixedThreadPool(SITES.size());
+    List&lt;Future&lt;Map&lt;String, Double&gt;&gt;&gt; waiting = new ArrayList&lt;&gt;();
+    for (String s : SITES) waiting.add(pool.submit(() -&gt; site(s)));
+    pool.shutdown();
+    SortedMap&lt;String, Double&gt; all = new TreeMap&lt;&gt;();
+    for (Future&lt;Map&lt;String, Double&gt;&gt; f : waiting) all.putAll(f.get());
+    return all;
+  }
+}</pre></div>
+
+</div></main>
+</body>
+</html>

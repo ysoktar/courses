@@ -4,13 +4,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compile, run } from "../../site/shared/java/index.js";
 import { questionTests } from "../drills.mjs";
-import { HAS_JAVA, heads, real } from "./javac.mjs";
+import { HAS_JAVA, heads, JARS, needsJars, real } from "./javac.mjs";
 
 /** chance: question types ("page name") whose output depends on the order of threads or on random numbers */
 export function drillTests({ course, DRILLS, TOOLS, NAV, chance }) {
   const sample = [];
 
-  questionTests({ course, DRILLS, TOOLS, NAV, look: (q, name, k) => { if (/public class Main/.test(q.code ?? "") && !q.code.includes("???") && k < 40) sample.push([name, q.code]); } });
+  questionTests({ course, DRILLS, TOOLS, NAV, look: (q, name, k) => { if (/public class Main/.test(q.code ?? "") && !q.code.includes("???") && k < 40 && (JARS || !needsJars(q.code))) sample.push([name, q.code]); } });
   test("the programs of the questions behave as in Java", { skip: !HAS_JAVA }, () => {
     const gui = (s) => /^import javax\.swing/m.test(s), all = real(sample, { run: false });
     for (const [name, src] of sample) assert.equal(compile(src).errors.length > 0, all.get(name).errors.length > 0, `${name}\n${src}\n${JSON.stringify([compile(src).errors, all.get(name).errors])}`);

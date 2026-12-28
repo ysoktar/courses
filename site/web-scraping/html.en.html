@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The HTML tree · Web Scraping</title>
+<meta name="description" content="Tags, attributes and text; nesting, and how broken HTML is repaired.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="html">
+<main><div class="content">
+
+<h1>The HTML tree</h1>
+<p class="lead">The body a server sends is one long text. A scraper does not work on the text, though, but on the <strong>tree</strong> built from it: every element has a parent, children and siblings. In the tree “find the price” becomes “this element inside that card”.</p>
+<div class="callout goals"><ul>
+<li>tell apart element, tag, attribute and text node</li>
+<li>see how broken HTML is repaired</li>
+<li>explain why HTML is not parsed with regular expressions</li>
+</ul></div>
+<h2 id="parts">The parts of an element</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">&lt;h3</i> <i class="j-t">class</i>=<i class="j-s">"title"</i> <i class="j-t">id</i>=<i class="j-s">"k101"</i><i class="j-k">&gt;</i></span><span class="jl">  <i class="j-k">&lt;a</i> <i class="j-t">href</i>=<i class="j-s">"/book/101"</i><i class="j-k">&gt;</i>The Island Behind the Fog<i class="j-k">&lt;/a</i><i class="j-k">&gt;</i></span><span class="jl"><i class="j-k">&lt;/h3</i><i class="j-k">&gt;</i></span></code></pre>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Name</th><th>Above</th><th>For the scraper</th></tr></thead><tbody><tr><td>tag name</td><td><code>h3</code>, <code>a</code></td><td>the kind of element</td></tr><tr><td>attribute</td><td><code>class="title"</code>, <code>href="…"</code></td><td>the best way to recognise an element; links live here too</td></tr><tr><td>text</td><td>The Island Behind the Fog</td><td>usually what you want</td></tr><tr><td>void element</td><td><code>&lt;img&gt;</code>, <code>&lt;br&gt;</code>, <code>&lt;input&gt;</code></td><td>has no inside; its information is in the attributes</td></tr></tbody></table></div>
+<p>An <code>id</code> should occur once on a page; a <code>class</code> may be on many elements, and one element may have several classes: <code>class="book sale"</code> is two classes.</p>
+<h2 id="tree">From text to tree</h2>
+<div data-widget="dom"></div>
+<p>Try all four examples. The parser gave no error in any of them: it closed an <code>&lt;li&gt;</code> when the next one began, added a <code>&lt;tbody&gt;</code> nobody had written, and closed a <code>&lt;p&gt;</code> on meeting a <code>&lt;div&gt;</code>. The rules are written in the HTML standard; browsers and jsoup follow the same ones.</p>
+<div class="callout warning" data-label="The element that is not in the source">
+<p>Even if the source says <code>&lt;table&gt;&lt;tr&gt;</code>, the tree has a <code>&lt;tbody&gt;</code> between them. The selector <code>table &gt; tr</code> therefore finds nothing, while <code>table tr</code> does. When in doubt look at the tree, not at the source.</p>
+</div>
+<h2 id="family">Kinship</h2>
+<div data-widget="java" data-title="Walking in the tree" data-predict="5"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Document page = Jsoup.parse("""
+        &lt;ul id="menu"&gt;
+          &lt;li&gt;Soup&lt;/li&gt;
+          &lt;li&gt;Rice &lt;b&gt;of the day&lt;/b&gt;&lt;/li&gt;
+          &lt;li&gt;Dessert&lt;/li&gt;
+        &lt;/ul&gt;""");
+    Element b = page.selectFirst("b");
+    System.out.println(b.parent().tagName());
+    System.out.println(b.parent().text());
+    System.out.println(b.parent().ownText());
+    System.out.println(b.parent().nextElementSibling().text());
+    System.out.println(b.closest("ul").childrenSize());
+  }
+}</pre></div>
+<p><code>text()</code> reads <strong>everything inside</strong> the element; <code>ownText()</code> only its own text. If a small element beside the price says “incl. VAT”, this is where the difference shows.</p>
+<h2 id="space">Spaces and special characters</h2>
+<p>Line ends and runs of spaces in the source are one space on the screen, and <code>text()</code> returns them that way. Some characters are written as codes in the source: <code>&amp;amp;</code> → &amp;, <code>&amp;lt;</code> → &lt;, <code>&amp;nbsp;</code> → a non-breaking space. The parser decodes them. The non-breaking space is sly: it looks like a space, but <code>trim()</code> does not remove it. You will meet it in <a href="cleaning.en.html">topic 8</a>.</p>
+<h2 id="regex">Why not a regular expression?</h2>
+<p>It is tempting to pull the price out with <code>&lt;span&gt;(.*?)&lt;/span&gt;</code>. A week later the designer writes <code>&lt;span class="new"&gt;</code>; an element breaks over two lines; an old price is left inside a comment. The expression has to know about all of it, because it looks at text. The tree is not affected by any of this.</p>
+<div data-widget="java" data-title="The same price, two ways"><pre>import java.util.regex.*;
+import org.jsoup.*;
+
+public class Main {
+  static String byRegex(String html) {
+    Matcher m = Pattern.compile("&lt;span&gt;(.*?)&lt;/span&gt;").matcher(html);
+    return m.find() ? m.group(1) : "-";
+  }
+  static String byTree(String html) {
+    return Jsoup.parse(html).select("span").text();
+  }
+  public static void main(String[] args) {
+    String[] pages = {
+      "&lt;p&gt;&lt;span&gt;185,00 TL&lt;/span&gt;&lt;/p&gt;",
+      "&lt;p&gt;&lt;span class='new'&gt;185,00 TL&lt;/span&gt;&lt;/p&gt;",
+      "&lt;p&gt;&lt;!-- &lt;span&gt;240,00 TL&lt;/span&gt; --&gt; &lt;SPAN&gt;185,00 TL&lt;/SPAN&gt;&lt;/p&gt;",
+      "&lt;p&gt;&lt;span&gt;185,00&amp;nbsp;TL\n&lt;/span&gt;&lt;/p&gt;" };
+    for (String p : pages) System.out.println(byRegex(p) + "   |   " + byTree(p));
+  }
+}</pre></div>
+<p>The third line is the worst: the expression gives no error, it returns <strong>the wrong price</strong>. Regular expressions come after the tree: first select the element, then take its short text apart with an expression.</p>
+<div class="quiz" data-answer="1">
+<p>Which is false for the element <code>&lt;div class="box open"&gt;</code>?</p>
+<ol>
+<li>Its class is called “box open” (one name with a space)</li>
+<li data-why="True: that is its second class.">The selector <code>.open</code> finds it</li>
+<li data-why="True: it has both classes.">The selector <code>.box.open</code> finds it</li>
+<li data-why="True: none is written.">It has no <code>id</code> attribute</li>
+</ol>
+<div class="explain">A space separates classes: there are two of them.</div>
+</div>
+
+</div></main>
+</body>
+</html>

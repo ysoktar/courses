@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metinden veriye · Veri Kazıma</title>
+<meta name="description" content="1.249,90 TL nasıl sayı olur: boşluklar, düzenli ifadeler, tarihler ve birimler.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="cleaning">
+<main><div class="content">
+
+<h1>Metinden veriye</h1>
+<p class="lead">Seçici size <code>"1.249,90 TL"</code> verdi. Bu bir sayı değil, on bir karakterdir: toplanmaz, sıralanmaz, karşılaştırılmaz. Kazımanın sessiz hatalarının çoğu tam burada, metin sayıya dönerken olur.</p>
+<div class="callout goals"><ul>
+<li>Türkçe yazılmış bir fiyatı doğru sayıya çevirmek</li>
+<li>Düzenli ifadeyle metinden parça yakalamak</li>
+<li>Tarihi, birimi ve “yok” işaretini tanıyıp ele almak</li>
+</ul></div>
+<h2 id="price">Bir fiyatın yolculuğu</h2>
+<p>Türkçede nokta binleri, virgül kuruşu ayırır; Java'da ondalık ayırıcı noktadır. Yalnızca virgülü noktaya çevirirseniz <code>1.249.90</code> kalır ve <code>NumberFormatException</code> gelir. Daha kötüsü <code>1.249</code>'dur: hata vermez, 1,249 lira okunur.</p>
+<div data-widget="vary" data-title="Sıra önemli"><pre>public class Main {
+  public static void main(String[] args) {
+    String s = "1.249,90 TL";
+    s = s.replace(" TL", "");
+    String clean = s⟪.replace(".", "").replace(",", ".")¦.replace(",", ".").replace(".", "")¦.replace(",", ".")⟫;
+    System.out.println(clean + " -&gt; " + Double.parseDouble(clean));
+  }
+}</pre></div>
+<p>İkinci seçenek en tehlikelisidir: 124.990 lira, hiçbir uyarı yok. Bu yüzden temizleyiciyi yazar yazmaz <strong>binlik ayırıcılı</strong> bir örnekle deneyin.</p>
+<div class="callout note" data-label="Para için double mı?">
+<p><code>0.1 + 0.2</code> double ile 0,3 değildir. Karşılaştırma ve ortalama için sorun olmaz, muhasebe için olur. Kesinlik gerekiyorsa <code>BigDecimal</code> kullanın ya da parayı <strong>kuruş olarak tam sayı</strong> tutun: 124990.</p>
+</div>
+<h2 id="spaces">Görünmeyen boşluk</h2>
+<div data-widget="java" data-title="İki boşluk aynı değil" data-predict="3"><pre>import org.jsoup.*;
+
+public class Main {
+  public static void main(String[] args) {
+    String s = Jsoup.parse("&lt;p&gt;&amp;nbsp;250&amp;nbsp;TL &lt;/p&gt;").select("p").text();
+    System.out.println(s.length());
+    System.out.println(s.contains(" TL"));
+    System.out.println(s.replace('\u00a0', ' ').contains(" TL"));
+  }
+}</pre></div>
+<p>Bölünmez boşluk ekranda boşluktan ayırt edilmez, ama <code>" TL"</code> ile eşleşmez; <code>trim()</code> ve <code>strip()</code> de onu silmez. Temizliğe hep şu satırla başlayın: <code>s = s.replace('\u00a0', ' ').strip();</code></p>
+<h2 id="regex">Düzenli ifadeler</h2>
+<p>Aranan parça metnin ortasındaysa (“Eski fiyat: 240,00 TL, siz ödeyin 185,00 TL”) kesip atmak yetmez; <strong>örüntüyü</strong> tarif edersiniz.</p>
+<div data-widget="regex"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yazım</th><th>Anlamı</th><th>Yazım</th><th>Anlamı</th></tr></thead><tbody><tr><td><code>\d</code></td><td>bir rakam</td><td><code>+</code></td><td>bir ya da daha çok</td></tr><tr><td><code>\s</code></td><td>bir boşluk karakteri</td><td><code>*</code></td><td>sıfır ya da daha çok</td></tr><tr><td><code>\w</code></td><td>harf, rakam, alt çizgi</td><td><code>?</code></td><td>olabilir ya da olmayabilir</td></tr><tr><td><code>.</code></td><td>herhangi bir karakter</td><td><code>{2}</code>, <code>{1,3}</code></td><td>tam iki; bir ile üç arası</td></tr><tr><td><code>[^,]</code></td><td>virgül dışında bir karakter</td><td><code>*?</code>, <code>+?</code></td><td>olabildiğince az (tembel)</td></tr><tr><td><code>( )</code></td><td>yakalama grubu</td><td><code>(?&lt;ad&gt; )</code></td><td>adlı grup</td></tr></tbody></table></div>
+<div data-widget="java" data-title="Puanı ve yorum sayısını yakalamak"><pre>import java.util.regex.*;
+
+public class Main {
+  static final Pattern RATING =
+      Pattern.compile("(?&lt;puan&gt;\\d,\\d) / 5 \\((?&lt;sayi&gt;\\d+) yorum\\)");
+
+  public static void main(String[] args) {
+    for (String s : new String[] {"4,6 / 5 (212 yorum)", "Henüz yorum yok"}) {
+      Matcher m = RATING.matcher(s);
+      if (m.find()) {
+        double rating = Double.parseDouble(m.group("puan").replace(',', '.'));
+        int count = Integer.parseInt(m.group("sayi"));
+        System.out.println(rating + " | " + count);
+      } else {
+        System.out.println("puan yok: " + s);
+      }
+    }
+  }
+}</pre></div>
+<ul><li><code>find()</code> metnin <strong>içinde</strong> arar; <code>matches()</code> metnin <strong>tamamının</strong> uymasını ister.</li><li><code>group(…)</code> ancak <code>find()</code> true döndükten sonra çağrılabilir; yoksa <code>IllegalStateException</code>.</li><li>Java metninde ters bölü iki kez yazılır: <code>\d</code> → <code>"\\d"</code>.</li><li><code>Pattern</code>'ı bir kez derleyin, sabit olarak tutun.</li></ul>
+<h2 id="dates">Tarihler</h2>
+<p><code>14.01.2025</code> okunur ama sıralanmaz: metin olarak <code>02.12.2025</code>'ten büyüktür. İçeride hep <strong>ISO biçimini</strong> (<code>2025-01-14</code>) saklayın; metin sırası tarih sırasıyla aynıdır. Çevirme işini <code>LocalDate</code> yapar ve olmayan günü reddeder.</p>
+<div data-widget="java" data-title="Tarih okumak"><pre>import java.time.*;
+import java.time.format.*;
+
+public class Main {
+  static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
+  public static void main(String[] args) {
+    System.out.println("14.01.2025".compareTo("02.12.2025") &gt; 0);
+    LocalDate a = LocalDate.parse("14.01.2025", DAY);
+    LocalDate b = LocalDate.parse("02.12.2025", DAY);
+    System.out.println(a + "  " + a.isBefore(b));
+    try {
+      LocalDate.parse("14/01/2025", DAY);
+    } catch (DateTimeParseException e) {
+      System.out.println(e.getMessage());
+    }
+  }
+}</pre></div>
+<h2 id="none">“Yok” ile sıfır ayrı şeylerdir</h2>
+<p>Tablolarda ölçülmemiş değer “–”, “-”, “yok”, “N/A” ya da boş hücre olarak yazılır; eksi sıcaklık da bazen kısa çizgiyle değil <code>−</code> (U+2212) ile. Yokluğu 0'a çevirmek ortalamayı bozar: 0 °C gerçek bir ölçümdür. Yokluk için <code>null</code>, <code>OptionalDouble</code> ya da veritabanında NULL kullanın.</p>
+<div class="quiz" data-answer="3">
+<p><code>"&lt;b&gt;bir&lt;/b&gt; ve &lt;b&gt;iki&lt;/b&gt;"</code> metninde <code>&lt;b&gt;(.*)&lt;/b&gt;</code> ifadesinin ilk grubu nedir?</p>
+<ol>
+<li data-why="Bunu tembel <code>(.*?)</code> yakalar."><code>bir</code></li>
+<li data-why="Arama soldan başlar."><code>iki</code></li>
+<li><code>bir&lt;/b&gt; ve &lt;b&gt;iki</code></li>
+<li data-why="Vardır: ilk &amp;lt;b&amp;gt;'den son &amp;lt;/b&amp;gt;'ye.">Eşleşme olmaz</li>
+</ol>
+<div class="explain"><code>.*</code> açgözlüdür: olabildiğince çok karakter alır, son <code>&lt;/b&gt;</code>'ye kadar gider.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Dersin en çok kullanılacak metodunu yazın: Türkçe yazılmış bir fiyattan sayı.</p>
+<div data-widget="exercise" data-name="cleaning"><pre class="start">import java.util.OptionalDouble;
+
+class Price {
+  // "1.249,90 TL" → 1249.9 ; "250 TL" → 250
+  // "Tükendi", "", null → OptionalDouble.empty()
+  static OptionalDouble parse(String text) {
+    return OptionalDouble.empty();
+  }
+}</pre><pre class="tests">    check("sade", 185.0, () -&gt; Price.parse("185,00 TL").getAsDouble());
+    check("binlik ayırıcı", 1249.9, () -&gt; Price.parse("1.249,90 TL").getAsDouble());
+    check("kuruşsuz", 250.0, () -&gt; Price.parse("250 TL").getAsDouble());
+    check("kuruşsuz bin", 2500.0, () -&gt; Price.parse("2.500 TL").getAsDouble());
+    check("bölünmez boşluk", 99.5, () -&gt; Price.parse("\u00a099,50\u00a0TL ").getAsDouble());
+    check("yazının içinde", 75.0, () -&gt; Price.parse("Şimdi 75,00 TL!").getAsDouble());
+    check("fiyat yok", true, () -&gt; Price.parse("Tükendi").isEmpty());
+    check("null", true, () -&gt; Price.parse(null).isEmpty());</pre><pre class="solution">import java.util.OptionalDouble;
+import java.util.regex.*;
+
+class Price {
+  static final Pattern AMOUNT = Pattern.compile("(\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:,(\\d{1,2}))?");
+
+  static OptionalDouble parse(String text) {
+    if (text == null) return OptionalDouble.empty();
+    Matcher m = AMOUNT.matcher(text);
+    if (!m.find()) return OptionalDouble.empty();
+    String whole = m.group(1).replace(".", ""), part = m.group(2) == null ? "0" : m.group(2);
+    return OptionalDouble.of(Double.parseDouble(whole + "." + part));
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="cleaning"></div>
+
+</div></main>
+</body>
+</html>

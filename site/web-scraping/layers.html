@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Katmanlara ayırmak · Veri Kazıma</title>
+<meta name="description" content="İndiren, çözümleyen ve saklayan parçalar; arayüzler, ayarlar ve günlük.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="layers">
+<main><div class="content">
+
+<h1>Katmanlara ayırmak</h1>
+<p class="lead">Şimdiye dek her şey <code>main</code> içindeydi. Bu, on beş satırda güzeldir; üç site, iki dosya biçimi ve bir veritabanı olunca değil. Bu konuda aynı programı, her biri tek iş yapan parçalara böleceğiz.</p>
+<div class="callout goals"><ul>
+<li>İndiren, çözümleyen ve saklayan parçaları arayüzlerle ayırmak</li>
+<li>Ayarları koddan çıkarmak</li>
+<li>İşe yarar bir günlük ve özet yazmak</li>
+</ul></div>
+<h2 id="why">Hangi değişiklik neyi bozmalı?</h2>
+<p>İyi bölünmüş bir programda her değişiklik tek bir yere dokunur. Denemek için şu üç cümleyi kendi programınıza sorun:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yarın ne değişti?</th><th>Dokunulacak tek yer</th><th>Haberi olmaması gerekenler</th></tr></thead><tbody><tr><td>Site fiyatın sınıfını değiştirdi</td><td>ayrıştırıcı</td><td>indirici, depo</td></tr><tr><td>CSV yerine veritabanı isteniyor</td><td>depo</td><td>indirici, ayrıştırıcı</td></tr><tr><td>Siteye giderken 2 s beklemek gerekiyor</td><td>indirici</td><td>ayrıştırıcı, depo</td></tr></tbody></table></div>
+<h2 id="interfaces">Üç arayüz</h2>
+<p>Arayüz “ne yapar” der, “nasıl” demez. Üç katmanımızın sözleşmesi üç satıra sığar:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">interface</i> <i class="j-t">Fetcher</i> { <i class="j-t">String</i> <i class="j-m">fetch</i>(<i class="j-t">String</i> url) <i class="j-k">throws</i> <i class="j-t">IOException</i>, <i class="j-t">InterruptedException</i>; }</span><span class="jl"><i class="j-k">interface</i> <i class="j-t">Parser</i>&lt;<i class="j-t">T</i>&gt; { <i class="j-t">List</i>&lt;<i class="j-t">T</i>&gt; <i class="j-m">parse</i>(<i class="j-t">String</i> html, <i class="j-t">String</i> url); }</span><span class="jl"><i class="j-k">interface</i> <i class="j-t">Store</i>&lt;<i class="j-t">T</i>&gt; { <i class="j-k">void</i> <i class="j-m">save</i>(<i class="j-t">List</i>&lt;<i class="j-t">T</i>&gt; records) <i class="j-k">throws</i> <i class="j-t">IOException</i>; }</span></code></pre>
+<p>Ayrıştırıcının girdisi <strong>metin</strong>, çıktısı <strong>kayıttır</strong>; içinde <code>Jsoup.connect</code> geçmez. Böylece onu diskteki bir sayfayla da çalıştırabilirsiniz.</p>
+<div data-widget="java" data-title="Aynı program, dört parça"><pre>import java.io.IOException;
+import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
+import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+interface Fetcher { String fetch(String url) throws IOException, InterruptedException; }
+interface Parser&lt;T&gt; { List&lt;T&gt; parse(String html, String url); }
+interface Store&lt;T&gt; { void save(List&lt;T&gt; records) throws IOException; }
+
+record Book(String url, String title, String price) {}
+
+class PoliteFetcher implements Fetcher {
+  private final HttpClient client = HttpClient.newHttpClient();
+  private final String agent;
+  private final long delay;
+
+  PoliteFetcher(String agent, long delay) { this.agent = agent; this.delay = delay; }
+
+  public String fetch(String url) throws IOException, InterruptedException {
+    Thread.sleep(delay);
+    var request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10))
+        .header("User-Agent", agent).build();
+    var r = client.send(request, HttpResponse.BodyHandlers.ofString());
+    if (r.statusCode() != 200) throw new IOException(r.statusCode() + " " + url);
+    return r.body();
+  }
+}
+
+class ListParser implements Parser&lt;Book&gt; {
+  public List&lt;Book&gt; parse(String html, String url) {
+    List&lt;Book&gt; out = new ArrayList&lt;&gt;();
+    for (Element card : Jsoup.parse(html, url).select("article.kitap")) {
+      Element link = card.selectFirst("h3 a");
+      String price = card.select(".fiyat span").text();
+      out.add(new Book(link.absUrl("href"), link.text(), price));
+    }
+    return out;
+  }
+}
+
+class Scraper&lt;T&gt; {
+  private final Fetcher fetcher;
+  private final Parser&lt;T&gt; parser;
+  private final Store&lt;T&gt; store;
+
+  Scraper(Fetcher f, Parser&lt;T&gt; p, Store&lt;T&gt; s) { fetcher = f; parser = p; store = s; }
+
+  void run(List&lt;String&gt; urls) {
+    int records = 0, failed = 0;
+    for (String url : urls) {
+      try {
+        List&lt;T&gt; found = parser.parse(fetcher.fetch(url), url);
+        store.save(found);
+        records += found.size();
+      } catch (Exception e) {
+        failed++;
+        System.err.println("HATA " + url + ": " + e.getMessage());
+      }
+    }
+    System.out.printf("%d sayfa, %d kayıt, %d hata%n", urls.size(), records, failed);
+  }
+}
+
+public class Main {
+  public static void main(String[] args) {
+    String list = "https://kitaplik.example/kitaplar?sayfa=";
+    Store&lt;Book&gt; console = books -&gt; books.stream().limit(2).forEach(System.out::println);
+    new Scraper&lt;&gt;(new PoliteFetcher("DersBot/1.0", 1000), new ListParser(), console)
+        .run(List.of(list + 1, list + 2, list + 77));
+  }
+}</pre></div>
+<p>Depo burada tek satırlık bir lambda: ekrana iki kayıt yazıyor. Yarın onun yerine <code>new CsvStore("kitaplar.csv")</code> geçecek ve başka hiçbir satır değişmeyecek. <code>Scraper</code> hangi siteyle uğraştığını bile bilmiyor.</p>
+<div class="callout note" data-label="Kurucudan verin">
+<p><code>Scraper</code> parçalarını kendisi yaratmıyor, <strong>dışarıdan alıyor</strong>. Adı “bağımlılık enjeksiyonu”dur ama yaptığı sadedir: parçayı kullanan, onu seçen değildir. Testte sahte parça verebilmemiz bundandır (<a href="testing.html">16. konu</a>).</p>
+</div>
+<h2 id="settings">Ayarlar kodun dışında</h2>
+<p>Bekleme süresi, sayfa sınırı, dosya adı, User-Agent: bunları değiştirmek için yeniden derlemek gerekmemeli. En sade yol, <code>ad=değer</code> satırlarından oluşan bir dosyadır. Parola gibi gizli bilgiler ise dosyaya da konmaz; ortam değişkeninden okunur ve <strong>asla depoya gönderilmez</strong>.</p>
+<div data-widget="java" data-title="ad=değer dosyası okumak" data-files="ayar.txt=# kitaplik.example|bekleme=1000|sinir = 5||ajan=DersBot/1.0"><pre>import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+
+public class Main {
+  static Map&lt;String, String&gt; settings(Path file) throws IOException {
+    Map&lt;String, String&gt; out = new TreeMap&lt;&gt;();
+    for (String line : Files.readAllLines(file)) {
+      line = line.strip();
+      if (line.isEmpty() || line.startsWith("#")) continue;
+      String[] p = line.split("=", 2);
+      out.put(p[0].strip(), p[1].strip());
+    }
+    return out;
+  }
+
+  public static void main(String[] args) throws IOException {
+    Map&lt;String, String&gt; s = settings(Path.of("ayar.txt"));
+    System.out.println(s);
+    System.out.println(Integer.parseInt(s.getOrDefault("sinir", "100")) * 2);
+  }
+}</pre></div>
+<h2 id="log">Günlük: sabah okunacak hikâye</h2>
+<p>Program gece çalışır, siz sabah bakarsınız. Günlükten şu üç soruyu <strong>bir dakikada</strong> yanıtlayabilmelisiniz: Bitti mi? Kaç kayıt geldi? Ne ters gitti? Her satırda zaman, düzey ve <strong>adres</strong> bulunsun.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Düzey</th><th>Ne yazılır?</th><th>Örnek</th></tr></thead><tbody><tr><td>INFO</td><td>başlangıç, bitiş, özet</td><td><code>5 sayfa, 40 kayıt, 0 hata, 5,6 s</code></td></tr><tr><td>WARN</td><td>program sürüyor ama bakılmalı</td><td><code>fiyat yok: /kitap/103…</code></td></tr><tr><td>ERROR</td><td>bir sayfa ya da iş kayboldu</td><td><code>500, 4 deneme: /kitap/117…</code></td></tr></tbody></table></div>
+<p>Gerçek projede <code>java.util.logging</code> ya da SLF4J kullanın; tarih, düzey ve dosyaya yazma hazır gelir. Günlüğe kişisel veri ve parola yazmayın.</p>
+<div class="quiz" data-answer="4">
+<p><code>ListParser</code> içinde <code>Jsoup.connect(url).get()</code> çağırmanın asıl sakıncası nedir?</p>
+<ol>
+<li data-why="Aynı kütüphane zaten kullanılıyor.">jsoup yavaştır</li>
+<li data-why="Derlenir ve çalışır.">Java buna izin vermez</li>
+<li data-why="Aksine kısalır; sorun uzunluk değil.">Kod iki satır uzar</li>
+<li>Ayrıştırıcı artık ağ olmadan denenemez; bekleme ve yeniden deneme de atlanır</li>
+</ol>
+<div class="explain">İki iş tek parçaya girince ikisini de ayrı ayrı değiştirme ve deneme olanağı kaybolur.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Bir <strong>süsleyici</strong> yazın: kendisi de <code>Fetcher</code> olan, içine aldığı indiriciyi çağıran ama aynı adresi ikinci kez istemeyen bir sınıf. <code>Scraper</code> farkı bilmeyecek.</p>
+<div data-widget="exercise" data-name="layers"><pre class="start">import java.util.*;
+
+interface Fetcher { String fetch(String url) throws Exception; }
+
+class CachingFetcher implements Fetcher {
+  CachingFetcher(Fetcher inner) {
+  }
+
+  public String fetch(String url) throws Exception {
+    return null;
+  }
+}</pre><pre class="tests">    List&lt;String&gt; asked = new ArrayList&lt;&gt;();
+    Fetcher f = new CachingFetcher(u -&gt; { asked.add(u); if (u.endsWith("x")) throw new IllegalStateException("503"); return "&lt;" + u + "&gt;"; });
+    check("içeriği geçirir", "&lt;/a&gt;", () -&gt; f.fetch("/a"));
+    check("ikinci kez de aynı", "&lt;/a&gt;", () -&gt; f.fetch("/a"));
+    check("başka adres", "&lt;/b&gt;", () -&gt; f.fetch("/b"));
+    check("içteki iki kez çağrıldı", "[/a, /b]", () -&gt; asked.toString());
+    fails("hata saklanmaz", IllegalStateException.class, () -&gt; f.fetch("/x"));
+    fails("hata önbelleğe girmez", IllegalStateException.class, () -&gt; f.fetch("/x"));
+    check("hatalı adres yeniden istenir", 4, () -&gt; asked.size());</pre><pre class="solution">import java.util.*;
+
+interface Fetcher { String fetch(String url) throws Exception; }
+
+class CachingFetcher implements Fetcher {
+  private final Fetcher inner;
+  private final Map&lt;String, String&gt; pages = new HashMap&lt;&gt;();
+
+  CachingFetcher(Fetcher inner) { this.inner = inner; }
+
+  public String fetch(String url) throws Exception {
+    String page = pages.get(url);
+    if (page == null) {
+      page = inner.fetch(url);
+      pages.put(url, page);
+    }
+    return page;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="layers"></div>
+
+</div></main>
+</body>
+</html>

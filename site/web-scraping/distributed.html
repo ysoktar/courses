@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dağıtık kazıma · Veri Kazıma</title>
+<meta name="description" content="Ortak kuyruk, kiralama, bir kereden çok yapılmaya dayanıklı işler, bölüşme.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="distributed">
+<main><div class="content">
+
+<h1>Dağıtık kazıma</h1>
+<p class="lead">Beş yüz siteyi her gün gezmek bir bilgisayara çok gelebilir; gelmese bile o bilgisayar bir gece bozulur. İşi birkaç makineye bölmenin zor yanı hız değil, <strong>yarıda kalan işin</strong> ne olacağıdır.</p>
+<div class="callout goals"><ul>
+<li>Ortak kuyruklu bir düzenin parçalarını çizmek</li>
+<li>Kiralama ile ölen işçinin işini kurtarmak</li>
+<li>İki kez yapılınca zarar vermeyen işler tasarlamak</li>
+</ul></div>
+<h2 id="first">Önce: gerçekten gerekiyor mu?</h2>
+<p>Hesap yapın. Bir makine, 200 iş parçacığıyla ve site başına saniyede bir istekle günde <code>200 × 86 400 ≈ 17 milyon</code> sayfa isteyebilir. Çoğu proje bunun binde birine ulaşmaz. Tek makine + veritabanı + düzgün bir “kaldığı yerden sürdür” çoğu zaman yeterlidir ve on kat daha kolay anlaşılır.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Gerçek neden</th><th>Neden sayılmaz</th></tr></thead><tbody><tr><td>bir makine bozulunca işin sürmesi</td><td>“ileride büyürüz”</td></tr><tr><td>başsız tarayıcı gibi çok bellek isteyen işler</td><td>tek siteyi daha hızlı çekmek: sınırı site koyar</td></tr><tr><td>binlerce ayrı site</td><td>engellenince başka adresten sürdürmek</td></tr></tbody></table></div>
+<h2 id="parts">Dört parça</h2>
+<ul><li><strong>Dağıtıcı</strong>: yapılacak adresleri kuyruğa koyar.</li><li><strong>Kuyruk</strong>: işlerin tek listesi; bütün makineler buraya bakar (Redis, RabbitMQ ya da bir veritabanı tablosu).</li><li><strong>İşçiler</strong>: iş alır, indirir, çözümler, bildirir. Hepsi aynıdır; sayıları değişebilir.</li><li><strong>Depo</strong>: sonuçların tek yeri.</li></ul>
+<p>İşçiler birbirini tanımaz; yalnız kuyruğu bilirler. Bu yüzden birini durdurup üç yenisini açabilirsiniz.</p>
+<h2 id="lease">İşi verme, kirala</h2>
+<p>İşçi işi alınca kuyruktan silerseniz ve işçi o an çökerse iş <strong>sonsuza dek kaybolur</strong>. Bunun yerine iş bir süreliğine kiralanır. Süre dolana kadar “bitti” haberi gelmezse iş yeniden boşa düşer.</p>
+<div data-widget="java" data-title="Ölen işçinin işi kurtuluyor"><pre>import java.util.*;
+
+class LeaseQueue {
+  private final Map&lt;String, Long&gt; until = new LinkedHashMap&lt;&gt;();
+  private final long lease;
+
+  LeaseQueue(long lease, String... jobs) {
+    this.lease = lease;
+    for (String j : jobs) until.put(j, 0L);
+  }
+
+  synchronized String take() {
+    long now = System.currentTimeMillis();
+    for (Map.Entry&lt;String, Long&gt; e : until.entrySet())
+      if (e.getValue() &lt;= now) {
+        e.setValue(now + lease);
+        return e.getKey();
+      }
+    return null;
+  }
+
+  synchronized void done(String job) { until.remove(job); }
+
+  synchronized boolean empty() { return until.isEmpty(); }
+}
+
+public class Main {
+  static void worker(String name, LeaseQueue q, String diesAt) {
+    try {
+      while (!q.empty()) {
+        String job = q.take();
+        if (job == null) { Thread.sleep(100); continue; }
+        if (job.equals(diesAt)) {
+          System.out.println(name + " " + job + ": ÇÖKTÜ");
+          return;
+        }
+        Thread.sleep(400);
+        System.out.println(name + " " + job + ": bitti");
+        q.done(job);
+      }
+    } catch (InterruptedException e) { }
+  }
+
+  public static void main(String[] args) throws InterruptedException {
+    LeaseQueue q = new LeaseQueue(2000, "/1", "/2", "/3", "/4");
+    Thread a = new Thread(() -&gt; worker("A", q, null));
+    Thread b = new Thread(() -&gt; worker("B", q, "/2"));
+    a.start();
+    Thread.sleep(50);
+    b.start();
+    a.join();
+    b.join();
+    System.out.println("kuyruk boş: " + q.empty());
+  }
+}</pre></div>
+<p>B, <code>/2</code>'yi alıp çöktü; iki saniye sonra kira doldu ve A işi üstlendi. Kira süresini en uzun işten <strong>belirgin biçimde</strong> uzun seçin.</p>
+<h2 id="twice">En az bir kez</h2>
+<p>Kiranın bir bedeli vardır: ölmemiş ama yavaş kalan işçi işi bitirdiğinde, aynı işi bir başkası da yapmış olabilir. Dağıtık düzende “tam bir kez” sözü verilemez; “<strong>en az bir kez</strong>” verilir. Bu yüzden iş öyle tasarlanır ki ikinci kez yapılması bir şeyi değiştirmesin (<strong>eşgüçlü</strong> iş).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>İki kez yapılırsa bozulur</th><th>İki kez yapılabilir</th></tr></thead><tbody><tr><td><code>INSERT INTO fiyat …</code></td><td><code>(kitap, gün)</code> anahtarıyla <code>ON CONFLICT … DO UPDATE</code></td></tr><tr><td>dosyanın sonuna satır eklemek</td><td>adı işten türeyen dosyayı baştan yazmak: <code>sayfa-17.json</code></td></tr><tr><td><code>toplam = toplam + 8</code></td><td>kayıtlardan yeniden saymak</td></tr></tbody></table></div>
+<h2 id="split">Hız sınırı artık ortak</h2>
+<p>Üç makine aynı siteye saniyede birer istek atarsa site <strong>üç</strong> istek görür. En basit çözüm işi siteye göre bölmektir: her site <strong>tek bir</strong> işçinindir. Hangisinin olduğunu, kimseye sormadan, adın özetinden hesaplayabilirsiniz:</p>
+<div data-widget="java" data-title="Site → işçi"><pre>import java.util.*;
+
+public class Main {
+  static int owner(String host, int workers) {
+    return Math.floorMod(host.hashCode(), workers);
+  }
+
+  public static void main(String[] args) {
+    List&lt;String&gt; hosts = List.of("kitaplik.example", "hava.example", "mavi.example",
+        "nar.example", "pusula.example", "yelken.example");
+    for (int workers = 3; workers &lt;= 4; workers++) {
+      Map&lt;Integer, List&lt;String&gt;&gt; plan = new TreeMap&lt;&gt;();
+      for (String h : hosts)
+        plan.computeIfAbsent(owner(h, workers), k -&gt; new ArrayList&lt;&gt;()).add(h);
+      System.out.println(workers + " → " + plan);
+    }
+  }
+}</pre></div>
+<ul><li><code>hashCode()</code> eksi olabilir; <code>%</code> o zaman eksi sonuç verir. <code>floorMod</code> bunu önler.</li><li>İşçi sayısı 3'ten 4'e çıkınca sitelerin çoğu yer değiştirdi. Sık değişen sayılarda <em>tutarlı özetleme</em> yalnızca küçük bir bölümü taşır.</li><li>Dağılım eşit olmayabilir; büyük siteyi elle atamak ayıp değildir.</li></ul>
+<div class="callout warning" data-label="Dağıtmak, gizlenmek değildir">
+<p>İşi birçok IP adresine yaymak bir sitenin sınırını aşmak için kullanılırsa bunun adı dağıtık kazıma değil, engel aşmaktır (<a href="headers.html">19. konu</a>). Bütün işçiler aynı adla kendini tanıtsın ve <strong>birlikte</strong> sınırın altında kalsın.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>Kira süresi 10 s, ama bazı sayfalar 15 s'de iniyor. Ne görürsünüz?</p>
+<ol>
+<li data-why="Kira bitince iş geri gelir; kaybolmaz.">O sayfalar kaybolur</li>
+<li data-why="Kimse kimseyi beklemiyor.">Kuyruk kilitlenir</li>
+<li>O sayfalar iki (ya da daha çok) kez indirilir</li>
+<li data-why="Çökme değil yavaşlık var.">İşçiler çöker</li>
+</ol>
+<div class="explain">10. saniyede iş boşa düşer ve başka bir işçi alır; ilki 15. saniyede yine de bitirir. Kirayı uzatın ya da iş sürerken yenileyin.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Kuyruğa bir hak sınırı ekleyin: üçüncü kez alınan iş de bitmezse artık verilmesin, “ölü işler” listesine geçsin. Yoksa her işçiyi çökerten bozuk bir sayfa, bütün filoyu sonsuza dek oyalar. Zaman burada dışarıdan veriliyor; böylece testler uyumuyor.</p>
+<div data-widget="exercise" data-name="distributed"><pre class="start">import java.util.*;
+
+class Queue3 {
+  static final long LEASE = 1000;
+
+  void add(String job) {
+  }
+
+  // boşta olan ilk iş ya da null; üç kez alınmış iş artık verilmez
+  String take(long now) {
+    return null;
+  }
+
+  void done(String job) {
+  }
+
+  // üç kez alınmış, kirası dolmuş, bitmemiş işler
+  List&lt;String&gt; dead(long now) {
+    return List.of();
+  }
+}</pre><pre class="tests">    Queue3 q = new Queue3();
+    q.add("a"); q.add("b");
+    check("ilk iş", "a", () -&gt; q.take(0));
+    check("ikincisi", "b", () -&gt; q.take(10));
+    check("hepsi kirada", null, () -&gt; q.take(20));
+    check("kira dolunca geri gelir", "a", () -&gt; { q.done("b"); return q.take(1000); });
+    check("henüz ölü değil", "[]", () -&gt; q.dead(1500).toString());
+    check("üçüncü hak", "a", () -&gt; q.take(2000));
+    check("artık verilmez", null, () -&gt; q.take(3000));
+    check("ölü iş", "[a]", () -&gt; q.dead(3000).toString());</pre><pre class="solution">import java.util.*;
+
+class Queue3 {
+  static final long LEASE = 1000;
+  private final Map&lt;String, Long&gt; until = new LinkedHashMap&lt;&gt;();
+  private final Map&lt;String, Integer&gt; tries = new HashMap&lt;&gt;();
+
+  void add(String job) {
+    until.put(job, 0L);
+    tries.put(job, 0);
+  }
+
+  String take(long now) {
+    for (String job : until.keySet())
+      if (until.get(job) &lt;= now &amp;&amp; tries.get(job) &lt; 3) {
+        until.put(job, now + LEASE);
+        tries.put(job, tries.get(job) + 1);
+        return job;
+      }
+    return null;
+  }
+
+  void done(String job) { until.remove(job); }
+
+  List&lt;String&gt; dead(long now) {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    for (String job : until.keySet())
+      if (tries.get(job) == 3 &amp;&amp; until.get(job) &lt;= now) out.add(job);
+    return out;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="distributed"></div>
+
+</div></main>
+</body>
+</html>

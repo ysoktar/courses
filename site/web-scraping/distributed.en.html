@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distributed scraping · Web Scraping</title>
+<meta name="description" content="A shared queue, leases, work that may safely run twice, dividing the web.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="distributed">
+<main><div class="content">
+
+<h1>Distributed scraping</h1>
+<p class="lead">Going through five hundred sites every day may be too much for one computer; even if it is not, that computer will break down one night. The hard part of dividing the work among several machines is not speed but what happens to <strong>work left half done</strong>.</p>
+<div class="callout goals"><ul>
+<li>sketch the parts of a design with a shared queue</li>
+<li>rescue the job of a dead worker with a lease</li>
+<li>design jobs that do no harm when done twice</li>
+</ul></div>
+<h2 id="first">First: do you really need it?</h2>
+<p>Do the sum. One machine with 200 threads and one request per second and site can ask for <code>200 × 86,400 ≈ 17 million</code> pages a day. Most projects do not reach a thousandth of that. One machine, a database and a decent “resume where you stopped” are usually enough, and ten times easier to understand.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>A real reason</th><th>Not a reason</th></tr></thead><tbody><tr><td>the work should go on when a machine fails</td><td>“we may grow”</td></tr><tr><td>jobs that need much memory, such as headless browsers</td><td>fetching a single site faster: the site sets the limit</td></tr><tr><td>thousands of different sites</td><td>going on from another address when blocked</td></tr></tbody></table></div>
+<h2 id="parts">Four parts</h2>
+<ul><li><strong>Dispatcher</strong>: puts the addresses to do into the queue.</li><li><strong>Queue</strong>: the one list of jobs; all machines look here (Redis, RabbitMQ or a database table).</li><li><strong>Workers</strong>: take a job, fetch, parse, report. All are alike; their number may change.</li><li><strong>Store</strong>: the one place for the results.</li></ul>
+<p>The workers do not know each other; they only know the queue. That is why you can stop one and start three new ones.</p>
+<h2 id="lease">Do not give the job away, lease it</h2>
+<p>If you delete the job from the queue when a worker takes it, and the worker crashes at that moment, the job is <strong>lost for ever</strong>. Instead the job is leased for a while. If no “done” arrives before the time is up, it becomes free again.</p>
+<div data-widget="java" data-title="The job of a dead worker is rescued"><pre>import java.util.*;
+
+class LeaseQueue {
+  private final Map&lt;String, Long&gt; until = new LinkedHashMap&lt;&gt;();
+  private final long lease;
+
+  LeaseQueue(long lease, String... jobs) {
+    this.lease = lease;
+    for (String j : jobs) until.put(j, 0L);
+  }
+
+  synchronized String take() {
+    long now = System.currentTimeMillis();
+    for (Map.Entry&lt;String, Long&gt; e : until.entrySet())
+      if (e.getValue() &lt;= now) {
+        e.setValue(now + lease);
+        return e.getKey();
+      }
+    return null;
+  }
+
+  synchronized void done(String job) { until.remove(job); }
+
+  synchronized boolean empty() { return until.isEmpty(); }
+}
+
+public class Main {
+  static void worker(String name, LeaseQueue q, String diesAt) {
+    try {
+      while (!q.empty()) {
+        String job = q.take();
+        if (job == null) { Thread.sleep(100); continue; }
+        if (job.equals(diesAt)) {
+          System.out.println(name + " " + job + ": CRASHED");
+          return;
+        }
+        Thread.sleep(400);
+        System.out.println(name + " " + job + ": done");
+        q.done(job);
+      }
+    } catch (InterruptedException e) { }
+  }
+
+  public static void main(String[] args) throws InterruptedException {
+    LeaseQueue q = new LeaseQueue(2000, "/1", "/2", "/3", "/4");
+    Thread a = new Thread(() -&gt; worker("A", q, null));
+    Thread b = new Thread(() -&gt; worker("B", q, "/2"));
+    a.start();
+    Thread.sleep(50);
+    b.start();
+    a.join();
+    b.join();
+    System.out.println("queue empty: " + q.empty());
+  }
+}</pre></div>
+<p>B took <code>/2</code> and crashed; two seconds later the lease ran out and A took over the job. Choose a lease <strong>clearly</strong> longer than the longest job.</p>
+<h2 id="twice">At least once</h2>
+<p>The lease has a price: when a worker that was not dead but slow finishes, someone else may have done the same job. A distributed design cannot promise “exactly once”; it promises “<strong>at least once</strong>”. So the job is designed in such a way that doing it twice changes nothing (an <strong>idempotent</strong> job).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Breaks when done twice</th><th>May be done twice</th></tr></thead><tbody><tr><td><code>INSERT INTO price …</code></td><td><code>ON CONFLICT … DO UPDATE</code> with the key <code>(book, day)</code></td></tr><tr><td>appending a line to a file</td><td>rewriting a file named after the job: <code>page-17.json</code></td></tr><tr><td><code>total = total + 8</code></td><td>counting again from the records</td></tr></tbody></table></div>
+<h2 id="split">The speed limit is shared now</h2>
+<p>If three machines send one request per second each to the same site, the site sees <strong>three</strong>. The simplest solution is to divide the work by site: each site belongs to <strong>one</strong> worker. Which one can be computed from the name, without asking anyone:</p>
+<div data-widget="java" data-title="Site → worker"><pre>import java.util.*;
+
+public class Main {
+  static int owner(String host, int workers) {
+    return Math.floorMod(host.hashCode(), workers);
+  }
+
+  public static void main(String[] args) {
+    List&lt;String&gt; hosts = List.of("bookshelf.example", "weather.example", "blue.example",
+        "pomegranate.example", "compass.example", "sail.example");
+    for (int workers = 3; workers &lt;= 4; workers++) {
+      Map&lt;Integer, List&lt;String&gt;&gt; plan = new TreeMap&lt;&gt;();
+      for (String h : hosts)
+        plan.computeIfAbsent(owner(h, workers), k -&gt; new ArrayList&lt;&gt;()).add(h);
+      System.out.println(workers + " → " + plan);
+    }
+  }
+}</pre></div>
+<ul><li><code>hashCode()</code> may be negative; then <code>%</code> gives a negative result. <code>floorMod</code> prevents that.</li><li>When the number of workers went from 3 to 4, most sites changed places. If the number changes often, <em>consistent hashing</em> moves only a small part.</li><li>The shares may be uneven; there is no shame in assigning a big site by hand.</li></ul>
+<div class="callout warning" data-label="Distributing is not hiding">
+<p>If spreading the work over many IP addresses serves to get round a site's limit, that is not distributed scraping but getting past a block (<a href="headers.en.html">topic 19</a>). Let all workers give the same name and stay below the limit <strong>together</strong>.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>The lease is 10 s, but some pages take 15 s. What will you see?</p>
+<ol>
+<li data-why="When the lease ends the job comes back; it is not lost.">Those pages are lost</li>
+<li data-why="Nobody waits for anybody.">The queue locks up</li>
+<li>Those pages are fetched twice (or more)</li>
+<li data-why="There is slowness, not a crash.">The workers crash</li>
+</ol>
+<div class="explain">At second 10 the job becomes free and another worker takes it; the first still finishes at second 15. Make the lease longer, or renew it while the job runs.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>Add a limit to the queue: if a job taken for the third time is not finished either, it is given out no more and goes to the list of “dead jobs”. Otherwise a broken page that crashes every worker keeps the whole fleet busy for ever. Here the time is passed in from outside, so the tests need not sleep.</p>
+<div data-widget="exercise" data-name="distributed"><pre class="start">import java.util.*;
+
+class Queue3 {
+  static final long LEASE = 1000;
+
+  void add(String job) {
+  }
+
+  // the first free job or null; a job taken three times is given out no more
+  String take(long now) {
+    return null;
+  }
+
+  void done(String job) {
+  }
+
+  // jobs taken three times whose lease is over and which are not done
+  List&lt;String&gt; dead(long now) {
+    return List.of();
+  }
+}</pre><pre class="tests">    Queue3 q = new Queue3();
+    q.add("a"); q.add("b");
+    check("the first job", "a", () -&gt; q.take(0));
+    check("the second", "b", () -&gt; q.take(10));
+    check("all are leased", null, () -&gt; q.take(20));
+    check("comes back when the lease is over", "a", () -&gt; { q.done("b"); return q.take(1000); });
+    check("not dead yet", "[]", () -&gt; q.dead(1500).toString());
+    check("the third try", "a", () -&gt; q.take(2000));
+    check("given out no more", null, () -&gt; q.take(3000));
+    check("a dead job", "[a]", () -&gt; q.dead(3000).toString());</pre><pre class="solution">import java.util.*;
+
+class Queue3 {
+  static final long LEASE = 1000;
+  private final Map&lt;String, Long&gt; until = new LinkedHashMap&lt;&gt;();
+  private final Map&lt;String, Integer&gt; tries = new HashMap&lt;&gt;();
+
+  void add(String job) {
+    until.put(job, 0L);
+    tries.put(job, 0);
+  }
+
+  String take(long now) {
+    for (String job : until.keySet())
+      if (until.get(job) &lt;= now &amp;&amp; tries.get(job) &lt; 3) {
+        until.put(job, now + LEASE);
+        tries.put(job, tries.get(job) + 1);
+        return job;
+      }
+    return null;
+  }
+
+  void done(String job) { until.remove(job); }
+
+  List&lt;String&gt; dead(long now) {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    for (String job : until.keySet())
+      if (tries.get(job) == 3 &amp;&amp; until.get(job) &lt;= now) out.add(job);
+    return out;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="distributed"></div>
+
+</div></main>
+</body>
+</html>

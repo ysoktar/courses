@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scraping lab · Web Scraping</title>
+<meta name="description" content="Write your own scraper, run it on the practice web and watch the requests it sends.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="lab">
+<main><div class="content">
+
+<h1>Scraping lab</h1>
+<p class="lead">An empty workbench: look around the site first, then write your program and see every request you send. The network here is invented; you cannot break a site, and nobody will block you.</p>
+<div data-widget="browse"></div>
+<div data-widget="java" data-title="Main.java" data-lab><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  static final String BOT = "CourseBot/1.0";
+
+  record Book(String title, String author, Double price) {}
+
+  static Double price(String text) {
+    if (text.isEmpty()) return null;
+    return Double.valueOf(text.replace(".", "").replace(",", ".").replace(" TL", ""));
+  }
+
+  public static void main(String[] args) throws Exception {
+    List&lt;Book&gt; books = new ArrayList&lt;&gt;();
+    String url = "https://bookshelf.example/books";
+    while (url != null) {
+      Document page = Jsoup.connect(url).userAgent(BOT).get();
+      for (Element card : page.select("article.book"))
+        books.add(new Book(card.select("h3").text(), card.select(".author").text(),
+            price(card.select(".price span").text())));
+      Element next = page.selectFirst("a.next");
+      url = next == null ? null : next.absUrl("href");
+      Thread.sleep(1000);
+    }
+    books.sort(Comparator.comparingDouble(b -&gt; b.price() == null ? 1e9 : b.price()));
+    books.stream().limit(5).forEach(System.out::println);
+    System.out.println(books.size() + " books");
+  }
+}</pre></div>
+<h2 id="sites">The sites of the practice web</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Address</th><th>What is there</th><th>To try out what</th></tr></thead><tbody><tr><td><code>bookshelf.example</code></td><td>a shop with 40 books: <code>/books</code>, <code>/book/…</code>, <code>/search</code>, <code>/login</code>, <code>/bestsellers</code>, <code>/api/books</code>, <code>/sitemap.xml</code></td><td>everything</td></tr><tr><td><code>weather.example</code></td><td>a table of readings from stations</td><td>tables, missing values, units</td></tr><tr><td><code>blue</code>, <code>pomegranate</code>, <code>compass</code>, <code>sail</code><code>.example</code></td><td>the price lists of four publishers: <code>/list</code></td><td>concurrent scraping, comparing</td></tr><tr><td><code>flaky.example</code></td><td><code>/moody</code>, <code>/slow</code>, <code>/hanging</code>, <code>/broken</code>, <code>/moved</code>, <code>/gone</code>, <code>/loop</code>, <code>/limited</code></td><td>timeouts, retries</td></tr></tbody></table></div>
+<h2 id="read">How to read the table of requests</h2>
+<ul><li>Each row is a request: when it started, which path it went to, which code came back. The bar on the right is how long it took.</li><li>The clock is invented: <code>Thread.sleep(1000)</code> does not keep you waiting, but it takes a second in the table.</li><li>The check below it looks at three things: did you keep to robots.txt, did you wait between requests, did you give your own name?</li><li>If you send more than ten requests per second, the server answers with 429; try it.</li></ul>
+<h2 id="ideas">On your own</h2>
+<ol><li>Match the books of the shop with the lists of the publishers: on which book does the shop earn most?</li><li>Compute the mean rating of each category; decide what to do with books without a rating.</li><li>Use the <code>lastmod</code> dates in the sitemap to fetch only the books added after 2024.</li><li>Go into the events calendar without a limit; at which page does your program give up?</li></ol>
+
+</div></main>
+</body>
+</html>

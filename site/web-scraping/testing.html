@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kazıyıcıyı sınamak · Veri Kazıma</title>
+<meta name="description" content="Kayıtlı sayfalar, sahte indirici, JUnit ve canlı siteyi denetlemek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="testing">
+<main><div class="content">
+
+<h1>Kazıyıcıyı sınamak</h1>
+<p class="lead">Kazıyıcının iki düşmanı vardır: sizin hatanız ve sitenin değişmesi. İkisi farklı testler ister. Kendi hatanızı ağa hiç çıkmadan, saniyenin binde birinde yakalarsınız; sitenin değiştiğini ise ancak siteye bakan küçük bir nöbetçi görür.</p>
+<div class="callout goals"><ul>
+<li>Ayrıştırıcıyı kayıtlı sayfalarla sınamak</li>
+<li>Ağın yerine sahte bir indirici koymak</li>
+<li>Canlı siteyi günde bir kez yoklayan denetim yazmak</li>
+</ul></div>
+<h2 id="fixture">Kayıtlı sayfa</h2>
+<p>Testte canlı siteye bağlanmayın: yavaştır, siteyi yorar, fiyat değişince test kırmızı yanar. Bunun yerine sayfayı <strong>bir kez</strong> indirip projenin <code>src/test/resources</code> klasörüne koyun ve ayrıştırıcıyı onunla sınayın. En değerli sayfalar sıradan olanlar değil, tuhaf olanlardır:</p>
+<ul><li>indirimli kitap (iki fiyat var), tükenmiş kitap (hiç yok);</li><li>bin liradan pahalı kitap (binlik ayırıcı);</li><li>yorumu olmayan, ISBN'i olmayan kitap;</li><li>boş sonuç sayfası ve bir hata sayfası.</li></ul>
+<h2 id="junit">JUnit</h2>
+<p>Java'da testler çoğunlukla JUnit ile yazılır. <code>@Test</code> bir metodu test yapar; <code>assertEquals(beklenen, gelen)</code> karşılaştırır.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> <i class="j-t">BookParserTest</i> {</span><span class="jl">  <i class="j-k">static</i> <i class="j-t">String</i> <i class="j-m">page</i>(<i class="j-t">String</i> name) <i class="j-k">throws</i> <i class="j-t">IOException</i> {</span><span class="jl">    <i class="j-k">return</i> <i class="j-t">Files</i>.<i class="j-m">readString</i>(<i class="j-t">Path</i>.<i class="j-m">of</i>(<i class="j-s">"src/test/resources"</i>, name));</span><span class="jl">  }</span><span class="jl">​</span><span class="jl">  <i class="j-a">@Test</i> <i class="j-k">void</i> <i class="j-m">indirimliKitaptaYeniFiyatAlinir</i>() <i class="j-k">throws</i> <i class="j-t">IOException</i> {</span><span class="jl">    <i class="j-t">Book</i> b = <i class="j-k">new</i> <i class="j-t">BookParser</i>().<i class="j-m">parse</i>(<i class="j-m">page</i>(<i class="j-s">"indirimli.html"</i>), <i class="j-s">"https://x.example/"</i>);</span><span class="jl">    <i class="j-m">assertEquals</i>(<i class="j-n">185.0</i>, b.<i class="j-m">price</i>());</span><span class="jl">  }</span><span class="jl">​</span><span class="jl">  <i class="j-a">@Test</i> <i class="j-k">void</i> <i class="j-m">tukenmisKitabinFiyatiYoktur</i>() <i class="j-k">throws</i> <i class="j-t">IOException</i> {</span><span class="jl">    <i class="j-t">Book</i> b = <i class="j-k">new</i> <i class="j-t">BookParser</i>().<i class="j-m">parse</i>(<i class="j-m">page</i>(<i class="j-s">"tukenmis.html"</i>), <i class="j-s">"https://x.example/"</i>);</span><span class="jl">    <i class="j-m">assertNull</i>(b.<i class="j-m">price</i>());</span><span class="jl">  }</span><span class="jl">​</span><span class="jl">  <i class="j-a">@Test</i> <i class="j-k">void</i> <i class="j-m">hataSayfasiReddedilir</i>() {</span><span class="jl">    <i class="j-m">assertThrows</i>(<i class="j-t">IllegalStateException</i>.<i class="j-k">class</i>,</span><span class="jl">        () -&gt; <i class="j-k">new</i> <i class="j-t">BookParser</i>().<i class="j-m">parse</i>(<i class="j-s">"&lt;h1&gt;404&lt;/h1&gt;"</i>, <i class="j-s">"https://x.example/"</i>));</span><span class="jl">  }</span><span class="jl">}</span></code></pre>
+<p>Testin adı bir <strong>cümledir</strong>: kırmızı yandığında neyin bozulduğunu kodu açmadan söyler. Bu sitede her konunun sonundaki alıştırmalar da böyle testlerdir; <code>check</code> ve <code>fails</code> aynı işi görür.</p>
+<h2 id="fake">Sahte indirici</h2>
+<p>“503 gelince yeniden deniyor mu?” sorusunu gerçek bir sunucuyla sınayamazsınız; sunucu istediğiniz anda bozulmaz. <a href="layers.html">13. konudaki</a> <code>Fetcher</code> arayüzü burada karşılığını verir: teste, ne döndüreceğine <strong>sizin</strong> karar verdiğiniz bir indirici koyun.</p>
+<div data-widget="java" data-title="Yalancı ağla sınanan gezgin"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+interface Fetcher { String fetch(String url) throws Exception; }
+
+class FakeFetcher implements Fetcher {
+  final Map&lt;String, String&gt; pages = new HashMap&lt;&gt;();
+  final List&lt;String&gt; asked = new ArrayList&lt;&gt;();
+
+  FakeFetcher with(String url, String html) { pages.put(url, html); return this; }
+
+  public String fetch(String url) {
+    asked.add(url);
+    String html = pages.get(url);
+    if (html == null) throw new IllegalStateException("404 " + url);
+    return html;
+  }
+}
+
+public class Main {
+  static List&lt;String&gt; titles(Fetcher f, String url) throws Exception {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    while (url != null) {
+      Document page = Jsoup.parse(f.fetch(url), url);
+      out.addAll(page.select("h3").eachText());
+      Element next = page.selectFirst("a.next");
+      url = next == null ? null : next.absUrl("href");
+    }
+    return out;
+  }
+
+  static void check(String name, Object expected, Object actual) {
+    System.out.println((expected.equals(actual) ? "ok   " : "HATA ") + name);
+  }
+
+  public static void main(String[] args) throws Exception {
+    FakeFetcher net = new FakeFetcher()
+        .with("https://x.example/1", "&lt;h3&gt;A&lt;/h3&gt;&lt;h3&gt;B&lt;/h3&gt;&lt;a class=next href=/2&gt;›&lt;/a&gt;")
+        .with("https://x.example/2", "&lt;h3&gt;C&lt;/h3&gt;");
+    check("iki sayfadaki başlıklar toplanır", List.of("A", "B", "C"),
+        titles(net, "https://x.example/1"));
+    check("her sayfa bir kez istenir", 2, net.asked.size());
+    check("boş sayfada takılmaz", List.of(),
+        titles(u -&gt; "", "https://x.example/1"));
+  }
+}</pre></div>
+<p>Üç test, sıfır istek. <code>asked</code> listesi yalnız sonucu değil <strong>davranışı</strong> da sınamamıza yarıyor: kaç sayfa istendi, hangi sırayla?</p>
+<h2 id="live">Nöbetçi: canlı siteyi yoklamak</h2>
+<p>Kayıtlı sayfayla geçen testler, site tasarımını değiştirse de yeşil kalır. Bunun için ayrı bir denetim gerekir: günde bir kez, bilinen <strong>tek bir</strong> sayfayı canlı siteden alıp seçicilerin hâlâ bir şey bulup bulmadığına bakar. Değeri değil <strong>biçimi</strong> denetler; fiyat değişebilir, ama fiyat gibi görünmeye devam etmelidir.</p>
+<div data-widget="java" data-title="Günlük nöbetçi"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Map&lt;String, String&gt; rules = new LinkedHashMap&lt;&gt;();
+    rules.put("h1", ".{3,}");
+    rules.put(".fiyat span", "[\\d.]+,\\d{2} TL");
+    rules.put("dt:contains(ISBN) + dd", "[\\d-]{13,17}");
+    rules.put(".yildiz", "\\d");
+
+    String site = "https://kitaplik.example";
+    Document page = Jsoup.connect(site + "/kitap/101-sisin-ardindaki-ada")
+        .userAgent("DersBot/1.0").get();
+    int broken = 0;
+    for (var rule : rules.entrySet()) {
+      String text = page.select(rule.getKey()).text();
+      boolean ok = text.matches(rule.getValue());
+      if (!ok) broken++;
+      System.out.println((ok ? "ok    " : "BOZUK ") + rule.getKey() + " → " + text);
+    }
+    System.out.println("bozuk kural: " + broken);
+  }
+}</pre></div>
+<p>Son kural bozuk: sitede <code>.yildiz</code> diye bir öğe artık yok. Nöbetçi bunu, bozuk veri veritabanına girmeden söyledi.</p>
+<div class="quiz" data-answer="2">
+<p>Sabah nöbetçi kırmızı, kayıtlı sayfalarla çalışan testler yeşil. Ne olmuştur?</p>
+<ol>
+<li data-why="O zaman kayıtlı sayfa testleri de kırmızı olurdu.">Ayrıştırıcınızda yeni bir hata var</li>
+<li>Site değişmiştir (ya da size başka bir sayfa gösteriyordur)</li>
+<li data-why="Öteki testler çalışıyor.">JUnit bozulmuştur</li>
+<li data-why="İkisi de veritabanına dokunmuyor.">Veritabanı doludur</li>
+</ol>
+<div class="explain">Aynı kod eski sayfayı doğru okuyor, yenisini okuyamıyor: değişen sayfadır. Yeni sayfayı kaydedin, teste ekleyin, seçiciyi düzeltin.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Bu kez işiniz bir <strong>sahte</strong> yazmak: ilk <em>n</em> çağrıda hata veren, sonra sayfayı döndüren indirici. Yeniden deneme kodunu sınamanın yolu budur.</p>
+<div data-widget="exercise" data-name="testing"><pre class="start">interface Fetcher { String fetch(String url) throws Exception; }
+
+class FlakyFetcher implements Fetcher {
+  FlakyFetcher(int failures, String page) {
+  }
+
+  // ilk &lt;failures&gt; çağrıda IllegalStateException("503"), sonra sayfa
+  public String fetch(String url) throws Exception {
+    return "";
+  }
+
+  int calls() { return 0; }
+}</pre><pre class="tests">    FlakyFetcher f = new FlakyFetcher(2, "&lt;p&gt;ok&lt;/p&gt;");
+    fails("birinci", IllegalStateException.class, () -&gt; f.fetch("/"));
+    fails("ikinci", IllegalStateException.class, () -&gt; f.fetch("/"));
+    check("üçüncü", "&lt;p&gt;ok&lt;/p&gt;", () -&gt; f.fetch("/"));
+    check("dördüncü de açık", "&lt;p&gt;ok&lt;/p&gt;", () -&gt; f.fetch("/"));
+    check("çağrı sayısı", 4, () -&gt; f.calls());
+    check("hiç bozulmayan", "x", () -&gt; new FlakyFetcher(0, "x").fetch("/"));</pre><pre class="solution">interface Fetcher { String fetch(String url) throws Exception; }
+
+class FlakyFetcher implements Fetcher {
+  private final int failures;
+  private final String page;
+  private int calls = 0;
+
+  FlakyFetcher(int failures, String page) { this.failures = failures; this.page = page; }
+
+  public String fetch(String url) throws Exception {
+    calls++;
+    if (calls &lt;= failures) throw new IllegalStateException("503");
+    return page;
+  }
+
+  int calls() { return calls; }
+}</pre></div>
+<div data-widget="drill" data-topic="testing"></div>
+
+</div></main>
+</body>
+</html>

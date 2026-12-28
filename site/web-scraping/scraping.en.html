@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What is web scraping? · Web Scraping</title>
+<meta name="description" content="Fetch, parse, store; when to prefer an API; a first scraper in fifteen lines.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="scraping">
+<main><div class="content">
+
+<h1>What is web scraping?</h1>
+<p class="lead">You want the forty books of a shop, with their prices, in a table. By hand that takes half an hour, and another half hour tomorrow when the prices change. A scraper is the small program that does it for you: it fetches the page, picks out what you want and stores it.</p>
+<div class="callout goals"><ul>
+<li>tell the three jobs of a scraper apart: fetching, parsing, storing</li>
+<li>decide where to take the data from: an API, a file or the page</li>
+<li>run your first scraper on the practice web</li>
+</ul></div>
+<h2 id="look">Look with your eyes first</h2>
+<p>The browser below lives inside this page and only opens invented sites. Look at the list of books, then switch to the <strong>Source</strong> view: the cards a person sees and the text a program sees carry the same information.</p>
+<div data-widget="browse" data-path="/books"></div>
+<p>Writing a scraper always starts like this. Which element holds what you want? Is it the same for every book? What changes for a book that is sold out? Look for the answer to the last question in the list; we shall need it in a moment.</p>
+<h2 id="first">A first scraper in fifteen lines</h2>
+<div data-widget="java" data-title="The books in the list and their prices"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Document page = Jsoup.connect("https://bookshelf.example/books")
+        .userAgent("CourseBot/1.0 (+https://course.example/bot)")
+        .get();
+    for (Element card : page.select("article.book")) {
+      String title = card.select("h3").text();
+      String price = card.select(".price span").text();
+      System.out.println(title + " | " + price);
+    }
+  }
+}</pre></div>
+<p>The program was compiled, sent one request to the invented network and wrote eight lines. The box under the output shows the requests and whether the program minded its manners. Notice that the third book came without a price: the card of a sold-out book has no price element. Most scrapers do not break on the first day but on the first exception like this one.</p>
+<div class="callout note" data-label="Why Java?">
+<p>Scrapers can be written in any language. This course uses Java because the compiler points out a mistyped field before anything runs, threads are part of the language, and <code>HttpClient</code> comes with it. For HTML we use one extra library, <strong>jsoup</strong>. The ideas of the course (selectors, queues, backing off, upserts) belong to no language.</p>
+</div>
+<h2 id="steps">Three jobs</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Job</th><th>Input → output</th><th>What goes wrong?</th><th>Topic</th></tr></thead><tbody><tr><td>Fetching</td><td>address → HTML text</td><td>the network drops, the server slows down, the page moves</td><td><a href="fetching.en.html">5</a>, <a href="errors.en.html">12</a></td></tr><tr><td>Parsing</td><td>HTML text → record</td><td>an element is missing, the layout has changed</td><td><a href="selectors.en.html">7</a>, <a href="cleaning.en.html">8</a></td></tr><tr><td>Storing</td><td>record → file or table</td><td>the same record is written twice</td><td><a href="files.en.html">14</a>, <a href="database.en.html">15</a></td></tr></tbody></table></div>
+<p>The split is more than a way of explaining. A program that keeps the three jobs in three methods can be repaired from a saved page, without touching the network, when parsing breaks. <a href="layers.en.html">Topic 13</a> is built on this.</p>
+<h2 id="when">Four questions before you scrape</h2>
+<ol><li><strong>Is there an API or a file to download?</strong> If so, use it: its format is fixed, it is allowed, and it is easier on the server. The practice shop has an <a href="dynamic.en.html">API</a>; its “About” page says so.</li><li><strong>Am I allowed to collect this?</strong> robots.txt, terms of use and the protection of personal data: <a href="permission.en.html">topic 4</a>.</li><li><strong>How many pages, how often?</strong> Forty pages once and forty thousand pages every hour are two different programs.</li><li><strong>What if the data is wrong?</strong> If the answer is “an important decision goes wrong”, checking will take more time than scraping.</li></ol>
+<div class="callout example" data-label="The shop that watches coffee prices">
+<p>A small café wants to follow the price of beans at three wholesalers. The first publishes a CSV file every morning: no scraping needed, download the file. The second only has a web page, and its robots.txt leaves the price page open: scrape it with one request a day. The third shows prices to members only and its contract forbids automated access: do not scrape it, make a phone call.</p>
+</div>
+<h2 id="words">Scraper, crawler, bot</h2>
+<p>A <strong>scraper</strong> takes certain fields from certain pages. A <strong>crawler</strong> follows links to find new pages; that is how search engines work. Both are <strong>bots</strong>: programs that send requests in place of a person. Most projects contain both: the crawler finds the book pages, the scraper takes the price from each.</p>
+<div class="quiz" data-answer="3">
+<p>A city publishes its bus times on a web page and also as a JSON file on its open data page. What do you do?</p>
+<ol>
+<li data-why="Both come from the same source; check the date of the file instead of assuming.">Scrape the web page; what is on the screen is more recent</li>
+<li data-why="A possible check, but not the first step: twice the work, twice the requests.">Scrape both and compare</li>
+<li>Download the JSON file</li>
+<li data-why="The file is already published.">Ask the city to send the page by e-mail</li>
+</ol>
+<div class="explain">A published file has a fixed format and is there to be used. It does not break when the design of the page changes.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>Complete the method that counts the sold-out books on the first page of the list. The tests try it with a real page, an empty page and a page with one card.</p>
+<div data-widget="exercise" data-name="ilk"><pre class="start">import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Shop {
+  // How many books on the first page of the list are SOLD OUT
+  static int soldOut(Document page) {
+    return 0;
+  }
+}</pre><pre class="tests">    Document p = Jsoup.connect("https://bookshelf.example/books")
+        .userAgent("CourseBot/1.0").get();
+    check("the practice shop", 2, () -&gt; Shop.soldOut(p));
+    check("empty page", 0, () -&gt; Shop.soldOut(Jsoup.parse("&lt;p&gt;-&lt;/p&gt;")));
+    Document one = Jsoup.parse("&lt;article class='book sold-out'&gt;&lt;/article&gt;");
+    check("one card", 1, () -&gt; Shop.soldOut(one));</pre><pre class="solution">import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Shop {
+  static int soldOut(Document page) {
+    return page.select("article.sold-out").size();
+  }
+}</pre></div>
+<p class="small muted">Hint: open the “Tree” view in the browser and look at the <code>class</code> attribute of a sold-out book.</p>
+
+</div></main>
+</body>
+</html>

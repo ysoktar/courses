@@ -5,8 +5,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { accepts, randomFrom } from "../site/shared/js/practice.js";
 import { parseNum } from "../site/shared/js/ui.js";
 
-/** The numbers written in a line, 0,25 and 1,2 × 10⁵ included. */
-const numbers = (line) => [...line.matchAll(/[−-]?\d+(?:,\d+)?(?: × 10[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)?/g)].map(([s]) => parseNum(s));
+/** The numbers written in a line, 0,25, 12.345,67 and 1,2 × 10⁵ included. */
+const numbers = (line) => [...line.replace(/−%(?=\d)/g, "%−").replace(/(?<=\d)\.(?=\d{3}(?!\d))/g, "").matchAll(/[−-]?\d+(?:,\d+)?(?: × 10[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)?/g)].map(([s]) => parseNum(s));
 
 /** look(question, name, k): called with every question drawn */
 export function questionTests({ course, DRILLS, TOOLS, NAV, look, draws = 120 }) {
@@ -28,7 +28,7 @@ export function questionTests({ course, DRILLS, TOOLS, NAV, look, draws = 120 })
         assert.equal(new Set(q.options).size, q.options.length, q.options.join(" | "));
         if (q.options.length > 2) assert.ok(q.steps.at(-1).includes(q.options[q.answer]));
       } else {
-        assert.ok(Number.isFinite(q.answer) && accepts(q, q.answer) && !accepts(q, q.answer + 1), `${q.q}\n${q.code}`);
+        assert.ok(Number.isFinite(q.answer) && accepts(q, q.answer) && !accepts(q, q.answer + Math.max(1, Math.abs(q.answer) * (q.tol || 0) * 5)), `${q.q}\n${q.code}`);
         assert.ok(q.steps.at(-1).includes(String(q.answer)) || numbers(q.steps.at(-1)).some((x) => accepts(q, x)), `${q.q} → ${q.answer}: ${q.steps.join(" | ")}`);
       }
     }

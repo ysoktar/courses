@@ -10,7 +10,7 @@ export function h(tag, attrs = {}, ...children) {
     if (v == null || v === false) continue;
     if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
     else if (k === "class") el.setAttribute("class", v);
-    else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
+    else if (k === "style" && typeof v === "object") for (const [name, value] of Object.entries(v)) name.startsWith("--") ? el.style.setProperty(name, value) : (el.style[name] = value);
     else if (k === "html") el.innerHTML = v; // only ever used with markup written by this site
     else if (k === "dataset") Object.assign(el.dataset, v);
     else el.setAttribute(k, v === true ? "" : v);

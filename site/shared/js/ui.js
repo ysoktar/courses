@@ -31,6 +31,7 @@ export const fix = (x, d = 2) => point((Math.abs(x) < 0.5 / 10 ** d ? 0 : x).toF
 /** What a reader typed: 0,082 · 0.082 · 7/16 · 1,8e-5 · 1,8x10^-5. NaN when it is not a number. */
 export function parseNum(text) {
   const s = String(text).trim().replace(/−/g, "-").replace(/\s/g, "").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/, (m) => `^${[...m].map((c) => Object.keys(SUP).find((k) => SUP[k] === c)).join("")}`)
+    .replace(/^[+-]?\d{1,3}(\.\d{3})+(?=,\d+$)/, (m) => m.replaceAll(".", "")).replace(/^[+-]?\d{1,3}(,\d{3})+(?=\.\d+$)/, (m) => m.replaceAll(",", "")) // 12.345,67 and 12,345.67
     .replace(",", ".").replace(/[x×*·]10\^?/i, "e");
   const [, a, b] = /^([+-]?\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/.exec(s) ?? [];
   if (Number(b) > 0) return a / b;
@@ -88,13 +89,14 @@ const tick = (v, step) => (v !== 0 && (Math.abs(v) >= 1e5 || Math.abs(v) < 1e-3)
  *   regions    [{ x0, x1, label }]              shaded spans of x
  */
 export function chart({ x, y, series, marks = [], guides = [], regions = [], height = 300, label = "", narrow = false }) {
-  const W = narrow ? 380 : 640, H = height, L = 62, R = 16, T = 14, B = 46, id = `c${Math.random().toString(36).slice(2, 8)}`;
+  const yt = ticksOf(y.min, y.max, 5), yText = yt.map((v) => (y.format ?? ((q) => tick(q, yt[1] - yt[0] || 1)))(v));
+  const W = narrow ? 380 : 640, H = height, L = 62 + 8 * Math.max(0, ...yText.map((q) => String(q).length - 4)), R = 16, T = 14, B = 46, id = `c${Math.random().toString(36).slice(2, 8)}`;
   const X = (v) => L + ((v - x.min) / (x.max - x.min)) * (W - L - R), Y = (v) => H - B - ((v - y.min) / (y.max - y.min)) * (H - T - B);
-  const s = (tag, a, ...c) => h(`svg:${tag}`, a, ...c), xt = ticksOf(x.min, x.max, narrow ? 4 : 6), yt = ticksOf(y.min, y.max, 5);
+  const s = (tag, a, ...c) => h(`svg:${tag}`, a, ...c), xt = ticksOf(x.min, x.max, narrow ? 4 : 6);
   const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart-svg", role: "img", "aria-label": label || `${y.label} – ${x.label}` },
     s("clipPath", { id }, s("rect", { x: L, y: T - 4, width: W - L - R, height: H - T - B + 8 })),
     regions.map((r) => { const a = X(Math.max(r.x0, x.min)), b = X(Math.min(r.x1, x.max)); return b > a && [s("rect", { x: a, y: T, width: b - a, height: H - T - B, class: "ch-region" }), b - a > 60 && s("text", { x: (a + b) / 2, y: T + 14, class: "ch-note", "text-anchor": "middle" }, r.label)]; }),
-    yt.map((v) => [s("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), class: "ch-grid" }), s("text", { x: L - 8, y: Y(v) + 4, class: "ch-tick", "text-anchor": "end" }, (y.format ?? ((q) => tick(q, yt[1] - yt[0] || 1)))(v))]),
+    yt.map((v, i) => [s("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), class: "ch-grid" }), s("text", { x: L - 8, y: Y(v) + 4, class: "ch-tick", "text-anchor": "end" }, yText[i])]),
     xt.map((v) => s("text", { x: X(v), y: H - B + 18, class: "ch-tick", "text-anchor": "middle" }, (x.format ?? ((q) => tick(q, xt[1] - xt[0] || 1)))(v))),
     s("line", { x1: L, x2: W - R, y1: Y(Math.max(y.min, Math.min(0, y.max))), y2: Y(Math.max(y.min, Math.min(0, y.max))), class: "ch-axis" }),
     s("text", { x: (L + W - R) / 2, y: H - 8, class: "ch-label", "text-anchor": "middle" }, x.label),

@@ -129,6 +129,13 @@ export const COURSES = [
     logo: '<path d="M4 23h20" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round"/><path d="M6.500 20v-8M12 20v-8M17 20v-8M21.500 20v-8" stroke="var(--text-2)" stroke-width="2"/><path d="M3.500 11L14 4.500 24.500 11z" fill="var(--accent)"/>',
   },
   {
+    id: "finance", code: "İŞL 161", layout: "suffix", accent: ["#5c6600", "#c3cf63"],
+    title: "Finansa Giriş", title_en: "Introduction to Finance", brand: "Finansa Giriş", brand_en: "Finance",
+    desc: "Paranın zaman değerinden tahvile, portföyden opsiyona, merkez bankasından proje değerlemeye otuz altı konu; her kavram kendi hesap aracıyla.",
+    desc_en: "Thirty-six topics from the time value of money to bonds, portfolios, options, central banks and project valuation, each with a tool to calculate with.",
+    logo: '<path d="M4 24h20" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round"/><path d="M7 21v-5M12.500 21v-8M18 21v-11" stroke="var(--text-2)" stroke-width="3"/><path d="M4 12.500C10 11 16 8 23.500 3.500" fill="none" stroke="var(--accent)" stroke-width="2.400" stroke-linecap="round"/><circle cx="23.500" cy="4" r="2.600" fill="var(--accent)"/>',
+  },
+  {
     id: "spanish", code: "İSP 001–004", layout: "app", accent: ["#27694a", "#8fd3ac"],
     title: "İspanyolca", title_en: "Spanish", brand: "İspanyolca", brand_en: "Spanish",
     desc: "A1–A2 konu anlatımları, fiil çekimleri, kelimeler, testler ve yazma çalışmaları.",

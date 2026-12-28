@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hesap tablosuyla finans · Finansa Giriş</title>
+<meta name="description" content="FV, PV, PMT, NPER, RATE, EFFECT ve işaret kuralı.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="excel">
+<main><div class="content">
+
+<h1>Hesap tablosuyla finans</h1>
+<p class="lead">Beş işlev, tek bir denklemin beş bilinmeyenidir. Hangi dört sayıyı bildiğinizi bulun; beşincisinin adı işlevin adıdır.</p>
+<div class="callout goals"><ul>
+<li>Soruya göre doğru işlevi seçmek</li>
+<li>İşaret kuralını ve tür değişkenini doğru kullanmak</li>
+<li>NPV işlevinin tuzağından kaçınmak</li>
+</ul></div>
+<h2 id="five">Beş işlev</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>İngilizce</th><th>Türkçe Excel</th><th>Yanıtladığı soru</th><th>Sıra</th></tr></thead><tbody><tr><td>FV</td><td>GD</td><td>Sonunda ne kadar?</td><td>oran; dönem; ödeme; BD; tür</td></tr><tr><td>PV</td><td>BD</td><td>Bugün ne kadar?</td><td>oran; dönem; ödeme; GD; tür</td></tr><tr><td>PMT</td><td>DEVRESEL_ÖDEME</td><td>Taksit kaç?</td><td>oran; dönem; BD; GD; tür</td></tr><tr><td>NPER</td><td>TAKSİT_SAYISI</td><td>Kaç dönem?</td><td>oran; ödeme; BD; GD; tür</td></tr><tr><td>RATE</td><td>FAİZ_ORANI</td><td>Dönem faizi kaç?</td><td>dönem; ödeme; BD; GD; tür</td></tr><tr><td>EFFECT</td><td>ETKİN</td><td>EAR kaç?</td><td>nominal; yıldaki dönem</td></tr><tr><td>NOMINAL</td><td>NOMİNAL</td><td>APR kaç?</td><td>efektif; yıldaki dönem</td></tr></tbody></table></div>
+<div data-widget="match" data-set="excel"></div>
+<h2 id="equation">Arkadaki denklem</h2>
+\[ PV(1+r)^n + PMT\,\frac{(1+r)^n-1}{r} + FV = 0 \]
+<p>Toplamın <strong>sıfır</strong> olması işaret kuralının nedenidir: cebinizden çıkan eksi, cebinize giren artıdır; hepsi artı olursa denklem çözülemez.</p>
+<div data-widget="sheet"></div>
+<div class="callout warning" data-label="Dört klasik hata">
+<ol><li><strong>İşaretler.</strong> <code class="xl">=NPER(0,02;0;5000;10000)</code> hata verir. Yatırdığınız para eksi olmalı: <code class="xl">=NPER(0,02;0;-5000;10000)</code>.</li><li><strong>Boş ödeme.</strong> Taksit yoksa üçüncü sıraya 0 yazın; atlarsanız BD ödeme sanılır.</li><li><strong>Birim.</strong> Yıllık %24 ile 36 aylık taksit: oran 0,24/12, dönem 36.</li><li><strong>Yüzde.</strong> 12 değil, %12 ya da 0,12.</li></ol>
+</div>
+<h2 id="type">Son değişken: tür</h2>
+<p>0 (ya da boş) dönem <em>sonu</em>, 1 dönem <em>başı</em> ödeme demektir. Kira için <code class="xl">=PV(0,01;12;-8000;0;1)</code>; araya yazılan 0, “sonunda kalan para yok” demektir.</p>
+<div class="callout example" data-label="Sorudan formüle">
+<p>“15 yıl boyunca her üç ayda bir 6.000 TL alacaksınız; üç aylık faiz %2,1. Bugün en çok ne ödersiniz?”</p>
+<ol><li>Bilinen: ödeme 6000, dönem 15 × 4 = 60, oran 0,021. Sonda para yok.</li><li>Sorulan: bugün → PV.</li><li><code class="xl">=PV(0,021;60;6000)</code> → −203.605,92: bu parayı <em>ödersiniz</em>, o yüzden eksi.</li></ol>
+</div>
+<h2 id="npv">NPV ve IRR</h2>
+<p>Eşit olmayan akışlar içindir. NPV ilk değeri <strong>1. döneme</strong> koyar. Bugünkü yatırım dışarıda kalır: <code class="xl">=NPV(0,12;3000;4000;5000)-9000</code>. IRR ise bugünkü akıştan başlar: <code class="xl">=IRR({-9000;3000;4000;5000})</code>.</p>
+<h2 id="check">Kendinizi sınayın</h2>
+<div data-widget="cells" data-set="all"></div>
+<div class="quiz" data-answer="4">
+<p>300.000 TL konut kredisi, ayda %1,8, 120 taksit. Hangisi taksiti verir?</p>
+<ol>
+<li data-why="Dönem sayısı ay olmalı."><code class="xl">=PMT(0,018;10;-300000)</code></li>
+<li data-why="Bu, 300 bin TL'lik ödemelerin bugünkü değeridir."><code class="xl">=PV(0,018;120;-300000)</code></li>
+<li data-why="Oran zaten aylık."><code class="xl">=PMT(0,018/12;120;-300000)</code></li>
+<li><code class="xl">=PMT(0,018;120;-300000)</code></li>
+</ol>
+<div class="explain">Aylık oran, aylık dönem sayısı, alınan kredi.</div>
+</div>
+<div data-widget="drill" data-topic="excel"></div>
+
+</div></main>
+</body>
+</html>

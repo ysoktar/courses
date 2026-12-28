@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eşzamanlı kazıma · Veri Kazıma</title>
+<meta name="description" content="İş parçacığı havuzu, siteler arasında koşutluk, site başına hız sınırı.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="threads">
+<main><div class="content">
+
+<h1>Eşzamanlı kazıma</h1>
+<p class="lead">Kazıyıcı zamanının çoğunu bekleyerek geçirir: yanıtı bekler, görgü gereği bekler. Dört site için beklemeyi arka arkaya değil <strong>aynı anda</strong> yaparsanız süre dörtte bire iner; hiçbir site de sizi daha sık görmez.</p>
+<div class="callout goals"><ul>
+<li>İş parçacığı havuzuyla birden çok siteyi yan yana gezmek</li>
+<li>Hız sınırını site başına korumak</li>
+<li>Ortak verinin bozulmasını önlemek</li>
+</ul></div>
+<h2 id="limit">Neyi hızlandırır, neyi hızlandırmaz?</h2>
+<div data-widget="pool"></div>
+<ol><li>4 site, 1 iş parçacığı ile başlayın; sayıyı 4'e çıkarın. Süre ne oldu?</li><li>8 iş parçacığına çıkın. Neden neredeyse hiç değişmiyor?</li><li>Site sayısını 1 yapın. Yüz iş parçacığı neye yarar?</li><li>“Ara ver” kutusunu kaldırın: süre düşer, ama siteye art arda giden isteklere bakın.</li></ol>
+<p>Sınırı sizin işlemciniz değil, <strong>sitelerin sayısı × izin verilen hız</strong> koyar. Tek bir siteyi kazıyorsanız ve saniyede bir istek atıyorsanız eşzamanlılık size hiçbir şey kazandırmaz.</p>
+<h2 id="pool">İş parçacığı havuzu</h2>
+<p>Her iş için yeni bir <code>Thread</code> açmak yerine sayısı belli bir <strong>havuz</strong> kurar, işleri ona verirsiniz. <code>submit</code> hemen döner ve bir <code>Future</code> verir: sonucun kendisi değil, <strong>sonuç makbuzu</strong>. <code>get()</code> sonuç hazır olana kadar bekler.</p>
+<div data-widget="java" data-title="Dört yayınevi, dört iş parçacığı"><pre>import java.util.*;
+import java.util.concurrent.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  static List&lt;String&gt; site(String host) throws Exception {
+    List&lt;String&gt; titles = new ArrayList&lt;&gt;();
+    String url = "https://" + host + "/liste";
+    while (url != null) {
+      Document page = Jsoup.connect(url).userAgent("DersBot/1.0").get();
+      titles.addAll(page.select("ul.liste li b").eachText());
+      Element next = page.selectFirst("a[rel=next]");
+      url = next == null ? null : next.absUrl("href");
+      Thread.sleep(1000);
+    }
+    return titles;
+  }
+
+  public static void main(String[] args) throws Exception {
+    List&lt;String&gt; hosts = List.of("mavi.example", "nar.example",
+        "pusula.example", "yelken.example");
+    ExecutorService pool = Executors.newFixedThreadPool(4);
+    Map&lt;String, Future&lt;List&lt;String&gt;&gt;&gt; waiting = new LinkedHashMap&lt;&gt;();
+    for (String host : hosts) waiting.put(host, pool.submit(() -&gt; site(host)));
+    pool.shutdown();
+    for (String host : hosts) {
+      try {
+        System.out.println(host + ": " + waiting.get(host).get().size());
+      } catch (ExecutionException e) {
+        System.out.println(host + ": HATA " + e.getCause().getMessage());
+      }
+    }
+  }
+}</pre></div>
+<ul><li>İstek çizelgesine bakın: dört siteye aynı anda gidiliyor ama <strong>her sitenin</strong> istekleri birer saniye arayla. Havuzu 1 yapıp süreyi karşılaştırın.</li><li>Bir sitenin hatası ötekileri durdurmaz; hata <code>get()</code> anında, <code>ExecutionException</code>'ın içinde çıkar. <code>get()</code>'i hiç çağırmazsanız <strong>hatayı hiç görmezsiniz</strong>.</li><li><code>shutdown()</code> unutulursa program bitmez: havuz yeni iş bekler.</li></ul>
+<div class="callout key" data-label="En sade eşzamanlılık: site başına bir iş">
+<p>İşi <strong>siteye göre</strong> bölünce hız sınırı kendiliğinden korunur (bir siteye yalnız bir iş parçacığı gider) ve ortak veri kalmaz. Elinizde kaldıkça bu biçimi seçin.</p>
+</div>
+<h2 id="race">Ortak veri ve yarış</h2>
+<p>İki iş parçacığı aynı kümeye bakıyor. Biri “görülmüş mü?” diye sorup sayfayı indirirken öteki de aynı soruyu soruyor ve aynı yanıtı alıyor: “hayır”.</p>
+<div data-widget="vary" data-title="Sor, sonra yap ↔ tek adımda"><pre>import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+
+public class Main {
+  static final Set&lt;String&gt; SEEN = ConcurrentHashMap.newKeySet();
+  static final AtomicInteger FETCHED = new AtomicInteger();
+
+  static void visit(String url) throws InterruptedException {
+    if (⟪SEEN.contains(url)¦!SEEN.add(url)⟫) return;
+    Thread.sleep(100);
+    FETCHED.incrementAndGet();
+    SEEN.add(url);
+  }
+
+  public static void main(String[] args) throws Exception {
+    ExecutorService pool = Executors.newFixedThreadPool(⟪4¦1⟫);
+    for (int i = 0; i &lt; 4; i++)
+      pool.submit(() -&gt; { visit("/a"); return null; });
+    pool.shutdown();
+    pool.awaitTermination(10, TimeUnit.SECONDS);
+    System.out.println(FETCHED.get() + " kez indirildi");
+  }
+}</pre></div>
+<p>Dört birleşimi de deneyin. Tek iş parçacığında iki yol da doğrudur; hata ancak kalabalıkta ortaya çıkar. Çözüm, soruyu ve kaydı <strong>tek adımda</strong> yapmaktır: <code>add</code> “ben ekledim mi?” yanıtını verir.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Ortak nesne</th><th>Güvenli hâli</th></tr></thead><tbody><tr><td><code>HashMap</code>, <code>HashSet</code></td><td><code>ConcurrentHashMap</code>, <code>ConcurrentHashMap.newKeySet()</code></td></tr><tr><td><code>count++</code></td><td><code>AtomicInteger.incrementAndGet()</code></td></tr><tr><td><code>ArrayList</code></td><td>her iş kendi listesini döndürsün; en son birleştirin</td></tr><tr><td>dosya, veritabanı bağlantısı</td><td>tek bir iş parçacığı yazsın; ötekiler ona kuyrukla versin</td></tr></tbody></table></div>
+<h2 id="rate">Site başına hız sınırı</h2>
+<p>İşleri siteye göre bölemiyorsanız (gezgin, karışık adres listesi) sıraya sokan ortak bir <strong>hız sınırlayıcı</strong> gerekir. Her site için “bir sonraki serbest an”ı tutar; gelen, kendi anını <strong>ayırtır</strong> ve o ana kadar uyur.</p>
+<div data-widget="java" data-title="Karışık liste, ortak sınırlayıcı"><pre>import java.net.URI;
+import java.util.*;
+import java.util.concurrent.*;
+import org.jsoup.*;
+
+class Limiter {
+  private final Map&lt;String, Long&gt; next = new HashMap&lt;&gt;();
+  private final long gap;
+
+  Limiter(long gap) { this.gap = gap; }
+
+  void await(String host) throws InterruptedException {
+    long turn;
+    synchronized (this) {
+      turn = Math.max(System.currentTimeMillis(), next.getOrDefault(host, 0L));
+      next.put(host, turn + gap);
+    }
+    Thread.sleep(Math.max(0, turn - System.currentTimeMillis()));
+  }
+}
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    List&lt;String&gt; urls = new ArrayList&lt;&gt;();
+    for (int n = 1; n &lt;= 2; n++)
+      for (String site : List.of("mavi", "nar", "pusula"))
+        urls.add("https://" + site + ".example/liste?sayfa=" + n);
+    Limiter limiter = new Limiter(1000);
+    ExecutorService pool = Executors.newFixedThreadPool(6);
+    List&lt;Future&lt;Integer&gt;&gt; counts = new ArrayList&lt;&gt;();
+    for (String url : urls)
+      counts.add(pool.submit(() -&gt; {
+        limiter.await(URI.create(url).getHost());
+        return Jsoup.connect(url).userAgent("DersBot/1.0").get().select("li b").size();
+      }));
+    pool.shutdown();
+    int total = 0;
+    for (Future&lt;Integer&gt; f : counts) total += f.get();
+    System.out.println(total + " kitap");
+  }
+}</pre></div>
+<p><code>synchronized</code> bloğunun içinde yalnızca iki satır var; <strong>uyku dışarıda</strong>. İçeride uyusaydı bir site için bekleyen, bütün siteleri bekletirdi. Bu hata çok sık yapılır ve programı sessizce tek iş parçacığına düşürür.</p>
+<div class="callout note" data-label="Kaç iş parçacığı?">
+<p>Aynı anda açık istek sayısı kadarı yeter: site sayısı × (yanıt süresi ÷ bekleme), en az site sayısı. Java 21'de <code>Executors.newVirtualThreadPerTaskExecutor()</code> iş başına ucuz bir <strong>sanal iş parçacığı</strong> açar; o zaman sınırı yalnızca hız sınırlayıcı koyar, onsuz kullanmayın.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>Tek bir siteden, saniyede en çok bir istekle 600 sayfa alacaksınız; bir yanıt 0,3 s sürüyor. 10 iş parçacığı süreyi kaça indirir?</p>
+<ol>
+<li data-why="Bunun için sınırı on kat aşmanız gerekir.">Yaklaşık 1 dakikaya</li>
+<li>Hiç değişmez: yaklaşık 10 dakika</li>
+<li data-why="600 × 0,3 s, beklemesiz tek iş parçacığının süresidir.">Yaklaşık 3 dakikaya</li>
+<li data-why="Bu, her yanıttan sonra 1 s bekleyen tek iş parçacığıdır.">Yaklaşık 13 dakikaya</li>
+</ol>
+<div class="explain">600 istek, saniyede bir: 600 saniye. Sınırı site koyuyor.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Verilen işleri <code>n</code> iş parçacığıyla çalıştırıp sonuçları <strong>verildikleri sırada</strong> döndüren metodu yazın. Hata veren işin yerine <code>null</code> koyun.</p>
+<div data-widget="exercise" data-name="threads"><pre class="start">import java.util.*;
+import java.util.concurrent.*;
+
+class Parallel {
+  static &lt;T&gt; List&lt;T&gt; run(List&lt;Callable&lt;T&gt;&gt; jobs, int n) throws InterruptedException {
+    return new ArrayList&lt;&gt;();
+  }
+}</pre><pre class="tests">    Callable&lt;Integer&gt; slow = () -&gt; { Thread.sleep(300); return 1; }, fast = () -&gt; 2, bad = () -&gt; { throw new IllegalStateException("x"); };
+    check("sıra korunur", "[1, 2]", () -&gt; Parallel.run(List.of(slow, fast), 2).toString());
+    check("hata null olur", "[2, null, 1]", () -&gt; Parallel.run(List.of(fast, bad, slow), 2).toString());
+    check("gerçekten yan yana", true, () -&gt; { long t = System.currentTimeMillis(); Parallel.run(List.of(slow, slow, slow, slow), 4); return System.currentTimeMillis() - t &lt; 900; });
+    check("iş yok", 0, () -&gt; Parallel.run(new ArrayList&lt;Callable&lt;Integer&gt;&gt;(), 3).size());</pre><pre class="solution">import java.util.*;
+import java.util.concurrent.*;
+
+class Parallel {
+  static &lt;T&gt; List&lt;T&gt; run(List&lt;Callable&lt;T&gt;&gt; jobs, int n) throws InterruptedException {
+    ExecutorService pool = Executors.newFixedThreadPool(n);
+    List&lt;Future&lt;T&gt;&gt; waiting = new ArrayList&lt;&gt;();
+    for (Callable&lt;T&gt; job : jobs) waiting.add(pool.submit(job));
+    pool.shutdown();
+    List&lt;T&gt; out = new ArrayList&lt;&gt;();
+    for (Future&lt;T&gt; f : waiting) {
+      try {
+        out.add(f.get());
+      } catch (ExecutionException e) {
+        out.add(null);
+      }
+    }
+    return out;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="threads"></div>
+
+</div></main>
+</body>
+</html>

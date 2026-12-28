@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tablolar ve kayıtlar · Veri Kazıma</title>
+<meta name="description" content="Satırları nesneye çevirmek, sütunu başlığından bulmak, eksik alanlar.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="tables">
+<main><div class="content">
+
+<h1>Tablolar ve kayıtlar</h1>
+<p class="lead">Web'deki verinin çoğu ya tekrar eden kartlarda ya da tablolardadır. İkisinde de hedef aynıdır: her satırdan, alanları ve türleri belli bir <strong>kayıt</strong> çıkarmak. Bu konudan sonra programımız metin değil nesne üretecek.</p>
+<div class="callout goals"><ul>
+<li>Satırları <code>record</code> nesnelerine çevirmek</li>
+<li>Sütunu sırasından değil başlığından bulmak</li>
+<li>Eksik hücreyi, birimi ve özet satırını doğru ele almak</li>
+</ul></div>
+<h2 id="look">Gerçekçi bir tablo</h2>
+<p>Hava istasyonunun sayfasına bakın. Beş tuzak var; okumadan önce kaçını görebiliyorsunuz?</p>
+<div data-widget="browse" data-path="https://hava.example/" data-title="Hava ölçümleri"></div>
+<details class="disclosure"><summary>Beş tuzak</summary><div class="disclosure-body">
+<ol><li>Eksi işareti kısa çizgi değil, <code>−</code> (U+2212): <code>Double.parseDouble</code> okuyamaz.</li><li>“–” ile “yok” farklıdır: “–” <strong>ölçülmedi</strong>, yağış sütunundaki “yok” ise <strong>0 mm</strong> demektir.</li><li><code>1.240 m</code> bin iki yüz kırktır; <code>21,4 °C</code>'deki virgül ondalıktır.</li><li>Birimler hücrenin içinde; yüzde işareti sayının <strong>önünde</strong>.</li><li>Tablonun altında veri olmayan bir satır (<code>&lt;tfoot&gt;</code>) var.</li></ol>
+</div></details>
+<h2 id="record">record</h2>
+<p>Java'da yalnızca veri taşıyan bir tür tek satırda yazılır. <code>record</code> size kurucuyu, okuma metotlarını, <code>equals</code>, <code>hashCode</code> ve okunaklı bir <code>toString</code> verir; alanları sonradan değişmez.</p>
+<div data-widget="java" data-title="Kayıt nedir?" data-predict="3"><pre>public class Main {
+  record Book(int id, String title, Double price) {
+    boolean available() { return price != null; }
+  }
+
+  public static void main(String[] args) {
+    Book a = new Book(103, "Tuzlu Rüzgâr", null);
+    System.out.println(a);
+    System.out.println(a.title() + " " + a.available());
+    System.out.println(a.equals(new Book(103, "Tuzlu Rüzgâr", null)));
+  }
+}</pre></div>
+<p>Fiyatın türü <code>double</code> değil <code>Double</code>: olmayabilir. <code>double</code> yazsaydık tükenmiş kitaba bir sayı uydurmak zorunda kalırdık. Türü seçmek, “bu alan boş olabilir mi?” sorusunu yanıtlamaktır.</p>
+<h2 id="columns">Sütunu adıyla bulmak</h2>
+<p><code>row.select("td").get(3)</code> bugün nemi verir; yarın araya “Basınç” sütunu girerse yine bir sayı verir, ama yanlış sayıyı. Başlıkları bir kez okuyup ad → sıra eşlemesi kurun; aranan sütun yoksa program <strong>hemen</strong> dursun.</p>
+<div data-widget="java" data-title="Hava tablosundan kayıtlara"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+import org.jsoup.select.Elements;
+
+public class Main {
+  record Reading(String station, Double temperature, Double humidity, Double rain) {}
+
+  // "−3,4 °C" → -3.4 ; "–" → null ; "yok" → 0
+  static Double number(String s) {
+    if (s.equals("–")) return null;
+    if (s.equals("yok")) return 0.0;
+    s = s.replace('\u2212', '-').replace(".", "").replace(',', '.');
+    return Double.valueOf(s.replaceAll("[^0-9.-]", ""));
+  }
+
+  static int column(Elements heads, String name) {
+    for (int i = 0; i &lt; heads.size(); i++)
+      if (heads.get(i).text().equals(name)) return i;
+    throw new IllegalStateException("sütun yok: " + name);
+  }
+
+  public static void main(String[] args) throws Exception {
+    Document page = Jsoup.connect("https://hava.example/")
+        .userAgent("DersBot/1.0").get();
+    Element table = page.selectFirst("table");
+    Elements heads = table.select("thead th");
+    int station = column(heads, "İstasyon"), t = column(heads, "Sıcaklık");
+    int h = column(heads, "Nem"), rain = column(heads, "Yağış");
+
+    List&lt;Reading&gt; list = new ArrayList&lt;&gt;();
+    for (Element row : table.select("tbody tr")) {
+      Elements c = row.select("td");
+      list.add(new Reading(c.get(station).text(), number(c.get(t).text()),
+          number(c.get(h).text()), number(c.get(rain).text())));
+    }
+    double sum = 0;
+    int count = 0;
+    for (Reading r : list) {
+      System.out.println(r);
+      if (r.humidity() != null) { sum += r.humidity(); count++; }
+    }
+    System.out.printf(Locale.ROOT, "%d satır, %d nem ölçümü, ortalama %.2f%n",
+        list.size(), count, sum / count);
+  }
+}</pre></div>
+<div class="callout warning" data-label="Birleşik hücreler">
+<p><code>rowspan</code> ya da <code>colspan</code> taşıyan tablolarda satırların hücre sayısı eşit değildir; sıra numarasıyla okumak kayar. Böyle bir tabloda her satırın hücre sayısını başlıkla karşılaştırın; uymuyorsa ya birleşmeyi açın ya da durun.</p>
+</div>
+<h2 id="cards">Karttan kayda</h2>
+<p>Kartlarda da yöntem aynıdır: <strong>bir öğeden bir kayıt</strong> üreten küçük bir metot. Metodun ağdan haberi yoktur; ona bir <code>Element</code> verirsiniz, kayıt alırsınız. Bu yalınlık <a href="testing.html">16. konuda</a> testleri kolaylaştıracak.</p>
+<div data-widget="java" data-title="Sekiz kart, sekiz kayıt"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  record Book(int id, String title, String author, Double price, boolean sale) {}
+
+  static Double price(String s) {
+    s = s.replace(".", "").replace(",", ".").replace("TL", "").strip();
+    return s.isEmpty() ? null : Double.valueOf(s);
+  }
+
+  static Book book(Element card) {
+    return new Book(
+        Integer.parseInt(card.attr("data-id")),
+        card.selectFirst("h3").text(),
+        card.selectFirst(".yazar").text(),
+        price(card.select(".fiyat span").text()),
+        card.hasClass("indirim"));
+  }
+
+  public static void main(String[] args) throws Exception {
+    Document page = Jsoup.connect("https://kitaplik.example/kitaplar")
+        .userAgent("DersBot/1.0").get();
+    List&lt;Book&gt; books = new ArrayList&lt;&gt;();
+    for (Element card : page.select("article.kitap")) books.add(book(card));
+    books.sort(Comparator.comparing(Book::title));
+    for (Book b : books) System.out.println(b);
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>Sıcaklığı “–” olan satırı ne yapmalı?</p>
+<ol>
+<li data-why="0 °C gerçek bir ölçümdür; ortalama bozulur.">Sıcaklığı 0 yazmalı</li>
+<li data-why="Nem ve rüzgâr ölçülmüş olabilir; onları da kaybedersiniz.">Satırı atmalı</li>
+<li>Satırı tutup sıcaklığı “yok” (null) olarak saklamalı</li>
+<li data-why="Bu bir tahmindir; ham veriye karıştırılmaz.">Yakındaki istasyonun değerini yazmalı</li>
+</ol>
+<div class="explain">Eksik olduğunu saklarsanız ne yapılacağına çözümleyen kişi karar verir. Bu bilgiyi kazıyıcı silmemeli.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Başlığı verilen sütunu döndürün. Alt satırdaki toplam veri değildir.</p>
+<div data-widget="exercise" data-name="tables"><pre class="start">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+import org.jsoup.select.Elements;
+
+class Table {
+  // Başlığı &lt;name&gt; olan sütunun hücre metinleri.
+  // Sütun yoksa IllegalArgumentException.
+  static List&lt;String&gt; column(Element table, String name) {
+    return List.of();
+  }
+}</pre><pre class="tests">    Element t = Jsoup.parse("""
+        &lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;Ürün&lt;/th&gt;&lt;th&gt;Adet&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+        &lt;tbody&gt;&lt;tr&gt;&lt;td&gt;Kalem&lt;/td&gt;&lt;td&gt;12&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;Silgi&lt;/td&gt;&lt;td&gt;7&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;
+        &lt;tfoot&gt;&lt;tr&gt;&lt;td&gt;Toplam&lt;/td&gt;&lt;td&gt;19&lt;/td&gt;&lt;/tr&gt;&lt;/tfoot&gt;&lt;/table&gt;""").selectFirst("table");
+    check("ikinci sütun", "[12, 7]", () -&gt; Table.column(t, "Adet").toString());
+    check("ilk sütun", "[Kalem, Silgi]", () -&gt; Table.column(t, "Ürün").toString());
+    fails("olmayan sütun", IllegalArgumentException.class, () -&gt; Table.column(t, "Renk"));</pre><pre class="solution">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+import org.jsoup.select.Elements;
+
+class Table {
+  static List&lt;String&gt; column(Element table, String name) {
+    Elements heads = table.select("thead th");
+    int at = -1;
+    for (int i = 0; i &lt; heads.size(); i++) if (heads.get(i).text().equals(name)) at = i;
+    if (at &lt; 0) throw new IllegalArgumentException(name);
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    for (Element row : table.select("tbody tr")) out.add(row.child(at).text());
+    return out;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="tables"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testing a scraper · Web Scraping</title>
+<meta name="description" content="Saved pages, a fake fetcher, JUnit and checking the live site.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="testing">
+<main><div class="content">
+
+<h1>Testing a scraper</h1>
+<p class="lead">A scraper has two enemies: your own mistakes and changes to the site. They need different tests. Your mistakes are caught without going to the network, in a thousandth of a second; a change of the site is seen only by a small guard that looks at the site.</p>
+<div class="callout goals"><ul>
+<li>test a parser with saved pages</li>
+<li>put a fake fetcher in place of the network</li>
+<li>write a check that looks at the live site once a day</li>
+</ul></div>
+<h2 id="fixture">The saved page</h2>
+<p>Do not connect to the live site in a test: it is slow, it burdens the site, and the test turns red when a price changes. Instead fetch the page <strong>once</strong>, put it into <code>src/test/resources</code> of your project and test the parser with it. The most valuable pages are not the ordinary ones but the odd ones:</p>
+<ul><li>a book on sale (two prices), a sold-out book (none);</li><li>a book over a thousand liras (a thousands separator);</li><li>a book without reviews, one without an ISBN;</li><li>an empty result page and an error page.</li></ul>
+<h2 id="junit">JUnit</h2>
+<p>In Java tests are mostly written with JUnit. <code>@Test</code> makes a method a test; <code>assertEquals(expected, actual)</code> compares.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> <i class="j-t">BookParserTest</i> {</span><span class="jl">  <i class="j-k">static</i> <i class="j-t">String</i> <i class="j-m">page</i>(<i class="j-t">String</i> name) <i class="j-k">throws</i> <i class="j-t">IOException</i> {</span><span class="jl">    <i class="j-k">return</i> <i class="j-t">Files</i>.<i class="j-m">readString</i>(<i class="j-t">Path</i>.<i class="j-m">of</i>(<i class="j-s">"src/test/resources"</i>, name));</span><span class="jl">  }</span><span class="jl">​</span><span class="jl">  <i class="j-a">@Test</i> <i class="j-k">void</i> <i class="j-m">takesTheNewPriceOfABookOnSale</i>() <i class="j-k">throws</i> <i class="j-t">IOException</i> {</span><span class="jl">    <i class="j-t">Book</i> b = <i class="j-k">new</i> <i class="j-t">BookParser</i>().<i class="j-m">parse</i>(<i class="j-m">page</i>(<i class="j-s">"sale.html"</i>), <i class="j-s">"https://x.example/"</i>);</span><span class="jl">    <i class="j-m">assertEquals</i>(<i class="j-n">185.0</i>, b.<i class="j-m">price</i>());</span><span class="jl">  }</span><span class="jl">​</span><span class="jl">  <i class="j-a">@Test</i> <i class="j-k">void</i> <i class="j-m">aSoldOutBookHasNoPrice</i>() <i class="j-k">throws</i> <i class="j-t">IOException</i> {</span><span class="jl">    <i class="j-t">Book</i> b = <i class="j-k">new</i> <i class="j-t">BookParser</i>().<i class="j-m">parse</i>(<i class="j-m">page</i>(<i class="j-s">"sold-out.html"</i>), <i class="j-s">"https://x.example/"</i>);</span><span class="jl">    <i class="j-m">assertNull</i>(b.<i class="j-m">price</i>());</span><span class="jl">  }</span><span class="jl">​</span><span class="jl">  <i class="j-a">@Test</i> <i class="j-k">void</i> <i class="j-m">refusesAnErrorPage</i>() {</span><span class="jl">    <i class="j-m">assertThrows</i>(<i class="j-t">IllegalStateException</i>.<i class="j-k">class</i>,</span><span class="jl">        () -&gt; <i class="j-k">new</i> <i class="j-t">BookParser</i>().<i class="j-m">parse</i>(<i class="j-s">"&lt;h1&gt;404&lt;/h1&gt;"</i>, <i class="j-s">"https://x.example/"</i>));</span><span class="jl">  }</span><span class="jl">}</span></code></pre>
+<p>The name of a test is a <strong>sentence</strong>: when it turns red, it says what broke without your opening the code. The exercises at the end of each topic on this site are such tests too; <code>check</code> and <code>fails</code> do the same job.</p>
+<h2 id="fake">A fake fetcher</h2>
+<p>You cannot use a real server to test “does it try again after a 503?”; servers do not break on demand. Here the <code>Fetcher</code> interface of <a href="layers.en.html">topic 13</a> pays off: give the test a fetcher whose answers <strong>you</strong> decide.</p>
+<div data-widget="java" data-title="A crawler tested with a pretend network"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+interface Fetcher { String fetch(String url) throws Exception; }
+
+class FakeFetcher implements Fetcher {
+  final Map&lt;String, String&gt; pages = new HashMap&lt;&gt;();
+  final List&lt;String&gt; asked = new ArrayList&lt;&gt;();
+
+  FakeFetcher with(String url, String html) { pages.put(url, html); return this; }
+
+  public String fetch(String url) {
+    asked.add(url);
+    String html = pages.get(url);
+    if (html == null) throw new IllegalStateException("404 " + url);
+    return html;
+  }
+}
+
+public class Main {
+  static List&lt;String&gt; titles(Fetcher f, String url) throws Exception {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    while (url != null) {
+      Document page = Jsoup.parse(f.fetch(url), url);
+      out.addAll(page.select("h3").eachText());
+      Element next = page.selectFirst("a.next");
+      url = next == null ? null : next.absUrl("href");
+    }
+    return out;
+  }
+
+  static void check(String name, Object expected, Object actual) {
+    System.out.println((expected.equals(actual) ? "ok   " : "FAIL ") + name);
+  }
+
+  public static void main(String[] args) throws Exception {
+    FakeFetcher net = new FakeFetcher()
+        .with("https://x.example/1", "&lt;h3&gt;A&lt;/h3&gt;&lt;h3&gt;B&lt;/h3&gt;&lt;a class=next href=/2&gt;›&lt;/a&gt;")
+        .with("https://x.example/2", "&lt;h3&gt;C&lt;/h3&gt;");
+    check("collects titles from both pages", List.of("A", "B", "C"),
+        titles(net, "https://x.example/1"));
+    check("asks for each page once", 2, net.asked.size());
+    check("is not stuck on an empty page", List.of(),
+        titles(u -&gt; "", "https://x.example/1"));
+  }
+}</pre></div>
+<p>Three tests, no requests. The list <code>asked</code> lets us test not only the result but also the <strong>behaviour</strong>: how many pages were asked for, and in which order?</p>
+<h2 id="live">The guard: looking at the live site</h2>
+<p>Tests with saved pages stay green even if the site changes its design. That needs a separate check: once a day it takes <strong>one</strong> known page from the live site and sees whether the selectors still find something. It checks the <strong>form</strong>, not the value; the price may change, but it must go on looking like a price.</p>
+<div data-widget="java" data-title="The daily guard"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Map&lt;String, String&gt; rules = new LinkedHashMap&lt;&gt;();
+    rules.put("h1", ".{3,}");
+    rules.put(".price span", "[\\d.]+,\\d{2} TL");
+    rules.put("dt:contains(ISBN) + dd", "[\\d-]{13,17}");
+    rules.put(".stars", "\\d");
+
+    String site = "https://bookshelf.example";
+    Document page = Jsoup.connect(site + "/book/101-the-island-behind-the-fog")
+        .userAgent("CourseBot/1.0").get();
+    int broken = 0;
+    for (var rule : rules.entrySet()) {
+      String text = page.select(rule.getKey()).text();
+      boolean ok = text.matches(rule.getValue());
+      if (!ok) broken++;
+      System.out.println((ok ? "ok    " : "BROKEN ") + rule.getKey() + " → " + text);
+    }
+    System.out.println("broken rules: " + broken);
+  }
+}</pre></div>
+<p>The last rule is broken: the site no longer has an element <code>.stars</code>. The guard said so before bad data entered the database.</p>
+<div class="quiz" data-answer="2">
+<p>In the morning the guard is red while the tests with saved pages are green. What happened?</p>
+<ol>
+<li data-why="Then the tests with saved pages would be red too.">There is a new error in your parser</li>
+<li>The site has changed (or is showing you another page)</li>
+<li data-why="The other tests are running.">JUnit is broken</li>
+<li data-why="Neither touches the database.">The database is full</li>
+</ol>
+<div class="explain">The same code reads the old page and not the new one: it is the page that changed. Save the new page, add it to the tests, repair the selector.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>This time you write a <strong>fake</strong>: a fetcher that fails for the first <em>n</em> calls and then returns the page. This is how retry code is tested.</p>
+<div data-widget="exercise" data-name="testing"><pre class="start">interface Fetcher { String fetch(String url) throws Exception; }
+
+class FlakyFetcher implements Fetcher {
+  FlakyFetcher(int failures, String page) {
+  }
+
+  // IllegalStateException("503") for the first &lt;failures&gt; calls, then the page
+  public String fetch(String url) throws Exception {
+    return "";
+  }
+
+  int calls() { return 0; }
+}</pre><pre class="tests">    FlakyFetcher f = new FlakyFetcher(2, "&lt;p&gt;ok&lt;/p&gt;");
+    fails("the first", IllegalStateException.class, () -&gt; f.fetch("/"));
+    fails("the second", IllegalStateException.class, () -&gt; f.fetch("/"));
+    check("the third", "&lt;p&gt;ok&lt;/p&gt;", () -&gt; f.fetch("/"));
+    check("the fourth works too", "&lt;p&gt;ok&lt;/p&gt;", () -&gt; f.fetch("/"));
+    check("number of calls", 4, () -&gt; f.calls());
+    check("one that never fails", "x", () -&gt; new FlakyFetcher(0, "x").fetch("/"));</pre><pre class="solution">interface Fetcher { String fetch(String url) throws Exception; }
+
+class FlakyFetcher implements Fetcher {
+  private final int failures;
+  private final String page;
+  private int calls = 0;
+
+  FlakyFetcher(int failures, String page) { this.failures = failures; this.page = page; }
+
+  public String fetch(String url) throws Exception {
+    calls++;
+    if (calls &lt;= failures) throw new IllegalStateException("503");
+    return page;
+  }
+
+  int calls() { return calls; }
+}</pre></div>
+<div data-widget="drill" data-topic="testing"></div>
+
+</div></main>
+</body>
+</html>

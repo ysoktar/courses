@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sayfalama · Veri Kazıma</title>
+<meta name="description" content="Sonraki bağlantısı, sayfa numarası, bitişi anlamak ve kopyaları ayıklamak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pagination">
+<main><div class="content">
+
+<h1>Sayfalama</h1>
+<p class="lead">Kitapçıda kırk kitap var, ama liste sayfası sekizini gösteriyor. Kalan otuz iki kitap “Sonraki” bağlantısının ardında. Hepsini toplamak kolay; <strong>ne zaman duracağını</strong> bilmek o kadar kolay değil.</p>
+<div class="callout goals"><ul>
+<li>“Sonraki” bağlantısını izleyen döngüyü yazmak</li>
+<li>Döngünün mutlaka bitmesini sağlamak</li>
+<li>Toplanan sayıyı sitenin söylediği sayıyla karşılaştırmak</li>
+</ul></div>
+<h2 id="next">“Sonraki”yi izlemek</h2>
+<div data-widget="java" data-title="Beş sayfa, kırk kitap"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    List&lt;String&gt; titles = new ArrayList&lt;&gt;();
+    String url = "https://kitaplik.example/kitaplar";
+    while (url != null) {
+      Document page = Jsoup.connect(url).userAgent("DersBot/1.0").get();
+      for (Element link : page.select("article.kitap h3 a")) titles.add(link.text());
+      Element next = page.selectFirst("a.sonraki");
+      url = next == null ? null : next.absUrl("href");
+      Thread.sleep(1000);
+    }
+    System.out.println(titles.size() + " kitap");
+    System.out.println(titles.get(0) + " … " + titles.get(titles.size() - 1));
+  }
+}</pre></div>
+<p>Altındaki istek listesini açın: beş istek, aralarında birer saniye. Program sayfa sayısını bilmiyor; <strong>siteye soruyor</strong>. Kitap sayısı yarın altmışa çıkarsa tek satır değiştirmeniz gerekmez.</p>
+<h2 id="ways">Dört sayfalama biçimi</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Biçim</th><th>Nasıl tanınır?</th><th>Nasıl ilerlenir?</th><th>Ne zaman biter?</th></tr></thead><tbody><tr><td>“Sonraki” bağlantısı</td><td><code>a.sonraki</code>, <code>rel="next"</code></td><td>bağlantıyı izle</td><td>bağlantı yoksa</td></tr><tr><td>sayfa numarası</td><td><code>?sayfa=3</code></td><td>numarayı artır</td><td>boş liste ya da 404</td></tr><tr><td>konum (offset)</td><td><code>?offset=40&amp;limit=20</code></td><td>gelen kayıt kadar ilerle</td><td><code>limit</code>'ten az kayıt</td></tr><tr><td>imleç (cursor)</td><td><code>?after=eyJpZCI6MTA4fQ</code></td><td>yanıttaki imleci geri gönder</td><td>imleç boş</td></tr></tbody></table></div>
+<p>Kaydırdıkça yüklenen sayfaların ardında da bunlardan biri vardır; bağlantı yerine betik ister. Onu bulmak <a href="dynamic.html">20. konunun</a> işi.</p>
+<h2 id="stop">Durmayı bilmek</h2>
+<p>Numarayı artırırken bitişi anlamanın yolu siteden siteye değişir. Kimi site olmayan sayfada 404 döner (bizimki öyle), kimi boş liste gösterir, kimi de <strong>son sayfayı tekrar tekrar</strong> verir. Üçüncüsü sonsuz döngüdür. Bu yüzden iki güvenlik kemeri takılır:</p>
+<div data-widget="java" data-title="İki kemerli döngü"><pre>import java.util.*;
+
+public class Main {
+  // 4. sayfadan sonra hep son sayfayı veren bir site
+  static List&lt;Integer&gt; page(int n) {
+    int from = 8 * (Math.min(n, 4) - 1);
+    List&lt;Integer&gt; ids = new ArrayList&lt;&gt;();
+    for (int i = 1; i &lt;= 8; i++) ids.add(100 + from + i);
+    return ids;
+  }
+
+  public static void main(String[] args) {
+    final int MOST = 200;                       // 1. kemer: sayfa sınırı
+    Set&lt;Integer&gt; seen = new LinkedHashSet&lt;&gt;();
+    int n = 1;
+    for (; n &lt;= MOST; n++) {
+      boolean fresh = seen.addAll(page(n));     // 2. kemer: yeni bir şey geldi mi?
+      if (!fresh) break;
+    }
+    System.out.println("durduğu sayfa " + n + ", " + seen.size() + " kayıt");
+  }
+}</pre></div>
+<p><code>Set.addAll</code> küme değiştiyse <code>true</code> döndürür. Yeni hiçbir numara gelmediyse ileride de gelmeyecektir.</p>
+<h2 id="shift">Liste altınızdan kayarsa</h2>
+<p>Siz 2. sayfadayken dükkân listeye yeni bir kitap eklerse her kitap bir sıra aşağı kayar: 2. sayfanın son kitabı 3. sayfada <strong>yine</strong> karşınıza çıkar. Bir kitap silinirse tersine, bir kitabı <strong>hiç görmezsiniz</strong>. Birincisinin ilacı kopyaları kimliğe göre ayıklamak, ikincisininki listeyi ikinci kez, tercihen eskiden yeniye sıralı gezmektir. İmleçli sayfalamada bu sorun olmaz, çünkü “108'den sonrakiler” istenir, “16. sıradan sonrakiler” değil.</p>
+<div class="callout key" data-label="Sayıyı doğrulayın">
+<p>Sayfa “40 kitap bulundu” yazıyor. Bu, bedava bir sınavdır: topladığınız kopyasız kayıt sayısı 40 değilse bir yerde hata var. Farkı günlüğe yazın; %1'lik fark olağan olabilir, %50'lik fark bozuk seçicidir.</p>
+</div>
+<div data-widget="java" data-title="Topla, ayıkla, karşılaştır"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Map&lt;String, String&gt; books = new LinkedHashMap&lt;&gt;();
+    int expected = -1;
+    String url = "https://kitaplik.example/kitaplar";
+    for (int n = 1; url != null &amp;&amp; n &lt;= 50; n++) {
+      Document page = Jsoup.connect(url).userAgent("DersBot/1.0").get();
+      if (n == 1) {
+        String count = page.selectFirst("p.sayi").text();
+        expected = Integer.parseInt(count.replaceAll("\\D", ""));
+      }
+      for (Element card : page.select("article.kitap"))
+        books.putIfAbsent(card.attr("data-id"), card.select("h3").text());
+      Element next = page.selectFirst("a.sonraki");
+      url = next == null ? null : next.absUrl("href");
+      Thread.sleep(1000);
+    }
+    System.out.println(books.size() + " / " + expected);
+    if (books.size() != expected) System.out.println("UYARI: sayılar tutmuyor");
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>Bir site 12 sayfalık listenin 13. sayfasını isteyince 1. sayfayı gösteriyor. Numarayı artıran ve “boş liste gelince dur” diyen program ne yapar?</p>
+<ol>
+<li data-why="Boş liste hiç gelmez.">12. sayfadan sonra durur</li>
+<li data-why="Site 200 ve 1. sayfayı veriyor.">404 alıp çöker</li>
+<li>Sonsuza dek döner ve aynı kayıtları tekrar tekrar toplar</li>
+<li data-why="Atlamak için bir kural yazılmamış.">13. sayfayı atlayıp durur</li>
+</ol>
+<div class="explain">“Yeni kayıt geldi mi?” denetimi ve bir sayfa sınırı bu döngüyü 13. sayfada bitirir.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Her türlü siteyle bitmesi gereken bir döngü: kayan liste, son sayfasını yineleyen site, sonsuz site.</p>
+<div data-widget="exercise" data-name="pagination"><pre class="start">import java.util.*;
+import java.util.function.IntFunction;
+
+class Pages {
+  // 1. sayfadan başlayıp boş liste gelene ya da hiç yeni kayıt gelmeyene dek toplar.
+  // Kopyasız, geliş sırasıyla. En çok &lt;most&gt; sayfa ister.
+  static List&lt;String&gt; collect(IntFunction&lt;List&lt;String&gt;&gt; page, int most) {
+    return new ArrayList&lt;&gt;(page.apply(1));
+  }
+}</pre><pre class="tests">    check("üç sayfa", "[a, b, c, d, e]", () -&gt; Pages.collect(n -&gt; n == 1 ? List.of("a", "b") : n == 2 ? List.of("c", "d") : n == 3 ? List.of("e") : List.of(), 99).toString());
+    check("kayan liste", "[a, b, c]", () -&gt; Pages.collect(n -&gt; n == 1 ? List.of("a", "b") : n == 2 ? List.of("b", "c") : List.of(), 99).toString());
+    check("son sayfayı yineleyen site", "[a, b]", () -&gt; Pages.collect(n -&gt; n == 1 ? List.of("a") : List.of("b"), 1000).toString());
+    int[] asked = {0};
+    check("sınır", 5, () -&gt; { Pages.collect(n -&gt; { asked[0]++; return List.of("k" + n); }, 5); return asked[0]; });
+    check("boş site", "[]", () -&gt; Pages.collect(n -&gt; List.of(), 9).toString());</pre><pre class="solution">import java.util.*;
+import java.util.function.IntFunction;
+
+class Pages {
+  static List&lt;String&gt; collect(IntFunction&lt;List&lt;String&gt;&gt; page, int most) {
+    Set&lt;String&gt; seen = new LinkedHashSet&lt;&gt;();
+    for (int n = 1; n &lt;= most; n++)
+      if (!seen.addAll(page.apply(n))) break;
+    return new ArrayList&lt;&gt;(seen);
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="pagination"></div>
+
+</div></main>
+</body>
+</html>

@@ -55,6 +55,7 @@ const TERMS = {
   statistics: (lang) => lectureTerms("statistics", lang),
   "operations-research": (lang) => lectureTerms("operations-research", lang),
   "operations-research-2": (lang) => lectureTerms("operations-research-2", lang),
+  "web-scraping": (lang) => lectureTerms("web-scraping", lang),
   spanish: async () => {
     const { vocabulary, verbs } = await load("spanish/content.js");
     const seen = new Set(), out = [];

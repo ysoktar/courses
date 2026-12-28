@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pagination · Web Scraping</title>
+<meta name="description" content="Next links, page numbers, knowing when to stop and dropping duplicates.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pagination">
+<main><div class="content">
+
+<h1>Pagination</h1>
+<p class="lead">The shop has forty books, but the list page shows eight. The other thirty-two are behind the “Next” link. Collecting them all is easy; knowing <strong>when to stop</strong> is less so.</p>
+<div class="callout goals"><ul>
+<li>write the loop that follows the “Next” link</li>
+<li>make sure the loop always ends</li>
+<li>compare what you collected with what the site says</li>
+</ul></div>
+<h2 id="next">Following “Next”</h2>
+<div data-widget="java" data-title="Five pages, forty books"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    List&lt;String&gt; titles = new ArrayList&lt;&gt;();
+    String url = "https://bookshelf.example/books";
+    while (url != null) {
+      Document page = Jsoup.connect(url).userAgent("CourseBot/1.0").get();
+      for (Element link : page.select("article.book h3 a")) titles.add(link.text());
+      Element next = page.selectFirst("a.next");
+      url = next == null ? null : next.absUrl("href");
+      Thread.sleep(1000);
+    }
+    System.out.println(titles.size() + " books");
+    System.out.println(titles.get(0) + " … " + titles.get(titles.size() - 1));
+  }
+}</pre></div>
+<p>Open the list of requests below it: five requests, one second apart. The program does not know how many pages there are; <strong>it asks the site</strong>. If there are sixty books tomorrow, not one line has to change.</p>
+<h2 id="ways">Four kinds of pagination</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kind</th><th>How to recognise it</th><th>How to move on</th><th>When does it end?</th></tr></thead><tbody><tr><td>a “Next” link</td><td><code>a.next</code>, <code>rel="next"</code></td><td>follow the link</td><td>no link</td></tr><tr><td>page number</td><td><code>?page=3</code></td><td>raise the number</td><td>an empty list or 404</td></tr><tr><td>offset</td><td><code>?offset=40&amp;limit=20</code></td><td>move on by the number received</td><td>fewer records than <code>limit</code></td></tr><tr><td>cursor</td><td><code>?after=eyJpZCI6MTA4fQ</code></td><td>send back the cursor from the answer</td><td>an empty cursor</td></tr></tbody></table></div>
+<p>Pages that load as you scroll use one of these too; a script asks instead of a link. Finding it is the business of <a href="dynamic.en.html">topic 20</a>.</p>
+<h2 id="stop">Knowing when to stop</h2>
+<p>When you raise the number yourself, the sign of the end differs from site to site. Some answer 404 for a page that does not exist (ours does), some show an empty list, and some give <strong>the last page again and again</strong>. The third is an endless loop. So wear two seat belts:</p>
+<div data-widget="java" data-title="A loop with two seat belts"><pre>import java.util.*;
+
+public class Main {
+  // a site that gives its last page for ever after page 4
+  static List&lt;Integer&gt; page(int n) {
+    int from = 8 * (Math.min(n, 4) - 1);
+    List&lt;Integer&gt; ids = new ArrayList&lt;&gt;();
+    for (int i = 1; i &lt;= 8; i++) ids.add(100 + from + i);
+    return ids;
+  }
+
+  public static void main(String[] args) {
+    final int MOST = 200;                       // belt 1: a limit on pages
+    Set&lt;Integer&gt; seen = new LinkedHashSet&lt;&gt;();
+    int n = 1;
+    for (; n &lt;= MOST; n++) {
+      boolean fresh = seen.addAll(page(n));     // belt 2: did anything new come?
+      if (!fresh) break;
+    }
+    System.out.println("stopped at page " + n + ", " + seen.size() + " records");
+  }
+}</pre></div>
+<p><code>Set.addAll</code> returns <code>true</code> if the set changed. If no new number came, none will come later either.</p>
+<h2 id="shift">When the list moves under you</h2>
+<p>If the shop adds a book while you are on page 2, every book moves down one place: the last book of page 2 turns up <strong>again</strong> on page 3. If a book is removed, the opposite happens and you <strong>never see</strong> one. The cure for the first is to drop duplicates by id; for the second, to go through the list a second time, preferably sorted from old to new. Cursors do not have this problem, because they ask for “those after 108”, not “those after place 16”.</p>
+<div class="callout key" data-label="Check the count">
+<p>The page says “40 books found”. That is a free test: if the number of records without duplicates is not 40, something is wrong. Write the difference into the log; 1% may be normal, 50% is a broken selector.</p>
+</div>
+<div data-widget="java" data-title="Collect, drop duplicates, compare"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Map&lt;String, String&gt; books = new LinkedHashMap&lt;&gt;();
+    int expected = -1;
+    String url = "https://bookshelf.example/books";
+    for (int n = 1; url != null &amp;&amp; n &lt;= 50; n++) {
+      Document page = Jsoup.connect(url).userAgent("CourseBot/1.0").get();
+      if (n == 1) {
+        String count = page.selectFirst("p.count").text();
+        expected = Integer.parseInt(count.replaceAll("\\D", ""));
+      }
+      for (Element card : page.select("article.book"))
+        books.putIfAbsent(card.attr("data-id"), card.select("h3").text());
+      Element next = page.selectFirst("a.next");
+      url = next == null ? null : next.absUrl("href");
+      Thread.sleep(1000);
+    }
+    System.out.println(books.size() + " / " + expected);
+    if (books.size() != expected) System.out.println("WARNING: the counts differ");
+  }
+}</pre></div>
+<div class="quiz" data-answer="2">
+<p>A site has 12 pages and shows page 1 when asked for page 13. What does a program do that raises the number and stops at an empty list?</p>
+<ol>
+<li data-why="An empty list never comes.">It stops after page 12</li>
+<li data-why="The site gives 200 and page 1.">It gets a 404 and crashes</li>
+<li>It runs for ever and collects the same records again and again</li>
+<li data-why="No rule for skipping was written.">It skips page 13 and stops</li>
+</ol>
+<div class="explain">Checking “did a new record come?” together with a page limit ends this loop at page 13.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>A loop that must end with every kind of site: a moving list, a site that repeats its last page, a site without end.</p>
+<div data-widget="exercise" data-name="pagination"><pre class="start">import java.util.*;
+import java.util.function.IntFunction;
+
+class Pages {
+  // Collects from page 1 until an empty list comes or nothing new comes.
+  // No duplicates, in order of arrival. Asks for at most &lt;most&gt; pages.
+  static List&lt;String&gt; collect(IntFunction&lt;List&lt;String&gt;&gt; page, int most) {
+    return new ArrayList&lt;&gt;(page.apply(1));
+  }
+}</pre><pre class="tests">    check("three pages", "[a, b, c, d, e]", () -&gt; Pages.collect(n -&gt; n == 1 ? List.of("a", "b") : n == 2 ? List.of("c", "d") : n == 3 ? List.of("e") : List.of(), 99).toString());
+    check("a list that moves", "[a, b, c]", () -&gt; Pages.collect(n -&gt; n == 1 ? List.of("a", "b") : n == 2 ? List.of("b", "c") : List.of(), 99).toString());
+    check("a site that repeats its last page", "[a, b]", () -&gt; Pages.collect(n -&gt; n == 1 ? List.of("a") : List.of("b"), 1000).toString());
+    int[] asked = {0};
+    check("the limit", 5, () -&gt; { Pages.collect(n -&gt; { asked[0]++; return List.of("k" + n); }, 5); return asked[0]; });
+    check("an empty site", "[]", () -&gt; Pages.collect(n -&gt; List.of(), 9).toString());</pre><pre class="solution">import java.util.*;
+import java.util.function.IntFunction;
+
+class Pages {
+  static List&lt;String&gt; collect(IntFunction&lt;List&lt;String&gt;&gt; page, int most) {
+    Set&lt;String&gt; seen = new LinkedHashSet&lt;&gt;();
+    for (int n = 1; n &lt;= most; n++)
+      if (!seen.addAll(page.apply(n))) break;
+    return new ArrayList&lt;&gt;(seen);
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="pagination"></div>
+
+</div></main>
+</body>
+</html>

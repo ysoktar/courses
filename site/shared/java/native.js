@@ -11,6 +11,15 @@ const sub = (m, s, a, b) => { if (a < 0 || b > s.length || a > b) m.throwEx("Str
 const need = (m, x) => { if (x === null) m.throwEx("NullPointerException"); return x; };
 const code = (x) => (typeof x === "number" ? String.fromCodePoint(x) : x.s);
 const regex = (r, f = "gu") => { try { return new RegExp(r, f); } catch { return new RegExp(r, f.replace("u", "")); } };
+/** limit 0 drops empty strings at the end, a positive one stops after that many parts, a negative one keeps everything. */
+function split(m, s, r, limit) {
+  const l = [];
+  let last = 0;
+  for (const x of s.matchAll(regex(r))) { const end = x.index + x[0].length; if (limit > 0 && l.length === limit - 1) break; if (end === 0 || (!x[0] && x.index >= s.length)) continue; l.push(s.slice(last, x.index)); last = end; }
+  l.push(s.slice(last));
+  if (!limit) while (l.length > 1 && !l.at(-1)) l.pop();
+  return new Arr(m.T.string, !limit && l.length === 1 && last && !l[0] ? [] : l.map(S));
+}
 const trimJ = (s) => s.replace(/^[\0- ]+|[\0- ]+$/g, "");
 function parseWhole(m, s, radix, lo, hi) {
   if (s === null) m.throwEx("NumberFormatException", "Cannot parse null string");
@@ -156,7 +165,8 @@ export const NATIVE = {
   "String.toLowerCase": (m, s) => S(s.s.toLowerCase()), "String.toUpperCase": (m, s) => S(s.s.toUpperCase()), "String.trim": (m, s) => S(trimJ(s.s)), "String.strip": (m, s) => S(s.s.trim()), "String.concat": (m, s, [x]) => S(s.s + x.s),
   "String.repeat": (m, s, [n]) => { if (n < 0) m.throwEx("IllegalArgumentException", `count is negative: ${n}`); return S(s.s.repeat(Math.min(n, 100000))); },
   "String.replace": (m, s, [a, b]) => S(s.s.split(code(a)).join(code(b))), "String.replaceAll": (m, s, [r, b]) => S(s.s.replace(regex(r.s), b.s.replace(/\$(\d)/g, "$$$1"))), "String.matches": (m, s, [r]) => regex(`^(?:${r.s})$`, "u").test(s.s),
-  "String.split": (m, s, [r]) => { const l = [], re = regex(r.s); let last = 0; for (const x of s.s.matchAll(re)) { const end = x.index + x[0].length; if (end === 0 || (!x[0] && x.index >= s.s.length)) continue; l.push(s.s.slice(last, x.index)); last = end; } l.push(s.s.slice(last)); while (l.length > 1 && !l.at(-1)) l.pop(); return new Arr(m.T.string, l.length === 1 && last && !l[0] ? [] : l.map(S)); },
+  "String.split": (m, s, [r]) => split(m, s.s, r.s, 0), "String.splitN": (m, s, [r, n]) => split(m, s.s, r.s, n),
+  "String.bytes": (m, s, [cs]) => new Arr(P("byte"), cs.s.toUpperCase() === "UTF-8" ? [...new TextEncoder().encode(s.s)].map((b) => (b << 24) >> 24) : [...s.s].map((c) => (c.charCodeAt(0) < (cs.s === "US-ASCII" ? 128 : 256) ? (c.charCodeAt(0) << 24) >> 24 : 63))),
   "String.toCharArray": (m, s) => new Arr(P("char"), [...Array(s.s.length).keys()].map((i) => s.s.charCodeAt(i))), "String.intern": (m, s) => intern(s.s),
   *"String.valueOf"(m, s, [v], x) { const t = x.params[0].type; return S(isPrim(t) ? text(v, t.n) : t.k === "a" ? String.fromCharCode(...need(m, v).a) : yield* m.str(v)); },
   "String.format": (m, s, [f, a]) => format(m, f, a),
@@ -165,7 +175,7 @@ export const NATIVE = {
   "Boolean.booleanValue": (m, s) => s.v, "Character.charValue": (m, s) => s.v, "Double.hashCode": (m, s) => hashDouble(s.v),
   "Integer.parseInt": (m, s, [x, r]) => Number(parseWhole(m, x, r ?? 10, -2147483648n, 2147483647n)), "Long.parseLong": (m, s, [x]) => parseWhole(m, x, 10, -(2n ** 63n), 2n ** 63n - 1n),
   "Integer.toHexString": (m, s, [i]) => S((i >>> 0).toString(16)), "Integer.toBinaryString": (m, s, [i]) => S((i >>> 0).toString(2)),
-  "Double.parseDouble": (m, s, [x]) => { const t = need(m, x).s.trim(); if (!t) m.throwEx("NumberFormatException", "empty String"); if (!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?[dDfF]?$/.test(t)) { if (t === "NaN") return NaN; m.throwEx("NumberFormatException", `For input string: "${t}"`); } return parseFloat(t); },
+  "Double.parseDouble": (m, s, [x]) => { const t = need(m, x).s.trim(); if (!t) m.throwEx("NumberFormatException", "empty String"); if (!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?[dDfF]?$/.test(t)) { if (t === "NaN") return NaN; m.throwEx("NumberFormatException", /^[-+]?\d*\.\d*\./.test(t) ? "multiple points" : `For input string: "${t}"`); } return parseFloat(t); },
   "Double.compare": (m, s, [a, b]) => (a < b ? -1 : a > b ? 1 : Object.is(a, b) ? 0 : Number.isNaN(a) ? 1 : Number.isNaN(b) ? -1 : Object.is(a, -0) ? -1 : 1),
   "Character.isLetter": (m, s, [c]) => /\p{L}/u.test(chr(c)), "Character.isDigit": (m, s, [c]) => /\p{Nd}/u.test(chr(c)), "Character.isWhitespace": (m, s, [c]) => /[\t-\r\x1c- ]/.test(chr(c)), "Character.isUpperCase": (m, s, [c]) => /\p{Lu}/u.test(chr(c)), "Character.isLowerCase": (m, s, [c]) => /\p{Ll}/u.test(chr(c)),
   "Character.toUpperCase": (m, s, [c]) => { const u = chr(c).toUpperCase(); return u.length === 1 ? u.charCodeAt(0) : c; }, "Character.toLowerCase": (m, s, [c]) => chr(c).toLowerCase().charCodeAt(0),

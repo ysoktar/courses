@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dosyaya yazmak: CSV ve JSON · Veri Kazıma</title>
+<meta name="description" content="Kaçış kuralları, ham sayfayı saklamak, yarım kalan işi sürdürmek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="files">
+<main><div class="content">
+
+<h1>Dosyaya yazmak: CSV ve JSON</h1>
+<p class="lead">Toplanan kayıtlar program kapanınca yok olur. En yalın kalıcılık bir metin dosyasıdır. Yalın görünür, ama adında virgül olan ilk kitap dosyanızı bozar.</p>
+<div class="callout goals"><ul>
+<li>Kaçış kurallarıyla doğru CSV yazmak</li>
+<li>JSON ve JSON Lines yazıp okumak</li>
+<li>Ham sayfayı saklamak ve yarım kalan işi sürdürmek</li>
+</ul></div>
+<h2 id="csv">CSV: virgül, tırnak, satır sonu</h2>
+<p>Kural kısadır: alanın içinde virgül, tırnak ya da satır sonu varsa alan <strong>tırnağa alınır</strong>; içindeki her tırnak <strong>iki kez</strong> yazılır.</p>
+<div data-widget="java" data-title="Kaçışsız ve kaçışlı" data-predict="4"><pre>public class Main {
+  static String cell(String s) {
+    if (s == null) return "";
+    boolean special = s.contains(",") || s.contains("\"") || s.contains("\n");
+    return special ? "\"" + s.replace("\"", "\"\"") + "\"" : s;
+  }
+
+  public static void main(String[] args) {
+    String title = "Deniz, Kum ve \"Güneş\"";
+    System.out.println("7," + title + ",90");
+    System.out.println("7," + cell(title) + ",90");
+    System.out.println(cell("sade"));
+    System.out.println("[" + cell(null) + "]");
+  }
+}</pre></div>
+<p>İlk satırda dört sütun var gibi görünür: ad ikiye bölündü ve fiyat bir sağa kaydı. Hata yine sessizdir. Kendi yazdığınız kaçış öğrenmek için iyidir; gerçek işte Apache Commons CSV gibi bir kütüphane kullanın.</p>
+<div class="callout warning" data-label="Excel ve ondalık virgül">
+<p>Dosyada sayıları hep noktayla yazın: <code>249.9</code>. Türkçe Excel CSV'yi çift tıklayınca ayırıcı olarak noktalı virgül bekler ve her satırı tek hücreye koyar; dosyayı “Veri → Metinden” yoluyla, ayırıcıyı ve UTF-8'i seçerek açın.</p>
+</div>
+<div data-widget="java" data-title="Listeden kitaplar.csv dosyasına"><pre>import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  static String cell(String s) {
+    boolean special = s.contains(",") || s.contains("\"") || s.contains("\n");
+    return special ? "\"" + s.replace("\"", "\"\"") + "\"" : s;
+  }
+
+  public static void main(String[] args) throws Exception {
+    Document page = Jsoup.connect("https://kitaplik.example/kitaplar")
+        .userAgent("DersBot/1.0").get();
+    Path file = Path.of("kitaplar.csv");
+    try (BufferedWriter out = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+      out.write("id,title,author,price\n");
+      for (Element card : page.select("article.kitap")) {
+        String price = card.select(".fiyat span").text().replace(".", "")
+            .replace(",", ".").replace(" TL", "");
+        out.write(String.join(",", card.attr("data-id"), cell(card.select("h3").text()),
+            cell(card.select(".yazar").text()), price) + "\n");
+      }
+    }
+    System.out.print(Files.readString(file));
+  }
+}</pre></div>
+<ul><li><strong>try-with-resources</strong> dosyayı hata olsa bile kapatır; kapanmayan dosyanın son satırları kaybolabilir.</li><li>İlk satır başlıktır; dosyayı altı ay sonra açacak kişi (siz) minnettar kalır.</li><li>Eksik fiyat boş hücredir, 0 değil.</li></ul>
+<h2 id="json">JSON: iç içe veri</h2>
+<p>Bir kitabın birden çok yazarı, her günün ayrı fiyatı varsa düz tablo dar gelir. JSON'da iki yapı vardır: <strong>nesne</strong> <code>{"ad": değer}</code> ve <strong>dizi</strong> <code>[…]</code>. Değer metin, sayı, <code>true</code>/<code>false</code>, <code>null</code> ya da yine bir nesne/dizi olabilir.</p>
+<div data-widget="java" data-title="org.json ile yazmak ve okumak"><pre>import org.json.*;
+
+public class Main {
+  public static void main(String[] args) {
+    JSONObject book = new JSONObject()
+        .put("id", 105)
+        .put("title", "Bir \"Garip\" Kitap")
+        .put("price", JSONObject.NULL)
+        .put("tags", new JSONArray().put("bilim").put("fizik"));
+    String text = book.toString();
+    System.out.println(text.contains("\\\"") + " " + text.contains("null"));
+
+    JSONObject back = new JSONObject(text);
+    System.out.println(back.getString("title"));
+    System.out.println(back.getJSONArray("tags").getString(1));
+    System.out.println(back.isNull("price") + " " + back.optInt("year", -1));
+  }
+}</pre></div>
+<p><code>getString</code>, <code>getInt</code> alan yoksa <code>JSONException</code> fırlatır; <code>optString</code>, <code>optInt</code> verdiğiniz varsayılanı döndürür. Zorunlu alanda <code>get</code>, seçimlik alanda <code>opt</code>: <a href="parsing.html">6. konudaki</a> <code>selectFirst</code>/<code>select</code> seçimiyle aynı düşünce.</p>
+<h2 id="lines">JSON Lines</h2>
+<p>Büyük bir JSON dizisi, son <code>]</code> yazılana kadar geçersizdir: program yarıda kalırsa dosya okunamaz. <strong>JSON Lines</strong> biçiminde her satır tek başına bir nesnedir; dosyanın sonuna eklemek kolaydır, yarım kalan en çok bir satırdır.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>CSV</th><th>JSON</th><th>JSON Lines</th></tr></thead><tbody><tr><td>Excel'de açılır</td><td>evet</td><td>hayır</td><td>hayır</td></tr><tr><td>İç içe veri</td><td>hayır</td><td>evet</td><td>evet</td></tr><tr><td>Sonuna eklenir</td><td>evet</td><td>hayır</td><td>evet</td></tr><tr><td>Türler</td><td>hepsi metin</td><td>metin, sayı, null…</td><td>metin, sayı, null…</td></tr></tbody></table></div>
+<h2 id="raw">Ham sayfayı saklayın</h2>
+<p>Ayrıştırıcınızda bir hata bulduğunuzda iki yol vardır: on bin sayfayı yeniden indirmek ya da diskten okumak. İndirilen her sayfayı olduğu gibi yazan küçük bir <strong>önbellek</strong>, siteyi de sizi de korur. Aşağıdaki program aynı üç sayfayı iki kez istiyor; ağa kaç kez gidildiğine bakın.</p>
+<div data-widget="java" data-title="Disk önbelleği ve kaldığı yerden sürdürme"><pre>import java.io.IOException;
+import java.net.URI;
+import java.net.http.*;
+import java.nio.file.*;
+import java.util.List;
+
+public class Main {
+  static final HttpClient CLIENT = HttpClient.newHttpClient();
+  static final Path DIR = Path.of("ham");
+
+  static String page(String url) throws IOException, InterruptedException {
+    Path file = DIR.resolve(url.replaceAll("[^a-zA-Z0-9]+", "_") + ".html");
+    if (Files.exists(file)) return Files.readString(file);
+    Thread.sleep(1000);
+    var request = HttpRequest.newBuilder(URI.create(url))
+        .header("User-Agent", "DersBot/1.0").build();
+    var r = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    if (r.statusCode() != 200) throw new IOException(r.statusCode() + " " + url);
+    Files.writeString(file, r.body());
+    return r.body();
+  }
+
+  public static void main(String[] args) throws Exception {
+    Files.createDirectories(DIR);
+    String list = "https://kitaplik.example/kitaplar?sayfa=";
+    for (int round = 1; round &lt;= 2; round++)
+      for (int n : List.of(1, 2, 3))
+        System.out.println(round + ". " + n + ": " + (page(list + n).length() &gt; 1000));
+  }
+}</pre></div>
+<p>Bu düzen <strong>kaldığı yerden sürdürmeyi</strong> de bedavaya getirir: program 7000. sayfada kesilirse yeniden başlatın; ilk 7000 sayfa diskten gelir. Dosyanın yarım yazılmasına karşı önce <code>.tmp</code> uzantısıyla yazıp sonra <code>Files.move</code> ile adını değiştirin.</p>
+<div class="quiz" data-answer="1">
+<p><code>5" boru, siyah</code> metni CSV'de nasıl yazılır?</p>
+<ol>
+<li><code>"5"" boru, siyah"</code></li>
+<li data-why="İçteki tırnak alanı erken kapatır."><code>"5" boru, siyah"</code></li>
+<li data-why="Virgül yüzünden alan tırnağa alınmalı."><code>5"" boru, siyah</code></li>
+<li data-why="Bu Java'nın kuralı; CSV'de tırnak iki kez yazılır."><code>"5\" boru, siyah"</code></li>
+</ol>
+<div class="explain">Alan tırnağa alınır, içindeki her tırnak iki kez yazılır.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Tersini yazın: bir CSV satırını alanlarına ayırın. <code>split(",")</code> yetmez; tırnağın içinde olup olmadığınızı izlemelisiniz.</p>
+<div data-widget="exercise" data-name="files"><pre class="start">import java.util.*;
+
+class Csv {
+  static List&lt;String&gt; fields(String line) {
+    return List.of(line.split(","));
+  }
+}</pre><pre class="tests">    check("sade", "[a, b, c]", () -&gt; Csv.fields("a,b,c").toString());
+    check("boş alanlar", 4, () -&gt; Csv.fields("a,,c,").size());
+    check("içinde virgül", "x, y", () -&gt; Csv.fields("1,\"x, y\",2").get(1));
+    check("içinde tırnak", "5\" boru", () -&gt; Csv.fields("\"5\"\" boru\",9").get(0));
+    check("boş tırnak", 2, () -&gt; Csv.fields("\"\",z").size());
+    check("tek alan", "[tek]", () -&gt; Csv.fields("tek").toString());</pre><pre class="solution">import java.util.*;
+
+class Csv {
+  static List&lt;String&gt; fields(String line) {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    StringBuilder field = new StringBuilder();
+    boolean quoted = false;
+    for (int i = 0; i &lt; line.length(); i++) {
+      char c = line.charAt(i);
+      if (quoted) {
+        if (c != '"') field.append(c);
+        else if (i + 1 &lt; line.length() &amp;&amp; line.charAt(i + 1) == '"') { field.append('"'); i++; }
+        else quoted = false;
+      } else if (c == '"') quoted = true;
+      else if (c == ',') { out.add(field.toString()); field.setLength(0); }
+      else field.append(c);
+    }
+    out.add(field.toString());
+    return out;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="files"></div>
+
+</div></main>
+</body>
+</html>

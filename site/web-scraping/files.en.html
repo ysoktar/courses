@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Writing files: CSV and JSON · Web Scraping</title>
+<meta name="description" content="Escaping, keeping the raw page, resuming interrupted work.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="files">
+<main><div class="content">
+
+<h1>Writing files: CSV and JSON</h1>
+<p class="lead">The records you collected vanish when the program ends. The simplest way to keep them is a text file. It looks simple, but the first book with a comma in its title will break yours.</p>
+<div class="callout goals"><ul>
+<li>write correct CSV with its escaping rules</li>
+<li>write and read JSON and JSON Lines</li>
+<li>keep raw pages and resume interrupted work</li>
+</ul></div>
+<h2 id="csv">CSV: comma, quote, line end</h2>
+<p>The rule is short: if a field contains a comma, a quote or a line end, the field is <strong>put in quotes</strong>, and every quote inside is written <strong>twice</strong>.</p>
+<div data-widget="java" data-title="Without and with escaping" data-predict="4"><pre>public class Main {
+  static String cell(String s) {
+    if (s == null) return "";
+    boolean special = s.contains(",") || s.contains("\"") || s.contains("\n");
+    return special ? "\"" + s.replace("\"", "\"\"") + "\"" : s;
+  }
+
+  public static void main(String[] args) {
+    String title = "Sea, Sand and \"Sun\"";
+    System.out.println("7," + title + ",90");
+    System.out.println("7," + cell(title) + ",90");
+    System.out.println(cell("plain"));
+    System.out.println("[" + cell(null) + "]");
+  }
+}</pre></div>
+<p>The first line seems to have four columns: the title was cut in two and the price moved one to the right. Once more the error is silent. Writing the escaping yourself is good for learning; in real work use a library such as Apache Commons CSV.</p>
+<div class="callout warning" data-label="Excel and the decimal comma">
+<p>Always write numbers with a point: <code>249.9</code>. An Excel set to Turkish (or German, or French) expects semicolons when you double-click a CSV and puts each line into one cell; open the file through “Data → From Text”, choosing the separator and UTF-8.</p>
+</div>
+<div data-widget="java" data-title="From the list to a CSV file"><pre>import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  static String cell(String s) {
+    boolean special = s.contains(",") || s.contains("\"") || s.contains("\n");
+    return special ? "\"" + s.replace("\"", "\"\"") + "\"" : s;
+  }
+
+  public static void main(String[] args) throws Exception {
+    Document page = Jsoup.connect("https://bookshelf.example/books")
+        .userAgent("CourseBot/1.0").get();
+    Path file = Path.of("books.csv");
+    try (BufferedWriter out = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+      out.write("id,title,author,price\n");
+      for (Element card : page.select("article.book")) {
+        String price = card.select(".price span").text().replace(".", "")
+            .replace(",", ".").replace(" TL", "");
+        out.write(String.join(",", card.attr("data-id"), cell(card.select("h3").text()),
+            cell(card.select(".author").text()), price) + "\n");
+      }
+    }
+    System.out.print(Files.readString(file));
+  }
+}</pre></div>
+<ul><li><strong>try-with-resources</strong> closes the file even if there is an error; the last lines of a file that is not closed may be lost.</li><li>The first line holds the headings; whoever opens the file in six months (you) will be grateful.</li><li>A missing price is an empty cell, not 0.</li></ul>
+<h2 id="json">JSON: nested data</h2>
+<p>If a book has several authors and a price for every day, a flat table is too narrow. JSON has two structures: the <strong>object</strong> <code>{"name": value}</code> and the <strong>array</strong> <code>[…]</code>. A value is a text, a number, <code>true</code>/<code>false</code>, <code>null</code>, or again an object or array.</p>
+<div data-widget="java" data-title="Writing and reading with org.json"><pre>import org.json.*;
+
+public class Main {
+  public static void main(String[] args) {
+    JSONObject book = new JSONObject()
+        .put("id", 105)
+        .put("title", "An \"Odd\" Book")
+        .put("price", JSONObject.NULL)
+        .put("tags", new JSONArray().put("science").put("physics"));
+    String text = book.toString();
+    System.out.println(text.contains("\\\"") + " " + text.contains("null"));
+
+    JSONObject back = new JSONObject(text);
+    System.out.println(back.getString("title"));
+    System.out.println(back.getJSONArray("tags").getString(1));
+    System.out.println(back.isNull("price") + " " + back.optInt("year", -1));
+  }
+}</pre></div>
+<p><code>getString</code> and <code>getInt</code> throw a <code>JSONException</code> if the field is missing; <code>optString</code> and <code>optInt</code> return the default you give. Use <code>get</code> for required fields and <code>opt</code> for optional ones: the same thought as <code>selectFirst</code>/<code>select</code> in <a href="parsing.en.html">topic 6</a>.</p>
+<h2 id="lines">JSON Lines</h2>
+<p>A big JSON array is not valid until the final <code>]</code> is written: if the program stops half-way, the file cannot be read. In <strong>JSON Lines</strong> every line is an object of its own; appending is easy, and at most one line is left unfinished.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>CSV</th><th>JSON</th><th>JSON Lines</th></tr></thead><tbody><tr><td>Opens in Excel</td><td>yes</td><td>no</td><td>no</td></tr><tr><td>Nested data</td><td>no</td><td>yes</td><td>yes</td></tr><tr><td>Can be appended to</td><td>yes</td><td>no</td><td>yes</td></tr><tr><td>Types</td><td>everything is text</td><td>text, number, null…</td><td>text, number, null…</td></tr></tbody></table></div>
+<h2 id="raw">Keep the raw page</h2>
+<p>When you find an error in your parser there are two ways: fetch ten thousand pages again, or read them from the disk. A small <strong>cache</strong> that writes every page as it came protects the site and you. The program below asks for the same three pages twice; see how often it goes to the network.</p>
+<div data-widget="java" data-title="A cache on disk, and carrying on where it stopped"><pre>import java.io.IOException;
+import java.net.URI;
+import java.net.http.*;
+import java.nio.file.*;
+import java.util.List;
+
+public class Main {
+  static final HttpClient CLIENT = HttpClient.newHttpClient();
+  static final Path DIR = Path.of("raw");
+
+  static String page(String url) throws IOException, InterruptedException {
+    Path file = DIR.resolve(url.replaceAll("[^a-zA-Z0-9]+", "_") + ".html");
+    if (Files.exists(file)) return Files.readString(file);
+    Thread.sleep(1000);
+    var request = HttpRequest.newBuilder(URI.create(url))
+        .header("User-Agent", "CourseBot/1.0").build();
+    var r = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    if (r.statusCode() != 200) throw new IOException(r.statusCode() + " " + url);
+    Files.writeString(file, r.body());
+    return r.body();
+  }
+
+  public static void main(String[] args) throws Exception {
+    Files.createDirectories(DIR);
+    String list = "https://bookshelf.example/books?page=";
+    for (int round = 1; round &lt;= 2; round++)
+      for (int n : List.of(1, 2, 3))
+        System.out.println(round + ". " + n + ": " + (page(list + n).length() &gt; 1000));
+  }
+}</pre></div>
+<p>This also gives you <strong>resuming</strong> for free: if the program is cut off at page 7000, start it again; the first 7000 pages come from the disk. Against half-written files, write with the ending <code>.tmp</code> first and then rename with <code>Files.move</code>.</p>
+<div class="quiz" data-answer="1">
+<p>How is the text <code>5" pipe, black</code> written in CSV?</p>
+<ol>
+<li><code>"5"" pipe, black"</code></li>
+<li data-why="The quote inside closes the field too early."><code>"5" pipe, black"</code></li>
+<li data-why="Because of the comma the field must be quoted."><code>5"" pipe, black</code></li>
+<li data-why="That is Java's rule; in CSV the quote is doubled."><code>"5\" pipe, black"</code></li>
+</ol>
+<div class="explain">The field is quoted, and each quote inside is written twice.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>Write the reverse: split a CSV line into its fields. <code>split(",")</code> is not enough; you have to keep track of whether you are inside quotes.</p>
+<div data-widget="exercise" data-name="files"><pre class="start">import java.util.*;
+
+class Csv {
+  static List&lt;String&gt; fields(String line) {
+    return List.of(line.split(","));
+  }
+}</pre><pre class="tests">    check("plain", "[a, b, c]", () -&gt; Csv.fields("a,b,c").toString());
+    check("empty fields", 4, () -&gt; Csv.fields("a,,c,").size());
+    check("a comma inside", "x, y", () -&gt; Csv.fields("1,\"x, y\",2").get(1));
+    check("a quote inside", "5\" pipe", () -&gt; Csv.fields("\"5\"\" pipe\",9").get(0));
+    check("empty quotes", 2, () -&gt; Csv.fields("\"\",z").size());
+    check("a single field", "[tek]", () -&gt; Csv.fields("tek").toString());</pre><pre class="solution">import java.util.*;
+
+class Csv {
+  static List&lt;String&gt; fields(String line) {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    StringBuilder field = new StringBuilder();
+    boolean quoted = false;
+    for (int i = 0; i &lt; line.length(); i++) {
+      char c = line.charAt(i);
+      if (quoted) {
+        if (c != '"') field.append(c);
+        else if (i + 1 &lt; line.length() &amp;&amp; line.charAt(i + 1) == '"') { field.append('"'); i++; }
+        else quoted = false;
+      } else if (c == '"') quoted = true;
+      else if (c == ',') { out.add(field.toString()); field.setLength(0); }
+      else field.append(c);
+    }
+    out.add(field.toString());
+    return out;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="files"></div>
+
+</div></main>
+</body>
+</html>

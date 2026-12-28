@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Errors and retries · Web Scraping</title>
+<meta name="description" content="Which errors pass; exponential backoff, Retry-After and knowing when to give up.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="errors">
+<main><div class="content">
+
+<h1>Errors and retries</h1>
+<p class="lead">In a program that fetches ten thousand pages everything goes wrong at least once: the server restarts, the connection drops, a page is deleted. The question is not whether errors come but what the program does with them: <strong>try again, skip, or stop</strong>.</p>
+<div class="callout goals"><ul>
+<li>tell temporary errors from permanent ones</li>
+<li>retry with exponential backoff and jitter</li>
+<li>obey <code>Retry-After</code> and know when to give up</li>
+</ul></div>
+<h2 id="kinds">Three decisions</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>What happened?</th><th>Decision</th><th>Why</th></tr></thead><tbody><tr><td>a timeout, a dropped connection</td><td>try again</td><td>it may be momentary</td></tr><tr><td>500, 502, 503, 504</td><td>try again</td><td>the server may recover</td></tr><tr><td>429</td><td>wait, then try, and <strong>slow down</strong></td><td>your speed is at fault</td></tr><tr><td>404, 410</td><td>log it, skip it</td><td>the page really is not there</td></tr><tr><td>401, 403</td><td><strong>stop</strong></td><td>you have no permission; do not insist</td></tr><tr><td>a parsing error</td><td>keep the raw page, skip, count</td><td>fetching again brings the same page</td></tr></tbody></table></div>
+<h2 id="retry">A fetcher that retries</h2>
+<p>The page <code>/moody</code> answers 503 to the first two requests and 200 to the third. The wait doubles with each attempt: 1 s, 2 s, 4 s… This is called <strong>exponential backoff</strong>.</p>
+<div data-widget="java" data-title="Exponential backoff"><pre>import java.io.IOException;
+import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
+
+public class Main {
+  static final HttpClient CLIENT = HttpClient.newHttpClient();
+
+  static boolean temporary(int status) {
+    return status == 429 || status &gt;= 500;
+  }
+
+  static String fetch(String url, int tries) throws IOException, InterruptedException {
+    long wait = 1000;
+    for (int n = 1; ; n++) {
+      String problem;
+      try {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+            .timeout(Duration.ofSeconds(3))
+            .header("User-Agent", "CourseBot/1.0").build();
+        var r = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        if (r.statusCode() == 200) return r.body();
+        int status = r.statusCode();
+        if (!temporary(status)) throw new IOException("permanent: " + status);
+        problem = "" + status;
+      } catch (HttpTimeoutException e) {
+        problem = "timeout";
+      }
+      if (n == tries) throw new IOException(n + " attempts failed: " + problem);
+      System.out.println("   " + problem + ", " + wait + " ms");
+      Thread.sleep(wait);
+      wait *= 2;
+    }
+  }
+
+  public static void main(String[] args) throws Exception {
+    for (String path : new String[] {"/moody", "/gone", "/broken"}) {
+      System.out.println(path);
+      try {
+        String body = fetch("https://flaky.example" + path, 4);
+        System.out.println("   came, " + (body.length() &gt; 0));
+      } catch (IOException e) {
+        System.out.println("   " + e.getMessage());
+      }
+    }
+  }
+}</pre></div>
+<p>Three pages, three fates: one came at the third attempt, one was dropped <strong>at the first answer</strong> (a 410 does not pass), one after four attempts. Notice that the number of attempts is limited; a program without a limit knocks on the door of a closed site for ever.</p>
+<h2 id="herd">Why wait, and why at random?</h2>
+<p>The server stumbled for a moment and forty clients got an error in the same second. If all retry at once, the server cannot get up. If all wait the <em>same</em> time, they come back together again. Try the three rules below, then switch on the random jitter.</p>
+<div data-widget="retry"></div>
+<details class="disclosure"><summary>What you should have seen</summary><div class="disclosure-body">
+<p>Those who did not wait used up their six attempts in two seconds; nobody got an answer. Those who always waited 1 second gave up just as the server recovered. Exponential backoff saved 30 clients, but they came in waves; as the server can take 10 requests a second, 30 of each wave were turned away. Jitter spread the waves: all forty got an answer, and with fewer requests.</p>
+</div></details>
+<p>In code it is a single line: <code>Thread.sleep(wait / 2 + random.nextLong(wait));</code></p>
+<h2 id="after">Retry-After</h2>
+<p>A 429 or 503 sometimes also says how long to wait: <code>Retry-After: 2</code>. If the server gives a number, forget your own sum and obey it. (The header may also hold a date instead of seconds.)</p>
+<div data-widget="java" data-title="As long as the server says" data-any><pre>import java.net.URI;
+import java.net.http.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    HttpClient client = HttpClient.newHttpClient();
+    URI address = URI.create("https://flaky.example/limited");
+    var request = HttpRequest.newBuilder(address)
+        .header("User-Agent", "CourseBot/1.0").build();
+    for (int done = 0; done &lt; 3; ) {
+      var r = client.send(request, HttpResponse.BodyHandlers.ofString());
+      if (r.statusCode() == 429) {
+        long seconds = r.headers().firstValueAsLong("Retry-After").orElse(5);
+        System.out.println("429 → " + seconds + " s");
+        Thread.sleep(seconds * 1000);
+      } else {
+        done++;
+        System.out.println(r.statusCode() + " (" + done + ")");
+      }
+    }
+  }
+}</pre></div>
+<p>After two 429s a clever program does not only wait, it <strong>slows down for good</strong>: with 2 seconds between requests it gets no 429 at all. Put <code>Thread.sleep(2000)</code> at the end of the loop and see.</p>
+<div class="callout warning" data-label="The circuit breaker">
+<p>If you get twenty errors in a row, the trouble is not with one page: the site is down, your network is gone, or you have been blocked. Keep a counter; reset it on success, and when it passes the limit stop the program and send word. Trying four times for each of ten thousand pages means forty thousand requests to a site that is closed.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>The wait starts at 1 s and doubles each time; there are at most 5 attempts. If all five fail, how long has the program <strong>waited</strong> in all?</p>
+<ol>
+<li>15 s</li>
+<li data-why="There is no wait after the last attempt.">31 s</li>
+<li data-why="That would be a constant wait.">5 s</li>
+<li data-why="Add 1 + 2 + 4 + 8.">16 s</li>
+</ol>
+<div class="explain">Between five attempts there are four waits: 1 + 2 + 4 + 8 = 15.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>Write a general method that retries any job. Call <code>pause</code> to wait; the tests measure how many ms you waited.</p>
+<div data-widget="exercise" data-name="errors"><pre class="start">import java.util.concurrent.Callable;
+
+class Retry {
+  static long waited = 0;                           // the tests look at this
+  static void pause(long ms) { waited += ms; }      // call this to wait
+
+  // Tries the job at most &lt;tries&gt; times. IllegalStateException is temporary:
+  // wait 100, 200, 400… ms and try again. Any other exception leaves at once.
+  // When the attempts are used up, the last exception is thrown.
+  static &lt;T&gt; T call(int tries, Callable&lt;T&gt; job) throws Exception {
+    return job.call();
+  }
+}</pre><pre class="tests">    int[] n = {0};
+    check("works at the third", "ok 3", () -&gt; { n[0] = 0; return Retry.call(5, () -&gt; { if (++n[0] &lt; 3) throw new IllegalStateException("503"); return "ok " + n[0]; }); });
+    check("the waits", 300L, () -&gt; Retry.waited);
+    fails("attempts run out", IllegalStateException.class, () -&gt; { n[0] = 0; Retry.waited = 0; Retry.call(4, () -&gt; { n[0]++; throw new IllegalStateException("503"); }); });
+    check("four attempts", 4, () -&gt; n[0]);
+    check("three waits", 700L, () -&gt; Retry.waited);
+    fails("a permanent error", IllegalArgumentException.class, () -&gt; { n[0] = 0; Retry.call(4, () -&gt; { n[0]++; throw new IllegalArgumentException("404"); }); });
+    check("tried only once", 1, () -&gt; n[0]);</pre><pre class="solution">import java.util.concurrent.Callable;
+
+class Retry {
+  static long waited = 0;
+  static void pause(long ms) { waited += ms; }
+
+  static &lt;T&gt; T call(int tries, Callable&lt;T&gt; job) throws Exception {
+    long wait = 100;
+    for (int n = 1; ; n++) {
+      try {
+        return job.call();
+      } catch (IllegalStateException e) {
+        if (n == tries) throw e;
+        pause(wait);
+        wait *= 2;
+      }
+    }
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="errors"></div>
+
+</div></main>
+</body>
+</html>

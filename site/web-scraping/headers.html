@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Başlıklar ve kimlik · Veri Kazıma</title>
+<meta name="description" content="Kendini açıkça tanıtmak, koşullu istekler ve engellendiğinde ne yapılır.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="headers">
+<main><div class="content">
+
+<h1>Başlıklar ve kimlik</h1>
+<p class="lead">Her istek kendini tanıtarak başlar. Bu konuda başlıkları iki iş için kullanacağız: <strong>dürüstçe kim olduğumuzu söylemek</strong> ve değişmemiş bir sayfayı <strong>boşuna indirmemek</strong>. Üçüncü soru da burada: site “hayır” derse ne yapılır?</p>
+<div class="callout goals"><ul>
+<li>Bot için uygun bir <code>User-Agent</code> yazmak</li>
+<li><code>ETag</code> ile koşullu istek göndermek</li>
+<li>403, 429 ve CAPTCHA karşısında doğru adımı seçmek</li>
+</ul></div>
+<h2 id="agent">User-Agent</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Site sahibi ne görür?</th></tr></thead><tbody><tr><td><code>Java-http-client/21</code></td><td>bir Java programı; kimin, neden, bilinmiyor</td></tr><tr><td><code>Mozilla/5.0 (Windows NT 10.0…) Chrome/…</code></td><td>bir insan. <strong>Yanıltıcı</strong></td></tr><tr><td><code>FiyatBot/1.2 (+https://ornek.example/bot; bot@ornek.example)</code></td><td>adı, sürümü, ne yaptığını anlatan sayfa ve yazılacak adres</td></tr></tbody></table></div>
+<p>Son satırın size de yararı var. Botunuz bir şeyi bozduğunda site sahibinin iki seçeneği olur: adresinizi engellemek ya da size yazmak. İkincisi ancak adresiniz oradaysa mümkündür. robots.txt'teki <code>User-agent: FiyatBot</code> bölümü de sizi bu addan tanır.</p>
+<div data-widget="java" data-title="jsoup'un varsayılanı kılık değiştirir"><pre>import org.jsoup.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Connection c = Jsoup.connect("https://kitaplik.example/hakkinda");
+    c.get();
+  }
+}</pre></div>
+<p>Program bir şey yazmadı ama alttaki görgü denetimi uyarıyor: jsoup, siz söylemezseniz kendini bir tarayıcı olarak tanıtır. <code>.userAgent("…")</code> ekleyip uyarının kaybolduğunu görün.</p>
+<h2 id="others">İşe yarayan başka başlıklar</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Başlık</th><th>Ne için?</th></tr></thead><tbody><tr><td><code>Accept: application/json</code></td><td>hangi biçimi istediğinizi söylemek</td></tr><tr><td><code>Accept-Language: tr</code></td><td>çok dilli sitede dili sabitlemek; yoksa fiyat biçimi değişebilir</td></tr><tr><td><code>Accept-Encoding: gzip</code></td><td>sıkıştırılmış gövde: 5–10 kat az veri. jsoup kendisi açar, <code>HttpClient</code> <strong>açmaz</strong></td></tr><tr><td><code>If-None-Match</code>, <code>If-Modified-Since</code></td><td>“değiştiyse gönder”</td></tr></tbody></table></div>
+<h2 id="conditional">Değiştiyse gönder</h2>
+<p>Kırk kitabın fiyatını her gün izliyorsunuz; belki ikisi değişiyor. Sunucu sayfayla birlikte bir <strong>sürüm etiketi</strong> verir: <code>ETag: "k101-1"</code>. Bir sonraki gün etiketi geri gösterirsiniz. Sayfa aynıysa yanıt <strong>304</strong>'tür ve gövdesi boştur; siz diskteki kopyayı kullanırsınız.</p>
+<div data-widget="java" data-title="İkinci gün daha ucuz"><pre>import java.net.URI;
+import java.net.http.*;
+import java.util.*;
+
+public class Main {
+  static final HttpClient CLIENT = HttpClient.newHttpClient();
+  static final Map&lt;String, String&gt; TAGS = new HashMap&lt;&gt;(), PAGES = new HashMap&lt;&gt;();
+  static int bytes = 0;
+
+  static String fetch(String url) throws Exception {
+    var b = HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "DersBot/1.0");
+    if (TAGS.containsKey(url)) b.header("If-None-Match", TAGS.get(url));
+    var r = CLIENT.send(b.build(), HttpResponse.BodyHandlers.ofString());
+    bytes += r.body().length();
+    if (r.statusCode() == 304) return PAGES.get(url);
+    r.headers().firstValue("ETag").ifPresent(t -&gt; TAGS.put(url, t));
+    PAGES.put(url, r.body());
+    return r.body();
+  }
+
+  public static void main(String[] args) throws Exception {
+    List&lt;String&gt; urls = new ArrayList&lt;&gt;();
+    for (String s : List.of("101-sisin-ardindaki-ada", "102-kuzey-gari"))
+      urls.add("https://kitaplik.example/kitap/" + s);
+    for (int day = 1; day &lt;= 2; day++) {
+      bytes = 0;
+      for (String url : urls) {
+        fetch(url);
+        Thread.sleep(1000);
+      }
+      String result = bytes &gt; 0 ? "indirildi" : "hiç gövde gelmedi";
+      System.out.println("gün " + day + ": " + result);
+    }
+  }
+}</pre></div>
+<p>İstek sayısı aynı kaldı ama ikinci gün gövde gelmedi. Etiket vermeyen sitelerde <code>Last-Modified</code> başlığını saklayıp <code>If-Modified-Since</code> ile gösterin; o da yoksa site haritasındaki <code>&lt;lastmod&gt;</code> işinizi görür.</p>
+<h2 id="blocked">Site “hayır” derse</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Belirti</th><th>Ne demek?</th><th>Doğru adım</th></tr></thead><tbody><tr><td>429, yavaşlayan yanıtlar</td><td>çok hızlısınız</td><td>bekleyin ve kalıcı olarak yavaşlayın (<a href="errors.html">12. konu</a>)</td></tr><tr><td>403</td><td>bu sayfa size kapalı</td><td>durun; nedenini öğrenin, gerekiyorsa izin isteyin</td></tr><tr><td>CAPTCHA</td><td>yalnızca insanlar isteniyor</td><td>durun; API ya da izin arayın</td></tr><tr><td>200 ama boş ya da farklı içerik</td><td>ayıklanmış olabilirsiniz ya da sayfa betikle doluyordur</td><td>tarayıcıyla karşılaştırın (<a href="dynamic.html">20. konu</a>)</td></tr></tbody></table></div>
+<div class="callout key" data-label="Dolanmak yok">
+<p>Kılık değiştirmek, IP adresi döndürmek, CAPTCHA çözdürmek teknik olarak vardır; bu ders öğretmez. Bir engeli bilerek aşmak, “herkese açık sayfaya baktım” savunmasını elinizden alır; kimi ülkede suçtur. Üstelik kırılgandır: her hafta yeniden bozulan bir kazıyıcınız olur. Bir e-posta çoğu zaman daha hızlıdır.</p>
+</div>
+<div class="callout example" data-label="İzin isteyen e-posta">
+<p>“Merhaba, ben … Kitap fiyatlarının enflasyonla ilişkisi üzerine bir ödev yapıyorum. Sitenizdeki 40 kitabın <strong>yalnızca fiyatını</strong>, <strong>günde bir kez, istekler arasında 5 saniye bekleyerek</strong> okumak istiyorum. Botun adı FiyatBot; açıklaması şu sayfada. Sakıncası var mı? Verinin daha kolay bir yolu (dosya, API) varsa onu yeğlerim.” Kısa, ölçülebilir ve kolayca “evet” denebilir.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>304 yanıtı alan bir kazıyıcı ne yapmalı?</p>
+<ol>
+<li data-why="Yanıt hata değil; aynı 304 gelir.">İsteği yinelemeli</li>
+<li data-why="Gövde boş ama sayfa değil: değişmedi demek.">Sayfayı “boş” olarak kaydetmeli</li>
+<li>Daha önce sakladığı kopyayı kullanmalı</li>
+<li data-why="Silinen sayfa 404 ya da 410 verir.">Kitabı silinmiş saymalı</li>
+</ol>
+<div class="explain">304 “elindeki hâlâ geçerli” demektir.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Yanıtın durumuna göre kararı veren küçük metodu yazın.</p>
+<div data-widget="exercise" data-name="headers"><pre class="start">class Policy {
+  enum Step { USE, USE_COPY, WAIT, SKIP, STOP }
+
+  // 200 → USE; 304 → USE_COPY; 429 ve 5xx → WAIT; 401 ve 403 → STOP; öteki 4xx → SKIP
+  static Step decide(int status) {
+    return Step.USE;
+  }
+}</pre><pre class="tests">    check("200", "USE", () -&gt; Policy.decide(200).name());
+    check("304", "USE_COPY", () -&gt; Policy.decide(304).name());
+    check("429", "WAIT", () -&gt; Policy.decide(429).name());
+    check("503", "WAIT", () -&gt; Policy.decide(503).name());
+    check("403", "STOP", () -&gt; Policy.decide(403).name());
+    check("404", "SKIP", () -&gt; Policy.decide(404).name());
+    check("410", "SKIP", () -&gt; Policy.decide(410).name());</pre><pre class="solution">class Policy {
+  enum Step { USE, USE_COPY, WAIT, SKIP, STOP }
+
+  static Step decide(int status) {
+    if (status == 304) return Step.USE_COPY;
+    if (status == 429 || status &gt;= 500) return Step.WAIT;
+    if (status == 401 || status == 403) return Step.STOP;
+    if (status &gt;= 400) return Step.SKIP;
+    return Step.USE;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="headers"></div>
+
+</div></main>
+</body>
+</html>

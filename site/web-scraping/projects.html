@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kazıma ödevleri · Veri Kazıma</title>
+<meta name="description" content="Testlerle denetlenen on iki ödev; ipuçları ve çözümleriyle.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="projects">
+<main><div class="content">
+
+<h1>Kazıma ödevleri</h1>
+<p class="lead">Konu sayfalarındaki alıştırmalar tek bir fikri sınar; buradakiler birkaçını birleştirir. Testler gerçek hayattan gelen tuhaflıklarla doludur: eksik alan, iki fiyat, sonsuz liste. Üçü deneme ağına gerçekten bağlanır.</p>
+<div class="callout key" data-label="Nasıl çalışmalı?">
+<ol><li>Testlerin adlarını okuyun; istenen davranışın listesi odur.</li><li>Bir testi geçirecek en küçük parçayı yazın, çalıştırın, sıradakine geçin.</li><li>Takılınca <strong>20 dakika</strong> kendiniz uğraşın; sonra ipucunu, en son çözümü açın. Ertesi gün baştan yazın.</li></ol>
+</div>
+<h2 id="permission">1 · robots.txt okuyucusu</h2>
+<p><span class="small muted">4. konu · orta</span></p><p>Bir robots.txt metni ve bir yol verilince izin olup olmadığını söyleyin. Bot adınıza ait bölüm varsa yalnızca o, yoksa <code>*</code> bölümü geçerlidir. Uyan kuralların en uzunu kazanır. Joker karakterleri yok sayabilirsiniz.</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body">
+<p>Satırları okurken “şu anki bölüm bana mı ait, yıldıza mı?” bilgisini tutun; kuralları iki ayrı listeye koyun. Sonunda kendi listeniz varsa ona, yoksa yıldıza bakın. “Bölüm var ama kuralsız” ile “bölüm yok” farklı şeylerdir.</p>
+</div></details>
+<div data-widget="exercise" data-name="robots"><pre class="start">import java.util.*;
+
+class Robots {
+  private final String text, bot;
+
+  Robots(String text, String bot) {
+    this.text = text;
+    this.bot = bot;
+  }
+
+  boolean allows(String path) {
+    return true;
+  }
+}</pre><pre class="tests">    String a = "User-agent: *\nDisallow: /ara\nDisallow: /kitap/\nAllow: /kitap/yeni\n\nUser-agent: DersBot\nDisallow: /hesap\n";
+    check("kural yok", true, () -&gt; new Robots(a, "X").allows("/liste"));
+    check("yasak", false, () -&gt; new Robots(a, "X").allows("/ara?q=1"));
+    check("uzun kural kazanır", true, () -&gt; new Robots(a, "X").allows("/kitap/yeni/3"));
+    check("kısa kural", false, () -&gt; new Robots(a, "X").allows("/kitap/7"));
+    check("kendi bölümüm", false, () -&gt; new Robots(a, "DersBot").allows("/hesap"));
+    check("yıldız artık geçmez", true, () -&gt; new Robots(a, "DersBot").allows("/ara"));
+    check("boş Disallow serbest demek", true, () -&gt; new Robots("User-agent: *\nDisallow:\n", "X").allows("/a"));
+    check("yorum ve büyük harf", false, () -&gt; new Robots("USER-AGENT: *  # x\nDISALLOW: /a # y\n", "X").allows("/a"));
+    check("boş dosya", true, () -&gt; new Robots("", "X").allows("/a"));</pre><pre class="solution">import java.util.*;
+
+class Robots {
+  private final List&lt;String[]&gt; rules;
+
+  Robots(String text, String bot) {
+    List&lt;String[]&gt; mine = null, star = new ArrayList&lt;&gt;(), now = null;
+    for (String line : text.split("\n")) {
+      int hash = line.indexOf('#'), colon = line.indexOf(':');
+      if (hash &gt;= 0 &amp;&amp; hash &lt; colon || colon &lt; 0) continue;
+      String key = line.substring(0, colon).strip().toLowerCase();
+      String value = (hash &lt; 0 ? line.substring(colon + 1) : line.substring(colon + 1, hash)).strip();
+      if (key.equals("user-agent")) {
+        if (value.equalsIgnoreCase(bot)) now = mine = mine == null ? new ArrayList&lt;&gt;() : mine;
+        else now = value.equals("*") ? star : null;
+      } else if (now != null &amp;&amp; !value.isEmpty()) now.add(new String[] {key, value});
+    }
+    rules = mine != null ? mine : star;
+  }
+
+  boolean allows(String path) {
+    String[] best = null;
+    for (String[] r : rules)
+      if (path.startsWith(r[1]) &amp;&amp; (best == null || r[1].length() &gt; best[1].length())) best = r;
+    return best == null || best[0].equals("allow");
+  }
+}</pre></div>
+<h2 id="parsing">2 · İçindekiler tablosu</h2>
+<p><span class="small muted">3. ve 6. konu · kolay</span></p><p>Bir sayfadaki <code>h1</code>, <code>h2</code> ve <code>h3</code> başlıklarından girintili bir içindekiler listesi üretin: her düzey iki boşluk. Boş başlıkları atlayın.</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body">
+<p>Virgüllü seçici, eşleşenleri sayfadaki sıralarıyla verir. Düzey, <code>tagName()</code>'in ikinci karakteridir. Boşluk için <code>" ".repeat(n)</code>.</p>
+</div></details>
+<div data-widget="exercise" data-name="contents"><pre class="start">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Contents {
+  static List&lt;String&gt; of(String html) {
+    return List.of();
+  }
+}</pre><pre class="tests">    check("üç düzey", List.of("A", "  B", "    C", "  D"), () -&gt; Contents.of("&lt;h1&gt;A&lt;/h1&gt;&lt;h2&gt;B&lt;/h2&gt;&lt;h3&gt;C&lt;/h3&gt;&lt;p&gt;x&lt;/p&gt;&lt;h2&gt;D&lt;/h2&gt;"));
+    check("içteki öğeler", List.of("A b"), () -&gt; Contents.of("&lt;h1&gt;A &lt;a href=#&gt;b&lt;/a&gt;&lt;/h1&gt;"));
+    check("boş başlık", List.of("A"), () -&gt; Contents.of("&lt;h1&gt;A&lt;/h1&gt;&lt;h2&gt; &lt;/h2&gt;"));
+    check("iç içe kutular", List.of("  B", "  C"), () -&gt; Contents.of("&lt;div&gt;&lt;section&gt;&lt;h2&gt;B&lt;/h2&gt;&lt;/section&gt;&lt;/div&gt;&lt;h2&gt;C&lt;/h2&gt;"));
+    check("h4 sayılmaz", 0, () -&gt; Contents.of("&lt;h4&gt;x&lt;/h4&gt;").size());</pre><pre class="solution">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Contents {
+  static List&lt;String&gt; of(String html) {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    for (Element h : Jsoup.parse(html).select("h1, h2, h3")) {
+      int level = h.tagName().charAt(1) - '1';
+      if (!h.text().isBlank()) out.add("  ".repeat(level) + h.text());
+    }
+    return out;
+  }
+}</pre></div>
+<h2 id="selectors">3 · Ürün kartı</h2>
+<p><span class="small muted">6–8. konu · orta</span></p><p>Dükkânın bir kartından <code>Item</code> kaydı çıkarın. Fiyat indirimdeyse yenisi alınır; tükenmişse <code>null</code>'dır. İndirim oranı yoksa 0'dır, varsa en yakın tam yüzdeye yuvarlanır.</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body">
+<p>Önce fiyat metnini sayıya çeviren küçük bir metot yazın ve onu iki yerde kullanın: <code>.price span</code> ve <code>.price del</code>. Oran: <code>Math.round(100 * (eski − yeni) / eski)</code>.</p>
+</div></details>
+<div data-widget="exercise" data-name="card"><pre class="start">import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+record Item(String title, Double price, int discount) {}
+
+class Cards {
+  // &lt;article&gt;&lt;h3&gt;Ad&lt;/h3&gt;
+  // &lt;p class="price"&gt;&lt;del&gt;240,00 TL&lt;/del&gt; &lt;span&gt;185,00 TL&lt;/span&gt;&lt;/p&gt;&lt;/article&gt;
+  static Item read(Element card) {
+    return null;
+  }
+}</pre><pre class="tests">    java.util.function.Function&lt;String, Item&gt; r = h -&gt; Cards.read(Jsoup.parse("&lt;article&gt;" + h + "&lt;/article&gt;").selectFirst("article"));
+    check("sade fiyat", new Item("A", 160.0, 0), () -&gt; r.apply("&lt;h3&gt;A&lt;/h3&gt;&lt;p class=price&gt;&lt;span&gt;160,00 TL&lt;/span&gt;&lt;/p&gt;"));
+    check("indirim", new Item("B", 185.0, 23), () -&gt; r.apply("&lt;h3&gt;B&lt;/h3&gt;&lt;p class=price&gt;&lt;del&gt;240,00 TL&lt;/del&gt; &lt;span&gt;185,00 TL&lt;/span&gt;&lt;/p&gt;"));
+    check("binlik ayırıcı", new Item("C", 1249.9, 0), () -&gt; r.apply("&lt;h3&gt;C&lt;/h3&gt;&lt;p class=price&gt;&lt;span&gt;1.249,90 TL&lt;/span&gt;&lt;/p&gt;"));
+    check("tükenmiş", new Item("D", null, 0), () -&gt; r.apply("&lt;h3&gt;D&lt;/h3&gt;&lt;p class=state&gt;-&lt;/p&gt;"));
+    check("bağlantılı ad", "E f", () -&gt; r.apply("&lt;h3&gt;&lt;a href=/5&gt;E &lt;i&gt;f&lt;/i&gt;&lt;/a&gt;&lt;/h3&gt;").title());</pre><pre class="solution">import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+record Item(String title, Double price, int discount) {}
+
+class Cards {
+  static Item read(Element card) {
+    Double now = number(card, ".price span"), old = number(card, ".price del");
+    int discount = now == null || old == null ? 0 : (int) Math.round(100 * (old - now) / old);
+    return new Item(card.select("h3").text(), now, discount);
+  }
+
+  static Double number(Element card, String query) {
+    String s = card.select(query).text();
+    if (s.isEmpty()) return null;
+    return Double.valueOf(s.replace(" TL", "").replace(".", "").replace(",", "."));
+  }
+}</pre></div>
+<h2 id="cleaning">4 · Tarih kargaşası</h2>
+<p><span class="small muted">8. konu · orta</span></p><p>Farklı sitelerden gelen tarihleri tek biçime, <code>2025-01-14</code>'e çevirin. Dört biçim var; tanımadığınız her şey için <code>null</code> döndürün, <strong>tahmin etmeyin</strong>.</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body">
+<p>Her biçim için bir düzenli ifade: <code>(\d{4})-(\d\d)-(\d\d)</code>, <code>(\d{1,2})[./](\d{1,2})[./](\d{4})</code>, <code>(\d{1,2}) (\S+) (\d{4})</code>. Ay adını bir listede arayın; <code>indexOf</code> bulamazsa −1 verir. Son adımda <code>LocalDate.of(…)</code> olmayan günleri (31 Şubat) reddeder.</p>
+</div></details>
+<div data-widget="exercise" data-name="dates"><pre class="start">import java.time.*;
+import java.util.*;
+import java.util.regex.*;
+
+class Dates {
+  static final List&lt;String&gt; MONTHS = List.of("ocak", "şubat", "mart", "nisan", "mayıs",
+      "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık");
+
+  // "2025-01-14", "14.01.2025", "14/1/2025", "14 Ocak 2025"
+  static String iso(String s) {
+    return null;
+  }
+}</pre><pre class="tests">    check("zaten doğru", "2025-01-14", () -&gt; Dates.iso("2025-01-14"));
+    check("noktalı", "2025-01-14", () -&gt; Dates.iso("14.01.2025"));
+    check("eğik çizgili, tek haneli", "2025-01-04", () -&gt; Dates.iso("4/1/2025"));
+    check("ay adıyla", "2024-08-05", () -&gt; Dates.iso(" 5 Ağustos 2024 "));
+    check("olmayan gün", null, () -&gt; Dates.iso("31.02.2025"));
+    check("olmayan ay adı", null, () -&gt; Dates.iso("5 Pazar 2024"));
+    check("tarih değil", null, () -&gt; Dates.iso("dün"));</pre><pre class="solution">import java.time.*;
+import java.util.*;
+import java.util.regex.*;
+
+class Dates {
+  static final List&lt;String&gt; MONTHS = List.of("ocak", "şubat", "mart", "nisan", "mayıs",
+      "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık");
+
+  static String iso(String s) {
+    s = s.strip();
+    Matcher a = Pattern.compile("(\\d{4})-(\\d\\d)-(\\d\\d)").matcher(s);
+    if (a.matches()) return date(a.group(1), number(a.group(2)), a.group(3));
+    Matcher b = Pattern.compile("(\\d{1,2})[./](\\d{1,2})[./](\\d{4})").matcher(s);
+    if (b.matches()) return date(b.group(3), number(b.group(2)), b.group(1));
+    Matcher c = Pattern.compile("(\\d{1,2}) (\\S+) (\\d{4})").matcher(s);
+    if (c.matches()) return date(c.group(3), MONTHS.indexOf(c.group(2).toLowerCase()) + 1, c.group(1));
+    return null;
+  }
+
+  static int number(String s) { return Integer.parseInt(s); }
+
+  static String date(String year, int month, String day) {
+    try {
+      return LocalDate.of(number(year), month, number(day)).toString();
+    } catch (DateTimeException e) {
+      return null;
+    }
+  }
+}</pre></div>
+<h2 id="tables">5 · Her tablodan kayıt</h2>
+<p><span class="small muted">9. konu · orta</span></p><p>Herhangi bir tabloyu “başlık → değer” eşlemelerinin listesine çevirin. “–” ve boş hücreler eşlemeye <strong>girmez</strong>. Hücre sayısı başlık sayısından farklı satırlar (ara toplamlar, notlar) atlanır.</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body">
+<p>Başlıklar: <code>select("tr").first()</code>'in <code>th</code> öğeleri. Sonra <code>tr:has(td)</code> satırları. Sırayı korumak için <code>LinkedHashMap</code>.</p>
+</div></details>
+<div data-widget="exercise" data-name="table"><pre class="start">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+import org.jsoup.select.*;
+
+class Table {
+  static List&lt;Map&lt;String, String&gt;&gt; read(String html) {
+    return List.of();
+  }
+}</pre><pre class="tests">    String t = "&lt;table&gt;&lt;tr&gt;&lt;th&gt;Şehir&lt;/th&gt;&lt;th&gt;°C&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;Sinop&lt;/td&gt;&lt;td&gt;9&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;Van&lt;/td&gt;&lt;td&gt;–&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td colspan=2&gt;not&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;";
+    check("ilk kayıt", "{Şehir=Sinop, °C=9}", () -&gt; Table.read(t).get(0).toString());
+    check("eksik değer", "{Şehir=Van}", () -&gt; Table.read(t).get(1).toString());
+    check("not satırı atlanır", 2, () -&gt; Table.read(t).size());
+    check("yalnız başlık", 0, () -&gt; Table.read("&lt;table&gt;&lt;tr&gt;&lt;th&gt;A&lt;/th&gt;&lt;/tr&gt;&lt;/table&gt;").size());
+    check("tablo yok", 0, () -&gt; Table.read("&lt;p&gt;x&lt;/p&gt;").size());</pre><pre class="solution">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+import org.jsoup.select.*;
+
+class Table {
+  static List&lt;Map&lt;String, String&gt;&gt; read(String html) {
+    List&lt;Map&lt;String, String&gt;&gt; out = new ArrayList&lt;&gt;();
+    Document d = Jsoup.parse(html);
+    List&lt;String&gt; heads = d.select("tr th").eachText();
+    for (Element row : d.select("tr:has(td)")) {
+      Elements cells = row.select("td");
+      if (cells.size() != heads.size()) continue;
+      Map&lt;String, String&gt; record = new LinkedHashMap&lt;&gt;();
+      for (int i = 0; i &lt; cells.size(); i++) {
+        String value = cells.get(i).text();
+        if (!value.isEmpty() &amp;&amp; !value.equals("–")) record.put(heads.get(i), value);
+      }
+      out.add(record);
+    }
+    return out;
+  }
+}</pre></div>
+<h2 id="pagination">6 · Bütün dükkân</h2>
+<p><span class="small muted">5–10. konu · orta · deneme ağında</span></p><p>Dükkânın bütün listesini gezip stokta olan kitapları ucuzdan pahalıya sıralayın. <code>User-Agent</code>'ınızı yazın ve istekler arasında bir saniye bekleyin: son test, geçen süreyi ölçüyor.</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body">
+<p>Listede <code>a.sonraki</code> var; bittiğinde yok. Tükenmiş kartların sınıfı <code>tukendi</code>. Metot birden çok kez çağrılıyor; her seferinde baştan gezmesi sorun değil.</p>
+</div></details>
+<div data-widget="exercise" data-name="shop"><pre class="start">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Shop {
+  static final String LIST = "https://kitaplik.example/kitaplar";
+
+  record Book(String title, double price) {}
+
+  static List&lt;Book&gt; cheapestFirst() throws Exception {
+    return List.of();
+  }
+}</pre><pre class="tests">    long start = System.currentTimeMillis();
+    List&lt;Shop.Book&gt; all = Shop.cheapestFirst();
+    long took = System.currentTimeMillis() - start;
+    check("en ucuzu", "Boş Sandalye", () -&gt; all.get(0).title());
+    check("fiyatı", 64.0, () -&gt; all.get(0).price());
+    check("tükenenler yok", false, () -&gt; all.stream().anyMatch(b -&gt; b.title().equals("Tuzlu Rüzgâr")));
+    check("sıralı", true, () -&gt; { for (int i = 1; i &lt; all.size(); i++) if (all.get(i).price() &lt; all.get(i - 1).price()) return false; return all.size() &gt; 30; });
+    check("acele edilmedi", true, () -&gt; took &gt;= 4000);</pre><pre class="solution">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Shop {
+  static final String LIST = "https://kitaplik.example/kitaplar";
+
+  record Book(String title, double price) {}
+
+  static List&lt;Book&gt; cheapestFirst() throws Exception {
+    List&lt;Book&gt; out = new ArrayList&lt;&gt;();
+    String url = LIST;
+    while (url != null) {
+      Document page = Jsoup.connect(url).userAgent("DersBot/1.0").get();
+      for (Element card : page.select("article.kitap:not(.tukendi)"))
+        out.add(new Book(card.select("h3").text(), number(card.select(".fiyat span").text())));
+      Element next = page.selectFirst("a.sonraki");
+      url = next == null ? null : next.absUrl("href");
+      if (url != null) Thread.sleep(1000);
+    }
+    out.sort(Comparator.comparingDouble(Book::price));
+    return out;
+  }
+
+  static double number(String s) {
+    return Double.parseDouble(s.replace(" TL", "").replace(".", "").replace(",", "."));
+  }
+}</pre></div>
+<h2 id="crawling">7 · Tek adres</h2>
+<p><span class="small muted">11. konu · orta</span></p><p>Aynı sayfanın değişik yazılışlarını tek adrese indirin: şema ve sunucu adı küçük harf, <code>#…</code> yok, <code>utm_</code> ile başlayan parametreler yok, kalan parametreler ada göre sıralı, sondaki <code>/</code> yok (kök dışında).</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body">
+<p><code>URI.create(s)</code> size <code>getScheme()</code>, <code>getHost()</code>, <code>getPath()</code> ve <code>getQuery()</code> verir; sorgu yoksa <code>null</code>'dır. Parametreleri <code>&amp;</code> ile bölüp süzün, sıralayın, yeniden birleştirin. Yolun harflerine dokunmayın.</p>
+</div></details>
+<div data-widget="exercise" data-name="address"><pre class="start">import java.net.URI;
+import java.util.*;
+
+class Address {
+  static String normal(String url) {
+    return url;
+  }
+}</pre><pre class="tests">    check("büyük harfli sunucu", "https://a.example/X", () -&gt; Address.normal("HTTPS://A.Example/X"));
+    check("bölüm işareti", "https://a.example/x", () -&gt; Address.normal("https://a.example/x#son"));
+    check("parametre sırası", "https://a.example/x?a=1&amp;b=2", () -&gt; Address.normal("https://a.example/x?b=2&amp;a=1"));
+    check("izleme parametresi", "https://a.example/x?s=3", () -&gt; Address.normal("https://a.example/x?utm_source=q&amp;s=3"));
+    check("yalnız izleme", "https://a.example/x", () -&gt; Address.normal("https://a.example/x?utm_medium=mail"));
+    check("sondaki çizgi", "https://a.example/x", () -&gt; Address.normal("https://a.example/x/"));
+    check("kök", "https://a.example/", () -&gt; Address.normal("https://a.example/"));</pre><pre class="solution">import java.net.URI;
+import java.util.*;
+
+class Address {
+  static String normal(String url) {
+    URI u = URI.create(url);
+    String path = u.getPath().isEmpty() ? "/" : u.getPath();
+    if (path.length() &gt; 1 &amp;&amp; path.endsWith("/")) path = path.substring(0, path.length() - 1);
+    List&lt;String&gt; keep = new ArrayList&lt;&gt;();
+    if (u.getQuery() != null)
+      for (String p : u.getQuery().split("&amp;")) if (!p.startsWith("utm_")) keep.add(p);
+    Collections.sort(keep);
+    String query = keep.isEmpty() ? "" : "?" + String.join("&amp;", keep);
+    return u.getScheme().toLowerCase() + "://" + u.getHost().toLowerCase() + path + query;
+  }
+}</pre></div>
+<h2 id="errors">8 · Sabırlı indirici</h2>
+<p><span class="small muted">12. ve 13. konu · zor</span></p><p>Başka bir indiriciyi saran, geçici hatalarda yeniden deneyen bir sınıf yazın. Beklemeler 1, 2, 4… saniyedir; sunucu <code>retryAfter</code> verdiyse o kullanılır. En çok <code>max</code> deneme. 4xx (429 dışında) hiç yeniden denenmez. Uyumayın: bekleme işi size verilen <code>Clock</code>'un.</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body">
+<p>Döngü 1'den <code>max</code>'a gider. <code>catch</code> içinde önce “vazgeçmeli miyim?” sorusu: son denemeyse ya da kod kalıcıysa aynı istisnayı yeniden fırlatın. Sonra bekleme: <code>1L &lt;&lt; (k − 1)</code>.</p>
+</div></details>
+<div data-widget="exercise" data-name="patient"><pre class="start">import java.util.*;
+
+class HttpError extends Exception {
+  final int status;
+  final Integer retryAfter;   // saniye, yoksa null
+
+  HttpError(int status, Integer retryAfter) {
+    super("HTTP " + status);
+    this.status = status;
+    this.retryAfter = retryAfter;
+  }
+}
+
+interface Fetcher { String fetch(String url) throws HttpError; }
+
+interface Clock { void pause(long seconds); }
+
+class Patient implements Fetcher {
+  Patient(Fetcher inner, Clock clock, int max) {
+  }
+
+  public String fetch(String url) throws HttpError {
+    return null;
+  }
+}</pre><pre class="tests">    List&lt;Long&gt; waits = new ArrayList&lt;&gt;();
+    Iterator&lt;Integer&gt; plan = List.of(503, 503, 429, 200, 404, 500, 500, 500, 500).iterator();
+    Fetcher server = u -&gt; { int s = plan.next(); if (s != 200) throw new HttpError(s, s == 429 ? 30 : null); return "ok"; };
+    Fetcher p = new Patient(server, waits::add, 4);
+    check("dördüncüde olur", "ok", () -&gt; p.fetch("/"));
+    check("beklemeler", "[1, 2, 30]", () -&gt; waits.toString());
+    fails("404 denenmez", HttpError.class, () -&gt; p.fetch("/"));
+    check("404 için beklenmedi", 3, () -&gt; waits.size());
+    fails("dört 500'den sonra vazgeçer", HttpError.class, () -&gt; p.fetch("/"));
+    check("üç bekleme daha", "[1, 2, 30, 1, 2, 4]", () -&gt; waits.toString());</pre><pre class="solution">import java.util.*;
+
+class HttpError extends Exception {
+  final int status;
+  final Integer retryAfter;
+
+  HttpError(int status, Integer retryAfter) {
+    super("HTTP " + status);
+    this.status = status;
+    this.retryAfter = retryAfter;
+  }
+}
+
+interface Fetcher { String fetch(String url) throws HttpError; }
+
+interface Clock { void pause(long seconds); }
+
+class Patient implements Fetcher {
+  private final Fetcher inner;
+  private final Clock clock;
+  private final int max;
+
+  Patient(Fetcher inner, Clock clock, int max) {
+    this.inner = inner;
+    this.clock = clock;
+    this.max = max;
+  }
+
+  public String fetch(String url) throws HttpError {
+    for (int k = 1; ; k++) {
+      try {
+        return inner.fetch(url);
+      } catch (HttpError e) {
+        boolean passes = e.status == 429 || e.status &gt;= 500;
+        if (k == max || !passes) throw e;
+        clock.pause(e.retryAfter != null ? e.retryAfter : 1L &lt;&lt; (k - 1));
+      }
+    }
+  }
+}</pre></div>
+<h2 id="files">9 · Büyüyen CSV</h2>
+<p><span class="small muted">14. konu · orta</span></p><p>Bir CSV dosyasına kayıt ekleyen depo: dosya yoksa önce başlığı yazar, varsa sonuna ekler. Hücreler kurala göre kaçışlı, <code>null</code> boş hücre. İlk sütunu daha önce yazılmış olan kayıt <strong>yeniden yazılmaz</strong>.</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body">
+<p>Kurucuda dosya varsa satırlarını okuyup ilk hücreleri bir kümeye koyun (ilk sütun hep virgülsüz bir numara). <code>Files.writeString(yol, metin, CREATE, APPEND)</code> sonuna ekler.</p>
+</div></details>
+<div data-widget="exercise" data-name="csv-store"><pre class="start">import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+
+class CsvStore {
+  CsvStore(Path file, String... heads) throws IOException {
+  }
+
+  // yazdıysa true, bu numara zaten varsa false
+  boolean save(Object... cells) throws IOException {
+    return false;
+  }
+}</pre><pre class="tests">    Path f = Path.of("a.csv");
+    CsvStore s = new CsvStore(f, "id", "ad", "fiyat");
+    check("yazar", true, () -&gt; s.save(1, "Ada", 90.5));
+    check("virgül ve tırnak", true, () -&gt; s.save(2, "5\" x, y", null));
+    check("kopya", false, () -&gt; s.save(1, "Ada", 80));
+    check("dosya", "id,ad,fiyat\n1,Ada,90.5\n2,\"5\"\" x, y\",\n", () -&gt; Files.readString(f));
+    CsvStore again = new CsvStore(f, "id", "ad", "fiyat");
+    check("yeniden açınca hatırlar", false, () -&gt; again.save(2, "x", 1));
+    check("başlık bir kez", 4, () -&gt; { again.save(3, "Son", 1); return Files.readAllLines(f).size(); });</pre><pre class="solution">import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+
+class CsvStore {
+  private final Path file;
+  private final Set&lt;String&gt; known = new HashSet&lt;&gt;();
+
+  CsvStore(Path file, String... heads) throws IOException {
+    this.file = file;
+    if (Files.exists(file))
+      for (String line : Files.readAllLines(file)) known.add(line.split(",")[0]);
+    else append((Object[]) heads);
+  }
+
+  boolean save(Object... cells) throws IOException {
+    if (!known.add(String.valueOf(cells[0]))) return false;
+    append(cells);
+    return true;
+  }
+
+  private void append(Object... cells) throws IOException {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    for (Object c : cells) out.add(cell(c));
+    Files.writeString(file, String.join(",", out) + "\n",
+        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+  }
+
+  private static String cell(Object o) {
+    if (o == null) return "";
+    String s = o.toString();
+    boolean special = s.contains(",") || s.contains("\"") || s.contains("\n");
+    return special ? "\"" + s.replace("\"", "\"\"") + "\"" : s;
+  }
+}</pre></div>
+<h2 id="database">10 · Günün indirimleri</h2>
+<p><span class="small muted">15. konu · zor</span></p><p>Fiyat geçmişi tablosundan, verilen günde bir <strong>önceki kayıtlı</strong> fiyatına göre ucuzlayan kitapları bulun; en çok ucuzlayan başta. Önceki gün kaydı olmayabilir: son kayıtlı günle karşılaştırın.</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body">
+<p>İki adımda düşünün: önce o günün fiyatlarını okuyun; sonra her kitap için <code>WHERE book = ? AND day &lt; ? ORDER BY day DESC LIMIT 1</code>. İkinci sorguyu bir kez hazırlayıp döngüde kullanın.</p>
+</div></details>
+<div data-widget="exercise" data-name="drops"><pre class="start">import java.sql.*;
+import java.util.*;
+
+class Drops {
+  record Drop(int book, double from, double to) {}
+
+  // tablo: price(book INTEGER, day TEXT, amount REAL)
+  static List&lt;Drop&gt; on(Connection db, String day) throws SQLException {
+    return List.of();
+  }
+}</pre><pre class="tests">    Connection db = DriverManager.getConnection("jdbc:sqlite::memory:");
+    Statement s = db.createStatement();
+    s.execute("CREATE TABLE price (book INTEGER, day TEXT, amount REAL)");
+    s.execute("INSERT INTO price VALUES (1,'01-10',90),(1,'01-12',75),(2,'01-11',200),(2,'01-12',150),(3,'01-11',50),(3,'01-12',60),(4,'01-12',10),(1,'01-13',75),(2,'01-13',149)");
+    check("en çok ucuzlayan başta", "[2, 1]", () -&gt; Drops.on(db, "01-12").stream().map(d -&gt; d.book()).toList().toString());
+    check("boş gün atlanır", new Drops.Drop(1, 90, 75), () -&gt; Drops.on(db, "01-12").get(1));
+    check("değişmeyen sayılmaz", 1, () -&gt; Drops.on(db, "01-13").size());
+    check("yeni kitap ve pahalanan yok", 2, () -&gt; Drops.on(db, "01-12").size());
+    check("kayıtsız gün", 0, () -&gt; Drops.on(db, "02-01").size());</pre><pre class="solution">import java.sql.*;
+import java.util.*;
+
+class Drops {
+  record Drop(int book, double from, double to) {}
+
+  static List&lt;Drop&gt; on(Connection db, String day) throws SQLException {
+    Map&lt;Integer, Double&gt; today = new TreeMap&lt;&gt;();
+    try (PreparedStatement p = db.prepareStatement("SELECT book, amount FROM price WHERE day = ?")) {
+      p.setString(1, day);
+      ResultSet r = p.executeQuery();
+      while (r.next()) today.put(r.getInt(1), r.getDouble(2));
+    }
+    List&lt;Drop&gt; out = new ArrayList&lt;&gt;();
+    String last = "SELECT amount FROM price WHERE book = ? AND day &lt; ? ORDER BY day DESC LIMIT 1";
+    try (PreparedStatement p = db.prepareStatement(last)) {
+      for (int book : today.keySet()) {
+        p.setInt(1, book);
+        p.setString(2, day);
+        ResultSet r = p.executeQuery();
+        if (r.next() &amp;&amp; r.getDouble(1) &gt; today.get(book))
+          out.add(new Drop(book, r.getDouble(1), today.get(book)));
+      }
+    }
+    out.sort(Comparator.comparingDouble(d -&gt; d.to() - d.from()));
+    return out;
+  }
+}</pre></div>
+<h2 id="sessions">11 · İstek listesinin tutarı</h2>
+<p><span class="small muted">17. ve 18. konu · orta · deneme ağında</span></p><p>Deneme hesabıyla (<code>okur</code> / <code>elma123</code>) giriş yapın, istek listesindeki kitapların toplam fiyatını bulun. Giriş başarısızsa <code>IllegalStateException</code> fırlatın.</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body">
+<p>Üç istek: formu al (belirteç!), gönder, hesap sayfasını al. Yanlış parolanın yanıtı 401'dir; jsoup bunun için istisna fırlatır, <code>ignoreHttpErrors(true)</code> ile koda kendiniz bakabilirsiniz. Fiyatlar <code>.istek-listesi li span</code> içinde.</p>
+</div></details>
+<div data-widget="exercise" data-name="wishlist"><pre class="start">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Wishlist {
+  static final String SITE = "https://kitaplik.example";
+
+  static double total(String user, String password) throws Exception {
+    return 0;
+  }
+}</pre><pre class="tests">    check("üç kitabın toplamı", 593.0, () -&gt; Wishlist.total("okur", "elma123"));
+    fails("yanlış parola", IllegalStateException.class, () -&gt; Wishlist.total("okur", "x"));
+    check("ikinci kez de çalışır", 593.0, () -&gt; Wishlist.total("okur", "elma123"));</pre><pre class="solution">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Wishlist {
+  static final String SITE = "https://kitaplik.example";
+
+  static Connection to(String path) throws InterruptedException {
+    Thread.sleep(1000);
+    return Jsoup.connect(SITE + path).userAgent("DersBot/1.0");
+  }
+
+  static double total(String user, String password) throws Exception {
+    Document form = to("/giris").get();
+    Connection.Response r = to("/giris").data("kullanici", user).data("parola", password)
+        .data("belirtec", form.select("input[name=belirtec]").attr("value"))
+        .method(Connection.Method.POST).ignoreHttpErrors(true).followRedirects(false).execute();
+    if (r.statusCode() != 302) throw new IllegalStateException("" + r.statusCode());
+    double sum = 0;
+    for (Element price : to("/hesap").cookies(r.cookies()).get().select(".istek-listesi li span"))
+      sum += Double.parseDouble(price.text().replace(" TL", "").replace(".", "").replace(",", "."));
+    return sum;
+  }
+}</pre></div>
+<h2 id="threads">12 · Dört yayınevi yarışıyor</h2>
+<p><span class="small muted">21. konu · zor · deneme ağında</span></p><p>Dört yayınevinin fiyat listelerini <strong>yan yana</strong> gezin ve bütün kitapları ada göre bir eşlemede toplayın. Her siteye istekler en az yarım saniye arayla gitmeli; toplam süre ise tek tek gezmekten belirgin biçimde kısa olmalı.</p>
+<details class="disclosure"><summary>İpucu</summary><div class="disclosure-body">
+<p>İşi siteye göre bölün: site başına bir <code>Callable&lt;Map&lt;String, Double&gt;&gt;</code>. Her iş kendi eşlemesini döndürsün, birleştirmeyi <code>main</code>'in iş parçacığı yapsın; böylece ortak veri kalmaz.</p>
+</div></details>
+<div data-widget="exercise" data-name="publishers"><pre class="start">import java.util.*;
+import java.util.concurrent.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Publishers {
+  static final List&lt;String&gt; SITES = List.of("mavi", "nar", "pusula", "yelken");
+  // https://….example/liste ; ul.liste li: b (ad), i (fiyat); a[rel=next]
+
+  static SortedMap&lt;String, Double&gt; prices() throws Exception {
+    return new TreeMap&lt;&gt;();
+  }
+}</pre><pre class="tests">    long start = System.currentTimeMillis();
+    SortedMap&lt;String, Double&gt; all = Publishers.prices();
+    long took = System.currentTimeMillis() - start;
+    check("kitap sayısı", 40, () -&gt; all.size());
+    check("bir fiyat", 61.0, () -&gt; all.get("Boş Sandalye"));
+    check("binlik ayırıcı", 1125.0, () -&gt; all.get("İpek Yolunun Kervansarayları"));
+    check("toplam", true, () -&gt; all.values().stream().mapToDouble(x -&gt; x).sum() &gt; 8000);
+    check("yan yana, ama acele etmeden", true, () -&gt; took &gt; 1500 &amp;&amp; took &lt; 6000);</pre><pre class="solution">import java.util.*;
+import java.util.concurrent.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Publishers {
+  static final List&lt;String&gt; SITES = List.of("mavi", "nar", "pusula", "yelken");
+
+  static Map&lt;String, Double&gt; site(String name) throws Exception {
+    Map&lt;String, Double&gt; out = new HashMap&lt;&gt;();
+    String url = "https://" + name + ".example/liste";
+    while (url != null) {
+      Document page = Jsoup.connect(url).userAgent("DersBot/1.0").get();
+      for (Element li : page.select("ul.liste li")) {
+        String price = li.select("i").text().replace(" TL", "").replace(".", "").replace(",", ".");
+        out.put(li.select("b").text(), Double.valueOf(price));
+      }
+      Element next = page.selectFirst("a[rel=next]");
+      url = next == null ? null : next.absUrl("href");
+      if (url != null) Thread.sleep(600);
+    }
+    return out;
+  }
+
+  static SortedMap&lt;String, Double&gt; prices() throws Exception {
+    ExecutorService pool = Executors.newFixedThreadPool(SITES.size());
+    List&lt;Future&lt;Map&lt;String, Double&gt;&gt;&gt; waiting = new ArrayList&lt;&gt;();
+    for (String s : SITES) waiting.add(pool.submit(() -&gt; site(s)));
+    pool.shutdown();
+    SortedMap&lt;String, Double&gt; all = new TreeMap&lt;&gt;();
+    for (Future&lt;Map&lt;String, Double&gt;&gt; f : waiting) all.putAll(f.get());
+    return all;
+  }
+}</pre></div>
+
+</div></main>
+</body>
+</html>

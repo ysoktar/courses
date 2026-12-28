@@ -579,7 +579,7 @@ export class Checker {
     if (r.v) {
       const { v } = r;
       e.v = v;
-      if (r.captured) v.home.caught.push({ v, line: e.line, lambda: r.captured === "lambda" });
+      if (r.captured && v.home) v.home.caught.push({ v, line: e.line, lambda: r.captured === "lambda" });
       if (!v.init && this.cx.da && !this.cx.da.has(v) && !e.lhs) this.soft(e.line, `variable ${v.name} might not have been initialized`, "uninit");
       if (v.const !== undefined && !e.lhs) e.const = v.const;
       return v.type;
@@ -781,7 +781,7 @@ export class Checker {
       const t = pa.n === pb.n ? pa : isNum(pa) && isNum(pb) ? (this.narrows(e.a, pb) && isPrim(b) ? pb : this.narrows(e.b, pa) && isPrim(a) ? pa : P(promote(pa.n, pb.n))) : null;
       if (t) { this.convertTo(e.a, t); this.convertTo(e.b, t); if (e.c.const !== undefined && e.a.const !== undefined && e.b.const !== undefined) e.const = convert(e.c.const ? e.a.const : e.b.const, (e.c.const ? a : b).n, t.n); return t; }
     }
-    const t = lazy || (want && isPrim(want) === false && want.k !== "u") ? want : this.T.lub(a, b);
+    const t = lazy || (want && isPrim(want) === false && want.k !== "u") ? want : a.k === "n" || b.k === "n" ? this.T.lub(this.T.box(a), this.T.box(b)) : this.T.lub(a, b);
     for (const x of [e.a, e.b]) this.assign(x, t, x.line, "bad type in conditional expression\n    ");
     return t;
   }
@@ -876,17 +876,25 @@ export class Checker {
     if (x.k !== "lambda" && x.k !== "mref") { const t = this.roughly(x); return !isPrim(formal) && (!t || formal.k !== "a") && (!t || formal.k !== "c" || this.T.sub(this.T.erase(t), this.T.erase(formal))); }
     const f = this.descriptor(formal);
     if (!f) return false;
-    if (x.k === "mref") return this.refersTo(x, f.params.length);
+    if (x.k === "mref") return this.refersTo(x, f.params.length, f.ret);
     if (x.params.length !== f.params.length) return false;
     if (x.body.k === "block") { x.gives ??= this.givesValue(x.body); return x.gives === "none" || (f.ret === VOID) === (x.gives === "void"); }
-    return f.ret !== VOID || ["call", "assign", "incdec", "new"].includes(strip(x.body).k);
+    return f.ret === VOID ? ["call", "assign", "incdec", "new"].includes(strip(x.body).k) : x.gives !== "void";
+  }
+  /** Is the body of () -> call() a void call? Where a method is overloaded for Runnable and Callable, that decides. */
+  voidCall(x, scope) {
+    if (x.k !== "lambda" || x.params.length || x.gives || strip(x.body).k !== "call") return;
+    const copy = structuredClone(x), saved = [this.errors.length, this.flow.length];
+    try { this.withDescriptor({ m: null, d: null, params: [], ret: VOID, throws: [cls(this.T.find("Throwable"))] }, () => this.x_lambda(copy, scope, cls(this.T.find("Runnable")))); x.gives = copy.rty === VOID ? "void" : "value"; } catch (e) { if (!(e instanceof CompileError)) throw e; x.gives = "?"; }
+    [this.errors.length, this.flow.length] = saved;
   }
   /** Can Type::name take n arguments: a static method with n parameters, or an instance method with one less? */
-  refersTo(x, n) {
+  refersTo(x, n, ret) {
+    if (x.e?.k === "this" && ret && ret !== VOID) { const l = this.cx.cls.methods.filter((m) => m.name === x.name); if (l.length && l.every((m) => m.ret === VOID)) return false; }
     const d = x.e?.k === "name" && /^[A-Z]/.test(x.e.name) && x.name !== "new" ? this.findType(x.e.name, this.cx.cls.scope) : null;
     if (!d || d.k) return true;
     const all = [d, ...this.superDecls(d)].flatMap((s) => s.methods).filter((m) => m.name === x.name), takes = (m, k) => m.params.length === k || (m.varargs && k >= m.params.length - 1);
-    return !all.length || all.some((m) => takes(m, m.mods.has("static") ? n : n - 1));
+    return !all.length || all.some((m) => takes(m, m.mods.has("static") ? n : n - 1) && (!ret || ret === VOID || m.ret !== VOID));
   }
   /** What a call that is looked at later returns, without its type arguments; null when that depends on more. */
   roughly(x) {
@@ -906,6 +914,7 @@ export class Checker {
    */
   resolve(cands, args, line, scope, { name, want, targs, ctorOf, where }) {
     for (const a of args) if (!this.deferred(a)) { this.ex(a, scope); if (a.ty === VOID) err(a.line, "'void' type not allowed here", "types"); }
+    if (cands.length > 1) for (const a of args) this.voidCall(strip(a), scope);
     const tries = [], single = cands.length === 1;
     for (const phase of [1, 2, 3]) {
       const ok = [];

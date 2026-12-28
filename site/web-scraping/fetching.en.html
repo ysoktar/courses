@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fetching a page · Web Scraping</title>
+<meta name="description" content="Building requests with HttpClient: timeouts, checking the status, redirects and character encoding.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="fetching">
+<main><div class="content">
+
+<h1>Fetching a page</h1>
+<p class="lead">One line fetches a page. But that line waits for ever if the server never answers, takes an error page for data, and comes back empty if the page has moved. A good fetcher knows these three cases from the start.</p>
+<div class="callout goals"><ul>
+<li>build and send a request with Java's <code>HttpClient</code></li>
+<li>give every request a timeout and check the status code</li>
+<li>handle redirects and character encoding properly</li>
+</ul></div>
+<h2 id="client">Three objects</h2>
+<p><code>HttpClient</code> holds the settings of the client and reuses connections: make <strong>one</strong> per program. <code>HttpRequest</code> describes a single request. <code>HttpResponse</code> carries what came back.</p>
+<div data-widget="java" data-title="A complete request"><pre>import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    HttpClient client = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(5))
+        .followRedirects(HttpClient.Redirect.NORMAL)
+        .build();
+    URI address = URI.create("https://bookshelf.example/old/105");
+    HttpRequest request = HttpRequest.newBuilder(address)
+        .timeout(Duration.ofSeconds(10))
+        .header("User-Agent", "CourseBot/1.0 (+https://course.example/bot)")
+        .GET()
+        .build();
+    HttpResponse&lt;String&gt; response =
+        client.send(request, HttpResponse.BodyHandlers.ofString());
+    System.out.println(response.statusCode() + " " + response.uri());
+    System.out.println(response.headers().firstValue("Content-Type").orElse("?"));
+    System.out.println(response.body().length() + " characters");
+  }
+}</pre></div>
+<p>We asked for the old address and the answer came from the new one: there were two 301s on the way, three requests in all. <code>response.uri()</code> is the <strong>final</strong> address; resolve relative links against it. Delete the line <code>followRedirects</code> and run again: Java does not follow redirects by itself, and you get a 301 with a short body.</p>
+<h2 id="timeout">A timeout is not optional</h2>
+<p>The server below accepts the connection but never answers. Raise the time from 3 seconds to 10, then delete the whole <code>.timeout(…)</code> line.</p>
+<div data-widget="java" data-title="A server that never answers"><pre>import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    HttpClient client = HttpClient.newHttpClient();
+    URI address = URI.create("https://flaky.example/hanging");
+    HttpRequest request = HttpRequest.newBuilder(address)
+        .timeout(Duration.ofSeconds(3))
+        .header("User-Agent", "CourseBot/1.0")
+        .build();
+    try {
+      client.send(request, HttpResponse.BodyHandlers.ofString());
+      System.out.println("it came");
+    } catch (HttpTimeoutException e) {
+      System.out.println("gave up: " + e.getMessage());
+    }
+  }
+}</pre></div>
+<div class="callout warning" data-label="The program that stopped at 2 a.m.">
+<p>Without a timeout the program waits for ever: no error, no line in the log, no data in the morning. The times for connecting (<code>connectTimeout</code>) and for the answer (<code>timeout</code>) are separate; set both. Ten to thirty seconds is enough for most sites.</p>
+</div>
+<h2 id="status">Checking the status</h2>
+<p>For <code>HttpClient</code> a 404 or a 500 is not an error: an answer came, so no exception is thrown. Checking is up to you. jsoup's <code>connect(…).get()</code>, on the other hand, throws <code>HttpStatusException</code> for error codes and refuses answers that are not HTML.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th><code>HttpClient</code></th><th><code>Jsoup.connect</code></th></tr></thead><tbody><tr><td>Where from?</td><td>part of Java</td><td>the jsoup library</td></tr><tr><td>404, 500</td><td>an ordinary response</td><td><code>HttpStatusException</code></td></tr><tr><td>Redirects</td><td>followed if you say so</td><td>followed</td></tr><tr><td>JSON, CSV</td><td>yes</td><td>only with <code>ignoreContentType(true)</code></td></tr><tr><td>Default User-Agent</td><td><code>Java-http-client/21</code></td><td>looks like a browser: change it</td></tr><tr><td>When?</td><td>when you need control and speed, and for APIs</td><td>the short way for a few HTML pages</td></tr></tbody></table></div>
+<h2 id="fetch">Putting it into one method</h2>
+<p>This is the small fetcher we shall use in the rest of the course. It takes two decisions: anything but 200 is an exception, and the message of the exception names the <strong>address</strong>.</p>
+<div data-widget="java" data-title="A fetcher to reuse"><pre>import java.io.IOException;
+import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
+
+public class Main {
+  static final HttpClient CLIENT = HttpClient.newBuilder()
+      .connectTimeout(Duration.ofSeconds(5))
+      .followRedirects(HttpClient.Redirect.NORMAL).build();
+
+  static String fetch(String url) throws IOException, InterruptedException {
+    HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+        .timeout(Duration.ofSeconds(10))
+        .header("User-Agent", "CourseBot/1.0 (+https://course.example/bot)").build();
+    HttpResponse&lt;String&gt; r = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    if (r.statusCode() != 200) throw new IOException(r.statusCode() + " " + url);
+    return r.body();
+  }
+
+  public static void main(String[] args) throws Exception {
+    String site = "https://bookshelf.example";
+    for (String path : new String[] {"/about", "/no-such-page"}) {
+      try {
+        System.out.println(path + ": " + fetch(site + path).length());
+      } catch (IOException e) {
+        System.out.println("failed: " + e.getMessage());
+      }
+      Thread.sleep(1000);
+    }
+  }
+}</pre></div>
+<h2 id="encoding">Ä instead of Ğ: character encoding</h2>
+<p>A server sends bytes; the <strong>encoding</strong> says which byte is which letter. <code>BodyHandlers.ofString()</code> reads the encoding from the <code>Content-Type</code> header and assumes UTF-8 if it is not there. Text read with the wrong encoding looks like this:</p>
+<div data-widget="java" data-title="The same bytes, two encodings" data-predict="2"><pre>import java.nio.charset.StandardCharsets;
+
+public class Main {
+  public static void main(String[] args) {
+    byte[] bytes = "Tuzlu Rüzgâr".getBytes(StandardCharsets.UTF_8);
+    System.out.println(bytes.length);
+    System.out.println(new String(bytes, StandardCharsets.UTF_8));
+    System.out.println(new String(bytes, StandardCharsets.ISO_8859_1));
+  }
+}</pre></div>
+<p>Twelve letters took 14 bytes, because ü and â are two bytes each in UTF-8. If you ever see <code>Ã¼</code> as in the third line, the diagnosis is clear: UTF-8 text read as Latin-1. Old Turkish sites may also use <code>windows-1254</code> or <code>ISO-8859-9</code>; then take the body with <code>ofByteArray()</code> and leave it to jsoup: <code>Jsoup.parse(stream, null, address)</code> also looks for the encoding in the page's <code>&lt;meta charset&gt;</code> tag.</p>
+<div class="quiz" data-answer="2">
+<p>Which of these does <strong>not</strong> make <code>HttpClient.send</code> throw an exception?</p>
+<ol>
+<li data-why="A <code>ConnectException</code> is thrown: there is no answer.">A host that does not exist</li>
+<li data-why="<code>HttpTimeoutException</code> is thrown.">The <code>timeout</code> running out</li>
+<li>The server answering 500</li>
+<li data-why="<code>IOException</code> is thrown.">The connection breaking half-way</li>
+</ol>
+<div class="explain">A 500 is a response too. An exception means that <em>no</em> response was obtained.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>You are to check whether a list of links is still valid. There is no need to fetch the bodies: <code>HEAD</code> will do. But taking a server error for “no such page” would be wrong.</p>
+<div data-widget="exercise" data-name="fetching"><pre class="start">import java.io.IOException;
+import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
+
+class Fetcher {
+  static final HttpClient CLIENT = HttpClient.newHttpClient();
+
+  // Does the page exist? Ask without fetching the body (HEAD).
+  // 200 → true, 404 and 410 → false, any other code → IOException
+  static boolean exists(String url) throws IOException, InterruptedException {
+    return true;
+  }
+}</pre><pre class="tests">    String site = "https://flaky.example";
+    check("the home page exists", true, () -&gt; Fetcher.exists(site + "/"));
+    check("a page that is not there", false, () -&gt; Fetcher.exists(site + "/nothing"));
+    check("a page that is gone", false, () -&gt; Fetcher.exists(site + "/gone"));
+    fails("a server error does not mean “not there”", IOException.class, () -&gt; Fetcher.exists(site + "/broken"));</pre><pre class="solution">import java.io.IOException;
+import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
+
+class Fetcher {
+  static final HttpClient CLIENT = HttpClient.newHttpClient();
+
+  static boolean exists(String url) throws IOException, InterruptedException {
+    HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+        .method("HEAD", HttpRequest.BodyPublishers.noBody())
+        .timeout(Duration.ofSeconds(10))
+        .header("User-Agent", "CourseBot/1.0").build();
+    int status = CLIENT.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+    if (status == 200) return true;
+    if (status == 404 || status == 410) return false;
+    throw new IOException(status + " " + url);
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="fetching"></div>
+
+</div></main>
+</body>
+</html>

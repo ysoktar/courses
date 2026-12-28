@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From text to data · Web Scraping</title>
+<meta name="description" content="How 1.249,90 TL becomes a number: spaces, regular expressions, dates and units.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="cleaning">
+<main><div class="content">
+
+<h1>From text to data</h1>
+<p class="lead">The selector gave you <code>"1.249,90 TL"</code>. That is not a number but eleven characters: it cannot be added, sorted or compared. Most of the silent errors in scraping happen right here, when text becomes a number.</p>
+<div class="callout goals"><ul>
+<li>turn a price written the Turkish way into the right number</li>
+<li>catch pieces of a text with a regular expression</li>
+<li>recognise and handle dates, units and marks for “none”</li>
+</ul></div>
+<h2 id="price">The journey of a price</h2>
+<p>In Turkish a point separates thousands and a comma the decimals; Java's decimal separator is the point. If you only turn the comma into a point, <code>1.249.90</code> is left and a <code>NumberFormatException</code> follows. Worse is <code>1.249</code>: no error, and it is read as a little more than one lira.</p>
+<div data-widget="vary" data-title="The order matters"><pre>public class Main {
+  public static void main(String[] args) {
+    String s = "1.249,90 TL";
+    s = s.replace(" TL", "");
+    String clean = s⟪.replace(".", "").replace(",", ".")¦.replace(",", ".").replace(".", "")¦.replace(",", ".")⟫;
+    System.out.println(clean + " -&gt; " + Double.parseDouble(clean));
+  }
+}</pre></div>
+<p>The second choice is the most dangerous: 124,990 liras and no warning. That is why a cleaner should be tried at once with an example that has a <strong>thousands separator</strong>.</p>
+<div class="callout note" data-label="Is double right for money?">
+<p>With double <code>0.1 + 0.2</code> is not 0.3. For comparing and averaging that does no harm; for accounts it does. If you need exactness use <code>BigDecimal</code> or keep money as a <strong>whole number of kuruş</strong>: 124990.</p>
+</div>
+<h2 id="spaces">The space you cannot see</h2>
+<div data-widget="java" data-title="Two spaces that differ" data-predict="3"><pre>import org.jsoup.*;
+
+public class Main {
+  public static void main(String[] args) {
+    String s = Jsoup.parse("&lt;p&gt;&amp;nbsp;250&amp;nbsp;TL &lt;/p&gt;").select("p").text();
+    System.out.println(s.length());
+    System.out.println(s.contains(" TL"));
+    System.out.println(s.replace('\u00a0', ' ').contains(" TL"));
+  }
+}</pre></div>
+<p>On the screen a non-breaking space cannot be told from a space, but it does not match <code>" TL"</code>, and neither <code>trim()</code> nor <code>strip()</code> removes it. Always begin cleaning with this line: <code>s = s.replace('\u00a0', ' ').strip();</code></p>
+<h2 id="regex">Regular expressions</h2>
+<p>If the piece you want is in the middle of a text (“was: 240,00 TL, you pay 185,00 TL”), trimming is not enough; you describe the <strong>pattern</strong>.</p>
+<div data-widget="regex"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Written</th><th>Meaning</th><th>Written</th><th>Meaning</th></tr></thead><tbody><tr><td><code>\d</code></td><td>a digit</td><td><code>+</code></td><td>one or more</td></tr><tr><td><code>\s</code></td><td>a white space character</td><td><code>*</code></td><td>zero or more</td></tr><tr><td><code>\w</code></td><td>letter, digit, underscore</td><td><code>?</code></td><td>may or may not be there</td></tr><tr><td><code>.</code></td><td>any character</td><td><code>{2}</code>, <code>{1,3}</code></td><td>exactly two; one to three</td></tr><tr><td><code>[^,]</code></td><td>any character but a comma</td><td><code>*?</code>, <code>+?</code></td><td>as few as possible (lazy)</td></tr><tr><td><code>( )</code></td><td>a capturing group</td><td><code>(?&lt;ad&gt; )</code></td><td>a named group</td></tr></tbody></table></div>
+<div data-widget="java" data-title="Catching the rating and the number of reviews"><pre>import java.util.regex.*;
+
+public class Main {
+  static final Pattern RATING =
+      Pattern.compile("(?&lt;rating&gt;\\d,\\d) / 5 \\((?&lt;count&gt;\\d+) reviews\\)");
+
+  public static void main(String[] args) {
+    for (String s : new String[] {"4,6 / 5 (212 reviews)", "No reviews yet"}) {
+      Matcher m = RATING.matcher(s);
+      if (m.find()) {
+        double rating = Double.parseDouble(m.group("rating").replace(',', '.'));
+        int count = Integer.parseInt(m.group("count"));
+        System.out.println(rating + " | " + count);
+      } else {
+        System.out.println("no rating: " + s);
+      }
+    }
+  }
+}</pre></div>
+<ul><li><code>find()</code> searches <strong>inside</strong> the text; <code>matches()</code> wants the <strong>whole</strong> text to fit.</li><li><code>group(…)</code> may be called only after <code>find()</code> has returned true; otherwise you get an <code>IllegalStateException</code>.</li><li>In a Java string a backslash is written twice: <code>\d</code> → <code>"\\d"</code>.</li><li>Compile a <code>Pattern</code> once and keep it as a constant.</li></ul>
+<h2 id="dates">Dates</h2>
+<p><code>14.01.2025</code> can be read but not sorted: as text it is greater than <code>02.12.2025</code>. Inside your program always keep the <strong>ISO form</strong> (<code>2025-01-14</code>); sorting it as text sorts by date. <code>LocalDate</code> does the converting and refuses days that do not exist.</p>
+<div data-widget="java" data-title="Reading a date"><pre>import java.time.*;
+import java.time.format.*;
+
+public class Main {
+  static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
+  public static void main(String[] args) {
+    System.out.println("14.01.2025".compareTo("02.12.2025") &gt; 0);
+    LocalDate a = LocalDate.parse("14.01.2025", DAY);
+    LocalDate b = LocalDate.parse("02.12.2025", DAY);
+    System.out.println(a + "  " + a.isBefore(b));
+    try {
+      LocalDate.parse("14/01/2025", DAY);
+    } catch (DateTimeParseException e) {
+      System.out.println(e.getMessage());
+    }
+  }
+}</pre></div>
+<h2 id="none">“None” and zero are different things</h2>
+<p>In tables a value that was not measured is written “–”, “-”, “none”, “N/A” or as an empty cell; and a negative temperature sometimes with <code>−</code> (U+2212) instead of a hyphen. Turning absence into 0 spoils the average: 0 °C is a real reading. For absence use <code>null</code>, <code>OptionalDouble</code> or NULL in the database.</p>
+<div class="quiz" data-answer="3">
+<p>In the text <code>"&lt;b&gt;one&lt;/b&gt; and &lt;b&gt;two&lt;/b&gt;"</code>, what is the first group of <code>&lt;b&gt;(.*)&lt;/b&gt;</code>?</p>
+<ol>
+<li data-why="The lazy <code>(.*?)</code> catches that."><code>one</code></li>
+<li data-why="The search starts from the left."><code>two</code></li>
+<li><code>one&lt;/b&gt; and &lt;b&gt;two</code></li>
+<li data-why="There is: from the first &amp;lt;b&amp;gt; to the last &amp;lt;/b&amp;gt;.">There is no match</li>
+</ol>
+<div class="explain"><code>.*</code> is greedy: it takes as many characters as it can, up to the last <code>&lt;/b&gt;</code>.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>Write the method you will use most in this course: a number from a price written the Turkish way.</p>
+<div data-widget="exercise" data-name="cleaning"><pre class="start">import java.util.OptionalDouble;
+
+class Price {
+  // "1.249,90 TL" → 1249.9 ; "250 TL" → 250
+  // "Sold out", "", null → OptionalDouble.empty()
+  static OptionalDouble parse(String text) {
+    return OptionalDouble.empty();
+  }
+}</pre><pre class="tests">    check("plain", 185.0, () -&gt; Price.parse("185,00 TL").getAsDouble());
+    check("thousands", 1249.9, () -&gt; Price.parse("1.249,90 TL").getAsDouble());
+    check("no decimals", 250.0, () -&gt; Price.parse("250 TL").getAsDouble());
+    check("a thousand without decimals", 2500.0, () -&gt; Price.parse("2.500 TL").getAsDouble());
+    check("non-breaking space", 99.5, () -&gt; Price.parse("\u00a099,50\u00a0TL ").getAsDouble());
+    check("inside a text", 75.0, () -&gt; Price.parse("Now 75,00 TL!").getAsDouble());
+    check("no price", true, () -&gt; Price.parse("Sold out").isEmpty());
+    check("null", true, () -&gt; Price.parse(null).isEmpty());</pre><pre class="solution">import java.util.OptionalDouble;
+import java.util.regex.*;
+
+class Price {
+  static final Pattern AMOUNT = Pattern.compile("(\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:,(\\d{1,2}))?");
+
+  static OptionalDouble parse(String text) {
+    if (text == null) return OptionalDouble.empty();
+    Matcher m = AMOUNT.matcher(text);
+    if (!m.find()) return OptionalDouble.empty();
+    String whole = m.group(1).replace(".", ""), part = m.group(2) == null ? "0" : m.group(2);
+    return OptionalDouble.of(Double.parseDouble(whole + "." + part));
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="cleaning"></div>
+
+</div></main>
+</body>
+</html>

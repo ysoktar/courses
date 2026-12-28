@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scraping sheet · Web Scraping</title>
+<meta name="description" content="HTTP, jsoup, selectors, regular expressions and patterns on one page.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="cheatsheet">
+<main><div class="content">
+
+<h1>Scraping sheet</h1>
+<p class="lead">The rules and patterns of the course on a few pages. You can print it with the print button of your browser.</p>
+<h2>The network</h2>
+<div class="formula-grid">
+<div class="formula"><div class="formula-name">Status codes</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Code</th><th>Meaning</th><th>What to do</th></tr></thead><tbody><tr><td>200</td><td>fine</td><td>check the content all the same</td></tr><tr><td>301, 302</td><td>another address</td><td>follow, note the new one</td></tr><tr><td>304</td><td>not changed</td><td>use your copy</td></tr><tr><td>401, 403</td><td>not allowed</td><td>stop</td></tr><tr><td>404, 410</td><td>not there</td><td>skip, note it</td></tr><tr><td>429, 503</td><td>not now</td><td>wait, look at Retry-After</td></tr></tbody></table></div>
+</div>
+<div class="formula"><div class="formula-name">Relative addresses (<code>https://a.example/x/y.html</code>)</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Link</th><th>Full address</th></tr></thead><tbody><tr><td><code>z.html</code></td><td><code>/x/z.html</code></td></tr><tr><td><code>/z.html</code></td><td><code>/z.html</code></td></tr><tr><td><code>../z.html</code></td><td><code>/z.html</code></td></tr><tr><td><code>?p=2</code></td><td><code>/x/y.html?p=2</code></td></tr><tr><td><code>//b.example/z</code></td><td><code>https://b.example/z</code></td></tr></tbody></table></div>
+</div>
+<div class="formula"><div class="formula-name"><code>HttpClient</code></div>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">HttpClient</i> client = <i class="j-t">HttpClient</i>.<i class="j-m">newBuilder</i>()</span><span class="jl">    .<i class="j-m">followRedirects</i>(<i class="j-t">HttpClient</i>.<i class="j-t">Redirect</i>.NORMAL)</span><span class="jl">    .<i class="j-m">connectTimeout</i>(<i class="j-t">Duration</i>.<i class="j-m">ofSeconds</i>(<i class="j-n">5</i>)).<i class="j-m">build</i>();</span><span class="jl"><i class="j-k">var</i> request = <i class="j-t">HttpRequest</i>.<i class="j-m">newBuilder</i>(URI.<i class="j-m">create</i>(url))</span><span class="jl">    .<i class="j-m">timeout</i>(<i class="j-t">Duration</i>.<i class="j-m">ofSeconds</i>(<i class="j-n">10</i>))</span><span class="jl">    .<i class="j-m">header</i>(<i class="j-s">"User-Agent"</i>, <i class="j-s">"CourseBot/1.0"</i>).<i class="j-m">build</i>();</span><span class="jl"><i class="j-k">var</i> r = client.<i class="j-m">send</i>(request, <i class="j-t">BodyHandlers</i>.<i class="j-m">ofString</i>());</span><span class="jl"><i class="j-k">if</i> (r.<i class="j-m">statusCode</i>() != <i class="j-n">200</i>) <i class="j-k">throw</i> <i class="j-k">new</i> <i class="j-t">IOException</i>(…);</span></code></pre>
+</div>
+<div class="formula"><div class="formula-name">robots.txt</div>
+<ul><li>Only the <strong>one</strong> group that fits you best counts; otherwise <code>*</code>.</li><li>The <strong>longest</strong> rule that fits wins; on a tie <code>Allow</code>.</li><li><code>*</code> is anything, <code>$</code> the end of the address.</li><li>No rule: allowed; no file (404): everything is allowed.</li></ul>
+</div>
+</div>
+<h2>jsoup</h2>
+<div class="formula-grid">
+<div class="formula"><div class="formula-name">Getting and reading</div>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">Document</i> d = <i class="j-t">Jsoup</i>.<i class="j-m">connect</i>(url).<i class="j-m">userAgent</i>(BOT).<i class="j-m">timeout</i>(<i class="j-n">10_000</i>).<i class="j-m">get</i>();</span><span class="jl"><i class="j-t">Document</i> e = <i class="j-t">Jsoup</i>.<i class="j-m">parse</i>(html, url);   <i class="j-c">// url: for absUrl</i></span><span class="jl">d.<i class="j-m">select</i>(q)          <i class="j-c">// Elements, may be empty</i></span><span class="jl">d.<i class="j-m">selectFirst</i>(q)     <i class="j-c">// Element or null</i></span><span class="jl">el.<i class="j-m">text</i>()  el.<i class="j-m">ownText</i>()  el.<i class="j-m">attr</i>(<i class="j-s">"href"</i>)  el.<i class="j-m">absUrl</i>(<i class="j-s">"href"</i>)</span><span class="jl">el.<i class="j-m">parent</i>()  el.<i class="j-m">children</i>()  el.<i class="j-m">nextElementSibling</i>()</span></code></pre>
+</div>
+<div class="formula"><div class="formula-name">Selectors</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Selector</th><th>What it picks</th></tr></thead><tbody><tr><td><code>.a.b</code></td><td>has both classes</td></tr><tr><td><code>.a .b</code></td><td>b inside a</td></tr><tr><td><code>.a > .b</code></td><td>b, a child of a</td></tr><tr><td><code>a + b</code>, <code>a ~ b</code></td><td>next / later sibling</td></tr><tr><td><code>[href^=/x]</code>, <code>[href*=x]</code></td><td>begins with / contains x</td></tr><tr><td><code>:nth-child(2)</code>, <code>:not(.a)</code></td><td>second child, not a</td></tr><tr><td><code>:has(p)</code>, <code>:contains(ISBN)</code></td><td>containing p / this text (jsoup)</td></tr><tr><td><code>dt:contains(X) + dd</code></td><td>the value by its label</td></tr></tbody></table></div>
+</div>
+<div class="formula"><div class="formula-name">Cleaning</div>
+<pre class="jcode" tabindex="0"><code><span class="jl">s = s.<i class="j-m">replace</i>(<i class="j-s">'\u00a0'</i>, <i class="j-s">' '</i>).<i class="j-m">strip</i>();</span><span class="jl">s = s.<i class="j-m">replace</i>(<i class="j-s">"."</i>, <i class="j-s">""</i>).<i class="j-m">replace</i>(<i class="j-s">","</i>, <i class="j-s">"."</i>);   <i class="j-c">// the point first!</i></span><span class="jl"><i class="j-t">Matcher</i> m = <i class="j-t">Pattern</i>.<i class="j-m">compile</i>(<i class="j-s">"(\\d+) TL"</i>).<i class="j-m">matcher</i>(s);</span><span class="jl"><i class="j-k">if</i> (m.<i class="j-m">find</i>()) x = <i class="j-t">Integer</i>.<i class="j-m">parseInt</i>(m.<i class="j-m">group</i>(<i class="j-n">1</i>));</span><span class="jl"><i class="j-t">LocalDate</i>.<i class="j-m">parse</i>(<i class="j-s">"14.01.2025"</i>, <i class="j-t">DateTimeFormatter</i>.<i class="j-m">ofPattern</i>(<i class="j-s">"dd.MM.yyyy"</i>));</span></code></pre>
+</div>
+<div class="formula"><div class="formula-name">Regular expressions</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Pattern</th><th>Meaning</th></tr></thead><tbody><tr><td><code>\d</code> <code>\w</code> <code>\s</code> <code>.</code></td><td>digit, letter/digit/_, space, any</td></tr><tr><td><code>+</code> <code>*</code> <code>?</code> <code>{2,4}</code></td><td>1+, 0+, 0–1, 2–4 times</td></tr><tr><td><code>[abc]</code> <code>[^,]</code></td><td>one of these, anything but a comma</td></tr><tr><td><code>(…)</code> <code>^</code> <code>$</code></td><td>group, start, end</td></tr></tbody></table></div>
+</div>
+</div>
+<h2>Patterns</h2>
+<div class="formula-grid">
+<div class="formula"><div class="formula-name">Pagination</div>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">while</i> (url != <i class="j-k">null</i> &amp;&amp; seen.<i class="j-m">add</i>(url) &amp;&amp; pages++ &lt; LIMIT) {</span><span class="jl">  <i class="j-t">Document</i> d = <i class="j-m">fetch</i>(url);</span><span class="jl">  <i class="j-m">save</i>(d);</span><span class="jl">  <i class="j-t">Element</i> next = d.<i class="j-m">selectFirst</i>(<i class="j-s">"a[rel=next]"</i>);</span><span class="jl">  url = next == <i class="j-k">null</i> ? <i class="j-k">null</i> : next.<i class="j-m">absUrl</i>(<i class="j-s">"href"</i>);</span><span class="jl">}</span></code></pre>
+</div>
+<div class="formula"><div class="formula-name">Crawler</div>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">Deque</i>&lt;<i class="j-t">String</i>&gt; queue = <i class="j-k">new</i> <i class="j-t">ArrayDeque</i>&lt;&gt;(<i class="j-t">List</i>.<i class="j-m">of</i>(start));</span><span class="jl"><i class="j-t">Set</i>&lt;<i class="j-t">String</i>&gt; seen = <i class="j-k">new</i> <i class="j-t">HashSet</i>&lt;&gt;(queue);</span><span class="jl"><i class="j-k">while</i> (!queue.<i class="j-m">isEmpty</i>() &amp;&amp; n++ &lt; LIMIT)</span><span class="jl">  <i class="j-k">for</i> (<i class="j-t">String</i> link : <i class="j-m">links</i>(<i class="j-m">fetch</i>(queue.<i class="j-m">poll</i>()))) {</span><span class="jl">    <i class="j-t">String</i> u = <i class="j-m">normal</i>(link);</span><span class="jl">    <i class="j-k">if</i> (<i class="j-m">allowed</i>(u) &amp;&amp; seen.<i class="j-m">add</i>(u)) queue.<i class="j-m">add</i>(u);</span><span class="jl">  }</span></code></pre>
+</div>
+<div class="formula"><div class="formula-name">Retrying</div>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">for</i> (<i class="j-k">int</i> k = <i class="j-n">1</i>; ; k++) {</span><span class="jl">  <i class="j-k">try</i> { <i class="j-k">return</i> <i class="j-m">fetch</i>(url); }</span><span class="jl">  <i class="j-k">catch</i> (<i class="j-t">IOException</i> e) {</span><span class="jl">    <i class="j-k">if</i> (k == MAX || !<i class="j-m">temporary</i>(e)) <i class="j-k">throw</i> e;</span><span class="jl">    <i class="j-t">Thread</i>.<i class="j-m">sleep</i>((<i class="j-n">1L</i> &lt;&lt; k) * <i class="j-n">500</i> + random.<i class="j-m">nextInt</i>(<i class="j-n">500</i>));</span><span class="jl">  }</span><span class="jl">}</span></code></pre>
+</div>
+<div class="formula"><div class="formula-name">Insert or update</div>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">INSERT</i> <i class="j-k">INTO</i> price (book_id, day, amount)</span><span class="jl"><i class="j-k">VALUES</i> (?, ?, ?)</span><span class="jl"><i class="j-k">ON</i> <i class="j-k">CONFLICT</i> (book_id, day)</span><span class="jl"><i class="j-k">DO</i> <i class="j-k">UPDATE</i> <i class="j-k">SET</i> amount = excluded.amount;</span></code></pre>
+</div>
+<div class="formula"><div class="formula-name">Logging in</div>
+<ol><li>GET the form → read the hidden fields</li><li>POST: user, password, <strong>token</strong></li><li>302 + <code>Set-Cookie</code> → keep the cookie</li><li>On every page: “am I still inside?”</li></ol>
+</div>
+<div class="formula"><div class="formula-name">A pool</div>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">ExecutorService</i> pool = <i class="j-t">Executors</i>.<i class="j-m">newFixedThreadPool</i>(sites.<i class="j-m">size</i>());</span><span class="jl"><i class="j-t">List</i>&lt;<i class="j-t">Future</i>&lt;<i class="j-t">Integer</i>&gt;&gt; all = <i class="j-k">new</i> <i class="j-t">ArrayList</i>&lt;&gt;();</span><span class="jl"><i class="j-k">for</i> (<i class="j-t">String</i> s : sites) all.<i class="j-m">add</i>(pool.<i class="j-m">submit</i>(() -&gt; <i class="j-m">scrape</i>(s)));</span><span class="jl">pool.<i class="j-m">shutdown</i>();</span><span class="jl"><i class="j-k">for</i> (<i class="j-t">Future</i>&lt;<i class="j-t">Integer</i>&gt; f : all) total += f.<i class="j-m">get</i>();</span></code></pre>
+</div>
+</div>
+<h2>Before you start it</h2>
+<ul class="checks"><li>Is there an API or a file to download?</li><li>Have you read robots.txt and the terms? Are there personal data?</li><li>Does the <code>User-Agent</code> carry your name and an address?</li><li>Is there at least 1 s (or the <code>Crawl-delay</code>) between requests? A timeout?</li><li>Do the loops have an upper limit? Do they stop at an unexpected page?</li><li>Are raw pages kept? Is the result the same if the job runs twice?</li><li>Who tells you when no “finished” arrives?</li></ul>
+
+</div></main>
+</body>
+</html>

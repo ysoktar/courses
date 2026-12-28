@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTP: request and response · Web Scraping</title>
+<meta name="description" content="The parts of an address, methods, status codes, headers and body.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="http">
+<main><div class="content">
+
+<h1>HTTP: request and response</h1>
+<p class="lead">A browser and a scraper talk to a server in the same language: a request goes out, a response comes back, and that is all. Both are readable text. Someone who knows this text answers “why did my program return nothing?” by looking, not by guessing.</p>
+<div class="callout goals"><ul>
+<li>take an address apart and complete a relative link</li>
+<li>read the lines of a request and a response</li>
+<li>say what to do from the family of a status code</li>
+</ul></div>
+<h2 id="url">The parts of an address</h2>
+<p>Below is the address of a category page and a link found on it. Change the <code>href</code> or try the buttons: the same link text leads somewhere else depending on the address of the page.</p>
+<div data-widget="address"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Link</th><th>Meaning</th></tr></thead><tbody><tr><td><code>/books</code></td><td>starts at the root of the site</td></tr><tr><td><code>102-north-station</code></td><td>inside the current folder</td></tr><tr><td><code>../</code></td><td>one folder up</td></tr><tr><td><code>?page=3</code></td><td>same path, another query</td></tr><tr><td><code>//weather.example/</code></td><td>same scheme (https), another site</td></tr><tr><td><code>#reviews</code></td><td>a place in the same page; no new request</td></tr></tbody></table></div>
+<p>In Java <code>URI.resolve</code> does this; in jsoup <code>absUrl("href")</code> does the same. Do not build addresses by joining strings with <code>+</code>: links that begin with <code>../</code> or <code>?</code> come out wrong.</p>
+<div data-widget="java" data-title="Resolving relative links" data-predict="4"><pre>import java.net.URI;
+
+public class Main {
+  public static void main(String[] args) {
+    URI page = URI.create("https://bookshelf.example/category/novel?page=2");
+    for (String href : new String[] {"/books", "science", "../", "?page=3"})
+      System.out.println(page.resolve(href));
+  }
+}</pre></div>
+<div class="callout warning" data-label="Look at the last line">
+<p><code>URI.resolve</code> follows an old rule and drops the last part of the path (<code>novel</code>) for the link <code>?page=3</code>. Browsers and jsoup do not; the right answer is <code>…/category/novel?page=3</code>. That is one more reason to use <code>absUrl</code> for links taken from a page.</p>
+</div>
+<h2 id="messages">Two messages</h2>
+<div data-widget="wire"></div>
+<p>The first line of the request holds the <strong>method</strong>, the <strong>path</strong> and the version; the lines below it are <strong>headers</strong>. The first line of the response carries the <strong>status code</strong>; after the headers come an empty line and the <strong>body</strong>. Try these:</p>
+<ul><li>Set the method to <code>HEAD</code>: the headers come, the body does not. That is the cheap way to learn whether a page exists.</li><li>Choose <code>/old/105</code>: a 301 comes with a <code>Location</code> header and the client goes there; the address is corrected once more, and the third request brings the page.</li><li>Look at the <code>Content-Type</code> of <code>/api/book/101</code>: the body is JSON, not HTML.</li><li>On the book page tick <code>If-None-Match</code>: the answer “the page has not changed” is 304, with an empty body (<a href="headers.en.html">topic 19</a>).</li></ul>
+<h2 id="methods">Methods</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Method</th><th>What it asks for</th><th>Safe to repeat?</th></tr></thead><tbody><tr><td>GET</td><td>the content of a resource</td><td>yes: it changes nothing</td></tr><tr><td>HEAD</td><td>only the headers</td><td>yes</td></tr><tr><td>POST</td><td>that the data in the body be processed (log in, order, comment)</td><td>no: an order sent twice may become two orders</td></tr></tbody></table></div>
+<p>Nearly every request of a scraper is a GET. Trying again after an error is fine with GET; with POST, think first.</p>
+<h2 id="status">Status codes: the first digit decides</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Family</th><th>Meaning</th><th>Common ones</th><th>What the scraper does</th></tr></thead><tbody><tr><td>2xx</td><td>it worked</td><td>200 OK</td><td>parses the body</td></tr><tr><td>3xx</td><td>look elsewhere</td><td>301 moved for good, 302 for now, 304 not modified</td><td>follows <code>Location</code>; for 301 updates the stored address</td></tr><tr><td>4xx</td><td>the request is at fault</td><td>403 forbidden, 404 not found, 410 gone, 429 too many</td><td>does not repeat it; only for 429 it waits and tries again</td></tr><tr><td>5xx</td><td>the server is at fault</td><td>500 internal error, 503 busy</td><td>waits and tries a few times</td></tr></tbody></table></div>
+<div data-widget="java" data-title="Five addresses, five answers"><pre>import java.net.URI;
+import java.net.http.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    HttpClient client = HttpClient.newHttpClient();   // does not follow redirects
+    for (String path : new String[] {"/", "/moved", "/nothing", "/gone", "/broken"}) {
+      URI address = URI.create("https://flaky.example" + path);
+      var request = HttpRequest.newBuilder(address)
+          .header("User-Agent", "CourseBot/1.0").build();
+      var r = client.send(request, HttpResponse.BodyHandlers.ofString());
+      String to = r.headers().firstValue("Location").orElse("");
+      System.out.println(r.statusCode() + "  " + path + "  " + to);
+    }
+  }
+}</pre></div>
+<div class="callout key" data-label="200 does not mean “the data came”">
+<p>200 says that the server managed to send a page. The page may be a login form, a “no results” message or an empty JavaScript shell. The status code checks the network; checking the content is the parser's job.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>Your scraper gets a 404 on page 57 of a list of 200 pages. What is the best thing to do?</p>
+<ol>
+<li data-why="A 404 does not pass; the page will not appear.">Repeat the same request ten times</li>
+<li>Log the address, go on with the next one, and report the number of 404s at the end</li>
+<li data-why="Giving up 143 pages for one missing page is expensive.">Stop the program</li>
+<li data-why="If all 200 pages return 404 tomorrow, nobody will notice.">Skip it silently</li>
+</ol>
+<div class="explain">One 404 is normal, many are a sign. Unless you count them you cannot tell the two apart.</div>
+</div>
+<div data-widget="drill" data-topic="http"></div>
+
+</div></main>
+</body>
+</html>

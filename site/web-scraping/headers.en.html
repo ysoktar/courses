@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Headers and identity · Web Scraping</title>
+<meta name="description" content="Saying openly who you are, conditional requests, and what to do when blocked.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="headers">
+<main><div class="content">
+
+<h1>Headers and identity</h1>
+<p class="lead">Every request begins by introducing itself. In this topic we use headers for two things: <strong>to say honestly who we are</strong> and <strong>not to fetch in vain</strong> a page that has not changed. The third question is here too: what do you do when a site says “no”?</p>
+<div class="callout goals"><ul>
+<li>write a proper <code>User-Agent</code> for a bot</li>
+<li>send conditional requests with an <code>ETag</code></li>
+<li>choose the right step on a 403, a 429 or a CAPTCHA</li>
+</ul></div>
+<h2 id="agent">User-Agent</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>What the owner of the site sees</th></tr></thead><tbody><tr><td><code>Java-http-client/21</code></td><td>some Java program; whose and why, nobody knows</td></tr><tr><td><code>Mozilla/5.0 (Windows NT 10.0…) Chrome/…</code></td><td>a person. <strong>Misleading</strong></td></tr><tr><td><code>PriceBot/1.2 (+https://sample.example/bot; bot@sample.example)</code></td><td>name, version, a page that says what it does, and an address to write to</td></tr></tbody></table></div>
+<p>The last line is good for you too. When your bot breaks something, the owner has two choices: block your address or write to you. The second is only possible if your address is there. The group <code>User-agent: PriceBot</code> in robots.txt knows you by this name as well.</p>
+<div data-widget="java" data-title="jsoup's default is a disguise"><pre>import org.jsoup.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Connection c = Jsoup.connect("https://bookshelf.example/about");
+    c.get();
+  }
+}</pre></div>
+<p>The program printed nothing, but the check of manners below gives a warning: unless told otherwise, jsoup introduces itself as a browser. Add <code>.userAgent("…")</code> and see the warning go.</p>
+<h2 id="others">Other useful headers</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Header</th><th>What for</th></tr></thead><tbody><tr><td><code>Accept: application/json</code></td><td>to say which format you want</td></tr><tr><td><code>Accept-Language: tr</code></td><td>to fix the language on a multilingual site; otherwise the form of prices may change</td></tr><tr><td><code>Accept-Encoding: gzip</code></td><td>a compressed body: 5 to 10 times less data. jsoup unpacks it by itself, <code>HttpClient</code> does <strong>not</strong></td></tr><tr><td><code>If-None-Match</code>, <code>If-Modified-Since</code></td><td>“send it if it has changed”</td></tr></tbody></table></div>
+<h2 id="conditional">Send it if it has changed</h2>
+<p>You follow the prices of forty books every day; perhaps two change. Along with the page the server gives a <strong>version label</strong>: <code>ETag: "k101-1"</code>. The next day you show the label again. If the page is the same, the answer is <strong>304</strong> with an empty body, and you use the copy on your disk.</p>
+<div data-widget="java" data-title="The second day is cheaper"><pre>import java.net.URI;
+import java.net.http.*;
+import java.util.*;
+
+public class Main {
+  static final HttpClient CLIENT = HttpClient.newHttpClient();
+  static final Map&lt;String, String&gt; TAGS = new HashMap&lt;&gt;(), PAGES = new HashMap&lt;&gt;();
+  static int bytes = 0;
+
+  static String fetch(String url) throws Exception {
+    var b = HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "CourseBot/1.0");
+    if (TAGS.containsKey(url)) b.header("If-None-Match", TAGS.get(url));
+    var r = CLIENT.send(b.build(), HttpResponse.BodyHandlers.ofString());
+    bytes += r.body().length();
+    if (r.statusCode() == 304) return PAGES.get(url);
+    r.headers().firstValue("ETag").ifPresent(t -&gt; TAGS.put(url, t));
+    PAGES.put(url, r.body());
+    return r.body();
+  }
+
+  public static void main(String[] args) throws Exception {
+    List&lt;String&gt; urls = new ArrayList&lt;&gt;();
+    for (String s : List.of("101-the-island-behind-the-fog", "102-north-station"))
+      urls.add("https://bookshelf.example/book/" + s);
+    for (int day = 1; day &lt;= 2; day++) {
+      bytes = 0;
+      for (String url : urls) {
+        fetch(url);
+        Thread.sleep(1000);
+      }
+      String result = bytes &gt; 0 ? "downloaded" : "no bodies came";
+      System.out.println("day " + day + ": " + result);
+    }
+  }
+}</pre></div>
+<p>The number of requests stayed the same, but on the second day no bodies came. If a site gives no label, keep the <code>Last-Modified</code> header and show it with <code>If-Modified-Since</code>; if that is missing too, <code>&lt;lastmod&gt;</code> in the sitemap will do.</p>
+<h2 id="blocked">When a site says “no”</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Sign</th><th>What it means</th><th>The right step</th></tr></thead><tbody><tr><td>429, answers getting slower</td><td>you are too fast</td><td>wait, and slow down for good (<a href="errors.en.html">topic 12</a>)</td></tr><tr><td>403</td><td>this page is closed to you</td><td>stop; find out why, ask for permission if you need it</td></tr><tr><td>CAPTCHA</td><td>only people are wanted</td><td>stop; look for an API or for permission</td></tr><tr><td>200 but empty or different content</td><td>you may have been singled out, or a script fills the page</td><td>compare with a browser (<a href="dynamic.en.html">topic 20</a>)</td></tr></tbody></table></div>
+<div class="callout key" data-label="No way round">
+<p>Disguises, rotating IP addresses and paying for solved CAPTCHAs exist; this course does not teach them. Knowingly getting past a block takes away the defence “I only looked at a public page”, and in some countries it is a crime. It is also fragile: you end up with a scraper that breaks again every week. An e-mail is often faster.</p>
+</div>
+<div class="callout example" data-label="An e-mail that asks for permission">
+<p>“Hello, I am … I am doing an assignment on how book prices follow inflation. I would like to read <strong>only the prices</strong> of the 40 books on your site, <strong>once a day, waiting 5 seconds between requests</strong>. The bot is called PriceBot and is described on this page. Would you mind? If there is an easier way (a file, an API) I would prefer that.” Short, measurable, and easy to say yes to.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>What should a scraper do when it gets a 304?</p>
+<ol>
+<li data-why="It is not an error; the same 304 would come.">Repeat the request</li>
+<li data-why="The body is empty but the page is not: it says nothing changed.">Store the page as “empty”</li>
+<li>Use the copy it kept earlier</li>
+<li data-why="A deleted page gives 404 or 410.">Treat the book as deleted</li>
+</ol>
+<div class="explain">304 means “what you have is still valid”.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>Write the small method that decides from the status of a response.</p>
+<div data-widget="exercise" data-name="headers"><pre class="start">class Policy {
+  enum Step { USE, USE_COPY, WAIT, SKIP, STOP }
+
+  // 200 → USE; 304 → USE_COPY; 429 and 5xx → WAIT; 401 and 403 → STOP; other 4xx → SKIP
+  static Step decide(int status) {
+    return Step.USE;
+  }
+}</pre><pre class="tests">    check("200", "USE", () -&gt; Policy.decide(200).name());
+    check("304", "USE_COPY", () -&gt; Policy.decide(304).name());
+    check("429", "WAIT", () -&gt; Policy.decide(429).name());
+    check("503", "WAIT", () -&gt; Policy.decide(503).name());
+    check("403", "STOP", () -&gt; Policy.decide(403).name());
+    check("404", "SKIP", () -&gt; Policy.decide(404).name());
+    check("410", "SKIP", () -&gt; Policy.decide(410).name());</pre><pre class="solution">class Policy {
+  enum Step { USE, USE_COPY, WAIT, SKIP, STOP }
+
+  static Step decide(int status) {
+    if (status == 304) return Step.USE_COPY;
+    if (status == 429 || status &gt;= 500) return Step.WAIT;
+    if (status == 401 || status == 403) return Step.STOP;
+    if (status &gt;= 400) return Step.SKIP;
+    return Step.USE;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="headers"></div>
+
+</div></main>
+</body>
+</html>

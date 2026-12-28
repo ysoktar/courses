@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Formlar · Veri Kazıma</title>
+<meta name="description" content="GET ve POST formları, gizli alanlar ve form belirteci.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="forms">
+<main><div class="content">
+
+<h1>Formlar</h1>
+<p class="lead">Arama kutusuna yazıp “Ara”ya basmak da bir istektir; tarayıcı onu sizin için kurar. Formun hangi adrese, hangi yöntemle, hangi adlarla veri gönderdiğini HTML'den okuyabilirseniz aynı isteği programınız da kurar.</p>
+<div class="callout goals"><ul>
+<li>Bir formun HTML'sinden isteği çıkarmak</li>
+<li>GET ve POST formlarını göndermek</li>
+<li>Gizli alanları ve form belirtecini doğru taşımak</li>
+</ul></div>
+<h2 id="read">Formu okumak</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">&lt;form</i> <i class="j-t">action</i>=<i class="j-s">"/ara"</i> <i class="j-t">method</i>=<i class="j-s">"get"</i><i class="j-k">&gt;</i></span><span class="jl">  <i class="j-k">&lt;input</i> <i class="j-t">type</i>=<i class="j-s">"search"</i> <i class="j-t">name</i>=<i class="j-s">"q"</i> <i class="j-t">value</i>=<i class="j-s">""</i><i class="j-k">&gt;</i></span><span class="jl">  <i class="j-k">&lt;select</i> <i class="j-t">name</i>=<i class="j-s">"kategori"</i><i class="j-k">&gt;</i></span><span class="jl">    <i class="j-k">&lt;option</i> <i class="j-t">value</i>=<i class="j-s">""</i><i class="j-k">&gt;</i>Bütün kategoriler<i class="j-k">&lt;/option</i><i class="j-k">&gt;</i></span><span class="jl">    <i class="j-k">&lt;option</i> <i class="j-t">value</i>=<i class="j-s">"roman"</i><i class="j-k">&gt;</i>Roman<i class="j-k">&lt;/option</i><i class="j-k">&gt;</i></span><span class="jl">  <i class="j-k">&lt;/select</i><i class="j-k">&gt;</i></span><span class="jl">  <i class="j-k">&lt;button</i><i class="j-k">&gt;</i>Ara<i class="j-k">&lt;/button</i><i class="j-k">&gt;</i></span><span class="jl"><i class="j-k">&lt;/form</i><i class="j-k">&gt;</i></span></code></pre>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Bakılacak yer</th><th>Ne söyler?</th></tr></thead><tbody><tr><td><code>action</code></td><td>isteğin adresi (sayfaya göre göreli; yoksa sayfanın kendisi)</td></tr><tr><td><code>method</code></td><td><code>get</code> ya da <code>post</code>; yoksa GET</td></tr><tr><td><code>name</code></td><td>gönderilen alanın adı. <code>name</code>'i olmayan alan <strong>gönderilmez</strong></td></tr><tr><td><code>value</code></td><td>başlangıç değeri; <code>option</code>'da ekranda yazan değil bu gönderilir</td></tr><tr><td><code>type="hidden"</code></td><td>ekranda yok ama gönderilir</td></tr></tbody></table></div>
+<p>Aşağıda arama yapın ve <strong>Mesajlar</strong> görünümüne geçin: yazdığınız kelime adrese nasıl girdi?</p>
+<div data-widget="browse" data-path="/ara"></div>
+<h2 id="get">GET formu: veri adreste</h2>
+<p>GET formu yalnızca bir adres kurar: <code>/ara?q=ada&amp;kategori=roman</code>. Değerlerde boşluk, <code>&amp;</code> ya da Türkçe harf varsa <strong>kodlanmaları</strong> gerekir. jsoup'ta <code>data(…)</code> bunu kendisi yapar.</p>
+<div data-widget="java" data-title="İki yolla aynı arama"><pre>import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    String word = "Doruk Yemişçi", site = "https://kitaplik.example/ara";
+    String url = site + "?q=" + URLEncoder.encode(word, StandardCharsets.UTF_8);
+    System.out.println(url);
+    System.out.println(count(Jsoup.connect(url)));
+    Thread.sleep(1000);
+    Connection c = Jsoup.connect(site).data("q", word).data("kategori", "cocuk");
+    System.out.println(count(c));
+  }
+
+  static String count(Connection c) throws Exception {
+    Document page = c.userAgent("DersBot/1.0").get();
+    return page.select("p.sayi").text() + " " + page.select("h3").eachText();
+  }
+}</pre></div>
+<div class="callout warning" data-label="Kodlamayı unutmak">
+<p><code>"?q=" + "ateş &amp; su"</code> sunucuya <code>q=ateş </code> ve adı <code> su</code> olan ikinci bir alan gönderir. Program çökmez; <strong>başka bir şeyi</strong> arar.</p>
+</div>
+<h2 id="post">POST formu: veri gövdede</h2>
+<p>Giriş formu POST kullanır: alanlar adrese değil gövdeye yazılır, çünkü adres geçmişte ve günlüklerde kalır. Formda bir de gizli <code>belirtec</code> alanı var. Site onu her gösterişte yeniden üretir ve geri bekler; böylece formun <strong>kendi sayfasından</strong> doldurulduğunu anlar.</p>
+<div data-widget="java" data-title="Belirteçsiz ve belirteçli"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  static final String LOGIN = "https://kitaplik.example/giris";
+
+  static Connection.Response send(String token) throws Exception {
+    return Jsoup.connect(LOGIN).userAgent("DersBot/1.0")
+        .data("kullanici", "okur").data("parola", "elma123")
+        .data("belirtec", token)
+        .method(Connection.Method.POST).ignoreHttpErrors(true).followRedirects(false)
+        .execute();
+  }
+
+  public static void main(String[] args) throws Exception {
+    Connection.Response r = send("");
+    System.out.println(r.statusCode() + " " + r.parse().select(".hata").text());
+
+    Thread.sleep(1000);
+    Document form = Jsoup.connect(LOGIN).userAgent("DersBot/1.0").get();
+    String token = form.selectFirst("input[name=belirtec]").attr("value");
+    Thread.sleep(1000);
+    r = send(token);
+    System.out.println(r.statusCode() + " " + r.header("Location"));
+  }
+}</pre></div>
+<p>Üç adım hiç değişmez: <strong>formu iste, gizli alanları oku, hepsini birlikte gönder.</strong> Başarılı girişin yanıtı 302'dir: “hesabına git”. Oraya gidince ne olacağı <a href="sessions.html">18. konuda</a>. Parola hiçbir zaman kodda durmaz; burada herkese açık bir deneme hesabı kullanılıyor.</p>
+<h2 id="all">Formu eksiksiz göndermek</h2>
+<p>Formda on alan varsa hepsini elle yazmak hataya davettir. Tarayıcının yaptığını yapın: <code>name</code>'i olan bütün alanları varsayılan değerleriyle toplayın, yalnızca kendi alanlarınızı değiştirin.</p>
+<div data-widget="java" data-title="Alanları formdan toplamak" data-predict="3"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  static Map&lt;String, String&gt; fields(Element form) {
+    Map&lt;String, String&gt; out = new TreeMap&lt;&gt;();
+    for (Element e : form.select("input[name], select[name]")) {
+      boolean list = e.tagName().equals("select");
+      Element chosen = list ? e.selectFirst("option[selected], option") : e;
+      out.put(e.attr("name"), chosen.attr("value"));
+    }
+    return out;
+  }
+
+  public static void main(String[] args) {
+    Element form = Jsoup.parse("""
+        &lt;form&gt;&lt;input name="q" value=""&gt;&lt;input type="hidden" name="v" value="7"&gt;
+        &lt;select name="n"&gt;&lt;option value="20"&gt;20&lt;/option&gt;
+        &lt;option value="50"&gt;50&lt;/option&gt;&lt;/select&gt;
+        &lt;input type="submit"&gt;&lt;/form&gt;""").selectFirst("form");
+    Map&lt;String, String&gt; data = fields(form);
+    System.out.println(data);
+    data.put("q", "ada");
+    data.put("n", "50");
+    System.out.println(data);
+    System.out.println(data.size());
+  }
+}</pre></div>
+<div class="quiz" data-answer="4">
+<p>Formda <code>&lt;input id="mail" value="x"&gt;</code> var. Gönderince sunucuya ne gider?</p>
+<ol>
+<li data-why="<code>id</code> gönderilmez."><code>mail=x</code></li>
+<li data-why="Adsız alan hiç gönderilmez."><code>=x</code></li>
+<li data-why="Etiket adı kullanılmaz."><code>input=x</code></li>
+<li>Bu alandan hiçbir şey</li>
+</ol>
+<div class="explain">Yalnızca <code>name</code>'i olan alanlar gönderilir.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Alan eşlemesinden sorgu dizesi kurun: adlar ve değerler kodlanmış, aralarında <code>&amp;</code>, boş değerler atlanmış.</p>
+<div data-widget="exercise" data-name="forms"><pre class="start">import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+class Query {
+  static String of(Map&lt;String, String&gt; fields) {
+    return "";
+  }
+}</pre><pre class="tests">    Map&lt;String, String&gt; m = new LinkedHashMap&lt;&gt;();
+    m.put("q", "ateş &amp; su"); m.put("n", "20"); m.put("sirala", "");
+    check("kodlanmış", "q=ate%C5%9F+%26+su&amp;n=20", () -&gt; Query.of(m));
+    check("tek alan", "a=b", () -&gt; Query.of(Map.of("a", "b")));
+    check("boş", "", () -&gt; Query.of(Map.of()));
+    check("değerde eşittir", "x=1%2B1%3D2", () -&gt; Query.of(Map.of("x", "1+1=2")));</pre><pre class="solution">import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+class Query {
+  static String of(Map&lt;String, String&gt; fields) {
+    List&lt;String&gt; parts = new ArrayList&lt;&gt;();
+    for (Map.Entry&lt;String, String&gt; e : fields.entrySet())
+      if (!e.getValue().isEmpty()) parts.add(code(e.getKey()) + "=" + code(e.getValue()));
+    return String.join("&amp;", parts);
+  }
+
+  static String code(String s) { return URLEncoder.encode(s, StandardCharsets.UTF_8); }
+}</pre></div>
+<div data-widget="drill" data-topic="forms"></div>
+
+</div></main>
+</body>
+</html>

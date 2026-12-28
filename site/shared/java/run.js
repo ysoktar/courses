@@ -83,7 +83,7 @@ export class Machine {
 
   // ---------------------------------------------------------------- exceptions
   field(d, name) { d.byName ??= new Map(d.fields.map((f) => [f.name, f])); return d.byName.get(name); }
-  makeEx(name, msg) { const d = this.D(name), o = this.alloc(d); if (msg !== undefined) o.f.set(this.field(this.D("Throwable"), "message"), msg === null ? null : new Str(msg)); o.trace = this.stack(); return o; }
+  makeEx(name, msg) { const d = typeof name === "string" ? this.D(name) : name, o = this.alloc(d); if (msg !== undefined) o.f.set(this.field(this.D("Throwable"), "message"), msg === null ? null : new Str(msg)); o.trace = this.stack(); return o; }
   throwEx(name, msg) { throw new Thrown(this.makeEx(name, msg)); }
   stack() { return (this.cur?.frames ?? []).filter((f) => f.user && f.m).map((f) => ({ cls: f.cls.bin, m: f.m.isCtor ? "<init>" : f.m.name, line: f.line })).reverse(); }
   message(o) { const m = o.f.get(this.field(this.D("Throwable"), "message")); return m && m.s; }
@@ -99,7 +99,7 @@ export class Machine {
     this.throwEx("ClassCastException", `class ${a} cannot be cast to class ${b} (${base(a) === base(b) ? `${a} and ${b} are in ${where(a)}` : `${a} is in ${where(a)}; ${b} is in ${where(b)}`})`);
   }
   short(d) { return ["String", "Object"].includes(d.name) && d.lib ? d.name : this.className(d); }
-  sig(m) { const n = (t) => (t.k === "a" ? `${n(t.e)}[]` : isPrim(t) ? t.n : this.short(this.T.erase(t).d)); return `${this.short(m.owner)}.${m.name}(${m.params.map((p) => n(p.type)).join(", ")})`; }
+  sig(m, on) { const n = (t) => (t.k === "a" ? `${n(t.e)}[]` : isPrim(t) ? t.n : this.short(this.T.erase(t).d)); return `${this.short(on?.k === "c" && on.d.lib && m.owner !== this.object ? on.d : m.owner)}.${m.name}(${m.params.map((p) => n(p.type)).join(", ")})`; }
   why(e) { // the part of a NullPointerException message that says what was null
     const in_ = (x) => {
       x = strip(x);
@@ -108,13 +108,13 @@ export class Machine {
       if (x.v) return x.v.name;
       if (x.f) return x.f.mods.has("static") ? `${this.className(x.f.owner)}.${x.f.name}` : x.k === "name" ? `this.${x.f.name}` : `${in_(x.e)}.${x.f.name}`;
       if (x.k === "this") return "this";
-      if (x.k === "call") return this.sig(x.m);
+      if (x.k === "call") return this.sig(x.m, x.e?.ty);
       if (x.k === "index") return `${in_(x.e)}[${in_(x.i)}]`;
       return "...";
     };
     const x = strip(e), y = x.k === "cast" ? strip(x.e) : x;
     if (y.k === "lit") return "";
-    return y.k === "call" ? ` because the return value of "${this.sig(y.m)}" is null` : y.v || y.f || y.k === "index" ? ` because "${in_(y)}" is null` : "";
+    return y.k === "call" ? ` because the return value of "${this.sig(y.m, y.e?.ty)}" is null` : y.v || y.f || y.k === "index" ? ` because "${in_(y)}" is null` : "";
   }
   npe(what, e) { this.throwEx("NullPointerException", e ? what + this.why(e) : what); }
 
@@ -312,7 +312,7 @@ export class Machine {
     else self = e.e ? yield* this.gx(e.e, fr) : this.outer(fr, e.hops);
     const args = yield* this.args(e.args, m, e.va ?? -1, fr);
     if (e.mode === "static") yield* this.init(m.owner);
-    else if (self === null) this.npe(`Cannot invoke "${this.sig(m)}"`, e.e);
+    else if (self === null) this.npe(`Cannot invoke "${this.sig(m, e.e?.ty)}"`, e.e);
     return yield* this.invoke(m, self, args, e.mode === "virtual");
   }
   /** Finds the code for m and runs it. */
@@ -354,9 +354,10 @@ export class Machine {
     yield* this.init(d);
     return yield* this.build(d, e.ctor, args, d.isStatic ? null : d.anon || d.local ? fr.self && this.outer(fr, d.anon ? 0 : e.hops) : this.outer(fr, e.hops), d.anon || d.local || this.localSuper(d) ? fr : null);
   }
+  decode(bytes, cs) { const u = Uint8Array.from(bytes, (b) => b & 255), n = cs ? cs.f.get(this.field(cs.cls, "n")).s.toUpperCase() : "UTF-8"; return n === "UTF-8" ? new TextDecoder("utf-8", { ignoreBOM: true }).decode(u) : n === "ISO-8859-1" || n === "US-ASCII" ? String.fromCharCode(...u) : new TextDecoder(n).decode(u); }
   localSuper(d) { for (let c = d.ext?.d; c; c = c.ext?.d) if (c.local || c.anon) return true; return false; }
   *build(d, ctor, args, outer, fr) {
-    if (d.name === "String" && d.lib) return new Str(args.length ? (args[0] instanceof Arr ? String.fromCharCode(...args[0].a) : args[0].s) : "");
+    if (d.name === "String" && d.lib) return new Str(args.length ? (args[0] instanceof Arr ? (args[0].e.n === "byte" ? this.decode(args[0].a, args[1]) : String.fromCharCode(...args[0].a)) : args[0].s) : "");
     if (d.name === "Object" && d.lib) return new Obj(d, ++this.ids);
     const o = this.alloc(d), up = fr && (fr.up ? new Map([...fr.up, ...fr.vars]) : new Map(fr.vars));
     for (let c = d, out = outer; c; c = c.ext?.d) {

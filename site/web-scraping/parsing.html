@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sayfayı çözümlemek · Veri Kazıma</title>
+<meta name="description" content="jsoup: Document, Element ve Elements; ağaçta gezinmek ve olmayan öğeyle baş etmek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="parsing">
+<main><div class="content">
+
+<h1>Sayfayı çözümlemek</h1>
+<p class="lead">HTML metni elinizde. jsoup onu ağaca çevirir; siz de ağaçtan kartları, karttan başlığı, başlıktan bağlantıyı alırsınız. İşin inceliği bulmakta değil, <strong>olmayanı</strong> karşılamaktadır.</p>
+<div class="callout goals"><ul>
+<li><code>Document</code>, <code>Element</code> ve <code>Elements</code> türlerini kullanmak</li>
+<li><code>select</code> ile <code>selectFirst</code> arasında bilerek seçim yapmak</li>
+<li>Önce kutuyu, sonra kutunun içini arayan döngüyü yazmak</li>
+</ul></div>
+<h2 id="types">Üç tür</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Tür</th><th>Nedir?</th><th>Nereden gelir?</th></tr></thead><tbody><tr><td><code>Document</code></td><td>bütün sayfa; kendisi de bir <code>Element</code>'tir</td><td><code>Jsoup.parse(html, url)</code>, <code>Jsoup.connect(url).get()</code></td></tr><tr><td><code>Element</code></td><td>tek bir öğe</td><td><code>selectFirst(…)</code>, <code>elements.first()</code></td></tr><tr><td><code>Elements</code></td><td>öğe listesi; boş olabilir, <code>null</code> olmaz</td><td><code>select(…)</code></td></tr></tbody></table></div>
+<p><code>Jsoup.parse</code>'a ikinci değer olarak sayfanın adresini verin: <code>absUrl</code> ona göre çalışır. Vermezseniz <code>absUrl("href")</code> boş metin döndürür.</p>
+<h2 id="read">Okumak: metin ve öznitelik</h2>
+<div data-widget="java" data-title="Bir öğeden dört bilgi" data-predict="5"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) {
+    String html = """
+        &lt;div class="kitap indirim" data-id="105"&gt;
+          &lt;a href="/kitap/105"&gt;Karanlık Madde&lt;/a&gt; &lt;b&gt;320,00 TL&lt;/b&gt;
+        &lt;/div&gt;""";
+    Document page = Jsoup.parse(html, "https://kitaplik.example/kitaplar");
+    Element box = page.selectFirst("div");
+    System.out.println(box.attr("data-id"));
+    System.out.println(box.hasClass("indirim"));
+    System.out.println(box.selectFirst("a").attr("href"));
+    System.out.println(box.selectFirst("a").absUrl("href"));
+    System.out.println("[" + box.attr("title") + "]");
+  }
+}</pre></div>
+<p>Son satıra bakın: olmayan öznitelik <code>null</code> değil, <strong>boş metin</strong> verir. Var olup olmadığını ayırmak gerekiyorsa <code>hasAttr("title")</code> sorun.</p>
+<h2 id="missing">Olmayan öğe: iki davranış</h2>
+<p>Tükenmiş kitabın kartında fiyat yok. Aynı soruyu iki yolla sorun:</p>
+<div data-widget="vary" data-title="Fiyatı olmayan kart"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Document page = Jsoup.parse("&lt;article&gt;&lt;h3&gt;Tuzlu Rüzgâr&lt;/h3&gt;&lt;/article&gt;");
+    Element card = page.selectFirst("article");
+    String price = card.⟪selectFirst(".fiyat")¦select(".fiyat")⟫.text();
+    System.out.println("[" + price + "]");
+  }
+}</pre></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Bulamayınca</th><th>Ne zaman?</th></tr></thead><tbody><tr><td><code>selectFirst</code></td><td><code>null</code>: hemen ardından <code>.text()</code> çağırmak <code>NullPointerException</code></td><td>öğe <strong>olmak zorundaysa</strong>: eksikliği hemen bilmek istersiniz</td></tr><tr><td><code>select(…).text()</code></td><td>boş metin</td><td>öğe <strong>olmayabilirse</strong>; ama boşluğu siz ele alın</td></tr></tbody></table></div>
+<div class="callout key" data-label="Boş metin sessiz bir hatadır">
+<p>Tasarım değişip <code>.fiyat</code> sınıfı <code>.tutar</code> olursa <code>select</code> kullanan program çökmez; bütün kitapları fiyatsız kaydeder. Zorunlu alanlarda açıkça denetleyin: <code>if (el == null) throw new IllegalStateException("fiyat yok: " + url);</code></p>
+</div>
+<h2 id="scope">Önce kutu, sonra içi</h2>
+<p>Acemi yöntem: sayfadaki bütün başlıkları bir listeye, bütün fiyatları başka bir listeye alıp yan yana koymak. Aşağıdaki çıktıya bakın.</p>
+<div data-widget="java" data-title="Kayan fiyatlar"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+import org.jsoup.select.Elements;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Document page = Jsoup.connect("https://kitaplik.example/kitaplar")
+        .userAgent("DersBot/1.0").get();
+    Elements titles = page.select("article h3");
+    Elements prices = page.select("article .fiyat span");
+    System.out.println(titles.size() + " başlık, " + prices.size() + " fiyat");
+    for (int i = 0; i &lt; prices.size(); i++)
+      System.out.println(titles.get(i).text() + " = " + prices.get(i).text());
+  }
+}</pre></div>
+<p>Üçüncü kitap tükendiği için fiyatı yok; ondan sonraki <strong>her fiyat bir üstteki kitaba</strong> kaydı. Program hata vermedi, sayılar gerçekti, eşleşmeler yanlıştı. Doğrusu: önce her kitabın <strong>kutusunu</strong> seçin, sonra aramayı kutunun içinde yapın. <code>card.select(…)</code> yalnızca o kartın altına bakar.</p>
+<div data-widget="java" data-title="Kart kart"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Document page = Jsoup.connect("https://kitaplik.example/kitaplar")
+        .userAgent("DersBot/1.0").get();
+    for (Element card : page.select("article.kitap")) {
+      Element link = card.selectFirst("h3 a");
+      Element price = card.selectFirst(".fiyat span");
+      System.out.println(link.absUrl("href"));
+      String text = price == null ? "tükendi" : price.text();
+      System.out.println("   " + link.text() + " = " + text);
+    }
+  }
+}</pre></div>
+<div class="quiz" data-answer="1">
+<p><code>page.select("h1").text()</code> ne döndürür, sayfada <strong>iki</strong> <code>&lt;h1&gt;</code> varsa?</p>
+<ol>
+<li>İki başlığın metni, arada boşlukla</li>
+<li data-why="Bu <code>selectFirst</code>'in davranışı.">Yalnızca ilkinin metni</li>
+<li data-why="<code>Elements</code> listesi her sayıda öğe taşıyabilir.">Bir istisna fırlar</li>
+<li data-why="<code>text()</code> hiçbir zaman <code>null</code> döndürmez."><code>null</code></li>
+</ol>
+<div class="explain"><code>Elements.text()</code> bütün öğelerin metnini birleştirir. Tek başlık bekliyorsanız sayısını denetleyin.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Her karttan “ad: fiyat” üretin. Kartlardan birinin fiyatı yok, birinin iki fiyatı var, bir öğe de kart değil.</p>
+<div data-widget="exercise" data-name="parsing"><pre class="start">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Cards {
+  // Her kart için "ad: fiyat"; fiyat yoksa "ad: yok"
+  static List&lt;String&gt; read(Document page) {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    return out;
+  }
+}</pre><pre class="tests">    Document p = Jsoup.parse("""
+        &lt;article class="kitap"&gt;&lt;h3&gt;A&lt;/h3&gt;&lt;p class="fiyat"&gt;&lt;span&gt;10 TL&lt;/span&gt;&lt;/p&gt;&lt;/article&gt;
+        &lt;article class="kitap"&gt;&lt;h3&gt;B&lt;/h3&gt;&lt;/article&gt;
+        &lt;aside&gt;&lt;h3&gt;Reklam&lt;/h3&gt;&lt;/aside&gt;
+        &lt;article class="kitap"&gt;&lt;h3&gt;C&lt;/h3&gt;&lt;p class="fiyat"&gt;&lt;del&gt;9 TL&lt;/del&gt; &lt;span&gt;7 TL&lt;/span&gt;&lt;/p&gt;&lt;/article&gt;""");
+    check("üç kart", 3, () -&gt; Cards.read(p).size());
+    check("fiyatlı", "A: 10 TL", () -&gt; Cards.read(p).get(0));
+    check("fiyatsız", "B: yok", () -&gt; Cards.read(p).get(1));
+    check("indirimli", "C: 7 TL", () -&gt; Cards.read(p).get(2));
+    check("boş sayfa", "[]", () -&gt; Cards.read(Jsoup.parse("")).toString());</pre><pre class="solution">import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Cards {
+  static List&lt;String&gt; read(Document page) {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    for (Element card : page.select("article.kitap")) {
+      Element price = card.selectFirst(".fiyat span");
+      out.add(card.select("h3").text() + ": " + (price == null ? "yok" : price.text()));
+    }
+    return out;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="parsing"></div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veri kazıma nedir? · Veri Kazıma</title>
+<meta name="description" content="İndir, çözümle, sakla; ne zaman API yeğlenir; on beş satırda ilk kazıyıcı.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="scraping">
+<main><div class="content">
+
+<h1>Veri kazıma nedir?</h1>
+<p class="lead">Bir kitapçının kırk kitabını fiyatlarıyla bir tabloya geçirmek istiyorsunuz. Elle yarım saat sürer; yarın fiyatlar değişince bir yarım saat daha. Kazıyıcı, bunu sizin yerinize yapan küçük programdır: sayfayı indirir, içinden istediğinizi çeker, saklar.</p>
+<div class="callout goals"><ul>
+<li>Kazıyıcının üç işini ayırt etmek: indirmek, çözümlemek, saklamak</li>
+<li>Verinin nereden alınacağına karar vermek: API mi, dosya mı, sayfa mı</li>
+<li>Deneme ağında ilk kazıyıcınızı çalıştırmak</li>
+</ul></div>
+<h2 id="look">Önce gözle bakın</h2>
+<p>Aşağıdaki tarayıcı bu sayfanın içindedir ve yalnızca uydurma siteleri açar. Kitap listesine bakın, sonra <strong>Kaynak</strong> görünümüne geçin: insanın gördüğü kartlar ile programın gördüğü metin aynı bilgiyi taşır.</p>
+<div data-widget="browse" data-path="/kitaplar"></div>
+<p>Kazıyıcı yazmaya hep böyle başlanır. İstediğiniz bilgi hangi öğenin içinde? O öğe her kitapta aynı mı? Tükenmiş kitapta ne değişiyor? Son sorunun yanıtını listede arayın; birazdan işimize yarayacak.</p>
+<h2 id="first">On beş satırda ilk kazıyıcı</h2>
+<div data-widget="java" data-title="Listedeki kitaplar ve fiyatları"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Document page = Jsoup.connect("https://kitaplik.example/kitaplar")
+        .userAgent("DersBot/1.0 (+https://ders.example/bot)")
+        .get();
+    for (Element card : page.select("article.kitap")) {
+      String title = card.select("h3").text();
+      String price = card.select(".fiyat span").text();
+      System.out.println(title + " | " + price);
+    }
+  }
+}</pre></div>
+<p>Program derlendi, uydurma ağa bir istek gönderdi ve sekiz satır yazdı. Çıktının altındaki kutu gönderilen istekleri ve programın görgü kurallarına uyup uymadığını gösterir. Üçüncü kitapta fiyatın boş geldiğine dikkat edin: tükenmiş kitabın kartında fiyat öğesi yok. Kazıyıcıların çoğu ilk gün değil, böyle ilk istisnada bozulur.</p>
+<div class="callout note" data-label="Neden Java?">
+<p>Kazıyıcı her dilde yazılır. Bu ders Java kullanır; çünkü derleyici yanlış yazılmış bir alanı çalıştırmadan söyler, iş parçacıkları dilin içindedir ve <code>HttpClient</code> hazır gelir. HTML için ek bir kütüphane, <strong>jsoup</strong>, kullanacağız. Dersin fikirleri (seçici, kuyruk, geri çekilme, upsert) hiçbir dile bağlı değildir.</p>
+</div>
+<h2 id="steps">Üç iş</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>İş</th><th>Girdi → çıktı</th><th>Ne ters gider?</th><th>Konu</th></tr></thead><tbody><tr><td>İndirmek</td><td>adres → HTML metni</td><td>ağ kesilir, sunucu yavaşlar, sayfa taşınır</td><td><a href="fetching.html">5</a>, <a href="errors.html">12</a></td></tr><tr><td>Çözümlemek</td><td>HTML metni → kayıt</td><td>öğe yoktur, biçim değişmiştir</td><td><a href="selectors.html">7</a>, <a href="cleaning.html">8</a></td></tr><tr><td>Saklamak</td><td>kayıt → dosya ya da tablo</td><td>aynı kayıt iki kez yazılır</td><td><a href="files.html">14</a>, <a href="database.html">15</a></td></tr></tbody></table></div>
+<p>Bu ayrım yalnızca anlatım kolaylığı değildir. Üç işi üç ayrı metoda koyan program, çözümleme bozulduğunda kayıtlı sayfayla ağa hiç bağlanmadan düzeltilir. <a href="layers.html">13. konu</a> bunun üzerine kuruludur.</p>
+<h2 id="when">Kazımadan önce sorulacak dört soru</h2>
+<ol><li><strong>Bu verinin bir API'si ya da indirilebilir dosyası var mı?</strong> Varsa onu kullanın: biçimi bellidir, izinlidir, sunucuyu daha az yorar. Deneme kitapçısının <a href="dynamic.html">API'si</a> var; “Hakkında” sayfasında yazıyor.</li><li><strong>Toplamama izin veriliyor mu?</strong> robots.txt, kullanım koşulları ve kişisel verinin korunması: <a href="permission.html">4. konu</a>.</li><li><strong>Kaç sayfa, ne sıklıkta?</strong> Bir kez kırk sayfa ile her saat kırk bin sayfa ayrı programlardır.</li><li><strong>Veri yanlış olursa ne olur?</strong> Yanıt “önemli bir karar yanlış verilir” ise doğrulama, kazımanın kendisinden çok zaman ister.</li></ol>
+<div class="callout example" data-label="Kahve fiyatlarını izleyen dükkân">
+<p>Küçük bir kafe, üç toptancının çekirdek fiyatını izlemek istiyor. Birinci toptancı her sabah bir CSV dosyası yayımlıyor: kazımaya gerek yok, dosya indirilir. İkincisinin yalnızca web sayfası var ve robots.txt fiyat sayfasını açık bırakıyor: günde bir istekle kazınır. Üçüncüsü fiyatları yalnızca üyelerine gösteriyor ve sözleşmesinde otomatik erişimi yasaklıyor: kazınmaz, telefon edilir.</p>
+</div>
+<h2 id="words">Kazıyıcı, gezgin, bot</h2>
+<p><strong>Kazıyıcı</strong> belli sayfalardan belli alanları çeker. <strong>Gezgin</strong> bağlantıları izleyerek yeni sayfalar bulur; arama motorları böyle çalışır. İkisi de <strong>bot</strong>tur: insan yerine istek gönderen program. Çoğu projede ikisi birlikte bulunur: gezgin kitap sayfalarını bulur, kazıyıcı her birinden fiyatı alır.</p>
+<div class="quiz" data-answer="3">
+<p>Bir belediye otobüs saatlerini hem web sayfasında hem de açık veri sayfasında JSON dosyası olarak yayımlıyor. Ne yaparsınız?</p>
+<ol>
+<li data-why="İkisi de aynı kaynaktan gelir; bunu varsaymak yerine dosyanın tarihine bakın.">Web sayfasını kazırım; ekranda görülen daha günceldir</li>
+<li data-why="Olası bir denetim, ama ilk adım değil: iki kat iş, iki kat istek.">İkisini de kazır, karşılaştırırım</li>
+<li>JSON dosyasını indiririm</li>
+<li data-why="Dosya zaten yayında.">Belediyeden sayfayı e-postayla göndermesini isterim</li>
+</ol>
+<div class="explain">Yayımlanan dosyanın biçimi bellidir ve kullanılmak için konmuştur. Sayfa tasarımı değişince bozulmaz.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Listenin ilk sayfasında kaç kitabın tükendiğini sayan metodu tamamlayın. Testler metodunuzu gerçek bir sayfayla, boş bir sayfayla ve tek kartlık bir sayfayla dener.</p>
+<div data-widget="exercise" data-name="ilk"><pre class="start">import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Shop {
+  // Listenin ilk sayfasındaki TÜKENMİŞ kitap sayısı
+  static int soldOut(Document page) {
+    return 0;
+  }
+}</pre><pre class="tests">    Document p = Jsoup.connect("https://kitaplik.example/kitaplar")
+        .userAgent("DersBot/1.0").get();
+    check("deneme kitapçısı", 2, () -&gt; Shop.soldOut(p));
+    check("boş sayfa", 0, () -&gt; Shop.soldOut(Jsoup.parse("&lt;p&gt;-&lt;/p&gt;")));
+    Document one = Jsoup.parse("&lt;article class='kitap tukendi'&gt;&lt;/article&gt;");
+    check("tek kart", 1, () -&gt; Shop.soldOut(one));</pre><pre class="solution">import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Shop {
+  static int soldOut(Document page) {
+    return page.select("article.tukendi").size();
+  }
+}</pre></div>
+<p class="small muted">İpucu: tarayıcıda “Ağaç” görünümünü açın ve tükenmiş bir kitabın <code>class</code> özniteliğine bakın.</p>
+
+</div></main>
+</body>
+</html>

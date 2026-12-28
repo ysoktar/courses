@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTML ağacı · Veri Kazıma</title>
+<meta name="description" content="Etiket, öznitelik, metin; iç içe geçme ve bozuk HTML'nin onarılması.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="html">
+<main><div class="content">
+
+<h1>HTML ağacı</h1>
+<p class="lead">Sunucudan gelen gövde uzun bir metindir. Ama kazıyıcı metinle değil, o metinden kurulan <strong>ağaçla</strong> çalışır: her öğenin bir ebeveyni, çocukları ve kardeşleri vardır. “Fiyatı bul” sorusu ağaçta “şu kartın içindeki şu öğe” olur.</p>
+<div class="callout goals"><ul>
+<li>Öğe, etiket, öznitelik ve metin düğümünü ayırt etmek</li>
+<li>Bozuk HTML'nin nasıl onarıldığını görmek</li>
+<li>Neden düzenli ifadeyle HTML ayrıştırılmadığını açıklamak</li>
+</ul></div>
+<h2 id="parts">Bir öğenin parçaları</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">&lt;h3</i> <i class="j-t">class</i>=<i class="j-s">"ad"</i> <i class="j-t">id</i>=<i class="j-s">"k101"</i><i class="j-k">&gt;</i></span><span class="jl">  <i class="j-k">&lt;a</i> <i class="j-t">href</i>=<i class="j-s">"/kitap/101"</i><i class="j-k">&gt;</i>Sisin Ardındaki Ada<i class="j-k">&lt;/a</i><i class="j-k">&gt;</i></span><span class="jl"><i class="j-k">&lt;/h3</i><i class="j-k">&gt;</i></span></code></pre>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Ad</th><th>Yukarıda</th><th>Kazıyıcı için</th></tr></thead><tbody><tr><td>etiket adı</td><td><code>h3</code>, <code>a</code></td><td>öğenin türü</td></tr><tr><td>öznitelik</td><td><code>class="ad"</code>, <code>href="…"</code></td><td>öğeyi tanımanın en iyi yolu; bağlantılar da burada durur</td></tr><tr><td>metin</td><td>Sisin Ardındaki Ada</td><td>çoğu zaman istediğiniz şey</td></tr><tr><td>boş öğe</td><td><code>&lt;img&gt;</code>, <code>&lt;br&gt;</code>, <code>&lt;input&gt;</code></td><td>içi yoktur; bilgisi öznitelikte</td></tr></tbody></table></div>
+<p><code>id</code> sayfada bir kez geçmelidir; <code>class</code> birden çok öğede geçebilir ve bir öğe birden çok sınıf taşıyabilir: <code>class="kitap indirim"</code> iki ayrı sınıftır.</p>
+<h2 id="tree">Metinden ağaca</h2>
+<div data-widget="dom"></div>
+<p>Dört örneği de deneyin. Ayrıştırıcı hiçbirinde hata vermedi: <code>&lt;li&gt;</code>'yi yenisi başlarken kapattı, tabloya yazılmamış bir <code>&lt;tbody&gt;</code> ekledi, <code>&lt;p&gt;</code>'yi <code>&lt;div&gt;</code> görünce kapattı. Kurallar HTML standardında yazılıdır; tarayıcılar ve jsoup aynı kurallara uyar.</p>
+<div class="callout warning" data-label="Kaynakta görünmeyen öğe">
+<p>Kaynakta <code>&lt;table&gt;&lt;tr&gt;</code> yazsa da ağaçta arada <code>&lt;tbody&gt;</code> vardır. <code>table &gt; tr</code> seçicisi bu yüzden hiçbir şey bulmaz; <code>table tr</code> bulur. Şüphede kalınca kaynağa değil, ağaca bakın.</p>
+</div>
+<h2 id="family">Akrabalık</h2>
+<div data-widget="java" data-title="Ağaçta yürümek" data-predict="5"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) {
+    Document page = Jsoup.parse("""
+        &lt;ul id="menu"&gt;
+          &lt;li&gt;Çorba&lt;/li&gt;
+          &lt;li&gt;Pilav &lt;b&gt;günün yemeği&lt;/b&gt;&lt;/li&gt;
+          &lt;li&gt;Tatlı&lt;/li&gt;
+        &lt;/ul&gt;""");
+    Element b = page.selectFirst("b");
+    System.out.println(b.parent().tagName());
+    System.out.println(b.parent().text());
+    System.out.println(b.parent().ownText());
+    System.out.println(b.parent().nextElementSibling().text());
+    System.out.println(b.closest("ul").childrenSize());
+  }
+}</pre></div>
+<p><code>text()</code> öğenin <strong>içindeki her şeyi</strong> okur; <code>ownText()</code> yalnızca kendi metnini. Fiyatın yanında “KDV dahil” yazan küçük bir öğe varsa farkı burada görürsünüz.</p>
+<h2 id="space">Boşluklar ve özel karakterler</h2>
+<p>Kaynaktaki satır sonları ve art arda boşluklar ekranda tek boşluktur; <code>text()</code> de öyle verir. Bazı karakterler kaynakta kodla yazılır: <code>&amp;amp;</code> → &amp;, <code>&amp;lt;</code> → &lt;, <code>&amp;nbsp;</code> → bölünmez boşluk. Ayrıştırıcı bunları çözer. Bölünmez boşluk sinsidir: ekranda boşluk gibi görünür ama <code>trim()</code> onu silmez. <a href="cleaning.html">8. konuda</a> karşınıza çıkacak.</p>
+<h2 id="regex">Neden düzenli ifade değil?</h2>
+<p>Fiyatı <code>&lt;span&gt;(.*?)&lt;/span&gt;</code> ile çekmek cazip gelir. Bir hafta sonra tasarımcı <code>&lt;span class="yeni"&gt;</code> yazar; bir öğe satır atlar; bir yorumun içinde eski bir fiyat kalır. İfadenin hepsini bilmesi gerekir, çünkü metne bakar; ağaç ise bunların hiçbirinden etkilenmez.</p>
+<div data-widget="java" data-title="Aynı fiyat, iki yöntem"><pre>import java.util.regex.*;
+import org.jsoup.*;
+
+public class Main {
+  static String byRegex(String html) {
+    Matcher m = Pattern.compile("&lt;span&gt;(.*?)&lt;/span&gt;").matcher(html);
+    return m.find() ? m.group(1) : "-";
+  }
+  static String byTree(String html) {
+    return Jsoup.parse(html).select("span").text();
+  }
+  public static void main(String[] args) {
+    String[] pages = {
+      "&lt;p&gt;&lt;span&gt;185,00 TL&lt;/span&gt;&lt;/p&gt;",
+      "&lt;p&gt;&lt;span class='yeni'&gt;185,00 TL&lt;/span&gt;&lt;/p&gt;",
+      "&lt;p&gt;&lt;!-- &lt;span&gt;240,00 TL&lt;/span&gt; --&gt; &lt;SPAN&gt;185,00 TL&lt;/SPAN&gt;&lt;/p&gt;",
+      "&lt;p&gt;&lt;span&gt;185,00&amp;nbsp;TL\n&lt;/span&gt;&lt;/p&gt;" };
+    for (String p : pages) System.out.println(byRegex(p) + "   |   " + byTree(p));
+  }
+}</pre></div>
+<p>Üçüncü satır en kötüsüdür: ifade hata vermez, <strong>yanlış fiyat</strong> döndürür. Düzenli ifadenin yeri ağaçtan sonra gelir: önce öğeyi seçin, sonra onun kısa metnini ifadeyle parçalayın.</p>
+<div class="quiz" data-answer="1">
+<p><code>&lt;div class="kutu acik"&gt;</code> öğesi için hangisi yanlıştır?</p>
+<ol>
+<li>Sınıfının adı “kutu acik”tır (boşluklu tek ad)</li>
+<li data-why="Doğru: ikinci sınıfı budur."><code>.acik</code> seçicisi onu bulur</li>
+<li data-why="Doğru: iki sınıfı birden taşıyor."><code>.kutu.acik</code> seçicisi onu bulur</li>
+<li data-why="Doğru: yazılmamış."><code>id</code> özniteliği yoktur</li>
+</ol>
+<div class="explain">Boşluk, sınıfları birbirinden ayırır: iki sınıf var.</div>
+</div>
+
+</div></main>
+</body>
+</html>

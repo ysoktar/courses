@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upkeep and data quality · Web Scraping</title>
+<meta name="description" content="Noticing when a site changes: validation, measures, structured data and scheduling.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="maintenance">
+<main><div class="content">
+
+<h1>Upkeep and data quality</h1>
+<p class="lead">Most scrapers that break do not crash. They finish every night with a green light and write forty <strong>empty prices</strong> into the table. You notice three months later, when you draw the graph. This last topic is about turning those three months into one day.</p>
+<div class="callout goals"><ul>
+<li>write rules that validate records</li>
+<li>compare today's run with earlier ones</li>
+<li>read structured data (JSON-LD) and schedule the job</li>
+</ul></div>
+<h2 id="record">First gate: validate the record</h2>
+<p>Before a record enters the store, it should answer a few cheap questions. Do not <strong>drop silently</strong> what does not fit: write it to a separate list, with the reason.</p>
+<div data-widget="java" data-title="A list of rules"><pre>import java.util.*;
+import java.util.function.Predicate;
+
+record Book(String url, String title, Double price, Integer pages) {}
+
+record Rule(String name, Predicate&lt;Book&gt; ok) {}
+
+public class Main {
+  static final List&lt;Rule&gt; RULES = List.of(
+      new Rule("has a title", b -&gt; b.title() != null &amp;&amp; !b.title().isBlank()),
+      new Rule("price 5–5000", b -&gt; within(b.price(), 5, 5000)),
+      new Rule("pages 10–3000", b -&gt; within(b.pages(), 10, 3000)));
+
+  static boolean within(Number n, int low, int high) {
+    return n == null || n.doubleValue() &gt;= low &amp;&amp; n.doubleValue() &lt;= high;
+  }
+
+  static List&lt;String&gt; problems(Book b) {
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    for (Rule r : RULES) if (!r.ok().test(b)) out.add(r.name());
+    return out;
+  }
+
+  public static void main(String[] args) {
+    List&lt;Book&gt; books = List.of(new Book("/1", "North Station", 160.0, 312),
+        new Book("/2", "The Thirteenth Step", 24990.0, 288),
+        new Book("/3", " ", null, 210));
+    for (Book b : books) {
+      List&lt;String&gt; p = problems(b);
+      System.out.println(b.url() + " " + (p.isEmpty() ? "ok" : "QUARANTINE " + p));
+    }
+  }
+}</pre></div>
+<p><code>/2</code> should look familiar: a price that lost its comma (249,90 → 24990). A range rule catches just this kind of error. Note that the rule lets a missing value pass on purpose (<code>n == null</code>): “sold out” is not an error.</p>
+<h2 id="run">Second gate: validate the run</h2>
+<p>Every single record is valid, but today 8 books came instead of 40. No rule for records can see that; you have to look at <strong>the run as a whole</strong>. Store a few numbers each night and compare them with the earlier ones.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Measure</th><th>What it catches</th><th>When to warn (example)</th></tr></thead><tbody><tr><td>number of records</td><td>pagination broke, the list got shorter</td><td>below 80 % of the median</td></tr><tr><td>share of filled fields</td><td>a selector no longer finds anything</td><td>a fall of more than 10 points</td></tr><tr><td>median price</td><td>the unit or the format changed</td><td>a deviation of more than 30 %</td></tr><tr><td>share of errors</td><td>the site is slow or blocks you</td><td>above 5 %</td></tr><tr><td>share of unchanged records</td><td>you are reading an old copy</td><td>exactly 100 % for days</td></tr></tbody></table></div>
+<div data-widget="java" data-title="Is today normal?"><pre>import java.util.*;
+
+public class Main {
+  static double median(List&lt;Integer&gt; l) {
+    List&lt;Integer&gt; s = new ArrayList&lt;&gt;(l);
+    Collections.sort(s);
+    int n = s.size();
+    return (s.get((n - 1) / 2) + s.get(n / 2)) / 2.0;
+  }
+
+  static String check(String name, List&lt;Integer&gt; before, int today, double most) {
+    double usual = median(before), change = (today - usual) / usual;
+    return String.format(Locale.US, "%-8s %5.0f → %5d  %+4.0f%%  %s",
+        name, usual, today, change * 100, Math.abs(change) &gt; most ? "LOOK" : "ok");
+  }
+
+  public static void main(String[] args) {
+    System.out.println(check("records", List.of(40, 40, 39, 40, 41, 40, 12), 40, 0.2));
+    System.out.println(check("priced", List.of(35, 34, 35, 36, 35, 35, 10), 8, 0.2));
+    System.out.println(check("median", List.of(190, 192, 190, 195, 198, 197), 199, 0.3));
+  }
+}</pre></div>
+<p>The <strong>median</strong> and not the mean, so that last week's broken night (12) does not spoil what counts as “normal”. Here the number of records is fine, but books with a price fell from 35 to 8: most likely the class of the price has changed.</p>
+<h2 id="ld">A sturdier source: JSON-LD</h2>
+<p>For the sake of search engines many sites write their data into the page a second time, with proper names: <code>&lt;script type="application/ld+json"&gt;</code>. Even when the design changes, this part is usually left alone so as not to spoil the search results. If it exists, make it your first choice and keep the selectors as a <strong>fallback</strong>.</p>
+<div data-widget="java" data-title="The same price from two sources"><pre>import org.json.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  static Double fromData(Document page) {
+    for (Element s : page.select("script[type=application/ld+json]")) {
+      JSONObject offer = new JSONObject(s.data()).optJSONObject("offers");
+      if (offer != null &amp;&amp; offer.has("price")) return offer.getDouble("price");
+    }
+    return null;
+  }
+
+  static Double fromPage(Document page) {
+    String text = page.select(".price span").text();
+    if (text.isEmpty()) return null;
+    return Double.valueOf(text.replace(".", "").replace(",", ".").replace(" TL", ""));
+  }
+
+  public static void main(String[] args) throws Exception {
+    String site = "https://bookshelf.example/book/";
+    Document page = Jsoup.connect(site + "101-the-island-behind-the-fog")
+        .userAgent("CourseBot/1.0").get();
+    Double a = fromData(page), b = fromPage(page);
+    System.out.println(a + " " + b);
+    if (a != null &amp;&amp; !a.equals(b)) System.out.println("The two sources disagree");
+  }
+}</pre></div>
+<p>Reading both sources and comparing them is a free check: if they disagree, one of them has broken, and you know it on the first day.</p>
+<h2 id="schedule">Scheduling</h2>
+<p>Once the program runs correctly it should run every day by itself. On Linux <strong>cron</strong> does this; the five fields are minute, hour, day of the month, month and day of the week.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"># min h dom mon dow</span><span class="jl">17  4  *  *  *    flock -n /tmp/price.lock java -jar price.jar &gt;&gt; price.log 2&gt;&amp;1</span><span class="jl">40  6  *  *  1    java -jar price.jar --report</span></code></pre>
+<ul><li><strong>4:17</strong> and not 4:00: everybody starts on the hour. It is a quiet time for the site too.</li><li><code>flock -n</code>: a new run does not start if the previous one has not finished.</li><li>“Tell me about errors” is not enough; if the program never starts, there is no error. Raise the alarm <strong>when no “finished” arrives</strong>.</li></ul>
+<h2 id="end">When it breaks</h2>
+<ol><li><strong>Stop it</strong>: wrong data is worse than missing data.</li><li>Compare today's raw page with an old one (<a href="files.en.html">topic 14</a>).</li><li>Add the new page to the tests, repair the selector, and let the test of the old page pass as well (<a href="testing.en.html">topic 16</a>).</li><li>Make the records of the broken days again from the raw pages.</li><li>Ask yourself: which rule would have caught this on the first night? Add it.</li></ol>
+<div class="quiz" data-answer="4">
+<p>The scraper has run without errors for three days, writes 40 records, and all prices have been the same to the last kuruş for three days. What is the most sensible first suspicion?</p>
+<ol>
+<li data-why="Possible, but rare for 40 books in three days; a look takes a minute.">The shop changed no prices; all is well</li>
+<li data-why="Then the prices would be empty or absurd.">The selector broke</li>
+<li data-why="The number of records is right.">Pagination broke</li>
+<li>Old pages are being read again from the cache</li>
+</ol>
+<div class="explain">If the age of the disk cache is not checked, the program may not be going to the site at all. Keep the number of requests as a measure too.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>Compare the prices of two days and list the events: new, gone, changed.</p>
+<div data-widget="exercise" data-name="maintenance"><pre class="start">import java.util.*;
+
+class Diff {
+  // In order of title: "+title" (new), "-title" (gone), "title: 90.0 -&gt; 75.0" (changed).
+  // What stayed the same is left out.
+  static List&lt;String&gt; events(Map&lt;String, Double&gt; before, Map&lt;String, Double&gt; after) {
+    return List.of();
+  }
+}</pre><pre class="tests">    check("changed", "[A: 90.0 -&gt; 75.0]", () -&gt; Diff.events(Map.of("A", 90.0, "B", 20.0), Map.of("A", 75.0, "B", 20.0)).toString());
+    check("new and gone", "[-A, +B]", () -&gt; Diff.events(Map.of("A", 1.0), Map.of("B", 1.0)).toString());
+    check("order", "[+A, B: 1.0 -&gt; 2.0, -C]", () -&gt; Diff.events(Map.of("C", 3.0, "B", 1.0), Map.of("B", 2.0, "A", 5.0)).toString());
+    check("nothing changed", 0, () -&gt; Diff.events(Map.of("A", 1000.5), Map.of("A", 1000.5)).size());
+    check("an empty day", "[-A, -B]", () -&gt; Diff.events(Map.of("A", 1.0, "B", 2.0), Map.of()).toString());</pre><pre class="solution">import java.util.*;
+
+class Diff {
+  static List&lt;String&gt; events(Map&lt;String, Double&gt; before, Map&lt;String, Double&gt; after) {
+    Set&lt;String&gt; all = new TreeSet&lt;&gt;(before.keySet());
+    all.addAll(after.keySet());
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    for (String t : all) {
+      Double a = before.get(t), b = after.get(t);
+      if (a == null) out.add("+" + t);
+      else if (b == null) out.add("-" + t);
+      else if (!a.equals(b)) out.add(t + ": " + a + " -&gt; " + b);
+    }
+    return out;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="maintenance"></div>
+
+</div></main>
+</body>
+</html>

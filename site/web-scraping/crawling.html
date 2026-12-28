@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bağlantıları izlemek · Veri Kazıma</title>
+<meta name="description" content="Kuyruk ve görülenler kümesi, adresleri tekleştirmek, sınırlar ve gezgin tuzakları.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="crawling">
+<main><div class="content">
+
+<h1>Bağlantıları izlemek</h1>
+<p class="lead">Sayfalama tek bir ipi izler. Gezgin ise bir ağı dolaşır: her sayfa yeni bağlantılar verir, onlar da yenilerini. Bir kuyruk ve bir küme ile bütün site gezilir. Küme unutulursa program hiç bitmez.</p>
+<div class="callout goals"><ul>
+<li>Kuyruk ve görülenler kümesiyle gezgin yazmak</li>
+<li>Aynı sayfanın farklı adreslerini teke indirmek</li>
+<li>Gezgini alan, derinlik ve sayı ile sınırlamak</li>
+</ul></div>
+<h2 id="idea">Kuyruk ve küme</h2>
+<p>Kuyruk “gidilecek”, küme “duyulmuş” adresleri tutar. Her adımda kuyruğun başındaki sayfa indirilir, içindeki bağlantılardan <strong>daha önce duyulmamış</strong> olanlar hem kümeye hem kuyruğa eklenir.</p>
+<div data-widget="crawl"></div>
+<ol><li>Adım adım ilerleyin ve kuyruğun nasıl büyüyüp küçüldüğünü izleyin. Sekiz sayfa için kaç istek gitti?</li><li><strong>Görülenleri tut</strong> kutusunu kapatın. Aynı üç sayfa arasında dönüp duruyor: ana sayfa her sayfadan geri çağrılıyor.</li><li>Kutuyu açın, <strong>adresi tekleştir</strong>'i kapatın. <code>/2</code> üç kez iniyor: <code>/2</code>, <code>/2#yorum</code>, <code>/2?sira=ad</code>.</li><li><strong>Takvime gir</strong>'i açın: görülenler kümesi işe yaramıyor, çünkü her ay gerçekten yeni bir adres.</li></ol>
+<div class="callout note" data-label="Kuyruk mu, yığın mı?">
+<p>Kuyruk sayfaları ana sayfaya <strong>yakınlık</strong> sırasıyla gezer (genişlik öncelikli); önemli sayfalar çoğu zaman yakındadır, yarıda kesilirse elinizde onlar olur. Yığın tek bir dala dalar (derinlik öncelikli) ve bir tuzağa girerse oradan çıkamaz. Gezginlerde kuyruk kullanın.</p>
+</div>
+<h2 id="code">Gerçek sitede</h2>
+<p>Aşağıdaki gezgin yalnızca kitap ve liste sayfalarına girer ve 12 istekten sonra durur.</p>
+<div data-widget="java" data-title="Sınırlı bir gezgin"><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  static final String SITE = "https://kitaplik.example";
+
+  // Bu adresi izleyelim mi?
+  static boolean wanted(String url) {
+    return url.startsWith(SITE + "/kitap/") || url.startsWith(SITE + "/kitaplar");
+  }
+
+  static String clean(String url) {
+    int hash = url.indexOf('#');
+    return hash &lt; 0 ? url : url.substring(0, hash);
+  }
+
+  public static void main(String[] args) throws Exception {
+    Deque&lt;String&gt; queue = new ArrayDeque&lt;&gt;();
+    Set&lt;String&gt; seen = new HashSet&lt;&gt;();
+    queue.add(SITE + "/kitaplar");
+    seen.add(SITE + "/kitaplar");
+    int books = 0;
+    for (int n = 0; n &lt; 12 &amp;&amp; !queue.isEmpty(); n++) {
+      Document page = Jsoup.connect(queue.poll()).userAgent("DersBot/1.0").get();
+      Element isbn = page.selectFirst("dt:contains(ISBN) + dd");
+      if (isbn != null) {
+        books++;
+        System.out.println(isbn.text() + "  " + page.selectFirst("h1").text());
+      }
+      for (Element a : page.select("a[href]")) {
+        String url = clean(a.absUrl("href"));
+        if (wanted(url) &amp;&amp; seen.add(url)) queue.add(url);
+      }
+      Thread.sleep(1000);
+    }
+    System.out.println(books + " kitap, kuyrukta " + queue.size());
+  }
+}</pre></div>
+<p><code>seen.add(url)</code> iki işi birden yapar: adresi ekler ve <strong>yeniyse</strong> <code>true</code> döndürür. Adresi kuyruğa <em>girerken</em> işaretliyoruz, çıkarken değil; yoksa aynı kitap, onu gösteren on sayfa yüzünden kuyruğa on kez girerdi.</p>
+<h2 id="normalise">Aynı sayfa, beş adres</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yazım</th><th>Yapılacak</th></tr></thead><tbody><tr><td><code>/kitap/101#yorumlar</code></td><td>parçayı atın: sunucuya gitmez</td></tr><tr><td><code>/kitap/101?utm_source=mail</code></td><td>izleme parametrelerini atın</td></tr><tr><td><code>/kitaplar?b=2&amp;a=1</code></td><td>parametreleri sıralayın</td></tr><tr><td><code>HTTPS://Kitaplik.Example/kitap/101</code></td><td>şemayı ve alan adını küçük harfe çevirin; yolu <strong>değil</strong></td></tr><tr><td><code>/kitap/101/</code></td><td>sondaki eğik çizgi siteye göre değişir; yönlendirmeye ya da canonical'a bakın</td></tr></tbody></table></div>
+<p>Site doğru adresi çoğu zaman kendisi söyler: <code>&lt;link rel=&quot;canonical&quot; href=&quot;…&quot;&gt;</code>. Kitap sayfalarımızda var. Kayıtlarınızın anahtarı olarak onu kullanın.</p>
+<h2 id="traps">Tuzaklar ve sınırlar</h2>
+<p>Takvim, sıralama ve süzgeç birleşimleri, adrese gömülü oturum numaraları: kötü niyet yoktur, ama bağlantı sayısı sonsuzdur. Kurallı bir gezgin dört sınır taşır:</p>
+<ol><li><strong>Alan:</strong> yalnızca kendi sitenizin adresleri; dış bağlantıya girmeyin.</li><li><strong>Yol:</strong> izin listesi (<code>/kitap/</code>, <code>/kitaplar</code>) yasak listesinden güvenlidir.</li><li><strong>Derinlik ve sayı:</strong> en çok kaç adım, en çok kaç sayfa.</li><li><strong>robots.txt:</strong> site takvimini zaten kapatmış.</li></ol>
+<h2 id="sitemap">Gezmeden önce haritaya bakın</h2>
+<p>Birçok site, sayfalarını <code>sitemap.xml</code> dosyasında listeler; yeri robots.txt'te yazar. Kırk adres, kırk değil <strong>bir</strong> istekle elinizde olur; üstelik <code>&lt;lastmod&gt;</code> hangilerinin değiştiğini söyler.</p>
+<div data-widget="java" data-title="Site haritasından son değişenler"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+import org.jsoup.parser.Parser;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Document map = Jsoup.connect("https://kitaplik.example/sitemap.xml")
+        .userAgent("DersBot/1.0").parser(Parser.xmlParser()).get();
+    System.out.println(map.select("url").size() + " adres");
+    for (Element u : map.select("url"))
+      if (u.select("lastmod").text().compareTo("2024-11-01") &gt; 0)
+        System.out.println(u.select("lastmod").text() + " " + u.select("loc").text());
+  }
+}</pre></div>
+<div class="quiz" data-answer="3">
+<p>Gezgin adresi kuyruktan <strong>çıkarken</strong> görülenlere eklerse ne olur?</p>
+<ol>
+<li data-why="Beklerken yeniden bulunan adresler ikinci kez girer.">Hiçbir fark olmaz</li>
+<li data-why="Tersine: fazladan ziyaret edilir.">Bazı sayfalar hiç ziyaret edilmez</li>
+<li>Aynı adres kuyruğa birden çok kez girebilir</li>
+<li data-why="Derleyici bunu bilemez.">Program derlenmez</li>
+</ol>
+<div class="explain">Adres kuyrukta beklerken başka sayfalar da onu gösterir; henüz “görülmedi” sayıldığı için yine eklenir.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Sayfalar bir <code>Map</code> içinde; ağa gerek yok. Kuyruğu, kümeyi ve derinlik sınırını kurun.</p>
+<div data-widget="exercise" data-name="crawling"><pre class="start">import java.util.*;
+
+class Crawler {
+  // Genişlik öncelikli gezi. links: sayfa → üzerindeki bağlantılar.
+  // Her sayfa bir kez, ziyaret sırasıyla. Başlangıcın derinliği 0'dır;
+  // &lt;depth&gt;'ten derine inilmez. links'te olmayan sayfanın bağlantısı yoktur.
+  static List&lt;String&gt; visit(Map&lt;String, List&lt;String&gt;&gt; links, String start, int depth) {
+    return List.of(start);
+  }
+}</pre><pre class="tests">    Map&lt;String, List&lt;String&gt;&gt; web = Map.of("/", List.of("/a", "/b"), "/a", List.of("/", "/c", "/b"), "/b", List.of("/c", "/d"), "/c", List.of("/e"), "/d", List.of("/"));
+    check("bütün site", "[/, /a, /b, /c, /d, /e]", () -&gt; Crawler.visit(web, "/", 9).toString());
+    check("derinlik 1", "[/, /a, /b]", () -&gt; Crawler.visit(web, "/", 1).toString());
+    check("derinlik 0", "[/]", () -&gt; Crawler.visit(web, "/", 0).toString());
+    check("başka başlangıç", "[/d, /, /a, /b, /c, /e]", () -&gt; Crawler.visit(web, "/d", 9).toString());
+    check("kendine bağlantı", "[/x]", () -&gt; Crawler.visit(Map.of("/x", List.of("/x", "/x")), "/x", 5).toString());</pre><pre class="solution">import java.util.*;
+
+class Crawler {
+  static List&lt;String&gt; visit(Map&lt;String, List&lt;String&gt;&gt; links, String start, int depth) {
+    Map&lt;String, Integer&gt; level = new HashMap&lt;&gt;();
+    Deque&lt;String&gt; queue = new ArrayDeque&lt;&gt;();
+    List&lt;String&gt; out = new ArrayList&lt;&gt;();
+    level.put(start, 0);
+    queue.add(start);
+    while (!queue.isEmpty()) {
+      String page = queue.poll();
+      out.add(page);
+      if (level.get(page) == depth) continue;
+      for (String next : links.getOrDefault(page, List.of()))
+        if (!level.containsKey(next)) {
+          level.put(next, level.get(page) + 1);
+          queue.add(next);
+        }
+    }
+    return out;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="crawling"></div>
+
+</div></main>
+</body>
+</html>

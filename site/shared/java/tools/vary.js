@@ -5,7 +5,7 @@ import { compile } from "../index.js";
 import { Machine } from "../run.js";
 import { highlight } from "../highlight.js";
 import { choices } from "../../js/choices.js";
-import { consoleBox, execute, problems } from "./java.js";
+import { afterRun, consoleBox, execute, problems } from "./java.js";
 import { windows } from "./window.js";
 
 export function vary(host) {
@@ -25,7 +25,7 @@ export function vary(host) {
       return;
     }
     const m = await execute(program, {}, { alive: () => mine === turn });
-    if (mine === turn) show(out, consoleBox(m.out));
+    if (mine === turn) show(out, consoleBox(m.out), afterRun.map((f) => f(m, host.dataset)));
   };
   const all = list.reduce((n, l) => n * l.length, 1);
   host.replaceChildren();

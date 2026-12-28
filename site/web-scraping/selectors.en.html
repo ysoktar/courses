@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS selectors · Web Scraping</title>
+<meta name="description" content="Tag, class, attribute and kinship; writing selectors that last.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="selectors">
+<main><div class="content">
+
+<h1>CSS selectors</h1>
+<p class="lead">Designers use a language to say “make every title inside a card red”: CSS selectors. The same language lets us say “bring every title inside a card”. About ten patterns are enough for nearly all scraping.</p>
+<div class="callout goals"><ul>
+<li>select by tag, class, id and attribute</li>
+<li>express kinship: inside, directly below, right beside</li>
+<li>prefer the selector that survives a change of design</li>
+</ul></div>
+<h2 id="basic">The basic patterns</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Selector</th><th>What it finds</th></tr></thead><tbody><tr><td><code>h3</code></td><td>all <code>&lt;h3&gt;</code> elements</td></tr><tr><td><code>.price</code></td><td>elements with <code>price</code> among their classes</td></tr><tr><td><code>#summary</code></td><td>the element with the id <code>summary</code></td></tr><tr><td><code>article.book.sale</code></td><td>an <code>article</code> with both classes</td></tr><tr><td><code>[href]</code>, <code>[data-id=105]</code></td><td>having the attribute; having exactly this value</td></tr><tr><td><code>[href^=/book/]</code></td><td><strong>starting</strong> with; <code>$=</code> ending with, <code>*=</code> containing</td></tr><tr><td><code>h1, h2</code></td><td>either of the two</td></tr></tbody></table></div>
+<div data-widget="selector" data-try="article h3 a ;; .price span ;; article.sale ;; article:not(.sold-out) h3 ;; [href^=/book/] ;; .pages a.next"></div>
+<p>Try the six selectors on the buttons, then write <strong>your own</strong>: (1) the old prices of the books on sale, (2) the links in the menu, without the “Next” link, (3) the author on the fourth card.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(1) <code>.old-price</code> · (2) <code>nav:not(.pages) a</code> or <code>header nav a</code> (the menu lies outside <code>&lt;main&gt;</code>, so the tree does not show it, but the count is right) · (3) <code>article:nth-of-type(4) .author</code></p>
+</div></details>
+<h2 id="kin">Kinship</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Written</th><th>Read as</th><th>Used for</th></tr></thead><tbody><tr><td><code>A B</code></td><td>B <strong>at any depth inside</strong> A</td><td>most of the time</td></tr><tr><td><code>A &gt; B</code></td><td>B that is a <strong>direct child</strong> of A</td><td>nested lists</td></tr><tr><td><code>A + B</code></td><td>the sibling B <strong>right after</strong> A</td><td>label–value pairs</td></tr><tr><td><code>A ~ B</code></td><td>all siblings B after A</td><td>what follows a heading</td></tr></tbody></table></div>
+<p>The facts on a book page are <code>&lt;dt&gt;</code>/<code>&lt;dd&gt;</code> pairs without classes. “The third dd” is fragile, since the ISBN line may be missing for some book. “The dd beside the dt that contains Pages” lasts. <code>:contains(…)</code> is a pattern added by jsoup; browsers' CSS does not have it.</p>
+<div data-widget="selector" data-path="/book/101-the-island-behind-the-fog" data-try="dl.details dd ;; dt:contains(Pages) + dd ;; dt:contains(ISBN) + dd ;; dd:nth-of-type(3) ;; h1 ~ p ;; meta, title"></div>
+<h2 id="position">By position</h2>
+<p><code>:first-child</code>, <code>:last-child</code> and <code>:nth-child(2)</code> give the place among siblings. Counting starts <strong>at 1</strong>. <code>li:nth-child(2)</code> does not mean “the second li” but “an li that is the second child of its parent”; to count only the li elements use <code>:nth-of-type</code>.</p>
+<div data-widget="java" data-title="Which one is second?" data-predict="3"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) {
+    String html = "&lt;div&gt;&lt;h2&gt;Menu&lt;/h2&gt;&lt;p&gt;bir&lt;/p&gt;&lt;p&gt;iki&lt;/p&gt;&lt;p&gt;üç&lt;/p&gt;&lt;/div&gt;";
+    Document page = Jsoup.parse(html);
+    System.out.println(page.select("p:nth-child(2)").text());
+    System.out.println(page.select("p:nth-of-type(2)").text());
+    System.out.println(page.select("p:nth-child(1)").size());
+  }
+}</pre></div>
+<h2 id="robust">A selector that lasts</h2>
+<p>The developer tools of a browser will copy this for you: <code>body &gt; div:nth-child(3) &gt; div &gt; section:nth-child(2) &gt; article:nth-child(1) &gt; p.css-1x9dk &gt; span</code>. It works today and breaks on the day an announcement box is added. A good selector holds on to <strong>meaning, not looks</strong>.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Order of preference</th><th>Example</th><th>Why</th></tr></thead><tbody><tr><td>1. a meaningful id or data attribute</td><td><code>#summary</code>, <code>[data-id]</code></td><td>the site's own scripts rely on it, so it rarely changes</td></tr><tr><td>2. a meaningful class</td><td><code>.price</code></td><td>the name mostly stays when the design changes</td></tr><tr><td>3. meaningful tags and structure</td><td><code>article h3 a</code></td><td>follows the layout of the content</td></tr><tr><td>4. the text beside it</td><td><code>dt:contains(ISBN) + dd</code></td><td>relies on the label a reader sees</td></tr><tr><td>5. position</td><td><code>div:nth-child(3)</code></td><td>the last resort</td></tr><tr><td>avoid: generated names</td><td><code>.css-1x9dk</code>, <code>.a7Fq</code></td><td>change whenever the site is rebuilt</td></tr></tbody></table></div>
+<div class="quiz" data-answer="4">
+<p>Which selector gives the titles of the books that are on sale and not sold out?</p>
+<ol>
+<li data-why="Spaces mean “inside”; the classes are on the same element."><code>article .sale .sold-out h3</code></li>
+<li data-why="A comma means “or”: it also brings whole cards."><code>article.sale, article:not(.sold-out) h3</code></li>
+<li data-why="Reversed: what you want stands on the right."><code>h3 article.sale:not(.sold-out)</code></li>
+<li><code>article.sale:not(.sold-out) h3</code></li>
+</ol>
+<div class="explain">From left to right: the h3 inside an article that has the class sale and not the class sold-out.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>Write three selectors. The second must go on working if the ISBN line moves.</p>
+<div data-widget="exercise" data-name="selectors"><pre class="start">import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Pick {
+  // Write three selectors for the page of a book
+  static final String TITLE = "";        // the title of the book (h1)
+  static final String ISBN = "";         // the ISBN value; do not use a position
+  static final String AUTHOR = "";       // the link of the author
+}</pre><pre class="tests">    Document p = Jsoup.connect("https://bookshelf.example/book/101-the-island-behind-the-fog")
+        .userAgent("CourseBot/1.0").get();
+    check("title", "The Island Behind the Fog", () -&gt; p.select(Pick.TITLE).text());
+    check("ISBN", "978-0-00-103737-1", () -&gt; p.select(Pick.ISBN).text());
+    check("author", "Selin Artuk", () -&gt; p.select(Pick.AUTHOR).text());
+    check("the author is a link", true, () -&gt; p.selectFirst(Pick.AUTHOR).hasAttr("href"));</pre><pre class="solution">import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Pick {
+  static final String TITLE = "h1";
+  static final String ISBN = "dt:contains(ISBN) + dd";
+  static final String AUTHOR = "dt:contains(Author) + dd a";
+}</pre></div>
+<div data-widget="drill" data-topic="selectors"></div>
+
+</div></main>
+</body>
+</html>

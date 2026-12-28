@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JavaScript pages and JSON · Web Scraping</title>
+<meta name="description" content="The page that arrives empty, finding the API behind it, reading JSON; when a browser is needed.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="dynamic">
+<main><div class="content">
+
+<h1>JavaScript pages and JSON</h1>
+<p class="lead">You see ten books in the browser, but your program finds the word “Loading…”. The selector is right and so is the page; but the list is not in the page. A script brings it after the page has opened. The good news: you can go where the script goes, and that place is often <strong>cleaner than the HTML</strong>.</p>
+<div class="callout goals"><ul>
+<li>tell that a page is filled by a script</li>
+<li>find the JSON address behind it and read it</li>
+<li>say when a real browser is needed</li>
+</ul></div>
+<h2 id="empty">The page that arrives empty</h2>
+<div data-widget="browse" data-path="/bestsellers"></div>
+<p>Compare the views. In the <strong>Source</strong> the <code>&lt;div&gt;</code> contains “Loading…”, and right below it is a <code>&lt;script&gt;</code>. A browser runs the script; jsoup does not: it is a parser, not a browser.</p>
+<div data-widget="java" data-title="What the parser sees"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Document page = Jsoup.connect("https://bookshelf.example/bestsellers")
+        .userAgent("CourseBot/1.0").get();
+    System.out.println(page.select("#list").text());
+    System.out.println(page.select("#list p").size());
+    System.out.println(page.selectFirst("script").data().strip().split("\n")[0]);
+  }
+}</pre></div>
+<p>The quick way to a diagnosis: open the <strong>page source</strong> in your browser (Ctrl+U; not “Elements” in the developer tools, which shows the state after the scripts) and search for the word you want. If it is not in the source, a script brings it.</p>
+<h2 id="find">Finding where the data comes from</h2>
+<ol><li>Open the developer tools (F12) and, in the <strong>Network</strong> tab, choose the filter <strong>Fetch/XHR</strong>.</li><li>Reload the page, press “next” or scroll.</li><li>Among the requests find the one whose answer looks like your data; note its address, method and parameters.</li><li>Send the same request from your program.</li></ol>
+<p>On our page the script itself tells the address: <code>/api/bestsellers</code>. Another common case is that the data waits inside the page, in a <code>&lt;script type="application/json"&gt;</code> element; then not even a second request is needed.</p>
+<h2 id="json">Reading JSON</h2>
+<div data-widget="java" data-title="Going where the script goes"><pre>import java.net.URI;
+import java.net.http.*;
+import org.json.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    URI address = URI.create("https://bookshelf.example/api/bestsellers");
+    var request = HttpRequest.newBuilder(address).header("Accept", "application/json")
+        .header("User-Agent", "CourseBot/1.0").build();
+    var r = HttpClient.newHttpClient()
+        .send(request, HttpResponse.BodyHandlers.ofString());
+    JSONObject data = new JSONObject(r.body());
+    JSONArray books = data.getJSONArray("books");
+    System.out.println(data.getString("week") + ", " + books.length() + " books");
+    for (int i = 0; i &lt; 3; i++) {
+      JSONObject b = books.getJSONObject(i);
+      System.out.print((i + 1) + ". " + b.getString("title"));
+      System.out.println(" " + b.getDouble("price"));
+    }
+  }
+}</pre></div>
+<p>The price came as <code>75.0</code>, a <strong>number</strong>: no “TL”, no comma, no cleaning. There is even a field the HTML never shows: the number in stock.</p>
+<h2 id="api">Reading a documented API page by page</h2>
+<p>The “About” page of the shop points those who want its data to <code>/api/books</code>. The answer itself says how many pages there are.</p>
+<div data-widget="java" data-title="Forty books, four requests"><pre>import java.net.URI;
+import java.net.http.*;
+import org.json.*;
+
+public class Main {
+  static final HttpClient CLIENT = HttpClient.newHttpClient();
+
+  static JSONObject page(int n) throws Exception {
+    String url = "https://bookshelf.example/api/books?page=" + n;
+    var request = HttpRequest.newBuilder(URI.create(url))
+        .header("User-Agent", "CourseBot/1.0").build();
+    var r = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    if (r.statusCode() != 200) throw new IllegalStateException("" + r.statusCode());
+    return new JSONObject(r.body());
+  }
+
+  public static void main(String[] args) throws Exception {
+    int count = 0, noRating = 0;
+    double most = 0;
+    String dearest = "";
+    for (int n = 1, last = 1; n &lt;= last; n++) {
+      if (n &gt; 1) Thread.sleep(1000);
+      JSONObject data = page(n);
+      last = data.getInt("totalPages");
+      JSONArray books = data.getJSONArray("books");
+      for (int i = 0; i &lt; books.length(); i++) {
+        JSONObject b = books.getJSONObject(i);
+        count++;
+        if (b.isNull("rating")) noRating++;
+        if (b.getDouble("price") &gt; most) {
+          most = b.getDouble("price");
+          dearest = b.getString("title");
+        }
+      }
+    }
+    System.out.println(count + " books, without a rating: " + noRating);
+    System.out.println(dearest + ": " + most);
+  }
+}</pre></div>
+<div class="callout note" data-label="A hidden API is still someone's API">
+<p>If the address used by the script is not documented, it may change without notice, and its owner may not mean it for outsiders. robots.txt, terms of use and speed limits apply here too. If the address asks for a key or a session, it is not open to you.</p>
+</div>
+<h2 id="browser">When a real browser?</h2>
+<p>If the data is not plainly visible in any request (it is computed from several, drawn on a canvas, or behind a long series of clicks), use a <strong>headless browser</strong>: Selenium or Playwright drives a real browser without a window.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">try</i> (<i class="j-t">Playwright</i> pw = <i class="j-t">Playwright</i>.<i class="j-m">create</i>(); <i class="j-t">Browser</i> browser = pw.<i class="j-m">chromium</i>().<i class="j-m">launch</i>()) {</span><span class="jl">  <i class="j-t">Page</i> page = browser.<i class="j-m">newPage</i>();</span><span class="jl">  page.<i class="j-m">navigate</i>(<i class="j-s">"https://bookshelf.example/bestsellers"</i>);</span><span class="jl">  <i class="j-c">// wait for the element, not for a fixed time</i></span><span class="jl">  page.<i class="j-m">waitForSelector</i>(<i class="j-s">"#list p"</i>);</span><span class="jl">  <i class="j-c">// the rest is the jsoup you know</i></span><span class="jl">  <i class="j-t">Document</i> doc = <i class="j-t">Jsoup</i>.<i class="j-m">parse</i>(page.<i class="j-m">content</i>());</span><span class="jl">}</span></code></pre>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Asking for the JSON</th><th>Headless browser</th></tr></thead><tbody><tr><td>Time per page</td><td>0.1 s</td><td>1–5 s</td></tr><tr><td>Memory</td><td>a few MB</td><td>hundreds of MB</td></tr><tr><td>Load on the site</td><td>one request</td><td>images, scripts, adverts: dozens</td></tr><tr><td>Fragility</td><td>if field names change</td><td>layout, timing, pop-ups</td></tr></tbody></table></div>
+<p>The order is always this: a documented API → data inside the page → the address the script calls → a browser.</p>
+<div class="quiz" data-answer="2">
+<p>The price is not in the source, but the Network tab shows a request for <code>/item/88/price.json</code>. What do you try first?</p>
+<ol>
+<li data-why="It works, but at fifty times the cost.">Install Selenium</li>
+<li>Send a GET to this address and read the JSON</li>
+<li data-why="The script does not run in your client; the source is always the same.">Wait 5 seconds and fetch the page again</li>
+<li data-why="No selector finds what is not there.">Write a more detailed selector</li>
+</ol>
+<div class="explain">The data is ready, clean and one request away. Do look at robots.txt all the same.</div>
+</div>
+<h2 id="yours">Your turn</h2>
+<p>Find the hottest hour in the answer of a weather service. Some readings are <code>null</code>.</p>
+<div data-widget="exercise" data-name="dynamic"><pre class="start">import org.json.*;
+
+class Weather {
+  // {"city": "…", "hours": [{"at": "09:00", "t": 12.5}, {"at": "10:00", "t": null}, …]}
+  // The hour of the highest t (the first on a tie); "" if there are no readings.
+  static String hottest(String json) {
+    return "";
+  }
+}</pre><pre class="tests">    check("three readings", "10:00", () -&gt; Weather.hottest("{\"hours\":[{\"at\":\"09:00\",\"t\":12.5},{\"at\":\"10:00\",\"t\":15},{\"at\":\"11:00\",\"t\":14}]}"));
+    check("null is skipped", "11:00", () -&gt; Weather.hottest("{\"hours\":[{\"at\":\"10:00\",\"t\":null},{\"at\":\"11:00\",\"t\":3}]}"));
+    check("below zero", "02:00", () -&gt; Weather.hottest("{\"hours\":[{\"at\":\"01:00\",\"t\":-9},{\"at\":\"02:00\",\"t\":-4}]}"));
+    check("a tie", "01:00", () -&gt; Weather.hottest("{\"hours\":[{\"at\":\"01:00\",\"t\":7},{\"at\":\"02:00\",\"t\":7}]}"));
+    check("no readings", "", () -&gt; Weather.hottest("{\"hours\":[]}"));</pre><pre class="solution">import org.json.*;
+
+class Weather {
+  static String hottest(String json) {
+    JSONArray hours = new JSONObject(json).getJSONArray("hours");
+    String best = "";
+    double most = Double.NEGATIVE_INFINITY;
+    for (int i = 0; i &lt; hours.length(); i++) {
+      JSONObject h = hours.getJSONObject(i);
+      if (h.isNull("t") || h.getDouble("t") &lt;= most) continue;
+      most = h.getDouble("t");
+      best = h.getString("at");
+    }
+    return best;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="dynamic"></div>
+
+</div></main>
+</body>
+</html>

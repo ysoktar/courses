@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS seçicileri · Veri Kazıma</title>
+<meta name="description" content="Etiket, sınıf, öznitelik, yakınlık; dayanıklı seçici yazmak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="selectors">
+<main><div class="content">
+
+<h1>CSS seçicileri</h1>
+<p class="lead">Tasarımcılar “kart içindeki her başlık kırmızı olsun” demek için bir dil kullanır: CSS seçicileri. Aynı dil bize “kart içindeki her başlığı getir” dedirtir. On kadar kalıp, kazımanın neredeyse tamamına yeter.</p>
+<div class="callout goals"><ul>
+<li>Etiket, sınıf, kimlik ve özniteliğe göre seçmek</li>
+<li>Yakınlığı söylemek: içinde, hemen altında, hemen yanında</li>
+<li>Tasarım değişince kırılmayacak seçiciyi tercih etmek</li>
+</ul></div>
+<h2 id="basic">Temel kalıplar</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Seçici</th><th>Bulduğu</th></tr></thead><tbody><tr><td><code>h3</code></td><td>bütün <code>&lt;h3&gt;</code> öğeleri</td></tr><tr><td><code>.fiyat</code></td><td>sınıflarından biri <code>fiyat</code> olanlar</td></tr><tr><td><code>#ozet</code></td><td>kimliği <code>ozet</code> olan</td></tr><tr><td><code>article.kitap.indirim</code></td><td>iki sınıfı birden taşıyan <code>article</code></td></tr><tr><td><code>[href]</code>, <code>[data-id=105]</code></td><td>özniteliği olan; değeri tam bu olan</td></tr><tr><td><code>[href^=/kitap/]</code></td><td>şununla <strong>başlayan</strong>; <code>$=</code> biten, <code>*=</code> içeren</td></tr><tr><td><code>h1, h2</code></td><td>ikisinden biri</td></tr></tbody></table></div>
+<div data-widget="selector" data-try="article h3 a ;; .fiyat span ;; article.indirim ;; article:not(.tukendi) h3 ;; [href^=/kitap/] ;; .sayfalar a.sonraki"></div>
+<p>Düğmelerdeki altı seçiciyi deneyin, sonra <strong>kendiniz</strong> yazın: (1) indirimli kitapların eski fiyatları, (2) “Sonraki” bağlantısı dışında menüdeki bağlantılar, (3) dördüncü kartın yazarı.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(1) <code>.eski-fiyat</code> · (2) <code>nav:not(.sayfalar) a</code> ya da <code>header nav a</code> (menü <code>&lt;main&gt;</code> dışında kaldığı için ağaçta görünmez, sayı yine de doğrudur) · (3) <code>article:nth-of-type(4) .yazar</code></p>
+</div></details>
+<h2 id="kin">Yakınlık</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yazım</th><th>Okunuşu</th><th>Kullanım</th></tr></thead><tbody><tr><td><code>A B</code></td><td>A'nın <strong>içinde herhangi bir derinlikte</strong> B</td><td>çoğu zaman bu</td></tr><tr><td><code>A &gt; B</code></td><td>A'nın <strong>doğrudan çocuğu</strong> B</td><td>iç içe listeler</td></tr><tr><td><code>A + B</code></td><td>A'dan <strong>hemen sonraki</strong> kardeş B</td><td>etiket–değer çiftleri</td></tr><tr><td><code>A ~ B</code></td><td>A'dan sonraki bütün kardeş B'ler</td><td>bir başlığın altındakiler</td></tr></tbody></table></div>
+<p>Kitap sayfasındaki bilgiler sınıfsız <code>&lt;dt&gt;</code>/<code>&lt;dd&gt;</code> çiftleridir. “Üçüncü dd” demek kırılgandır, çünkü bir kitapta ISBN satırı eksik olabilir. “İçinde Sayfa geçen dt'nin yanındaki dd” dayanıklıdır. <code>:contains(…)</code> jsoup'un eklediği bir kalıptır; tarayıcının CSS'inde yoktur.</p>
+<div data-widget="selector" data-path="/kitap/101-sisin-ardindaki-ada" data-try="dl.bilgiler dd ;; dt:contains(Sayfa) + dd ;; dt:contains(ISBN) + dd ;; dd:nth-of-type(3) ;; h1 ~ p ;; meta, title"></div>
+<h2 id="position">Sıraya göre</h2>
+<p><code>:first-child</code>, <code>:last-child</code>, <code>:nth-child(2)</code> kardeşler arasındaki yeri söyler. Sayma <strong>1'den</strong> başlar. <code>li:nth-child(2)</code> “ikinci li” değil, “ebeveyninin ikinci çocuğu olan li” demektir; yalnızca li'leri saymak için <code>:nth-of-type</code> kullanılır.</p>
+<div data-widget="java" data-title="İkinci hangisi?" data-predict="3"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) {
+    String html = "&lt;div&gt;&lt;h2&gt;Menü&lt;/h2&gt;&lt;p&gt;bir&lt;/p&gt;&lt;p&gt;iki&lt;/p&gt;&lt;p&gt;üç&lt;/p&gt;&lt;/div&gt;";
+    Document page = Jsoup.parse(html);
+    System.out.println(page.select("p:nth-child(2)").text());
+    System.out.println(page.select("p:nth-of-type(2)").text());
+    System.out.println(page.select("p:nth-child(1)").size());
+  }
+}</pre></div>
+<h2 id="robust">Dayanıklı seçici</h2>
+<p>Tarayıcının geliştirici araçları size şunu kopyalar: <code>body &gt; div:nth-child(3) &gt; div &gt; section:nth-child(2) &gt; article:nth-child(1) &gt; p.css-1x9dk &gt; span</code>. Bugün çalışır; sayfaya bir duyuru kutusu eklendiği gün bozulur. İyi seçici, <strong>görünüşe değil anlama</strong> tutunur.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Tercih sırası</th><th>Örnek</th><th>Neden?</th></tr></thead><tbody><tr><td>1. anlamlı kimlik ya da veri özniteliği</td><td><code>#ozet</code>, <code>[data-id]</code></td><td>siteye ait betikler de buna güvenir, kolay değişmez</td></tr><tr><td>2. anlamlı sınıf</td><td><code>.fiyat</code></td><td>tasarım değişse de ad çoğu zaman kalır</td></tr><tr><td>3. anlamlı etiket ve yapı</td><td><code>article h3 a</code></td><td>içeriğin düzenini izler</td></tr><tr><td>4. yanındaki yazı</td><td><code>dt:contains(ISBN) + dd</code></td><td>okurun gördüğü etikete dayanır</td></tr><tr><td>5. sıra</td><td><code>div:nth-child(3)</code></td><td>son çare</td></tr><tr><td>kaçının: üretilmiş adlar</td><td><code>.css-1x9dk</code>, <code>.a7Fq</code></td><td>site her derlendiğinde değişir</td></tr></tbody></table></div>
+<div class="quiz" data-answer="4">
+<p>Tükenmemiş ve indirimde olan kitapların başlıklarını hangi seçici verir?</p>
+<ol>
+<li data-why="Boşluklar “içinde” demek; sınıflar aynı öğede."><code>article .indirim .tukendi h3</code></li>
+<li data-why="Virgül “ya da” demek: indirimli kartların tamamını da getirir."><code>article.indirim, article:not(.tukendi) h3</code></li>
+<li data-why="Ters: aranan öğe en sağa yazılır."><code>h3 article.indirim:not(.tukendi)</code></li>
+<li><code>article.indirim:not(.tukendi) h3</code></li>
+</ol>
+<div class="explain">Soldan sağa: indirim sınıfı olan, tukendi sınıfı olmayan article'ın içindeki h3.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Üç seçici yazın. İkincisi, ISBN satırının yeri değişse de çalışmalı.</p>
+<div data-widget="exercise" data-name="selectors"><pre class="start">import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Pick {
+  // Kitap sayfası için üç seçici yazın
+  static final String TITLE = "";        // kitabın adı (h1)
+  static final String ISBN = "";         // ISBN değeri; sıra sayısı kullanmayın
+  static final String AUTHOR = "";       // yazarın bağlantısı
+}</pre><pre class="tests">    Document p = Jsoup.connect("https://kitaplik.example/kitap/101-sisin-ardindaki-ada")
+        .userAgent("DersBot/1.0").get();
+    check("başlık", "Sisin Ardındaki Ada", () -&gt; p.select(Pick.TITLE).text());
+    check("ISBN", "978-0-00-103737-1", () -&gt; p.select(Pick.ISBN).text());
+    check("yazar", "Selin Artuk", () -&gt; p.select(Pick.AUTHOR).text());
+    check("yazar bir bağlantı", true, () -&gt; p.selectFirst(Pick.AUTHOR).hasAttr("href"));</pre><pre class="solution">import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+class Pick {
+  static final String TITLE = "h1";
+  static final String ISBN = "dt:contains(ISBN) + dd";
+  static final String AUTHOR = "dt:contains(Yazar) + dd a";
+}</pre></div>
+<div data-widget="drill" data-topic="selectors"></div>
+
+</div></main>
+</body>
+</html>

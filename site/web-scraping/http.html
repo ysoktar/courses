@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTP: istek ve yanıt · Veri Kazıma</title>
+<meta name="description" content="Adresin parçaları, yöntemler, durum kodları, başlıklar ve gövde.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="http">
+<main><div class="content">
+
+<h1>HTTP: istek ve yanıt</h1>
+<p class="lead">Tarayıcı da kazıyıcı da sunucuyla aynı dilde konuşur: bir istek gider, bir yanıt gelir, iş biter. İkisi de okunabilir metindir. Bu metni tanıyan kişi “program neden boş döndü?” sorusunu tahminle değil, bakarak yanıtlar.</p>
+<div class="callout goals"><ul>
+<li>Bir adresi parçalarına ayırmak ve göreli bağlantıyı tamamlamak</li>
+<li>İsteğin ve yanıtın satırlarını okumak</li>
+<li>Durum kodunun hangi aileden olduğuna bakıp ne yapılacağını söylemek</li>
+</ul></div>
+<h2 id="url">Adresin parçaları</h2>
+<p>Aşağıda bir kategori sayfası ve o sayfadaki bir bağlantı var. <code>href</code> değerini değiştirin ya da düğmeleri deneyin: aynı bağlantı metni, sayfanın adresine göre başka yere gider.</p>
+<div data-widget="address"></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Bağlantı</th><th>Anlamı</th></tr></thead><tbody><tr><td><code>/kitaplar</code></td><td>sitenin kökünden başlar</td></tr><tr><td><code>102-kuzey-gari</code></td><td>bulunulan klasörün içinde</td></tr><tr><td><code>../</code></td><td>bir klasör yukarı</td></tr><tr><td><code>?sayfa=3</code></td><td>aynı yol, başka sorgu</td></tr><tr><td><code>//hava.example/</code></td><td>aynı şema (https), başka site</td></tr><tr><td><code>#yorumlar</code></td><td>aynı sayfanın bir yeri; yeni istek gerekmez</td></tr></tbody></table></div>
+<p>Java'da bunu <code>URI.resolve</code> yapar; jsoup'ta <code>absUrl("href")</code> aynı işi görür. Metinleri <code>+</code> ile birleştirerek adres kurmayın: <code>../</code> ve <code>?</code> ile başlayan bağlantılarda yanlış sonuç verir.</p>
+<div data-widget="java" data-title="Göreli bağlantıları çözmek" data-predict="4"><pre>import java.net.URI;
+
+public class Main {
+  public static void main(String[] args) {
+    URI page = URI.create("https://kitaplik.example/kategori/roman?sayfa=2");
+    for (String href : new String[] {"/kitaplar", "bilim", "../", "?sayfa=3"})
+      System.out.println(page.resolve(href));
+  }
+}</pre></div>
+<div class="callout warning" data-label="Son satıra dikkat">
+<p><code>URI.resolve</code>, eski bir kurala uyduğu için <code>?sayfa=3</code> bağlantısında yolun son parçasını (<code>roman</code>) atar. Tarayıcılar ve jsoup atmaz; doğrusu <code>…/kategori/roman?sayfa=3</code>'tür. Sayfadan aldığınız bağlantılarda <code>absUrl</code> kullanmanızın bir nedeni de budur.</p>
+</div>
+<h2 id="messages">İki mesaj</h2>
+<div data-widget="wire"></div>
+<p>İsteğin ilk satırı <strong>yöntem</strong>, <strong>yol</strong> ve sürümdür; altındaki satırlar <strong>başlık</strong>lardır. Yanıtın ilk satırı <strong>durum kodu</strong>nu taşır; başlıklardan sonra boş bir satır ve <strong>gövde</strong> gelir. Şunları deneyin:</p>
+<ul><li>Yöntemi <code>HEAD</code> yapın: başlıklar gelir, gövde gelmez. Sayfanın var olup olmadığını ucuza öğrenmenin yolu budur.</li><li><code>/eski/105</code> adresini seçin: 301 ve bir <code>Location</code> başlığı gelir, istemci oraya gider; adres bir kez daha düzelir, üçüncü istekte sayfa gelir.</li><li><code>/api/kitap/101</code> için <code>Content-Type</code> değerine bakın: gövde HTML değil, JSON.</li><li>Kitap sayfasında <code>If-None-Match</code> kutusunu işaretleyin: “sayfa değişmedi” yanıtı 304'tür ve gövdesi boştur (<a href="headers.html">19. konu</a>).</li></ul>
+<h2 id="methods">Yöntemler</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yöntem</th><th>Ne ister?</th><th>Tekrarlamak güvenli mi?</th></tr></thead><tbody><tr><td>GET</td><td>bir kaynağın içeriğini</td><td>evet: bir şey değiştirmez</td></tr><tr><td>HEAD</td><td>yalnızca başlıkları</td><td>evet</td></tr><tr><td>POST</td><td>gövdedeki veriyi işlemesini (giriş, sipariş, yorum)</td><td>hayır: iki kez gönderilen sipariş iki siparişe dönüşebilir</td></tr></tbody></table></div>
+<p>Kazıyıcının isteklerinin neredeyse tamamı GET'tir. Hata alınca yeniden denemek GET'te serbesttir; POST'ta önce düşünmek gerekir.</p>
+<h2 id="status">Durum kodları: ilk rakam karar verdirir</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Aile</th><th>Anlamı</th><th>Sık görülenler</th><th>Kazıyıcı ne yapar?</th></tr></thead><tbody><tr><td>2xx</td><td>oldu</td><td>200 tamam</td><td>gövdeyi çözümler</td></tr><tr><td>3xx</td><td>başka yere bak</td><td>301 kalıcı, 302 geçici, 304 değişmedi</td><td><code>Location</code>'ı izler; 301'de kayıtlı adresi günceller</td></tr><tr><td>4xx</td><td>istekte sorun var</td><td>403 yasak, 404 yok, 410 silindi, 429 çok sık</td><td>aynısını yinelemez; yalnızca 429'da bekleyip dener</td></tr><tr><td>5xx</td><td>sunucuda sorun var</td><td>500 iç hata, 503 meşgul</td><td>bekler, birkaç kez dener</td></tr></tbody></table></div>
+<div data-widget="java" data-title="Beş adres, beş yanıt"><pre>import java.net.URI;
+import java.net.http.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    HttpClient client = HttpClient.newHttpClient();   // yönlendirmeleri kendisi izlemez
+    for (String path : new String[] {"/", "/tasindi", "/yok", "/silindi", "/bozuk"}) {
+      URI address = URI.create("https://arizali.example" + path);
+      var request = HttpRequest.newBuilder(address)
+          .header("User-Agent", "DersBot/1.0").build();
+      var r = client.send(request, HttpResponse.BodyHandlers.ofString());
+      String to = r.headers().firstValue("Location").orElse("");
+      System.out.println(r.statusCode() + "  " + path + "  " + to);
+    }
+  }
+}</pre></div>
+<div class="callout key" data-label="200 “veri geldi” demek değildir">
+<p>200, sunucunun bir sayfa gönderebildiğini söyler. O sayfa bir giriş formu, “sonuç bulunamadı” yazısı ya da boş bir JavaScript iskeleti olabilir. Durum kodu ağ katını denetler; içeriği denetlemek çözümleyicinin işidir.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>Kazıyıcınız 200 sayfalık bir listenin 57. sayfasında 404 aldı. En doğru davranış hangisi?</p>
+<ol>
+<li data-why="404 geçici değildir; sayfa ortaya çıkmaz.">Aynı isteği on kez yinelemek</li>
+<li>Adresi günlüğe yazıp sıradakine geçmek, sonunda kaç 404 olduğunu bildirmek</li>
+<li data-why="Bir eksik sayfa yüzünden 143 sayfadan vazgeçmek pahalı.">Programı durdurmak</li>
+<li data-why="Yarın 200 sayfanın hepsi 404 dönerse bunu kimse fark etmez.">Sessizce atlamak</li>
+</ol>
+<div class="explain">Tek bir 404 olağandır, çok sayıda 404 bir işarettir. Saymazsanız ikisini ayıramazsınız.</div>
+</div>
+<div data-widget="drill" data-topic="http"></div>
+
+</div></main>
+</body>
+</html>

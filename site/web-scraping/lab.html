@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kazıma atölyesi · Veri Kazıma</title>
+<meta name="description" content="Kendi kazıyıcınızı yazın, deneme ağında çalıştırın, gönderdiği istekleri izleyin.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="lab">
+<main><div class="content">
+
+<h1>Kazıma atölyesi</h1>
+<p class="lead">Boş bir tezgâh: önce sitede gezin, sonra programınızı yazın, gönderdiğiniz her isteği görün. Buradaki ağ uydurmadır; siteyi bozamaz, engellenmezsiniz.</p>
+<div data-widget="browse"></div>
+<div data-widget="java" data-title="Main.java" data-lab><pre>import java.util.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  static final String BOT = "DersBot/1.0";
+
+  record Book(String title, String author, Double price) {}
+
+  static Double price(String text) {
+    if (text.isEmpty()) return null;
+    return Double.valueOf(text.replace(".", "").replace(",", ".").replace(" TL", ""));
+  }
+
+  public static void main(String[] args) throws Exception {
+    List&lt;Book&gt; books = new ArrayList&lt;&gt;();
+    String url = "https://kitaplik.example/kitaplar";
+    while (url != null) {
+      Document page = Jsoup.connect(url).userAgent(BOT).get();
+      for (Element card : page.select("article.kitap"))
+        books.add(new Book(card.select("h3").text(), card.select(".yazar").text(),
+            price(card.select(".fiyat span").text())));
+      Element next = page.selectFirst("a.sonraki");
+      url = next == null ? null : next.absUrl("href");
+      Thread.sleep(1000);
+    }
+    books.sort(Comparator.comparingDouble(b -&gt; b.price() == null ? 1e9 : b.price()));
+    books.stream().limit(5).forEach(System.out::println);
+    System.out.println(books.size() + " kitap");
+  }
+}</pre></div>
+<h2 id="sites">Deneme ağının siteleri</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Adres</th><th>Ne var?</th><th>Neyi denemek için?</th></tr></thead><tbody><tr><td><code>kitaplik.example</code></td><td>40 kitaplık dükkân: <code>/kitaplar</code>, <code>/kitap/…</code>, <code>/ara</code>, <code>/giris</code>, <code>/cok-satanlar</code>, <code>/api/kitaplar</code>, <code>/sitemap.xml</code></td><td>her şey</td></tr><tr><td><code>hava.example</code></td><td>istasyonların ölçüm tablosu</td><td>tablolar, eksik değerler, birimler</td></tr><tr><td><code>mavi</code>, <code>nar</code>, <code>pusula</code>, <code>yelken</code><code>.example</code></td><td>dört yayınevinin fiyat listeleri: <code>/liste</code></td><td>eşzamanlı kazıma, karşılaştırma</td></tr><tr><td><code>arizali.example</code></td><td><code>/nazli</code>, <code>/yavas</code>, <code>/asili</code>, <code>/bozuk</code>, <code>/tasindi</code>, <code>/silindi</code>, <code>/dongu</code>, <code>/sinirli</code></td><td>zaman aşımı, yeniden deneme</td></tr></tbody></table></div>
+<h2 id="read">İstek çizelgesi nasıl okunur?</h2>
+<ul><li>Her satır bir istek: ne zaman başladı, hangi yola gitti, hangi kodla döndü. Sağdaki çubuk sürdüğü süredir.</li><li>Saat uydurmadır: <code>Thread.sleep(1000)</code> sizi bir saniye bekletmez, ama çizelgede bir saniye tutar.</li><li>Altındaki denetim üç şeye bakar: robots.txt'e uydunuz mu, istekler arasında beklediniz mi, kendinizi adınızla tanıttınız mı?</li><li>Saniyede ondan çok istek gönderirseniz sunucu 429 verir; deneyin.</li></ul>
+<h2 id="ideas">Kendi başınıza</h2>
+<ol><li>Dükkândaki kitapları yayınevlerinin listeleriyle eşleştirin: kitapçı en çok hangi kitaptan kazanıyor?</li><li>Her kategorinin ortalama puanını hesaplayın; puansız kitapları ne yapacağınıza karar verin.</li><li>Site haritasındaki <code>lastmod</code> tarihine bakıp yalnız 2024'ten sonra eklenen kitapları indirin.</li><li>Etkinlik takvimine sınırsız girin; programınız kaçıncı sayfada pes ediyor?</li></ol>
+
+</div></main>
+</body>
+</html>

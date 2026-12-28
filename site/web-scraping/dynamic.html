@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JavaScript sayfaları ve JSON · Veri Kazıma</title>
+<meta name="description" content="Boş gelen sayfa, arkadaki API'yi bulmak, JSON okumak; tarayıcı ne zaman gerekir.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="dynamic">
+<main><div class="content">
+
+<h1>JavaScript sayfaları ve JSON</h1>
+<p class="lead">Tarayıcıda on kitap görüyorsunuz, programınız ise “Yükleniyor…” yazısını buluyor. Seçici doğru, sayfa doğru; ama liste sayfanın içinde değil. Onu, sayfa açıldıktan sonra bir betik getiriyor. İyi haber: betiğin gittiği yere siz de gidebilirsiniz ve orası çoğu zaman <strong>HTML'den daha temizdir</strong>.</p>
+<div class="callout goals"><ul>
+<li>Bir sayfanın betikle dolduğunu anlamak</li>
+<li>Arkadaki JSON adresini bulup okumak</li>
+<li>Gerçek bir tarayıcının ne zaman gerektiğini söylemek</li>
+</ul></div>
+<h2 id="empty">Boş gelen sayfa</h2>
+<div data-widget="browse" data-path="/cok-satanlar"></div>
+<p>Üç görünümü karşılaştırın. <strong>Kaynak</strong>'ta <code>&lt;div&gt;</code>'in içi “Yükleniyor…”, hemen altında bir <code>&lt;script&gt;</code> var. Tarayıcı betiği çalıştırır, jsoup çalıştırmaz: o bir ayrıştırıcıdır, tarayıcı değil.</p>
+<div data-widget="java" data-title="Ayrıştırıcının gördüğü"><pre>import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    Document page = Jsoup.connect("https://kitaplik.example/cok-satanlar")
+        .userAgent("DersBot/1.0").get();
+    System.out.println(page.select("#liste").text());
+    System.out.println(page.select("#liste p").size());
+    System.out.println(page.selectFirst("script").data().strip().split("\n")[0]);
+  }
+}</pre></div>
+<p>Tanı koymanın hızlı yolu: tarayıcıda <strong>sayfa kaynağını</strong> açın (Ctrl+U; geliştirici araçlarındaki “Öğeler” değil, o betikten sonraki hâldir) ve aradığınız kelimeyi arayın. Kaynakta yoksa betik getiriyordur.</p>
+<h2 id="find">Verinin geldiği adresi bulmak</h2>
+<ol><li>Geliştirici araçlarını açın (F12), <strong>Ağ</strong> sekmesinde <strong>Fetch/XHR</strong> süzgecini seçin.</li><li>Sayfayı yenileyin, “sonraki”ye basın ya da kaydırın.</li><li>Çıkan istekler arasında yanıtı aradığınız veriye benzeyeni bulun; adresini, yöntemini ve parametrelerini not edin.</li><li>Aynı isteği programdan gönderin.</li></ol>
+<p>Bizim sayfada betiğin kendisi adresi söylüyor: <code>/api/cok-satanlar</code>. Bir başka yaygın durum da verinin sayfanın içinde, bir <code>&lt;script type="application/json"&gt;</code> öğesinde beklemesidir; o zaman ikinci istek bile gerekmez.</p>
+<h2 id="json">JSON okumak</h2>
+<div data-widget="java" data-title="Betiğin gittiği yere gitmek"><pre>import java.net.URI;
+import java.net.http.*;
+import org.json.*;
+
+public class Main {
+  public static void main(String[] args) throws Exception {
+    URI address = URI.create("https://kitaplik.example/api/cok-satanlar");
+    var request = HttpRequest.newBuilder(address).header("Accept", "application/json")
+        .header("User-Agent", "DersBot/1.0").build();
+    var r = HttpClient.newHttpClient()
+        .send(request, HttpResponse.BodyHandlers.ofString());
+    JSONObject data = new JSONObject(r.body());
+    JSONArray books = data.getJSONArray("kitaplar");
+    System.out.println(data.getString("hafta") + ", " + books.length() + " kitap");
+    for (int i = 0; i &lt; 3; i++) {
+      JSONObject b = books.getJSONObject(i);
+      System.out.print((i + 1) + ". " + b.getString("ad"));
+      System.out.println(" " + b.getDouble("fiyat"));
+    }
+  }
+}</pre></div>
+<p>Fiyat <code>75.0</code> olarak, <strong>sayı</strong> hâlinde geldi: “TL” yok, virgül yok, temizlik yok. Üstelik HTML'de hiç görünmeyen bir alan var: stok sayısı.</p>
+<h2 id="api">Belgelenmiş bir API'yi sayfa sayfa okumak</h2>
+<p>Dükkânın “Hakkında” sayfası, verisini isteyenlere <code>/api/kitaplar</code> adresini gösteriyor. Sayfa sayısını yanıtın kendisi söylüyor.</p>
+<div data-widget="java" data-title="Kırk kitap, dört istek"><pre>import java.net.URI;
+import java.net.http.*;
+import org.json.*;
+
+public class Main {
+  static final HttpClient CLIENT = HttpClient.newHttpClient();
+
+  static JSONObject page(int n) throws Exception {
+    String url = "https://kitaplik.example/api/kitaplar?sayfa=" + n;
+    var request = HttpRequest.newBuilder(URI.create(url))
+        .header("User-Agent", "DersBot/1.0").build();
+    var r = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    if (r.statusCode() != 200) throw new IllegalStateException("" + r.statusCode());
+    return new JSONObject(r.body());
+  }
+
+  public static void main(String[] args) throws Exception {
+    int count = 0, noRating = 0;
+    double most = 0;
+    String dearest = "";
+    for (int n = 1, last = 1; n &lt;= last; n++) {
+      if (n &gt; 1) Thread.sleep(1000);
+      JSONObject data = page(n);
+      last = data.getInt("toplamSayfa");
+      JSONArray books = data.getJSONArray("kitaplar");
+      for (int i = 0; i &lt; books.length(); i++) {
+        JSONObject b = books.getJSONObject(i);
+        count++;
+        if (b.isNull("puan")) noRating++;
+        if (b.getDouble("fiyat") &gt; most) {
+          most = b.getDouble("fiyat");
+          dearest = b.getString("ad");
+        }
+      }
+    }
+    System.out.println(count + " kitap, puansız: " + noRating);
+    System.out.println(dearest + ": " + most);
+  }
+}</pre></div>
+<div class="callout note" data-label="Gizli bir API de API'dir">
+<p>Betiğin kullandığı adres belgelenmemişse haber vermeden değişebilir ve sahibi onu dışarıya açmamış olabilir. robots.txt, kullanım koşulları ve hız sınırı burada da geçerlidir. Adres bir anahtar ya da oturum istiyorsa orası size açık değildir.</p>
+</div>
+<h2 id="browser">Gerçek tarayıcı ne zaman?</h2>
+<p>Veri hiçbir istekte açıkça görünmüyorsa (birkaç istekten hesaplanıyor, tuvale çiziliyor, uzun bir tıklama dizisinin ardında) <strong>başsız tarayıcı</strong> kullanılır: Selenium ya da Playwright, penceresi olmayan gerçek bir tarayıcıyı yönetir.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">try</i> (<i class="j-t">Playwright</i> pw = <i class="j-t">Playwright</i>.<i class="j-m">create</i>(); <i class="j-t">Browser</i> browser = pw.<i class="j-m">chromium</i>().<i class="j-m">launch</i>()) {</span><span class="jl">  <i class="j-t">Page</i> page = browser.<i class="j-m">newPage</i>();</span><span class="jl">  page.<i class="j-m">navigate</i>(<i class="j-s">"https://kitaplik.example/cok-satanlar"</i>);</span><span class="jl">  <i class="j-c">// sabit süre değil, öğeyi bekle</i></span><span class="jl">  page.<i class="j-m">waitForSelector</i>(<i class="j-s">"#liste p"</i>);</span><span class="jl">  <i class="j-c">// gerisi bildiğiniz jsoup</i></span><span class="jl">  <i class="j-t">Document</i> doc = <i class="j-t">Jsoup</i>.<i class="j-m">parse</i>(page.<i class="j-m">content</i>());</span><span class="jl">}</span></code></pre>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>JSON'u istemek</th><th>Başsız tarayıcı</th></tr></thead><tbody><tr><td>Sayfa başına süre</td><td>~0,1 s</td><td>1–5 s</td></tr><tr><td>Bellek</td><td>birkaç MB</td><td>yüzlerce MB</td></tr><tr><td>Siteye yük</td><td>bir istek</td><td>görseller, betikler, reklamlar: onlarca</td></tr><tr><td>Kırılganlık</td><td>alan adları değişirse</td><td>düzen, zamanlama, açılır pencereler</td></tr></tbody></table></div>
+<p>Sıra hep şudur: belgelenmiş API → sayfanın içindeki veri → betiğin çağırdığı adres → tarayıcı.</p>
+<div class="quiz" data-answer="2">
+<p>Kaynakta aradığınız fiyat yok, ama Ağ sekmesinde <code>/urun/88/fiyat.json</code> isteği var. İlk ne denersiniz?</p>
+<ol>
+<li data-why="Çalışır ama elli kat pahalıdır.">Selenium kurarım</li>
+<li>Bu adrese kendim GET gönderip JSON'u okurum</li>
+<li data-why="Betik sizin istemcinizde çalışmaz; kaynak hep aynıdır.">Sayfayı 5 saniye bekleyip yeniden indiririm</li>
+<li data-why="Olmayan öğeyi hiçbir seçici bulamaz.">Daha ayrıntılı bir seçici yazarım</li>
+</ol>
+<div class="explain">Veri hazır, temiz ve tek istek uzakta. robots.txt'ye yine bakın.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Bir hava durumu servisinin yanıtından en sıcak saati bulun. Bazı ölçümler <code>null</code>.</p>
+<div data-widget="exercise" data-name="dynamic"><pre class="start">import org.json.*;
+
+class Weather {
+  // {"city": "…", "hours": [{"at": "09:00", "t": 12.5}, {"at": "10:00", "t": null}, …]}
+  // En yüksek t'nin saati (eşitlikte ilki); hiç ölçüm yoksa "".
+  static String hottest(String json) {
+    return "";
+  }
+}</pre><pre class="tests">    check("üç ölçüm", "10:00", () -&gt; Weather.hottest("{\"hours\":[{\"at\":\"09:00\",\"t\":12.5},{\"at\":\"10:00\",\"t\":15},{\"at\":\"11:00\",\"t\":14}]}"));
+    check("null atlanır", "11:00", () -&gt; Weather.hottest("{\"hours\":[{\"at\":\"10:00\",\"t\":null},{\"at\":\"11:00\",\"t\":3}]}"));
+    check("sıfırın altı", "02:00", () -&gt; Weather.hottest("{\"hours\":[{\"at\":\"01:00\",\"t\":-9},{\"at\":\"02:00\",\"t\":-4}]}"));
+    check("eşitlik", "01:00", () -&gt; Weather.hottest("{\"hours\":[{\"at\":\"01:00\",\"t\":7},{\"at\":\"02:00\",\"t\":7}]}"));
+    check("ölçüm yok", "", () -&gt; Weather.hottest("{\"hours\":[]}"));</pre><pre class="solution">import org.json.*;
+
+class Weather {
+  static String hottest(String json) {
+    JSONArray hours = new JSONObject(json).getJSONArray("hours");
+    String best = "";
+    double most = Double.NEGATIVE_INFINITY;
+    for (int i = 0; i &lt; hours.length(); i++) {
+      JSONObject h = hours.getJSONObject(i);
+      if (h.isNull("t") || h.getDouble("t") &lt;= most) continue;
+      most = h.getDouble("t");
+      best = h.getString("at");
+    }
+    return best;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="dynamic"></div>
+
+</div></main>
+</body>
+</html>

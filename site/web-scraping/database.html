@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veritabanına yazmak · Veri Kazıma</title>
+<meta name="description" content="Tablo tasarımı, PreparedStatement, ekle ya da güncelle, fiyat geçmişi, işlem.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="database">
+<main><div class="content">
+
+<h1>Veritabanına yazmak</h1>
+<p class="lead">Her gece bir CSV dosyası üreten programınız otuz gün sonra otuz dosya bırakır. “Hangi kitap bu ay en çok ucuzladı?” sorusu bu dosyalarda zor, bir veritabanında tek cümledir. Üstelik veritabanı aynı kaydı iki kez almayı <strong>reddeder</strong>.</p>
+<div class="callout goals"><ul>
+<li>Kazınan veri için tablo tasarlamak</li>
+<li><code>PreparedStatement</code> ile güvenli yazmak</li>
+<li>Ekle ya da güncelle, fiyat geçmişi ve işlem kullanmak</li>
+</ul></div>
+<h2 id="tables">İki tablo: değişmeyen ve değişen</h2>
+<p>Kitabın adı bir kez yazılır, fiyatı her gün değişir. İkisini tek tabloya koyarsanız ad otuz kez yinelenir. Ayrı tablolar bir <strong>anahtarla</strong> bağlanır.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">CREATE</i> <i class="j-k">TABLE</i> kitap (</span><span class="jl">  id     <i class="j-k">INTEGER</i> <i class="j-k">PRIMARY</i> <i class="j-k">KEY</i>,          <i class="j-c">-- sitenin kitap numarası</i></span><span class="jl">  url    <i class="j-k">TEXT</i> <i class="j-k">NOT</i> <i class="j-k">NULL</i> <i class="j-k">UNIQUE</i>,</span><span class="jl">  ad     <i class="j-k">TEXT</i> <i class="j-k">NOT</i> <i class="j-k">NULL</i></span><span class="jl">);</span><span class="jl"><i class="j-k">CREATE</i> <i class="j-k">TABLE</i> fiyat (</span><span class="jl">  kitap_id <i class="j-k">INTEGER</i> <i class="j-k">NOT</i> <i class="j-k">NULL</i> <i class="j-k">REFERENCES</i> kitap(id),</span><span class="jl">  gun      <i class="j-k">TEXT</i> <i class="j-k">NOT</i> <i class="j-k">NULL</i>,               <i class="j-c">-- 2025-01-14</i></span><span class="jl">  tutar    <i class="j-k">REAL</i>,                        <i class="j-c">-- tükendiyse NULL</i></span><span class="jl">  <i class="j-k">PRIMARY</i> <i class="j-k">KEY</i> (kitap_id, gun)          <i class="j-c">-- bir kitap, bir gün, tek satır</i></span><span class="jl">);</span></code></pre>
+<p>Son satır tasarımın en değerli satırıdır. Program aynı gün iki kez çalışırsa ikinci kayıt tabloya <strong>giremez</strong>. Kopya temizliği yapmak yerine kopyayı olanaksız kıldık.</p>
+<div data-widget="sql"></div>
+<ol><li>“Aynı anahtar iki kez” düğmesine basın: veritabanı reddediyor.</li><li>“Ekle ya da güncelle”yi çalıştırın, ardından “Hangileri ucuzladı?”ya bakın.</li><li>Kendiniz yazın: fiyatı üç günde <strong>hiç değişmeyen</strong> kitaplar. (İpucu: <code>GROUP BY</code>, <code>HAVING min(…) = max(…)</code>.)</li></ol>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">SELECT</i> k.ad, min(f.tutar) <i class="j-k">AS</i> fiyat</span><span class="jl"><i class="j-k">FROM</i> kitap k <i class="j-k">JOIN</i> fiyat f <i class="j-k">ON</i> f.kitap_id = k.id</span><span class="jl"><i class="j-k">GROUP</i> <i class="j-k">BY</i> k.id, k.ad</span><span class="jl"><i class="j-k">HAVING</i> min(f.tutar) = max(f.tutar)</span></code></pre>
+</div></details>
+<h2 id="jdbc">JDBC</h2>
+<p>Java veritabanlarıyla <strong>JDBC</strong> üzerinden konuşur: bağlantı aç, komut hazırla, değerleri koy, çalıştır. Örneklerde SQLite var: tek dosyadır, sunucu istemez. Adres dışında kod PostgreSQL'de de aynıdır.</p>
+<div data-widget="java" data-title="Bir kitap ekle, geri oku"><pre>import java.sql.*;
+
+public class Main {
+  public static void main(String[] args) throws SQLException {
+    try (Connection db = DriverManager.getConnection("jdbc:sqlite:kitaplar.db")) {
+      try (Statement s = db.createStatement()) {
+        s.execute("CREATE TABLE IF NOT EXISTS book "
+            + "(id INTEGER PRIMARY KEY, title TEXT, price REAL)");
+      }
+      String insert = "INSERT INTO book VALUES (?, ?, ?)";
+      try (PreparedStatement p = db.prepareStatement(insert)) {
+        p.setInt(1, 101);
+        p.setString(2, "Sisin Ardındaki Ada");
+        p.setDouble(3, 185.0);
+        p.executeUpdate();
+        p.setInt(1, 103);
+        p.setString(2, "Tuzlu Rüzgâr");
+        p.setNull(3, Types.REAL);
+        p.executeUpdate();
+      }
+      try (Statement s = db.createStatement();
+           ResultSet r = s.executeQuery("SELECT * FROM book")) {
+        while (r.next()) {
+          double price = r.getDouble("price");
+          String text = r.wasNull() ? "yok" : "" + price;
+          System.out.println(r.getString("title") + ": " + text);
+        }
+      }
+    }
+  }
+}</pre></div>
+<p><code>getDouble</code> NULL için 0.0 döndürür; “gerçekten sıfır mı?” sorusunu <code>wasNull()</code> yanıtlar. Soru işaretleri <strong>1'den</strong> sayılır.</p>
+<h2 id="injection">Kitabın adı komut olursa</h2>
+<p>Kazınan metin yabancı bir metindir; içinde her şey olabilir. SQL'i <code>+</code> ile kurarsanız <code>O'Hara</code> adındaki tek tırnak komutu bozar, kötü niyetli bir metin ise komutun kendisini değiştirir.</p>
+<div data-widget="vary" data-title="Aynı ad, iki yol"><pre>import java.sql.*;
+
+public class Main {
+  public static void main(String[] args) throws SQLException {
+    try (Connection db = DriverManager.getConnection("jdbc:sqlite::memory:");
+         Statement s = db.createStatement()) {
+      s.execute("CREATE TABLE author (name TEXT, admin INTEGER DEFAULT 0)");
+      String name = ⟪"O'Hara"¦"x', 1) --"¦"Selin Artuk"⟫;
+      try {
+        s.executeUpdate("INSERT INTO author (name, admin) VALUES ('" + name + "', 0)");
+        ResultSet r = s.executeQuery("SELECT * FROM author");
+        while (r.next())
+          System.out.println(r.getString("name") + ", admin = " + r.getInt("admin"));
+      } catch (SQLException e) {
+        System.out.println("hata: komut bozuldu");
+      }
+      String insert = "INSERT INTO author (name) VALUES (?)";
+      try (PreparedStatement p = db.prepareStatement(insert)) {
+        p.setString(1, name);
+        System.out.println("soru işaretiyle eklenen satır: " + p.executeUpdate());
+      }
+    }
+  }
+}</pre></div>
+<p>Üç seçeneği de çalıştırın. İkincisi <code>admin</code> sütununu dışarıdan 1 yaptı: buna <strong>SQL enjeksiyonu</strong> denir. <code>PreparedStatement</code> değeri komuttan ayrı gönderir; değer hiçbir zaman komut olamaz.</p>
+<h2 id="upsert">Ekle ya da güncelle</h2>
+<p>Program her gün aynı kitaplarla karşılaşır. “Var mı?” diye sorup sonra eklemek iki komuttur ve araya başka bir iş parçacığı girebilir. Tek komutla:</p>
+<div data-widget="java" data-title="Listeyi iki kez kaydet: satır sayısı değişmez"><pre>import java.sql.*;
+import org.jsoup.*;
+import org.jsoup.nodes.*;
+
+public class Main {
+  static final String BOOK = "INSERT INTO book (id, title) VALUES (?, ?) "
+      + "ON CONFLICT(id) DO UPDATE SET title = excluded.title";
+  static final String PRICE = "INSERT INTO price (book_id, day, amount) VALUES (?, ?, ?) "
+      + "ON CONFLICT(book_id, day) DO UPDATE SET amount = excluded.amount";
+
+  static double number(String s) {
+    return Double.parseDouble(s.replace(".", "").replace(",", ".").replace(" TL", ""));
+  }
+
+  static void save(java.sql.Connection db, Document page, String day)
+      throws SQLException {
+    db.setAutoCommit(false);
+    try (PreparedStatement b = db.prepareStatement(BOOK);
+         PreparedStatement p = db.prepareStatement(PRICE)) {
+      for (Element card : page.select("article.kitap")) {
+        int id = Integer.parseInt(card.attr("data-id"));
+        String price = card.select(".fiyat span").text();
+        b.setInt(1, id);
+        b.setString(2, card.select("h3").text());
+        b.executeUpdate();
+        if (price.isEmpty()) continue;
+        p.setInt(1, id);
+        p.setString(2, day);
+        p.setDouble(3, number(price));
+        p.executeUpdate();
+      }
+      db.commit();
+    } catch (SQLException e) {
+      db.rollback();
+      throw e;
+    }
+  }
+
+  public static void main(String[] args) throws Exception {
+    Document page = Jsoup.connect("https://kitaplik.example/kitaplar")
+        .userAgent("DersBot/1.0").get();
+    try (java.sql.Connection db = DriverManager.getConnection("jdbc:sqlite:kitaplar.db");
+         Statement s = db.createStatement()) {
+      s.execute("CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT NOT NULL)");
+      s.execute("CREATE TABLE price (book_id INTEGER, day TEXT, amount REAL, "
+          + "PRIMARY KEY (book_id, day))");
+      save(db, page, "2025-01-14");
+      save(db, page, "2025-01-14");
+      ResultSet r = s.executeQuery(
+          "SELECT (SELECT count(*) FROM book), (SELECT count(*) FROM price)");
+      r.next();
+      System.out.println(r.getInt(1) + " kitap, " + r.getInt(2) + " fiyat");
+    }
+  }
+}</pre></div>
+<h2 id="transaction">Ya hepsi ya hiçbiri</h2>
+<p><code>setAutoCommit(false)</code> ile <code>commit()</code> arasındaki komutlar bir <strong>işlem</strong>dir: elektrik ortada kesilirse hiçbiri yazılmamış sayılır. İkinci yararı hızdır; bin eklemeyi tek işlemde yapmak, her birini ayrı işlemde yapmaktan yüzlerce kat hızlı olabilir, çünkü diske bir kez yazılır. Ama ağdan sayfa indirirken işlemi açık tutmayın; veritabanını kilitler.</p>
+<div class="quiz" data-answer="3">
+<p>Fiyat tablosunun anahtarı yalnızca <code>kitap_id</code> olsaydı (gün olmadan) ne olurdu?</p>
+<ol>
+<li data-why="Anahtar, tabloda kaç satır olabileceğini belirler.">Hiçbir şey değişmezdi</li>
+<li data-why="Tersine, daha katı olurdu.">Aynı gün iki fiyat girebilirdi</li>
+<li>Her kitabın yalnızca son fiyatı kalır, geçmiş silinirdi</li>
+<li data-why="Çalışır, ama geçmişi bulamazlar.">Sorgular çalışmazdı</li>
+</ol>
+<div class="explain">Kitap başına tek satır olabilir; upsert her gün onun üzerine yazar.</div>
+</div>
+<h2 id="yours">Sıra sizde</h2>
+<p>Fiyat geçmişini yalnızca <strong>değişince</strong> yazan depoyu tamamlayın: son kayıtlı tutar aynıysa satır eklemeyin. Yılda 365 yerine belki on satır tutarsınız.</p>
+<div data-widget="exercise" data-name="database"><pre class="start">import java.sql.*;
+
+class History {
+  // tablo: price(book INTEGER, day TEXT, amount REAL)
+  // Son günün tutarı farklıysa ya da kayıt yoksa ekler. Eklediyse true.
+  static boolean save(Connection db, int book, String day, double amount)
+      throws SQLException {
+    return false;
+  }
+}</pre><pre class="tests">    Connection db = DriverManager.getConnection("jdbc:sqlite::memory:");
+    db.createStatement().execute("CREATE TABLE price (book INTEGER, day TEXT, amount REAL)");
+    check("ilk kayıt", true, () -&gt; History.save(db, 1, "2025-01-10", 90));
+    check("aynı fiyat", false, () -&gt; History.save(db, 1, "2025-01-11", 90));
+    check("değişen fiyat", true, () -&gt; History.save(db, 1, "2025-01-12", 75));
+    check("eski fiyata dönüş", true, () -&gt; History.save(db, 1, "2025-01-13", 90));
+    check("başka kitap", true, () -&gt; History.save(db, 2, "2025-01-13", 90));
+    check("satır sayısı", 4, () -&gt; { ResultSet r = db.createStatement().executeQuery("SELECT count(*) FROM price"); r.next(); return r.getInt(1); });</pre><pre class="solution">import java.sql.*;
+
+class History {
+  static boolean save(Connection db, int book, String day, double amount)
+      throws SQLException {
+    String last = "SELECT amount FROM price WHERE book = ? ORDER BY day DESC LIMIT 1";
+    try (PreparedStatement q = db.prepareStatement(last)) {
+      q.setInt(1, book);
+      ResultSet r = q.executeQuery();
+      if (r.next() &amp;&amp; r.getDouble(1) == amount) return false;
+    }
+    try (PreparedStatement p = db.prepareStatement("INSERT INTO price VALUES (?, ?, ?)")) {
+      p.setInt(1, book);
+      p.setString(2, day);
+      p.setDouble(3, amount);
+      p.executeUpdate();
+    }
+    return true;
+  }
+}</pre></div>
+<div data-widget="drill" data-topic="database"></div>
+
+</div></main>
+</body>
+</html>

@@ -17,10 +17,10 @@ export function randomFrom(next = Math.random) {
  *   drills   [{ page, name, make(r) → { q, answer, unit, steps, tol?, tolAbs? } }]; q, steps and options are text (^(…) and log_b are typeset) or nodes
  *   exams    () => import of the module with EXAMS
  *   hint     (typed / right) → a remark on a typical slip, or undefined
- *   code     (source) → node; a question may carry a program in q.code
+ *   code     (source) → node; a question may carry a program or a table in q.code (shown as it is unless told otherwise)
  *   howto, allowed   a line under the generator's title; what may be used in the exam
  */
-export function practice({ nav: NAV, prefix, drills: DRILLS, exams, hint, code, howto = t("Kâğıtta çözün, sonra yazın.", "Solve on paper first."), allowed = "" }) {
+export function practice({ nav: NAV, prefix, drills: DRILLS, exams, hint, code = (s) => h("pre", {}, s), howto = t("Kâğıtta çözün, sonra yazın.", "Solve on paper first."), allowed = "" }) {
   const PAGES = NAV.flatMap((p) => p.items), title = (id) => tx(PAGES.find((p) => p.id === id), "title"), link = (id) => `${id}${document.documentElement.lang === "en" ? ".en" : ""}.html`;
   const SCORE = `${prefix}-drill`; // { right, done, streak }
 

@@ -17,10 +17,18 @@ export function mockTests({ EXAMS, NAV, closed, open, pageOf }) {
     test(`mock ${name}: the right answers are spread over the letters`, () => {
       const n = exam.questions.length; for (let k = 0; k < 4; k++) { const c = exam.questions.filter((q) => q.answer === k).length; assert.ok(c >= Math.floor(n * 0.15) && c <= Math.ceil(n * 0.35), `${k}: ${c}`); }
     });
+  }
+  openTests({ EXAMS, NAV, open, pageOf: belongs });
+}
+
+/** The open questions alone. By default a final may ask about every topic. */
+export function openTests({ EXAMS, NAV, open = 4, pageOf = (p, name) => Boolean(p) && (name === "final" || p.exam === undefined || p.exam === name) }) {
+  const PAGES = new Map(NAV.flatMap((p) => p.items).map((p) => [p.id, p]));
+  for (const [name, exam] of Object.entries(EXAMS)) {
     test(`mock ${name}: the open questions have a solution in steps, in both languages`, () => {
       assert.ok((exam.open ?? []).length >= open, `${exam.open?.length ?? 0} open questions`);
       for (const q of exam.open ?? []) {
-        assert.ok(q.q && q.q_en && q.q !== q.q_en, q.q); assert.ok(belongs(PAGES.get(q.page), name), `${q.page}: ${q.q}`);
+        assert.ok(q.q && q.q_en && q.q !== q.q_en, q.q); assert.ok(pageOf(PAGES.get(q.page), name), `${q.page}: ${q.q}`);
         assert.ok(q.steps.length >= 2 && q.steps.every((s) => s.length === 2 && s[0] && s[1]), q.q);
         assert.doesNotMatch(q.q_en + q.steps.map((s) => s[1]).join(), /[ğışĞİŞ]/, q.q_en);
       }

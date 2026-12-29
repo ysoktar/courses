@@ -1,4 +1,5 @@
 // The two mock exams: twenty questions each. The final covers the whole course, with the weight on topics 23–43.
+import { OPEN } from "./mock-open.js";
 const both = (o) => o.map((s) => (Array.isArray(s) ? s : [s, s]));
 const Q = (page, q, q_en, options, answer, why, why_en) => ({ page, q, q_en, options: both(options), answer, why, why_en });
 
@@ -48,3 +49,4 @@ export const EXAMS = {
     Q("agents", "Tomasello'ya göre insanı öbür büyük maymunlardan en çok ayıran nedir?", "For Tomasello, what sets humans apart most from other great apes?", [["bir amacı olması", "having a goal"], ["ortak (“biz”) failliği kurabilmesi", "forming a shared agency, a “we”"], ["geri bildirim kullanması", "using feedback"], ["seçenekler arasında karar vermesi", "deciding between options"]], 1, "Ötekiler maymunlarda da bulunur.", "The others are found in apes too."),
   ] },
 };
+for (const name of Object.keys(EXAMS)) Object.assign(EXAMS[name], OPEN[name]);

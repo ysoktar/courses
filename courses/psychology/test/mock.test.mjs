@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { EXAMS } from "../../../site/psychology/js/mock-data.js";
 import { NAV } from "../../../site/psychology/js/nav.js";
+import { openTests } from "../../../test/mocks.mjs";
 
 const PAGES = new Map(NAV.flatMap((p) => p.items).map((p) => [p.id, p]));
 for (const [name, exam] of Object.entries(EXAMS)) {
@@ -22,3 +23,4 @@ for (const [name, exam] of Object.entries(EXAMS)) {
 test("the final leans on the topics after the midterm", () => {
   assert.ok(EXAMS.final.questions.filter((q) => PAGES.get(q.page).exam === "final").length >= 15);
 });
+openTests({ EXAMS, NAV });

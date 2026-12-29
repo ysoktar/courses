@@ -1,0 +1,86 @@
+// The open questions of the mock exams; every step of a solution is one point.
+export const OPEN = {
+  midterm: { minutes: 100, open: [
+    { page: "linear", q: "\\(xy'+2y=6x\\) (x > 0), \\(y(1)=5\\) problemini çözün.", q_en: "Solve \\(xy'+2y=6x\\) (x > 0), \\(y(1)=5\\).",
+      steps: [
+        ["Standart biçim: \\(y'+\\frac2xy=6\\).", "Standard form: \\(y'+\\frac2xy=6\\)."],
+        ["\\(\\mu=e^{2\\ln x}=x^2\\), \\((x^2y)'=6x^2\\).", "\\(\\mu=e^{2\\ln x}=x^2\\), \\((x^2y)'=6x^2\\)."],
+        ["\\(x^2y=2x^3+c\\), \\(y=2x+\\frac c{x^2}\\).", "\\(x^2y=2x^3+c\\), \\(y=2x+\\frac c{x^2}\\)."],
+        ["\\(5=2+c\\), c = 3: \\(y=2x+\\frac3{x^2}\\).", "\\(5=2+c\\), c = 3: \\(y=2x+\\frac3{x^2}\\)."],
+      ] },
+    { page: "exact", q: "\\((2xy+3x^2)\\,dx+(x^2+ay)\\,dy=0\\) denkleminin her a için tam olduğunu gösterin; a = 4 için \\(y(1)=1\\) koşuluyla çözün.", q_en: "Show that \\((2xy+3x^2)\\,dx+(x^2+ay)\\,dy=0\\) is exact for every a; solve it for a = 4 with \\(y(1)=1\\).",
+      steps: [
+        ["\\(M_y=2x=N_x\\); a, x'e göre türevde kaybolur.", "\\(M_y=2x=N_x\\); a disappears in the derivative with respect to x."],
+        ["\\(F=x^2y+x^3+h(y)\\).", "\\(F=x^2y+x^3+h(y)\\)."],
+        ["\\(h'=4y\\), \\(h=2y^2\\).", "\\(h'=4y\\), \\(h=2y^2\\)."],
+        ["\\(x^2y+x^3+2y^2=4\\).", "\\(x^2y+x^3+2y^2=4\\)."],
+      ] },
+    { page: "existence", q: "Aşağıdaki iki durumda çözümün tek olup olmadığını teoremle açıklayın: \\(y'=\\sqrt{y}\\) için (a) y(0) = 0, (b) y(0) = 4. (a)'da iki farklı çözüm yazın.", q_en: "Use the theorem to say whether the solution of \\(y'=\\sqrt{y}\\) is unique for (a) y(0) = 0, (b) y(0) = 4. In (a) write two different solutions.",
+      steps: [
+        ["\\(\\frac{\\partial f}{\\partial y}=\\frac1{2\\sqrt y}\\): y = 0'da sürekli değil, y = 4 çevresinde sürekli.", "\\(\\frac{\\partial f}{\\partial y}=\\frac1{2\\sqrt y}\\): not continuous at y = 0, continuous near y = 4."],
+        ["(b) Teorem, 0'ın yakınında tek çözüm verir.", "(b) The theorem gives a unique solution near 0."],
+        ["(a) Teorem bir şey söylemez; y = 0 bir çözümdür.", "(a) The theorem says nothing; y = 0 is one solution."],
+        ["(a) \\(2\\sqrt y=x\\), yani \\(y=\\frac{x^2}4\\) (x ≥ 0) ikinci çözümdür.", "(a) \\(2\\sqrt y=x\\), so \\(y=\\frac{x^2}4\\) (x ≥ 0) is a second one."],
+      ] },
+    { page: "undetermined", q: "\\(y''-4y=8e^{2x}\\), \\(y(0)=0,\\;y'(0)=4\\) problemini çözün. Tahmininizi neden x ile çarptığınızı bir cümleyle yazın.", q_en: "Solve \\(y''-4y=8e^{2x}\\), \\(y(0)=0,\\;y'(0)=4\\). Say in one sentence why you multiplied your guess by x.",
+      steps: [
+        ["\\(r=\\pm2\\), \\(y_h=c_1e^{2x}+c_2e^{-2x}\\).", "\\(r=\\pm2\\), \\(y_h=c_1e^{2x}+c_2e^{-2x}\\)."],
+        ["\\(Ae^{2x}\\) homogen denklemi çözer, sol yanı 0 yapar; bu yüzden \\(Axe^{2x}\\).", "\\(Ae^{2x}\\) solves the homogeneous equation and makes the left side 0; hence \\(Axe^{2x}\\)."],
+        ["\\(y_p''-4y_p=4Ae^{2x}\\), A = 2.", "\\(y_p''-4y_p=4Ae^{2x}\\), A = 2."],
+        ["\\(c_1+c_2=0,\\;2c_1-2c_2+2=4\\): \\(c_1=\\frac12,\\;c_2=-\\frac12\\).", "\\(c_1+c_2=0,\\;2c_1-2c_2+2=4\\): \\(c_1=\\frac12,\\;c_2=-\\frac12\\)."],
+        ["\\(y=\\frac12e^{2x}-\\frac12e^{-2x}+2xe^{2x}\\).", "\\(y=\\frac12e^{2x}-\\frac12e^{-2x}+2xe^{2x}\\)."],
+      ] },
+    { page: "mixing", q: "100 litre suda 20 kg tuz var. 5 L/dk hızla saf su giriyor, karışım aynı hızla çıkıyor. Denklemi kurun, tuzun ne zaman 5 kg'a ineceğini bulun ve uzun vadede ne olacağını denklemi çözmeden söyleyin.", q_en: "100 litres of water hold 20 kg of salt. Pure water enters at 5 L/min and the mixture leaves at the same rate. Set up the equation, find when 5 kg of salt are left, and say without solving what happens in the long run.",
+      steps: [
+        ["Giren tuz 0, çıkan \\(5\\cdot\\frac Q{100}\\): \\(Q'=-\\frac Q{20}\\).", "Salt entering 0, leaving \\(5\\cdot\\frac Q{100}\\): \\(Q'=-\\frac Q{20}\\)."],
+        ["\\(Q=20e^{-t/20}\\).", "\\(Q=20e^{-t/20}\\)."],
+        ["\\(e^{-t/20}=\\frac14\\), \\(t=20\\ln4\\approx28\\) dk.", "\\(e^{-t/20}=\\frac14\\), \\(t=20\\ln4\\approx28\\) min."],
+        ["Denge Q = 0 ve Q > 0 iken Q′ < 0: tuz sıfıra yaklaşır; giren su saf olduğundan bu beklenir.", "The equilibrium is Q = 0 and Q′ < 0 for Q > 0: the salt goes to zero, as expected when pure water enters."],
+      ] },
+  ] },
+  final: { minutes: 110, open: [
+    { page: "real-eigenvalues", q: "\\(\\mathbf x'=\\begin{pmatrix}1&3\\\\1&-1\\end{pmatrix}\\mathbf x\\), \\(\\mathbf x(0)=(4,\\,0)\\) problemini çözün ve orijinin türünü söyleyin.", q_en: "Solve \\(\\mathbf x'=\\begin{pmatrix}1&3\\\\1&-1\\end{pmatrix}\\mathbf x\\), \\(\\mathbf x(0)=(4,\\,0)\\) and name the kind of the origin.",
+      steps: [
+        ["İz 0, determinant −4: \\(\\lambda=\\pm2\\).", "Trace 0, determinant −4: \\(\\lambda=\\pm2\\)."],
+        ["λ = 2: (3, 1); λ = −2: (1, −1).", "λ = 2: (3, 1); λ = −2: (1, −1)."],
+        ["\\(3c_1+c_2=4,\\;c_1-c_2=0\\): \\(c_1=c_2=1\\).", "\\(3c_1+c_2=4,\\;c_1-c_2=0\\): \\(c_1=c_2=1\\)."],
+        ["\\(x_1=3e^{2t}+e^{-2t},\\;x_2=e^{2t}-e^{-2t}\\).", "\\(x_1=3e^{2t}+e^{-2t},\\;x_2=e^{2t}-e^{-2t}\\)."],
+        ["İşaretler ters: eyer noktası, kararsız.", "Opposite signs: a saddle, unstable."],
+      ] },
+    { page: "complex-eigenvalues", q: "\\(A=\\begin{pmatrix}-1&-2\\\\2&-1\\end{pmatrix}\\) için faz resmini çizmeden tarif edin: türü, yönü, kararlılığı ve periyodu. Her birini neye bakarak söylediğinizi yazın.", q_en: "Describe the phase portrait of \\(A=\\begin{pmatrix}-1&-2\\\\2&-1\\end{pmatrix}\\) without drawing it: kind, direction, stability and period. Say what you look at for each.",
+      steps: [
+        ["\\(\\lambda=-1\\pm2i\\): karmaşık, yörüngeler döner (sarmal).", "\\(\\lambda=-1\\pm2i\\): complex, so the paths turn (a spiral)."],
+        ["Gerçel kısım −1 < 0: içe doğru, asimptotik kararlı.", "Real part −1 < 0: inwards, asymptotically stable."],
+        ["(1, 0)'da hız (−1, 2), yukarı: saat yönünün tersine.", "At (1, 0) the velocity is (−1, 2), upwards: counterclockwise."],
+        ["Bir dönüş \\(\\frac{2\\pi}2=\\pi\\) sürer.", "One turn takes \\(\\frac{2\\pi}2=\\pi\\)."],
+      ] },
+    { page: "step-functions", q: "\\(y''+y=u_\\pi(t)\\), \\(y(0)=1,\\;y'(0)=0\\) problemini Laplace ile çözün ve yanıtı t < π ile t ≥ π için ayrı ayrı yazın.", q_en: "Solve \\(y''+y=u_\\pi(t)\\), \\(y(0)=1,\\;y'(0)=0\\) with the Laplace transform, and write the answer separately for t < π and t ≥ π.",
+      steps: [
+        ["\\(Y=\\frac s{s^2+1}+\\frac{e^{-\\pi s}}{s(s^2+1)}\\).", "\\(Y=\\frac s{s^2+1}+\\frac{e^{-\\pi s}}{s(s^2+1)}\\)."],
+        ["\\(\\frac1{s(s^2+1)}=\\frac1s-\\frac s{s^2+1}\\), tersi \\(1-\\cos t\\).", "\\(\\frac1{s(s^2+1)}=\\frac1s-\\frac s{s^2+1}\\), with the inverse \\(1-\\cos t\\)."],
+        ["\\(y=\\cos t+u_\\pi(t)\\,[1-\\cos(t-\\pi)]\\).", "\\(y=\\cos t+u_\\pi(t)\\,[1-\\cos(t-\\pi)]\\)."],
+        ["\\(\\cos(t-\\pi)=-\\cos t\\): t < π için \\(\\cos t\\), t ≥ π için \\(1+2\\cos t\\). İkisi de t = π'de −1.", "\\(\\cos(t-\\pi)=-\\cos t\\): \\(\\cos t\\) for t < π, \\(1+2\\cos t\\) for t ≥ π. Both are −1 at t = π."],
+      ] },
+    { page: "power-series", q: "\\(y''-2xy'-2y=0\\) için x₀ = 0 çevresinde yineleme bağıntısını bulun ve y(0) = 1, y′(0) = 0 çözümünün ilk üç terimini yazın. Seri hangi x'lerde yakınsar?", q_en: "For \\(y''-2xy'-2y=0\\) find the recurrence about x₀ = 0 and write the first three terms of the solution with y(0) = 1, y′(0) = 0. For which x does the series converge?",
+      steps: [
+        ["\\((n+2)(n+1)a_{n+2}-2na_n-2a_n=0\\).", "\\((n+2)(n+1)a_{n+2}-2na_n-2a_n=0\\)."],
+        ["\\(a_{n+2}=\\frac{2a_n}{n+2}\\).", "\\(a_{n+2}=\\frac{2a_n}{n+2}\\)."],
+        ["\\(a_1=0\\), tekler sıfır; \\(a_2=1,\\;a_4=\\frac12\\): \\(y=1+x^2+\\frac{x^4}2+\\cdots\\) (bu, \\(e^{x^2}\\)'dir).", "\\(a_1=0\\), so the odd ones vanish; \\(a_2=1,\\;a_4=\\frac12\\): \\(y=1+x^2+\\frac{x^4}2+\\cdots\\) (this is \\(e^{x^2}\\))."],
+        ["P = 1'in kökü yok: her x için yakınsar.", "P = 1 has no zeros: it converges for every x."],
+      ] },
+    { page: "nonhomogeneous-systems", q: "\\(\\mathbf x'=\\begin{pmatrix}2&0\\\\0&-1\\end{pmatrix}\\mathbf x+\\begin{pmatrix}e^{2t}\\\\3\\end{pmatrix}\\) sisteminin genel çözümünü bulun. İlk bileşende t çarpanı neden çıkar?", q_en: "Find the general solution of \\(\\mathbf x'=\\begin{pmatrix}2&0\\\\0&-1\\end{pmatrix}\\mathbf x+\\begin{pmatrix}e^{2t}\\\\3\\end{pmatrix}\\). Why does a factor t appear in the first component?",
+      steps: [
+        ["Matris köşegen: denklemler birbirinden bağımsızdır, \\(x_1'=2x_1+e^{2t}\\) ve \\(x_2'=-x_2+3\\).", "The matrix is diagonal: the equations are independent, \\(x_1'=2x_1+e^{2t}\\) and \\(x_2'=-x_2+3\\)."],
+        ["\\((e^{-2t}x_1)'=1\\): \\(x_1=(t+c_1)e^{2t}\\).", "\\((e^{-2t}x_1)'=1\\): \\(x_1=(t+c_1)e^{2t}\\)."],
+        ["\\(x_2=3+c_2e^{-t}\\).", "\\(x_2=3+c_2e^{-t}\\)."],
+        ["Sağ yandaki üs 2, aynı zamanda bir özdeğerdir; çakışma t çarpanını getirir.", "The exponent 2 on the right side is also an eigenvalue; the overlap brings the factor t."],
+      ] },
+    { page: "frobenius", q: "\\(2x^2y''+3xy'-(1+x)y=0\\) için x = 0'ın düzgün tekil nokta olduğunu gösterin, indis denklemini çözün ve büyük köke ait serinin ilk iki terimini bulun.", q_en: "For \\(2x^2y''+3xy'-(1+x)y=0\\) show that x = 0 is a regular singular point, solve the indicial equation and find the first two terms of the series of the larger root.",
+      steps: [
+        ["\\(x\\cdot\\frac{3x}{2x^2}=\\frac32\\), \\(x^2\\cdot\\frac{-(1+x)}{2x^2}\\to-\\frac12\\): ikisi de sonlu, düzgün tekil.", "\\(x\\cdot\\frac{3x}{2x^2}=\\frac32\\), \\(x^2\\cdot\\frac{-(1+x)}{2x^2}\\to-\\frac12\\): both finite, regular singular."],
+        ["\\(r(r-1)+\\frac32r-\\frac12=0\\), \\(2r^2+r-1=0\\): \\(r=\\frac12,\\,-1\\).", "\\(r(r-1)+\\frac32r-\\frac12=0\\), \\(2r^2+r-1=0\\): \\(r=\\frac12,\\,-1\\)."],
+        ["\\([2(n+r)(n+r-1)+3(n+r)-1]\\,a_n=a_{n-1}\\).", "\\([2(n+r)(n+r-1)+3(n+r)-1]\\,a_n=a_{n-1}\\)."],
+        ["\\(r=\\frac12\\), n = 1: \\(\\left[\\frac32+\\frac92-1\\right]a_1=5a_1=a_0\\); \\(y=\\sqrt x\\left(1+\\frac x5+\\cdots\\right)\\).", "\\(r=\\frac12\\), n = 1: \\(\\left[\\frac32+\\frac92-1\\right]a_1=5a_1=a_0\\); \\(y=\\sqrt x\\left(1+\\frac x5+\\cdots\\right)\\)."],
+      ] },
+  ] },
+};

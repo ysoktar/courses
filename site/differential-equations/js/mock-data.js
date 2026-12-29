@@ -1,4 +1,5 @@
 // The two mock exams: twenty questions each, no calculator. The final leans on topics 26–39.
+import { OPEN } from "./mock-open.js";
 const both = (o) => o.map((s) => (Array.isArray(s) ? s : [s, s])), M = (s) => `\\(${s}\\)`;
 /** options: formulas (typeset) or [Turkish, English] */
 const Q = (page, q, q_en, options, answer, why, why_en) => ({ page, q, q_en, options: both(options.map((o) => (Array.isArray(o) ? o : M(o)))), answer, why, why_en });
@@ -50,3 +51,4 @@ export const EXAMS = {
     Q("fourier", "\\(f(x)=x^2\\) (−π < x < π) Fourier serisinde ne yoktur?", "What is missing from the Fourier series of \\(f(x)=x^2\\) (−π < x < π)?", [["sabit terim", "the constant term"], ["kosinüsler", "the cosines"], ["sinüsler", "the sines"], ["hiçbir şey", "nothing"]], 2, "x² çift fonksiyon: bₙ = 0.", "x² is even: bₙ = 0."),
   ] },
 };
+for (const name of Object.keys(EXAMS)) Object.assign(EXAMS[name], OPEN[name]);

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yanlılık, varyans ve aşırı öğrenme · Yapay Öğrenme</title>
+<meta name="description" content="Fazla basit ve fazla esnek modeller; genelleme ve model seçimi.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="bias-variance">
+<main><div class="content">
+
+<h1>Yanlılık, varyans ve aşırı öğrenme</h1>
+<p class="lead">Birkaç noktadan geçen bir eğri çizeceksiniz. Cetvelle düz bir çizgi çekerseniz noktaların kıvrımını kaçırırsınız; her noktadan geçen kıvrım kıvrım bir çizgi çekerseniz ölçüm hatalarını da kuralmış gibi kabul edersiniz. Bütün modeller bu iki hata arasında bir yer bulmaya çalışır.</p>
+<div class="callout goals"><ul>
+<li>Yetersiz öğrenme, aşırı öğrenme ve genellemeyi tanımlamak</li>
+<li>Eğitim ve doğrulama hatasına bakarak modelin hangi durumda olduğunu anlamak</li>
+<li>Aşırı öğrenmeyi önleyen yolları ve model seçme ilkelerini açıklamak</li>
+</ul></div>
+<h2 id="under-over">İki tür başarısızlık</h2>
+<p><strong>Yetersiz öğrenme</strong> (underfitting): model, verideki örüntüyü anlatamayacak kadar basittir. Eğri bir ilişkiyi düz çizgiyle anlatmaya çalışan model, daha çok veri verseniz de yanılır. Belirtisi, <em>hem</em> eğitim <em>hem</em> doğrulama hatasının yüksek olmasıdır.</p>
+<p><strong>Aşırı öğrenme</strong> (overfitting): model o kadar esnektir ki örüntünün yanında rastlantıları da öğrenir: ölçüm hataları, yanlış etiketler, yalnız bu örneklerde görülen tesadüfler. Bunlar yeni verilerde tekrarlanmaz. Belirtisi, eğitim hatası düşükken doğrulama hatasının yüksek olmasıdır.</p>
+<p><strong>Genelleme</strong> (generalization), aradığımız şeydir: aynı dağılımdan gelen ama eğitimde görülmemiş örneklerde de iyi çalışmak.</p>
+<div data-widget="fit"></div>
+<h2 id="bias-variance">Yanlılık ve varyans</h2>
+<p>Bu iki başarısızlığın arkasındaki nedenleri görmek için bir düşünce deneyi yapalım. Aynı kaynaktan 100 farklı eğitim kümesi toplayıp aynı tür modeli her birinde eğittiğimizi varsayın. Elimizde 100 farklı eğri olur.</p>
+<ul><li><strong>Yanlılık</strong> (bias): bu 100 eğrinin <em>ortalaması</em> gerçek eğriden ne kadar uzakta? Düz çizgiler eğri bir ilişkiyi ortalamada da yakalayamaz; yanlılıkları büyüktür. Nedeni, modelin baştan yaptığı kısıtlayıcı varsayımdır.</li><li><strong>Varyans</strong> (variance): eğriler <em>birbirinden</em> ne kadar farklı? 9. dereceden bir polinom, noktalar biraz oynadığında bambaşka bir şekil alır; varyansı büyüktür. Nedeni, modelin eldeki örneklere aşırı duyarlı olmasıdır.</li></ul>
+<div class="formula"><div class="formula-name">Beklenen karesel hatanın üç parçası</div>
+\[\text{hata} = \text{yanlılık}^2 + \text{varyans} + \text{giderilemez gürültü}\]
+</div>
+<p>Model karmaşıklığı arttıkça yanlılık azalır, varyans artar. Toplam hata önce düşer, sonra yükselir; en iyi model çukurun dibindedir. Son terim verinin kendi rastgeleliğidir ve hiçbir model onu azaltamaz.</p>
+<figure class="draw">
+<svg viewBox="0 0 580 260" role="img" aria-label="Karmaşıklık arttıkça yanlılık, varyans ve toplam hata"><path d="M60 20V220H540" stroke="var(--text-2)" stroke-width="1.6" fill="none"/><path d="M248.6 140.75303264760944V220" stroke="var(--border-strong)" stroke-dasharray="4 4"/><path d="M60.0 77.5L67.7 85.6L75.3 93.2L83.0 100.4L90.7 107.2L98.3 113.5L106.0 119.5L113.7 125.1L121.3 130.4L129.0 135.4L136.7 140.2L144.3 144.6L152.0 148.8L159.7 152.7L167.3 156.4L175.0 159.9L182.7 163.2L190.3 166.3L198.0 169.2L205.7 171.9L213.3 174.5L221.0 176.9L228.7 179.2L236.3 181.4L244.0 183.4L251.7 185.3L259.3 187.1L267.0 188.8L274.7 190.4L282.3 191.9L290.0 193.4L297.7 194.7L305.3 196.0L313.0 197.1L320.7 198.3L328.3 199.3L336.0 200.3L343.7 201.2L351.3 202.1L359.0 202.9L366.7 203.7L374.3 204.4L382.0 205.1L389.7 205.8L397.3 206.4L405.0 207.0L412.7 207.5L420.3 208.0L428.0 208.5L435.7 209.0L443.3 209.4L451.0 209.8L458.7 210.2L466.3 210.5L474.0 210.9L481.7 211.2L489.3 211.5L497.0 211.8L504.7 212.0L512.3 212.3L520.0 212.5" stroke="#2f7fc4" stroke-width="2.2" fill="none"/><path d="M60.0 214.4L67.7 214.4L75.3 214.4L83.0 214.4L90.7 214.3L98.3 214.3L106.0 214.1L113.7 214.0L121.3 213.8L129.0 213.5L136.7 213.3L144.3 212.9L152.0 212.5L159.7 212.1L167.3 211.6L175.0 211.0L182.7 210.4L190.3 209.7L198.0 209.0L205.7 208.1L213.3 207.2L221.0 206.2L228.7 205.2L236.3 204.1L244.0 202.8L251.7 201.5L259.3 200.1L267.0 198.7L274.7 197.1L282.3 195.5L290.0 193.7L297.7 191.9L305.3 189.9L313.0 187.9L320.7 185.7L328.3 183.5L336.0 181.1L343.7 178.7L351.3 176.1L359.0 173.4L366.7 170.6L374.3 167.7L382.0 164.7L389.7 161.5L397.3 158.3L405.0 154.9L412.7 151.4L420.3 147.8L428.0 144.0L435.7 140.1L443.3 136.1L451.0 132.0L458.7 127.7L466.3 123.3L474.0 118.8L481.7 114.1L489.3 109.3L497.0 104.4L504.7 99.3L512.3 94.0L520.0 88.6" stroke="#d2662b" stroke-width="2.2" fill="none"/><path d="M60 194.1H520" stroke="var(--text-2)" stroke-width="1.5" stroke-dasharray="6 5"/><path d="M60.0 46.1L67.7 54.2L75.3 61.8L83.0 68.9L90.7 75.6L98.3 81.9L106.0 87.7L113.7 93.2L121.3 98.3L129.0 103.1L136.7 107.5L144.3 111.6L152.0 115.4L159.7 118.9L167.3 122.1L175.0 125.0L182.7 127.7L190.3 130.1L198.0 132.2L205.7 134.1L213.3 135.8L221.0 137.3L228.7 138.5L236.3 139.5L244.0 140.4L251.7 141.0L259.3 141.4L267.0 141.6L274.7 141.6L282.3 141.5L290.0 141.2L297.7 140.7L305.3 140.0L313.0 139.1L320.7 138.1L328.3 136.9L336.0 135.5L343.7 134.0L351.3 132.3L359.0 130.4L366.7 128.4L374.3 126.3L382.0 123.9L389.7 121.4L397.3 118.8L405.0 116.0L412.7 113.0L420.3 109.9L428.0 106.6L435.7 103.2L443.3 99.6L451.0 95.9L458.7 92.0L466.3 88.0L474.0 83.8L481.7 79.4L489.3 74.9L497.0 70.2L504.7 65.4L512.3 60.4L520.0 55.3" stroke="var(--accent)" stroke-width="2.4" fill="none"/><text x="150" y="58" text-anchor="start" font-weight="700">toplam hata</text><text x="82" y="142" text-anchor="start">yanlılık²</text><text x="474" y="150" text-anchor="start">varyans</text><text x="528" y="198.1" text-anchor="start" class="mut">gürültü</text><text x="248.6" y="238" text-anchor="middle" font-weight="700">en iyi</text><text x="300" y="255" text-anchor="middle" class="mut">model karmaşıklığı →</text><text x="48" y="24" text-anchor="end" class="mut">hata</text></svg>
+<figcaption>Yanlılık düşerken varyans yükselir; toplamları bir çukur oluşturur. Gürültü çizgisi hiçbir modelle aşağı inmez.</figcaption>
+</figure>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Yetersiz öğrenme</th><th>Dengeli</th><th>Aşırı öğrenme</th></tr></thead><tbody><tr><td>Yanlılık / varyans</td><td>yüksek / düşük</td><td>ikisi de makul</td><td>düşük / yüksek</td></tr><tr><td>Eğitim hatası</td><td>yüksek</td><td>düşük</td><td>çok düşük</td></tr><tr><td>Doğrulama hatası</td><td>yüksek</td><td>eğitime yakın</td><td>eğitimden çok yüksek</td></tr><tr><td>KNN'de</td><td>çok büyük K</td><td>doğrulamayla seçilen K</td><td>K = 1</td></tr><tr><td>Karar ağacında</td><td>1–2 seviyelik ağaç</td><td>budanmış ağaç</td><td>her yaprakta tek örnek</td></tr></tbody></table></div>
+<h2 id="detect">Teşhis ve tedavi</h2>
+<p>Aşırı öğrenme olup olmadığını tek bir sayıya bakarak söyleyemezsiniz; iki hatayı karşılaştırmanız gerekir. Eğitim hatası %2, doğrulama hatası %15 ise aradaki fark aşırı öğrenmeyi gösterir. Eğitim %14, doğrulama %15 ise sorun yetersiz öğrenmedir: model eğitim verisini bile öğrenememiştir ve ona daha çok veri vermek işe yaramaz.</p>
+<ul><li><strong>Aşırı öğrenmeye karşı:</strong> daha çok eğitim verisi toplamak; modeli basitleştirmek (daha büyük K, daha sığ ağaç, daha küçük ağ); ilgisiz öznitelikleri çıkarmak; karmaşıklığa ceza eklemek (düzenlileştirme, regularization); eğitimi erken durdurmak; hiperparametreleri çapraz doğrulamayla seçmek.</li><li><strong>Yetersiz öğrenmeye karşı:</strong> daha esnek bir model seçmek; daha anlamlı öznitelikler eklemek; cezayı azaltmak; daha uzun eğitmek.</li></ul>
+<h2 id="selection">Model seçerken üç ilke</h2>
+<ul><li><strong>Ockham'ın usturası:</strong> aynı başarıyı gösteren iki modelden basit olanı seçin. Basit modelin aynı sonuca rastlantıyla ulaşma payı daha azdır; ayrıca daha hızlı ve daha kolay açıklanır.</li><li><strong>Bedava öğle yemeği yok</strong> (No Free Lunch): olası <em>bütün</em> problemlerin ortalamasında hiçbir sınıflandırıcı ötekinden iyi değildir. Bir yöntem, varsayımı probleme uyduğu için iyi çalışır. Bu yüzden “en iyi algoritma” sorusunun cevabı hangi veriden söz ettiğimize bağlıdır.</li><li><strong>Veri miktarına göre güç:</strong> önce basit modelleri deneyin, veri çoğaldıkça daha güçlü modellere geçin.</li></ul>
+<p>Son ilke derin öğrenme için özellikle önemlidir. Klasik (sığ) yöntemlerde öznitelikleri biz hazırlarız; iyi öznitelik ve basit bir model az veriyle iyi sonuç verebilir. Derin ağlar öznitelikleri ham veriden kendileri çıkarır, ama bunun için çok sayıda örneğe ihtiyaç duyarlar. Birkaç yüz satırlık bir tabloda derin ağ çoğu zaman yanlış seçimdir.</p>
+<div class="quiz" data-answer="2">
+<p>Bir modelin eğitim hatası %21, doğrulama hatası %22. Ne yapılmalı?</p>
+<ol>
+<li data-why="İki hata zaten birbirine yakın: varyans sorunu yok, veri eklemek az şey değiştirir.">Daha çok eğitim verisi toplamak</li>
+<li>Daha esnek bir model ya da daha iyi öznitelikler denemek</li>
+<li data-why="Bu aşırı öğrenmeye karşı yapılır; burada hatayı daha da artırır.">Modeli basitleştirmek</li>
+</ol>
+<div class="explain">Eğitim hatası da yüksek: model örüntüyü anlatamıyor. Bu yüksek yanlılıktır ve çaresi modele daha fazla ifade gücü vermektir.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>Polinom derecesi 1, 3, 5, 9 için eğitim hatası 40, 12, 9, 1; doğrulama hatası 43, 15, 14, 38. (a) Hangi derece seçilir? (b) 1 ile 9'un tanısı ne? (c) Derece 3 ile 5 arasında neden 3 de savunulabilir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Doğrulama hatası en küçük olan 5. (b) 1: iki hata da yüksek ve yakın, yetersiz öğrenme (yanlılık). 9: eğitim 1, doğrulama 38, aşırı öğrenme (varyans). (c) 15 ile 14 arasındaki fark başka bir bölmede tersine dönebilir; başarılar bu kadar yakınken daha yalın model daha az parametreyle aynı işi yapar.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Çizim</p>
+<p>Eğitim ve doğrulama hatasını, eğitim örneği sayısına göre çizin: bir kez aşırı öğrenen, bir kez yetersiz öğrenen model için. Hangisinde daha çok veri toplamak işe yarar?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Aşırı öğrenende eğitim hatası aşağıda, doğrulama hatası yukarıdadır; veri arttıkça doğrulama iner, eğitim biraz çıkar ve ara kapanır: veri <strong>işe yarar</strong>. Yetersiz öğrenende iki eğri kısa sürede yüksek bir düzeyde birleşir ve yatay gider: daha çok veri aynı yetersiz modele aynı hatayı yaptırır, modeli esnetmek gerekir.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hypotheses and Find-S · Machine Learning</title>
+<meta name="description" content="Widening a rule from yes/no examples, starting with the most specific one.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="find-s">
+<main><div class="content">
+
+<h1>Hypotheses and Find-S</h1>
+<p class="lead">On some days Deniz goes cycling, on others not. Looking at the weather of a few days, can we find a rule for “on which days does Deniz cycle?” This small question shows that learning is really a <em>search</em> among possible rules.</p>
+<div class="callout goals"><ul>
+<li>write a concept as a yes/no function and a hypothesis as a list of conditions</li>
+<li>count the instance space and the hypothesis space</li>
+<li>run Find-S by hand and name its limits</li>
+</ul></div>
+<h2 id="concept">Concept and hypothesis</h2>
+<p>A <strong>concept</strong> picks out some members of a larger set: the concept “bird” picks the birds among all animals. We can think of it as a function \(c(x)\) that says 1 (yes) or 0 (no) for each member. <strong>Concept learning</strong> means trying to find this function from a few examples labelled yes and no. In our example each day is described by four features:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Day</th><th>Sky</th><th>Temperature</th><th>Wind</th><th>Road</th><th>Cycling</th></tr></thead><tbody><tr><td>1</td><td>clear</td><td>mild</td><td>weak</td><td>dry</td><td>yes</td></tr><tr><td>2</td><td>clear</td><td>mild</td><td>strong</td><td>dry</td><td>yes</td></tr><tr><td>3</td><td>rainy</td><td>cold</td><td>strong</td><td>wet</td><td>no</td></tr><tr><td>4</td><td>clear</td><td>mild</td><td>strong</td><td>wet</td><td>yes</td></tr></tbody></table></div>
+<p>We also have to choose the form of the rule we look for. The simplest choice is to join conditions with “and”. A <strong>hypothesis</strong> has one condition per feature, and a condition is one of three things:</p>
+<ul><li>a particular value: Road = dry</li><li>“?”: any value of this feature is accepted</li><li>“∅”: no value is accepted</li></ul>
+<p>For instance ⟨clear, ?, ?, dry⟩ says “cycles if the sky is clear <em>and</em> the road is dry; temperature and wind do not matter”. ⟨?, ?, ?, ?⟩ says yes to every day; a hypothesis with a ∅ in it says yes to no day at all, because no day can meet that condition.</p>
+<h2 id="count">How large is the search space?</h2>
+<p>The sky has 3 values and the other features 2 each. So:</p>
+<ul><li><strong>Different days:</strong> \(3 \cdot 2 \cdot 2 \cdot 2 = 24\).</li><li><strong>Hypotheses written differently:</strong> each feature has its own values plus “?” and “∅”: \(5 \cdot 4 \cdot 4 \cdot 4 = 320\).</li><li><strong>Hypotheses with a different meaning:</strong> all hypotheses with at least one ∅ say the same thing (“no day”), so they count as one. Those without ∅ number \(4 \cdot 3 \cdot 3 \cdot 3 = 108\). Together \(1 + 108 = 109\).</li></ul>
+<p>Learning means searching among these 109 rules for one that fits the examples. Here we could try them all, but the space multiplies with every added feature. So we need an order that organizes the search.</p>
+<h2 id="order">From general to specific</h2>
+<p>If \(h_2\) says yes to every instance to which \(h_1\) says yes, then \(h_2\) is <strong>more general</strong> than \(h_1\) (or equal to it):</p>
+<div class="formula"><div class="formula-name">More general than</div>
+\[h_2 \ge_g h_1 \iff \forall x:\; h_1(x) = 1 \Rightarrow h_2(x) = 1\]
+</div>
+<p>⟨clear, ?, ?, ?⟩ is more general than ⟨clear, mild, ?, ?⟩: the second asks for one more condition and so says yes to fewer days. Not every pair can be compared: neither of ⟨clear, ?, ?, ?⟩ and ⟨?, mild, ?, ?⟩ contains the other (only the first accepts a clear cold day, only the second a cloudy mild one). That is why this is called a <em>partial</em> order.</p>
+<h2 id="find-s">The Find-S algorithm</h2>
+<p>Find-S starts from the most specific hypothesis, “say yes to no day”, and widens it only when it must. When a positive example comes, every condition that makes the hypothesis reject it is relaxed by the <em>smallest</em> change that accepts the example. Negative examples change nothing.</p>
+<div class="callout example" data-label="The four days of the table">
+<ol><li>Start: \(h = \) ⟨∅, ∅, ∅, ∅⟩.</li><li>Day 1 (yes): no condition holds. The smallest widening after ∅ is the value of the day itself: ⟨clear, mild, weak, dry⟩.</li><li>Day 2 (yes): only the wind does not fit. The only condition that accepts both “weak” and “strong” is “?”: ⟨clear, mild, ?, dry⟩.</li><li>Day 3 (no): skipped, the hypothesis stays. It already says “no” to this day.</li><li>Day 4 (yes): the road does not fit and becomes “?”: ⟨clear, mild, ?, ?⟩.</li></ol>
+<p>Result: “Deniz cycles if it is clear and mild.”</p>
+</div>
+<p>Ignoring negative examples looks like a mistake at first. The reason is this: assume that the true concept is in our hypothesis space and that the data has no errors. \(h\) is the <em>most specific</em> hypothesis that covers the positive examples; the true concept covers them too, so it is as general as \(h\) or more. If the true concept does not cover a negative example, then \(h\), which is narrower, does not cover it either. So under these two assumptions a negative example would never change \(h\).</p>
+<h2 id="limits">What Find-S cannot do</h2>
+<ul><li><strong>It gives one answer and does not say whether there are others.</strong> ⟨clear, ?, ?, ?⟩ fits the four days above just as well; Find-S does not tell us.</li><li><strong>There is no reason why the most specific hypothesis should be the best.</strong> The most general one, or one in between, might be better.</li><li><strong>It does not notice wrong data.</strong> A single day marked “yes” by mistake makes the hypothesis too wide. And because it never looks at negative examples, it cannot see the contradiction that results.</li></ul>
+<p>The first gap is closed by keeping <em>all</em> hypotheses that fit the data instead of one. That is what the <a href="version-space.en.html">version space</a> does.</p>
+<div class="quiz" data-answer="2">
+<p>If a fifth day (clear, cold, weak, dry, <strong>yes</strong>) arrives, what is the hypothesis of Find-S?</p>
+<ol>
+<li data-why="This hypothesis says no to the new day, because the day is cold.">⟨clear, mild, ?, ?⟩</li>
+<li>⟨clear, ?, ?, ?⟩</li>
+<li data-why="The sky is clear on all positive days; there is no reason to relax that condition.">⟨?, ?, ?, ?⟩</li>
+</ol>
+<div class="explain">Only the temperature condition fails. The smallest widening that accepts both “mild” and “cold” is “?”; the other conditions stay.</div>
+</div>
+<div data-widget="drill" data-topic="find-s"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>The features are cover (hard, soft), genre (novel, poetry, history) and size (pocket, large). Positive: (hard, novel, pocket), (soft, novel, pocket). Negative: (hard, history, pocket). Write the hypothesis of Find-S after each example and state the result as a sentence.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Start ⟨∅, ∅, ∅⟩ → ⟨hard, novel, pocket⟩ → the cover differs, so ⟨?, novel, pocket⟩. The negative example is skipped (the hypothesis says no to it anyway). The result: “likes pocket-size novels, the cover does not matter”.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>A student generalizes on the negative example too and gets ⟨?, ?, pocket⟩ in the question above. What is the mistake, and which example does this hypothesis get wrong?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Find-S widens only in order to cover a positive example. Widened to cover the negative one, the hypothesis says “yes” to (hard, history, pocket) as well and gets the negative example wrong.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

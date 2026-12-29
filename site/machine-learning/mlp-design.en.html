@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Designing a network by hand · Machine Learning</title>
+<meta name="description" content="Building logical expressions and regions of the plane from neurons.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="mlp-design">
+<main><div class="content">
+
+<h1>Designing a network by hand</h1>
+<p class="lead">The best way to understand what the hidden layers of a network do is to choose the weights yourself once. On this page you first build the gates “and”, “or” and “at least K” from a single neuron, and then combine them into networks that recognize any logical expression or any region of the plane.</p>
+<div class="callout goals"><ul>
+<li>write weights and a threshold for a given AND / OR expression</li>
+<li>turn any logical expression into a two-layer network</li>
+<li>build a network that recognizes regions bounded by lines</li>
+<li>correct the thresholds when the hidden layer uses sign instead of step</li>
+</ul></div>
+<h2 id="gate">One neuron: a gate</h2>
+<p>Let the inputs be 0 or 1 and let the neuron return 1 when the weighted sum exceeds a threshold: 1 if \(\sum w_ix_i > T\), otherwise 0. (Written with a bias, \(w_0 = -T\).) In drawings the weight stands on the arrow and the threshold in the circle.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Gate</th><th>Weights</th><th>Threshold T</th><th>Why?</th></tr></thead><tbody><tr><td>AND of N inputs</td><td>all 1</td><td>\(N - 0.5\)</td><td>the sum is N only if all are 1</td></tr><tr><td>OR of N inputs</td><td>all 1</td><td>0.5</td><td>a single 1 is enough</td></tr><tr><td>At least K are 1</td><td>all 1</td><td>\(K - 0.5\)</td><td>the sum counts the 1s</td></tr><tr><td>NOT</td><td>−1</td><td>−0.5</td><td>\(0 > -0.5\), \(-1 < -0.5\)</td></tr></tbody></table></div>
+<p>Placing the threshold halfway between integers avoids the question “what if they are equal?” For negated inputs the general rule is: make the weight \(-1\) instead of \(+1\). With \(p\) plain and \(q\) negated inputs:</p>
+<div class="formula"><div class="formula-name">AND and OR neurons (\(p\) plain, \(q\) negated inputs)</div>
+\[\text{AND:}\; T = p - 0.5 \qquad\qquad \text{OR:}\; T = 0.5 - q\]
+</div>
+<p>The reason: when the AND holds, the plain inputs add \(p\) and the negated ones (being 0) subtract nothing; the sum is \(p\). If any condition fails, the sum drops by at least 1. The only case in which the OR is false has the plain inputs at 0 and the negated ones at 1; the sum is \(-q\). As soon as one condition holds, it is at least \(-q + 1\).</p>
+<div data-widget="neuron"></div>
+<h2 id="expression">Two layers: any logical expression</h2>
+<div class="callout example" data-label="(x₁ ∧ ¬x₂) ∨ (¬x₃ ∧ x₄ ∧ x₅)">
+<p>Each bracket is an AND, with an OR outside. We give every bracket a hidden neuron and the OR the output neuron.</p>
+<ul><li>\(h_1 = x_1 \wedge \neg x_2\): weights \(x_1{:}\,1\), \(x_2{:}\,-1\); \(p = 1\), \(T = 0.5\).</li><li>\(h_2 = \neg x_3 \wedge x_4 \wedge x_5\): weights \(-1, 1, 1\); \(p = 2\), \(T = 1.5\).</li><li>Output \(h_1 \vee h_2\): weights \(1, 1\); \(T = 0.5\).</li></ul>
+<p>Inputs that do not occur in a bracket have weight 0, or the arrow is simply not drawn.</p>
+</div>
+<p>If the brackets contain ORs and the outside is an AND, the roles change: the hidden neurons are ORs, the output an AND. For \((x_1 \vee \neg x_2) \wedge (x_3 \vee x_4)\) the threshold of \(h_1\) is \(0.5 - 1 = -0.5\), that of \(h_2\) 0.5, that of the output \(2 - 0.5 = 1.5\). A single variable may be wired directly to the output and needs no hidden neuron; if every arrow has to go to the next layer, insert a neuron that passes it on (\(w = 1\), \(T = 0.5\)).</p>
+<p>If you have a <strong>truth table</strong> instead of an expression, write an AND neuron for every row whose output is 1 (inputs that are 1 in that row plain, those that are 0 negated) and join them with an OR. In this way every Boolean function can be built with one hidden layer; the price is one hidden neuron for each 1.</p>
+<div data-widget="boolmlp"></div>
+<h2 id="regions">Regions of the plane</h2>
+<p>When the inputs are real numbers, every hidden neuron says on which side of a line we are. A region is the intersection of certain sides, that is, an AND.</p>
+<p>The <em>inside</em> of the triangle with corners \((0,0), (4,0), (0,4)\) is given by three conditions: \(x_1 > 0\), \(x_2 > 0\) and \(4 - x_1 - x_2 > 0\). We find the equation of a side from two corners and set the sign by trying a point inside: for \((1,1)\) we get \(4 - 1 - 1 = 2 > 0\), the right side.</p>
+<figure class="draw">
+<svg viewBox="0 0 540 310" role="img" aria-label="A triangle bounded by three lines"><path d="M126 234L302 234L126 58z" fill="var(--accent)" fill-opacity="0.2"/><path d="M126 295.6L126 5.199999999999989" stroke="var(--text)" stroke-width="2"/><path d="M64.4 234L363.6 234" stroke="var(--text)" stroke-width="2"/><path d="M73.2 5.199999999999989L359.2 291.2" stroke="var(--text)" stroke-width="2"/><circle cx="126" cy="234" r="4.5" fill="var(--text)"/><text x="118" y="252" text-anchor="end" class="mut">(0, 0)</text><circle cx="302" cy="234" r="4.5" fill="var(--text)"/><text x="310" y="224" text-anchor="start" class="mut">(4, 0)</text><circle cx="126" cy="58" r="4.5" fill="var(--text)"/><text x="118" y="62" text-anchor="end" class="mut">(0, 4)</text><text x="134" y="26" text-anchor="start">x₁ = 0</text><text x="369.6" y="239" text-anchor="start">x₂ = 0</text><text x="231.6" y="149.6" text-anchor="start">4 − x₁ − x₂ = 0</text><text x="176.6" y="187.4" text-anchor="middle" font-weight="700">1 1 1</text><text x="258" y="106.39999999999998" text-anchor="start" font-weight="700">1 1 0</text><text x="90.8" y="146" text-anchor="middle" font-weight="700">0 1 1</text><text x="214" y="269.2" text-anchor="middle" font-weight="700">1 0 1</text><text x="90.8" y="275.8" text-anchor="middle" font-weight="700">0 0 1</text></svg>
+<figcaption>The numbers are the code (h₁, h₂, h₃): which side of each line we are on. Only inside the triangle are all three 1.</figcaption>
+</figure>
+<ul><li>Hidden layer (step): \(h_1 = [x_1 > 0]\), \(h_2 = [x_2 > 0]\), \(h_3 = [4 - x_1 - x_2 > 0]\).</li><li>Inside the triangle: the AND of all three, \(w = (1,1,1)\), \(T = 2.5\).</li><li><em>Outside</em> the triangle: “at least one is 0”, the negation of the AND. \(w = (-1,-1,-1)\), \(T = -2.5\).</li></ul>
+<p>Extended, the three lines cut the plane into 7 regions, and each has its own code (h₁, h₂, h₃); the eighth code (0, 0, 0) never occurs, because \(x_1 + x_2 \ge 4\) is impossible with \(x_1 \le 0\) and \(x_2 \le 0\). If you want several regions together, take an AND neuron for each region and then the OR of these. That means a second hidden layer:</p>
+\[\text{lines} \;\to\; \text{regions (AND)} \;\to\; \text{union (OR)}\]
+<div data-widget="regions"></div>
+<h2 id="sign">If the hidden layer uses sign</h2>
+<p>The sign function returns −1 instead of 0. So the sums and thresholds of the next layer change. For an AND of \(m\) conditions the sum is \(m\) if all hold and \(m - 2\) if one fails: the threshold is the number in between. For an OR it is \(-m\) if none holds and \(-m + 2\) if one does.</p>
+<div class="formula"><div class="formula-name">Neurons with inputs ±1 (\(m\) conditions; weight −1 if negated)</div>
+\[\text{AND:}\; T = m - 1 \qquad\qquad \text{OR:}\; T = -m + 1\]
+</div>
+<p>For the inside of the triangle \(T = 2\); for the outside \(w = (-1,-1,-1)\) and \(T = -2\). Negated conditions do not change the threshold, because \(-1 \cdot (-1) = +1\) counts like a condition that holds.</p>
+<h2 id="exactly">“Exactly K” and XOR</h2>
+<p>That <em>exactly</em> \(K\) of \(N\) inputs are 1 means that “at least \(K\)” is true and “at least \(K+1\)” is false. Two hidden neurons are enough:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Number of 1s &lt; K</th><th>= K</th><th>&gt; K</th></tr></thead><tbody><tr><td>\(h_1\): \(\sum x_i > K - 0.5\)</td><td>0</td><td>1</td><td>1</td></tr><tr><td>\(h_2\): \(\sum x_i > K + 0.5\)</td><td>0</td><td>0</td><td>1</td></tr><tr><td>\(h_1 - h_2\)</td><td>0</td><td><strong>1</strong></td><td>0</td></tr></tbody></table></div>
+<p>The output neuron with \(w = (1, -1)\) and \(T = 0.5\) returns 1 only in the middle case. If the hidden layer uses sign, the difference is 0, 2, 0 and we take \(T = 1\). XOR is “exactly one of two inputs”, the same network with \(N = 2\), \(K = 1\): the thresholds are 0.5 and 1.5. Geometrically the two hidden neurons draw two parallel lines, and the answer is the strip between them. That is what a single line could not do.</p>
+<h2 id="points">Separating given points</h2>
+<p>Given points in two colours, proceed like this: enclose one colour in a region with as few lines as possible; write the equation of each line and make the side you want positive; add the AND of the region and, for several regions, their OR; finally send every point through the network to check. Do not skip the last step: the most common mistake is a line with the wrong sign, and trying one point reveals it.</p>
+<div class="quiz" data-answer="3">
+<p>What are the weights and the threshold of a single neuron for \(\neg x_1 \vee \neg x_2 \vee x_3\)? (inputs 0/1)</p>
+<ol>
+<li data-why="For (0, 0, 0) the sum is 0 and the neuron returns 0, but the expression is true.">\(w = (-1, -1, 1),\; T = 0.5\)</li>
+<li data-why="The sum is at most 1; the neuron never fires.">\(w = (-1, -1, 1),\; T = 2.5\)</li>
+<li>\(w = (-1, -1, 1),\; T = -1.5\)</li>
+</ol>
+<div class="explain">With \(q = 2\), \(T = 0.5 - 2 = -1.5\). The expression is false only for \((1, 1, 0)\), where the sum is \(-2\).</div>
+</div>
+<div data-widget="drill" data-topic="mlp-design"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>Inputs are 0/1. Build “1 if the majority of three inputs is 1” with a single neuron. Try the same for “1 if all inputs are equal”; if one neuron is not enough, show why and use two layers.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Majority: weights 1, 1, 1, \(T = 1.5\). “All equal”: 1 is wanted when the number of 1s is 0 or 3 and 0 when it is 1 or 2, but the sum crosses a single threshold in one direction only. (Different weights do not help: (0,0,0) and (1,1,1) want 1, those in between 0.) Two layers: \(h_1\) = AND (1, 1, 1), \(T = 2.5\); \(h_2\) = all 0, (−1, −1, −1), \(T = -0.5\); output OR (1, 1), \(T = 0.5\).</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>For \(\neg x_1 \vee \neg x_2\) a student wrote the weights (−1, −1) and the threshold 0.5. Try the four inputs and correct the threshold.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The sums are 0, −1, −1, −2; none exceeds 0.5, and the output is always 0. Only (1, 1) should give 0: the threshold lies between −2 and −1, \(T = -1.5\) (\(0.5 - q = 0.5 - 2\)).</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

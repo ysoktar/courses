@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The perceptron · Machine Learning</title>
+<meta name="description" content="One neuron that corrects its weights at each mistake, and its limits.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="perceptron">
+<main><div class="content">
+
+<h1>The perceptron</h1>
+<p class="lead">Proposed in 1957, the perceptron is the building block of today's neural networks. It multiplies its inputs by weights, adds them up and says “yes” if the sum passes a limit. Its way of learning is very plain too: on an example it gets right it does nothing; on one it gets wrong it shifts its weights towards that example.</p>
+<div class="callout goals"><ul>
+<li>compute the output and the border of a perceptron</li>
+<li>carry out the learning rule by hand</li>
+<li>explain why it cannot learn XOR</li>
+<li>give the reasons for using a sigmoid instead of a step</li>
+</ul></div>
+<h2 id="neuron">The artificial neuron</h2>
+<figure class="draw">
+<svg viewBox="0 0 560 230" role="img" aria-label="The three jobs of an artificial neuron"><defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs><circle cx="60" cy="40" r="21" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.6"/><text x="60" y="45" text-anchor="middle">1</text><path d="M82 40L226 102.25" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m2)"/><text x="150" y="63.5" text-anchor="middle" font-weight="700">w₀</text><circle cx="60" cy="115" r="21" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.6"/><text x="60" y="120" text-anchor="middle">x₁</text><path d="M82 115L226 115" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m2)"/><text x="150" y="107" text-anchor="middle" font-weight="700">w₁</text><circle cx="60" cy="190" r="21" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.6"/><text x="60" y="195" text-anchor="middle">x₂</text><path d="M82 190L226 127.75" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m2)"/><text x="150" y="150.5" text-anchor="middle" font-weight="700">w₂</text><circle cx="258" cy="115" r="30" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="2"/><text x="258" y="122" text-anchor="middle" font-weight="700" style="font-size:20px">Σ</text><path d="M289 115L362 115" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m2)"/><text x="325" y="105" text-anchor="middle">z</text><rect x="366" y="88" width="66" height="54" rx="9" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="2"/><path d="M378 130H398V102H420" stroke="var(--accent)" stroke-width="2.4" fill="none"/><path d="M433 115L498 115" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m2)"/><text x="512" y="120" text-anchor="start" font-weight="700">ŷ</text><text x="258" y="168" text-anchor="middle" class="mut">add</text><text x="399" y="168" text-anchor="middle" class="mut">activation f</text></svg>
+<figcaption>The bias w₀ can be seen as the weight of an input that is always 1.</figcaption>
+</figure>
+<p>An artificial neuron does three things: it multiplies each input by its own weight, adds them together with a <strong>bias</strong>, and passes the result through an <strong>activation function</strong>:</p>
+\[z = w_0 + w_1x_1 + \dots + w_nx_n \qquad \hat y = f(z)\]
+<p>\(w_0\) is the bias; one can think of it as the weight of an input that is always 1. The classical perceptron uses a step as \(f\): here \(+1\) if \(z > 0\) and \(-1\) otherwise. The border is \(z = 0\); with two inputs a line, with three a plane. Without the bias this line would always have to pass through the origin.</p>
+<h2 id="rule">The learning rule</h2>
+<div class="formula"><div class="formula-name">Perceptron update</div>
+\[w_j \leftarrow w_j + \eta\,(y - \hat y)\,x_j \qquad (x_0 = 1)\]
+</div>
+<p>If the prediction is right, \(y - \hat y = 0\) and the weights stay. If we said \(-1\) for an example labelled \(+1\), the difference is \(+2\): a multiple of the example is added to the weights and the sum \(z\) for this example grows. In the opposite case it is subtracted. A weight whose input is 0 does not change at all; that input had no part in the error.</p>
+<div class="callout example" data-label="Learning “x₁ on, x₂ off”">
+<p>Only the example \((1,0)\) is \(+1\), the others are \(-1\). \(\eta = 0.1\) and all weights start at 0. The examples come in the order \((1,0), (1,1), (0,1), (0,0)\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Example</th><th>y</th><th>z</th><th>ŷ</th><th>\(w_0, w_1, w_2\) (after)</th></tr></thead><tbody><tr><td>(1, 0)</td><td>+1</td><td>0</td><td>−1 ✗</td><td>0.2, 0.2, 0</td></tr><tr><td>(1, 1)</td><td>−1</td><td>0.4</td><td>+1 ✗</td><td>0, 0, −0.2</td></tr><tr><td>(0, 1)</td><td>−1</td><td>−0.2</td><td>−1 ✓</td><td>0, 0, −0.2</td></tr><tr><td>(0, 0)</td><td>−1</td><td>0</td><td>−1 ✓</td><td>0, 0, −0.2</td></tr></tbody></table></div>
+<p>The calculation for the first row: \(\Delta w_0 = 0.1 \cdot (1 - (-1)) \cdot 1 = 0.2\), \(\Delta w_1 = 0.2\), \(\Delta w_2 = 0.1 \cdot 2 \cdot 0 = 0\). If we go on, the weights are \((0,\, 0.2,\, -0.4)\) at the end of the third epoch; in the fourth there is no mistake and learning ends.</p>
+</div>
+<div data-widget="perceptron"></div>
+<h2 id="converge">When does it end, and when not?</h2>
+<p>If two classes can be separated by a line (hyperplane), the data is <strong>linearly separable</strong> and the perceptron finds a separator after finitely many corrections. But only <em>some</em> separator is guaranteed; which one depends on the starting weights and the order of the examples, and it may pass very close to the points. Looking for the best one is the job of the <a href="svm.en.html">SVM</a>.</p>
+<p>If the data is not linearly separable, the algorithm never stops: for every choice of weights at least one example is wrong, and correcting it spoils another. The most famous case is XOR. Suppose for a moment that the conditions \(z > 0\) held: \(w_0 + w_1 > 0\) for \((1,0)\) and \(w_0 + w_2 > 0\) for \((0,1)\); adding them gives \(2w_0 + w_1 + w_2 > 0\). On the other hand \(w_0 \le 0\) for \((0,0)\) and \(w_0 + w_1 + w_2 \le 0\) for \((1,1)\); adding these gives \(2w_0 + w_1 + w_2 \le 0\). The two contradict each other, so there are no such weights. The solution is to use <a href="mlp-design.en.html">several neurons in layers</a>.</p>
+<h2 id="sigmoid">Sigmoid instead of step</h2>
+<ul><li><strong>It has a derivative.</strong> The step function is flat everywhere, so its derivative is 0 (and undefined at the jump). Gradient descent asks “if I raise the weight a little, how much does the error change?”; with a step the answer is always “not at all”. The sigmoid has a slope at every point.</li><li><strong>It says how sure it is.</strong> A step only says yes or no; the sigmoid gives a value between 0 and 1 that can be read as a probability.</li></ul>
+<p>A single neuron with a sigmoid activation, trained with cross-entropy, is exactly <a href="logistic-regression.en.html">logistic regression</a>.</p>
+<div class="callout note" data-label="Hyperparameters">
+<p>The learning rate, the mini-batch size and the number of epochs. The number of epochs is needed so that training stops somewhere if the data is not separable.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>\(w = (0.1,\, 0.3,\, -0.2)\), \(\eta = 0.1\). The example is \(x = (1, 1)\), \(y = -1\). What is the new \(w\)?</p>
+<ol>
+<li data-why="z = 0.2 > 0, so the prediction is +1; the example was got wrong.">\((0.1,\, 0.3,\, -0.2)\)</li>
+<li data-why="The sign is wrong: y − ŷ = −2, so it is subtracted.">\((0.3,\, 0.5,\, 0)\)</li>
+<li>\((-0.1,\, 0.1,\, -0.4)\)</li>
+</ol>
+<div class="explain">\(z = 0.1 + 0.3 - 0.2 = 0.2\), \(\hat y = +1\). To every weight we add \(0.1 \cdot (-2) \cdot 1 = -0.2\).</div>
+</div>
+<div data-widget="drill" data-topic="perceptron"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>\(w = (w_0, w_1, w_2) = (0.5, -1, 1)\), η = 0.5. Do one update with the example (1, 1) → −1. Look at the same example again: is it right now? Is one update always enough?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>\(z = 0.5 - 1 + 1 = 0.5 > 0\) → +1, wrong. \(\Delta w = 0.5 \cdot (-2) \cdot (1, 1, 1) = (-1, -1, -1)\); \(w = (-0.5, -2, 0)\). The new \(z = -2.5\) → −1, right. It is not always enough: an update moves z by \(2\eta\lVert x\rVert^2\) (including the input of the bias); if z was larger than that, the example is still wrong.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>Draw the decision line of the perceptron \(w = (-3, 1, 1.5)\), find where it crosses the axes and mark the + side. Does the drawing change if \(w\) is doubled?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>\(x_1 + 1.5x_2 = 3\): (3, 0) and (0, 2). At (0, 0) \(z = -3 < 0\), so the origin is on the negative side; the + side is above and to the right, where the arrow \((1, 1.5)\) points. Doubling does not change the equation: the line and the signs stay the same.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elle ağ tasarlamak · Yapay Öğrenme</title>
+<meta name="description" content="Mantık ifadelerini ve düzlemdeki bölgeleri nöronlarla kurmak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="mlp-design">
+<main><div class="content">
+
+<h1>Elle ağ tasarlamak</h1>
+<p class="lead">Bir ağın gizli katmanlarının ne iş yaptığını anlamanın en iyi yolu, ağırlıkları bir kez kendiniz seçmektir. Bu sayfada önce tek bir nöronla “ve”, “veya”, “en az K” kapılarını kuracak, sonra bunları birleştirip istediğiniz mantık ifadesini ya da düzlemdeki istediğiniz bölgeyi tanıyan ağlar yapacaksınız.</p>
+<div class="callout goals"><ul>
+<li>Verilen bir VE / VEYA ifadesi için ağırlık ve eşik yazmak</li>
+<li>Herhangi bir mantık ifadesini iki katmanlı ağa çevirmek</li>
+<li>Doğrularla çevrili bölgeleri tanıyan ağ kurmak</li>
+<li>Gizli katmanda basamak yerine işaret fonksiyonu kullanıldığında eşikleri düzeltmek</li>
+</ul></div>
+<h2 id="gate">Tek nöron: kapı</h2>
+<p>Girdiler 0 ya da 1 olsun ve nöron, ağırlıklı toplam eşiği aşınca 1 versin: \(\sum w_ix_i > T\) ise 1, değilse 0. (Eğilimle yazmak isterseniz \(w_0 = -T\).) Şekillerde ağırlık okun, eşik dairenin üstüne yazılır.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kapı</th><th>Ağırlıklar</th><th>Eşik T</th><th>Neden?</th></tr></thead><tbody><tr><td>N girdinin VE'si</td><td>hepsi 1</td><td>\(N - 0,5\)</td><td>toplam ancak hepsi 1 iken N olur</td></tr><tr><td>N girdinin VEYA'sı</td><td>hepsi 1</td><td>0,5</td><td>tek bir 1 yeter</td></tr><tr><td>En az K tanesi 1</td><td>hepsi 1</td><td>\(K - 0,5\)</td><td>toplam, 1 olanların sayısıdır</td></tr><tr><td>DEĞİL</td><td>−1</td><td>−0,5</td><td>\(0 > -0,5\), \(-1 < -0,5\)</td></tr></tbody></table></div>
+<p>Eşiği tam sayıların ortasına koymak, “eşit olunca ne olur?” sorusunu ortadan kaldırır. Değillenmiş girdiler için genel kural şudur: ağırlığı \(+1\) yerine \(-1\) yapın. \(p\) tane düz, \(q\) tane değillenmiş girdi varsa:</p>
+<div class="formula"><div class="formula-name">VE ve VEYA nöronları (\(p\) düz, \(q\) değillenmiş girdi)</div>
+\[\text{VE:}\; T = p - 0,5 \qquad\qquad \text{VEYA:}\; T = 0,5 - q\]
+</div>
+<p>Nedeni: VE sağlandığında düz girdiler \(p\) ekler, değillenmişler (0 oldukları için) bir şey çıkarmaz; toplam \(p\) olur. Herhangi bir koşul bozulursa toplam en az 1 azalır. VEYA'nın yanlış olduğu tek durumda düzler 0, değillenmişler 1'dir; toplam \(-q\) olur. Tek bir koşul bile sağlanırsa toplam en az \(-q + 1\)'dir.</p>
+<div data-widget="neuron"></div>
+<h2 id="expression">İki katman: her mantık ifadesi</h2>
+<div class="callout example" data-label="(x₁ ∧ ¬x₂) ∨ (¬x₃ ∧ x₄ ∧ x₅)">
+<p>Parantezlerin her biri bir VE; dışarıda bir VEYA var. Her paranteze bir gizli nöron, dışarıya bir çıkış nöronu ayırırız.</p>
+<ul><li>\(h_1 = x_1 \wedge \neg x_2\): ağırlıklar \(x_1{:}\,1\), \(x_2{:}\,-1\); \(p = 1\), \(T = 0,5\).</li><li>\(h_2 = \neg x_3 \wedge x_4 \wedge x_5\): ağırlıklar \(-1, 1, 1\); \(p = 2\), \(T = 1,5\).</li><li>Çıkış \(h_1 \vee h_2\): ağırlıklar \(1, 1\); \(T = 0,5\).</li></ul>
+<p>İfadede geçmeyen girdilerin ağırlığı 0'dır ya da ok hiç çizilmez.</p>
+</div>
+<p>Parantezlerin içi VEYA, dışı VE ise roller değişir: gizli nöronlar VEYA, çıkış VE olur. \((x_1 \vee \neg x_2) \wedge (x_3 \vee x_4)\) için \(h_1\)'in eşiği \(0,5 - 1 = -0,5\), \(h_2\)'ninki 0,5, çıkışınki \(2 - 0,5 = 1,5\)'tir. Tek bir değişken doğrudan çıkışa da bağlanabilir, ayrı bir gizli nöron gerektirmez; derste “her ok bir sonraki katmana gider” kuralı isteniyorsa onu aynen geçiren bir nöron (\(w = 1\), \(T = 0,5\)) koyarsınız.</p>
+<p>Elinizde ifade yerine <strong>doğruluk tablosu</strong> varsa çıktısı 1 olan her satır için bir VE nöronu yazın (o satırda 1 olan girdiler düz, 0 olanlar değillenmiş) ve bunları VEYA ile toplayın. Böylece her Boole fonksiyonu tek gizli katmanla kurulur; bedeli, 1'lerin sayısı kadar gizli nörondur.</p>
+<div data-widget="boolmlp"></div>
+<h2 id="regions">Düzlemde bölgeler</h2>
+<p>Girdiler gerçek sayı olduğunda her gizli nöron bir doğrunun hangi tarafında olduğumuzu söyler. Bir bölge, doğruların belirli taraflarının kesişimi, yani bir VE'dir.</p>
+<p>Köşeleri \((0,0), (4,0), (0,4)\) olan üçgenin <em>içi</em> üç koşulla tanımlanır: \(x_1 > 0\), \(x_2 > 0\) ve \(4 - x_1 - x_2 > 0\). Kenarın denklemini iki köşeden bulur, içeriden bir nokta deneyerek işareti ayarlarız: \((1,1)\) için \(4 - 1 - 1 = 2 > 0\), doğru taraf.</p>
+<figure class="draw">
+<svg viewBox="0 0 540 310" role="img" aria-label="Üç doğrunun çevrelediği üçgen"><path d="M126 234L302 234L126 58z" fill="var(--accent)" fill-opacity="0.2"/><path d="M126 295.6L126 5.199999999999989" stroke="var(--text)" stroke-width="2"/><path d="M64.4 234L363.6 234" stroke="var(--text)" stroke-width="2"/><path d="M73.2 5.199999999999989L359.2 291.2" stroke="var(--text)" stroke-width="2"/><circle cx="126" cy="234" r="4.5" fill="var(--text)"/><text x="118" y="252" text-anchor="end" class="mut">(0, 0)</text><circle cx="302" cy="234" r="4.5" fill="var(--text)"/><text x="310" y="224" text-anchor="start" class="mut">(4, 0)</text><circle cx="126" cy="58" r="4.5" fill="var(--text)"/><text x="118" y="62" text-anchor="end" class="mut">(0, 4)</text><text x="134" y="26" text-anchor="start">x₁ = 0</text><text x="369.6" y="239" text-anchor="start">x₂ = 0</text><text x="231.6" y="149.6" text-anchor="start">4 − x₁ − x₂ = 0</text><text x="176.6" y="187.4" text-anchor="middle" font-weight="700">1 1 1</text><text x="258" y="106.39999999999998" text-anchor="start" font-weight="700">1 1 0</text><text x="90.8" y="146" text-anchor="middle" font-weight="700">0 1 1</text><text x="214" y="269.2" text-anchor="middle" font-weight="700">1 0 1</text><text x="90.8" y="275.8" text-anchor="middle" font-weight="700">0 0 1</text></svg>
+<figcaption>Sayılar (h₁, h₂, h₃) kodudur: her doğrunun hangi tarafında olduğumuzu söyler. Yalnız üçgenin içinde üçü de 1'dir.</figcaption>
+</figure>
+<ul><li>Gizli katman (basamak): \(h_1 = [x_1 > 0]\), \(h_2 = [x_2 > 0]\), \(h_3 = [4 - x_1 - x_2 > 0]\).</li><li>Üçgenin içi: üçünün VE'si, \(w = (1,1,1)\), \(T = 2,5\).</li><li>Üçgenin <em>dışı</em>: “en az biri 0”, yani VE'nin değili. \(w = (-1,-1,-1)\), \(T = -2,5\).</li></ul>
+<p>Üç doğru uzatıldığında düzlemi 7 bölgeye ayırır ve her bölgenin kendine özgü bir (h₁, h₂, h₃) kodu vardır; sekizinci kod (0, 0, 0) hiç görülmez, çünkü \(x_1 \le 0\) ve \(x_2 \le 0\) iken \(x_1 + x_2 \ge 4\) olamaz. Birden çok bölgeyi birlikte istiyorsanız önce her bölge için bir VE nöronu, sonra bunların VEYA'sını koyun. Bu, ikinci bir gizli katman demektir:</p>
+\[\text{doğrular} \;\to\; \text{bölgeler (VE)} \;\to\; \text{birleşim (VEYA)}\]
+<div data-widget="regions"></div>
+<h2 id="sign">Gizli katmanda işaret fonksiyonu varsa</h2>
+<p>İşaret fonksiyonu 0 yerine −1 verir. Bu yüzden sonraki katmanın toplamları ve eşikleri değişir. \(m\) koşulun VE'sinde hepsi sağlanırsa toplam \(m\), biri bozulursa \(m - 2\)'dir: eşik ortadaki sayı olur. VEYA'da hiçbiri sağlanmazsa toplam \(-m\), biri sağlanırsa \(-m + 2\)'dir.</p>
+<div class="formula"><div class="formula-name">Girdileri ±1 olan nöronlar (\(m\) koşul; değillenenin ağırlığı −1)</div>
+\[\text{VE:}\; T = m - 1 \qquad\qquad \text{VEYA:}\; T = -m + 1\]
+</div>
+<p>Üçgenin içi için \(T = 2\), dışı için \(w = (-1,-1,-1)\) ve \(T = -2\) olur. Değillenmiş koşullar eşiği değiştirmez, çünkü \(-1 \cdot (-1) = +1\) sağlanan bir koşul gibi sayılır.</p>
+<h2 id="exactly">“Tam K tanesi” ve XOR</h2>
+<p>\(N\) girdiden <em>tam</em> \(K\) tanesinin 1 olması, “en az \(K\)” doğru ve “en az \(K+1\)” yanlış demektir. İki gizli nöron yeter:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>1'lerin sayısı &lt; K</th><th>= K</th><th>&gt; K</th></tr></thead><tbody><tr><td>\(h_1\): \(\sum x_i > K - 0,5\)</td><td>0</td><td>1</td><td>1</td></tr><tr><td>\(h_2\): \(\sum x_i > K + 0,5\)</td><td>0</td><td>0</td><td>1</td></tr><tr><td>\(h_1 - h_2\)</td><td>0</td><td><strong>1</strong></td><td>0</td></tr></tbody></table></div>
+<p>Çıkış nöronu \(w = (1, -1)\) ve \(T = 0,5\) ile yalnız ortadaki durumda 1 verir. Gizli katmanda işaret fonksiyonu varsa fark 0, 2, 0 olur ve \(T = 1\) alınır. XOR, “iki girdiden tam biri” olduğu için aynı ağın \(N = 2\), \(K = 1\) hâlidir: eşikler 0,5 ve 1,5. Geometrik olarak iki gizli nöron iki paralel doğru çizer; cevap, aralarındaki şerittir. Tek bir doğrunun yapamadığı iş budur.</p>
+<h2 id="points">Verilen noktaları ayırmak</h2>
+<p>İki renkli noktalar verildiğinde sıra şöyledir: bir rengi içine alan bölgeyi mümkün olduğunca az doğruyla çevirin; her doğrunun denklemini yazıp istediğiniz tarafı artı yapın; bölgenin VE'sini, birden çok bölge varsa onların VEYA'sını ekleyin; sonunda her noktayı ağdan geçirip denetleyin. Son adımı atlamayın: en sık yapılan hata bir doğrunun işaretini ters yazmaktır ve tek nokta denemek bunu ortaya çıkarır.</p>
+<div class="quiz" data-answer="3">
+<p>\(\neg x_1 \vee \neg x_2 \vee x_3\) için tek nöronun ağırlıkları ve eşiği nedir? (girdiler 0/1)</p>
+<ol>
+<li data-why="(0, 0, 0) için toplam 0'dır ve nöron 0 verir; oysa ifade doğrudur.">\(w = (-1, -1, 1),\; T = 0,5\)</li>
+<li data-why="Toplam en çok 1 olabilir; nöron hiç 1 vermez.">\(w = (-1, -1, 1),\; T = 2,5\)</li>
+<li>\(w = (-1, -1, 1),\; T = -1,5\)</li>
+</ol>
+<div class="explain">\(q = 2\) olduğundan \(T = 0,5 - 2 = -1,5\). İfade yalnız \((1, 1, 0)\) için yanlıştır; orada toplam \(-2\)'dir.</div>
+</div>
+<div data-widget="drill" data-topic="mlp-design"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Girdiler 0/1. “Üç girdiden çoğunluğu 1 ise 1” veren ağı tek nöronla kurun. Aynısını “girdilerin hepsi eşitse 1” için yapmaya çalışın; tek nöron yetmiyorsa nedenini gösterip iki katmanla kurun.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Çoğunluk: ağırlıklar 1, 1, 1, \(T = 1,5\). “Hepsi eşit”: 1'lerin sayısı 0 ya da 3 iken 1, 1 ya da 2 iken 0 gerekir; toplam tek bir eşiği yalnız bir yönde geçer. (Ağırlıklar farklı olsa da olmaz: (0,0,0) ve (1,1,1) 1, aradakiler 0 istenir.) İki katman: \(h_1\) = VE (1, 1, 1), \(T = 2,5\); \(h_2\) = hepsi 0, (−1, −1, −1), \(T = -0,5\); çıkış VEYA (1, 1), \(T = 0,5\).</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bir öğrenci \(\neg x_1 \vee \neg x_2\) için ağırlıkları (−1, −1), eşiği 0,5 yazmış. Dört girdiyi deneyin ve eşiği düzeltin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Toplamlar 0, −1, −1, −2; hiçbiri 0,5'i aşmaz, çıktı hep 0. Yalnız (1, 1) 0 vermeli: eşik −2 ile −1'in arasında, \(T = -1,5\) (\(0,5 - q = 0,5 - 2\)).</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

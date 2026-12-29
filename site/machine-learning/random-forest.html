@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rastgele orman · Yapay Öğrenme</title>
+<meta name="description" content="Ağaçları birbirine daha az benzetmek için her bölmede az sayıda öznitelik.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="random-forest">
+<main><div class="content">
+
+<h1>Rastgele orman</h1>
+<p class="lead">Bagging ile yüz ağaç kurduk, ama veride çok güçlü bir öznitelik varsa ağaçların hemen hepsi köke onu koyar ve yüz ağaç birbirinin kopyası gibi olur. Rastgele orman, her bölünmede ağaca yalnız birkaç rastgele özniteliği göstererek onları farklılaşmaya zorlar.</p>
+<div class="callout goals"><ul>
+<li>Rastgele ormanın bagging'den farkını söylemek</li>
+<li>p hiperparametresinin etkisini ve varsayılan değerlerini açıklamak</li>
+<li>Ağaç sayısı artınca doğrulama hatasının nasıl değiştiğini açıklamak</li>
+</ul></div>
+<h2 id="algorithm">Algoritma</h2>
+<ol><li>\(m\) tane bootstrap örneklemi çek.</li><li>Her örneklemde bir karar ağacı kur. Ama <strong>her bölünmede</strong>, \(F\) özniteliğin içinden rastgele \(p\) tanesini seç ve en iyi bölünmeyi yalnız bunlar arasında ara.</li><li>Sınıflandırmada ağaçların çoğunluk oyunu, regresyonda ortalamasını al.</li></ol>
+<p>\(p = F\) seçilirse kısıtlama kalkar ve yöntem bagging'e dönüşür. Sık kullanılan başlangıç değerleri sınıflandırmada \(p = \sqrt F\) (en küçük yaprak 1 örnek), regresyonda \(p = F/3\) (en küçük yaprak 5 örnek) olur. 36 öznitelikte bunlar 6 ve 12'dir. Bunlar yalnız başlangıçtır; \(p\) bir hiperparametredir ve denenerek seçilir.</p>
+<div class="callout note" data-label="Öznitelikleri neden her bölünmede yeniden seçiyoruz?">
+<p>Hep aynı \(p\) özniteliği gösterseydik ağaçlar yine birbirine benzer, geri kalan öznitelikler de hiç kullanılmazdı. Güçlü özniteliği cezalandırmak ya da kullanımını sınırlamak ise bütün ağaçları aynı yönde etkiler, yani aralarındaki benzerliği azaltmaz. Farkı yaratan şey seçimin rastgele olmasıdır.</p>
+</div>
+<h2 id="p">p'yi ayarlamak</h2>
+<p>Bagging sayfasındaki formülde varyansın azalmayan parçası \(\rho\sigma^2\) idi. \(p\) küçülünce ağaçlar farklılaşır ve \(\rho\) düşer; ama her ağaç daha az seçenekle çalıştığı için tek tek zayıflar. Çok küçük \(p\) özellikle bir durumda zararlıdır: 200 öznitelikten yalnız 4'ü işe yarıyorsa ve \(p = 14\) ise bir bölünmede işe yarayan özniteliklerden en az birinin gösterilme olasılığı yalnızca %25 kadardır. Ağaçların çoğu bölünmesi ilgisiz özniteliklerle yapılır.</p>
+<h2 id="trees">Ağaç sayısı artınca ne olur?</h2>
+<p>Ağaç sayısını artırmak aşırı öğrenmeye yol açmaz. Yeni bir ağaç eklemek modeli daha esnek yapmaz; yalnız aynı dağılımdan bir tahmini daha ortalamaya katar. Bu yüzden doğrulama hatası önce hızla düşer, sonra bir değerin çevresinde yataylaşır ve büyük sayılar yasası gereği orada kalır. Düzleştikten sonra ağaç eklemek zarar vermez, ama süre ve bellek harcar. Pratikte OOB hatası izlenir; sabitlendiğinde durulur.</p>
+<figure class="draw">
+<svg viewBox="0 0 580 250" role="img" aria-label="Ağaç sayısına göre doğrulama hatası"><path d="M60 16V210H540" stroke="var(--text-2)" stroke-width="1.6" fill="none"/><path d="M60 151.12H530" stroke="var(--border-strong)" stroke-dasharray="5 5"/><path d="M61.5 25.0L66.2 91.1L70.8 112.2L75.5 118.1L80.2 123.9L84.8 126.2L89.5 132.2L94.1 130.5L98.8 135.2L103.4 132.9L108.1 133.0L112.7 134.9L117.3 138.8L122.0 138.4L126.7 139.7L131.3 139.5L135.9 142.4L140.6 140.3L145.3 143.0L149.9 140.7L154.6 140.3L159.2 141.3L163.9 144.0L168.5 143.4L173.2 144.1L177.8 143.8L182.4 145.9L187.1 144.1L191.8 146.1L196.4 144.1L201.1 143.6L205.7 144.3L210.3 146.5L215.0 145.9L219.7 146.5L224.3 146.1L229.0 147.9L233.6 146.2L238.3 147.9L242.9 146.1L247.6 145.6L252.2 146.2L256.9 148.0L261.5 147.5L266.1 147.9L270.8 147.6L275.5 149.1L280.1 147.6L284.8 149.1L289.4 147.4L294.1 147.0L298.7 147.5L303.4 149.1L308.0 148.6L312.6 149.0L317.3 148.6L321.9 150.0L326.6 148.6L331.3 150.0L335.9 148.4L340.6 148.0L345.2 148.4L349.9 149.9L354.5 149.4L359.2 149.8L363.8 149.5L368.4 150.7L373.1 149.4L377.8 150.6L382.4 149.2L387.1 148.8L391.7 149.2L396.4 150.6L401.0 150.1L405.7 150.4L410.3 150.1L414.9 151.3L419.6 150.0L424.3 151.2L428.9 149.8L433.6 149.5L438.2 149.8L442.9 151.1L447.5 150.6L452.2 150.9L456.8 150.6L461.4 151.7L466.1 150.5L470.8 151.6L475.4 150.4L480.1 150.0L484.7 150.3L489.4 151.5L494.0 151.1L498.7 151.4L503.3 151.1L507.9 152.1L512.6 151.0L517.3 152.0L521.9 150.8" stroke="var(--accent)" stroke-width="2.4" fill="none"/><text x="61.55" y="227" text-anchor="middle" class="mut">1</text><text x="137.5" y="227" text-anchor="middle" class="mut">50</text><text x="215" y="227" text-anchor="middle" class="mut">100</text><text x="370" y="227" text-anchor="middle" class="mut">200</text><text x="525" y="227" text-anchor="middle" class="mut">300</text><text x="300" y="246" text-anchor="middle" class="mut">ağaç sayısı</text><text x="66" y="14" text-anchor="start" class="mut">doğrulama hatası</text><text x="400" y="137.12" text-anchor="middle">düzleşir ama yükselmez</text></svg>
+<figcaption>Biçimi göstermek için çizilmiş bir eğri. Düzleştiği yerden sonra ağaç eklemek yalnız zaman harcar.</figcaption>
+</figure>
+<p>Rastgele orman yine de aşırı öğrenebilir, ama nedeni ağaç sayısı değildir: ağaçlar çok derinse, \(p\) çok büyükse (ağaçlar benzeşir) ya da veri gürültülü ve ilgisiz özniteliklerle doluysa.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Artarsa</th><th>Yanlılık</th><th>Varyans</th><th>Aşırı öğrenme</th></tr></thead><tbody><tr><td>Ağaç sayısı m</td><td>değişmez</td><td>↓, sonra sabit</td><td>artmaz</td></tr><tr><td>Ağaç derinliği</td><td>↓</td><td>↑</td><td>daha olası</td></tr><tr><td>Bölünme başına öznitelik p</td><td>↓</td><td>↑ (ağaçlar benzeşir)</td><td>daha olası</td></tr></tbody></table></div>
+<div class="quiz" data-answer="1">
+<p>Rastgele ormanda 100 ağaçtan 1000 ağaca çıkınca doğrulama hatası %8,2'den %8,1'e düştü. En doğru yorum hangisidir?</p>
+<ol>
+<li>Hata sınırına ulaşmış; daha çok ağaç yalnız süreyi artırır.</li>
+<li data-why="Ağaç eklemek esnekliği artırmaz; hata da artmamış.">1000 ağaçta aşırı öğrenme başlamış olabilir.</li>
+<li data-why="Eğri düzleşmiş; geriye ağaçlar arası korelasyondan gelen varyans ve yanlılık kaldı.">10 000 ağaç hatayı belirgin biçimde düşürür.</li>
+</ol>
+<div class="explain">Ortalamanın varyansında ağaç sayısına bağlı terim artık çok küçük. Hatayı düşürmek için p, derinlik ya da öznitelikler değiştirilmelidir.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>60 öznitelikli, 2000 örnekli bir sınıflandırma için rastgele orman kuracaksınız. Ayrı doğrulama kümesi ayırmadan p'yi (bölmede bakılan öznitelik sayısı) nasıl seçersiniz? Hangi değerleri denersiniz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Torba dışı hatayla: her p için örneğin 500 ağaç kurulur, her örnek onu görmemiş ağaçlarla (yaklaşık %37'si) tahmin edilir, hata karşılaştırılır. Başlangıç \(\sqrt{60} \approx 8\); çevresinde 4, 8, 16, 30 ve karşılaştırma için 60 (bagging) denenir. Ağaç sayısı yeterince büyük tutulur, onu ince ayarlamak gerekmez.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>Tek bir karar ağacı ile rastgele ormanı üç bakımdan karşılaştırın: doğruluk, okunabilirlik, tahmin süresi. Bir hekim hangisini hangi durumda isteyebilir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Orman genellikle daha doğrudur, çünkü ağaçların oynaması ortalanır. Tek ağaç okunur: “ateş yüksek ve öksürük varsa” diye anlatılabilir; 500 ağaçlık oy anlatılamaz, yalnız hangi özniteliğin önemli olduğu söylenebilir. Orman her tahminde yüzlerce ağacı gezer. Kararını hastaya açıklaması gereken hekim ağacı, yalnız en doğru uyarıyı isteyen bir izleme sistemi ormanı seçebilir.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

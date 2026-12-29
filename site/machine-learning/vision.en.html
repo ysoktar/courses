@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transfer learning and vision tasks · Machine Learning</title>
+<meta name="description" content="Reusing a trained network; detection and segmentation.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="vision">
+<main><div class="content">
+
+<h1>Transfer learning and vision tasks</h1>
+<p class="lead">A clinic has only 600 X-rays, far too few to train a deep network from scratch. But a network trained on millions of everyday photos has already learned to see edges, textures and shapes. Carrying this over to a new job is called transfer learning.</p>
+<div class="callout goals"><ul>
+<li>compare transfer learning with supervised training from scratch</li>
+<li>get an embedding of an image or text from a pre-trained network</li>
+<li>tell classification, detection and segmentation apart</li>
+</ul></div>
+<h2 id="transfer">Transfer learning</h2>
+<p>In ordinary supervised learning the weights start at random and the model learns everything from the data of the new task. In <strong>transfer learning</strong> the starting point is a network trained on a large data set for another job. There are two ways to go on:</p>
+<ul><li><strong>As a feature extractor:</strong> the final classification layer is removed, the other layers are <em>frozen</em> (not updated), a small classifier for the new task is put on top, and only that is trained. This is the choice when there is very little data.</li><li><strong>Fine-tuning:</strong> together with the new layer the last few convolutional layers are trained as well, with a small learning rate. The small rate keeps the old knowledge from being wiped out at once. With somewhat more data this gives better results.</li></ul>
+<p>Why does a network trained on photos of cats and cars help with X-rays? Because what its first layers learned is not specific to the task: edges, corners, changes of brightness and textures occur in every image. The last layers are the specific ones, and those we replace. The gain is threefold: fewer labelled examples are enough, training is shorter, and the accuracy reached with little data is higher. The closer the two kinds of images are, the larger the gain.</p>
+<h2 id="embedding">Getting vectors from a trained network</h2>
+<p>If we feed an image to a trained network and take the output of the layer <em>just before</em> the final classifier (512 numbers, say), we get an <strong>embedding</strong> of the image. Similar images have vectors that lie close together. Without any labelled data we can then search for similar images (with <a href="distances.en.html#cosine">cosine similarity</a>), <a href="k-means.en.html">cluster</a> images, or feed the vectors to KNN or an SVM. The same works for text: the last hidden state of a network trained to classify text serves as the vector of a sentence.</p>
+<h2 id="tasks">What do we ask about an image?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Task</th><th>Question</th><th>Output</th></tr></thead><tbody><tr><td>Classification</td><td>What is in the picture?</td><td>one class</td></tr><tr><td>Single object localization</td><td>What is it and where?</td><td>class + box (x, y, width, height)</td></tr><tr><td>Object detection</td><td>Which objects are where?</td><td>boxes, their number not known beforehand</td></tr><tr><td>Semantic segmentation</td><td>What does each pixel belong to?</td><td>a map of classes the size of the input</td></tr></tbody></table></div>
+<p>For a single object the network ends in two outputs: a softmax for the class and a linear output for the four numbers of the box; the loss is the sum of the two. The same network does classification and regression.</p>
+<p>With many objects the first idea is to slide a window over all positions and sizes and classify each; that means thousands of runs per image. <strong>YOLO</strong> (You Only Look Once) divides the image into a grid and asks every cell for boxes, confidence scores and class probabilities <em>in a single pass</em>. It is therefore fast enough for live video. Of overlapping boxes for the same object only the most confident is kept.</p>
+<p>In segmentation the output is an image too. <strong>U-Net</strong> first shrinks the image with convolution and pooling and answers “what is there?”; then it enlarges it again and returns to “where?”. To recover the fine detail lost on the way down, the maps of the shrinking arm are copied directly to the layer of the same size in the growing arm (skip connections). It is named after its U shape and is common in medical imaging.</p>
+<div class="quiz" data-answer="1">
+<p>You have 200 labelled photos of mushrooms. What is the best way to start with a pre-trained network?</p>
+<ol>
+<li>Freeze the convolutional layers and train only a new final layer</li>
+<li data-why="It destroys the trained weights and tries to fit millions of parameters to 200 examples.">Train all layers with a large learning rate</li>
+<li data-why="That throws away everything the trained network knows.">Train the same architecture from random weights</li>
+</ol>
+<div class="explain">The number of trained parameters drops to a few thousand, for which 200 examples may be enough. If it works, the last convolutional layers can be opened with a small rate.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>How would you apply transfer learning in three cases: (a) 500 photos of flowers, (b) 200,000 satellite images, (c) 500 microscope images? Which layers are frozen?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) Little data, similar to what the network was trained on: freeze all convolutional layers and train only the new last layer. (b) Much but different data: start from the ready weights and train the whole network with a small learning rate. (c) Little and different, the hardest case: the edge and texture filters of the first layers still help; take the output of an earlier layer, put a small classifier on it, and add data augmentation and dropout.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>What kind of output do classification, object detection and segmentation give for the same photo of a street? Which one does a self-driving car need, and why?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Classification gives one label: “street”. Detection gives a box and a label for each object: “pedestrian, in this rectangle”. Segmentation gives a label for every pixel: road, pavement, pedestrian. The car has to know both where the pedestrians are (detection) and the exact border of the surface it can drive on (segmentation); “this is a street” is not enough to drive.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

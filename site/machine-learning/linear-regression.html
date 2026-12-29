@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doğrusal regresyon · Yapay Öğrenme</title>
+<meta name="description" content="Noktalara en iyi uyan doğru; MAE, MSE, RMSE, MAPE ve R².">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="linear-regression">
+<main><div class="content">
+
+<h1>Doğrusal regresyon</h1>
+<p class="lead">Beş öğrencinin sınava kaç saat çalıştığını ve kaç puan aldığını biliyoruz. Altı saat çalışan birinin kaç alacağını tahmin etmek istiyoruz. Noktaların arasından bir doğru geçirip okumak en basit yoldur. Asıl soru, sonsuz sayıda doğrudan hangisini geçireceğimizdir.</p>
+<div class="callout goals"><ul>
+<li>En küçük kareler doğrusunu elle bulmak</li>
+<li>Katsayıları yorumlamak</li>
+<li>MAE, MSE, RMSE, MAPE ve R² ölçülerini hesaplamak ve doğru olanı seçmek</li>
+</ul></div>
+<h2 id="model">Model</h2>
+<p>Regresyon, bir değişkenin (bağımlı değişken, \(y\)) başka değişkenlere (bağımsız değişkenler, \(x_1, \dots, x_n\)) nasıl bağlı olduğunu tahmin eder. Doğrusal regresyonda bu bağın bir ağırlıklı toplam olduğunu varsayarız:</p>
+<div class="formula"><div class="formula-name">Doğrusal model</div>
+\[\hat y = b_0 + b_1 x_1 + b_2 x_2 + \dots + b_n x_n\]
+</div>
+<p>Bir öznitelik varsa bu bir doğru, iki öznitelik varsa bir düzlem, daha çoksa bir hiperdüzlemdir. \(b_1\), öteki öznitelikler sabitken \(x_1\)'in bir birim artmasının tahmini ne kadar değiştirdiğini söyler. \(b_0\), bütün özniteliklerin 0 olduğu durumdaki tahmindir.</p>
+<h2 id="least-squares">En iyi doğru</h2>
+<p>Bir doğrunun bir noktadaki hatasına <strong>artık</strong> (residual) denir: gözlenen değer − tahmin. Artıkları doğrudan toplarsak artılar eksileri götürür ve çok kötü bir doğru bile 0 toplam verebilir. Bu yüzden kareleri toplanır:</p>
+\[\text{SSE} = \sum_i (y_i - \hat y_i)^2\]
+<p>SSE'yi en küçük yapan doğruya <strong>en küçük kareler</strong> doğrusu denir. Kare almak büyük hataları özellikle ağır cezalandırır: 4 birimlik tek hata, 1 birimlik dört hatadan dört kat pahalıdır. Tek öznitelikte SSE'nin \(b_0\) ve \(b_1\)'e göre türevlerini sıfırlayınca doğrudan bir formül çıkar:</p>
+<div class="formula"><div class="formula-name">En küçük kareler (tek öznitelik)</div>
+\[b_1 = \frac{\sum_i (x_i - \bar x)(y_i - \bar y)}{\sum_i (x_i - \bar x)^2} \qquad b_0 = \bar y - b_1 \bar x\]
+</div>
+<div class="callout example" data-label="Saat ve puan">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Saat x</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody><tr><td>Puan y</td><td>52</td><td>58</td><td>61</td><td>70</td><td>74</td></tr><tr><td>Tahmin</td><td>51,8</td><td>57,4</td><td>63</td><td>68,6</td><td>74,2</td></tr><tr><td>Artık</td><td>0,2</td><td>0,6</td><td>−2</td><td>1,4</td><td>−0,2</td></tr></tbody></table></div>
+<p>\(\bar x = 3\), \(\bar y = 63\). Pay \((-2)(-11) + (-1)(-5) + 0 + 1 \cdot 7 + 2 \cdot 11 = 56\), payda \(4 + 1 + 0 + 1 + 4 = 10\). Buradan \(b_1 = 5,6\) ve \(b_0 = 63 - 5,6 \cdot 3 = 46,2\). Yani her ek saat ortalama 5,6 puan getirir; altı saat için tahmin \(46,2 + 5,6 \cdot 6 = 79,8\)'dir.</p>
+</div>
+<div data-widget="line"></div>
+<p>Bu doğruyu 20 saat için kullanırsak 158 puan çıkar, 100'lük bir sınavda bu imkânsızdır. Model yalnız gördüğü aralıkta (1–5 saat) güvenilirdir; aralığın dışına uzatmak (extrapolation) ilişkinin orada da doğrusal sürdüğünü varsaymak demektir.</p>
+<h2 id="metrics">Regresyonun başarısını ölçmek</h2>
+<div class="formula"><div class="formula-name">Regresyon ölçüleri</div>
+\[\text{MAE} = \frac1n\sum|y_i - \hat y_i| \qquad \text{MSE} = \frac1n\sum(y_i - \hat y_i)^2 \qquad \text{RMSE} = \sqrt{\text{MSE}}\]
+\[\text{MAPE} = \frac{100}{n}\sum\left|\frac{y_i - \hat y_i}{y_i}\right| \qquad R^2 = 1 - \frac{\text{SSE}}{\text{TSS}}, \quad \text{TSS} = \sum(y_i - \bar y)^2\]
+</div>
+<p>Yukarıdaki doğru için: MAE = \(\frac{0,2 + 0,6 + 2 + 1,4 + 0,2}{5} = 0,88\) puan; MSE = \(\frac{6,4}{5} = 1,28\); RMSE = 1,13 puan; MAPE = %1,39; R² = \(1 - \frac{6,4}{320} = 0,98\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Ölçü</th><th>Ne söyler?</th><th>Dikkat</th></tr></thead><tbody><tr><td>MAE</td><td>ortalama ne kadar yanılıyoruz, y'nin birimiyle</td><td>büyük hatalara ayrıca ceza vermez</td></tr><tr><td>MSE</td><td>karesel ortalama; eğitimde kayıp olarak kullanışlı, türevi düzgün</td><td>birimi y'nin karesidir, yorumlanması zor</td></tr><tr><td>RMSE</td><td>MSE'nin y birimine döndürülmüş hâli</td><td>aykırı değerlerden MAE'den çok etkilenir</td></tr><tr><td>MAPE</td><td>hata, gerçek değerin yüzde kaçı</td><td>y = 0 iken tanımsız, küçük y'de patlar</td></tr><tr><td>R²</td><td>y'deki değişkenliğin ne kadarını açıkladık</td><td>1 kusursuz; 0, hep ortalamayı söylemekle aynı; test verisinde negatif olabilir</td></tr></tbody></table></div>
+<p>SSE'yi en küçük yapmak, MSE'yi en küçük ve R²'yi en büyük yapmakla aynıdır; çünkü \(n\) ve TSS veriye bağlıdır, doğruya değil.</p>
+<div class="quiz" data-answer="2">
+<p>Ev fiyatı tahmininde bir modelin MAE'si 40 bin, RMSE'si 160 bin TL. Bu fark ne anlatır?</p>
+<ol>
+<li data-why="Tersi doğru: RMSE hiçbir zaman MAE'den küçük olmaz.">Hesapta hata var; RMSE, MAE'den büyük olamaz.</li>
+<li>Çoğu tahmin iyi, ama birkaç evde hata çok büyük.</li>
+<li data-why="O zaman iki ölçü birbirine çok yakın olurdu.">Model her evde aşağı yukarı aynı miktarda yanılıyor.</li>
+</ol>
+<div class="explain">Kare almak az sayıdaki büyük hatayı öne çıkarır. İki ölçü arasındaki fark büyüdükçe hatalar daha eşitsiz dağılmış demektir; o evlere tek tek bakmak gerekir.</div>
+</div>
+<div data-widget="drill" data-topic="linear-regression"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Gerçek 10, 12, 20; tahmin 11, 12, 14. MAE, RMSE ve MAPE'yi bulun. RMSE neden MAE'den bu kadar büyük?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Hatalar −1, 0, 6. MAE \(7/3 \approx 2,33\); RMSE \(\sqrt{37/3} \approx 3,51\); MAPE \(\frac13(\%10 + 0 + \%30) \approx \%13,3\). Kare alma büyük hatayı öne çıkarır: 6'nın karesi toplamın 36/37'sidir. İki sayının arasının açılması, birkaç büyük hatanın işaretidir.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>Ev fiyatı modeli: \(\hat y = 400 + 12 \cdot \text{m}^2 - 150 \cdot \text{yaş}\) (bin lira). (a) Katsayıları yorumlayın. (b) “Yaş, alandan 12 kat daha önemli” diyen birine ne dersiniz? (c) 400 sayısı 0 m² bir evin fiyatı mı?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Yaş aynı kalırken her ek m² tahmini 12 bin, alan aynı kalırken her ek yaş −150 bin değiştirir. (b) Katsayılar birime bağlıdır; alan cm² ile yazılsa katsayısı on bin kat küçülürdü. Önem karşılaştırmak için öznitelikler önce ölçeklenir. (c) Hayır; doğru, verinin bulunduğu aralıkta anlamlıdır. Sabit yalnız doğrunun yerini ayarlar.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

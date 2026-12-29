@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hierarchical clustering · Machine Learning</title>
+<meta name="description" content="Single, complete and average linkage; drawing and cutting a dendrogram.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="hierarchical">
+<main><div class="content">
+
+<h1>Hierarchical clustering</h1>
+<p class="lead">Into how many groups should animals be divided? A cat and a lion are in one group, both together with a dog in a larger one, and all of them in the group of mammals. Nested groups give a truer picture than a single number of clusters. Hierarchical clustering builds this tree; you decide how many clusters you want after you have seen it.</p>
+<div class="callout goals"><ul>
+<li>draw a dendrogram from a distance matrix with single, complete and average link</li>
+<li>get clusters by cutting the dendrogram</li>
+<li>compare its strengths and weaknesses with K-means</li>
+</ul></div>
+<h2 id="agglomerative">Merging from the bottom up</h2>
+<p>The <strong>agglomerative</strong> method starts with every point as a cluster, merges the two nearest clusters at each step, and stops when one is left. The opposite, the <strong>divisive</strong> method, starts with one cluster containing everything and splits it; it is used less, because there are very many ways to split a cluster.</p>
+<p>The distance between points is clear, but what is the distance between two <em>clusters</em>? This is decided by the <strong>linkage</strong>:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Linkage</th><th>Distance of two clusters</th><th>Character</th></tr></thead><tbody><tr><td>Single</td><td>distance of the two closest points</td><td>finds clusters of any shape; but a few noisy points in between chain two clusters together</td></tr><tr><td>Complete</td><td>distance of the two farthest points</td><td>gives compact clusters; sensitive to outliers, one far point makes the distance large</td></tr><tr><td>Average</td><td>mean over all pairs</td><td>a compromise between the two</td></tr><tr><td>Centroid</td><td>distance of the centres</td><td>cheap to compute</td></tr></tbody></table></div>
+<h2 id="example">An example by hand</h2>
+<div class="callout example" data-label="Five points: 1, 2, 4, 8, 13">
+<p>The distance matrix (P = 1, Q = 2, R = 4, S = 8, T = 13):</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>P</th><th>Q</th><th>R</th><th>S</th><th>T</th></tr></thead><tbody><tr><td>P</td><td>0</td><td><strong>1</strong></td><td>3</td><td>7</td><td>12</td></tr><tr><td>Q</td><td>;; 0</td><td>2</td><td>6</td><td>11</td></tr><tr><td>R</td><td>;;</td><td>0</td><td>4</td><td>9</td></tr><tr><td>S</td><td>;;</td><td>;; 0</td><td>5</td></tr></tbody></table></div>
+<p>The smallest number is 1: P and Q merge. Then the distances of {P, Q} to the others are computed again. Complete link takes the <em>larger</em> of the two numbers in each column, single link the <em>smaller</em>: for R 3 with complete, 2 with single link.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Step</th><th>Single link</th><th>Complete link</th></tr></thead><tbody><tr><td>1</td><td>P + Q at height 1</td><td>P + Q at height 1</td></tr><tr><td>2</td><td>{P, Q} + R, 2</td><td>{P, Q} + R, 3</td></tr><tr><td>3</td><td>{P, Q, R} + S, 4</td><td><strong>S + T, 5</strong></td></tr><tr><td>4</td><td>{P, Q, R, S} + T, 5</td><td>{P, Q, R} + {S, T}, 12</td></tr></tbody></table></div>
+<p>Note the third step: with complete link the distance between {P, Q, R} and S comes from the farthest pair, P–S, and is 7; the 5 of S and T is smaller, so they merge first. The same data gave different trees with different linkages.</p>
+</div>
+<div data-widget="dendrogram"></div>
+<h2 id="dendrogram">Reading a dendrogram</h2>
+<p>The leaves are the points, every horizontal line is a merge, and its height shows the distance of the clusters that merged. Points that merge low down are very similar, those that merge high up are different. The left-to-right order of the leaves means nothing; only the height at which they join matters.</p>
+<p>To get clusters, the tree is cut by a horizontal line; every piece below it is a cluster. Cutting the complete-link tree at height 8 gives {P, Q, R} and {S, T}; cutting the single-link tree at 4.5 gives {P, Q, R, S} and {T}. A good place for the cut is the largest gap between successive merges: the gap between 5 and 12 suggests two clusters.</p>
+<h2 id="compare">Comparison with K-means</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Hierarchical</th><th>K-means</th></tr></thead><tbody><tr><td>Number of clusters</td><td>chosen afterwards</td><td>must be given at the start</td></tr><tr><td>Result</td><td>nested groups, a tree one can interpret</td><td>one partition</td></tr><tr><td>When repeated</td><td>always the same</td><td>depends on the start</td></tr><tr><td>Cost</td><td>at least O(n²) time and memory; hard for large data</td><td>O(tKn), fast</td></tr><tr><td>A wrong step</td><td>a merge is never undone</td><td>a point can change cluster in the next round</td></tr></tbody></table></div>
+<div class="quiz" data-answer="3">
+<p>What is the distance between {A, B} and C with complete link? d(A,C) = 7, d(B,C) = 3, d(A,B) = 2.</p>
+<ol>
+<li data-why="That is single link.">3</li>
+<li data-why="That is average link.">5</li>
+<li>7</li>
+</ol>
+<div class="explain">Complete link takes the farthest pair: max(7, 3) = 7. The 2 inside the cluster does not count.</div>
+</div>
+<div data-widget="drill" data-topic="hierarchical"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Cluster the points 2, 3, 7, 8, 14 with single and with complete linkage; write down merges and heights and draw the dendrograms.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Both begin with 2–3 (1) and 7–8 (1). Single: {2,3}–{7,8} are 4 apart, {7,8}–14 are 6 apart → they merge at 4, and 14 joins last at 6. Complete: {2,3}–{7,8} are 6 apart, {7,8}–14 are 7 apart → they merge at 6; the last merge is at \(14 - 2 = 12\). Here the shape of the tree is the same and the heights differ.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>The merge heights of a dendrogram are 1, 1, 2, 2, 3, 11, 12. How many clusters do you choose, and where do you cut?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>7 merges mean 8 observations. The largest gap is between 3 and 11; cut at 7, for instance. Two merges lie above the cut, so there are <strong>3 clusters</strong>. The merges up to 3 collect near points; the one at 11 forces distant groups together.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

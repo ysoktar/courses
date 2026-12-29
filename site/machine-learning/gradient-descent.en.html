@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gradient descent · Machine Learning</title>
+<meta name="description" content="Lowering the loss in small steps; learning rate, batch, SGD and mini-batch.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="gradient-descent">
+<main><div class="content">
+
+<h1>Gradient descent</h1>
+<p class="lead">You want to get down into the valley of a foggy mountain and can only feel the slope under your feet. The sensible thing is to take a step in the direction of steepest descent and feel the slope again. Most models are trained exactly like this; the “height” is the loss, the “position” the weights of the model.</p>
+<div class="callout goals"><ul>
+<li>apply the update rule</li>
+<li>explain what happens when the learning rate is too large or too small</li>
+<li>compare batch, stochastic and mini-batch gradient descent</li>
+</ul></div>
+<h2 id="why">Why not solve it with a formula?</h2>
+<p>For linear regression with one feature there was a ready formula for the best line. In general we would like to set the derivative of the loss to zero and solve for the weights, but mostly we cannot:</p>
+<ul><li>For logistic regression and neural networks these equations have no closed solution.</li><li>Even where there is one it may be expensive: linear regression with many features needs the inverse of a matrix as large as the number of features; with 100,000 features this becomes impossible.</li><li>The data may not fit into memory. Gradient descent can proceed by looking at it piece by piece.</li></ul>
+<h2 id="rule">The update rule</h2>
+<p>The <strong>gradient</strong> is the vector of the derivatives of the loss with respect to every weight; it points in the direction in which the loss <em>grows</em> fastest. We want to lower it, so we go the opposite way:</p>
+<div class="formula"><div class="formula-name">Gradient descent</div>
+\[w \leftarrow w - \eta\,\frac{\partial L}{\partial w}\]
+</div>
+<p>\(\eta\) is the <strong>learning rate</strong>. The weights start at random values and the step is repeated until the loss hardly falls any more or a fixed number of steps is reached.</p>
+<div class="callout example" data-label="Three steps">
+<p>The loss \(L(w) = (w - 3)^2\) is smallest at \(w = 3\). Its derivative is \(2(w - 3)\). With \(w = 0\) and \(\eta = 0.1\):</p>
+\[0 - 0.1\cdot(-6) = 0.6 \;\to\; 0.6 - 0.1 \cdot (-4.8) = 1.08 \;\to\; 1.08 - 0.1\cdot(-3.84) = 1.464\]
+<p>The steps get shorter: near the bottom the slope decreases, so the update shrinks although \(\eta\) is constant.</p>
+</div>
+<h2 id="rate">The learning rate</h2>
+<ul><li><strong>If it is too small</strong>, the direction is right but progress is very slow; when the training time is over we may still be on the way.</li><li><strong>If it is too large</strong>, the step jumps to the opposite slope of the valley. In the same example \(\eta = 1\) makes \(w\) go 0, 6, 0, 6, … back and forth; with \(\eta = 1.1\) it goes 0, 6.6, −1.32, … and moves further and further away.</li></ul>
+<p>A common solution is to lower the rate during training: large steps at first to get near the valley, small steps at the end to settle at its bottom.</p>
+<div data-widget="descent"></div>
+<h2 id="local">Does it always reach the lowest point?</h2>
+<p>No. If the surface of the loss has several valleys, it may end in the one nearest to the starting point, a <strong>local minimum</strong>, or slow down at a <strong>saddle point</strong> where the slope is zero. Linear and logistic regression have a single valley, so the problem does not arise. In neural networks it does; training several times from different starting values, momentum, and the noisy updates below all help.</p>
+<h2 id="types">How many examples per step?</h2>
+<p>The gradient is the mean of the gradients of the examples. There are three types, depending on how many examples we use for this mean. Seeing all training data once is called an <strong>epoch</strong>.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Batch (all data)</th><th>Stochastic (SGD, 1 example)</th><th>Mini-batch (e.g. 32–256)</th></tr></thead><tbody><tr><td>Updates in 5 epochs of 1000 examples</td><td>5</td><td>5000</td><td>50 (groups of 100)</td></tr><tr><td>Path</td><td>smooth, each step lowers the loss (if η is suitable)</td><td>zigzag; one noisy example can push the wrong way</td><td>slightly wavy</td></tr><tr><td>Strength</td><td>stable gradient</td><td>little memory; the noise helps to leave a local valley</td><td>computed in parallel on a graphics card, the fastest in practice</td></tr><tr><td>Weakness</td><td>with large data every step is expensive and may not fit into memory</td><td>an epoch takes long because examples are processed one by one</td><td>one more hyperparameter: the batch size</td></tr></tbody></table></div>
+<p>With SGD and mini-batches the order of the examples matters. If all A come first and then all B, the model swings towards A and then towards B. So the data is shuffled at the start of every epoch.</p>
+<div class="quiz" data-answer="2">
+<p>During training the loss grows from epoch to epoch: 2.1 → 3.8 → 9.5 → 40. What should be tried first?</p>
+<ol>
+<li data-why="The loss is growing; going on in the same way makes it worse.">Train longer</li>
+<li>Lower the learning rate</li>
+<li data-why="The steps already jump across the valley.">Raise the learning rate</li>
+</ol>
+<div class="explain">A steadily growing loss shows that each step lands higher on the opposite slope. One lowers the learning rate, for example by a factor of 10.</div>
+</div>
+<div data-widget="drill" data-topic="gradient-descent"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>\(L(w_1, w_2) = w_1^2 + 10w_2^2\), starting at (5, 1), η = 0.1. Take one step. What would \(w_2\) do with η = 0.11? How does this show why scaling matters?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The gradient is \((2w_1, 20w_2) = (10, 20)\); the new point is \((4, -1)\). \(w_2\) jumped from 1 to −1 and will keep jumping back and forth. With η = 0.11 the factor is \(1 - 2.2 = -1.2\): \(w_2\) grows at every step and diverges. Meanwhile \(w_1\) goes slowly from 5 to 4. The steep direction forces a small step, and the flat one crawls with it. After scaling the features both directions are about equally steep, and one η suits both.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>The loss in three trainings: A falls very little per epoch; B falls fast in the first epochs and levels off; C swings and grows. The learning rates are 0.0001, 0.01 and 1. Match them and give reasons.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>A = 0.0001: right direction, small steps; it needs many epochs. B = 0.01: well chosen. C = 1: every step lands on the other side of the valley, higher up. In practice divide the rate by 10 if you see C and multiply it by 3 or 10 if you see A.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

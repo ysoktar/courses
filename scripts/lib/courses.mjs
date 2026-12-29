@@ -41,10 +41,7 @@ const TERMS = {
     const { TERMS: terms } = await load("parallel-computing/js/glossary-data.js");
     return terms.map((x) => (lang === "en" ? [x.en, x.tr, x.e] : [x.tr, x.en, x.d]).concat("glossary", x.id));
   },
-  "machine-learning": async (lang) => {
-    const { TERMS: terms } = await load("machine-learning/js/glossary-data.js");
-    return terms.map((x) => (lang === "en" ? [x.termEn ?? x.term, x.term, x.defEn ?? x.def] : [x.term, x.en ?? "", x.def]).concat("sozluk", x.id));
-  },
+  "machine-learning": (lang) => lectureTerms("machine-learning", lang),
   chemistry: (lang) => lectureTerms("chemistry", lang),
   combinatorics: (lang) => lectureTerms("combinatorics", lang),
   java: (lang) => lectureTerms("java", lang),

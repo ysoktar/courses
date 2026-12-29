@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kelime gömmeleri · Yapay Öğrenme</title>
+<meta name="description" content="Kelimeleri anlamca yakın olanlar yakın duracak biçimde vektöre çevirmek; Word2Vec.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="word-embeddings">
+<main><div class="content">
+
+<h1>Kelime gömmeleri</h1>
+<p class="lead">Bir modele “kırmızı” ile “bordo”nun yakın, “kırmızı” ile “sandalye”nin uzak olduğunu nasıl öğretiriz? Kelimenin harflerinde bu bilgi yok. Ama iki kelime hep benzer cümlelerde geçiyorsa anlamları da benzerdir. Kelime gömmeleri bu gözlemi vektörlere çevirir.</p>
+<div class="callout goals"><ul>
+<li>One-hot kodlamanın kelimelerdeki sınırlarını söylemek</li>
+<li>Word2Vec'in girdi ve etiketlerini bir cümleden çıkarmak</li>
+<li>Kelime aritmetiğini ve gömmelerdeki yanlılığı açıklamak</li>
+</ul></div>
+<h2 id="one-hot">One-hot neden yetmez?</h2>
+<p>50 000 kelimelik bir sözlükte her kelime 50 000 boyutlu, tek bir 1 içeren bir vektör olur. İki sorun vardır. Birincisi boyuttur: ilk katmanın ağırlıkları çok sayıdadır ve her kelime hakkında ayrı ayrı veri gerekir. İkincisi daha önemlidir: her iki kelime arasındaki uzaklık aynıdır ve iç çarpımları 0'dır. Model “bordo kazak” hakkında öğrendiğini “kırmızı kazak”a taşıyamaz, çünkü iki kelimenin ortak hiçbir yanı görünmez.</p>
+<p><strong>Kelime gömmesi</strong> (word embedding) her kelimeye 100–300 sayılık yoğun bir vektör verir. Bu sayıları kimse elle yazmaz, veriden öğrenilir; benzer anlamlı kelimelerin vektörleri birbirine yakın olur.</p>
+<h2 id="word2vec">Word2Vec</h2>
+<p>Elimizde etiketli veri yok, yalnız metin var. Word2Vec etiketi metnin kendisinden üretir: bir kelimeyi gizle, komşularından tahmin et. Bunu başarabilen bir ağ, hangi kelimelerin birbirinin yerine geçebileceğini öğrenmek zorundadır. İki biçimi vardır:</p>
+<ul><li><strong>CBOW:</strong> girdi komşu kelimeler, etiket ortadaki kelime.</li><li><strong>Skip-gram:</strong> girdi ortadaki kelime, etiketler komşuları.</li></ul>
+<div class="callout example" data-label="Pencere: iki yanda birer ya da ikişer kelime">
+<p>Cümle: “kedi sıcak sobanın yanında sessizce uyudu”. Her iki yanda <em>ikişer</em> kelimelik pencereyle CBOW örnekleri:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Girdi (komşular)</th><th>Etiket</th></tr></thead><tbody><tr><td>sıcak, sobanın</td><td>kedi</td></tr><tr><td>kedi, sobanın, yanında</td><td>sıcak</td></tr><tr><td>kedi, sıcak, yanında, sessizce</td><td>sobanın</td></tr><tr><td>sıcak, sobanın, sessizce, uyudu</td><td>yanında</td></tr><tr><td>…</td><td>…</td></tr></tbody></table></div>
+<p>Yalnız iki komşu kelimenin birlikteliğine bakan en yalın model (2-gram) bir önceki kelimeden bir sonrakini tahmin eder: (kedi → sıcak), (sıcak → sobanın), (sobanın → yanında), (yanında → sessizce), (sessizce → uyudu). Altı kelimelik cümle beş eğitim örneği verir.</p>
+</div>
+<div data-widget="skipgram"></div>
+<p><strong>Ağın yapısı.</strong> Girdi one-hot vektör (50 000), gizli katman 300 nöron ve doğrusal, çıkış 50 000 nöronlu softmax: “komşusu hangi kelime?” Eğitim bittiğinde <em>çıkışla ilgilenmeyiz</em>. One-hot bir vektörü ağırlık matrisiyle çarpmak, matrisin o kelimeye ait satırını seçmektir; işte bu 300 sayılık satır kelimenin gömmesidir.</p>
+<h2 id="arithmetic">Kelime aritmetiği</h2>
+<p>Eğitilmiş vektörlerde şaşırtıcı bir düzen görülür:</p>
+\[\vec{\text{kral}} - \vec{\text{erkek}} + \vec{\text{kadın}} \approx \vec{\text{kraliçe}}\]
+<p>Bunu iki boyutlu, uydurma sayılarla görelim: kral (8, 2), erkek (6, 1), kadın (1; 1,2). Kral − erkek = (2, 1), yani “hükümdarlık” farkı. Kadına ekleyince (3; 2,2) çıkar ve kraliçenin vektörü oraya en yakın kelimedir. Bunun anlattığı şey, uzaydaki <em>yönlerin</em> anlam taşıdığıdır: “erkekten kadına” yönü, amcadan teyzeye de, kraldan kraliçeye de yaklaşık aynıdır. Benzer biçimde başkent–ülke ve tekil–çoğul yönleri de görülür. İki kelimenin benzerliği genellikle <a href="distances.html#cosine">kosinüs benzerliğiyle</a> ölçülür.</p>
+<h2 id="bias">Gömmelerdeki yanlılık</h2>
+<p>Model anlamı sözlükten değil, insanların yazdığı metinlerden öğrenir; o metinlerdeki önyargıları da öğrenir. Kelimeleri “erkek–kadın” yönüne izdüşürdüğümüzde “mühendis”in erkek, “hemşire”nin kadın tarafında çıktığı görülmüştür. Bu, mesleklerin anlamı değil, metinlerdeki alışkanlıktır. Böyle vektörleri iş başvurusu elemekte kullanan bir sistem, bu alışkanlığı karara dönüştürür. (Burada “yanlılık”, <a href="bias-variance.html">yanlılık–varyans</a> ayrımındaki istatistik teriminden farklıdır.)</p>
+<div class="callout note" data-label="Sınırı">
+<p>Word2Vec her kelimeye <em>tek</em> vektör verir. “Yüz” kelimesinin sayı, surat ve “yüzmek” anlamları aynı vektörde karışır. Bağlama göre değişen vektörler için RNN durumları ya da dikkat tabanlı modeller gerekir.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>Word2Vec neden etiketli veri istemez?</p>
+<ol>
+<li data-why="Eğitimi bir sınıflandırma ağıdır; etiketi vardır.">Kelimeleri kümelediği için</li>
+<li>Etiketleri metindeki komşuluktan kendisi ürettiği için</li>
+<li data-why="Ağırlıklar geri yayılımla eğitilir; aradığımız şey zaten onlardır.">Ağırlıkları rastgele bıraktığı için</li>
+</ol>
+<div class="explain">Gizlenen kelime etiketin kendisidir. İnsan emeği olmadan milyarlarca eğitim örneği elde edilir; buna öz-gözetimli (self-supervised) öğrenme denir.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Sözlükte 20 000 kelime var, gömme boyutu 100. Kelimeyi doğrudan 64 nöronlu bir katmana one-hot vermek ile önce gömmek için ağırlık sayılarını (eğilimsiz) karşılaştırın. Gömme matrisini bir satır seçimi olarak açıklayın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Doğrudan: \(20\,000 \cdot 64 = 1,28\) milyon. Gömmeyle: \(20\,000 \cdot 100 + 100 \cdot 64 \approx 2,01\) milyon; ama gömme matrisi büyük, etiketsiz metinle önceden öğrenilir ve hazır alınır; etiketli veriye yalnız 6400 ağırlık kalır. One-hot vektörle matris çarpımı yalnız 1'in bulunduğu satırı bırakır: gömme, tabloda bir satıra bakmaktır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>Bir gömmede “sıcak” ile “soğuk” birbirine çok yakın çıkmış. Bu bir eğitim hatası mı? Komşu tahminiyle açıklayın; hangi işte sorun olur?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Hata değil. Yöntem, aynı kelimelerin arasında geçen kelimelere benzer vektör verir; “hava bugün ___” boşluğuna ikisi de gelir. Gömme “aynı yerde kullanılır” der, “aynı anlama gelir” demez. Duygu çözümlemesinde sorun olabilir: “iyi” ile “kötü” de bu yüzden yakındır; ağın son katmanlarının ikisini ayırmayı etiketli veriden öğrenmesi gerekir.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

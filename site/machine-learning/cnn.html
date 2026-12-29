@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CNN mimarisi · Yapay Öğrenme</title>
+<meta name="description" content="Evrişim, ReLU, havuzlama ve tam bağlı katman; boyut ve parametre hesabı.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="cnn">
+<main><div class="content">
+
+<h1>CNN mimarisi</h1>
+<p class="lead">1000 × 1000 piksellik renkli bir fotoğrafı düz bir sinir ağına verirsek <em>tek bir</em> gizli nöronun 3 milyon ağırlığı olur. Üstelik kediyi resmin sol üstünde tanımayı öğrenen ağ, onu sağ altta yeniden öğrenmek zorunda kalır. Evrişimli ağlar (CNN) iki sorunu da aynı fikirle çözer: küçük bir filtre bütün resimde dolaşır ve ağırlıklarını ağ kendisi öğrenir.</p>
+<div class="callout goals"><ul>
+<li>MLP'nin görüntülerde neden verimsiz olduğunu açıklamak</li>
+<li>Evrişim, ReLU, havuzlama ve tam bağlı katmanların görevini söylemek</li>
+<li>Çıktı boyutunu, ağırlık ve eğilim sayısını hesaplamak</li>
+</ul></div>
+<h2 id="why">MLP'ye göre ne değişti?</h2>
+<ul><li><strong>Yerel bağlantı:</strong> her nöron bütün resme değil, küçük bir pencereye bakar. Bir gözü tanımak için resmin öteki köşesindeki piksele gerek yoktur.</li><li><strong>Ağırlık paylaşımı</strong> (weight sharing): aynı filtre resmin her yerinde kullanılır. Bir yerde öğrenilen kenar ya da göz algılayıcısı her yerde çalışır ve parametre sayısı resmin boyutuna bağlı olmaz.</li></ul>
+<p>Sayılarla: 1000 × 1000 × 3 girişten 1000 nöronluk bir tam bağlı katmana 3 <em>milyar</em> ağırlık gerekir. 64 tane 3 × 3 filtreli bir evrişim katmanında ise \(3 \cdot 3 \cdot 3 \cdot 64 = 1728\) ağırlık vardır. MLP ayrıca resmi tek bir uzun sütuna açtığı için hangi pikselin hangisine komşu olduğu bilgisini de kaybeder.</p>
+<h2 id="layers">Katmanlar</h2>
+<p><strong>1. Evrişim katmanı.</strong> Bir filtre, girdinin <em>bütün kanallarını</em> birden kapsar: RGB resimde 3 × 3'lük filtre aslında 3 × 3 × 3 = 27 sayıdır. Bir filtre bir çıktı kanalı (öznitelik haritası, feature map) üretir; 64 filtre 64 kanal verir. Her filtre başka bir örüntü arar.</p>
+<p><strong>2. Aktivasyon.</strong> Genellikle ReLU. Olmasaydı art arda gelen evrişimler tek bir evrişime indirgenirdi.</p>
+<p><strong>3. Havuzlama</strong> (pooling). Haritayı küçük pencerelere böler ve her pencereden tek bir sayı bırakır: en büyüğü (max pooling) ya da ortalaması. 2 × 2 max havuzlama yüksekliği ve genişliği yarıya indirir, kanal sayısına dokunmaz ve <em>öğrenilen parametresi yoktur</em>. Sonraki katmanların hesabını azaltır; ayrıca örüntünün bir iki piksel kaymasını önemsiz kılar.</p>
+<p><strong>4. Tam bağlı katman</strong> (fully connected). Son haritalar tek bir vektöre açılır ve bir ya da iki MLP katmanı, bulunan özniteliklerden sınıfa karar verir. Sonda softmax durur.</p>
+<p>İlk katmanların filtreleri kenar ve renk geçişi arar, sonrakiler bunları birleştirip köşe ve doku, daha sonrakiler göz ya da tekerlek gibi parçalar bulur. Derinleştikçe her nöronun gördüğü alan da büyür: üst üste iki 3 × 3 evrişim, girdide 5 × 5'lik bir bölgeyi görür.</p>
+<h2 id="count">Boyut ve parametre hesabı</h2>
+<div class="formula"><div class="formula-name">Evrişim katmanı</div>
+\[\text{boyut} = \left\lfloor\frac{W - F + 2P}{S}\right\rfloor + 1 \qquad \text{ağırlık} = F_h \cdot F_w \cdot D_{\text{girdi}} \cdot D_{\text{çıktı}} \qquad \text{eğilim} = D_{\text{çıktı}}\]
+</div>
+<div class="callout example" data-label="Dikdörtgen filtre, farklı adımlar">
+<p>Girdi 64 × 64 × 8; 32 tane 5 × 3 filtre, adım (2, 1), dolgu (2, 1).</p>
+<ul><li>Yükseklik: \(\lfloor(64 - 5 + 4)/2\rfloor + 1 = 31 + 1 = 32\). Genişlik: \((64 - 3 + 2)/1 + 1 = 64\). Çıktı <strong>32 × 64 × 32</strong>.</li><li>Ağırlık: \(5 \cdot 3 \cdot 8 \cdot 32 = 3840\). Eğilim: filtre başına bir tane, 32.</li></ul>
+<p>En sık yapılan hata girdi derinliğini (8) unutmaktır. Boyut, ağırlık sayısına <em>girmez</em>; resim büyüse de ağırlıklar aynı kalır.</p>
+</div>
+<div class="callout example" data-label="Bütün bir ağ">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Katman</th><th>Çıktı</th><th>Parametre</th></tr></thead><tbody><tr><td>Girdi</td><td>32 × 32 × 3</td><td>0</td></tr><tr><td>16 filtre, 3 × 3, dolgu 1</td><td>32 × 32 × 16</td><td>(27 + 1) · 16 = 448</td></tr><tr><td>max havuzlama 2 × 2</td><td>16 × 16 × 16</td><td>0</td></tr><tr><td>32 filtre, 3 × 3, dolgu 1</td><td>16 × 16 × 32</td><td>(144 + 1) · 32 = 4640</td></tr><tr><td>max havuzlama 2 × 2</td><td>8 × 8 × 32 = 2048</td><td>0</td></tr><tr><td>tam bağlı, 10 sınıf</td><td>10</td><td>2048 · 10 + 10 = 20 490</td></tr></tbody></table></div>
+<p>Toplam 25 578. Parametrelerin %80'i son katmandadır; evrişim katmanları ucuz, tam bağlı katman pahalıdır.</p>
+</div>
+<div data-widget="shapes"></div>
+<h2 id="hyper">Hiperparametreler</h2>
+<p>Evrişimde filtre boyutu, filtre sayısı, adım ve dolgu; havuzlamada tür ve pencere boyutu; ağın bütününde katman sayısı. Filtre sayısını, filtre boyutunu ya da evrişim katmanı sayısını artırmak modeli esnekleştirir (yanlılık ↓, varyans ↑). Havuzlama katmanı eklemek tersini yapar: ayrıntı atılır, sonraki tam bağlı katmanın parametresi azalır (yanlılık ↑, varyans ↓). Eğitimi kolaylaştırmak için araya <a href="training.html#batchnorm">batch normalization</a> ve <a href="training.html#dropout">dropout</a> eklenir.</p>
+<div class="quiz" data-answer="2">
+<p>Girdi görüntüsü 224 × 224'ten 448 × 448'e çıkarılırsa bir evrişim katmanının ağırlık sayısı ne olur?</p>
+<ol>
+<li data-why="Bu, tam bağlı bir katman için doğru olurdu.">Dört katına çıkar.</li>
+<li>Değişmez.</li>
+<li data-why="Ağırlık formülünde görüntünün boyutu geçmez.">İki katına çıkar.</li>
+</ol>
+<div class="explain">Ağırlıklar \(F_h F_w D_{\text{in}} D_{\text{out}}\) kadardır. Büyüyen şey çıktı haritası ve hesaplama süresidir.</div>
+</div>
+<div data-widget="drill" data-topic="cnn"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>48 × 48 × 3 girdi → 16 filtre 5 × 5 (dolgu 2, adım 1) → 2 × 2 en büyük havuzlama → 32 filtre 3 × 3 (dolgu 0, adım 1) → 2 × 2 havuzlama → 10 sınıflı tam bağlı katman. Her adımın boyutunu ve toplam parametre sayısını bulun.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>48 × 48 × 16 → 24 × 24 × 16 → 22 × 22 × 32 → 11 × 11 × 32 = 3872 → 10. Parametreler: \((75 + 1) \cdot 16 = 1216\); \((144 + 1) \cdot 32 = 4640\); \((3872 + 1) \cdot 10 = 38\,730\); havuzlama 0. Toplam <strong>44 586</strong>; büyük bölümü tam bağlı katmanda.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Neden tek bir 5 × 5 filtre yerine art arda iki 3 × 3 filtre yeğlenir? Kapsanan alanı ve ağırlık sayısını (tek kanal) karşılaştırın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>İkinci 3 × 3 filtrenin bir çıktısı, girdide 5 × 5'lik bir pencereye bağlıdır: kapsanan alan aynıdır. Ağırlık sayısı \(9 + 9 = 18\), ötekinde 25. Araya bir ReLU daha girdiği için de daha karmaşık desenler anlatılabilir.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The version space · Machine Learning</title>
+<meta name="description" content="Keeping all rules that agree with the examples between two borders: Candidate Elimination.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="version-space">
+<main><div class="content">
+
+<h1>The version space and Candidate Elimination</h1>
+<p class="lead">Find-S gives one rule and does not say how far we can trust it. If we keep all rules that do not contradict the examples instead, we can be sure about a new day when they all agree, and we know that we do not know when they are split.</p>
+<div class="callout goals"><ul>
+<li>define the version space and list its members</li>
+<li>update the borders S and G step by step with Candidate Elimination</li>
+<li>classify a new instance with the version space and choose the most informative question</li>
+<li>explain why an inductive bias is needed</li>
+</ul></div>
+<h2 id="consistent">Consistent hypotheses</h2>
+<p>A hypothesis is <strong>consistent</strong> if it gives the correct answer on <em>all</em> training examples (yes on the positive, no on the negative ones). The <strong>version space</strong> is the set of consistent hypotheses in the hypothesis space. Do not confuse this with <em>satisfying</em>: an instance satisfies a hypothesis if the hypothesis says 1 for it, whatever its label is.</p>
+<p>The plainest way to find the version space is the <strong>List-Then-Eliminate</strong> algorithm: list all hypotheses, cross out those that answer wrongly on some example, print the rest. It is correct, but listing all hypotheses is possible only in very small spaces. Fortunately the whole list is not needed; knowing its two ends is enough.</p>
+<h2 id="borders">Two borders: S and G</h2>
+<ul><li><strong>S</strong> (specific boundary): the most specific consistent hypotheses. It sums up the positive examples.</li><li><strong>G</strong> (general boundary): the most general consistent hypotheses. It sums up the negative examples.</li></ul>
+<p>Every hypothesis that is more general than one in S and more specific than one in G is consistent as well. The reason: being more general than S it covers all positive examples, and being more specific than G it covers no negative one. So S and G determine the whole list between them.</p>
+<h2 id="algorithm">Candidate Elimination</h2>
+<p>At the start S = {⟨∅, ∅, ∅, ∅⟩} and G = {⟨?, ?, ?, ?⟩}; nothing has been ruled out yet. Each new example pushes one of the borders inward:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>A positive example</th><th>A negative example</th></tr></thead><tbody><tr><td>First remove</td><td>from G those that say no to it</td><td>from S those that say yes to it</td></tr><tr><td>Then change</td><td>generalize the failing hypotheses of S by the smallest step that accepts the example</td><td>specialize the failing hypotheses of G by the smallest step that rejects the example</td></tr><tr><td>Check</td><td>the new member of S must be more specific than some member of G</td><td>the new member of G must be more general than some member of S</td></tr></tbody></table></div>
+<div class="callout example" data-label="On the cycling days">
+<ol><li><strong>Days 1 and 2 (yes).</strong> S widens as in Find-S: ⟨clear, mild, ?, dry⟩. G already says yes to both and stays ⟨?, ?, ?, ?⟩.</li><li><strong>Day 3 (rainy, cold, strong, wet; no).</strong> S says no to it and stays. G says yes, so it must become more specific. One added condition can exclude this day in these ways: sky = clear or cloudy, temperature = mild, wind = weak, road = dry. But the new hypothesis must be more general than S, that is, still say yes to days 1 and 2. “Cloudy” rejects both, “weak” rejects day 2; these two are dropped. G = {⟨clear, ?, ?, ?⟩, ⟨?, mild, ?, ?⟩, ⟨?, ?, ?, dry⟩}.</li><li><strong>Day 4 (clear, mild, strong, wet; yes).</strong> ⟨?, ?, ?, dry⟩ in G says no to this day and is removed. The road condition of S is relaxed: ⟨clear, mild, ?, ?⟩.</li></ol>
+<p>After day 3 the version space had 7 hypotheses (all non-empty subsets of the conditions clear, mild and dry). After day 4 three are left: S itself and the two members of G.</p>
+</div>
+<div data-widget="versionspace"></div>
+<h2 id="use">Using the version space</h2>
+<p>To classify a new day we ask all remaining hypotheses. For a clear mild day all three say yes: whichever rule is the true one, the answer is yes. For a cloudy cold day all three say no. For a clear cold day only ⟨clear, ?, ?, ?⟩ says yes; the data has not settled this question yet. We may guess by the majority, but now we know that it is a guess.</p>
+<p>The same view tells us which example to ask for next, if we may <em>choose</em>: the one that splits the hypotheses as evenly as possible. The label of a clear mild day would rule out nothing. The label of a clear cold day rules out either two hypotheses or one.</p>
+<p>If S and G meet in the same single hypothesis, the concept has been learned. If the version space becomes empty, either there is an error in the data or the true concept cannot be written in the form we chose.</p>
+<h2 id="bias">Inductive bias</h2>
+<p>We only allowed conditions joined with “and”. If Deniz really cycles when it is “clear <em>or</em> cloudy”, this rule is not in our space. Two positive days, one clear and one cloudy, force S to ⟨?, …⟩, and rainy days are accepted too.</p>
+<p>Would it be better to allow every kind of rule? No. If every subset of the 24 different days counts as a rule, there are \(2^{24}\), about 16.8 million, hypotheses. For a day not yet seen, exactly half of the hypotheses that fit the data say yes and half say no, because every hypothesis has a twin that differs from it only on that day. The model memorizes the days it saw and can say nothing about a new one.</p>
+<p>So an assumption is necessary in order to generalize. It is called the <strong>inductive bias</strong>. Here it is “the true rule consists of conditions joined with and”; for linear models it will be “the border is a straight line”. Besides this, all learning methods rest on the <strong>inductive learning hypothesis</strong>: a hypothesis that fits enough training examples well will also fit unseen examples well.</p>
+<div class="quiz" data-answer="1">
+<p>With S = {⟨clear, mild, ?, ?⟩} and G = {⟨clear, ?, ?, ?⟩, ⟨?, mild, ?, ?⟩}, the example (clear, cold, weak, dry, <strong>no</strong>) arrives. What does G become?</p>
+<ol>
+<li>{⟨?, mild, ?, ?⟩}</li>
+<li data-why="This hypothesis says yes to the new day, but the label is no.">{⟨clear, ?, ?, ?⟩}</li>
+<li data-why="The first is more specific than the second; only the most general ones stay in G.">{⟨clear, mild, ?, ?⟩, ⟨?, mild, ?, ?⟩}</li>
+</ol>
+<div class="explain">⟨clear, ?, ?, ?⟩ answers wrongly and is specialized. The only specialization still more general than S is ⟨clear, mild, ?, ?⟩, but it is more specific than ⟨?, mild, ?, ?⟩ and therefore not kept in G.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>The features are colour (blue, yellow) and shape (circle, square). S = {⟨blue, circle⟩}, G = {⟨?, ?⟩}. What do S and G become after the negative example (yellow, circle)? And after the positive example (blue, square) that follows?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Negative (yellow, circle): the smallest narrowing of G gives ⟨blue, ?⟩; ⟨?, square⟩ excludes the negative too but does not cover S, so it is dropped. S stays. Positive (blue, square): S widens to ⟨blue, ?⟩. Now S = G: learning is finished, and the rule is “blue ones”.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>While there are still hypotheses between S and G, when can we give a certain answer for a new example and when not?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>If all hypotheses in S say “yes”, every more general one says “yes” too: a certain yes. If all in G say “no”, every more specific one says “no”: a certain no. In between, the hypotheses disagree; such an example is also the most useful one to ask about.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

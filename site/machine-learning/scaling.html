@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Öznitelik ölçekleme · Yapay Öğrenme</title>
+<meta name="description" content="Min-max, kırpma, z-skoru ve logaritma; test verisine ne uygulanır?">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="scaling">
+<main><div class="content">
+
+<h1>Öznitelik ölçekleme</h1>
+<p class="lead">Bir arabanın yakıt tüketimini ağırlığından (kg) ve silindir sayısından tahmin edeceğiz. Ağırlık 900 ile 2000 arasında, silindir 3 ile 8 arasında değişiyor. Uzaklığa bakan bir model için 5 silindirlik fark, 5 kilogramlık farkla aynı şeydir; oysa biri motoru ikiye katlar, öteki bir bavuldur.</p>
+<div class="callout goals"><ul>
+<li>Ölçeklemenin hangi modellerde neden gerektiğini açıklamak</li>
+<li>Min-max, kırpma, z-skoru ve logaritmayı hesaplamak ve verinin biçimine göre seçmek</li>
+<li>Test verisini doğru biçimde ölçeklemek</li>
+</ul></div>
+<h2 id="why">Sorun nerede çıkıyor?</h2>
+<p>İki araba alalım: A = (1200 kg, 4 silindir), B = (1230 kg, 8 silindir). Aralarındaki Öklid uzaklığı \(\sqrt{30^2 + 4^2} = 30,3\)'tür. Silindir farkını tamamen yok saysaydık 30 bulacaktık. Yani motor büyüklüğü sonuca neredeyse hiç karışmadı. Bunun nedeni silindirin önemsiz olması değil, ağırlığın küçük bir birimle (kg) ölçülmesidir; ton ile ölçseydik durum tersine dönerdi. Birim seçimi gibi keyfî bir şeyin sonucu belirlemesini istemeyiz.</p>
+<p><strong>Öznitelik ölçekleme</strong> (feature scaling, normalization) bütün öznitelikleri benzer bir aralığa getirir. Şu modellerde önemlidir:</p>
+<ul><li><strong>Uzaklık kullananlar</strong> (K en yakın komşu, K-ortalamalar, SVM): büyük sayılı öznitelik uzaklığı tek başına belirler.</li><li><strong>PCA:</strong> varyansı en büyük yönü arar; büyük sayılı özniteliğin varyansı da büyüktür.</li><li><strong>Gradyan inişiyle eğitilenler</strong> (lojistik regresyon, sinir ağları): öznitelikler çok farklı ölçekteyse tek bir öğrenme oranı hepsine uymaz, eğitim yavaşlar.</li></ul>
+<p>Karar ağaçları ölçeklemeden etkilenmez. Ağaç “ağırlık &gt; 1300 mü?” diye her seferinde tek bir özniteliğe sorar; sayıları sırasını bozmadan küçültmek yalnız eşiği değiştirir, bölünmeyi değiştirmez.</p>
+<h2 id="methods">Dört yöntem</h2>
+<div class="formula"><div class="formula-name">Doğrusal (min-max) ölçekleme</div>
+\[x' = \frac{x - x_{\min}}{x_{\max} - x_{\min}}\]
+</div>
+<p>En küçük değer 0, en büyük değer 1 olur, ötekiler araya orantılı yerleşir. Değerler aralığa az çok eşit yayılmışsa uygundur. Zayıf yanı uç değerlerdir: yaşları 20–60 olan bir listeye yanlışlıkla 600 yazılmışsa, gerçek yaşların hepsi 0 ile 0,07 arasına sıkışır ve aralarındaki fark görünmez olur.</p>
+<div class="formula"><div class="formula-name">Kırpma (clipping, trimming)</div>
+\[x > k \Rightarrow x := k \qquad\text{sonra min-max}\]
+</div>
+<p>Alttan ya da üstten bir sınır seçilir, sınırı aşan değerler sınıra çekilir, ardından min-max uygulanır. Uç değerlerin “çok büyük” olduğunu bilmek yetiyor, ne kadar büyük olduğu önemli değilse kullanılır.</p>
+<div class="formula"><div class="formula-name">Z-skoru (standartlaştırma)</div>
+\[z = \frac{x - \mu}{\sigma}\]
+</div>
+<p>Ortalama çıkarılır, standart sapmaya bölünür. Yeni ortalama 0, yeni varyans 1 olur ve \(z = 2\) “ortalamanın iki standart sapma üstünde” demektir. Dağılım normale (çan eğrisine) benziyorsa uygundur. Sonuç belli bir aralığa kapatılmadığı için tek bir uç değer ötekileri min-max'taki kadar sıkıştırmaz.</p>
+<div class="formula"><div class="formula-name">Logaritmik ölçekleme</div>
+\[x' = \log x\]
+</div>
+<p>Değerlerin çoğu küçük, birkaçı çok büyükse kullanılır: bir videonun izlenme sayısı, gelir, şehir nüfusu. 100, 1000 ve 10 000 izlenme \(\log_{10}\) ile 2, 3 ve 4 olur; yani aynı <em>oranda</em> artış aynı <em>adıma</em> dönüşür. \(x \le 0\) için tanımsızdır; sayım verisinde bu yüzden \(\log(1 + x)\) yazılır.</p>
+<div class="callout example" data-label="Aynı sayıya iki yöntem">
+<p>Beş evin alanı 60, 80, 100, 120 ve 140 m². Ortalama 100, standart sapma \(\sqrt{\frac{40^2 + 20^2 + 0 + 20^2 + 40^2}{5}} = \sqrt{800} = 28,3\). 120 m² için:</p>
+\[x' = \frac{120 - 60}{140 - 60} = 0,75 \qquad z = \frac{120 - 100}{28,3} = 0,71\]
+</div>
+<div data-widget="scaler"></div>
+<h2 id="test">Test verisine ne uygulanır?</h2>
+<p>Eğitimde hangi adımlar yapıldıysa testte de aynıları, <em>eğitimde hesaplanan aynı sayılarla</em> yapılır. Eğitim verisinde \(x_{\min} = 60\), \(x_{\max} = 140\) bulduysak, 150 m²'lik bir test evi \(\frac{150 - 60}{80} = 1,125\) olur. Sonucun 1'i aşması hata değildir; bu evin eğitimdeki her evden büyük olduğunu doğru biçimde anlatır.</p>
+<div class="callout warning" data-label="Test verisinden hiçbir şey hesaplamayın">
+<p>Ortalamayı test verisiyle birlikte hesaplarsanız test hakkında bilgi eğitime sızar (data leakage) ve ölçtüğünüz başarı olduğundan yüksek çıkar. Test verisini kendi en küçük ve en büyük değeriyle ölçeklemek de yanlıştır: 60 m²'lik ev eğitimde 0 iken testte başka bir sayı olur, model aynı evi iki farklı ev sanır.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>Bir şehirdeki aylık gelirler 15 bin ile 40 bin arasında yoğunlaşıyor, birkaç kişi ise milyonlar kazanıyor. K en yakın komşu için hangisi en uygundur?</p>
+<ol>
+<li>Logaritmik ölçekleme</li>
+<li data-why="Milyonluk gelirler en büyük değeri belirler, herkes 0'a yakın bir yere sıkışır.">Min-max</li>
+<li data-why="KNN uzaklık hesaplar; gelir öteki öznitelikleri tamamen bastırır.">Ölçekleme gerekmez</li>
+</ol>
+<div class="explain">Çok sayıda küçük, az sayıda çok büyük değer varsa logaritma farkları orana çevirir ve dağılım dengelenir. Gelirleri üstten kırpmak da kabul edilebilir bir yoldur.</div>
+</div>
+<div data-widget="drill" data-topic="scaling"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Eğitimde yaş 20–70, gelir 10 000–110 000 arasında. A = (30, 40 000), B = (60, 41 000), C = (31, 46 000). A'ya en yakın olan hangisi: önce ham sayılarla, sonra min–max ile bulun.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Ham: A–B ≈ 1000, A–C ≈ 6000; en yakın B, çünkü yaş farkı 30 gelirin yanında kaybolur. Ölçekli: A (0,2, 0,3), B (0,8, 0,31), C (0,22, 0,36). A–B ≈ 0,60, A–C ≈ 0,06; en yakın <strong>C</strong>. Yaşı da hesaba katınca bir yaş büyük ve geliri biraz farklı olan C çok daha benzerdir.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Bir ülkedeki şehir nüfusları için neden min–max yerine logaritmik ölçekleme önerilir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Nüfuslar binlerden milyonlara uzanır ve çoğu küçüktür. Min–max'ta en büyük şehir 1 olur, geri kalan yüzlercesi 0'ın dibine sıkışır. Logaritma katları farka çevirir: 10 bin ile 100 bin arasındaki uzaklık, 100 bin ile 1 milyon arasındakine eşit olur ve küçük şehirler de ayrılır.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

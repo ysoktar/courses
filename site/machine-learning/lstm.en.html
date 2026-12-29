@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LSTM and GRU · Machine Learning</title>
+<meta name="description" content="Gates that learn what to forget and what to keep.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="lstm">
+<main><div class="content">
+
+<h1>LSTM and GRU</h1>
+<p class="lead">A vanilla RNN rewrites its memory at every step: the old state is multiplied by a matrix and passed through tanh, and after twenty steps no trace of the first word is left. An LSTM carries its memory on a separate line and leaves the questions “what to erase, what to add, what to show?” to gates that are learned.</p>
+<div class="callout goals"><ul>
+<li>name the three gates of an LSTM and their jobs</li>
+<li>show by calculation how a gate keeps or discards information</li>
+<li>explain why the cell state reduces vanishing gradients</li>
+<li>compare GRU and LSTM</li>
+</ul></div>
+<h2 id="gate">What is a gate?</h2>
+<p>A gate is a small sigmoid layer that looks at the input and the previous state and produces numbers between 0 and 1. These are multiplied with the information <em>element by element</em> (\(\odot\)): what is multiplied by 0 is erased, by 1 passes unchanged, by 0.3 is kept in part. The weights of the gate are learned in training, so the network finds rules such as “when you see a negation, keep this” by itself. The sigmoid is no accident: it lies between 0 and 1 and can be differentiated.</p>
+<h2 id="lstm">The LSTM cell</h2>
+<p>An LSTM carries two states: the <strong>cell state</strong> \(c_t\), its long-term memory, and the <strong>hidden state</strong> \(h_t\), what it shows to the outside at that step.</p>
+<div class="formula"><div class="formula-name">LSTM</div>
+\[f_t = \sigma(W_f[x_t, h_{t-1}] + b_f) \qquad i_t = \sigma(W_i[x_t, h_{t-1}] + b_i) \qquad o_t = \sigma(W_o[x_t, h_{t-1}] + b_o)\]
+\[g_t = \tanh(W_g[x_t, h_{t-1}] + b_g) \qquad c_t = f_t \odot c_{t-1} + i_t \odot g_t \qquad h_t = o_t \odot \tanh(c_t)\]
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Gate</th><th>The question it asks</th><th>Example</th></tr></thead><tbody><tr><td>Forget gate f</td><td>How much of the old memory stays?</td><td>a new sentence begins: forget the number of the old subject</td></tr><tr><td>Input gate i</td><td>How much of the new candidate g is written?</td><td>the new subject is plural: store that</td></tr><tr><td>Output gate o</td><td>How much of the memory is shown now?</td><td>the verb has come: use the plural</td></tr></tbody></table></div>
+<div class="callout example" data-label="One step">
+<p>\(c_{t-1} = 2\); \(f = 0.9\), \(i = 0.2\), \(g = 0.5\), \(o = 1\).</p>
+\[c_t = 0.9 \cdot 2 + 0.2 \cdot 0.5 = 1.9 \qquad h_t = 1 \cdot \tanh(1.9) = 0.956\]
+<p>90% of the memory stayed and little was added. With \(f = 1\) and \(i = 0\) the memory would have passed to the next step without any change.</p>
+</div>
+<div data-widget="lstm"></div>
+<h2 id="gradient">Why does it help against vanishing gradients?</h2>
+<p>The difference lies in how the cell state is updated. In a vanilla RNN the new state is the old one <em>multiplied by a matrix and passed through tanh</em>, and the gradient is multiplied by both at every step. In an LSTM new information is <em>added</em> to the old memory. The derivative of \(c_t\) with respect to \(c_{t-1}\) (leaving aside how the gates themselves depend on it) is simply \(f_t\). When the network wants to keep something it sets \(f_t \approx 1\), and the gradient flows back along this line without shrinking: \(0.99^{20} = 0.82\), whereas \(0.5^{20} \approx 10^{-6}\). This line is called the “constant error carousel”.</p>
+<p>This is not a guarantee: if \(f_t\) is small the gradient still fades, but now that is the network's own decision to forget. Against exploding gradients <a href="rnn.en.html#gradient">clipping</a> is used with LSTMs too.</p>
+<h2 id="gru">GRU</h2>
+<p>The <strong>GRU</strong> (gated recurrent unit) is a simplified LSTM. It has no separate cell state; memory and hidden state are one. The number of gates falls to two:</p>
+<div class="formula"><div class="formula-name">GRU</div>
+\[z_t = \sigma(W_z[x_t, h_{t-1}] + b_z) \qquad r_t = \sigma(W_r[x_t, h_{t-1}] + b_r)\]
+\[h'_t = \tanh(W[x_t,\, r_t \odot h_{t-1}]) \qquad h_t = (1 - z_t) \odot h_{t-1} + z_t \odot h'_t\]
+</div>
+<ul><li><strong>Update gate</strong> \(z\): joins the forget and input gates. If \(z\) of the new is let in, \(1 - z\) of the old stays; the two cannot be chosen separately.</li><li><strong>Reset gate</strong> \(r\): decides how much of the past is used when the new candidate is computed.</li></ul>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>LSTM</th><th>GRU</th></tr></thead><tbody><tr><td>Gates</td><td>3 (forget, input, output)</td><td>2 (update, reset)</td></tr><tr><td>State</td><td>\(c_t\), \(h_t\)</td><td>\(h_t\)</td></tr><tr><td>Parameters (\(n\) inputs, state \(m\))</td><td>\(4\,m(n + m + 1)\)</td><td>\(3\,m(n + m + 1)\)</td></tr><tr><td>Strength</td><td>keeping and adding are decided separately; more flexible for very long dependencies</td><td>trains faster, overfits less on small data</td></tr><tr><td>Weakness</td><td>more parameters and computation</td><td>cannot keep a memory apart from the hidden state</td></tr></tbody></table></div>
+<p>In practice neither is always better; one tries both and compares them on validation data.</p>
+<div class="quiz" data-answer="3">
+<p>In an LSTM \(f_t = 1\), \(i_t = 0\), \(o_t = 0\). What happens?</p>
+<ol>
+<li data-why="Erasing needs f = 0.">The memory is erased.</li>
+<li data-why="With i = 0 nothing new is written.">The memory is replaced by the new input.</li>
+<li>The memory is kept unchanged, but nothing is shown to the outside.</li>
+</ol>
+<div class="explain">\(c_t = c_{t-1}\) and \(h_t = 0\). The network holds the information for later use.</div>
+</div>
+<div data-widget="drill" data-topic="lstm"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Two LSTMs with the same input: in A f = 1, i = 0; in B f = 0, i = 1. \(c_{t-1} = 2\), g = −0.5, o = 1. Find \(c_t\) and \(h_t\) in each. What behaviour do the two settings represent?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>A: c = 2, \(h = \tanh 2 \approx 0.964\); it carries the memory on unchanged (this word does not matter). B: c = −0.5, \(h \approx -0.462\); it erases the old and writes only the new (a new sentence has begun).</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>With an input of size 50 and a hidden state of size 100, find the number of parameters of a plain RNN, a GRU and an LSTM cell (one set of weights per gate and candidate). Which would you start with if data is scarce?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>One set: \(100 \cdot (50 + 100 + 1) = 15{,}100\). RNN, 1 set: 15,100. GRU, 3 sets (two gates + candidate): 45,300. LSTM, 4 sets (three gates + candidate): 60,400. With little data a GRU makes sense: it has gates against the vanishing gradient and a quarter fewer parameters to learn than an LSTM.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

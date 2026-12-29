@@ -1,17 +1,46 @@
 import assert from "node:assert/strict";
+const box = (page, title) => page.locator("section.fig", { hasText: title }).first();
 
 export default {
-  async "practice questions show typeset solutions"(open) {
-    for (const f of ["soru-bankasi.html", "soru-bankasi.en.html"]) {
-      const page = await open(f);
-      await page.waitForFunction(() => !document.querySelector("[data-widget]"));
-      assert.ok(await page.evaluate(() => [...document.styleSheets].some((s) => s.href?.includes("katex"))));
-    }
+  async "a typed formula becomes a network that agrees with it"(open) {
+    const page = await open("mlp-design.en.html"), tool = box(page, "Type a formula");
+    await tool.scrollIntoViewIfNeeded();
+    await tool.getByRole("textbox").first().fill("x1 | (x2 & !x3)");
+    await tool.getByText("8 inputs", { exact: false }).first().waitFor();
   },
-  async "a week marked as studied shows on the course page and the platform page"(open) {
-    const page = await open("w1-intro.html");
-    await page.locator(".studied input, .studied button").first().click();
-    assert.ok(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("studied:"))));
+  async "a robot finds the best action of every square"(open) {
+    const page = await open("q-learning.html"), tool = box(page, "Robot haritayı bilmeden öğreniyor");
+    await tool.scrollIntoViewIfNeeded();
+    for (let i = 0; i < 4; i++) await tool.getByRole("button", { name: "5000 adım" }).click();
+    await tool.getByText("11 / 11").first().waitFor();
+  },
+  async "every topic ends with questions to answer in writing"(open) {
+    const page = await open("svm.html"), asks = page.locator(".problem.ask");
+    assert.ok(await asks.count() >= 2);
+    await asks.first().locator("summary").click();
+    await asks.first().locator("details .katex").first().waitFor();
+  },
+  async "a question can be solved step by step"(open) {
+    const page = await open("entropy.html"), tool = box(page, "Bu konudan sınırsız soru");
+    await tool.scrollIntoViewIfNeeded();
+    await tool.getByRole("button", { name: "Çözümü göster" }).click();
+    await tool.locator(".steps-out li").first().waitFor();
+  },
+  async "the open half of a mock exam is marked step by step"(open) {
+    const page = await open("mock-exams.html"), exam = box(page, "Final denemesi");
+    await exam.getByRole("button", { name: "Sınavı başlat" }).click();
+    await exam.locator("textarea").first().fill("Gizli katmanda VEYA, çıkışta VE");
+    await exam.getByRole("button", { name: "Bitir ve puanla" }).first().click();
+    await exam.getByText("Gizli katmanda VEYA, çıkışta VE").first().waitFor();
+    await exam.getByText("0 / 44 puan").waitFor();
+    await exam.locator(".mock-q.open input[type=checkbox]").first().check();
+    await exam.getByText("1 / 44 puan").waitFor();
+  },
+  async "a topic marked as studied counts on the course page and the platform page"(open) {
+    const page = await open("what-is-ml.html");
+    await page.locator(".studied input").first().check();
+    await page.goto(new URL("index.html", page.url()).href);
+    await page.getByText("49 konunun 1 tanesini", { exact: false }).waitFor();
     await page.goto(new URL("../index.html", page.url()).href);
     await page.getByText("1 sayfa bitti").waitFor();
   },

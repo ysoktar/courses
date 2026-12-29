@@ -33,8 +33,8 @@ export const COURSES = [
   {
     id: "machine-learning", code: "BİL/YAP 470 · BİL 570", layout: "suffix", accent: ["#0f766e", "#2bb3a3"],
     title: "Yapay Öğrenme", title_en: "Machine Learning", brand: "Yapay Öğrenme", brand_en: "ML",
-    desc: "On iki haftalık ders: karar ağaçlarından Transformer'a, elle hesap araçları, soru bankası ve alıştırma üreteciyle.",
-    desc_en: "The twelve-week course, from decision trees to Transformers, with hand-calculation tools, a question bank and a practice generator.",
+    desc: "KNN'den dikkat mekanizmasına 49 konu; her yöntem önce elle çözülür, sonra araçta denenir. Açık uçlu ve hesaplı sorularla.",
+    desc_en: "49 topics from nearest neighbours to attention; every method is first worked by hand, then tried in a tool. With open and calculation questions.",
     logo: '<path d="M6 8l9-2M6 8l9 6M6 8l9 14M6 20l9-14M6 20l9-6M6 20l9 2M15 6l8.5 8M15 14h8.5M15 22l8.5-8" stroke="var(--text-2)" stroke-width=".9" opacity=".6"/><circle cx="6" cy="8" r="3" fill="var(--accent)"/><circle cx="6" cy="20" r="3" fill="var(--accent)"/><circle cx="15" cy="6" r="2.6" fill="var(--text-2)"/><circle cx="15" cy="14" r="2.6" fill="var(--text-2)"/><circle cx="15" cy="22" r="2.6" fill="var(--text-2)"/><circle cx="23.5" cy="14" r="3" fill="var(--accent)"/>',
   },
   {

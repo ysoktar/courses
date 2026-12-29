@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feature scaling · Machine Learning</title>
+<meta name="description" content="Min-max, clipping, z-score and logarithm; what to apply to the test data.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="scaling">
+<main><div class="content">
+
+<h1>Feature scaling</h1>
+<p class="lead">We want to predict the fuel consumption of a car from its weight (kg) and its number of cylinders. The weight runs from 900 to 2000, the cylinders from 3 to 8. For a model that looks at distances, a difference of 5 cylinders is the same as one of 5 kilograms; yet the first is a much larger engine and the second a suitcase.</p>
+<div class="callout goals"><ul>
+<li>explain in which models scaling is needed and why</li>
+<li>compute min-max, clipping, z-score and logarithm, and choose by the shape of the data</li>
+<li>scale the test data correctly</li>
+</ul></div>
+<h2 id="why">Where does the problem come from?</h2>
+<p>Take two cars: A = (1200 kg, 4 cylinders), B = (1230 kg, 8 cylinders). Their Euclidean distance is \(\sqrt{30^2 + 4^2} = 30.3\). Ignoring the cylinders altogether we would have found 30. So the size of the engine hardly entered the result. The reason is not that cylinders are unimportant but that weight is measured in a small unit (kg); in tonnes it would be the other way round. We do not want something as arbitrary as a unit to decide the outcome.</p>
+<p><strong>Feature scaling</strong> (normalization) brings all features to a similar range. It matters in these models:</p>
+<ul><li><strong>Those that use distances</strong> (K-nearest neighbours, K-means, SVM): the feature with large numbers decides the distance alone.</li><li><strong>PCA:</strong> it looks for the direction of largest variance, and a feature with large numbers has a large variance.</li><li><strong>Those trained by gradient descent</strong> (logistic regression, neural networks): if the scales differ a lot, no single learning rate suits all features and training is slow.</li></ul>
+<p>Decision trees are not affected. A tree asks about one feature at a time, “weight &gt; 1300?”; shrinking the numbers without changing their order changes the threshold but not the split.</p>
+<h2 id="methods">Four methods</h2>
+<div class="formula"><div class="formula-name">Linear (min-max) scaling</div>
+\[x' = \frac{x - x_{\min}}{x_{\max} - x_{\min}}\]
+</div>
+<p>The smallest value becomes 0, the largest 1, and the others fall in between in proportion. It suits values that are spread more or less evenly. Its weak point are extremes: if one entry in a list of ages from 20 to 60 is 600 by mistake, all real ages are squeezed between 0 and 0.07 and the differences between them disappear.</p>
+<div class="formula"><div class="formula-name">Clipping (trimming)</div>
+\[x > k \Rightarrow x := k \qquad\text{then min-max}\]
+</div>
+<p>We choose a limit from above or below, pull the values beyond it to the limit, and then apply min-max. It is used when it is enough to know that extreme values are “very large” and it does not matter how large.</p>
+<div class="formula"><div class="formula-name">Z-score (standardization)</div>
+\[z = \frac{x - \mu}{\sigma}\]
+</div>
+<p>The mean is subtracted and the result divided by the standard deviation. The new mean is 0, the new variance 1, and \(z = 2\) means “two standard deviations above the mean”. It suits distributions that look like a normal (bell) curve. As the result is not confined to a fixed range, a single extreme value squeezes the others less than in min-max.</p>
+<div class="formula"><div class="formula-name">Log scaling</div>
+\[x' = \log x\]
+</div>
+<p>It is used when most values are small and a few very large: views of a video, income, population of a city. With \(\log_{10}\), 100, 1000 and 10,000 views become 2, 3 and 4; an increase by the same <em>factor</em> turns into the same <em>step</em>. It is undefined for \(x \le 0\), so for counts one writes \(\log(1 + x)\).</p>
+<div class="callout example" data-label="Two methods on the same number">
+<p>The areas of five houses are 60, 80, 100, 120 and 140 m². The mean is 100, the standard deviation \(\sqrt{\frac{40^2 + 20^2 + 0 + 20^2 + 40^2}{5}} = \sqrt{800} = 28.3\). For 120 m²:</p>
+\[x' = \frac{120 - 60}{140 - 60} = 0.75 \qquad z = \frac{120 - 100}{28.3} = 0.71\]
+</div>
+<div data-widget="scaler"></div>
+<h2 id="test">What is applied to the test data?</h2>
+<p>Whatever steps were done in training are done in testing too, <em>with the same numbers computed in training</em>. If the training data gave \(x_{\min} = 60\) and \(x_{\max} = 140\), a test house of 150 m² becomes \(\frac{150 - 60}{80} = 1.125\). A result above 1 is not a mistake; it says correctly that this house is larger than any in the training data.</p>
+<div class="callout warning" data-label="Compute nothing from the test data">
+<p>If you compute the mean together with the test data, information about the test leaks into training (data leakage) and the performance you measure is too high. Scaling the test data with its own minimum and maximum is wrong as well: a house of 60 m² is 0 in training but another number in testing, and the model takes the same house for two different ones.</p>
+</div>
+<div class="quiz" data-answer="1">
+<p>Monthly incomes in a city are concentrated between 15 and 40 thousand, and a few people earn millions. Which is most suitable for K-nearest neighbours?</p>
+<ol>
+<li>Log scaling</li>
+<li data-why="The incomes in the millions set the maximum and everyone else is squeezed near 0.">Min-max</li>
+<li data-why="KNN computes distances; income would drown the other features completely.">No scaling is needed</li>
+</ol>
+<div class="explain">With many small and a few very large values the logarithm turns differences into ratios and the distribution becomes balanced. Clipping the incomes from above would also be acceptable.</div>
+</div>
+<div data-widget="drill" data-topic="scaling"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>In the training data age lies between 20 and 70 and income between 10,000 and 110,000. A = (30, 40,000), B = (60, 41,000), C = (31, 46,000). Which is closest to A? Find out first with the raw numbers, then with min–max.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Raw: A–B ≈ 1000, A–C ≈ 6000; B is closest, because an age difference of 30 disappears beside income. Scaled: A (0.2, 0.3), B (0.8, 0.31), C (0.22, 0.36). A–B ≈ 0.60, A–C ≈ 0.06; <strong>C</strong> is closest. Once age counts too, C, one year older and with a slightly different income, is much more similar.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Why is log scaling recommended rather than min–max for the populations of a country's cities?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Populations run from thousands to millions, and most are small. With min–max the largest city becomes 1 and hundreds of others are squeezed near 0. The logarithm turns ratios into differences: 10 thousand to 100 thousand is as far as 100 thousand to 1 million, and the small cities are told apart too.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

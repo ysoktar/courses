@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gradyan inişi · Yapay Öğrenme</title>
+<meta name="description" content="Kaybı küçük adımlarla azaltmak; öğrenme oranı, batch, SGD ve mini-batch.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="gradient-descent">
+<main><div class="content">
+
+<h1>Gradyan inişi</h1>
+<p class="lead">Sisli bir dağda vadiye inmek istiyorsunuz ve yalnız ayağınızın altındaki eğimi hissedebiliyorsunuz. Yapabileceğiniz en mantıklı şey, en dik iniş yönünde bir adım atmak ve eğimi yeniden yoklamaktır. Modellerin çoğu tam olarak böyle eğitilir; “yükseklik” kayıptır, “konum” ise modelin ağırlıkları.</p>
+<div class="callout goals"><ul>
+<li>Güncelleme kuralını uygulamak</li>
+<li>Öğrenme oranının çok büyük ve çok küçük olmasının sonuçlarını açıklamak</li>
+<li>Batch, stokastik ve mini-batch gradyan inişini karşılaştırmak</li>
+</ul></div>
+<h2 id="why">Neden formülle çözmüyoruz?</h2>
+<p>Tek öznitelikli doğrusal regresyonda en iyi doğru için hazır bir formül vardı. Genel olarak kaybın türevini sıfıra eşitleyip ağırlıkları doğrudan bulmak isteriz, ama çoğu zaman bunu yapamayız:</p>
+<ul><li>Lojistik regresyonda ve sinir ağlarında bu denklemlerin kapalı bir çözümü yoktur.</li><li>Çözümün olduğu yerde bile pahalı olabilir: çok öznitelikli doğrusal regresyon, öznitelik sayısı kadar büyük bir matrisin tersini ister; 100 000 öznitelikte bu işlem yapılamaz hâle gelir.</li><li>Veri belleğe sığmayabilir. Gradyan inişi veriye parça parça bakarak ilerleyebilir.</li></ul>
+<h2 id="rule">Güncelleme kuralı</h2>
+<p><strong>Gradyan</strong>, kaybın her ağırlığa göre türevlerinden oluşan vektördür ve kaybın en hızlı <em>arttığı</em> yönü gösterir. Azaltmak istediğimiz için ters yöne gideriz:</p>
+<div class="formula"><div class="formula-name">Gradyan inişi</div>
+\[w \leftarrow w - \eta\,\frac{\partial L}{\partial w}\]
+</div>
+<p>\(\eta\) <strong>öğrenme oranıdır</strong> (learning rate). Ağırlıklar rastgele başlatılır ve adım, kayıp artık kayda değer biçimde azalmayana ya da belirlenen sayıya ulaşana kadar yinelenir.</p>
+<div class="callout example" data-label="Üç adım">
+<p>\(L(w) = (w - 3)^2\) kaybının en küçük değeri \(w = 3\)'tedir. Türev \(2(w - 3)\). \(w = 0\) ve \(\eta = 0,1\) ile:</p>
+\[0 - 0,1\cdot(-6) = 0,6 \;\to\; 0,6 - 0,1 \cdot (-4,8) = 1,08 \;\to\; 1,08 - 0,1\cdot(-3,84) = 1,464\]
+<p>Adımlar gittikçe kısalıyor: dibe yaklaştıkça eğim azaldığı için \(\eta\) sabit olsa da güncelleme küçülür.</p>
+</div>
+<h2 id="rate">Öğrenme oranı</h2>
+<ul><li><strong>Çok küçükse</strong> yön doğrudur ama ilerleme çok yavaştır; eğitim süresi dolduğunda hâlâ yolda olabiliriz.</li><li><strong>Çok büyükse</strong> adım çukurun karşı yamacına atlar. Aynı örnekte \(\eta = 1\) ile \(w\) değerleri 0, 6, 0, 6, … diye gidip gelir; \(\eta = 1,1\) ile 0, 6,6, −1,32, … diye gittikçe uzaklaşır.</li></ul>
+<p>Sık kullanılan çözüm oranı eğitim boyunca azaltmaktır: başta büyük adımlarla çukura yaklaşır, sonda küçük adımlarla dibine otururuz.</p>
+<div data-widget="descent"></div>
+<h2 id="local">Her zaman en dibe mi iner?</h2>
+<p>Hayır. Kayıp yüzeyinde birden çok çukur varsa başlangıç noktasına en yakın çukura, yani bir <strong>yerel en küçüğe</strong> inebilir ya da eğimin sıfır olduğu bir <strong>eyer noktasında</strong> (saddle point) yavaşlayabilir. Doğrusal ve lojistik regresyonda tek çukur vardır, bu sorun çıkmaz. Sinir ağlarında çıkar; farklı başlangıç değerleriyle birkaç kez eğitmek, momentum kullanmak ve aşağıdaki gürültülü güncellemeler yardımcı olur.</p>
+<h2 id="types">Bir adımda kaç örneğe bakılır?</h2>
+<p>Gradyan, örneklerin gradyanlarının ortalamasıdır. Bu ortalamayı kaç örnekle hesapladığımıza göre üç tür vardır. Bütün eğitim verisinin bir kez görülmesine <strong>epoch</strong> denir.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Batch (tüm veri)</th><th>Stokastik (SGD, 1 örnek)</th><th>Mini-batch (örn. 32–256)</th></tr></thead><tbody><tr><td>1000 örnekte 5 epoch kaç güncelleme?</td><td>5</td><td>5000</td><td>50 (100'lük grupla)</td></tr><tr><td>İlerleyiş</td><td>düzgün, her adım kaybı azaltır (η uygunsa)</td><td>zikzaklı; tek bir gürültülü örnek yanlış yöne itebilir</td><td>az dalgalı</td></tr><tr><td>Üstünlüğü</td><td>kararlı gradyan</td><td>az bellek; gürültü yerel çukurdan çıkmaya yardım eder</td><td>ekran kartında paralel hesaplanır, en hızlısı budur</td></tr><tr><td>Zayıflığı</td><td>büyük veride her adım çok pahalı, belleğe sığmayabilir</td><td>örnekler tek tek işlendiği için bir epoch uzun sürer</td><td>bir hiperparametre daha: grup büyüklüğü</td></tr></tbody></table></div>
+<p>SGD ve mini-batch'te örneklerin sırası sonucu etkiler. Önce bütün A'lar, sonra bütün B'ler gösterilirse model önce A'ya, sonra B'ye doğru savrulur. Bu yüzden her epoch'un başında veri karıştırılır.</p>
+<div class="quiz" data-answer="2">
+<p>Eğitimde kayıp her epoch'ta 2,1 → 3,8 → 9,5 → 40 diye büyüyor. İlk denenecek şey nedir?</p>
+<ol>
+<li data-why="Kayıp büyüyor; aynı ayarlarla devam etmek onu daha da büyütür.">Daha uzun eğitmek</li>
+<li>Öğrenme oranını küçültmek</li>
+<li data-why="Adımlar zaten çukurun üzerinden atlıyor.">Öğrenme oranını büyütmek</li>
+</ol>
+<div class="explain">Kaybın düzenli olarak büyümesi, her adımın karşı yamaçta daha yükseğe çıktığını gösterir. Öğrenme oranı örneğin 10 kat küçültülür.</div>
+</div>
+<div data-widget="drill" data-topic="gradient-descent"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>\(L(w_1, w_2) = w_1^2 + 10w_2^2\), başlangıç (5, 1), η = 0,1. Bir adım atın. η = 0,11 olsaydı \(w_2\) ne yapardı? Bu, ölçeklemenin neden önemli olduğunu nasıl gösterir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Gradyan \((2w_1, 20w_2) = (10, 20)\); yeni nokta \((4, -1)\). \(w_2\) 1'den −1'e sıçradı ve böyle gidip gelir. η = 0,11'de çarpan \(1 - 2,2 = -1,2\): \(w_2\) her adımda büyür, ıraksar. \(w_1\) ise 5'ten 4'e yavaşça iner. Dik yön adımı küçültmeye zorlar, yatık yön bu küçük adımla sürünür. Öznitelikler ölçeklenince iki yönün dikliği benzer olur, tek bir η ikisine de uyar.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>Üç eğitimin kaybı: A her epoch'ta çok az iniyor; B ilk epoch'larda hızla inip düzleşiyor; C dalgalanıp büyüyor. Öğrenme oranları 0,0001, 0,01, 1. Eşleştirin ve gerekçe yazın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>A = 0,0001: yön doğru, adım küçük; çok epoch ister. B = 0,01: iyi seçilmiş. C = 1: her adım vadinin öbür yamacına, daha yükseğe çıkar. Pratikte C görülürse oran 10'a bölünür, A görülürse 3 ya da 10 ile çarpılır.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

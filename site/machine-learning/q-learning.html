@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q-öğrenme ve keşif · Yapay Öğrenme</title>
+<meta name="description" content="Eylemlerin değerini öğrenmek; keşfetmek mi, bildiğini kullanmak mı?">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="q-learning">
+<main><div class="content">
+
+<h1>Q-öğrenme</h1>
+<p class="lead">Bir durumun değerini bilmek, orada ne yapacağımızı söylemez. Bunun yerine her durum için bütün eylemlerin değerini ayrı ayrı tutarsak karar vermek kolaylaşır: tabloda en büyük sayıyı seçeriz. Q-öğrenme bu tabloyu, çevrenin haritasını bilmeden, deneyerek doldurur.</p>
+<div class="callout goals"><ul>
+<li>Q güncellemesini elle yapmak</li>
+<li>Keşif ile kullanma arasındaki ikilemi ve ε-açgözlü yöntemi açıklamak</li>
+<li>Keşif fonksiyonunu ve pişmanlığı tanımlamak</li>
+</ul></div>
+<h2 id="q">Q değerleri</h2>
+<p>\(Q(s, a)\): \(s\) durumunda \(a\) eylemini yapıp <em>ondan sonra hep en iyi eylemleri</em> seçtiğimizde beklenen toplam ödül. Q'lar bilinince hem değer hem politika onlardan çıkar: \(V(s) = \max_a Q(s, a)\) ve \(\pi(s) = \arg\max_a Q(s, a)\). Eylem seçmek için modele gerek kalmaz.</p>
+<div class="formula"><div class="formula-name">Q-öğrenme güncellemesi</div>
+\[Q(s,a) \leftarrow (1 - \alpha)\,Q(s,a) + \alpha\big[\,r + \gamma \max_{a'} Q(s', a')\,\big]\]
+</div>
+<p>TD öğrenmesiyle aynı fikirdir; tek fark, geldiğimiz durumun değeri olarak oradaki <em>en iyi</em> eylemin Q'sunun alınmasıdır.</p>
+<div class="callout example" data-label="Bir güncelleme">
+<p>\(Q(s, \text{sağ}) = 4\). Sağa gittik, \(r = -1\) aldık ve \(s'\)'ye geldik; orada \(Q(s', \text{yukarı}) = 5\), \(Q(s', \text{sağ}) = 8\). \(\gamma = 0,9\), \(\alpha = 0,5\).</p>
+\[\text{örnek} = -1 + 0,9 \cdot 8 = 6,2 \qquad Q(s, \text{sağ}) = 0,5 \cdot 4 + 0,5 \cdot 6,2 = 5,1\]
+<p>Bir sonraki adımda etmen gerçekten sağa gitmese bile hesapta 8 kullanılır.</p>
+</div>
+<div data-widget="gridworld"></div>
+<h2 id="off-policy">Politika dışı öğrenme</h2>
+<p>Q-öğrenmenin çarpıcı bir özelliği vardır: etmen eğitim boyunca kötü, hatta rastgele davransa bile Q değerleri <em>en iyi politikanın</em> değerlerine yakınsar. Nedeni formüldeki max'tır; güncelleme “sonra ne yaptım?” diye değil, “sonra en iyi ne yapabilirdim?” diye sorar. İzlenen politikadan başka bir politika öğrenildiği için buna <strong>politika dışı</strong> (off-policy) öğrenme denir. İki koşulu vardır: her durum–eylem çifti yeterince denenmeli, öğrenme oranı zamanla küçülmeli ama çok hızlı küçülmemelidir.</p>
+<h2 id="explore">Keşif ve kullanma</h2>
+<p>Akşam yemeği için hep sevdiğiniz lokantaya giderseniz (<strong>kullanma</strong>, exploitation) kötü bir akşam geçirmezsiniz, ama iki sokak ötedeki daha iyisini hiç öğrenemezsiniz. Her akşam yeni bir yer denerseniz (<strong>keşif</strong>, exploration) çok şey öğrenir, çok da kötü yemek yersiniz. RL'de de durum aynıdır:</p>
+<ul><li>Az keşif: etmen ilk bulduğu iş gören çözüme takılır. Hiç denenmemiş bir eylemin Q'su başlangıçtaki değerinde kalır, daha iyi olduğu anlaşılmaz.</li><li>Çok keşif: öğrenmesi bittikten sonra bile rastgele hatalar yapmayı sürdürür, ödül kaybeder.</li></ul>
+<p><strong>ε-açgözlü</strong> (ε-greedy) en basit dengedir: her adımda \(\varepsilon\) olasılıkla rastgele, \(1 - \varepsilon\) olasılıkla o anki en iyi eylemi yap. \(\varepsilon = 0,1\) ve 4 eylem varsa en iyi eylem \(0,9 + \frac{0,1}{4} = 0,925\) olasılıkla seçilir (rastgele seçim de onu bulabilir). Sorunu, öğrenme bittikten sonra da rastgele davranmasıdır; bu yüzden \(\varepsilon\) zamanla azaltılır.</p>
+<p><strong>Keşif fonksiyonu</strong> daha akıllıdır: kör rastgelelik yerine az denenmiş eylemleri iyimser bir değerle çekici kılar.</p>
+<div class="formula"><div class="formula-name">Keşif fonksiyonu (\(n\): kaç kez denendi, \(k\): merak katsayısı)</div>
+\[f(u, n) = u + \frac{k}{n} \qquad \text{örnek} = r + \gamma \max_{a'} f\big(Q(s',a'),\, N(s',a')\big)\]
+</div>
+<p>\(k = 2\) olsun. 20 kez denenmiş ve \(Q = 5\) olan eylemin puanı \(5 + 0,1 = 5,1\), 1 kez denenmiş ve \(Q = 4\) olanın puanı \(4 + 2 = 6\)'dır; etmen ikincisini dener. Denedikçe \(n\) büyür ve ek puan kaybolur: keşif kendiliğinden biter. Ek puan güncellemeye girdiği için, az bilinen yerlere <em>götüren</em> durumlar da çekici olur.</p>
+<div data-widget="bandit"></div>
+<h2 id="regret">Pişmanlık</h2>
+<p>İki etmen de sonunda en iyi politikayı öğrenebilir, ama biri yolda çok daha fazla hata yapmış olabilir. <strong>Pişmanlık</strong> (regret), baştan beri en iyi davransaydık toplayacağımız ödül ile gerçekte topladığımız arasındaki farktır. Rastgele keşif ile keşif fonksiyonu sonunda aynı yere varır; rastgele keşfin pişmanlığı daha büyüktür, çünkü kötü olduğu çoktan anlaşılmış eylemleri de denemeyi sürdürür.</p>
+<div class="quiz" data-answer="3">
+<p>Q-öğrenme sırasında ε = 1 tutulursa (hep rastgele) ne olur?</p>
+<ol>
+<li data-why="Güncelleme max kullandığı için öğrenilir.">Hiçbir şey öğrenilemez.</li>
+<li data-why="Bu, max yerine gerçekten yapılan eylemi kullanan yöntemlerde olurdu.">Rastgele politikanın değerleri öğrenilir.</li>
+<li>Q değerleri doğru öğrenilebilir, ama yolda çok ödül kaybedilir.</li>
+</ol>
+<div class="explain">Q-öğrenme politika dışıdır; her çift yeterince denendiği sürece en iyi politikanın değerlerine yakınsar. Pişmanlığı ise çok büyüktür.</div>
+</div>
+<div data-widget="drill" data-topic="q-learning"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Başta bütün Q'lar 0, α = 0,5, γ = 1. Etmen: (s₁, sağ) → s₂, r = 0; (s₂, sağ) → bitiş, r = 10. Bu iki adım üç kez tekrarlanıyor. Her tekrardan sonra Q(s₁, sağ) ve Q(s₂, sağ)?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Tekrar</th><th>Q(s₁, sağ)</th><th>Q(s₂, sağ)</th></tr></thead><tbody><tr><td>1</td><td>0</td><td>5</td></tr><tr><td>2</td><td>\(0,5 \cdot 0 + 0,5 \cdot 5 = 2,5\)</td><td>7,5</td></tr><tr><td>3</td><td>\(1,25 + 3,75 = 5\)</td><td>8,75</td></tr></tbody></table></div>
+<p>Ödülün haberi s₁'e bir tekrar gecikmeyle ulaşır; ikisi de 10'a yaklaşır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bir öğrenci güncellemede \(\max_{a'} Q(s', a')\) yerine, etmenin s′'de <em>gerçekten yaptığı</em> eylemin Q'sunu kullanmış. Ne değişir? Etmen sık sık rastgele davranıyorsa bu neyi öğretir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Artık en iyi politikanın değil, etmenin o anki (keşif yapan) politikasının değeri öğrenilir. Uçurumun kenarından giden kısa yol, arada rastgele bir adımla düşüldüğü için kötü puan alır ve etmen daha uzak, güvenli yolu seçer. Q-öğrenmedeki max, keşif hatalarını hesaba katmaz ve en iyi yolun değerini verir. (Bu değişik yöntemin adı SARSA'dır.)</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

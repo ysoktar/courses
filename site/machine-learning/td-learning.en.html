@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning values from experience · Machine Learning</title>
+<meta name="description" content="Direct evaluation, Monte Carlo and temporal differences (TD).">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="td-learning">
+<main><div class="content">
+
+<h1>Learning values from experience</h1>
+<p class="lead">You always drive to work the same way and want to improve your answer to “how many minutes are left from this junction?” You could wait every day until you arrive and take averages. Or you could correct your estimate at every junction straight away by looking at the estimate for the next one. The second way is temporal difference learning.</p>
+<div class="callout goals"><ul>
+<li>find values from episodes by direct evaluation (Monte Carlo)</li>
+<li>carry out TD updates by hand</li>
+<li>compare the two methods; tell passive from active learning</li>
+</ul></div>
+<h2 id="passive">The question: the value of a fixed policy</h2>
+<p>We leave the choice of actions aside at first. The policy \(\pi\) is given, the transition probabilities and rewards are unknown, and we want to learn the value of each state by following the policy. This is called <strong>passive reinforcement learning</strong> or policy evaluation. The agent sits in the passenger seat: it has no say in where to go and only takes notes. Still, this is real experience; we are moving, not planning on paper.</p>
+<h2 id="direct">Direct evaluation (Monte Carlo)</h2>
+<p>Play an episode to its end; for every state on the way write down the reward collected from there to the end; average over the episodes.</p>
+<div class="callout example" data-label="Three episodes">
+<p>From D (depot) and R (ramp) we go to junction K and from there to T (delivery, +12) or, slipping, to P (pit, −8). Every step has reward −1; \(\gamma = 1\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Episode</th><th>Path</th><th>Returns</th></tr></thead><tbody><tr><td>1</td><td>D → K → T, exit +12</td><td>D: 10, K: 11, T: 12</td></tr><tr><td>2</td><td>R → K → T, exit +12</td><td>R: 10, K: 11, T: 12</td></tr><tr><td>3</td><td>R → K → P, exit −8</td><td>R: −10, K: −9, P: −8</td></tr></tbody></table></div>
+<p>The averages: \(V(D) = 10\), \(V(R) = 0\), \(V(K) = \frac{11 + 11 - 9}{3} = 4.33\), \(V(T) = 12\), \(V(P) = -8\).</p>
+</div>
+<p>The method is simple, needs no model, and reaches the correct average with enough episodes. But look at the result: from D and from R we reach K in one step, so both should be worth \(V(K) - 1\), the same. We found 10 and 0, because we learn each state separately, unaware of the others. The knowledge of how states are connected is wasted, and so many episodes are needed.</p>
+<h2 id="td">Temporal difference learning</h2>
+<p>We have experienced one transition: from \(s\) we came to \(s'\) with reward \(r\). This gives us a new sample for the value of \(s\): the reward we got plus the <em>current estimate</em> of where we have come to. We move our old estimate a little towards this sample:</p>
+<div class="formula"><div class="formula-name">TD update (\(\alpha\): learning rate)</div>
+\[V(s) \leftarrow V(s) + \alpha\big[\,\underbrace{r + \gamma V(s')}_{\text{sample}} - V(s)\,\big]\]
+</div>
+<p>The square bracket is the <strong>temporal difference</strong>: “how much better was it than I expected?” If it is zero, the estimate is already consistent.</p>
+<div class="callout example" data-label="The same episodes with TD">
+<p>\(\alpha = 0.5\), \(\gamma = 1\); all values start at 0.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Transition</th><th>Calculation</th><th>New value</th></tr></thead><tbody><tr><td>D → K</td><td>\(0 + 0.5(-1 + 0 - 0)\)</td><td>\(V(D) = -0.5\)</td></tr><tr><td>K → T</td><td>\(0 + 0.5(-1 + 0 - 0)\)</td><td>\(V(K) = -0.5\)</td></tr><tr><td>exit from T</td><td>\(0 + 0.5(12 - 0)\)</td><td>\(V(T) = 6\)</td></tr><tr><td>R → K</td><td>\(0 + 0.5(-1 - 0.5 - 0)\)</td><td>\(V(R) = -0.75\)</td></tr><tr><td>K → T</td><td>\(-0.5 + 0.5(-1 + 6 + 0.5)\)</td><td>\(V(K) = 2.25\)</td></tr><tr><td>exit from T</td><td>\(6 + 0.5(12 - 6)\)</td><td>\(V(T) = 9\)</td></tr></tbody></table></div>
+<p>In the first episode the reward of the delivery reached only T, in the second it reached K by way of T; next it will move on to R and D. The information spreads back by one step per episode.</p>
+</div>
+<div data-widget="td"></div>
+<h2 id="ema">The exponential moving average</h2>
+<p>The TD update can also be written \(V \leftarrow (1 - \alpha)V + \alpha \cdot \text{sample}\); this is an <strong>exponential moving average</strong>. New samples weigh a lot, old ones are multiplied by \((1 - \alpha)\) at every step and forgotten. That is what we want, because the first samples were computed with estimates \(V(s')\) that were still wrong. For the values to settle in the end, \(\alpha\) is lowered over time.</p>
+<h2 id="compare">Comparison</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Monte Carlo</th><th>TD</th></tr></thead><tbody><tr><td>When does it update?</td><td>when the episode is over</td><td>after every step</td></tr><tr><td>Tasks without an end</td><td>cannot be used</td><td>can be used</td></tr><tr><td>Variance of a sample</td><td>large: contains all chance events to the end</td><td>small: chance of one step only</td></tr><tr><td>Bias of a sample</td><td>none, it is a real outcome</td><td>at first there is some, since V(s') is an estimate</td></tr></tbody></table></div>
+<h2 id="active">From passive to active</h2>
+<p>In <strong>active reinforcement learning</strong> no policy is given; the agent chooses its own actions, and its aim is to find the <em>best</em> policy. We prefer it when we have no good policy or want to beat the one we have. This brings a new dilemma: do the best action we know, or try one we do not know? Moreover, the values \(V\) are no longer enough. To choose the best action we would have to know where each action leads, that is, the model, and we do not. The solution is to learn the <a href="q-learning.en.html">values of state–action pairs</a>.</p>
+<div class="quiz" data-answer="1">
+<p>\(V(s) = 4\), \(V(s') = 10\), \(r = -1\), \(\gamma = 1\), \(\alpha = 0.1\). What is the new \(V(s)\)?</p>
+<ol>
+<li>\(4.5\)</li>
+<li data-why="That is the sample itself; it would be right for α = 1.">\(9\)</li>
+<li data-why="The old value was not subtracted: 4 + 0.1 · 9.">\(4.9\)</li>
+</ol>
+<div class="explain">The sample is \(-1 + 10 = 9\), the difference \(9 - 4 = 5\), the new value \(4 + 0.1 \cdot 5 = 4.5\).</div>
+</div>
+<div data-widget="drill" data-topic="td-learning"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>V(A) = 2, V(B) = 6, α = 0.1, γ = 0.9. The step from A to B gives r = −1. Update V(A). Where does V(A) go if the same step happens many times (with V(B) fixed)?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The sample is \(-1 + 5.4 = 4.4\); \(V(A) = 2 + 0.1 \cdot 2.4 = 2.24\). Each time a tenth of the gap closes; the limit is 4.4, where the correction becomes zero.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Why does it help to make α smaller over time? Why would we not want that if the environment keeps changing?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>If the rewards vary at random, a constant α keeps shaking the value with the latest samples; as α shrinks, a new sample counts less and the value settles at the mean. If the environment changes, old samples are wrong information; a constant α forgets them and lets the value follow the new situation.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

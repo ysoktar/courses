@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Random forest · Machine Learning</title>
+<meta name="description" content="Fewer features at each split, so that the trees resemble each other less.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="random-forest">
+<main><div class="content">
+
+<h1>Random forest</h1>
+<p class="lead">With bagging we built a hundred trees, but if the data has one very strong feature, nearly all of them put it at the root and the hundred trees are close to copies of each other. A random forest forces them apart by showing the tree only a few random features at each split.</p>
+<div class="callout goals"><ul>
+<li>say how a random forest differs from bagging</li>
+<li>explain the effect and the defaults of the hyperparameter p</li>
+<li>explain how the validation error changes with the number of trees</li>
+</ul></div>
+<h2 id="algorithm">The algorithm</h2>
+<ol><li>Draw \(m\) bootstrap samples.</li><li>Build a decision tree on each. But at <strong>every split</strong>, pick \(p\) of the \(F\) features at random and look for the best split among these only.</li><li>Take the majority vote of the trees for classification, their mean for regression.</li></ol>
+<p>With \(p = F\) the restriction disappears and the method becomes bagging. Common starting values are \(p = \sqrt F\) for classification (smallest leaf 1 example) and \(p = F/3\) for regression (smallest leaf 5 examples). For 36 features these are 6 and 12. They are only a start; \(p\) is a hyperparameter and is chosen by trying.</p>
+<div class="callout note" data-label="Why choose the features anew at every split?">
+<p>If we always showed the same \(p\) features, the trees would still resemble each other and the other features would never be used. Penalizing the strong feature or limiting its use affects all trees in the same way and does not make them less alike. It is the randomness of the choice that makes the difference.</p>
+</div>
+<h2 id="p">Setting p</h2>
+<p>In the formula on the bagging page the part of the variance that does not shrink was \(\rho\sigma^2\). With a smaller \(p\) the trees differ more and \(\rho\) falls; but each tree has fewer choices and becomes weaker by itself. A very small \(p\) is harmful in one case above all: if only 4 of 200 features are useful and \(p = 14\), the probability that at least one useful feature is shown at a split is only about 25%. Most splits are then made on irrelevant features.</p>
+<h2 id="trees">What happens with more trees?</h2>
+<p>Adding trees does not cause overfitting. A new tree does not make the model more flexible; it only adds one more prediction from the same distribution to the average. The validation error therefore first falls quickly, then levels off around a value and stays there, by the law of large numbers. Beyond that point more trees do no harm, but cost time and memory. In practice one watches the OOB error and stops when it is steady.</p>
+<figure class="draw">
+<svg viewBox="0 0 580 250" role="img" aria-label="Validation error against the number of trees"><path d="M60 16V210H540" stroke="var(--text-2)" stroke-width="1.6" fill="none"/><path d="M60 151.12H530" stroke="var(--border-strong)" stroke-dasharray="5 5"/><path d="M61.5 25.0L66.2 91.1L70.8 112.2L75.5 118.1L80.2 123.9L84.8 126.2L89.5 132.2L94.1 130.5L98.8 135.2L103.4 132.9L108.1 133.0L112.7 134.9L117.3 138.8L122.0 138.4L126.7 139.7L131.3 139.5L135.9 142.4L140.6 140.3L145.3 143.0L149.9 140.7L154.6 140.3L159.2 141.3L163.9 144.0L168.5 143.4L173.2 144.1L177.8 143.8L182.4 145.9L187.1 144.1L191.8 146.1L196.4 144.1L201.1 143.6L205.7 144.3L210.3 146.5L215.0 145.9L219.7 146.5L224.3 146.1L229.0 147.9L233.6 146.2L238.3 147.9L242.9 146.1L247.6 145.6L252.2 146.2L256.9 148.0L261.5 147.5L266.1 147.9L270.8 147.6L275.5 149.1L280.1 147.6L284.8 149.1L289.4 147.4L294.1 147.0L298.7 147.5L303.4 149.1L308.0 148.6L312.6 149.0L317.3 148.6L321.9 150.0L326.6 148.6L331.3 150.0L335.9 148.4L340.6 148.0L345.2 148.4L349.9 149.9L354.5 149.4L359.2 149.8L363.8 149.5L368.4 150.7L373.1 149.4L377.8 150.6L382.4 149.2L387.1 148.8L391.7 149.2L396.4 150.6L401.0 150.1L405.7 150.4L410.3 150.1L414.9 151.3L419.6 150.0L424.3 151.2L428.9 149.8L433.6 149.5L438.2 149.8L442.9 151.1L447.5 150.6L452.2 150.9L456.8 150.6L461.4 151.7L466.1 150.5L470.8 151.6L475.4 150.4L480.1 150.0L484.7 150.3L489.4 151.5L494.0 151.1L498.7 151.4L503.3 151.1L507.9 152.1L512.6 151.0L517.3 152.0L521.9 150.8" stroke="var(--accent)" stroke-width="2.4" fill="none"/><text x="61.55" y="227" text-anchor="middle" class="mut">1</text><text x="137.5" y="227" text-anchor="middle" class="mut">50</text><text x="215" y="227" text-anchor="middle" class="mut">100</text><text x="370" y="227" text-anchor="middle" class="mut">200</text><text x="525" y="227" text-anchor="middle" class="mut">300</text><text x="300" y="246" text-anchor="middle" class="mut">number of trees</text><text x="66" y="14" text-anchor="start" class="mut">validation error</text><text x="400" y="137.12" text-anchor="middle">levels off but does not rise</text></svg>
+<figcaption>A curve drawn to show the shape. After it levels off, more trees only cost time.</figcaption>
+</figure>
+<p>A random forest can still overfit, but the number of trees is not the cause: the trees may be too deep, \(p\) too large (the trees become alike), or the data full of noise and irrelevant features.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>When it grows</th><th>Bias</th><th>Variance</th><th>Overfitting</th></tr></thead><tbody><tr><td>Number of trees m</td><td>unchanged</td><td>↓, then constant</td><td>does not increase</td></tr><tr><td>Depth of the trees</td><td>↓</td><td>↑</td><td>more likely</td></tr><tr><td>Features per split p</td><td>↓</td><td>↑ (the trees become alike)</td><td>more likely</td></tr></tbody></table></div>
+<div class="quiz" data-answer="1">
+<p>Going from 100 to 1000 trees in a random forest, the validation error went from 8.2% to 8.1%. Which is the best reading?</p>
+<ol>
+<li>The error has reached its limit; more trees only add time.</li>
+<li data-why="Adding trees does not add flexibility, and the error has not risen.">Overfitting may have started at 1000 trees.</li>
+<li data-why="The curve is flat; what is left is bias and the variance from the correlation between trees.">10,000 trees would lower the error clearly.</li>
+</ol>
+<div class="explain">The term of the variance that depends on the number of trees is now tiny. To lower the error one has to change p, the depth or the features.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>You are building a random forest for a classification with 60 features and 2000 examples. How do you choose p (features tried per split) without setting aside a validation set? Which values do you try?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>With the out-of-bag error: for each p build, say, 500 trees, predict every example with the trees that have not seen it (about 37%) and compare the errors. Start from \(\sqrt{60} \approx 8\) and try 4, 8, 16, 30 around it, and 60 (bagging) for comparison. Keep the number of trees large enough; it needs no fine tuning.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>Compare a single decision tree with a random forest in three respects: accuracy, readability, time to predict. When might a doctor want which?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The forest is usually more accurate, because the swings of the trees are averaged. A single tree can be read: “if the fever is high and there is a cough”; the vote of 500 trees cannot be told, only which features matter. The forest walks through hundreds of trees for each prediction. A doctor who has to explain the decision to a patient may choose the tree, a monitoring system that only needs the most accurate alarm the forest.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Çekirdek hilesi · Yapay Öğrenme</title>
+<meta name="description" content="Yüksek boyuta geçmeden oradaki iç çarpımı hesaplamak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="kernels">
+<main><div class="content">
+
+<h1>Çekirdek hilesi</h1>
+<p class="lead">Bir çizgi üzerinde −2 ve 2 artı, −0,5 ve 0,5 eksi olsun. Tek bir sınır noktasıyla bunları ayıramayız. Ama her \(x\)'in yanına \(x^2\)'yi de yazarsak artılar 4'te, eksiler 0,25'te kalır ve \(x^2 = 2\) sınırı işi bitirir. Çekirdek hilesi bu “yukarı taşıma”yı, yeni koordinatları hiç hesaplamadan yapmanın yoludur.</p>
+<div class="callout goals"><ul>
+<li>Veriyi yükseltmenin neden ayrılabilirlik sağladığını göstermek</li>
+<li>Bir çekirdeğin yükseltilmiş iç çarpıma eşit olduğunu denetlemek</li>
+<li>Çekirdekli SVM ile bir noktayı sınıflandırmak</li>
+</ul></div>
+<h2 id="lift">Veriyi yükseltmek</h2>
+<p>İki boyutta merkezin çevresinde eksiler, onları halka gibi saran artılar düşünün. \(z = x_1^2 + x_2^2\) özniteliğini ekleyin: eksiler alçakta, artılar yüksekte kalır ve yatay bir düzlem onları ayırır. Bu düzlemin aşağıdaki izi bir çemberdir. Genel olarak veriyi doğrusal olmayan bir \(\phi\) dönüşümüyle daha yüksek boyutlu bir uzaya taşır, orada <em>doğrusal</em> bir ayırıcı buluruz; bu, ilk uzayda eğri bir sınır olur.</p>
+<p>Sorun maliyettir. 100 öznitelikten bütün ikili çarpımları üretmek yaklaşık 5000, bütün beşli çarpımları üretmek on milyonlarca yeni öznitelik demektir.</p>
+<h2 id="trick">Hile</h2>
+<p>SVM'nin eğitiminde ve kullanımında noktaların koordinatları tek başına hiç gerekmez; yalnız noktalar arasındaki <em>iç çarpımlar</em> kullanılır. Öyleyse \(\phi(x) \cdot \phi(y)\) değerini \(\phi\)'yi hesaplamadan bulan bir fonksiyon yeter. Böyle bir \(K\)'ye <strong>çekirdek</strong> (kernel) denir:</p>
+\[K(x, y) = \phi(x) \cdot \phi(y)\]
+<div class="callout example" data-label="K(x, y) = (x·y + 1)²">
+<p>\(x = (1, 2)\), \(y = (3, 1)\). Kısa yol: \(x \cdot y = 5\), \(K = 6^2 = 36\).</p>
+<p>Uzun yol: bu çekirdeğin dönüşümü \(\phi(x) = (1,\; \sqrt2x_1,\; \sqrt2x_2,\; x_1^2,\; x_2^2,\; \sqrt2x_1x_2)\)'dir. Altı bileşenin çarpımları toplanınca \(1 + 6 + 4 + 9 + 4 + 12 = 36\). Aynı sayı; ama ilk yol iki boyutta, ikincisi altı boyutta çalıştı.</p>
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Çekirdek</th><th>\(K(x, y)\)</th><th>Seçilecek</th><th>Ne zaman?</th></tr></thead><tbody><tr><td>Doğrusal</td><td>\(x \cdot y\)</td><td>–</td><td>öznitelik zaten çoksa (metin)</td></tr><tr><td>Polinom</td><td>\((x \cdot y + 1)^p\)</td><td>\(p\)</td><td>özniteliklerin birlikte etkisi önemliyse</td></tr><tr><td>Gauss (RBF)</td><td>\(e^{-\lVert x - y\rVert^2 / 2\sigma^2}\)</td><td>\(\sigma\)</td><td>ön bilgi yoksa ilk denenecek</td></tr><tr><td>Sinir ağı</td><td>\(\tanh(k\,x \cdot y - \delta)\)</td><td>\(k, \delta\)</td><td>seyrek kullanılır</td></tr></tbody></table></div>
+<p>Gauss çekirdeği iki noktanın <em>benzerliği</em> gibi okunabilir: aynı noktada 1, uzaklaştıkça 0. Karşılık geldiği uzay sonsuz boyutludur, yani uzun yol zaten yoktur. Küçük \(\sigma\)'da her destek vektörü yalnız yakın çevresini etkiler, sınır kıvrımlı olur (varyans ↑); büyük \(\sigma\)'da sınır neredeyse düzdür (yanlılık ↑).</p>
+<h2 id="classify">Yeni bir noktayı sınıflandırmak</h2>
+<p>Yüksek boyutlu \(w\)'yu yazamayız, ama buna gerek yoktur: \(w\) destek vektörlerinin ağırlıklı toplamıdır. Yeni nokta yalnız onlarla karşılaştırılır:</p>
+<div class="formula"><div class="formula-name">Çekirdekli SVM'nin kararı</div>
+\[f(x) = \sum_{s \,\in\, SV} \alpha_s\, y_s\, K(x_s, x) + b \qquad \text{sınıf} = \text{sign}\,f(x)\]
+</div>
+<div class="callout example" data-label="İki destek vektörü">
+<p>Artı (1, 1) ve eksi (3, 3), ikisinin ağırlığı \(\alpha = 0,8\), \(b = 0,1\), Gauss çekirdeği \(\sigma = 1\). Yeni nokta (1, 2): kare uzaklıklar 1 ve 5, \(K = e^{-0,5} = 0,607\) ve \(e^{-2,5} = 0,082\). \(f = 0,8 \cdot 0,607 - 0,8 \cdot 0,082 + 0,1 = 0,52 > 0\): artı.</p>
+</div>
+<p>Destek vektörü çoksa tahmin de yavaşlar, çünkü her birinin saklanması ve karşılaştırılması gerekir.</p>
+<div data-widget="kernel"></div>
+<h2 id="three-ways">Ayrılamayan veriyi ayırmanın üç yolu</h2>
+<ol><li><strong>Öznitelik üretmek:</strong> \(x_1^2\), \(x_1x_2\), \(x_1^2 + x_2^2\) gibi yeni sütunları elle eklemek. Alan bilgisi varsa en yalın yoldur.</li><li><strong>Çekirdek:</strong> aynı şeyi çok büyük ve göreve özgü olmayan bir öznitelik kümesiyle, hesaplamadan yapmak.</li><li><strong>Doğrusal olmayan gizli katmanlar:</strong> MLP ya da RBF ağı dönüşümü veriden öğrenir; son gizli katmanda sınıflar doğrusal ayrılabilir hâle gelir.</li></ol>
+<p>Boyutu artırmak ayrılabilirliği kolaylaştırırken aşırı öğrenmeyi de davet etmez mi? Herhangi bir ayırıcı seçseydik evet. SVM en geniş marjinliyi seçtiği için yüksek boyutun getirdiği fazla serbestliğin çoğunu geri alır.</p>
+<div class="quiz" data-answer="2">
+<p>Gauss çekirdekli SVM'de \(\sigma\) çok küçük seçilirse ne olur?</p>
+<ol>
+<li data-why="Bu çok büyük σ'da olur.">Sınır düz bir çizgiye yaklaşır.</li>
+<li>Her eğitim noktasının çevresinde ayrı bir adacık oluşur, aşırı öğrenme olur.</li>
+<li data-why="Her σ > 0 için geçerli bir çekirdektir.">Çekirdek hilesi çalışmaz.</li>
+</ol>
+<div class="explain">Uzaklık σ'nın birkaç katını aşınca benzerlik 0 sayılır; her destek vektörü yalnız kendi yakınında söz sahibidir. K = 1 olan KNN'e benzer.</div>
+</div>
+<div data-widget="drill" data-topic="kernels"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Sayı doğrusunda + : −2, 2; − : 0. \(\varphi(x) = (x, x^2)\) ile noktaları düzleme taşıyıp en geniş sokaklı ayırıcıyı bulun. Hangi x'lere + denir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(−2, 4), (2, 4) artı, (0, 0) eksi. Sokak yatay: ayırıcı \(x^2 = 2\); \(w = (0, \frac12)\), \(b = -1\) (değerler +1, +1, −1). \(|x| > \sqrt2\) ise +. Düzlemde doğru olan sınır, sayı doğrusunda iki eşik olur.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Gauss çekirdeğinde σ çok küçük ve çok büyük olursa sınır neye benzer? Uç durumları KNN ile karşılaştırın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Çok küçük σ: her destek vektörü yalnız çok yakınını etkiler, artıların çevresinde adacıklar oluşur; K = 1 gibi ezberler (varyans). Çok büyük σ: bütün noktaların etkisi her yerde neredeyse aynıdır, sınır düzleşir, bükülen bir sınırı izleyemez; büyük K gibidir (yanlılık).</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

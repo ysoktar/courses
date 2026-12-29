@@ -17,7 +17,7 @@ export const placeHash = (place, lang = document.documentElement.lang) => (place
 const ticks = (prefix) => { try { return Object.keys(localStorage).filter((k) => k.startsWith(prefix) && raw.get(k) === "true").length; } catch { return 0; } };
 const DONE = {
   "graph-theory": () => Object.values(store.get("gth-progress", {}) || {}).filter((r) => r?.n > 0 && r.d?.length >= r.n).length,
-  "machine-learning": () => ticks("studied:"),
+  "machine-learning": () => ticks("ml-studied:"),
   chemistry: () => ticks("chem-studied:"),
   combinatorics: () => ticks("comb-studied:"),
   java: () => ticks("java-studied:"),

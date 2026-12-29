@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aktarımlı öğrenme ve görüntü görevleri · Yapay Öğrenme</title>
+<meta name="description" content="Hazır ağı yeni işe uyarlamak; nesne bulma ve bölütleme.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="vision">
+<main><div class="content">
+
+<h1>Aktarımlı öğrenme ve görüntü görevleri</h1>
+<p class="lead">Bir klinikte yalnız 600 röntgen var; derin bir ağı sıfırdan eğitmek için çok az. Ama milyonlarca günlük fotoğrafla eğitilmiş bir ağ, kenarları, dokuları ve şekilleri zaten görmeyi öğrenmiştir. Bu birikimi yeni işe taşımaya aktarımlı öğrenme denir.</p>
+<div class="callout goals"><ul>
+<li>Aktarımlı öğrenmeyi sıfırdan gözetimli eğitimle karşılaştırmak</li>
+<li>Hazır bir ağdan görüntü ya da metin vektörü (embedding) elde etmek</li>
+<li>Sınıflandırma, nesne bulma ve bölütlemeyi ayırt etmek</li>
+</ul></div>
+<h2 id="transfer">Aktarımlı öğrenme</h2>
+<p>Sıradan gözetimli öğrenmede ağırlıklar rastgele başlar ve model her şeyi yeni görevin verisinden öğrenir. <strong>Aktarımlı öğrenmede</strong> (transfer learning) başlangıç noktası, büyük bir veri kümesinde başka bir iş için eğitilmiş bir ağdır. İki yol vardır:</p>
+<ul><li><strong>Öznitelik çıkarıcı olarak kullanmak:</strong> son sınıflandırma katmanı atılır, kalan katmanlar <em>dondurulur</em> (güncellenmez), üstüne yeni göreve uygun küçük bir sınıflandırıcı konur ve yalnız o eğitilir. Veri çok azsa bu seçilir.</li><li><strong>İnce ayar</strong> (fine-tuning): yeni katmanla birlikte son birkaç evrişim katmanı da küçük bir öğrenme oranıyla eğitilir. Küçük oran, eski bilginin bir anda silinmesini önler. Veri biraz daha çoksa daha iyi sonuç verir.</li></ul>
+<p>Kedi ve araba fotoğraflarıyla eğitilmiş bir ağ, röntgende neden işe yarar? Çünkü ilk katmanların öğrendikleri göreve özgü değildir: kenar, köşe, parlaklık geçişi ve doku her görüntüde vardır. Göreve özgü olan son katmanlardır, onları değiştiriyoruz. Kazancımız üç yönlüdür: daha az etiketli veri yeter, eğitim kısalır ve az veriyle ulaşılan doğruluk yükselir. İki görüntü türü birbirine ne kadar yakınsa kazanç o kadar büyüktür.</p>
+<h2 id="embedding">Hazır ağdan vektör almak</h2>
+<p>Görüntüyü hazır ağa verip son sınıflandırma katmanından <em>hemen önceki</em> katmanın çıktısını alırsak (örneğin 512 sayı) o görüntünün <strong>gömmesini</strong> (embedding) elde ederiz. Benzer görüntülerin vektörleri birbirine yakın olur. Etiketli veri gerekmeden şunları yapabiliriz: benzer görüntü aramak (<a href="distances.html#cosine">kosinüs benzerliğiyle</a>), görüntüleri <a href="k-means.html">kümelemek</a>, vektörleri KNN ya da SVM'ye vermek. Aynı yol metinde de geçerlidir: metin sınıflandırmak için eğitilmiş bir ağın son gizli durumu, cümlenin vektörü olarak kullanılır.</p>
+<h2 id="tasks">Görüntüde neyi soruyoruz?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Görev</th><th>Soru</th><th>Çıktı</th></tr></thead><tbody><tr><td>Sınıflandırma</td><td>Resimde ne var?</td><td>bir sınıf</td></tr><tr><td>Tek nesne konumlandırma</td><td>Ne var ve nerede?</td><td>sınıf + kutu (x, y, genişlik, yükseklik)</td></tr><tr><td>Nesne algılama</td><td>Hangi nesneler nerede?</td><td>sayısı önceden bilinmeyen kutular</td></tr><tr><td>Anlamsal bölütleme</td><td>Her piksel neye ait?</td><td>girdiyle aynı boyutta sınıf haritası</td></tr></tbody></table></div>
+<p>Tek nesnede ağın sonuna iki çıkış konur: sınıf için softmax, kutunun dört sayısı için doğrusal çıkış; kayıp ikisinin toplamıdır. Yani aynı ağ hem sınıflandırma hem regresyon yapar.</p>
+<p>Çok nesne varsa akla gelen ilk yol, pencereyi bütün konum ve boyutlarda kaydırıp her birini sınıflandırmaktır; bu, görüntü başına binlerce çalıştırma demektir. <strong>YOLO</strong> (You Only Look Once) görüntüyü bir ızgaraya böler ve <em>tek geçişte</em> her hücreden kutu, güven puanı ve sınıf olasılıkları ister. Bu yüzden canlı videoda çalışacak kadar hızlıdır. Aynı nesneyi gösteren üst üste kutulardan güveni en yüksek olan bırakılır.</p>
+<p>Bölütlemede çıktı da bir görüntüdür. <strong>U-Net</strong> önce evrişim ve havuzlamayla görüntüyü küçültür ve “ne var?” sorusunu cevaplar; sonra yeniden büyüterek “nerede?” sorusuna döner. Küçülürken kaybolan ince ayrıntıları geri kazanmak için küçülen koldaki haritalar, büyüyen kolda aynı boydaki katmana doğrudan kopyalanır (skip connection). Şekli U harfine benzediği için bu adı almıştır; tıbbi görüntülerde yaygındır.</p>
+<div class="quiz" data-answer="1">
+<p>Elinizde 200 etiketli mantar fotoğrafı var. Hazır bir ağla en uygun başlangıç hangisidir?</p>
+<ol>
+<li>Evrişim katmanlarını dondurup yalnız yeni son katmanı eğitmek</li>
+<li data-why="Hazır ağırlıkları bozar ve milyonlarca parametreyi 200 örneğe uydurmaya çalışır.">Bütün katmanları büyük bir öğrenme oranıyla eğitmek</li>
+<li data-why="Bu, hazır ağın bütün birikimini atmaktır.">Aynı mimariyi rastgele ağırlıklarla eğitmek</li>
+</ol>
+<div class="explain">Eğitilen parametre sayısı birkaç bine iner ve 200 örnek buna yetebilir. Sonuç iyiyse son evrişim katmanları küçük bir oranla açılabilir.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Üç durum için aktarımlı öğrenmeyi nasıl uygularsınız? (a) 500 çiçek fotoğrafı, (b) 200 000 uydu görüntüsü, (c) 500 mikroskop görüntüsü. Hangi katmanlar dondurulur?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Az ve eğitildiği veriye benzer: bütün evrişim katmanları donar, yalnız yeni son katman eğitilir. (b) Çok ama farklı: hazır ağırlıklarla başlanıp bütün ağ küçük bir öğrenme oranıyla eğitilir. (c) Az ve farklı, en zor durum: ilk katmanların kenar ve doku filtreleri yine işe yarar; daha erken bir katmanın çıktısı alınıp üstüne küçük bir sınıflandırıcı konur, veri çoğaltma ve dropout eklenir.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>Sınıflandırma, nesne bulma ve bölütleme aynı sokak fotoğrafı için ne tür birer çıktı verir? Otonom bir araç hangisine, neden gerek duyar?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Sınıflandırma tek bir etiket: “sokak”. Nesne bulma, her nesne için kutu ve etiket: “yaya, şu dikdörtgende”. Bölütleme, her piksel için etiket: yol, kaldırım, yaya. Araç hem yayaların yerini (bulma) hem de gidilebilir yüzeyin tam sınırını (bölütleme) bilmek zorundadır; “bu bir sokak” bilgisi sürmeye yetmez.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

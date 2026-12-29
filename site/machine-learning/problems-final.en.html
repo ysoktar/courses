@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Final problems · Machine Learning</title>
+<meta name="description" content="Network design, convolution, clustering and concept questions with solutions.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="problems-final">
+<main><div class="content">
+
+<h1>Open questions: final</h1>
+<p class="lead">Thirty-one questions on topics 24–49: designing networks, forward and backward passes by hand, convolution, K-means, dendrograms, SVM and questions that ask for an explanation. Where a drawing is asked for, really draw the network; the answer is not complete without the weights and thresholds.</p>
+<h2 id="networks">Neural networks</h2>
+<div class="problem">
+<h3>1. A network that separates points</h3>
+<p>Class 1: (1, 1), (2, 2). Class 0: (0, 4), (4, 0), (5, 3), (3, 5). Design a network with sign (±1) in the hidden layer and step (0/1) at the output. Draw it, write down all parameters and check at least three points.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Draw the points first. The 1s lie on the diagonal near the origin, the 0s further out: \(x_1 + x_2\) is 2 and 4 for the 1s, and 4, 4, 8, 8 for the 0s. (2, 2) and (0, 4) have the same sum, so a single line \(x_1 + x_2 = c\) is not enough. In every 0 one of the coordinates is at least 3; in the 1s none exceeds 2. So two lines will do, \(x_1 = 2.5\) and \(x_2 = 2.5\): (0, 4) has \(x_2 > 2.5\), (4, 0) has \(x_1 > 2.5\), and (5, 3) and (3, 5) have both.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Neuron</th><th>\(w_0\)</th><th>\(w_1\)</th><th>\(w_2\)</th><th>+1 where</th></tr></thead><tbody><tr><td>\(h_1\) (sign)</td><td>2.5</td><td>−1</td><td>0</td><td>\(x_1 < 2.5\)</td></tr><tr><td>\(h_2\) (sign)</td><td>2.5</td><td>0</td><td>−1</td><td>\(x_2 < 2.5\)</td></tr><tr><td>y (step)</td><td>−1</td><td>1</td><td>1</td><td>both are +1</td></tr></tbody></table></div>
+<p>The output is the AND of two ±1 inputs: threshold \(m - 1 = 1\), that is, bias −1. Check: (2, 2): (+1, +1), \(1 + 1 - 1 = 1 > 0\) → 1. (0, 4): (+1, −1), sum −1 → 0. (5, 3): (−1, −1), sum −3 → 0. Other lines may be solutions too; what counts is that all six points come out right.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>2. Three logical expressions</h3>
+<p>Inputs are 0/1, all neurons are steps. Draw the network for each expression with weights and thresholds: (a) \((\neg x_1 \wedge x_2) \wedge (x_3 \vee \neg x_4)\), (b) \(x_1 \vee (\neg x_2 \wedge x_3 \wedge x_4) \vee \neg x_5\), (c) \(\neg x_1 \wedge (x_2 \vee \neg x_3 \vee x_4) \wedge (\neg x_5 \vee \neg x_6)\).</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The rule: plain input +1, negated −1; an AND has the threshold \(p - 0.5\), an OR \(0.5 - q\) (\(p\) plain, \(q\) negated).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Hidden neurons</th><th>Output</th></tr></thead><tbody><tr><td>(a)</td><td>\(h_1 = x_3 \vee \neg x_4\): \((1, -1)\), \(T = -0.5\)</td><td>\(\neg x_1 \wedge x_2 \wedge h_1\): \((-1, 1, 1)\), \(T = 1.5\)</td></tr><tr><td>(b)</td><td>\(h_1 = \neg x_2 \wedge x_3 \wedge x_4\): \((-1, 1, 1)\), \(T = 1.5\)</td><td>\(x_1 \vee h_1 \vee \neg x_5\): \((1, 1, -1)\), \(T = -0.5\)</td></tr><tr><td>(c)</td><td>\(h_1\): \((1, -1, 1)\), \(T = -0.5\); \(\;h_2 = \neg x_5 \vee \neg x_6\): \((-1, -1)\), \(T = -1.5\)</td><td>\(\neg x_1 \wedge h_1 \wedge h_2\): \((-1, 1, 1)\), \(T = 1.5\)</td></tr></tbody></table></div>
+<p>Note in (a) that the bracket is superfluous: nesting ANDs changes nothing, and they all go into the output neuron. If arrows that skip from input to output are not allowed (as for \(x_1\), \(x_2\)), add a hidden neuron that passes the variable on: \(w = 1\), \(T = 0.5\). Try (a) with \(x = (0, 1, 0, 1)\): \(h_1\): \(0 - 1 = -1 < -0.5\) → 0; output: \(0 + 1 + 0 = 1 < 1.5\) → 0. Correct, because the second bracket fails.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>3. Three lines, two regions</h3>
+<p>The sides of the triangle with corners (0, 0), (6, 0) and (0, 6) are extended to lines. The network should give 1 in exactly two regions: R₁ = the inside of the triangle, and R₂ = where \(x_1 < 0\) and \(x_2 < 0\). The first hidden layer uses sign, the others step. (a) Build the network with two hidden layers. (b) Would one hidden layer be enough?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) The lines: \(h_1 = \text{sign}(x_1)\), \(h_2 = \text{sign}(x_2)\), \(h_3 = \text{sign}(6 - x_1 - x_2)\). The codes of the regions: R₁ = (+, +, +), R₂ = (−, −, +).</p>
+<ul><li>\(g_1\) (R₁): \((1, 1, 1)\), \(T = 3 - 1 = 2\)</li><li>\(g_2\) (R₂): \((-1, -1, 1)\), \(T = 2\); with \(x_1 < 0\) and \(x_2 < 0\), \(h_3\) is always +1, so \((-1, -1, 0)\), \(T = 1\) works as well</li><li>y (OR; its inputs are 0/1): \((1, 1)\), \(T = 0.5\)</li></ul>
+<p>Check: (1, 1) → (+, +, +) → \(g_1 = 1\) → 1. (−1, −2) → (−, −, +) → \(g_2\): \(1 + 1 + 1 = 3 > 2\) → 1. (−1, 3) → (−, +, +) → \(g_1\): 1, \(g_2\): 1; neither exceeds 2 → 0.</p>
+<p>(b) Not with these three neurons. The codes (+, +) and (−, −) want 1, (+, −) and (−, +) want 0 (with \(h_3 = +1\)); this is XOR itself, and a single output neuron cannot separate it.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>4. Exactly three of them</h3>
+<p>Five inputs are 0/1. The network should give 1 when exactly three inputs are 1 and 0 otherwise. (a) All neurons are steps. (b) Sign in the hidden layer, step at the output. (c) Generalize to N inputs and K.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>“Exactly three” = “at least three” and “not at least four”. \(h_1\): all weights 1, \(T = 2.5\); \(h_2\): all weights 1, \(T = 3.5\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Number of 1s</th><th>0–2</th><th>3</th><th>4–5</th></tr></thead><tbody><tr><td>(a) step: \((h_1, h_2)\), \(h_1 - h_2\)</td><td>(0, 0), 0</td><td>(1, 0), <strong>1</strong></td><td>(1, 1), 0</td></tr><tr><td>(b) sign: \((h_1, h_2)\), \(h_1 - h_2\)</td><td>(−1, −1), 0</td><td>(1, −1), <strong>2</strong></td><td>(1, 1), 0</td></tr></tbody></table></div>
+<p>The output weights are \((1, -1)\) in both cases. The threshold is midway between 0 and 1 in (a), 0.5, and between 0 and 2 in (b), 1. (c) Only the hidden thresholds change: \(K - 0.5\) and \(K + 0.5\). The number of inputs N adds weights but does not change the structure.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>5. One pass forward, one back</h3>
+<p>In a 2–2–1 network all activations are sigmoids, \(L = \frac12(o - y)^2\). The weights of \(h_1\) (bias, \(x_1\), \(x_2\)) are (0.1, 0.3, −0.2), those of \(h_2\) (−0.2, 0.1, 0.4), those of the output (bias, \(h_1\), \(h_2\)) = (0.2, 0.5, −0.3). The input is (1, 2), the target 0, \(\eta = 0.5\). (a) Do the forward pass. (b) Find the δs. (c) Compute the new values of the weights \(h_1 \to o\) and \(x_2 \to h_2\). (d) Why is backpropagation cheaper than computing the derivative for every weight separately?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) \(z_1 = 0.1 + 0.3 - 0.4 = 0\), \(h_1 = 0.5\); \(z_2 = -0.2 + 0.1 + 0.8 = 0.7\), \(h_2 \approx 0.668\); \(z_o = 0.2 + 0.25 - 0.200 \approx 0.250\), \(o \approx 0.562\); \(L \approx 0.158\).</p>
+<p>(b) \(\delta_o = (o - y)\,o(1 - o) = 0.562 \cdot 0.562 \cdot 0.438 \approx 0.1384\). \(\delta_1 = h_1(1 - h_1) \cdot 0.5 \cdot \delta_o \approx 0.0173\); \(\delta_2 = 0.668 \cdot 0.332 \cdot (-0.3) \cdot 0.1384 \approx -0.0092\).</p>
+<p>(c) \(h_1 \to o\): \(0.5 - 0.5 \cdot 0.1384 \cdot 0.5 \approx 0.465\). \(x_2 \to h_2\): \(0.4 - 0.5 \cdot (-0.0092) \cdot 2 \approx 0.409\). The output was too large: the positive contribution of \(h_1\) shrinks, and \(h_2\), whose contribution is negative, grows. Both lower \(o\).</p>
+<p>(d) The δ of a neuron is shared by the derivatives of all weights that enter it and is reused for the δs of the layer before. So a single backward pass gives all derivatives, at roughly the cost of one forward pass. Nudging the weights one at a time and measuring the loss would need as many forward passes as there are weights.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>6. Comparing activations</h3>
+<p>(a) Give two reasons for using tanh instead of the sign function. (b) Draw the graphs of ReLU and tanh and state their ranges. (c) Explain one advantage and one weakness of ReLU compared with tanh. (d) Where would you use which?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) tanh has a derivative, and it is nowhere zero; the derivative of sign is 0, so gradient descent could not change any weight. tanh also takes all values between −1 and 1: it tells “a little” from “a lot”, while sign says 1 to both.</p>
+<p>(b) ReLU: the horizontal axis for \(z \le 0\), a line at 45° for \(z > 0\); range \([0, \infty)\). tanh: an S-shaped curve through the origin that levels off at −1 and 1; range \((-1, 1)\).</p>
+<p>(c) Advantage: on the positive side its derivative is always 1, so the gradient does not shrink in a deep network (and it is cheap to compute). The derivative of tanh falls to 0 at the ends. Weakness: on the negative side the derivative is 0; a neuron whose sum is negative for all examples never changes again (a “dead ReLU”). (d) ReLU in the hidden layers of deep networks and CNNs; tanh where the value should stay between −1 and 1, such as the hidden state of an RNN.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>7. Four kinds of news and softmax</h3>
+<p>A network sorts news into sport, economy, art and science. (a) Write the label “art” as a one-hot vector. Why not write 3? (b) In a small example with three classes the scores are (1, 3, 2). Find the softmax probabilities. (c) What is the cross-entropy loss if the right class is the second, and if it is the third? (d) Why use exponentials instead of dividing the scores by their sum?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) (0, 0, 1, 0). Writing 3 would say that art is one more than economy; calling science (4) art would be punished less than calling sport (1) art. But the classes have no order. (b) \(e^1, e^3, e^2 \approx 2.72,\ 20.09,\ 7.39\); the sum is 30.19. The probabilities are 0.090, 0.665, 0.245. (c) \(-\ln 0.665 \approx 0.41\); \(-\ln 0.245 \approx 1.41\).</p>
+<p>(d) Scores can be negative; shares would then be negative, or the sum could be zero. The exponential makes every number positive, keeps the order and stresses the largest score. Together with cross-entropy the gradient at the output is very simple as well: probability − label.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>8. Four troubles of a deep network</h3>
+<p>(a) Show with numbers why the first layers of a 20-layer network with sigmoids do not learn, and give three remedies. (b) Write down the steps of early stopping; which weights are kept? (c) What does dropout do in training and in testing, and why does it work? (d) What is batch normalization and what does it bring?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) On the way back the gradient is multiplied in each layer by the derivative of the sigmoid (at most 0.25). With weights near 1, the factor after 20 layers is at most \(0.25^{20} \approx 10^{-12}\): the first weights do not move. Remedies: ReLU, skip connections (they open a path the gradient takes without being multiplied), batch normalization and suitable initial weights.</p>
+<p>(b) Measure the validation loss after every epoch; if it is the best so far, save the weights; if there is no improvement for as many epochs as the patience, stop and go back to the <em>best saved</em> weights. The weights of the last epoch are not used, because by then overfitting has begun. There is no need to search for the number of epochs separately either.</p>
+<p>(c) In training a random share p of the neurons is switched off at each step; in testing all are on, with the outputs scaled to match the average in training. No neuron can rely on a particular neighbour, so the information spreads; the result resembles an average of many smaller networks, and the variance falls.</p>
+<p>(d) The values of a layer are scaled by the mean and standard deviation of the batch and then rescaled and shifted by two learned numbers (γ, β). Since the values entering a layer no longer keep moving, training works with larger steps and is faster.</p>
+</div></details>
+</div>
+<h2 id="images">Images and video</h2>
+<div class="problem">
+<h3>9. One-dimensional convolution, three ways of padding</h3>
+<p>The signal is 3, 1, 4, 1, 5, 9, 2 and the filter (1, 0, −1), applied without flipping. Find the output with (a) no padding, stride 1; (b) zeros added so that the output is as long as the input, stride 1; (c) the same padding, stride 2. (d) What does this filter react to?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) \(3 - 4,\ 1 - 1,\ 4 - 5,\ 1 - 9,\ 5 - 2\) → <strong>−1, 0, −1, −8, 3</strong> (length \(7 - 3 + 1 = 5\)).</p>
+<p>(b) One zero at each end: 0, 3, 1, 4, 1, 5, 9, 2, 0. This adds \(0 - 1 = -1\) at the start and \(9 - 0 = 9\) at the end: <strong>−1, −1, 0, −1, −8, 3, 9</strong>. (c) Every other value of (b): <strong>−1, 0, −8, 9</strong>; the length is \(\lfloor (7 - 3 + 2)/2 \rfloor + 1 = 4\).</p>
+<p>(d) To the difference between the left and the right neighbour: negative where the signal rises, positive where it falls, 0 where it is flat. The strongest response (−8) is around the jump from 1 to 9. The 9 at the end of (b), however, is not a real fall but an effect of the zero that was added.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>10. Blurring and finding edges</h3>
+<p>Every row of an image is 2, 2, 2, 8, 8. Two filters: A = 3 × 3 with every element 1/9, B = 3 × 3 with every row (−1, 0, 1). (a) Find the output row of each without padding, stride 1. (b) Which is low-pass and which high-pass, and how can you tell? (c) Give one use for each.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) A: \(\frac{3(2+2+2)}{9} = 2\), \(\frac{3(2 + 2 + 8)}{9} = 4\), \(\frac{3(2 + 8 + 8)}{9} = 6\) → <strong>2, 4, 6</strong>. B: \(3(2 - 2) = 0\), \(3(8 - 2) = 18\), \(18\) → <strong>0, 18, 18</strong>.</p>
+<p>(b) A is low-pass: it smoothed the sharp jump into 2, 4, 6. Its elements add up to 1, so a flat area stays as it is. B is high-pass: its elements add up to 0, so it gives 0 in a flat area and large values where something changes. (c) A: reducing noise. B: finding vertical edges.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>11. The sizes of a layer</h3>
+<p>32 filters of 5 × 3 are applied to an input of 96 × 96 × 8; stride (2, 2), padding (1, 1). (a) Find the size of the output, the number of weights and of biases. (b) How many weights would a fully connected layer need to join the same input to the same number of outputs? (c) Which two assumptions of convolution make the difference? (d) For which data would these assumptions be wrong?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) Height \(\lfloor (96 - 5 + 2)/2 \rfloor + 1 = 47\), width \(\lfloor (96 - 3 + 2)/2 \rfloor + 1 = 48\): <strong>47 × 48 × 32</strong>. One filter has \(5 \cdot 3 \cdot 8 = 120\) weights; in all \(120 \cdot 32 = 3840\) weights and 32 biases.</p>
+<p>(b) \(73\,728 \cdot 72\,192 \approx 5.3\) billion. (c) <strong>Locality:</strong> nearby pixels are enough to recognize a feature. <strong>Weight sharing:</strong> an edge is found with the same filter at the top left and at the bottom right. (d) For a table whose columns have no meaningful order (age, income, city): neighbouring columns are unrelated, and applying the same weight to age and to income makes no sense.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>12. Working with few X-rays</h3>
+<p>A network should find fractures from 900 X-rays. You have a CNN trained on everyday photos. (a) Describe transfer learning step by step; how does it differ from training from scratch? (b) Why do photos of cats and cars help with X-rays? (c) How can the same network be used to find similar pictures among unlabelled photos?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) Remove the final classification layer of the ready network and put a “fracture / healthy” layer in its place. First freeze the other layers and train only the new one; if there is enough data, train the last few blocks as well with a small learning rate (fine-tuning). Training from scratch starts with random weights and has to find millions of parameters from 900 examples; the likely result is memorising.</p>
+<p>(b) The first layers recognize edges, textures and corners, patterns that occur in every image and are needed for the line of a fracture too. Only the last layers are specific to cats, and those are replaced.</p>
+<p>(c) Take the vector just before the last layer; it is the embedding of the image. Store it for every photo and look for the vectors closest to that of a new photo (by cosine or Euclidean distance). No labels are needed.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>13. Three models for video</h3>
+<p>(a) Why can a single frame not tell videos of “opening a door” from “closing a door”? (b) Sketch three CNN-based models for video with their inputs, blocks and connections. (c) What is optical flow, and why is it fed to a separate stream?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) The frames in between are the same in both videos; the difference lies in their order. A single frame carries no time.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Model</th><th>Input</th><th>Connection</th></tr></thead><tbody><tr><td>3D CNN</td><td>16 consecutive frames</td><td>3D convolution blocks → fully connected → softmax</td></tr><tr><td>Two-stream</td><td>one RGB frame + optical flow maps</td><td>two separate 2D CNNs → results merged → softmax</td></tr><tr><td>CNN + LSTM</td><td>frames sampled from the video</td><td>the same CNN on every frame → vectors → LSTM → softmax</td></tr></tbody></table></div>
+<p>(c) It is a map with two channels that says for each pixel how far it has moved between two consecutive frames, horizontally and vertically. Appearance (“there is a door”) and motion (“the arm moves forward”) are different kinds of information, and separate streams learn each on its own. The network does not have to discover motion from pixels by itself either.</p>
+</div></details>
+</div>
+<h2 id="sequences">Sequences and words</h2>
+<div class="problem">
+<h3>14. Unrolling an RNN by hand</h3>
+<p>\(h_t = \tanh(0.8x_t + 0.5h_{t-1})\), \(h_0 = 0\), inputs 1, 0, −1. (a) Compute the three hidden states. (b) Why is \(h_2\) not zero although \(x_2 = 0\)? (c) Describe backpropagation through time (BPTT); how does it differ from ordinary backpropagation? (d) What does gradient clipping solve and what does it not? (e) What does a bidirectional RNN add, and when can it not be used?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) \(h_1 = \tanh 0.8 \approx 0.664\); \(h_2 = \tanh(0 + 0.332) \approx 0.320\); \(h_3 = \tanh(-0.8 + 0.160) \approx -0.565\). (b) The hidden state carries a trace of the first input through \(0.5h_1\); this is the memory of the network.</p>
+<p>(c) The network is unrolled over time: every step is written like a layer. The loss is computed and the δs are carried from the last step to the first. The difference is that all steps use the <em>same</em> weights: the gradient of a weight is the sum of its contributions at every step. In a long sequence the same \(W_h\) is multiplied many times, so the gradient vanishes or explodes.</p>
+<p>(d) If the length of the gradient exceeds a limit, it is shortened to the limit with its direction kept; an exploding gradient can no longer throw the weights far away in one step. It does not help with a vanishing gradient: clipping a small number does not make it larger; the remedy there is an LSTM or GRU. (e) It reads the sequence once from the start and once from the end and joins the two hidden states, so a word is understood together with what follows it. It cannot be used when the future is not yet known (live forecasting, predicting the next word).</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>15. Opening and closing gates</h3>
+<p>(a) Name the three gates of an LSTM and what they do; how does a gate keep or drop information? (b) Find \(c_t\) and \(h_t\) for \(c_{t-1} = 1.2\), \(f = 0.9\), \(i = 0.3\), \(g = -0.6\), \(o = 0.5\). (c) How does this structure reduce the vanishing gradient? (d) How does a GRU differ from an LSTM? Give one advantage and one weakness.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) The forget gate decides how much of the old memory stays, the input gate how much of the new content is written, the output gate how much of the memory passes into the hidden state. Each is a sigmoid that looks at \(x_t\) and \(h_{t-1}\): it produces numbers between 0 and 1 that are multiplied with the information element by element. 0 erases, 1 lets it through unchanged.</p>
+<p>(b) \(c_t = 0.9 \cdot 1.2 + 0.3 \cdot (-0.6) = 1.08 - 0.18 = 0.9\); \(h_t = 0.5\tanh 0.9 \approx 0.358\).</p>
+<p>(c) The memory moves on by addition: going back one step, the gradient is multiplied by about \(f\), not by the derivative of tanh and a weight matrix. If the network learns to keep \(f\) near 1, the gradient survives dozens of steps. (d) A GRU has no separate cell state and two gates (update, reset). It has fewer parameters: it trains faster and with less data. On the other hand, how much it forgets and how much it writes hang on the same gate; for long, complicated sequences the separate gates of an LSTM are more flexible.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>16. Classifying a sentence with attention</h3>
+<p>An RNN produced \(h_1 = (1, 0)\), \(h_2 = (0, 2)\), \(h_3 = (1, 1)\) for a review of three words. The query is \(q = (1, 1)\). (a) Find the dot-product scores, the attention weights and the context vector. (b) What is gained compared with using only the last hidden state? (c) How do you finish the classification with this context vector?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) Scores 1, 2, 2. \(e^1, e^2, e^2 \approx 2.72,\ 7.39,\ 7.39\), sum 17.50; weights 0.155, 0.422, 0.422. Context: \(0.155(1, 0) + 0.422(0, 2) + 0.422(1, 1) \approx (0.578,\ 1.267)\).</p>
+<p>(b) In a long review the word “awful” at the beginning has faded by the time the last hidden state is reached. Attention goes directly to the hidden state of every word and gives the important ones a large weight; the gradient returns by the short way too. The weights also show which words the decision rests on. (c) The context vector goes through a fully connected layer and a softmax; \(q\) is trained together with the other weights.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>17. Turning words into vectors</h3>
+<p>The sentence is “after rain children ran outside again”. (a) Write the (input, label) pairs of skip-gram with window 1 (one neighbour on each side). (b) Describe the layers of the model and what is kept after training. (c) Which two limits of one-hot vectors do embeddings overcome? (d) What does “Paris − France + Italy ≈ Rome” tell us?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) (after, rain), (rain, after), (rain, children), (children, rain), (children, ran), (ran, children), (ran, outside), (outside, ran), (outside, again), (again, outside): \(2 \cdot 5 = 10\) pairs.</p>
+<p>(b) The input is the one-hot vector of the word (vocabulary size V). There is a hidden layer without activation (size D, say 300) and a softmax over V classes; the network learns to predict a neighbouring word. After training the output layer is thrown away and the weight matrix from input to hidden (V × D) is kept: each row is the embedding of a word.</p>
+<p>(c) One-hot vectors have tens of thousands of dimensions, and all words are equally far from each other. An embedding has a few hundred dimensions, and words that occur in similar places (cat, dog) lie close together. (d) The difference “from country to capital” is roughly the same direction for different countries: relations are encoded as directions in the space. The calculation does not give Rome exactly; Rome is the nearest word.</p>
+</div></details>
+</div>
+<h2 id="rewards">Reinforcement learning</h2>
+<div class="problem">
+<h3>18. When do we need to learn from rewards?</h3>
+<p>(a) Give three differences between reinforcement and supervised learning. (b) For chess there is labelled data: the moves of masters. Why might one still choose reinforcement learning? (c) What is the difference between passive and active reinforcement learning?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) The right answer is not given, only a reward for what was done. The reward can be delayed: the move that lost the game may have been made twenty moves ago. The decisions of the agent determine the data it sees; in supervised learning the examples do not depend on the model.</p>
+<p>(b) A model that imitates masters becomes at most as good as they are and learns their mistakes too. A program that learns from rewards plays against itself, producing unlimited experience, and can find moves people have never tried. (c) In passive learning the policy is fixed and only the values of the states are learned (“how good is this way?”). In active learning the agent chooses the actions itself and looks for the best policy, so it has to explore. Active learning is needed whenever the policy is not given, which is most of the time.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>19. Monte Carlo and TD on the same episode</h3>
+<p>All values are 0, \(\gamma = 1\), \(\alpha = 0.5\). The agent followed A → B → C → end with rewards −1, −1, +8. (a) Find the new values of the three states with Monte Carlo. (b) With TD(0). (c) If the same episode happens once more, what does V(B) become in TD? (d) Give two advantages of TD.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) The returns from the end: 8 from C, \(-1 + 8 = 7\) from B, \(-1 + 7 = 6\) from A. With half a step, V(A) = 3, V(B) = 3.5, V(C) = 4.</p>
+<p>(b) At each step the sample is \(r + \gamma V(s')\), and V(s') is still 0 at that moment: V(A) = −0.5, V(B) = −0.5, V(C) = 4. The news of the +8 has reached only the last state.</p>
+<p>(c) The sample is \(-1 + V(C) = 3\); \(V(B) = -0.5 + 0.5(3 + 0.5) = 1.25\). The good news walks one state back per episode. (d) It learns at every step without waiting for the end of the episode, so it also works for tasks that never end. Its sample rests on one reward and one estimate and therefore varies less than Monte Carlo, which carries the chance events of the whole episode.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>20. A Q-table and exploration</h3>
+<p>In state s the Q-values are left 2, right 5, stay 1. The agent moved right, got \(r = -1\) and reached the state s′ with Q-values 3, 6, 0; \(\alpha = 0.5\), \(\gamma = 0.9\). (a) The new Q(s, right)? (b) With \(\varepsilon = 0.3\), the probability of each action in s? (c) What do \(\varepsilon = 0\) and \(\varepsilon = 1\) do, and why is ε made smaller over time? (d) Name another way to explore. (e) If the state were a camera image, why would the table not do, and what does a DQN do?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) The sample is \(-1 + 0.9 \cdot 6 = 4.4\); \(Q = 0.5 \cdot 5 + 0.5 \cdot 4.4 = 4.7\). It is still the largest. (b) Right: \(0.7 + 0.3/3 = 0.8\); left and stay 0.1 each.</p>
+<p>(c) \(\varepsilon = 0\): always the best it knows; it may stay stuck on the first acceptable way it finds. \(\varepsilon = 1\): always random; it learns but does not use what it has learned. At first the Q-values are unreliable and exploring is valuable; as they settle, using them pays more. (d) An exploration function: a bonus for actions tried rarely, such as \(Q + k/n\). Unlike randomness it wastes no time on actions already known to be bad.</p>
+<p>(e) The number of possible images does not fit in a table, and no image ever comes exactly twice. A DQN replaces the table by a network that takes the image and returns the Q-value of every action; similar images get similar values, so it generalizes. To keep training stable it uses a replay buffer and a target network.</p>
+</div></details>
+</div>
+<h2 id="clusters">Clustering and representation</h2>
+<div class="problem">
+<h3>21. K-means: three rounds</h3>
+<p>A(1, 1), B(2, 1), C(1, 3), D(4, 4), E(6, 5), F(7, 7), G(8, 5); K = 2, initial centres A and B. (a) Apply assignment and update three times and give the final clusters. (b) Watch how the SSE changes. (c) Why does the start matter, and what is done about it?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Round</th><th>Cluster 1</th><th>Cluster 2</th><th>New centres</th><th>SSE</th></tr></thead><tbody><tr><td>1</td><td>A, C</td><td>B, D, E, F, G</td><td>(1, 2) · (5.4, 4.4)</td><td>44.4</td></tr><tr><td>2</td><td>A, B, C</td><td>D, E, F, G</td><td>(1.33, 1.67) · (6.25, 5.25)</td><td>16.8</td></tr><tr><td>3</td><td>A, B, C</td><td>D, E, F, G</td><td>no change</td><td>16.8</td></tr></tbody></table></div>
+<p>In round 1, D: squared distance to A \(9 + 9 = 18\), to B \(4 + 9 = 13\) → cluster 2. In round 2, B: 2 to (1, 2), 23.1 to (5.4, 4.4) → it moves to cluster 1. (b) The SSE never rises: the assignment gives each point to a nearer centre, and the mean is the point that makes the sum of squares of a cluster smallest. That is why the algorithm stops, though not necessarily at the best solution.</p>
+<p>(c) A bad start can end in a local optimum: two centres fall into the same real cluster while two others are merged. Remedies: run it several times from different starts and take the result with the smallest SSE; K-means++, which picks centres far apart.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>22. Questioning K and the method</h3>
+<p>(a) Describe the elbow method. Why not choose the K with the smallest SSE? (b) In the final clusters of the previous question the silhouette of D is about 0.04, that of A 0.78. Interpret them. (c) Give four weaknesses of K-means with a remedy for each. (d) What does soft K-means change?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) Plot the SSE for K = 1, 2, 3, … and choose the corner where the fast fall slows down. The SSE always falls as K grows and is 0 when K equals the number of points; choosing the smallest would make every point its own cluster. (b) The silhouette compares the mean distance to one's own cluster with that to the nearest other one. A is much closer to its own. D is almost equally far from both and lies on the border; K = 3 is worth trying.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Weakness</th><th>Remedy</th></tr></thead><tbody><tr><td>K must be given</td><td>elbow, silhouette</td></tr><tr><td>depends on the start</td><td>repeat, K-means++</td></tr><tr><td>outliers pull the mean</td><td>remove outliers, K-medoids</td></tr><tr><td>expects round clusters of similar size</td><td>single-linkage or density-based clustering</td></tr></tbody></table></div>
+<p>(d) A point belongs not to one cluster but to all of them in shares that depend on distance (D, say, 55% and 45%); the centres are means weighted by these shares. The uncertainty of points on the border is kept, and small changes of the data do not change the result abruptly.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>23. A dendrogram from a distance table</h3>
+<p>The distances of five observations are below. (a) Draw the dendrogram with complete linkage and write down the heights of the merges. (b) What are the heights with single linkage? (c) Which clusters result if two are wanted? (d) Give one weakness of each linkage, and the advantage and the price of hierarchical clustering compared with K-means.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr></thead><tbody><tr><td>A</td><td>0</td><td>3</td><td>9</td><td>7</td><td>8</td></tr><tr><td>B</td><td>3</td><td>0</td><td>10</td><td>6</td><td>9</td></tr><tr><td>C</td><td>9</td><td>10</td><td>0</td><td>5</td><td>4</td></tr><tr><td>D</td><td>7</td><td>6</td><td>5</td><td>0</td><td>2</td></tr><tr><td>E</td><td>8</td><td>9</td><td>4</td><td>2</td><td>0</td></tr></tbody></table></div>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) The smallest distance is 2: D–E merge. The distance of the new cluster to the others is the <em>largest</em> one: A–{D,E} 8, B–{D,E} 9, C–{D,E} 5. Then 3: A–B; {A,B}–C 10, {A,B}–{D,E} 9. Then 5: C–{D,E}. Finally \(\max(10, 9) = 10\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Merge</th><th>D–E</th><th>A–B</th><th>C–{D, E}</th><th>{A, B}–{C, D, E}</th></tr></thead><tbody><tr><td>Complete</td><td>2</td><td>3</td><td>5</td><td>10</td></tr><tr><td>Single</td><td>2</td><td>3</td><td>4</td><td>6</td></tr></tbody></table></div>
+<p>(c) Cut below the highest merge: {A, B} and {C, D, E}, the same for both linkages. (d) Single linkage can chain two separate clusters together through a few points in between. Complete linkage is sensitive to outliers and tends to break up large clusters. The hierarchical method does not need K in advance, the dendrogram shows the result for every K at once, and it does not depend on a start. The price: it needs the distances of all pairs (\(n^2\)) and is slow for large data; a wrong merge made early is never undone.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>24. Two texts on the same subject</h3>
+<p>The counts of the words “match”, “goal”, “interest” in three documents are X = (2, 1, 0), Y = (4, 2, 0), Z = (1, 0, 2). (a) Compute the Euclidean distance and the cosine similarity for X–Y and X–Z. (b) Why do the two measures say different things? (c) Why is cosine usually chosen for documents? (d) What happens to distances as the number of dimensions grows?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) X–Y: distance \(\sqrt5 \approx 2.24\), cosine 1. X–Z: distance \(\sqrt{1 + 1 + 4} \approx 2.45\), cosine \(2/(\sqrt5\sqrt5) = 0.4\). (b) Euclidean distance looks at how far apart the tips of the vectors are, cosine at the angle between them. Y is twice X: same direction, different length. For Euclid X is almost equally far from Y and Z; cosine sees that the subject is the same.</p>
+<p>(c) In a long text all words occur more often; that has to do with length, not with the subject. Cosine ignores length. (d) The points become almost equally far from each other: the ratio of the nearest to the farthest neighbour approaches 1 and “near” loses its meaning (the curse of dimensionality). Selecting features, or reducing dimensions with PCA or an autoencoder before clustering, helps.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>25. Three uses of unlabelled data</h3>
+<p>(a) Give three situations in which unsupervised learning helps supervised learning; name the method and the benefit in each. (b) How are anomalies found by clustering, and what is the main difficulty? (c) Sketch the structure of an autoencoder. How does a convolutional autoencoder clean a noisy photo?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li><strong>Many features, few examples:</strong> reduce dimensions with PCA; fewer parameters, less overfitting.</li><li><strong>Few labels, much unlabelled data:</strong> train an autoencoder on the unlabelled data and use its encoder in front of the classifier; less is left for the labelled examples to teach.</li><li><strong>The data consists of different groups:</strong> cluster first, then add the number of the cluster as a feature or build a separate model for each cluster.</li></ul>
+<p>(b) Cluster the ordinary data; a point whose distance to the nearest centre exceeds a threshold counts as an anomaly. The difficulty is the threshold: anomalies are rare (often there are no labels at all), so it is hard to check which distance is “too much”. If there are many anomalies they may even form a cluster of their own.</p>
+<p>(c) Input → encoder (layers that get narrower) → code (bottleneck) → decoder (layers that widen) → output of the same size as the input; the loss is the difference between output and input. For cleaning, add noise to clean photos, give the network the <em>noisy</em> one and compute the loss against the <em>clean</em> one. Random noise does not fit into the narrow code while regular shapes do, so the network rebuilds only those.</p>
+</div></details>
+</div>
+<h2 id="margins">Margins and kernels</h2>
+<div class="problem">
+<h3>26. A hard-margin SVM by hand</h3>
+<p>Positives (3, 3), (4, 2), (4, 4); negatives (1, 1), (0, 2), (1, 0). (a) Write down the optimization problem; at which points does the constraint hold with equality? (b) Draw the points and find the separator: \(w\), \(b\), support vectors, margin. (c) What changes if (4, 4) is removed, and if (3, 3) is removed? (d) Which class does (2, 3) get, and is it inside the street?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) Minimize \(\frac12\lVert w\rVert^2\) (equivalently, maximize the width of the street \(2/\lVert w\rVert\)) subject to \(y_i(w \cdot x_i + b) \ge 1\). Equality holds only at the points on the edge of the street, the support vectors.</p>
+<p>(b) The negatives reach at most \(x_1 + x_2 = 2\), the positives at least 6; no point lies between these two parallel lines. \(w = (a, a)\): \(6a + b = 1\), \(2a + b = -1\) → \(a = 0.5\), \(b = -2\). The separator is \(x_1 + x_2 = 4\). The support vectors are (3, 3), (4, 2), (1, 1), (0, 2). The width is \(2/\sqrt{0.5} \approx 2.83\); from the separator to an edge 1.41.</p>
+<p>(c) (4, 4) is not a support vector: nothing changes. Without (3, 3) only (4, 2) is left on that edge, and the street can turn and widen; the separator must be computed again. (d) \(0.5 \cdot 5 - 2 = 0.5 > 0\): positive; since \(|0.5| < 1\) it lies inside the street.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>27. Slack variables and C</h3>
+<p>With the separator above (\(w = (0.5, 0.5)\), \(b = -2\)) three new points arrive: P(3, 2)+, Q(2, 1)+, R(5, 5)+. (a) Find ξ for each and say where it lies. (b) Write the objective of the soft margin; how do a larger and a smaller C affect the margin, bias and variance? (c) When is a hard margin not enough?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) \(\xi = \max(0,\ 1 - y(w \cdot x + b))\). P: value 0.5, \(\xi = 0.5\): right side, inside the street. Q: −0.5, \(\xi = 1.5\): wrong side. R: 3, \(\xi = 0\): outside the street, no problem.</p>
+<p>(b) Minimize \(\frac12\lVert w\rVert^2 + C\sum \xi_i\) with \(\xi_i \ge 0\). With a large C every violation is expensive: the street narrows, the training error falls, and the border becomes sensitive to single points (variance ↑, bias ↓). A small C allows a wide street and a few errors (bias ↑, variance ↓). C is chosen by validation. In some books C means the opposite (“total violation allowed”); do not interpret it without looking at the formula.</p>
+<p>(c) If no hyperplane separates the classes, the hard margin has no solution. Even if one does, a single noisy point can make the street very narrow; giving that point up works better on new data.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>28. The kernel trick</h3>
+<p>\(K(x, y) = (x \cdot y)^2\) for two-dimensional inputs. (a) Show that the corresponding transformation is \(\varphi(x) = (x_1^2,\ \sqrt2x_1x_2,\ x_2^2)\). (b) Check it with the numbers \(x = (1, 2)\), \(y = (3, 1)\). (c) Where is the “trick”, and when is it needed? (d) Give three ways to separate data that is not linearly separable.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) \((x_1y_1 + x_2y_2)^2 = x_1^2y_1^2 + 2x_1x_2y_1y_2 + x_2^2y_2^2 = \varphi(x) \cdot \varphi(y)\). (b) \(K = (3 + 2)^2 = 25\). \(\varphi(x) = (1, 2\sqrt2, 4)\), \(\varphi(y) = (9, 3\sqrt2, 1)\); the dot product is \(9 + 12 + 4 = 25\).</p>
+<p>(c) Both training and prediction of an SVM use the points only inside dot products. Writing K in place of the dot product gives the result of the high-dimensional space without ever going there. For the Gaussian kernel that space has infinitely many dimensions, and φ could not be written down at all. It is needed when the border is not linear in the input space.</p>
+<p>(d) An SVM with a kernel; a network with a hidden layer (it learns the transformation itself); an RBF network, or features added by hand such as \(x_1^2\) and \(x_1x_2\). If only a few points spoil the separation, a fourth way is to accept some errors and use a soft margin.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>29. The VC dimension</h3>
+<p>(a) Define the VC dimension. (b) Find the VC dimension of the rule “+ if \(x > a\)” on the number line, and of “+ if \(a < x < b\)”. (c) Explain the balance between complexity and generalization with the VC dimension.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) The largest number of points for which, in a suitable placement, the model can realize every labelling without error. (b) The threshold rule can make one point + or −. With two points it cannot make the left one + and the right one − (if the left is +, so is the right): dimension <strong>1</strong>. The interval rule manages all four labellings of two points; with three points it cannot give + − +, because the middle one cannot be left out: dimension <strong>2</strong>.</p>
+<p>(c) The error on new data is bounded by the training error plus a term that grows with the VC dimension \(h\) and shrinks with the number of examples \(n\). A model with a large \(h\) lowers the training error but raises the second term. The sum is smallest at some middle complexity; with more data this point moves towards more complex models.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>30. The RBF network and its relatives</h3>
+<p>(a) Describe the three layers of an RBF network. (b) Centres (0, 0) and (2, 0), \(\sigma = 1\), \(w_0 = 0.5\), \(w_1 = 2\), \(w_2 = -1\). The output for (1, 0) and for (0, 0)? (c) Give four hyperparameters and how they are chosen. (d) Compare the RBF network with an MLP and an SVM. (e) Give two advantages and two weaknesses of the SVM.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) The input; Gaussian bumps \(\varphi_j = e^{-\lVert x - c_j\rVert^2/2\sigma^2}\), each measuring closeness to a centre; their weighted sum. (b) (1, 0): distance 1 to both centres, \(\varphi = 0.607\); \(0.5 + 1.213 - 0.607 \approx 1.107\). (0, 0): \(\varphi_1 = 1\), \(\varphi_2 = e^{-2} \approx 0.135\); \(0.5 + 2 - 0.135 \approx 2.365\).</p>
+<p>(c) The number of bumps (by validation), the centres (the centres of K-means, or random examples), the width σ (from the distances between centres, or by validation), the kind of bump (usually Gaussian). The output weights are not hyperparameters; they are learned by solving a linear problem.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>RBF</th><th>MLP</th><th>SVM</th></tr></thead><tbody><tr><td>A hidden unit</td><td>acts only near its centre</td><td>acts on a whole side of a line</td><td>near a support vector (Gaussian kernel)</td></tr><tr><td>Centres / features</td><td>beforehand, often by clustering</td><td>learned together by backpropagation</td><td>result of training: the support vectors</td></tr><tr><td>Training</td><td>fast, two stages</td><td>slow, local dips possible</td><td>a single best solution</td></tr></tbody></table></div>
+<p>(e) Advantages: it looks for the widest margin and generalizes well even from few examples; the solution is unique and only the support vectors are stored. Weaknesses: training becomes very slow with many examples; the kernel and C must be searched for, it gives no probabilities directly, and several classes need several SVMs combined.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>31. Putting it together: a beehive</h3>
+<p>Microphones were placed in 300 beehives. Each hive sends 10 seconds of sound per hour; only 1500 recordings carry a note of the beekeeper, “will swarm / will not”, and 200,000 have none. Swarming is very rare. The aim is to give a warning two days ahead. Design a solution: preparing the data, splitting it, the model, the use of the unlabelled data, the measure. Justify each decision in one sentence.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>There is no single right answer; what counts is that the decisions follow from the problem. One example:</p>
+<ul><li><strong>Preparation:</strong> turn the sound into a spectrogram (an image of time × frequency), so that convolution can be used. Scaling values come from the training hives only.</li><li><strong>Splitting:</strong> split the <em>hives</em>, not the recordings. Recordings of one hive are very similar; if they fall into different sets, the test error looks smaller than it is.</li><li><strong>Unlabelled data:</strong> train a convolutional autoencoder on the 200,000 spectrograms and take its encoder; the 1500 labels then teach only the upper layers.</li><li><strong>Model:</strong> encoder → vectors of the last 48 hours → LSTM or GRU → sigmoid. The signal lies in the change over days rather than in one sound. With so few labels, use dropout and early stopping.</li><li><strong>Measure:</strong> not accuracy but a measure that stresses recall: a missed swarm costs the whole colony, a false alarm one visit to the hive. Choose the threshold by these costs. Always compare with a simple model as a baseline (logistic regression on loudness).</li></ul>
+</div></details>
+</div>
+
+</div></main>
+</body>
+</html>

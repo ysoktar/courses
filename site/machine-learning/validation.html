@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eğitim, doğrulama ve test · Yapay Öğrenme</title>
+<meta name="description" content="Veriyi üçe bölmenin nedeni ve K katlı çapraz doğrulama.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="validation">
+<main><div class="content">
+
+<h1>Eğitim, doğrulama ve test</h1>
+<p class="lead">Bir öğrenci, sınavda çıkacak soruların aynısını önceden çözüp 100 alırsa, konuyu bilip bilmediğini anlayamayız. Bir model için de durum aynıdır: eğitildiği örneklerdeki başarısı, yeni örneklerde ne yapacağını göstermez. Bu sayfa, elimizdeki veriyi bölerek dürüst bir ölçüm yapmanın yollarını anlatır.</p>
+<div class="callout goals"><ul>
+<li>Eğitim, doğrulama ve test kümelerinin görevlerini ayırmak</li>
+<li>K katlı çapraz doğrulamayı uygulamak ve K'yı seçmek</li>
+<li>Test kümesinin neden hiperparametre seçiminde kullanılamayacağını açıklamak</li>
+</ul></div>
+<h2 id="split">Veriyi neden ayırıyoruz?</h2>
+<p>En uç örnek, bütün eğitim verisini ezberleyen bir modeldir: kendisine sorulan örneği tabloda bulur ve yanındaki etiketi okur. Eğitim verisinde hatası sıfırdır; tabloda olmayan bir örnek geldiğinde ise hiçbir şey bilmez. Bu modelin işe yaramadığını ancak ona görmediği örnekler vererek anlayabiliriz. Bu yüzden veriyi baştan iki ayrık parçaya böleriz: <strong>eğitim kümesi</strong> modeli kurmak, <strong>test kümesi</strong> (holdout set) başarısını ölçmek içindir. Test kümesi eğitimde hiç kullanılmadığı için oradaki sonuç, gelecekteki başarının yansız bir tahminidir.</p>
+<h2 id="validation-set">Üçüncü parça: doğrulama kümesi</h2>
+<p>Çoğu modelin eğitimden önce seçilmesi gereken ayarları vardır; örneğin K en yakın komşuda K. Diyelim K = 1, 3, 5, … , 21 için 11 model eğittik ve test kümesinde en yüksek sonucu veren K'yı seçtik. Bu durumda test kümesini bir kez değil, 11 kez kullanmış oluruz. Seçtiğimiz model kısmen gerçekten iyi olduğu, kısmen de bu test örneklerinde şanslı olduğu için birinci gelmiştir. Bildireceğimiz başarı bu şans payı kadar yüksek çıkar.</p>
+<p>Bunun için eğitim kümesinden bir parça daha ayrılır:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Küme</th><th>Ne için?</th><th>Sık kullanılan pay</th></tr></thead><tbody><tr><td>Eğitim (training)</td><td>Parametreleri öğrenmek</td><td>%60–80</td></tr><tr><td>Doğrulama (validation, development)</td><td>Hiperparametreleri ve modeli seçmek, eğitimi ne zaman durduracağına karar vermek</td><td>%10–20</td></tr><tr><td>Test</td><td>Seçilmiş son modelin başarısını <em>bir kez</em> ölçmek</td><td>%10–20</td></tr></tbody></table></div>
+<p>Sıra şöyledir: her hiperparametre değeri için model eğitim kümesinde eğitilir, doğrulama kümesinde ölçülür; doğrulama sonucu en iyi olan seçilir; en sonda bu model test kümesinde ölçülür ve bildirilen sayı budur. İstenirse seçim bittikten sonra model, seçilen hiperparametreyle eğitim ve doğrulama verisinin toplamında yeniden eğitilir.</p>
+<p>Hangi değerlerin deneneceği için iki yaygın yol vardır. <strong>Izgara aramasında</strong> (grid search) her hiperparametre için birkaç değer yazılır ve bütün birleşimler denenir. <strong>Rastgele aramada</strong> (random search) birleşimler aralıklardan rastgele çekilir; hiperparametre çoksa aynı sayıda denemeyle genellikle daha iyi sonuç verir, çünkü önemli olan hiperparametrenin daha çok farklı değeri denenmiş olur.</p>
+<h2 id="kfold">K katlı çapraz doğrulama</h2>
+<p>Elimizde yalnız 100 örnek varsa 20'sini doğrulamaya ayırmak iki sorun yaratır: eğitim için 80 örnek kalır ve 20 örnek üzerinde ölçülen sonuç, hangi 20'nin ayrıldığına çok bağlı olur. <strong>K katlı çapraz doğrulama</strong> (K-fold cross-validation) her örneği sırayla iki işte de kullanır:</p>
+<ol><li>Veriyi karıştırıp eşit büyüklükte K parçaya (kat) bölün.</li><li>1. parçayı ayırın, modeli kalan K − 1 parçada eğitin, ayırdığınız parçada ölçün.</li><li>Aynısını 2., 3., …, K. parça için yapın. Her seferinde model sıfırdan eğitilir.</li><li>K sonucun ortalamasını alın.</li></ol>
+<div data-widget="folds"></div>
+<div class="callout example" data-label="Beş kat">
+<p>5 katta ölçülen doğruluklar 0,82, 0,78, 0,85, 0,80 ve 0,75 olsun. Tahminimiz \(\frac{0,82 + 0,78 + 0,85 + 0,80 + 0,75}{5} = 0,80\)'dir. Katlar arasında 0,10'luk fark olması bize ayrıca şunu söyler: tek bir bölmeye bakmış olsaydık, şansa göre 0,75 de 0,85 de bulabilirdik.</p>
+</div>
+<p>Genellikle K = 5 ya da 10 seçilir. K büyüdükçe her turda daha çok veriyle eğitiriz ama daha çok model eğitmek gerekir. Uç nokta, K'nın örnek sayısına eşit olduğu <strong>birini dışarıda bırak</strong> (leave-one-out) yöntemidir: 40 örnek varsa 40 model eğitilir, her biri tek örnekte sınanır. Yalnız veri çok azsa kullanılır.</p>
+<div class="callout note" data-label="Çapraz doğrulama test kümesinin yerine geçer mi?">
+<p>Çapraz doğrulamayı hiperparametre seçmek için kullandıysanız hayır: seçtiğiniz değer bu ölçümde birinci geldiği için ortalaması biraz iyimserdir. Test kümesini baştan ayırın, çapraz doğrulamayı kalan veride yapın.</p>
+</div>
+<h2 id="special">Bölerken dikkat edilecekler</h2>
+<ul><li><strong>Dengesiz sınıflar:</strong> örneklerin %3'ü pozitifse rastgele bir parçada hiç pozitif kalmayabilir. Her parçada sınıf oranını koruyan bölmeye katmanlı (stratified) denir.</li><li><strong>Sıralı veri:</strong> yarının fiyatını tahmin eden bir modeli, yarını içeren veriyle eğitemezsiniz. Zaman serisinde eğitim kümesi hep test kümesinden önceki dönemden alınır, karıştırılmaz.</li><li><strong>Birbirine bağlı örnekler:</strong> aynı hastanın iki röntgeninden biri eğitimde, öteki testte olursa model hastayı tanır, hastalığı değil. Aynı kişinin bütün örnekleri aynı parçada kalmalıdır.</li></ul>
+<h2 id="criteria">Doğruluk dışında ne ölçülür?</h2>
+<p>İki model benzer doğruluktaysa karar başka ölçülerle verilir: eğitim ve tahmin süresi, gürültülü ya da eksik veriye dayanıklılık (robustness), veri büyüdüğünde hâlâ çalışabilmesi (scalability), kararının açıklanabilmesi (interpretability) ve modelin küçüklüğü. Bir bankanın krediyi neden reddettiğini söylemesi gerekiyorsa, biraz daha düşük doğruluktaki bir karar ağacı daha iyi bir seçim olabilir.</p>
+<div class="quiz" data-answer="2">
+<p>1000 örneğiniz var. 10 katlı çapraz doğrulamayla 6 farklı K değeri denenecek. Toplam kaç model eğitilir?</p>
+<ol>
+<li data-why="Bu, tek bir K değeri içindir.">10</li>
+<li>60</li>
+<li data-why="Örnek sayısı model sayısını etkilemez; leave-one-out olsaydı öyle olurdu.">6000</li>
+</ol>
+<div class="explain">Her K değeri için 10 kat, yani 10 ayrı eğitim gerekir: 6 · 10 = 60.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>800 örnek var. Karar ağacının derinliği için 6, yapraktaki en az örnek için 4 değer, 5 katlı çapraz doğrulamayla ızgara aramasında deneniyor. Kaç ağaç eğitilir, her biri kaç örnekle? Son model neyle eğitilir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>\(6 \cdot 4 = 24\) birleşim, her biri 5 kez: <strong>120 ağaç</strong>, her biri 640 örnekle. En iyi birleşim seçildikten sonra model 800 örneğin tamamıyla bir kez daha eğitilir. (Gerçek hatayı bildirmek için ayrıca hiç dokunulmamış bir test kümesi gerekir.)</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bir hastanede her hastadan 20 görüntü var. Görüntüler rastgele %80–%20 bölünmüş ve testte %98 doğruluk çıkmış; yeni hastalarda %71. Ne olmuş?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Aynı hastanın görüntüleri hem eğitime hem teste düşmüş; model hastalığı değil hastayı tanımış. Bölme hastalara göre yapılmalıydı: bir hastanın bütün görüntüleri aynı kümede olmalı.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

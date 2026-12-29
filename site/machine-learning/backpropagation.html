@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geri yayılım · Yapay Öğrenme</title>
+<meta name="description" content="Zincir kuralıyla hatayı çıkıştan girişe taşımak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="backpropagation">
+<main><div class="content">
+
+<h1>Geri yayılım</h1>
+<p class="lead">Ağ yanlış bir cevap verdiğinde suç hangi ağırlıkta? Çıkıştaki ağırlıklar için cevap kolaydır, ama gizli katmandaki bir ağırlık çıktıyı ancak dolaylı olarak etkiler. Geri yayılım, hatayı çıkıştan geriye doğru paylaştırarak her ağırlığın payını hesaplar.</p>
+<div class="callout goals"><ul>
+<li>İleri ve geri geçişin ne hesapladığını söylemek</li>
+<li>Küçük bir ağda bir güncelleme adımını elle yapmak</li>
+<li>Yöntemin neden verimli olduğunu açıklamak</li>
+</ul></div>
+<h2 id="idea">Fikir</h2>
+<p>Gradyan inişi için her ağırlığın <em>türevine</em> ihtiyacımız var: “bu ağırlığı biraz artırırsam kayıp ne kadar değişir?” Bunu deneyerek bulabilirdik; ama bir milyon ağırlık için ağı bir milyon kez baştan çalıştırmamız gerekirdi. Geri yayılım (backpropagation) bütün türevleri bir ileri ve bir geri geçişte bulur.</p>
+<ol><li><strong>İleri geçiş:</strong> girdiyi ver, katman katman hesapla, bütün ara değerleri sakla, kaybı bul.</li><li><strong>Geri geçiş:</strong> çıkıştan başla. Zincir kuralıyla önce son katmanın, sonra bir öncekinin türevlerini hesapla; her katman bir sonrakinin sonucunu kullanır.</li><li><strong>Güncelleme:</strong> her ağırlıktan \(\eta\) çarpı türevini çıkar.</li></ol>
+<p>Verim buradan gelir: bir gizli nöronun çıktıya nasıl etki ettiği bir kez hesaplanır ve ona gelen bütün ağırlıklar için yeniden kullanılır.</p>
+<h2 id="deltas">Hata payı δ</h2>
+<p>Her nörona bir \(\delta = \frac{\partial L}{\partial z}\) değeri yazarız: nöronun toplamı biraz artarsa kaybın ne kadar değişeceği. Sigmoid aktivasyon (\(\sigma' = \sigma(1-\sigma)\)) ve \(L = \frac12(o - y)^2\) kaybı için:</p>
+<div class="formula"><div class="formula-name">Geri yayılım (sigmoid, karesel kayıp)</div>
+\[\text{çıkış:}\;\; \delta_o = (o - y)\,o(1 - o) \qquad \text{gizli:}\;\; \delta_j = h_j(1 - h_j)\sum_k w_{jk}\,\delta_k\]
+\[\frac{\partial L}{\partial w_{ij}} = \delta_j \cdot a_i \qquad (a_i\text{: okun başladığı nöronun çıktısı})\]
+</div>
+<p>Gizli nöronun formülünü kelimelerle okuyalım: “benden sonraki nöronların hata payları, onlara bağlandığım ağırlıklarla çarpılıp toplanır; sonra kendi eğimimle çarpılır.” Büyük ağırlıkla bağlı olduğu nöron çok yanılmışsa payı da büyüktür.</p>
+<div class="callout example" data-label="2–2–1 ağında bir adım">
+<p>Girdi \(x = (1, 0)\), istenen çıktı \(y = 1\), \(\eta = 1\). Ağırlıklar: \(h_1\) için \((0,4;\, 0,2)\), eğilim 0,1; \(h_2\) için \((-0,3;\, 0,5)\), eğilim 0,1; çıkış için \((0,6;\, -0,2)\), eğilim 0,05.</p>
+<p><strong>İleri.</strong> \(h_1 = \sigma(0,4 + 0,1) = \sigma(0,5) = 0,622\), \(h_2 = \sigma(-0,3 + 0,1) = \sigma(-0,2) = 0,450\). Çıkışın toplamı \(0,6 \cdot 0,622 - 0,2 \cdot 0,450 + 0,05 = 0,333\), \(o = \sigma(0,333) = 0,583\). Kayıp \(\frac12(1 - 0,583)^2 = 0,0871\).</p>
+<p><strong>Geri.</strong> \(\delta_o = (0,583 - 1)\cdot 0,583 \cdot 0,417 = -0,1015\).</p>
+\[\delta_1 = 0,622 \cdot 0,378 \cdot 0,6 \cdot (-0,1015) = -0,0143 \qquad \delta_2 = 0,450 \cdot 0,550 \cdot (-0,2)\cdot(-0,1015) = 0,0050\]
+<p><strong>Güncelleme.</strong> \(h_1\)'den çıkışa giden ağırlık \(0,6 - (-0,1015)\cdot 0,622 = 0,663\) olur. \(x_1\)'den \(h_1\)'e giden \(0,4 - (-0,0143) \cdot 1 = 0,414\). \(x_2 = 0\) olduğu için ondan çıkan iki ağırlık bu örnekte <em>hiç değişmez</em>: türevleri \(\delta \cdot 0\)'dır. Yeni ağırlıklarla çıktı 0,583'ten 0,622'ye yükselir, kayıp 0,0713'e iner.</p>
+</div>
+<div data-widget="backprop"></div>
+<h2 id="notes">Dikkat edilecekler</h2>
+<ul><li><strong>Önce bütün δ'lar, sonra güncelleme.</strong> Gizli katmanın δ'ları, çıkış ağırlıklarının <em>eski</em> değerleriyle hesaplanır.</li><li><strong>Bütün ağırlıkları 0 ile başlatmayın.</strong> O zaman aynı katmandaki nöronlar aynı çıktıyı ve aynı gradyanı alır, hep birbirinin kopyası kalırlar. Küçük rastgele değerler bu simetriyi bozar.</li><li><strong>Softmax ve çapraz entropide</strong> çıkışın payı sadeleşir: \(\delta_i = p_i - y_i\), yani tahmin eksi etiket.</li><li>Geri yayılım yalnız gradyanı <em>hesaplar</em>; ağırlıkları bu gradyanla değiştiren <a href="gradient-descent.html">gradyan inişi</a> ya da türevleridir.</li></ul>
+<div class="quiz" data-answer="1">
+<p>Bir gizli nöronun çıktısı \(h = 0,999\) (sigmoid). Ona gelen ağırlıklar bu örnekten nasıl etkilenir?</p>
+<ol>
+<li>Neredeyse hiç değişmezler.</li>
+<li data-why="Büyük çıktı, nöronun çıkışındaki ağırlıkları etkiler; girişindekiler h(1−h) ile çarpılır.">Çok değişirler, çünkü çıktı büyük.</li>
+<li data-why="Eğilimin türevi de aynı δ'dır ve o da çok küçüktür.">Yalnız eğilim değişir.</li>
+</ol>
+<div class="explain">\(\delta\) formülündeki \(h(1-h) = 0,001\) çarpanı gradyanı bin kat küçültür. Nöron “doymuştur”; bu durum derin ağlarda <a href="training.html#vanishing">kaybolan gradyana</a> yol açar.</div>
+</div>
+<div data-widget="drill" data-topic="backpropagation"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>\(h_1 = 0,6\) ve \(h_2 = 0,9\) iki çıkışa bağlı: \(\delta_{o1} = 0,1\), \(\delta_{o2} = -0,2\). \(h_1\)'in ağırlıkları 0,5 ve ~1, \(h_2\)'ninkiler ~2 ve ~0. Sigmoid kullanılıyor. \(\delta_{h1}\) ve \(\delta_{h2}\)'yi bulun.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>\(\delta_{h1} = 0,6 \cdot 0,4 \cdot (0,5 \cdot 0,1 + 1 \cdot (-0,2)) = 0,24 \cdot (-0,15) = -0,036\). \(\delta_{h2} = 0,9 \cdot 0,1 \cdot (2 \cdot 0,1 + 0) = 0,018\). Bir gizli nöron, bağlı olduğu <em>bütün</em> çıkışların hatasından payını toplar.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bir ağın bütün ağırlıkları 0 ile başlatılmış ve eğitim ilerlemiyor; gizli nöronların hepsi hep aynı kalıyor. Neden? Ne yapılmalı?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Aynı katmandaki nöronlar aynı girdiyi, aynı ağırlıkla alır; çıktıları da δ'ları da eşittir, bu yüzden hep aynı güncellemeyi alırlar. Yüz nöron tek nöron gibi davranır. Üstelik çıkış ağırlıkları 0 iken gizli δ'lar da 0'dır. Küçük <em>rastgele</em> ağırlıklarla başlamak bu simetriyi bozar.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

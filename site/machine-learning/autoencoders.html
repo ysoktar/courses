@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Otokodlayıcılar · Yapay Öğrenme</title>
+<meta name="description" content="Girdiyi daraltıp yeniden kurmak: sıkıştırma, gürültü giderme, anomali.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="autoencoders">
+<main><div class="content">
+
+<h1>Otokodlayıcılar</h1>
+<p class="lead">Bir arkadaşınıza resmi telefonda yalnız on kelimeyle anlatacaksınız ve o da resmi yeniden çizecek. İyi bir çizim çıkması için o on kelimeyi en önemli bilgilere ayırmanız gerekir. Otokodlayıcı bir sinir ağına aynı görevi verir: girdiyi dar bir yerden geçir ve öteki tarafta yeniden kur.</p>
+<div class="callout goals"><ul>
+<li>Otokodlayıcının ve evrişimli biçiminin yapısını çizmek</li>
+<li>PCA ile karşılaştırmak</li>
+<li>Gürültü gidermeyi ve anomali tespitini anlatmak</li>
+</ul></div>
+<h2 id="structure">Yapı</h2>
+<figure class="draw">
+<svg viewBox="0 0 580 225" role="img" aria-label="Kodlayıcı, kod, çözücü"><defs><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs><rect x="50" y="25" width="34" height="160" rx="6" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.6"/><rect x="145" y="55" width="34" height="100" rx="6" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.6"/><rect x="273" y="85" width="34" height="40" rx="6" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.6"/><rect x="401" y="55" width="34" height="100" rx="6" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.6"/><rect x="496" y="25" width="34" height="160" rx="6" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.6"/><path d="M86 105L141 105" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m4)"/><path d="M181 105L269 105" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m4)"/><path d="M309 105L397 105" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m4)"/><path d="M437 105L492 105" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m4)"/><text x="67" y="205" text-anchor="middle">x (784)</text><text x="162" y="175" text-anchor="middle">128</text><text x="290" y="148" text-anchor="middle" font-weight="700">z (32)</text><text x="418" y="175" text-anchor="middle">128</text><text x="513" y="205" text-anchor="middle">x̂ (784)</text><text x="150" y="18" text-anchor="middle" font-weight="650">kodlayıcı f</text><text x="430" y="18" text-anchor="middle" font-weight="650">çözücü g</text><text x="290" y="72" text-anchor="middle" class="mut">kod</text></svg>
+<figcaption>28 × 28 piksellik bir resim (784 sayı) 32 sayıdan geçmek zorundadır. Sayılar bir örnektir; koda ne kadar yer bırakılacağını siz seçersiniz.</figcaption>
+</figure>
+<p><strong>Kodlayıcı</strong> (encoder) girdiyi adım adım küçültür ve ortadaki <strong>koda</strong> \(z\) (bottleneck, latent vector) indirir; <strong>çözücü</strong> (decoder) koddan girdiyi yeniden kurmaya çalışır. Kayıp, girdi ile çıktının farkıdır:</p>
+\[z = f(x) \qquad \hat x = g(z) \qquad L = \lVert x - \hat x\rVert^2\]
+<p>Etiket gerekmez: “doğru cevap” girdinin kendisidir. Eğitim yine geri yayılımladır. Ortadaki katman girdiden küçük olduğu için ağ girdiyi olduğu gibi kopyalayamaz; düzenlilikleri bulup kullanmak zorundadır. Kod katmanı girdi kadar geniş olsaydı ağ hiçbir şey öğrenmeden sayıları karşıya geçirebilirdi.</p>
+<div class="callout example" data-label="Parametre sayısı">
+<p>28 × 28 = 784 piksellik görüntüler, 32 sayılık kod, tek katmanlı kodlayıcı ve çözücü: \(784 \cdot 32 + 32 = 25\,120\) ve \(32 \cdot 784 + 784 = 25\,872\), toplam 50 992 parametre. Her görüntü yaklaşık 25 kat küçülür.</p>
+</div>
+<h2 id="pca">PCA ile ilişkisi</h2>
+<p>İkisi de veriyi az sayıyla anlatıp yeniden kurma hatasını küçültür. Aktivasyonları doğrusal olan tek katmanlı bir otokodlayıcı, PCA ile aynı alt uzayı bulur. Fark doğrusal olmayan aktivasyonlarla başlar: noktalar bir çember üzerindeyse onları tek bir açıyla anlatmak mümkündür, ama PCA'nın düz ekseni bunu yapamaz.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>PCA</th><th>Otokodlayıcı</th></tr></thead><tbody><tr><td>Dönüşüm</td><td>doğrusal</td><td>doğrusal olmayan da olabilir</td></tr><tr><td>Eğitim</td><td>özvektör hesabı; tek çözüm, hızlı</td><td>gradyan inişi; yavaş, sonuç başlangıca bağlı</td></tr><tr><td>Bileşenler</td><td>birbirine dik, önem sırasında</td><td>sıra ve diklik yok</td></tr><tr><td>Veri ihtiyacı</td><td>az</td><td>çok</td></tr></tbody></table></div>
+<h2 id="cae">Evrişimli otokodlayıcı</h2>
+<p>Görüntüyü 784 sayılık bir sütuna açmak komşuluk bilgisini kaybettirir. <strong>Evrişimli otokodlayıcıda</strong> (CAE) kodlayıcı evrişim ve havuzlama katmanlarından oluşur, örneğin 28 × 28 × 1 → 14 × 14 × 16 → 7 × 7 × 8. Çözücü bunun aynadaki görüntüsüdür: büyütme (upsampling ya da transposed convolution) katmanlarıyla 28 × 28 × 1'e döner. Ağırlık paylaşımı sayesinde parametresi azdır ve örüntüyü görüntünün neresinde olursa olsun tanır. Görüntü sıkıştırma, benzer görüntü arama ve gürültü gidermede kullanılır.</p>
+<h2 id="denoising">Gürültü giderme</h2>
+<ol><li>Temiz görüntüler \(x\) topla.</li><li>Her birine bilerek gürültü ekle: \(\tilde x = x + \text{gürültü}\).</li><li>Ağa gürültülü \(\tilde x\)'i ver, ama çıktısını <em>temiz</em> \(x\) ile karşılaştır: \(L = \lVert x - g(f(\tilde x))\rVert^2\).</li><li>Eğitim bitince gerçek gürültülü görüntüyü ver, temizlenmişini al.</li></ol>
+<p>Neden işe yarar? Gürültü rastgeledir, her pikselde farklıdır ve özetlenemez; kenarlar ve şekiller ise düzenlidir. Dar koddan yalnız düzenli olan geçebilir.</p>
+<h2 id="uses">Öteki kullanımları</h2>
+<ul><li><strong>Öznitelik çıkarma:</strong> çok sayıda etiketsiz veriyle eğitilir, çözücü atılır, kodlar az etiketli verili bir sınıflandırıcının ya da kümelemenin girdisi olur.</li><li><strong>Anomali tespiti:</strong> yalnız olağan örneklerle eğitilir. Hiç görmediği türden bir girdiyi iyi kuramaz; yeniden kurma hatası büyükse örnek olağandışıdır.</li><li><strong>Sıkıştırma ve iletim:</strong> kod gönderilir, karşı tarafta çözülür. Yalnız eğitildiği türden veride iyi çalışır.</li></ul>
+<div class="quiz" data-answer="1">
+<p>Sağlam parça fotoğraflarıyla eğitilmiş bir otokodlayıcıya çatlak bir parça veriliyor. Ne beklersiniz?</p>
+<ol>
+<li>Çatlağı iyi kuramaz, hata orada büyür.</li>
+<li data-why="Kodda çatlak için yer yok; ağ hiç çatlak görmedi.">Çatlağı da kusursuz kurar.</li>
+<li data-why="Otokodlayıcı sınıf değil, girdinin bir kopyasını üretir.">“Çatlak” sınıfını söyler.</li>
+</ol>
+<div class="explain">Çıktı, parçanın “sağlam olsaydı” nasıl görüneceğine benzer. Girdi ile farkı çatlağın yerini de gösterir.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>28 × 28 siyah–beyaz görüntüler için bir otokodlayıcının katman boyutlarını yazın; kod 16 sayı olsun. Kayıp ne ile ne arasındadır? Kodu 784 sayı yaparsanız ne olur?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>784 → 128 → 16 → 128 → 784; gizli katmanlarda ReLU, çıkışta (pikseller 0–1 ise) sigmoid. Kayıp, çıktı ile <em>aynı görüntünün</em> kendisi arasındadır; etiket yoktur. 784'lük kodda ağ girdiyi olduğu gibi kopyalamayı öğrenir: kayıp sıfıra iner ama kod hiçbir şeyi özetlemez.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Yalnız sağlam parçaların fotoğraflarıyla eğitilmiş bir otokodlayıcı, çatlak bir parçayı nasıl ele verir? Etiketli “çatlak” örneği neden gerekmedi?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Dar kod yalnız sağlam parçalardaki düzeni anlatmaya yeter. Çatlak bir parça girince ağ onu “sağlam gibi” geri kurar; çatlağın olduğu yerde çıktı ile girdi çok farklıdır ve geri kurma hatası yükselir. Hata bir eşiği aşarsa parça ayrılır. Ağ çatlağı tanımaz, tanıdığına benzemeyeni fark eder; bu yüzden hiç görülmemiş kusurları da yakalar.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entropy, Gini and information gain · Machine Learning</title>
+<meta name="description" content="Measuring how much a question reduces uncertainty.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="entropy">
+<main><div class="content">
+
+<h1>Entropy, Gini and information gain</h1>
+<p class="lead">In the game “I am thinking of an animal”, a good player does not start with “is it a giraffe?” but with “is it a mammal?”, because the second question rules out many possibilities whatever the answer is. A decision tree has to choose such a question at every step. For this we need to put a number on “how much uncertainty has gone?”</p>
+<div class="callout goals"><ul>
+<li>compute the entropy and the Gini index of a group</li>
+<li>find the information gain of a split and compare features</li>
+<li>explain why these measures are used instead of the classification error</li>
+</ul></div>
+<h2 id="impurity">Measuring how mixed a group is</h2>
+<p>If a bag holds only red balls, you know the colour of the ball you will draw; the bag is <strong>pure</strong>. If half are red and half blue, you know nothing. For the cases in between we want a measure that is 0 when the bag is pure and largest when it is most mixed.</p>
+<div class="formula"><div class="formula-name">Entropy and Gini index (\(p_i\): share of class i)</div>
+\[H = -\sum_i p_i \log_2 p_i \qquad\qquad G = \sum_i p_i(1 - p_i) = 1 - \sum_i p_i^2\]
+</div>
+<p><strong>Entropy</strong> is measured in bits: on average, how many yes/no questions are needed to learn the answer? For a fair coin \(H = -\frac12\log_2\frac12 - \frac12\log_2\frac12 = 1\) bit. For a rigged coin that shows heads 99% of the time \(H \approx 0.08\) bits: we can guess the result anyway, so being told is not worth much. For a group with a single class \(H = 0\) (\(0 \cdot \log_2 0\) counts as zero).</p>
+<p>The <strong>Gini index</strong> answers another question: if we draw an instance at random and give it a random label according to the shares in the group, what is the probability of being wrong? With two classes its largest value is 0.5.</p>
+<div class="callout example" data-label="10 fruits: 6 apples, 3 pears, 1 quince">
+\[G = 0.6 \cdot 0.4 + 0.3 \cdot 0.7 + 0.1 \cdot 0.9 = 0.24 + 0.21 + 0.09 = 0.54\]
+\[H = -0.6\log_2 0.6 - 0.3\log_2 0.3 - 0.1\log_2 0.1 = 0.442 + 0.521 + 0.332 = 1.295 \text{ bit}\]
+<p>With three classes the entropy can exceed 1; with \(m\) classes its largest value is \(\log_2 m\).</p>
+</div>
+<div class="callout note" data-label="log₂ on a calculator">
+<p>\(\log_2 x = \frac{\ln x}{\ln 2} = \frac{\log_{10} x}{0.30103}\). Common two-class values: \(H(\frac13) = 0.918\), \(H(\frac14) = 0.811\), \(H(\frac25) = 0.971\), \(H(\frac15) = 0.722\).</p>
+</div>
+<h2 id="gain">Information gain</h2>
+<p>A feature \(A\) divides the group \(D\) into subgroups \(D_1, \dots, D_v\) by its values. The uncertainty left after the split is the mean of their entropies <em>weighted by size</em>; a pure group of two should count for little next to a mixed group of eighty. The <strong>information gain</strong> is the difference between before and after:</p>
+<div class="formula"><div class="formula-name">Information gain</div>
+\[H_A(D) = \sum_{j=1}^{v} \frac{|D_j|}{|D|}\, H(D_j) \qquad \text{gain}(D, A) = H(D) - H_A(D)\]
+</div>
+<div class="callout example" data-label="Which customer cancels the subscription?">
+<p>Of 12 customers 6 cancelled and 6 stayed: \(H(D) = 1\). The table for two features:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Split</th><th>Cancel</th><th>Stay</th><th>H</th></tr></thead><tbody><tr><td>Complaint = yes</td><td>4</td><td>0</td><td>0</td></tr><tr><td>Complaint = no</td><td>2</td><td>6</td><td>0.811</td></tr><tr><td>Contract = monthly</td><td>5</td><td>2</td><td>0.863</td></tr><tr><td>Contract = yearly</td><td>1</td><td>4</td><td>0.722</td></tr></tbody></table></div>
+\[\text{gain(Complaint)} = 1 - \left(\tfrac{4}{12}\cdot 0 + \tfrac{8}{12}\cdot 0.811\right) = 1 - 0.541 = 0.459\]
+\[\text{gain(Contract)} = 1 - \left(\tfrac{7}{12}\cdot 0.863 + \tfrac{5}{12}\cdot 0.722\right) = 1 - 0.804 = 0.196\]
+<p>The complaint reduces the uncertainty more, so it should be the first question. The table shows why: all four customers with a complaint cancelled.</p>
+</div>
+<div data-widget="impurity"></div>
+<h2 id="why-not-error">Why not simply the error rate?</h2>
+<p>It may seem more natural to judge a split by “how many instances end up in the wrong class?” The trouble is that this measure is not sensitive enough. Take a group of 40 A and 40 B and split it in two ways:</p>
+<ul><li>Split 1: (30 A, 10 B) and (10 A, 30 B). Wrong: 10 + 10 = 20.</li><li>Split 2: (20 A, 40 B) and (20 A, 0 B). Wrong: 20 + 0 = 20.</li></ul>
+<p>The error rate sees no difference. But the second split has separated a pure group of 20; that branch is finished. Gini gives 0.375 to the first and 0.333 to the second and prefers the second; entropy decides the same way. In practice Gini and entropy build almost the same trees; Gini is a little faster because it needs no logarithm.</p>
+<div class="quiz" data-answer="1">
+<p>Of 16 instances 8 are + and 8 are −. A feature splits them into (4+, 4−) and (4+, 4−). What is the information gain?</p>
+<ol>
+<li>0</li>
+<li data-why="The subgroups are half and half as well: no uncertainty has gone.">0.5</li>
+<li data-why="That would be right if both subgroups were pure.">1</li>
+</ol>
+<div class="explain">The entropy is 1 bit before and after. Asking this question taught nothing about the class.</div>
+</div>
+<div data-widget="drill" data-topic="entropy"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>6 of 12 examples are yes. Question A splits into three branches (4, 0), (1, 3), (1, 3); question B into two, (5, 1), (1, 5). Which question gains more information?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The root has \(H = 1\). A: the pure branch 0, the others 0.811 each; left \(\frac{8}{12} \cdot 0.811 = 0.541\), gain <strong>0.459</strong>. B: each branch has \(H(1/6) \approx 0.650\), gain 0.350. A is better.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Why does the customer number give the highest information gain, and why is it still a bad question?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Every customer has a different number, so each branch keeps a single example; all are pure and the entropy falls to 0. But the number of a new customer is not in the tree at all: the question has taught no rule. Corrections such as the gain ratio reduce this advantage of features with many values; columns with identity numbers are removed from the start.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

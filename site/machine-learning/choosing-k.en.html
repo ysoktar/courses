@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choosing K and the limits of K-means · Machine Learning</title>
+<meta name="description" content="The elbow, the silhouette, starting points, outliers and soft assignments.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="choosing-k">
+<main><div class="content">
+
+<h1>Choosing the number of clusters</h1>
+<p class="lead">You have to tell K-means how many clusters to look for. As the right answer is unknown, how do we know which K is good? We cannot take the K with the smallest error, because the error is always zero when each point is a cluster of its own. This page shows two practical ways: the elbow method and the silhouette coefficient.</p>
+<div class="callout goals"><ul>
+<li>read an elbow plot</li>
+<li>compute and interpret the silhouette coefficient of a point</li>
+</ul></div>
+<h2 id="elbow">The elbow method</h2>
+<p>We run K-means for \(K = 1, 2, 3, \dots\) and plot the within-cluster sum of squares (WCSS) of each. The curve always falls. The drop is large when a true cluster is separated and small when a cluster that is already compact is split. The “elbow”, where the steep fall turns flat, is a good K.</p>
+<p>For the six points of the previous page the best values are:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>K</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody><tr><td>WCSS</td><td>50.2</td><td>4.0</td><td>2.3</td><td>1.3</td><td>0.5</td></tr><tr><td>Drop</td><td>–</td><td>46.2</td><td>1.7</td><td>1.0</td><td>0.8</td></tr></tbody></table></div>
+<p>The second cluster lowered the error by 46, the third by only 1.7. The elbow is at \(K = 2\). In real data it is not always this clear; if the curve is a smooth arc, the method tells us nothing and we turn to the silhouette.</p>
+<h2 id="silhouette">The silhouette coefficient</h2>
+<p>The silhouette asks each point two questions: “how close are you to your own cluster?” and “how close are you to the nearest other cluster?”</p>
+<div class="formula"><div class="formula-name">Silhouette coefficient</div>
+\[s = \frac{b - a}{\max(a, b)}\]
+\(a\): mean distance to the other points of its own cluster · \(b\): mean distance to the points of the nearest other cluster
+</div>
+<ul><li><strong>Near 1:</strong> the point is well inside its cluster and far from the others.</li><li><strong>Near 0:</strong> it lies on the border of two clusters.</li><li><strong>Negative:</strong> it is closer to another cluster; probably in the wrong one.</li></ul>
+<div class="callout example" data-label="The point B(2, 1)">
+<p>The clusters are {A, B, C} and {D, E, F}. The distance to A(1,1) is 1, to C(1,2) \(\sqrt2 = 1.41\): \(a = 1.21\). The distances to D(5,4), E(6,5), F(7,4) are 4.24, 5.66, 5.83: \(b = 5.24\). \(s = \frac{5.24 - 1.21}{5.24} = 0.77\). B fits its cluster well.</p>
+</div>
+<p>To choose K, the silhouettes of all points are averaged for each K, and the K with the <em>largest average</em> is chosen. Unlike the WCSS, this measure does not improve by itself as K grows: if a compact cluster is split needlessly, \(b\) becomes small and the silhouette drops. A point alone in its cluster counts as 0; for \(K = 1\) there is no \(b\) and the measure is not defined. The price is that it needs the distances of all pairs of points.</p>
+<div data-widget="choosek"></div>
+<h2 id="use">The purpose decides too</h2>
+<p>If you are going to make T-shirts in three sizes, K = 3 even if the data suggests four clusters. If clustering is a preliminary step for supervised learning, the best K is the one that gives the final model the best result on the validation set. As the true clusters are unknown, clustering has no single right answer; one tries several K and looks at the content of the clusters to judge whether they make sense.</p>
+<div class="quiz" data-answer="1">
+<p>The mean silhouette is 0.45 for K = 2, 0.68 for K = 3, 0.51 for K = 4; the WCSS is 400, 150, 120. Which K?</p>
+<ol>
+<li>K = 3; both methods point to it.</li>
+<li data-why="The WCSS always falls with K; by itself it cannot decide.">K = 4, because the WCSS is smallest.</li>
+<li data-why="Going to 3 lowers the error by 250 and raises the silhouette.">K = 2, because it is simpler.</li>
+</ol>
+<div class="explain">The silhouette is largest at K = 3; the WCSS falls by 250 from 2 to 3 and only by 30 from 3 to 4, so the elbow is at 3 too.</div>
+</div>
+<div data-widget="drill" data-topic="choosing-k"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>The WCSS for K = 1…6 is 900, 420, 180, 150, 130, 118. Where is the elbow? K = 6 has the smallest WCSS; why do we not choose it? The silhouette is 0.61 for K = 3 and 0.44 for K = 4; does that support the decision?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The drops are 480, 240, 30, 20, 12: after K = 3 the gain suddenly shrinks, so the elbow is at <strong>3</strong>. The WCSS always falls with K and ends at 0, so “the smallest” is no criterion. The silhouette is higher at 3 too: the fourth cluster probably cuts a real group in two.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>The clusters are {0, 2} and {5, 6, 10}. Find the silhouettes of the points 2 and 5; which might be in the wrong cluster?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>2: \(a = 2\), \(b = (3 + 4 + 8)/3 = 5\); \(s = 3/5 = 0.6\). 5: \(a = (1 + 5)/2 = 3\), \(b = (5 + 3)/2 = 4\); \(s = 1/4 = 0.25\). Both are positive, so both are in the right place; 5 is closer to the border, because 10 stretches its cluster.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -80,27 +80,46 @@ export function practice({ nav: NAV, prefix, drills: DRILLS, exams, hint, code =
     next();
   }
 
-  /** A timed exam: <div data-widget="mock" data-exam="midterm"></div>. Multiple choice; marked at the end. */
+  /**
+   * A timed exam: <div data-widget="mock" data-exam="midterm"></div>. An exam has multiple-choice questions, one point each, and may have
+   * open ones in exam.open: { page, q, q_en, code?, steps: [[Turkish, English], …] }. Each step of the solution is one point; after the
+   * exam the reader compares the steps with what they wrote and ticks the ones they had.
+   */
   async function mock(host) {
     const { EXAMS } = await exams(), exam = EXAMS[host.dataset.exam], key = `${prefix}-mock-${host.dataset.exam}`, out = h("div", { class: "tool-body" });
+    const closed = exam.questions, open = exam.open ?? [], full = closed.length + open.reduce((n, q) => n + q.steps.length, 0), lang = t(0, 1);
     let timer = 0;
-    const best = () => store.get(key, null);
+    const best = () => store.get(key, null), number = (i) => h("b", {}, `${i + 1}. `), asked = (q, i) => [number(i), rich(tx(q, "q"))];
     const start = () => {
-      const chosen = exam.questions.map(() => null), clock = h("b", {}), end = Date.now() + exam.minutes * 60000, left = h("span", { class: "muted" });
-      const count = () => { left.textContent = t(`${chosen.filter((c) => c != null).length} / ${chosen.length} işaretlendi`, `${chosen.filter((c) => c != null).length} of ${chosen.length} answered`); };
+      const chosen = closed.map(() => null), written = open.map(() => ""), clock = h("b", {}), end = Date.now() + exam.minutes * 60000, left = h("span", { class: "muted" });
+      const count = () => { const n = [...chosen.map((c) => c != null), ...written.map((w) => w.trim() !== "")].filter(Boolean).length; left.textContent = t(`${n} / ${closed.length + open.length} yanıtlandı`, `${n} of ${closed.length + open.length} answered`); };
       const tick = () => { const s = Math.max(0, Math.round((end - Date.now()) / 1000)); clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; if (!s) finish(); };
       const finish = () => {
         clearInterval(timer);
-        const right = exam.questions.filter((q, i) => chosen[i] === q.answer).length, pct = Math.round((100 * right) / exam.questions.length), weak = [...new Set(exam.questions.filter((q, i) => chosen[i] !== q.answer).map((q) => q.page))];
-        if (pct > (best() ?? -1)) store.set(key, pct);
-        show(out, stats([[t("Puan", "Score"), `${pct}`, t(`${right} / ${exam.questions.length} doğru`, `${right} of ${exam.questions.length} right`), true], [t("En iyi", "Best"), String(best())]]), weak.length ? h("p", { class: "say" }, t("Yeniden bakın: ", "Look again at: "), weak.map((p, i) => [i ? " · " : "", h("a", { href: link(p) }, title(p))])) : h("p", { class: "say ok" }, t("Hepsi doğru.", "All correct.")),
-          exam.questions.map((q, i) => h("div", { class: "mock-q" }, h("p", {}, h("b", {}, `${i + 1}. `), rich(tx(q, "q"))), q.code && code(q.code), h("p", { class: `say ${chosen[i] === q.answer ? "ok" : "no"}` }, chosen[i] === q.answer ? "✓ " : `✗ ${chosen[i] == null ? t("boş", "blank") : ""}`, chosen[i] !== q.answer && [chosen[i] != null && rich(q.options[chosen[i]][t(0, 1)]), " → "], rich(q.options[q.answer][t(0, 1)])), h("p", { class: "small" }, rich(tx(q, "why"))))), h("div", {}, button(t("Yeniden başla", "Start again"), start)));
+        const right = closed.filter((q, i) => chosen[i] === q.answer).length, had = open.map((q) => q.steps.map(() => false)), top = h("div", {});
+        const total = () => {
+          const points = right + had.flat().filter(Boolean).length, pct = Math.round((100 * points) / full), weak = [...new Set([...closed.filter((q, i) => chosen[i] !== q.answer), ...open.filter((_, i) => had[i].includes(false))].map((q) => q.page))];
+          if (pct > (best() ?? -1)) store.set(key, pct);
+          show(top, stats([[t("Puan", "Score"), `${pct}`, open.length ? t(`${points} / ${full} puan`, `${points} of ${full} points`) : t(`${right} / ${full} doğru`, `${right} of ${full} right`), true], [t("En iyi", "Best"), String(best())]]),
+            open.length > 0 && h("p", {}, t("Şimdi açık uçlu soruları kendiniz puanlayın: çözümün her adımı bir puan. Yanıtınızda bulunan adımları işaretleyin.", "Now mark the open questions yourself: each step of the solution is one point. Tick the steps your answer contains.")),
+            weak.length ? h("p", { class: "say" }, t("Yeniden bakın: ", "Look again at: "), weak.map((p, i) => [i ? " · " : "", h("a", { href: link(p) }, title(p))])) : h("p", { class: "say ok" }, t("Hepsi doğru.", "All correct.")));
+        };
+        const marked = open.map((q, i) => h("div", { class: "mock-q open" }, h("p", {}, asked(q, closed.length + i)), q.code && code(q.code),
+          h("p", { class: "small muted" }, t("Yanıtınız", "Your answer")), h("p", { class: "mock-mine" }, written[i].trim() || t("(boş ya da kâğıtta)", "(blank or on paper)")), h("p", { class: "small muted" }, t("Çözüm", "Solution")),
+          q.steps.map((s, k) => h("label", {}, h("input", { type: "checkbox", onchange: (e) => { had[i][k] = e.target.checked; total(); } }), h("span", {}, rich(s[lang]))))));
+        const results = closed.map((q, i) => h("div", { class: "mock-q" }, h("p", {}, asked(q, i)), q.code && code(q.code), h("p", { class: `say ${chosen[i] === q.answer ? "ok" : "no"}` }, chosen[i] === q.answer ? "✓ " : `✗ ${chosen[i] == null ? t("boş", "blank") : ""}`, chosen[i] !== q.answer && [chosen[i] != null && rich(q.options[chosen[i]][lang]), " → "], rich(q.options[q.answer][lang])), h("p", { class: "small" }, rich(tx(q, "why")))));
+        show(out, top, marked, results, h("div", {}, button(t("Yeniden başla", "Start again"), start)));
+        total();
         host.scrollIntoView({ block: "start" });
       };
-      show(out, h("div", { class: "mock-bar" }, clock, left, button(t("Bitir ve puanla", "Finish and mark"), finish, "primary small")), exam.questions.map((q, i) => h("fieldset", { class: "mock-q", style: { border: 0, margin: 0, paddingInline: 0, borderBottom: "1px solid var(--border)" } }, h("legend", { style: { padding: 0 } }, h("b", {}, `${i + 1}. `), rich(tx(q, "q"))), q.code && code(q.code), q.options.map((o, k) => h("label", {}, h("input", { type: "radio", name: `${key}-${i}`, onchange: () => { chosen[i] = k; count(); } }), h("span", {}, rich(o[t(0, 1)])))))), h("div", {}, button(t("Bitir ve puanla", "Finish and mark"), finish, "primary")));
+      show(out, h("div", { class: "mock-bar" }, clock, left, button(t("Bitir ve puanla", "Finish and mark"), finish, "primary small")),
+        closed.map((q, i) => h("fieldset", { class: "mock-q" }, h("legend", {}, asked(q, i)), q.code && code(q.code), q.options.map((o, k) => h("label", {}, h("input", { type: "radio", name: `${key}-${i}`, onchange: () => { chosen[i] = k; count(); } }), h("span", {}, rich(o[lang])))))),
+        open.map((q, i) => h("div", { class: "mock-q open" }, h("p", {}, asked(q, closed.length + i), h("span", { class: "muted small" }, t(` (${q.steps.length} puan)`, ` (${q.steps.length} points)`))), q.code && code(q.code), h("textarea", { rows: 5, "aria-label": t(`${closed.length + i + 1}. sorunun yanıtı`, `Answer to question ${closed.length + i + 1}`), placeholder: t("Yanıtınızı adımlarıyla yazın ya da kâğıtta çözün.", "Write your answer with its steps, or work on paper."), oninput: (e) => { written[i] = e.target.value; count(); } }))),
+        h("div", {}, button(t("Bitir ve puanla", "Finish and mark"), finish, "primary")));
       count(); tick(); clearInterval(timer); timer = setInterval(tick, 1000);
     };
-    tool(host, { title: tx(exam, "title"), sub: t(`${exam.questions.length} soru, ${exam.minutes} dakika. ${allowed}`, `${exam.questions.length} questions, ${exam.minutes} minutes. ${allowed}`), body: [out] });
+    const kinds = open.length ? t(`${closed.length} şıklı, ${open.length} açık uçlu soru`, `${closed.length} multiple-choice and ${open.length} open questions`) : t(`${closed.length} soru`, `${closed.length} questions`);
+    tool(host, { title: tx(exam, "title"), sub: t(`${kinds}, ${exam.minutes} dakika. ${allowed}`, `${kinds}, ${exam.minutes} minutes. ${allowed}`), body: [out] });
     show(out, h("div", { class: "btn-row" }, button(t("Sınavı başlat", "Start the exam"), start, "primary"), best() != null && h("span", { class: "muted" }, t(`En iyi puanınız: ${best()}`, `Your best score: ${best()}`))));
   }
   return { drill, mock };

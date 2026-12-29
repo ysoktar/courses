@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scoring and lift · Machine Learning</title>
+<meta name="description" content="Ranking customers and deciding how many to contact.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="lift">
+<main><div class="content">
+
+<h1>Scoring and lift</h1>
+<p class="lead">A shop has 80,000 customers and wants to send printed coupons. Printing and mailing one costs 2 liras, and a customer who buys with it brings in 30 liras. Sending to everybody is expensive, sending to nobody earns nothing. What we want from the model here is not a firm yes or no but a <em>ranking</em> of the customers by their probability of buying.</p>
+<div class="callout goals"><ul>
+<li>use a classifier to give scores</li>
+<li>build a lift table and draw the curve</li>
+<li>decide from cost and profit how many people to contact</li>
+</ul></div>
+<h2 id="scoring">Score, rank, cut into bins</h2>
+<p>Any classifier that can produce probabilities can give scores. The output of logistic regression is a probability already; in a decision tree the share of positives in the leaf serves as the score. The customers of the test set are ranked from the highest score to the lowest and cut into bins of equal size, usually 10. Then we count how many <em>actual</em> buyers each bin holds.</p>
+<p>Let the test set have 8000 customers of whom 400 bought with the coupon. Every bin holds 800 people:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Bin</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th></tr></thead><tbody><tr><td>Buyers</td><td>150</td><td>90</td><td>56</td><td>36</td><td>24</td><td>16</td><td>12</td><td>8</td><td>5</td><td>3</td></tr><tr><td>Percent of all buyers</td><td>37.5</td><td>22.5</td><td>14</td><td>9</td><td>6</td><td>4</td><td>3</td><td>2</td><td>1.25</td><td>0.75</td></tr><tr><td>Cumulative percent</td><td>37.5</td><td>60</td><td>74</td><td>83</td><td>89</td><td>93</td><td>96</td><td>98</td><td>99.25</td><td>100</td></tr></tbody></table></div>
+<p>If we ranked the customers at random, each bin would hold 40 buyers on average. The first bin has 150: in the most likely 10% the model gathers \(150/40 = 3.75\) times as many buyers as random choice. This ratio is called the <strong>lift</strong>. When we plot the cumulative percentages, random choice gives the diagonal and a good model a curve that rises quickly above it: by contacting 30% of the customers we reach 74% of the buyers.</p>
+<h2 id="decision">Where to stop?</h2>
+<p>Mailing one bin costs \(800 \cdot 2 = 1600\) liras. For a bin to pay for itself it needs at least \(1600 / 30 \approx 54\) buyers. The third bin has 56 and just pays; the fourth has 36 and loses money. So we send to the first three bins:</p>
+\[\text{profit} = (150 + 90 + 56) \cdot 30 - 3 \cdot 1600 = 8880 - 4800 = 4080 \text{ TL}\]
+<p>Sending to everybody would give \(400 \cdot 30 - 8000 \cdot 2 = -4000\) liras, a loss. The model and the customers are the same; the only difference is where we stop. The rule can also be written for a single customer: send to everyone whose probability of buying is above \(2 / 30 = 0.067\). A threshold of 0.5 would be wrong here, because a missed buyer costs 15 times as much as a wasted coupon.</p>
+<div data-widget="lift"></div>
+<div class="quiz" data-answer="1">
+<p>What should be done if the cost of a coupon falls from 2 liras to 1?</p>
+<ol>
+<li>The 4th bin should be mailed as well</li>
+<li data-why="With a lower cost more bins pay for themselves, not fewer.">Only the first bin should be mailed</li>
+<li data-why="The ranking stays; only the stopping point changes.">The model has to be trained again</li>
+</ol>
+<div class="explain">A bin now costs 800 liras and needs 800 / 30 ≈ 27 buyers to pay. The 4th bin has 36, the 5th only 24.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Of 10,000 subscribers 300 will cancel. Among the 1000 with the highest scores there are 150 of them. Find the lift. A call costs 4, a subscriber who is kept earns 100, and one in five of the cancellers called can be kept. Is it profitable to call these 1000?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Lift \(= (150/1000)/(300/10{,}000) = 0.15/0.03 = 5\). Gain \(150 \cdot \frac15 \cdot 100 = 3000\), cost 4000: <strong>a loss of 1000</strong>. A high lift is not enough by itself. A smaller, denser slice may pay: to break even, the share of cancellers must be \(4/(0.2 \cdot 100) = 20\%\).</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Why is the lift 1 for every model when all customers are contacted?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>When everyone is chosen, the share of buyers in the slice is the overall share. A model only ranks, and taking the whole ranking makes the order useless. That is why lift is always quoted “for the top k%”.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

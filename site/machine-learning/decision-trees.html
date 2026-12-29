@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karar ağacı kurmak · Yapay Öğrenme</title>
+<meta name="description" content="Kökten yaprağa bölmek; sayısal eşikler ve regresyon ağaçları.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="decision-trees">
+<main><div class="content">
+
+<h1>Karar ağacı kurmak</h1>
+<p class="lead">Karar ağacı, cevabı art arda sorulan basit sorularla bulur: “Şikâyeti var mı? Yoksa yeni müşteri mi? Sözleşmesi aylık mı?” Bir doktorun ya da tamircinin düşünme biçimine benzediği için kararını başkasına anlatmak kolaydır. Bu sayfada böyle bir ağacın veriden nasıl kurulduğunu göreceksiniz.</p>
+<div class="callout goals"><ul>
+<li>Bir tablodan, bilgi kazancıyla adım adım ağaç kurmak</li>
+<li>Sayısal öznitelikler için en iyi eşiği bulmak</li>
+<li>Regresyon ağacında bölünmeyi RSS ile seçmek</li>
+<li>Ağacın karar sınırını ve kurallarını yazmak</li>
+</ul></div>
+<h2 id="parts">Ağacın parçaları</h2>
+<p>İç düğümler bir özniteliği sorar, dallar o özniteliğin değerleridir, yapraklar cevabı verir. Yeni bir örnek kökten başlar ve her düğümde kendi değerine uyan dala iner. Yaprağa farklı sınıflardan örnekler düşmüşse cevap çoğunluğun sınıfıdır.</p>
+<h2 id="algorithm">Kurma algoritması</h2>
+<p>Aynı veriye uyan birçok ağaç vardır. Küçük olanı isteriz: hem anlaşılması kolaydır hem de daha az tesadüf ezberler. En küçük ağacı bulmak NP-zor bir problemdir, yani bütün ağaçları denemekten belirgin biçimde hızlı bir yöntem bilinmiyor. Bu yüzden <strong>açgözlü</strong> (greedy) ilerleriz: her adımda o an en iyi görünen soruyu seçer, geri dönmeyiz.</p>
+<ol><li>Bütün örnekleri köke koy.</li><li>Durma koşullarından biri sağlanıyorsa düğümü yaprak yap.</li><li>Yoksa her özniteliğin <a href="entropy.html#gain">bilgi kazancını</a> hesapla, en büyük olanla böl.</li><li>Her dal için, yalnız o dala düşen örneklerle 2. adıma dön.</li></ol>
+<p>Durma koşulları: düğümdeki örneklerin hepsi aynı sınıftandır; soracak öznitelik kalmamıştır (çoğunluk sınıfı yazılır); dala hiç örnek düşmemiştir (üst düğümün çoğunluğu yazılır); en büyük derinliğe ulaşılmıştır; düğümdeki örnek sayısı bizim koyduğumuz sınırın altına inmiştir.</p>
+<div class="callout example" data-label="Abonelik tablosu">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Şikâyet</th><th>Müşteri</th><th>Sözleşme</th><th>Sonuç</th></tr></thead><tbody><tr><td>1</td><td>var</td><td>yeni</td><td>aylık</td><td>iptal</td></tr><tr><td>2</td><td>var</td><td>orta</td><td>aylık</td><td>iptal</td></tr><tr><td>3</td><td>var</td><td>orta</td><td>yıllık</td><td>iptal</td></tr><tr><td>4</td><td>var</td><td>eski</td><td>aylık</td><td>iptal</td></tr><tr><td>5</td><td>yok</td><td>yeni</td><td>aylık</td><td>iptal</td></tr><tr><td>6</td><td>yok</td><td>yeni</td><td>aylık</td><td>iptal</td></tr><tr><td>7</td><td>yok</td><td>yeni</td><td>yıllık</td><td>kalır</td></tr><tr><td>8</td><td>yok</td><td>orta</td><td>aylık</td><td>kalır</td></tr><tr><td>9</td><td>yok</td><td>orta</td><td>yıllık</td><td>kalır</td></tr><tr><td>10</td><td>yok</td><td>eski</td><td>aylık</td><td>kalır</td></tr><tr><td>11</td><td>yok</td><td>eski</td><td>yıllık</td><td>kalır</td></tr><tr><td>12</td><td>yok</td><td>eski</td><td>yıllık</td><td>kalır</td></tr></tbody></table></div>
+<p><strong>Kök.</strong> Kazançlar: Şikâyet 0,459, Sözleşme 0,196, Müşteri 0,126. Şikâyet seçilir. “var” kolundaki dört örnek de iptal; yaprak olur.</p><p><strong>“yok” kolu.</strong> 8 örnek kaldı (2 iptal, 6 kalır), \(H = 0,811\). Kazançlar bu 8 örnekle <em>yeniden</em> hesaplanır:</p>
+\[\text{Müşteri}: 0,811 - \tfrac38 H(\tfrac23) = 0,811 - 0,344 = 0,467 \qquad \text{Sözleşme}: 0,811 - \tfrac48 \cdot 1 = 0,311\]
+<p>Kökte en zayıf öznitelik olan Müşteri burada birinci oldu. Her düğümde yeniden hesap yapmamızın nedeni budur: bir sorunun değeri, daha önce ne sorulduğuna bağlıdır.</p><p><strong>“yeni” kolu.</strong> 2 iptal, 1 kalır. Kalan tek öznitelik Sözleşme bunları tam ayırır. Ağaç bitti; “orta” ve “eski” kolları saftır.</p>
+</div>
+<div data-widget="treebuilder"></div>
+<h2 id="rules">Ağaçtan kurallara</h2>
+<p>Kökten yaprağa giden her yol bir kuraldır; yol üzerindeki koşullar “ve” ile bağlanır. Yukarıdaki ağaç beş kural verir:</p>
+<ul><li>Şikâyet = var → iptal</li><li>Şikâyet = yok ve Müşteri = orta → kalır</li><li>Şikâyet = yok ve Müşteri = eski → kalır</li><li>Şikâyet = yok ve Müşteri = yeni ve Sözleşme = aylık → iptal</li><li>Şikâyet = yok ve Müşteri = yeni ve Sözleşme = yıllık → kalır</li></ul>
+<h2 id="numeric">Sayısal öznitelikler</h2>
+<p>Yaş gibi bir özniteliğin her değeri için ayrı dal açmak anlamsızdır: her dala bir kişi düşer, kazanç en büyük görünür ama hiçbir şey öğrenilmez. Bunun yerine bir <strong>eşik</strong> seçip ikiye böleriz: “yaş &lt; 28 mi?” Eşik adayları, sıralanmış komşu değerlerin orta noktalarıdır; aradaki başka bir sayı aynı bölünmeyi vereceği için denemeye gerek yoktur.</p>
+<div class="callout example" data-label="Yaşa göre üyelik">
+<p>Yaşlar ve sonuçlar: 22 (hayır), 25 (hayır), 31 (evet), 38 (evet), 45 (evet), 52 (hayır). \(H = 1\). Adaylar 23,5, 28, 34,5, 41,5, 48,5.</p>
+<ul><li>28: solda (0 evet, 2 hayır) saf; sağda (3 evet, 1 hayır), \(H = 0,811\). Kazanç \(1 - \frac46 \cdot 0,811 = 0,459\).</li><li>48,5: solda (3, 2), \(H = 0,971\); sağda saf. Kazanç \(1 - \frac56 \cdot 0,971 = 0,191\).</li></ul>
+<p>Ötekiler daha düşüktür; 28 seçilir. Aynı öznitelik daha aşağıda başka bir eşikle yeniden sorulabilir: sağ kolda 48,5 kalan son örneği de ayırır.</p>
+</div>
+<h2 id="regression">Regresyon ağacı</h2>
+<p>Etiket bir sayı olduğunda yaprağın cevabı, oraya düşen eğitim örneklerinin <em>ortalamasıdır</em>. Karışıklığı ölçen şey de artık entropi değil, değerlerin yaprak ortalamasından sapmalarının kareleri toplamıdır (RSS, residual sum of squares). Her öznitelik ve her eşik denenir, iki parçanın RSS toplamını en küçük yapan seçilir:</p>
+\[\text{RSS} = \sum_{i \in \text{sol}} (y_i - \bar y_{\text{sol}})^2 + \sum_{i \in \text{sağ}} (y_i - \bar y_{\text{sağ}})^2\]
+<div class="callout example" data-label="Altı nokta">
+<p>\(x = 1, \dots, 6\) için \(y = 5, 6, 5, 12, 13, 14\). \(x &lt; 3,5\) ile bölersek sol ortalama 5,33, sağ ortalama 13, RSS \(= 0,67 + 2 = 2,67\). \(x &lt; 2,5\) ile sol ortalama 5,5, sağ ortalama 11, RSS \(= 0,5 + 50 = 50,5\). Birincisi açıkça daha iyidir; ağaç \(x = 2\) için 5,33, \(x = 5\) için 13 tahmin eder.</p>
+</div>
+<h2 id="boundary">Karar sınırı, üstünlükler, zayıflıklar</h2>
+<p>Her soru tek bir özniteliğe bakar; bu yüzden iki boyutta sınırlar hep eksenlere paralel parçalardan oluşur ve düzlem dikdörtgenlere ayrılır. Gerçek sınır \(x_1 = x_2\) gibi eğik bir doğruysa ağaç onu ancak küçük basamaklarla taklit edebilir; aynı işi doğrusal bir model tek satırla yapar. Öte yandan “ortadaki kare ile dışı” gibi bir sınırı doğrusal model hiç çizemez, ağaç dört soruyla çizer.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Üstünlükleri</th><th>Zayıflıkları</th></tr></thead><tbody><tr><td>Çizilebilir ve kolay açıklanır</td><td>Yalnız eksenlere paralel böler</td></tr><tr><td>Verinin dağılımı hakkında varsayım yapmaz</td><td>Kararsızdır: birkaç örnek değişince bambaşka bir ağaç çıkabilir</td></tr><tr><td>Ölçekleme gerektirmez, kategorik ve sayısal veriyi birlikte kullanır</td><td>Tek başına, çok öznitelikli problemlerde başka yöntemlerden genellikle daha zayıftır</td></tr><tr><td></td><td>Kolay aşırı öğrenir (<a href="pruning.html">budama</a>)</td></tr></tbody></table></div>
+<div class="quiz" data-answer="2">
+<p>Bir özniteliğin değerleri 3, 7, 7, 10, 16 olarak sıralanıyor. Hangi eşikler denenmelidir?</p>
+<ol>
+<li data-why="Değerlerin kendisi yerine komşu farklı değerlerin ortası alınır.">3, 7, 10, 16</li>
+<li>5; 8,5; 13</li>
+<li data-why="Eşit iki 7'nin arasından bölünemez.">5; 7; 8,5; 13</li>
+</ol>
+<div class="explain">Farklı komşu değerlerin orta noktaları: (3+7)/2, (7+10)/2, (10+16)/2.</div>
+</div>
+<div data-widget="drill" data-topic="decision-trees"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Sıcaklık 12, 15, 18, 21, 24, 27; dışarıda ders yapıldı mı: H, H, E, E, E, H. Denenecek eşikleri yazın; sınıfın değiştiği yerlerdeki iki eşiğin bilgi kazancını karşılaştırın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Eşikler 13,5, 16,5, 19,5, 22,5, 25,5. Kök: 3–3, \(H = 1\). 16,5: sol (0E, 2H), sağ (3E, 1H); kalan \(\frac46 \cdot 0,811 = 0,541\), kazanç <strong>0,459</strong>. 25,5: sol (3E, 2H) \(H = 0,971\), sağ (0, 1); kazanç \(1 - \frac56 \cdot 0,971 = 0,191\). 16,5 seçilir; sağ kolda sonra 25,5 sorulur ve ağaç tamamlanır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Çizim</p>
+<p>İki sayısal öznitelikli bir karar ağacı şunu soruyor: \(x_1 < 3\) ise A; değilse \(x_2 < 2\) ise B, değilse A. Düzlemde bölgeleri çizin. Eğik bir sınırı (\(x_1 = x_2\)) böyle bir ağaç nasıl taklit eder?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>\(x_1 = 3\) düşey doğrusunun solu A. Sağında \(x_2 = 2\) yatay doğrusunun altı B, üstü A. Ağacın bütün sınırları eksenlere diktir; eğik doğruyu ancak küçük basamaklardan oluşan bir merdivenle yaklaşık çizer. Bunun için çok soru gerekir; böyle bir veride lojistik regresyon ya da SVM daha uygundur.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q-learning and exploration · Machine Learning</title>
+<meta name="description" content="Learning the value of actions; whether to explore or to use what is known.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="q-learning">
+<main><div class="content">
+
+<h1>Q-learning</h1>
+<p class="lead">Knowing the value of a state does not tell us what to do there. If instead we keep the value of every action in every state, deciding is easy: we pick the largest number in the table. Q-learning fills in this table by trying, without knowing the map of the environment.</p>
+<div class="callout goals"><ul>
+<li>carry out a Q update by hand</li>
+<li>explain the dilemma of exploration and exploitation and the ε-greedy method</li>
+<li>define exploration functions and regret</li>
+</ul></div>
+<h2 id="q">Q-values</h2>
+<p>\(Q(s, a)\) is the total reward expected if we do \(a\) in state \(s\) and <em>from then on always choose the best actions</em>. Once the Q-values are known, both the value and the policy follow: \(V(s) = \max_a Q(s, a)\) and \(\pi(s) = \arg\max_a Q(s, a)\). No model is needed to choose an action.</p>
+<div class="formula"><div class="formula-name">Q-learning update</div>
+\[Q(s,a) \leftarrow (1 - \alpha)\,Q(s,a) + \alpha\big[\,r + \gamma \max_{a'} Q(s', a')\,\big]\]
+</div>
+<p>It is the same idea as TD learning; the only difference is that the value of the state we have reached is the Q of the <em>best</em> action there.</p>
+<div class="callout example" data-label="One update">
+<p>\(Q(s, \text{right}) = 4\). We went right, got \(r = -1\) and came to \(s'\), where \(Q(s', \text{up}) = 5\) and \(Q(s', \text{right}) = 8\). \(\gamma = 0.9\), \(\alpha = 0.5\).</p>
+\[\text{sample} = -1 + 0.9 \cdot 8 = 6.2 \qquad Q(s, \text{right}) = 0.5 \cdot 4 + 0.5 \cdot 6.2 = 5.1\]
+<p>The 8 is used even if the agent does not actually go right in the next step.</p>
+</div>
+<div data-widget="gridworld"></div>
+<h2 id="off-policy">Off-policy learning</h2>
+<p>Q-learning has a striking property: even if the agent behaves badly or at random during training, the Q-values converge to those of the <em>best policy</em>. The reason is the max in the formula; the update does not ask “what did I do next?” but “what is the best I could have done next?” As it learns about a policy other than the one it follows, this is called <strong>off-policy</strong> learning. There are two conditions: every state–action pair must be tried often enough, and the learning rate must be lowered over time, but not too quickly.</p>
+<h2 id="explore">Exploration and exploitation</h2>
+<p>If you always go to your favourite restaurant for dinner (<strong>exploitation</strong>), you will not have a bad evening, but you will never find out about the better one two streets away. If you try a new place every evening (<strong>exploration</strong>), you learn a lot and eat many bad dinners. It is the same in RL:</p>
+<ul><li>Too little exploration: the agent gets stuck with the first solution that works. The Q of an action never tried stays at its starting value, and nobody notices that it is better.</li><li>Too much exploration: even after learning is finished it keeps making random mistakes and loses reward.</li></ul>
+<p><strong>ε-greedy</strong> is the simplest balance: at each step act at random with probability \(\varepsilon\) and take the currently best action with probability \(1 - \varepsilon\). With \(\varepsilon = 0.1\) and 4 actions the best one is chosen with probability \(0.9 + \frac{0.1}{4} = 0.925\) (the random choice may hit it too). Its problem is that it goes on behaving at random when learning is over; so \(\varepsilon\) is lowered over time.</p>
+<p><strong>An exploration function</strong> is smarter: instead of blind randomness it makes rarely tried actions attractive with an optimistic value.</p>
+<div class="formula"><div class="formula-name">Exploration function (\(n\): times tried, \(k\): curiosity)</div>
+\[f(u, n) = u + \frac{k}{n} \qquad \text{sample} = r + \gamma \max_{a'} f\big(Q(s',a'),\, N(s',a')\big)\]
+</div>
+<p>Let \(k = 2\). An action tried 20 times with \(Q = 5\) scores \(5 + 0.1 = 5.1\), one tried once with \(Q = 4\) scores \(4 + 2 = 6\); the agent tries the second. As it does so, \(n\) grows and the bonus disappears: exploration ends by itself. Because the bonus enters the update, states that <em>lead</em> to little-known places become attractive too.</p>
+<div data-widget="bandit"></div>
+<h2 id="regret">Regret</h2>
+<p>Two agents may both learn the best policy in the end, but one may have made many more mistakes on the way. <strong>Regret</strong> is the difference between the reward we would have collected by acting optimally from the start and what we really collected. Random exploration and exploration functions end up in the same place; random exploration has more regret, because it keeps trying actions long known to be bad.</p>
+<div class="quiz" data-answer="3">
+<p>What happens if ε = 1 (always random) is kept during Q-learning?</p>
+<ol>
+<li data-why="It can, because the update uses the max.">Nothing can be learned.</li>
+<li data-why="That would happen in methods that use the action really taken instead of the max.">The values of the random policy are learned.</li>
+<li>The Q-values can be learned correctly, but much reward is lost on the way.</li>
+</ol>
+<div class="explain">Q-learning is off-policy; as long as every pair is tried enough it converges to the values of the best policy. Its regret, however, is very large.</div>
+</div>
+<div data-widget="drill" data-topic="q-learning"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>All Q-values start at 0, α = 0.5, γ = 1. The agent does (s₁, right) → s₂, r = 0; (s₂, right) → end, r = 10. These two steps are repeated three times. What are Q(s₁, right) and Q(s₂, right) after each repetition?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Repetition</th><th>Q(s₁, right)</th><th>Q(s₂, right)</th></tr></thead><tbody><tr><td>1</td><td>0</td><td>5</td></tr><tr><td>2</td><td>\(0.5 \cdot 0 + 0.5 \cdot 5 = 2.5\)</td><td>7.5</td></tr><tr><td>3</td><td>\(1.25 + 3.75 = 5\)</td><td>8.75</td></tr></tbody></table></div>
+<p>The news of the reward reaches s₁ one repetition later; both approach 10.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>In the update a student used the Q of the action the agent <em>really took</em> in s′ instead of \(\max_{a'} Q(s', a')\). What changes? What does this teach if the agent often acts at random?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Now the value of the agent's current policy, including its exploration, is learned, not that of the best policy. A short way along the edge of a cliff scores badly because a random step sometimes falls off, and the agent chooses a safer way further from it. The max in Q-learning ignores such slips and gives the value of the best way. (The changed method is called SARSA.)</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

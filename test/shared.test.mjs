@@ -32,7 +32,7 @@ test("text for the search leaves out scripts, drawings and TeX", () => {
 
 test("page addresses follow each course's way of keeping two languages", () => {
   const at = (id, page, lang, hash) => pagePath(courseOf(id), page, lang, hash);
-  assert.equal(at("machine-learning", "w1-intro", "en", "x"), "machine-learning/w1-intro.en.html#x");
+  assert.equal(at("machine-learning", "find-s", "en", "x"), "machine-learning/find-s.en.html#x");
   assert.equal(at("parallel-computing", "lab", "en"), "parallel-computing/en/lab.html");
   assert.match(at("graph-theory", "data", "tr"), /^graph-theory\/data\.html\?lang=tr/);
   assert.match(at("spanish", "lesson/001-ser", "tr"), /^spanish\/index\.html#\/lesson\/001-ser/);

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video sınıflandırma · Yapay Öğrenme</title>
+<meta name="description" content="Hareketi yakalamak: 3B CNN, iki kollu ağ, CNN + RNN ve optik akış.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="video">
+<main><div class="content">
+
+<h1>Video sınıflandırma</h1>
+<p class="lead">Tek bir karede kapı kolunu tutan birini görüyorsunuz. Kapıyı açıyor mu, kapatıyor mu? Karenin kendisinde bu bilgi yok; cevap kareler arasındaki harekettedir. Video sınıflandırmayı görüntü sınıflandırmadan ayıran şey budur.</p>
+<div class="callout goals"><ul>
+<li>Video için üç CNN tabanlı modeli blokları ve girdileriyle anlatmak</li>
+<li>Optik akışın ne olduğunu ve neden kullanıldığını açıklamak</li>
+</ul></div>
+<h2 id="problem">Problem</h2>
+<p>Bir video, art arda dizilmiş karelerdir: süre × yükseklik × genişlik × 3 sayı. En basit çözüm her kareyi ayrı ayrı sınıflandırıp oyları toplamaktır. “Yüzme” ile “bisiklet” ayrımında bu işe yarar, çünkü tek kare yeter. “Oturma” ile “kalkma”da yaramaz: iki videonun kareleri aynıdır, yalnız sırası terstir. Zamanı hesaba katmanın üç yaygın yolu vardır.</p>
+<h2 id="3dcnn">1. 3B CNN</h2>
+<p><strong>Girdi:</strong> 16 gibi sabit sayıda ardışık kare. <strong>Yapı:</strong> filtre yalnız sağa ve aşağı değil, zaman boyunca da kayar; 3 × 3 × 3'lük bir filtre art arda üç karedeki 3 × 3'lük pencereye bakar. Böylece “sağa hareket eden kenar” gibi uzay ve zamanı birleştiren örüntüler doğrudan öğrenilir. Ardından 3B havuzlama, tam bağlı katman ve softmax gelir. <strong>Bedeli:</strong> parametre ve hesap çoktur, çok veri ister; yalnız penceredeki kısa süreyi görür.</p>
+<h2 id="two-stream">2. İki kollu CNN ve optik akış</h2>
+<p><strong>Optik akış</strong> (optical flow), bir karedeki her pikselin bir sonraki kareye kadar ne kadar ve hangi yöne kaydığını gösteren bir haritadır: her piksele yatay ve dikey olmak üzere iki sayı düşer. Duran arka plan 0'a yakındır, hareket eden kol belirginleşir. Hareketi hazır bir girdi olarak vermek, ağı onu ham piksellerden çıkarmak zorunda bırakmaz.</p>
+<p>İki kollu ağda (two-stream) yan yana iki CNN vardır. <strong>Uzay kolu</strong> tek bir RGB kareyi alır ve sahneyi, nesneleri tanır (havuz, raket). <strong>Zaman kolu</strong> art arda birkaç optik akış haritasını (örneğin 10 kare çifti için 2 × 10 = 20 kanal) alır ve hareketi tanır. İki kolun softmax sonuçları ya da son öznitelikleri birleştirilip karar verilir. Zayıf yanı, optik akışı önceden hesaplamanın zaman almasıdır.</p>
+<h2 id="cnn-rnn">3. CNN + RNN</h2>
+<p>Her kare aynı (çoğunlukla <a href="vision.html">hazır eğitilmiş</a>) CNN'den geçirilip bir vektöre çevrilir. Bu vektörler sırayla bir <a href="lstm.html">LSTM'ye</a> verilir; LSTM kareler boyunca olanları gizli durumunda biriktirir. Son gizli durum bir softmax katmanına gider. Farklı uzunlukta videolarla çalışabilmesi ve uzun süreli olayları izleyebilmesi üstünlüğüdür. Çıkışa sınıf yerine kelime üreten ikinci bir RNN konursa video altyazısı yazar. ConvLSTM'de LSTM'nin içindeki matris çarpımları evrişime dönüştürülür, böylece vektöre çevirirken kaybolan konum bilgisi korunur.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Girdi</th><th>Hareketi nasıl görür?</th><th>Zayıf yanı</th></tr></thead><tbody><tr><td>3B CNN</td><td>kısa kare dizisi</td><td>zaman boyunca kayan filtre</td><td>çok parametre, kısa süre</td></tr><tr><td>İki kollu</td><td>1 kare + optik akış yığını</td><td>hazır hareket haritası</td><td>akış hesabı yavaş</td></tr><tr><td>CNN + RNN</td><td>karelerin CNN vektörleri</td><td>gizli durumda birikim</td><td>ince hareketler vektörde kaybolabilir</td></tr></tbody></table></div>
+<p>İnsan hareketlerinde dördüncü bir yol, önce eklem noktalarını bulup yalnız iskeletin hareketini sınıflandırmaktır; arka plan ve giysi sonucu etkilemez.</p>
+<div class="quiz" data-answer="3">
+<p>“Kutuyu kaldırıyor” ile “kutuyu bırakıyor” videolarını ayırmak istiyorsunuz. Hangisi tek başına başaramaz?</p>
+<ol>
+<li data-why="Akışın yönü yukarı ya da aşağıdır; ayrım tam buradadır.">Optik akış alan bir CNN</li>
+<li data-why="Sıra bilgisi korunduğu için ayırabilir.">Kare vektörlerini sırayla alan LSTM</li>
+<li>Her kareyi ayrı sınıflandırıp oylama</li>
+</ol>
+<div class="explain">İki video aynı karelerin ters sıralı hâli gibidir. Oylama sırayı kullanmadığı için iki videoya da aynı cevabı verir.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>3B evrişimde girdi 16 kare, 112 × 112, 3 kanal; 64 filtre 3 × 3 × 3, her yönde dolgu 1, adım 1. Çıktının boyutu ve parametre sayısı? Aynı katmanın 2B karşılığı kaç parametre isterdi?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>16 × 112 × 112 × 64. Filtre başına \(3 \cdot 3 \cdot 3 \cdot 3 = 81\) ağırlık; \((81 + 1) \cdot 64 = 5248\). 2B: \((27 + 1) \cdot 64 = 1792\). Zaman boyutu ağırlıkları yaklaşık üç katına, değer sayısını 16 katına çıkarır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Bir fabrikada, işçinin bir parçayı doğru sırayla takıp takmadığını 40 saniyelik videodan denetlemek istiyorsunuz. Üç video modelinden hangisini seçersiniz, nedenini yazın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>CNN + LSTM iyi bir seçimdir: önemli olan, birbirinden saniyelerce uzak adımların <em>sırasıdır</em>; 16 karelik bir 3B CNN bu kadar uzun süreyi tek bakışta göremez. Her karede CNN hangi parçanın elde olduğunu çıkarır, LSTM sırayı izler. Hareketin kendisi ayırt ediciyse (vidayı sıkmak ile gevşetmek) optik akış kolu eklenebilir.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

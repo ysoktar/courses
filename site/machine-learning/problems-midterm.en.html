@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Midterm problems · Machine Learning</title>
+<meta name="description" content="Open questions and calculations with step-by-step solutions.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="problems-midterm">
+<main><div class="content">
+
+<h1>Open questions: midterm</h1>
+<p class="lead">Twenty-two questions on topics 1–23. None has options: you have to write an explanation, fill in a table or calculate by hand. Write a complete answer on paper first and open the solution after that.</p>
+<div class="callout note" data-label="How to answer a question that asks for an explanation">
+<p>A question like “What is X and why do we use it?” asks for three things: a definition in one sentence, the problem it solves, and a small example. With the definition alone you miss most of the points. You need not hit the exact sentences of the solution; check whether the same ideas are in your answer.</p>
+</div>
+<h2 id="concepts">Types of learning and hypotheses</h2>
+<div class="problem">
+<h3>1. Four tasks of a bookshop</h3>
+<p>An online bookshop wants to (a) know how many copies of a book it will sell next month, (b) tell whether a review is fake, (c) group readers with similar tastes, and (d) learn over time, from clicks, which book to show on the front page. For each task write down the type of learning, the input and the label, if there is one.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Task</th><th>Type</th><th>Input</th><th>Label</th></tr></thead><tbody><tr><td>(a)</td><td>supervised, regression</td><td>price, genre, past sales</td><td>copies sold (a number)</td></tr><tr><td>(b)</td><td>supervised, classification</td><td>words of the review, history of its author</td><td>fake / genuine</td></tr><tr><td>(c)</td><td>unsupervised, clustering</td><td>books read</td><td>none</td></tr><tr><td>(d)</td><td>reinforcement</td><td>the visitor and the state of the page</td><td>none; a click is the reward</td></tr></tbody></table></div>
+<p>What separates (b) from (c) is whether the groups are known beforehand: “fake” and “genuine” are defined from the start and written on the examples, while the groups of readers are found by the method. In (d) nobody says “this was the right book”. We only see whether the book we showed was clicked and learn nothing about those we did not show; that is why it is not supervised.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>2. Selecting or extracting features?</h3>
+<p>The price of a house is to be predicted from 40 features. (a) Explain the difference between feature selection and feature extraction with this example. (b) Which would you choose if you had to report to a bank which properties matter?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) In <strong>selection</strong> some of the 40 columns are kept as they are and the rest dropped: area, rooms and floor stay, the colour of the door goes. In <strong>extraction</strong> new and fewer columns are computed from the old ones: the first component of PCA may add up area, rooms and bathrooms with weights into one number, something like “size”.</p>
+<p>(b) Selection. The remaining columns are known quantities and can be interpreted one by one. A component of PCA mixes 40 features, so “the second component raises the price” tells the bank nothing. On the other hand, when features resemble each other strongly, extraction keeps the information in fewer columns.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>3. A coffee order: Find-S and the version space</h3>
+<p>The features are milk (milky, black), sugar (sweet, plain) and size (small, medium, large). The coffees Ece likes (+) and dislikes (−): 1. (milky, plain, medium) +; 2. (black, plain, medium) −; 3. (milky, plain, large) +. (a) How many different hypotheses are there? (b) Find the result of Find-S. (c) Write the boundaries S and G step by step. (d) What can be said about (milky, sweet, small)?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) For each feature its values and “?”: \(3 \cdot 3 \cdot 4 = 36\); with the hypothesis that accepts nothing, <strong>37</strong>.</p>
+<p>(b) The negative example is skipped. Example 1 gives ⟨milky, plain, medium⟩; in example 3 the size changes: <strong>⟨milky, plain, ?⟩</strong>.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Example</th><th>S</th><th>G</th></tr></thead><tbody><tr><td>1 (+)</td><td>⟨milky, plain, medium⟩</td><td>⟨?, ?, ?⟩</td></tr><tr><td>2 (−)</td><td>unchanged</td><td>⟨milky, ?, ?⟩</td></tr><tr><td>3 (+)</td><td>⟨milky, plain, ?⟩</td><td>⟨milky, ?, ?⟩</td></tr></tbody></table></div>
+<p>In example 2 milk is the only way to narrow G: sugar and size are the same as in coffee 1, which was liked, so a condition on them would not exclude this negative. (d) S says “no” (it is sweet), G says “yes”. The remaining hypotheses disagree, so <strong>no decision is possible</strong>. This is a good coffee to ask about: whatever the answer, one of the two remaining hypotheses goes.</p>
+</div></details>
+</div>
+<h2 id="data">Preparing the data</h2>
+<div class="problem">
+<h3>4. Turning cities into numbers</h3>
+<p>A feature names one of 12 cities. (a) Why is it a problem to write 1, …, 12 for the cities? In which model does it matter less? (b) How many columns do binary and one-hot encoding produce? (c) Compare their advantages. (d) Where else are one-hot vectors used in a neural network?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) The numbers invent an order and distances that do not exist: the model takes city 12 for twelve times city 1 and thinks that 6 and 7 are “close”. Models that use distances or weighted sums (KNN, SVM, regression, neural networks) suffer from this. A decision tree only asks about thresholds and is affected less, but it spends several questions on separating cities whose numbers lie apart.</p>
+<p>(b) Binary encoding \(\lceil \log_2 12 \rceil = 4\), one-hot 12 columns. (c) Binary encoding saves space, but cities that share bits (such as 0101 and 0111) look similar for no reason. With one-hot all cities are equally far from each other (\(\sqrt2\)) and each gets a weight of its own; the price is many columns that are mostly 0. (d) In multiclass classification the labels are written as one-hot vectors and compared with the softmax output; and words enter an embedding layer as one-hot vectors.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>5. Monthly incomes and an outlier</h3>
+<p>The incomes in the training data (in thousands) are 20, 25, 30, 35, 140. (a) Scale them with min–max and with z-scores (divide by \(n\) in the standard deviation). (b) How did the value 140 spoil the min–max result, and what can be done? (c) What happens in both methods if 152 appears in the test data? (d) For which of KNN, a decision tree and a neural network is scaling necessary?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) Min–max: \((x - 20)/120\). The mean is \(\mu = 50\); \(\sigma = \sqrt{(900 + 625 + 400 + 225 + 8100)/5} = \sqrt{2050} \approx 45.3\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>x</th><th>20</th><th>25</th><th>30</th><th>35</th><th>140</th></tr></thead><tbody><tr><td>min–max</td><td>0</td><td>0.042</td><td>0.083</td><td>0.125</td><td>1</td></tr><tr><td>z-score</td><td>−0.66</td><td>−0.55</td><td>−0.44</td><td>−0.33</td><td>1.99</td></tr></tbody></table></div>
+<p>(b) The four ordinary incomes are squeezed between 0 and 0.125; the differences between them have almost disappeared. If the outlier is a typing error, correct it. If it is real, take logarithms or scale by the median and the interquartile range, which extremes hardly affect.</p>
+<p>(c) The scale has been learned from the training data and stays: min–max gives \(132/120 = 1.1\), outside 0–1; the z-score is \(102/45.3 \approx 2.25\). To recompute the scale with the test data included would leak information from the test set into the model.</p>
+<p>(d) KNN needs it, because a feature with large numbers would decide the distance on its own. In a neural network gradient descent moves much more smoothly with inputs of similar scale. A decision tree asks each feature separately whether it is below a threshold, so scale makes no difference.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>6. PCA by hand</h3>
+<p>Two features have the mean \((10, 4)\) and the covariance matrix \(\begin{pmatrix}5 & 2\\ 2 & 2\end{pmatrix}\). (a) List the steps of PCA in order. (b) Find the eigenvalues and the direction of the first component. (c) What percentage of the variance does one component keep? (d) Reduce the point \((12, 5)\) to one number and rebuild it from that number. (e) Why is the direction of largest variance chosen? How do we decide the number of components?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) Scale, subtract the mean, compute the covariance matrix, find its eigenvalues and eigenvectors, sort the eigenvalues from largest to smallest, take the first \(k\) eigenvectors and project the data onto them.</p>
+<p>(b) \((5 - \lambda)(2 - \lambda) - 4 = \lambda^2 - 7\lambda + 6 = 0\), so \(\lambda_1 = 6\), \(\lambda_2 = 1\). For \(\lambda_1\) we get \(-v_1 + 2v_2 = 0\); the direction is \((2, 1)\), with unit length \(\frac{1}{\sqrt5}(2, 1) \approx (0.894,\ 0.447)\). (c) \(6 / (6 + 1) \approx 85.7\%\).</p>
+<p>(d) The difference from the mean is \((2, 1)\); its projection is \(\frac{2 \cdot 2 + 1 \cdot 1}{\sqrt5} = \sqrt5 \approx 2.24\). Rebuilding gives \((10, 4) + \sqrt5 \cdot \frac{1}{\sqrt5}(2, 1) = (12, 5)\). This point lies exactly on the first component, so nothing was lost; other points leave a small error.</p>
+<p>(e) The more the points spread in a direction, the better their positions along it tell them apart. The direction of largest variance is also the one with the smallest reconstruction error. For the number of components, stop where the variance kept reaches 90–95%, or, if a classifier follows, treat \(k\) as a hyperparameter and look at the validation score.</p>
+</div></details>
+</div>
+<h2 id="evaluation">Evaluation</h2>
+<div class="problem">
+<h3>7. A confusion matrix with three classes</h3>
+<p>A model sorts waste. Rows are the real class, columns the answer of the model. (a) Find the accuracy. (b) Compute precision, recall and F1 for each class. (c) What is the macro F1? (d) Which class is hardest for the model, and what does it mix it up with?</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>glass</th><th>metal</th><th>paper</th></tr></thead><tbody><tr><td>glass</td><td>45</td><td>5</td><td>0</td></tr><tr><td>metal</td><td>10</td><td>30</td><td>10</td></tr><tr><td>paper</td><td>5</td><td>5</td><td>90</td></tr></tbody></table></div>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) The diagonal: \((45 + 30 + 90)/200 = 0.825\). (b) For one class, call that class “positive” and everything else “negative”. Precision is the diagonal over the <em>column</em> total, recall the diagonal over the <em>row</em> total.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody><tr><td>glass</td><td>45/60 = 0.75</td><td>45/50 = 0.90</td><td>0.818</td></tr><tr><td>metal</td><td>30/40 = 0.75</td><td>30/50 = 0.60</td><td>0.667</td></tr><tr><td>paper</td><td>90/100 = 0.90</td><td>90/100 = 0.90</td><td>0.900</td></tr></tbody></table></div>
+<p>(c) \((0.818 + 0.667 + 0.900)/3 \approx 0.795\). (d) Metal: 20 of 50 pieces are missed, half of them called glass and half paper. The accuracy (0.825) does not show this, because half of the data is paper, the easy class. The macro F1 gives the three classes equal weight and is therefore lower.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>8. When the threshold rises</h3>
+<p>A bank's model gives every transaction a probability of fraud and freezes the card if it exceeds a threshold. (a) Define precision and recall in words for this case; which one depends on FP, which on FN? (b) How do the two change if the threshold is raised from 0.3 to 0.8? (c) Why is accuracy a poor measure? (d) Can two banks choose different thresholds?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) Precision: how many of the frozen cards were really fraud? \(TP/(TP+FP)\); it falls with cards frozen for nothing (FP). Recall: how many of the frauds were caught? \(TP/(TP+FN)\); it falls with frauds that slip through (FN).</p>
+<p>(b) Fewer cards are frozen. FN can only grow, so recall falls (or stays). FP shrinks; the remaining decisions are those the model is most sure of, so precision <em>usually</em> rises. This is not certain: if many of the dropped cases were real frauds, it may fall.</p>
+<p>(c) If one transaction in a thousand is fraud, a program that never freezes a card is 99.9% accurate and useless. (d) Yes. The threshold is chosen by the cost of the two errors: a bank afraid of annoying customers wants it high, a bank that pays the losses itself wants it low. The model stays the same, the decision rule changes.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>9. The ROC curve of ten patients</h3>
+<p>Ten patients are ranked by the score of a model, highest first: + + − + − − + − − −. (a) Write down the corners of the ROC curve. (b) Compute the AUC and say what it means. (c) To miss no patient, how many people must be called positive at least, and what is the FPR then? (d) Does the AUC change if all scores (between 0 and 1) are squared?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) There are 4 positives and 6 negatives. Each + moves up by 1/4, each − moves right by 1/6: \((0, 0) \to (0, \frac12) \to (\frac16, \frac12) \to (\frac16, \frac34) \to (\frac12, \frac34) \to (\frac12, 1) \to (1, 1)\).</p>
+<p>(b) The area: \(\frac16 \cdot \frac12 + \frac26 \cdot \frac34 + \frac36 \cdot 1 = \frac{20}{24} \approx 0.833\). If we pick a random ill and a random healthy person, the model gave the ill one the higher score with probability 83%.</p>
+<p>(c) The last + is in place 7: at least 7 people. Three of them are healthy, so FPR \(= 3/6 = 0.5\). (d) No. Squaring keeps the order between 0 and 1, and the AUC looks only at the order.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>10. Why do we need a validation set?</h3>
+<p>You have 1200 examples and look for the best K of a KNN. A friend says: “I try every K on the test set and take the best one.” (a) Why is this wrong? (b) Write down a correct plan with numbers of examples. (c) What would you do with 60 examples instead of 1200? (d) How would the split change if the data were daily electricity consumption?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) The test error is there to estimate what happens on unseen data. If K is chosen with it, the test set has taken part in the choice: one of the values of K fits that set well by chance, and the reported error comes out lower than the real one.</p>
+<p>(b) For example 720 for training, 240 for validation, 240 for testing. For each K build the model with the 720, measure the error on the 240 validation examples and choose the best K. Then, if you like, build it again with training + validation (960) and look at the test set <em>once</em>. Preparations such as scaling are also learned from the training data only.</p>
+<p>(c) In a validation set of 12 a single example moves the error by 8 points. Use K-fold cross-validation instead (say 10 folds, or leave-one-out with 60 models): every example is used once for validation and the errors are averaged. (d) A random split leaks the future into the training set. Train on the past, validate on the days after it, and keep the most recent days for the test.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>11. The report of three models</h3>
+<p>The errors of three models on the same problem are below; people make 4% errors. (a) Give a diagnosis for each model. (b) Suggest two remedies each for A and B; why would the remedy of one harm the other? (c) What does “generalization” mean and where do you read it in the table?</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>A</th><th>B</th><th>C</th></tr></thead><tbody><tr><td>training error</td><td>%1</td><td>%27</td><td>%5</td></tr><tr><td>validation error</td><td>%24</td><td>%28</td><td>%7</td></tr></tbody></table></div>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) A <strong>overfits</strong>: it has memorised what it saw and errs on new data (high variance). B <strong>underfits</strong>: it has not even learned what it saw (high bias). C is balanced: both errors are low and close to human level.</p>
+<p>(b) For A: more training data, a simpler model or regularization (a larger K in KNN, pruning a tree, dropout and early stopping in a network). For B: a more flexible model (a deeper tree, more neurons), better features or longer training. The remedy for A restricts the model; B is too restricted already and would get worse. Adding data hardly helps B either: its training and validation errors are already equal.</p>
+<p>(c) That the model also works on examples it has not seen. It is read from a low validation error; the gap between training and validation shows the share of memorising.</p>
+</div></details>
+</div>
+<h2 id="neighbours-trees">Neighbours, trees, ensembles</h2>
+<div class="problem">
+<h3>12. KNN with seven points</h3>
+<p>A(1, 2)+, B(2, 5)+, C(3, 3)−, D(5, 1)−, E(6, 4)−, F(4, 6)+, G(7, 7)+. (a) Classify the point (4, 4) for K = 1, 3, 7 (Euclidean). (b) Why does the answer for K = 7 not depend on the new point? (c) What happens to bias and variance as K grows? (d) KNN trains very fast and predicts slowly; why?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) The squared distances: C 2, E 4, F 4, B 5, D 10, A 13, G 18. K = 1: C → −. K = 3: C, E, F → two −, one + → −. K = 7: four +, three − → +.</p>
+<p>(b) Seven neighbours are the whole data set; wherever we look, the result is the largest class. (c) As K grows the border gets smoother: variance falls and bias rises. K = 1 tends to overfit, K = n underfits; a good K is found with the validation error. With two classes an odd K avoids ties.</p>
+<p>(d) Nothing is computed in training; the data is only stored. All the work is left to prediction: the distance from the new point to every training example is measured.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>13. Balcony plants: a decision tree</h3>
+<p>From the records of eight days, build a tree for “water today?” with information gain. Write down all three gains for the root. What does the tree say for (sun, moist, large)?</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Day</th><th>Place</th><th>Soil</th><th>Pot</th><th>Water?</th></tr></thead><tbody><tr><td>1</td><td>sun</td><td>dry</td><td>large</td><td>yes</td></tr><tr><td>2</td><td>sun</td><td>moist</td><td>small</td><td>no</td></tr><tr><td>3</td><td>shade</td><td>dry</td><td>small</td><td>yes</td></tr><tr><td>4</td><td>shade</td><td>dry</td><td>large</td><td>no</td></tr><tr><td>5</td><td>sun</td><td>dry</td><td>small</td><td>yes</td></tr><tr><td>6</td><td>shade</td><td>moist</td><td>large</td><td>no</td></tr><tr><td>7</td><td>sun</td><td>moist</td><td>large</td><td>no</td></tr><tr><td>8</td><td>shade</td><td>moist</td><td>small</td><td>no</td></tr></tbody></table></div>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The root: 3 yes, 5 no, \(H = -\frac38\log_2\frac38 - \frac58\log_2\frac58 \approx 0.954\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Question</th><th>Branches (yes, no)</th><th>Entropy left</th><th>Gain</th></tr></thead><tbody><tr><td>Place</td><td>(2, 2) · (1, 3)</td><td>\(\frac12 \cdot 1 + \frac12 \cdot 0.811\)</td><td>0.049</td></tr><tr><td>Soil</td><td>(3, 1) · (0, 4)</td><td>\(\frac12 \cdot 0.811 + \frac12 \cdot 0\)</td><td><strong>0.549</strong></td></tr><tr><td>Pot</td><td>(1, 3) · (2, 2)</td><td>\(\frac12 \cdot 0.811 + \frac12 \cdot 1\)</td><td>0.049</td></tr></tbody></table></div>
+<p>The root is <strong>soil</strong>. The moist branch is pure: no. In the dry branch 1, 3 and 5 are yes, 4 is no. Here “place” and “pot” have the same gain (\(0.811 - 0.5 = 0.311\)), and either may be chosen. Take place: sun → yes (1, 5); shade → one yes (3), one no (4), so ask about the pot: small → yes, large → no.</p>
+<p>(sun, moist, large) takes the moist branch at the first question, and the answer is <strong>no</strong>. The rule the tree has learned: “water if the soil is dry, unless it is a large pot in the shade.”</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>14. A regression tree and pruning</h3>
+<p>For x = 1, …, 6, y = 3, 4, 5, 11, 12, 19. (a) Find the first split with the sum of squares (RSS). (b) Split the right branch once more. (c) Compare the three trees (one, two and three leaves) by \(\text{RSS} + \alpha \cdot \text{leaves}\): which is chosen for \(\alpha = 10\) and for \(\alpha = 50\)? (d) How is \(\alpha\) chosen?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Threshold</th><th>1.5</th><th>2.5</th><th>3.5</th><th>4.5</th><th>5.5</th></tr></thead><tbody><tr><td>Means</td><td>3 / 10.2</td><td>3.5 / 11.75</td><td>4 / 14</td><td>5.75 / 15.5</td><td>7 / 19</td></tr><tr><td>RSS</td><td>146.8</td><td>99.25</td><td><strong>40</strong></td><td>63.25</td><td>70</td></tr></tbody></table></div>
+<p>(a) \(x < 3.5\); the RSS before splitting was 190. (b) On the right y = 11, 12, 19. \(x < 4.5\): \(0 + 24.5\); \(x < 5.5\): \(0.5 + 0\). The second is chosen, with leaf values 11.5 and 19; the total RSS is \(2 + 0.5 = 2.5\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Leaves</th><th>RSS</th><th>\(\alpha = 10\)</th><th>\(\alpha = 50\)</th></tr></thead><tbody><tr><td>1</td><td>190</td><td>200</td><td>240</td></tr><tr><td>2</td><td>40</td><td>60</td><td><strong>140</strong></td></tr><tr><td>3</td><td>2.5</td><td><strong>32.5</strong></td><td>152.5</td></tr></tbody></table></div>
+<p>(c) Three leaves for \(\alpha = 10\), two for \(\alpha = 50\). The third leaf lowers the RSS by 37.5; if its price is higher than that, it is not worth it. (d) \(\alpha\) is a hyperparameter: trees pruned with different values are compared by cross-validation.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>15. Four questions about ensembles</h3>
+<p>(a) Compare bagging and boosting by order of training, data and the kind of error they reduce. (b) How does the validation error of a random forest change with the number of trees? Is it the same in boosting? (c) Why does it help that a forest looks at only some of the features at each split? (d) What is the out-of-bag (OOB) error?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Bagging</th><th>Boosting</th></tr></thead><tbody><tr><td>Training</td><td>trees independent, can be trained at the same time</td><td>one after another; each looks at the errors before it</td></tr><tr><td>Data</td><td>a different bootstrap sample for each tree</td><td>the same data; mistakes get more weight, or residuals are learned</td></tr><tr><td>Base model</td><td>deep, unpruned trees</td><td>shallow trees or stumps</td></tr><tr><td>Mainly reduces</td><td>variance</td><td>bias</td></tr></tbody></table></div>
+<p>(b) In a forest the error first falls quickly, then levels off; more trees only take more time. They do not cause overfitting, because the result is an average of trees from the same distribution. In boosting each new model works on what is still wrong; at some point it learns noise, and the validation error may rise again. That is why the number of trees is chosen by validation there.</p>
+<p>(c) If one feature is very strong, all trees of a bagging ensemble ask about it at the root and look alike; averaging similar trees lowers the variance little. Restricting the features makes the trees differ. (d) Each example is missing from a bootstrap sample with probability about 37%. Asking only the trees that have not seen an example gives an estimate of the error without a separate validation set.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>16. AdaBoost: two rounds</h3>
+<p>There are ten examples with equal weights. Stump 1 is wrong only on examples 4 and 5. (a) Find \(\varepsilon_1\), \(\alpha_1\) and the new weights. (b) Stump 2 is wrong on examples 1 and 9. \(\varepsilon_2\) and \(\alpha_2\)? (c) Is the weighted vote of the two stumps right on examples 1, 4 and 2?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) \(\varepsilon_1 = 0.2\), \(\alpha_1 = \frac12\ln\frac{0.8}{0.2} = \ln 2 \approx 0.693\). The wrong ones get \(0.1 \cdot e^{0.693} = 0.2\), the right ones \(0.1 \cdot e^{-0.693} = 0.05\); the sum is \(2 \cdot 0.2 + 8 \cdot 0.05 = 0.8\). After dividing, wrong ones have <strong>0.25</strong>, right ones <strong>0.0625</strong>. A check: the wrong ones add up to 0.5, and they always do.</p>
+<p>(b) \(\varepsilon_2 = 2 \cdot 0.0625 = 0.125\); \(\alpha_2 = \frac12\ln\frac{0.875}{0.125} = \frac12\ln 7 \approx 0.973\). Stump 2 is wrong on two examples as well, but on light ones, so its word counts more.</p>
+<p>(c) Example 1: stump 1 is right (0.693), stump 2 wrong (0.973); the wrong side wins. Example 4: stump 2 is right and outweighs the other, <strong>right</strong>. Example 2: both are right. So two stumps are not enough; examples 1 and 9 now weigh a lot, and stump 3 will turn to them.</p>
+</div></details>
+</div>
+<h2 id="lines">Linear models and gradient descent</h2>
+<div class="problem">
+<h3>17. Battery and screen time</h3>
+<p>With the screen on for x = 1, 2, 3, 4, 5 hours, the battery lasts another y = 10, 9, 7, 6, 3 hours. (a) Find the least-squares line. (b) Interpret the slope in one sentence. (c) Compute and interpret R². (d) What is the prediction for x = 9, and do you trust it?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) \(\bar x = 3\), \(\bar y = 7\); \(\sum(x-\bar x)(y - \bar y) = (-2)(3) + (-1)(2) + 0 + (1)(-1) + (2)(-4) = -17\), \(\sum(x - \bar x)^2 = 10\). \(b_1 = -1.7\), \(b_0 = 7 + 1.7 \cdot 3 = 12.1\): \(\hat y = 12.1 - 1.7x\).</p>
+<p>(b) Every extra hour with the screen on shortens the remaining time by about 1.7 hours. (c) The predictions are 10.4, 8.7, 7, 5.3, 3.6; the errors −0.4, 0.3, 0, 0.7, −0.6; their squares add up to 1.1. \(\sum(y - \bar y)^2 = 30\); \(R^2 = 1 - 1.1/30 \approx 0.963\): the line explains 96% of the variation in y.</p>
+<p>(d) \(12.1 - 15.3 = -3.2\) hours: impossible. The line has only been tested between 1 and 5, where the data lies; outside, the shape may change.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>18. What a logistic regression says</h3>
+<p>The probability that an e-mail is answered the same day is \(p = \sigma(-3 + 0.75x)\), where x counts earlier exchanges with the sender. (a) p for x = 2, 4, 6? (b) Where is the decision border? (c) When x grows by one, how much does p grow, and how much do the odds? (d) An e-mail with x = 6 was not answered (y = 0); what is the loss? (e) Why not use linear regression?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) z = −1.5, 0, 1.5; p ≈ 0.182, 0.5, 0.818. (b) \(z = 0\): x = 4. (c) The growth of p is not constant: fastest near 4, slow at the ends. The odds are multiplied by \(e^{0.75} \approx 2.12\) each time.</p>
+<p>(d) \(-\ln(1 - 0.818) \approx 1.70\). Had the model said fifty-fifty, the loss would be \(\ln 2 \approx 0.69\); being sure and wrong costs more. (e) A line gives “probabilities” below 0 and above 1, and an easy example far from the border would pull the line towards itself and shift the border.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>19. Three faces of the step size</h3>
+<p>\(L(w) = 2(w - 1)^2\), starting at \(w = 5\). (a) Write the update formula of gradient descent and explain the minus sign. (b) Compute the first three steps for \(\eta = 0.1\), 0.25, 0.5 and 0.6. What do you see in each? (c) We can find the minimum of \(L\) with a derivative in one line; why do we need gradient descent then? (d) Compare batch, stochastic and mini-batch gradient descent.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) \(w \leftarrow w - \eta\,L'(w)\). The derivative says in which direction \(L\) grows; to lower it we go the other way. Here \(L'(w) = 4(w - 1)\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>\(\eta\)</th><th>the first three steps</th><th>What happens?</th></tr></thead><tbody><tr><td>0.1</td><td>5 → 3.4 → 2.44 → 1.864</td><td>approaches slowly but steadily</td></tr><tr><td>0.25</td><td>5 → 1 → 1 → 1</td><td>finds it in one step (luck: right for this parabola only)</td></tr><tr><td>0.5</td><td>5 → −3 → 5 → −3</td><td>jumps back and forth between two points</td></tr><tr><td>0.6</td><td>5 → −4.6 → 8.84 → −9.98</td><td>moves away with every step</td></tr></tbody></table></div>
+<p>(c) Setting the derivative to zero and solving works for few models only. In a neural network thousands of weights depend on each other in a non-linear way, and there is no closed solution. Linear regression has a formula, but with many features inverting a huge matrix costs more than a few hundred gradient steps.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Looked at per update</th><th>Advantage</th><th>Weakness</th></tr></thead><tbody><tr><td>Batch</td><td>all data</td><td>smooth descent</td><td>every step slow on large data</td></tr><tr><td>Stochastic</td><td>1 example</td><td>updates very often, its jumps can leave a local dip</td><td>zigzags, does not settle at the bottom</td></tr><tr><td>Mini-batch</td><td>for example 32–256</td><td>between the two; fast on hardware</td><td>the size has to be tuned too</td></tr></tbody></table></div>
+</div></details>
+</div>
+<div class="problem">
+<h3>20. Perceptron: “x₁ but not x₂”</h3>
+<p>A perceptron is to learn \(x_1 \wedge \neg x_2\): (0,0) → −1, (0,1) → −1, (1,0) → +1, (1,1) → −1. The weights are \((w_0, w_1, w_2) = (0, 0, 0)\), \(\eta = 0.5\), the output +1 if \(z > 0\), otherwise −1. (a) Do the first epoch, taking the examples in this order. (b) In which epoch is there no error left, and what are the final weights? (c) Why can it not do the same for XOR?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>\((x_1, x_2)\)</th><th>z</th><th>output</th><th>y</th><th>new \((w_0, w_1, w_2)\)</th></tr></thead><tbody><tr><td>(0,0)</td><td>0</td><td>−1</td><td>−1</td><td>(0, 0, 0)</td></tr><tr><td>(0,1)</td><td>0</td><td>−1</td><td>−1</td><td>(0, 0, 0)</td></tr><tr><td>(1,0)</td><td>0</td><td>−1</td><td>+1</td><td>(1, 1, 0)</td></tr><tr><td>(1,1)</td><td>2</td><td>+1</td><td>−1</td><td>(0, 0, −1)</td></tr></tbody></table></div>
+<p>The update is \(\Delta w = \eta(y - \hat y)x\), so a wrong example adds \(\pm x\). (b) After epoch 2 the weights are (0, 0, −2), after epoch 3 (1, 1, −2), and at the start of epoch 4 the example (0,0) corrects the bias: (0, 1, −2). <strong>Epoch 5</strong> passes without an error. The final border is \(x_1 - 2x_2 = 0\): only (1,0) is on the positive side.</p>
+<p>(c) The border of a perceptron is a single line. In XOR the positives (0,1) and (1,0) and the negatives (0,0) and (1,1) lie crosswise; no line separates them and the updates never end. Two lines are needed, that is, a hidden layer.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>21. Sigmoid instead of a step</h3>
+<p>We want to train a network by gradient descent. (a) Why can the step function not serve as activation? (b) Which two problems does the sigmoid solve? (c) What is its own weakness?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) The derivative of the step is 0 everywhere except at the jump, where it does not exist. A weight changes in proportion to the derivative, so no weight would change. (b) The sigmoid has a derivative everywhere, \(\sigma' = \sigma(1 - \sigma) > 0\); and since its value lies between 0 and 1, the output says not only “yes or no” but also how sure it is.</p>
+<p>(c) Its derivative is at most 0.25 and approaches zero for large \(|z|\). In a network with many layers these small numbers are multiplied, and the gradient that reaches the first layers almost vanishes.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>22. Turning the knobs</h3>
+<p>For each change write how bias, variance and the tendency to overfit change, with a reason in one sentence: (a) K grows in KNN, (b) the maximum depth of a tree grows, (c) the minimum number of examples in a leaf grows, (d) the number of hidden neurons of a multilayer network grows, (e) the number of epochs grows, (f) the dropout rate grows.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Bias</th><th>Variance</th><th>Overfitting</th><th>Reason</th></tr></thead><tbody><tr><td>(a)</td><td>↑</td><td>↓</td><td>less</td><td>the decision averages more neighbours</td></tr><tr><td>(b)</td><td>↓</td><td>↑</td><td>more</td><td>the tree asks down to smaller groups</td></tr><tr><td>(c)</td><td>↑</td><td>↓</td><td>less</td><td>no leaf for a handful of examples</td></tr><tr><td>(d)</td><td>↓</td><td>↑</td><td>more</td><td>more parameters, a more winding border</td></tr><tr><td>(e)</td><td>↓</td><td>↑</td><td>more</td><td>the weights adapt to the details of the training data</td></tr><tr><td>(f)</td><td>↑</td><td>↓</td><td>less</td><td>the network cannot rely on single neurons</td></tr></tbody></table></div>
+<p>One rule covers all of them: if a change gives the model more freedom to fit the training data, variance rises; if it takes freedom away, bias rises. The list for all models is the <a href="hyperparameters.en.html">table of hyperparameters</a>.</p>
+</div></details>
+</div>
+
+</div></main>
+</body>
+</html>

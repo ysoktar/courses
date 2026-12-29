@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CNN architecture · Machine Learning</title>
+<meta name="description" content="Convolution, ReLU, pooling and dense layers; sizes and parameter counts.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="cnn">
+<main><div class="content">
+
+<h1>CNN architecture</h1>
+<p class="lead">If we feed a colour photo of 1000 × 1000 pixels to an ordinary network, a <em>single</em> hidden neuron has 3 million weights. Moreover, a network that has learned to recognize a cat in the upper left has to learn it again for the lower right. Convolutional networks (CNN) solve both problems with one idea: a small filter travels over the whole picture, and the network learns its weights.</p>
+<div class="callout goals"><ul>
+<li>explain why an MLP is inefficient for images</li>
+<li>say what convolution, ReLU, pooling and dense layers do</li>
+<li>compute output sizes and numbers of weights and biases</li>
+</ul></div>
+<h2 id="why">What changed compared with an MLP?</h2>
+<ul><li><strong>Local connections:</strong> a neuron looks at a small window instead of the whole picture. To recognize an eye we do not need the pixel in the opposite corner.</li><li><strong>Weight sharing:</strong> the same filter is used everywhere in the picture. An edge or eye detector learned in one place works in all of them, and the number of parameters does not depend on the size of the picture.</li></ul>
+<p>In numbers: from an input of 1000 × 1000 × 3 to a dense layer of 1000 neurons takes 3 <em>billion</em> weights. A convolutional layer with 64 filters of 3 × 3 has \(3 \cdot 3 \cdot 3 \cdot 64 = 1728\). An MLP also unrolls the picture into one long column and so loses the information which pixels are neighbours.</p>
+<h2 id="layers">The layers</h2>
+<p><strong>1. Convolutional layer.</strong> A filter covers <em>all channels</em> of the input at once: on an RGB picture a 3 × 3 filter really consists of 3 × 3 × 3 = 27 numbers. One filter produces one output channel (a feature map); 64 filters give 64 channels. Each filter looks for a different pattern.</p>
+<p><strong>2. Activation.</strong> Usually ReLU. Without it, several convolutions in a row would collapse into one.</p>
+<p><strong>3. Pooling.</strong> It divides the map into small windows and leaves one number of each: the largest (max pooling) or the mean. 2 × 2 max pooling halves height and width, does not touch the number of channels, and <em>has no learned parameters</em>. It reduces the work of later layers and makes a shift of the pattern by a pixel or two unimportant.</p>
+<p><strong>4. Fully connected layer.</strong> The last maps are unrolled into one vector, and one or two MLP layers decide the class from the features that were found. At the end stands a softmax.</p>
+<p>The filters of the first layers look for edges and colour changes, later ones combine these into corners and textures, and still later ones find parts such as eyes or wheels. With depth the area each neuron sees grows too: two 3 × 3 convolutions on top of each other see a 5 × 5 region of the input.</p>
+<h2 id="count">Counting sizes and parameters</h2>
+<div class="formula"><div class="formula-name">Convolutional layer</div>
+\[\text{size} = \left\lfloor\frac{W - F + 2P}{S}\right\rfloor + 1 \qquad \text{weights} = F_h \cdot F_w \cdot D_{\text{in}} \cdot D_{\text{out}} \qquad \text{biases} = D_{\text{out}}\]
+</div>
+<div class="callout example" data-label="A rectangular filter with different strides">
+<p>The input is 64 × 64 × 8; there are 32 filters of 5 × 3, stride (2, 1), padding (2, 1).</p>
+<ul><li>Height: \(\lfloor(64 - 5 + 4)/2\rfloor + 1 = 31 + 1 = 32\). Width: \((64 - 3 + 2)/1 + 1 = 64\). The output is <strong>32 × 64 × 32</strong>.</li><li>Weights: \(5 \cdot 3 \cdot 8 \cdot 32 = 3840\). Biases: one per filter, 32.</li></ul>
+<p>The most common mistake is to forget the depth of the input (8). The size of the picture does <em>not</em> enter the number of weights; for a larger picture they stay the same.</p>
+</div>
+<div class="callout example" data-label="A whole network">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Layer</th><th>Output</th><th>Parameters</th></tr></thead><tbody><tr><td>Input</td><td>32 × 32 × 3</td><td>0</td></tr><tr><td>16 filters, 3 × 3, padding 1</td><td>32 × 32 × 16</td><td>(27 + 1) · 16 = 448</td></tr><tr><td>max pooling 2 × 2</td><td>16 × 16 × 16</td><td>0</td></tr><tr><td>32 filters, 3 × 3, padding 1</td><td>16 × 16 × 32</td><td>(144 + 1) · 32 = 4640</td></tr><tr><td>max pooling 2 × 2</td><td>8 × 8 × 32 = 2048</td><td>0</td></tr><tr><td>dense, 10 classes</td><td>10</td><td>2048 · 10 + 10 = 20 490</td></tr></tbody></table></div>
+<p>The total is 25,578. 80% of the parameters are in the last layer; convolutional layers are cheap, dense layers expensive.</p>
+</div>
+<div data-widget="shapes"></div>
+<h2 id="hyper">Hyperparameters</h2>
+<p>For convolution: filter size, number of filters, stride and padding; for pooling: type and window size; for the network: number of layers. More filters, larger filters or more convolutional layers make the model more flexible (bias ↓, variance ↑). Adding a pooling layer does the opposite: detail is thrown away and the dense layer that follows has fewer parameters (bias ↑, variance ↓). <a href="training.en.html#batchnorm">Batch normalization</a> and <a href="training.en.html#dropout">dropout</a> are inserted to make training easier.</p>
+<div class="quiz" data-answer="2">
+<p>What happens to the number of weights of a convolutional layer if the input grows from 224 × 224 to 448 × 448?</p>
+<ol>
+<li data-why="That would be right for a dense layer.">It becomes four times as large.</li>
+<li>It does not change.</li>
+<li data-why="The size of the image does not occur in the formula.">It doubles.</li>
+</ol>
+<div class="explain">There are \(F_h F_w D_{\text{in}} D_{\text{out}}\) weights. What grows is the output map and the computing time.</div>
+</div>
+<div data-widget="drill" data-topic="cnn"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A 48 × 48 × 3 input → 16 filters 5 × 5 (padding 2, stride 1) → 2 × 2 max pooling → 32 filters 3 × 3 (padding 0, stride 1) → 2 × 2 pooling → dense layer with 10 classes. Find the size after each step and the total number of parameters.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>48 × 48 × 16 → 24 × 24 × 16 → 22 × 22 × 32 → 11 × 11 × 32 = 3872 → 10. Parameters: \((75 + 1) \cdot 16 = 1216\); \((144 + 1) \cdot 32 = 4640\); \((3872 + 1) \cdot 10 = 38{,}730\); pooling 0. The total is <strong>44,586</strong>, most of it in the dense layer.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Why are two 3 × 3 filters in a row preferred to a single 5 × 5 one? Compare the area covered and the number of weights (one channel).</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>One output of the second 3 × 3 filter depends on a 5 × 5 window of the input: the area covered is the same. The weights number \(9 + 9 = 18\) against 25. And with an extra ReLU in between, more complex patterns can be expressed.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

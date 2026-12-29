@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent, reward and policy · Machine Learning</title>
+<meta name="description" content="Learning from rewards instead of labels; value functions and models.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="rl-basics">
+<main><div class="content">
+
+<h1>Foundations of reinforcement learning</h1>
+<p class="lead">When you teach a dog to sit you do not describe the right movement; you give a reward when it sits, and it finds out by trying what works. Reinforcement learning (RL) teaches behaviour to a program in the same way. The difficulty is that the reward often comes late: the move that won a game of chess may have been made thirty moves earlier.</p>
+<div class="callout goals"><ul>
+<li>point out state, action, reward, policy and value in an example</li>
+<li>compute the discounted sum of rewards</li>
+<li>compare RL with supervised learning and say when to choose it</li>
+</ul></div>
+<h2 id="loop">Agent and environment</h2>
+<p>The program that decides is called the <strong>agent</strong>, everything outside it the <strong>environment</strong>. The agent sees the <strong>state</strong> \(s\) it is in and chooses an <strong>action</strong> \(a\); the environment gives it a <strong>reward</strong> \(r\) and moves it to a new state \(s'\). Then the loop starts again.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Warehouse robot</th><th>Chess</th></tr></thead><tbody><tr><td>State</td><td>its position, battery, load</td><td>the arrangement of the pieces</td></tr><tr><td>Action</td><td>move, turn, drop the load</td><td>a legal move</td></tr><tr><td>Reward</td><td>+10 on delivery, −0.1 per second, −20 for a crash</td><td>only at the end: +1 for a win, −1 for a loss</td></tr></tbody></table></div>
+<h2 id="return">The goal: total reward</h2>
+<p>The agent wants to maximize not the reward of this moment but the sum of all rewards from now on. So it is sometimes wise to lose something now: driving to the charger costs the robot time but makes later deliveries possible. Distant rewards are usually shrunk by a <strong>discount factor</strong> \(\gamma\) between 0 and 1:</p>
+<div class="formula"><div class="formula-name">Discounted sum of rewards (return)</div>
+\[G = r_1 + \gamma r_2 + \gamma^2 r_3 + \gamma^3 r_4 + \dots\]
+</div>
+<p>With \(\gamma = 0.9\) the rewards “two steps of 0, then 10” are worth \(0.81 \cdot 10 = 8.1\) today, “7 at once” is worth 7. The agent chooses to wait. With \(\gamma = 0.8\) waiting would be worth only 6.4, and it would take the 7. A small \(\gamma\) makes the agent short-sighted; \(\gamma < 1\) also keeps the sum from becoming infinite in tasks without an end.</p>
+<h2 id="components">What is inside an agent?</h2>
+<ul><li><strong>Policy</strong> \(\pi\): the behaviour itself. It says which action to choose in each state; it may be deterministic or random.</li><li><strong>Value function</strong>: \(V(s)\) is the total reward expected when starting in \(s\) and following the policy. It answers “how good is it to be here?” \(Q(s, a)\) is the total expected when we first do \(a\) in \(s\).</li><li><strong>Model:</strong> a prediction of how the environment behaves: with probability \(T(s, a, s')\) we get to \(s'\) and receive \(R(s,a,s')\).</li></ul>
+<p>In a maze the policy is an arrow drawn in each square, the value function is the note “this many steps to the exit” in each square, and the model is the map. An agent need not have all of them. <strong>Model-based</strong> methods first learn the map and then plan; <strong>model-free</strong> methods learn the values directly without ever drawing the map.</p>
+<div class="callout example" data-label="A model is learned by counting">
+<p>In state K the robot tried the action “east” 8 times; 6 times it reached T, 2 times it slipped to P. Estimates: \(T(K, \text{east}, T) = \frac68 = 0.75\), \(T(K, \text{east}, P) = 0.25\). The reward is estimated by the mean of the rewards seen in those transitions.</p>
+</div>
+<h2 id="observability">How much of the state does it see?</h2>
+<p>If the agent sees the state of the environment completely, the problem is a <strong>Markov decision process</strong> (MDP): the future depends only on the present state and action, not on how we got there. Chess is like that. In poker the opponent's cards are hidden, and a robot with a camera cannot see behind a wall; these problems are partially observable, and the agent has to remember the past.</p>
+<h2 id="supervised">The difference from supervised learning</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Supervised</th><th>Reinforcement</th></tr></thead><tbody><tr><td>Feedback</td><td>the right answer for every example</td><td>only a number saying “how good was that”</td></tr><tr><td>Timing</td><td>at once</td><td>may be delayed</td></tr><tr><td>Data</td><td>collected beforehand, independent</td><td>produced by the agent's own actions, in sequence</td></tr></tbody></table></div>
+<p>Why choose RL when both are possible? We could train a supervised model on the moves of expert chess players, for example. But at best that model <em>imitates</em> the experts; an agent that only looks at the outcome can find ways nobody has thought of. One of AlphaGo's moves in 2016, which commentators first took for a mistake, was of this kind. RL is also preferred where nobody knows the right answer but the result can be measured (cooling a data centre), where decisions affect one another, and where labelling would be too expensive.</p>
+<div class="callout warning" data-label="You get what you reward">
+<p>An agent follows your reward function, not your intention. To teach a robot to put the red block on the blue one, the height of the <em>bottom face</em> of the red block was rewarded; the robot learned to turn the block upside down, because then the bottom face was on top. This is called <strong>reward hacking</strong>.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>A cleaning robot gets “+1 for every gram of dust it sucks up”. What unexpected behaviour is most likely?</p>
+<ol>
+<li data-why="Then it would get no reward.">Not moving at all</li>
+<li>Emptying the dust and sucking it up again</li>
+<li data-why="There is dust, that is reward, in the other rooms too.">Cleaning only one room</li>
+</ol>
+<div class="explain">The reward measures “dust sucked up” instead of “a clean home”. Emptying the bag raises this measure without limit.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>You want to control a lift with reinforcement learning. Write down the state, the actions and the reward. Why might the reward “+1 for every passenger carried” teach bad behaviour?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>State: floor and direction of the lift, calls inside and on the floors. Actions: up, down, stop and open. Reward: something like −1 per second for every person waiting. With “+1 per passenger” the agent learns to go back and forth between two crowded floors, and the person waiting alone on the top floor is never picked up. An agent maximizes what the reward says, not what you meant.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Way A: +4 at once. Way B: +10 after three steps (following 0, 0, 0). For which γ is B better?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>\(10\gamma^3 > 4\) → \(\gamma > \sqrt[3]{0.4} \approx 0.737\). For γ = 0.9 B is worth 7.29, for γ = 0.5 only 1.25. γ sets how far ahead the agent looks.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

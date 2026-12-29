@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linear regression · Machine Learning</title>
+<meta name="description" content="The line that fits the points best; MAE, MSE, RMSE, MAPE and R².">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="linear-regression">
+<main><div class="content">
+
+<h1>Linear regression</h1>
+<p class="lead">We know how many hours five students studied for an exam and how many points they got. We want to predict the result of someone who studies six hours. The simplest way is to draw a line through the points and read it off. The real question is which of infinitely many lines to draw.</p>
+<div class="callout goals"><ul>
+<li>find the least squares line by hand</li>
+<li>interpret the coefficients</li>
+<li>compute MAE, MSE, RMSE, MAPE and R² and choose the right one</li>
+</ul></div>
+<h2 id="model">The model</h2>
+<p>Regression estimates how one variable (the dependent variable \(y\)) depends on others (the independent variables \(x_1, \dots, x_n\)). In linear regression we assume that this relation is a weighted sum:</p>
+<div class="formula"><div class="formula-name">Linear model</div>
+\[\hat y = b_0 + b_1 x_1 + b_2 x_2 + \dots + b_n x_n\]
+</div>
+<p>With one feature this is a line, with two a plane, with more a hyperplane. \(b_1\) says how much the prediction changes when \(x_1\) grows by one unit and the other features stay fixed. \(b_0\) is the prediction when all features are 0.</p>
+<h2 id="least-squares">The best line</h2>
+<p>The error of a line at a point is called the <strong>residual</strong>: observed value − prediction. If we simply add the residuals, the positive ones cancel the negative ones, and even a very bad line can have a total of 0. So their squares are added:</p>
+\[\text{SSE} = \sum_i (y_i - \hat y_i)^2\]
+<p>The line with the smallest SSE is the <strong>least squares</strong> line. Squaring punishes large errors heavily: one error of 4 units costs four times as much as four errors of 1. With one feature, setting the derivatives of the SSE with respect to \(b_0\) and \(b_1\) to zero gives a direct formula:</p>
+<div class="formula"><div class="formula-name">Least squares (one feature)</div>
+\[b_1 = \frac{\sum_i (x_i - \bar x)(y_i - \bar y)}{\sum_i (x_i - \bar x)^2} \qquad b_0 = \bar y - b_1 \bar x\]
+</div>
+<div class="callout example" data-label="Hours and points">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Hours x</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody><tr><td>Points y</td><td>52</td><td>58</td><td>61</td><td>70</td><td>74</td></tr><tr><td>Prediction</td><td>51.8</td><td>57.4</td><td>63</td><td>68.6</td><td>74.2</td></tr><tr><td>Residual</td><td>0.2</td><td>0.6</td><td>−2</td><td>1.4</td><td>−0.2</td></tr></tbody></table></div>
+<p>\(\bar x = 3\), \(\bar y = 63\). The numerator is \((-2)(-11) + (-1)(-5) + 0 + 1 \cdot 7 + 2 \cdot 11 = 56\), the denominator \(4 + 1 + 0 + 1 + 4 = 10\). This gives \(b_1 = 5.6\) and \(b_0 = 63 - 5.6 \cdot 3 = 46.2\). Each extra hour brings 5.6 points on average; for six hours the prediction is \(46.2 + 5.6 \cdot 6 = 79.8\).</p>
+</div>
+<div data-widget="line"></div>
+<p>If we use this line for 20 hours we get 158 points, impossible in an exam out of 100. The model can be trusted only in the range it has seen (1–5 hours); going beyond it (extrapolation) means assuming that the relation stays linear there.</p>
+<h2 id="metrics">Measuring a regression</h2>
+<div class="formula"><div class="formula-name">Regression measures</div>
+\[\text{MAE} = \frac1n\sum|y_i - \hat y_i| \qquad \text{MSE} = \frac1n\sum(y_i - \hat y_i)^2 \qquad \text{RMSE} = \sqrt{\text{MSE}}\]
+\[\text{MAPE} = \frac{100}{n}\sum\left|\frac{y_i - \hat y_i}{y_i}\right| \qquad R^2 = 1 - \frac{\text{SSE}}{\text{TSS}}, \quad \text{TSS} = \sum(y_i - \bar y)^2\]
+</div>
+<p>For the line above: MAE = \(\frac{0.2 + 0.6 + 2 + 1.4 + 0.2}{5} = 0.88\) points; MSE = \(\frac{6.4}{5} = 1.28\); RMSE = 1.13 points; MAPE = 1.39%; R² = \(1 - \frac{6.4}{320} = 0.98\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Measure</th><th>What it says</th><th>Take care</th></tr></thead><tbody><tr><td>MAE</td><td>the average size of the error, in the unit of y</td><td>does not punish large errors extra</td></tr><tr><td>MSE</td><td>mean square; handy as a training loss because its derivative is smooth</td><td>its unit is that of y squared, hard to interpret</td></tr><tr><td>RMSE</td><td>MSE brought back to the unit of y</td><td>affected by outliers more than MAE</td></tr><tr><td>MAPE</td><td>the error as a percentage of the true value</td><td>undefined for y = 0 and huge for small y</td></tr><tr><td>R²</td><td>how much of the variation in y is explained</td><td>1 is perfect; 0 is as good as always answering the mean; can be negative on test data</td></tr></tbody></table></div>
+<p>Minimizing SSE is the same as minimizing MSE and as maximizing R², because \(n\) and TSS depend on the data and not on the line.</p>
+<div class="quiz" data-answer="2">
+<p>A house price model has an MAE of 40 thousand and an RMSE of 160 thousand liras. What does the gap tell us?</p>
+<ol>
+<li data-why="The opposite holds: RMSE is never smaller than MAE.">There is an error; RMSE cannot be larger than MAE.</li>
+<li>Most predictions are good, but a few houses have very large errors.</li>
+<li data-why="Then the two measures would be very close.">The model is wrong by about the same amount for every house.</li>
+</ol>
+<div class="explain">Squaring brings out the few large errors. The larger the gap, the more unevenly the errors are spread; those houses deserve a closer look.</div>
+</div>
+<div data-widget="drill" data-topic="linear-regression"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Real values 10, 12, 20; predictions 11, 12, 14. Find MAE, RMSE and MAPE. Why is the RMSE so much larger than the MAE?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Errors −1, 0, 6. MAE \(7/3 \approx 2.33\); RMSE \(\sqrt{37/3} \approx 3.51\); MAPE \(\frac13(10\% + 0 + 30\%) \approx 13.3\%\). Squaring stresses the large error: the square of 6 makes up 36/37 of the sum. A wide gap between the two numbers is a sign of a few large errors.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>A model for house prices: \(\hat y = 400 + 12 \cdot \text{m}^2 - 150 \cdot \text{age}\) (in thousands). (a) Interpret the coefficients. (b) What do you say to someone who claims that age is 12 times as important as area? (c) Is 400 the price of a house of 0 m²?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) With age fixed, each extra m² raises the prediction by 12 thousand; with area fixed, each extra year lowers it by 150 thousand. (b) Coefficients depend on units; with area in cm² its coefficient would be ten thousand times smaller. To compare importance, scale the features first. (c) No; the line has a meaning in the range where the data lies. The constant only sets its position.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

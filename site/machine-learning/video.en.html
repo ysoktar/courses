@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video classification · Machine Learning</title>
+<meta name="description" content="Capturing motion: 3D CNNs, two-stream networks, CNN + RNN and optical flow.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="video">
+<main><div class="content">
+
+<h1>Video classification</h1>
+<p class="lead">In a single frame you see a person holding a door handle. Are they opening the door or closing it? The frame itself does not say; the answer lies in the motion between frames. This is what sets video classification apart from image classification.</p>
+<div class="callout goals"><ul>
+<li>describe three CNN-based models for video with their blocks and inputs</li>
+<li>explain what optical flow is and why it is used</li>
+</ul></div>
+<h2 id="problem">The problem</h2>
+<p>A video is a series of frames: time × height × width × 3 numbers. The simplest solution is to classify every frame by itself and add up the votes. For “swimming” against “cycling” this works, because one frame is enough. For “sitting down” against “standing up” it does not: the frames of both videos are the same, only their order is reversed. There are three common ways to take time into account.</p>
+<h2 id="3dcnn">1. 3D CNN</h2>
+<p><strong>Input:</strong> a fixed number of consecutive frames, such as 16. <strong>Structure:</strong> the filter slides not only right and down but also along time; a 3 × 3 × 3 filter looks at a 3 × 3 window in three frames in a row. Patterns that join space and time, such as “an edge moving to the right”, are learned directly. Then come 3D pooling, a dense layer and softmax. <strong>Price:</strong> many parameters and much computation; it needs a lot of data and sees only the short time inside its window.</p>
+<h2 id="two-stream">2. Two-stream CNN and optical flow</h2>
+<p><strong>Optical flow</strong> is a map that shows how far and in which direction every pixel of a frame has moved by the next frame: two numbers per pixel, one horizontal and one vertical. A still background is close to 0, a moving arm stands out. Handing over motion as a ready-made input saves the network from having to work it out of raw pixels.</p>
+<p>A two-stream network has two CNNs side by side. The <strong>spatial stream</strong> takes a single RGB frame and recognizes the scene and the objects (a pool, a racket). The <strong>temporal stream</strong> takes several optical flow maps in a row (for 10 pairs of frames 2 × 10 = 20 channels) and recognizes the motion. The softmax results or the last features of the two are combined for the decision. Its weakness is that computing optical flow beforehand takes time.</p>
+<h2 id="cnn-rnn">3. CNN + RNN</h2>
+<p>Every frame goes through the same (usually <a href="vision.en.html">pre-trained</a>) CNN and becomes a vector. These vectors are fed one after another to an <a href="lstm.en.html">LSTM</a>, which collects what happens over the frames in its hidden state. The last hidden state goes to a softmax layer. It can handle videos of different lengths and follow events that last longer. With a second RNN that produces words in place of the classifier it writes captions. In a ConvLSTM the matrix products inside the LSTM become convolutions, so that the positions, which are lost when a frame becomes a vector, are kept.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Input</th><th>How it sees motion</th><th>Weakness</th></tr></thead><tbody><tr><td>3D CNN</td><td>short clip</td><td>filter sliding along time</td><td>many parameters, short time span</td></tr><tr><td>Two-stream</td><td>1 frame + stack of optical flow</td><td>ready-made motion map</td><td>computing the flow is slow</td></tr><tr><td>CNN + RNN</td><td>CNN vectors of the frames</td><td>accumulation in the hidden state</td><td>fine motion may be lost in the vectors</td></tr></tbody></table></div>
+<p>For human actions a fourth way is to find the joints first and classify only the motion of the skeleton; background and clothing then do not matter.</p>
+<div class="quiz" data-answer="3">
+<p>You want to tell videos of “picking up a box” from “putting down a box”. Which method cannot do it by itself?</p>
+<ol>
+<li data-why="The flow points up or down; that is exactly the difference.">A CNN that takes optical flow</li>
+<li data-why="It keeps the order and can tell them apart.">An LSTM that takes the frame vectors in order</li>
+<li>Classifying every frame and voting</li>
+</ol>
+<div class="explain">One video is like the other with its frames in reverse order. Voting ignores the order and gives both the same answer.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A 3D convolution has an input of 16 frames, 112 × 112, 3 channels, and 64 filters of 3 × 3 × 3 with padding 1 and stride 1 in every direction. Find the size of the output and the number of parameters. How many would the 2D version need?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>16 × 112 × 112 × 64. Each filter has \(3 \cdot 3 \cdot 3 \cdot 3 = 81\) weights; \((81 + 1) \cdot 64 = 5248\). 2D: \((27 + 1) \cdot 64 = 1792\). The time dimension roughly triples the weights and multiplies the number of values by 16.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>In a factory you want to check from 40-second videos whether a worker fits the parts in the right order. Which of the three video models do you choose, and why?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>CNN + LSTM is a good choice: what matters is the <em>order</em> of steps that lie seconds apart, and a 3D CNN over 16 frames cannot see such a long time at once. In each frame the CNN works out which part is in the hand, and the LSTM follows the order. If the motion itself matters (tightening versus loosening a screw), an optical flow stream can be added.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

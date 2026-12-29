@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attention · Machine Learning</title>
+<meta name="description" content="Learning which part of the input to look at in each step.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="attention">
+<main><div class="content">
+
+<h1>Attention</h1>
+<p class="lead">Before translating a sentence of forty words, an encoder–decoder network reads all of it and squeezes it into <em>a single vector</em>. For short sentences this is enough; in long ones the first words get lost. A human translator looks back at the relevant part of the sentence for each word they write. Attention gives a network this ability to look back.</p>
+<div class="callout goals"><ul>
+<li>compute attention weights and the context vector</li>
+<li>explain why attention is needed and what it brings</li>
+<li>use attention for sequence classification with an RNN</li>
+</ul></div>
+<h2 id="bottleneck">The bottleneck</h2>
+<p>While reading, the encoder RNN produces a hidden state for every word: \(h_1, \dots, h_n\). In the classical structure only the last, \(h_n\), is given to the decoder. However long the sentence is, all information has to pass through this vector of fixed length; and \(h_n\) reflects mostly the last words. Yet the others were computed as well; we throw them away.</p>
+<h2 id="mechanism">The mechanism</h2>
+<p>In every step of the decoder, attention uses <em>all</em> encoder states, but not equally. Let \(s\) be the current state of the decoder:</p>
+<ol><li><strong>Score:</strong> for each \(h_i\) compute a number that answers “how relevant is it now?”, \(e_i = \text{score}(s, h_i)\). The simplest is the dot product \(s \cdot h_i\); it may also be a small neural network, trained together with the rest.</li><li><strong>Weight:</strong> pass the scores through softmax: \(\alpha_i = \frac{e^{e_i}}{\sum_j e^{e_j}}\). They sum to 1.</li><li><strong>Context vector:</strong> take the weighted mean of the states: \(\mathbf c = \sum_i \alpha_i h_i\).</li><li>Predict the next word from \(s\) and \(\mathbf c\) together.</li></ol>
+<div class="callout example" data-label="An input of three words">
+<p>\(h_1 = (1, 0)\), \(h_2 = (0, 1)\), \(h_3 = (1, 1)\) and \(s = (2, 0)\). The scores by dot product are \(2, 0, 2\). \(e^2 = 7.39\), \(e^0 = 1\); the sum is 15.78. The weights are \((0.468,\, 0.063,\, 0.468)\). The context vector:</p>
+\[\mathbf c = 0.468(1,0) + 0.063(0,1) + 0.468(1,1) = (0.937;\; 0.532)\]
+<p>As \(s\) “asks” for the first component, words 1 and 3, whose first component is strong, come forward.</p>
+</div>
+<div data-widget="attention"></div>
+<h2 id="benefits">What does it bring?</h2>
+<ul><li>In long sequences the information at the start is not lost; the decoder reaches every state directly.</li><li>The gradient returns by the same short path instead of passing through 30 steps one by one. This reduces vanishing gradients.</li><li>The weights show where the model looked when it produced a word, which makes its decision a little easier to interpret.</li></ul>
+<h2 id="classification">Attention for sequence classification</h2>
+<p>We want to decide whether a review is positive. There is no decoder and therefore no \(s\). Its place is taken by a fixed vector \(u\) learned in training; the question \(u\) asks is “which words matter for this task?”:</p>
+\[\alpha = \text{softmax}(u \cdot h_1, \dots, u \cdot h_n) \qquad \mathbf c = \sum_i \alpha_i h_i \qquad \hat y = \text{softmax}(W\mathbf c + b)\]
+<p>Taking the last hidden state looks only at the end of the sentence; taking the plain mean looks at every word equally. Attention gives a large weight to words such as “wonderful” or “broke” and a small one to “and”; the weights are computed anew for every sentence.</p>
+<div class="quiz" data-answer="2">
+<p>The attention weights are (0.05, 0.9, 0.05). What can be said about the context vector?</p>
+<ol>
+<li data-why="For that all weights would have to be 1/3.">It is the plain mean of the three states.</li>
+<li>It is very close to \(h_2\).</li>
+<li data-why="Softmax never makes a weight exactly 0.">It is exactly \(h_2\); the others are not used.</li>
+</ol>
+<div class="explain">\(\mathbf c = 0.05h_1 + 0.9h_2 + 0.05h_3\). In this step the model looks almost only at the second word.</div>
+</div>
+<div data-widget="drill" data-topic="attention"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>If the scores are (0, 0, 0), what are the attention weights and what does the context vector equal? And with scores (0, 0, 10)?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Equal scores → weights \(\frac13\), and the context is the plain mean of the hidden states. (0, 0, 10): the third weight is \(\frac{e^{10}}{e^{10} + 2} \approx 0.9999\), and the context is almost \(h_3\) itself. Attention is a learned setting between “the mean of all” and “picking a single one”.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Why does translation of a long sentence struggle if only the last hidden state of the encoder is used? What does attention change for each output word?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The whole sentence is squeezed into one vector of fixed size; the longer it is, the more details of its beginning are lost. With attention the decoder looks at all hidden states of the encoder again for every word and weights what it needs at that moment; while producing the word for “red” it looks at “red” in the source. The context vector is now different at every step.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

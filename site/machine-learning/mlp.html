@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Çok katmanlı ağlar ve aktivasyonlar · Yapay Öğrenme</title>
+<meta name="description" content="Katmanlar, tanh, ReLU ve softmax: hangisi nerede kullanılır?">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="mlp">
+<main><div class="content">
+
+<h1>Çok katmanlı ağlar ve aktivasyonlar</h1>
+<p class="lead">Tek bir nöron yalnız düz bir sınır çizebilir. Nöronları katmanlar hâlinde dizip birinin çıktısını ötekine verirsek eğri ve parçalı sınırlar da çizebiliriz. Ama bunun olması için katmanların arasına doğrusal olmayan bir fonksiyon koymak şarttır. Bu sayfa ağın yapısını ve bu fonksiyonların nasıl seçildiğini anlatır.</p>
+<div class="callout goals"><ul>
+<li>Bir MLP'nin ileri geçişini ve parametre sayısını hesaplamak</li>
+<li>tanh, ReLU ve softmax'ı doğru yerde kullanmak</li>
+<li>Softmax olasılıklarını ve çapraz entropi kaybını bulmak</li>
+</ul></div>
+<h2 id="structure">Yapı ve ileri geçiş</h2>
+<p><strong>Çok katmanlı perceptron</strong> (multilayer perceptron, MLP) bir giriş katmanı, bir ya da daha çok <strong>gizli katman</strong> ve bir çıkış katmanından oluşur. Her nöron, bir önceki katmanın <em>bütün</em> çıktılarını alır; bilgi yalnız ileri akar. Bir katmanın hesabı matrisle tek satırda yazılır:</p>
+<div class="formula"><div class="formula-name">Bir katman</div>
+\[\mathbf{a} = f(W\mathbf{x} + \mathbf{b})\]
+</div>
+<p>\(W\)'nun her satırı bir nöronun ağırlıklarıdır. 4 girişten 3 nörona giden katmanda \(W\) 3 × 4, \(\mathbf b\) 3 sayıdan oluşur: \(3 \cdot 4 + 3 = 15\) parametre. 4–3–2 boyutlu bir ağda toplam \((4 \cdot 3 + 3) + (3 \cdot 2 + 2) = 23\) parametre vardır.</p>
+<h2 id="nonlinear">Doğrusal olmama neden şart?</h2>
+<p>Aktivasyon fonksiyonunu kaldırıp iki katmanı art arda koyalım: \(W_2(W_1 x + b_1) + b_2 = (W_2W_1)x + (W_2b_1 + b_2)\). Sonuç yine tek bir matris çarpı \(x\) artı bir sabittir, yani tek katmanlı bir ağ. Yüz katman da koysak ağ düz bir sınırdan fazlasını çizemez. Araya giren \(f\) bu sadeleşmeyi bozar ve her katmana gerçekten yeni bir iş yaptırır.</p>
+<h2 id="hidden">Gizli katmanların aktivasyonları</h2>
+<div data-widget="activations"></div>
+<ul><li><strong>Basamak ve işaret (step, sign):</strong> 0/1 ya da −1/+1 verir. <a href="mlp-design.html">Elle ağ tasarlarken</a> kullanışlıdır, ama türevi 0 olduğu için gradyan inişiyle eğitilemez.</li><li><strong>tanh:</strong> işaret fonksiyonunun yumuşatılmış hâlidir, −1 ile 1 arasında değer alır. İki nedenle onun yerine kullanılır: türevlenebilir, ve “az artı” ile “çok artı”yı ayırt eder. Çıktısı 0 çevresinde ortalandığı için gizli katmanlarda sigmoid'den daha iyi çalışır.</li><li><strong>ReLU</strong> (rectified linear unit): \(\max(0, z)\). Bugün gizli katmanlarda varsayılan seçimdir.</li></ul>
+<p>ReLU'nun tanh'a göre <strong>üstünlüğü</strong>, artı tarafta türevinin hep 1 olmasıdır. tanh büyük \(|z|\) değerlerinde yataylaşır, türevi 0'a iner ve derin ağlarda <a href="training.html#vanishing">gradyan kaybolur</a>; ReLU'da bu olmaz, üstelik hesabı tek bir karşılaştırmadır. <strong>Zayıflığı</strong>, eksi tarafta hem değerinin hem türevinin 0 olmasıdır. Bir nöronun \(z\)'si bütün örnekler için eksiye düşerse ağırlıkları bir daha güncellenmez; buna <strong>ölen ReLU</strong> (dying ReLU) denir.</p>
+<p><strong>Leaky ReLU</strong> eksi tarafta 0 yerine \(\alpha z\) (örneğin 0,01\(z\)) vererek küçük bir eğim bırakır ve nöronun geri dönmesini sağlar. <strong>ELU</strong> eksi tarafta \(\alpha(e^z - 1)\) kullanır; yumuşaktır ama üstel fonksiyon hesaplamak daha pahalıdır.</p>
+<h2 id="softmax">Çıkış katmanı ve softmax</h2>
+<p>Çıkış katmanının aktivasyonunu problem belirler:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Problem</th><th>Çıkış nöronu</th><th>Aktivasyon</th><th>Kayıp</th></tr></thead><tbody><tr><td>Regresyon</td><td>1</td><td>doğrusal (z'nin kendisi)</td><td>MSE, MAE</td></tr><tr><td>İki sınıf</td><td>1</td><td>sigmoid</td><td>ikili çapraz entropi</td></tr><tr><td>K sınıf</td><td>K</td><td>softmax</td><td>çapraz entropi</td></tr></tbody></table></div>
+<p>K sınıflı bir problemde son katmanın ham puanları (\(z\), logit) eksi olabilir ve toplamları 1 etmez. <strong>Softmax</strong> bunları olasılığa çevirir:</p>
+<div class="formula"><div class="formula-name">Softmax</div>
+\[p_i = \frac{e^{z_i}}{\sum_{j=1}^{K} e^{z_j}}\]
+</div>
+<p>Üs almak her puanı artı yapar, toplama bölmek toplamı 1'e getirir. En yüksek puan en yüksek olasılığı alır, ama ötekiler de sıfırlanmaz; böylece modelin ne kadar emin olduğunu görürüz ve fonksiyon türevlenebilir kalır.</p>
+<div class="callout example" data-label="Kedi, köpek, kuş">
+<p>Puanlar \(z = (2;\, 1;\, 0,1)\). \(e^z = (7,39;\, 2,72;\, 1,11)\), toplam 11,21. Olasılıklar \((0,66;\, 0,24;\, 0,10)\). Resimde gerçekten kedi varsa etiket <a href="data-types.html#encoding">one-hot</a> olarak \((1, 0, 0)\) yazılır ve kayıp yalnız doğru sınıfın olasılığına bakar:</p>
+\[L = -\sum_c y_c \ln p_c = -\ln 0,66 = 0,417\]
+</div>
+<div data-widget="softmax"></div>
+<p>Sınıfları neden 1, 2, 3 diye tek bir çıkışla tahmin etmiyoruz? Çünkü o zaman kuşu (3) köpekle (2) karıştırmak, kediyle (1) karıştırmaktan daha küçük bir hata sayılırdı ve kedi ile kuş arasında kararsız kalan ağ, ortalama olarak “köpek” derdi. One-hot etiket ve K çıkış, sınıflar arasında olmayan bu sıralamayı ortadan kaldırır.</p>
+<h2 id="universal">Ne kadar güçlü?</h2>
+<p>Yeterince geniş <em>tek bir</em> gizli katman, sürekli her fonksiyonu istenen yakınlıkta taklit edebilir; MLP'ye bu yüzden <strong>evrensel yaklaştırıcı</strong> (universal approximator) denir. Bunu görmek zor değildir: iki basamak nöronunun farkı, belli bir aralıkta 1, dışında 0 olan bir tepecik verir; farklı yükseklikte yan yana tepecikler her eğriyi basamak basamak kurar. Ama bu yalnız uygun ağırlıkların <em>var olduğunu</em> söyler; onları bulabileceğimizi de, gereken nöron sayısının makul olacağını da söylemez. Aynı doğruluğa derin ağlar çoğu zaman çok daha az nöronla ulaşır, çünkü sonraki katmanlar öncekilerin bulduğu parçaları yeniden kullanır.</p>
+<div class="quiz" data-answer="2">
+<p>Bir evin fiyatını tahmin eden ağın çıkışına ReLU yerine sigmoid koyarsak ne olur?</p>
+<ol>
+<li data-why="Ağırlıklar ne olursa olsun çıktı 0 ile 1 arasında kalır.">Sorun olmaz, ağırlıklar uyum sağlar.</li>
+<li>Her tahmin 0 ile 1 arasında kalır; fiyat üretilemez.</li>
+<li data-why="Etiketler hâlâ fiyattır; doğruluk burada tanımlı değildir.">Ağ sınıflandırma ağına dönüşür ve doğruluğu artar.</li>
+</ol>
+<div class="explain">Regresyonda çıkış doğrusal bırakılır ki her sayı üretilebilsin. (Fiyatlar 0–1 arasına ölçeklenirse sigmoid kullanılabilir, ama eğitimde görülenden pahalı evler yine tahmin edilemez.)</div>
+</div>
+<div data-widget="drill" data-topic="mlp"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>20 girdi, 32 ve 16 nöronlu iki gizli katman, 5 sınıf. Parametre sayısını bulun. Gizli katmanların hiçbirinde aktivasyon olmasaydı bu ağ hangi basit modele eşit olurdu?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>\(21 \cdot 32 + 33 \cdot 16 + 17 \cdot 5 = 672 + 528 + 85 = 1285\). Doğrusal fonksiyonların birleşimi yine doğrusaldır; ağ, girdiden doğrudan softmax'a giden \(21 \cdot 5 = 105\) parametreli bir modele (çok sınıflı lojistik regresyon) eşit olurdu.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Üç iş için çıkış katmanını (nöron sayısı, aktivasyon, kayıp) yazın: (a) bir fotoğrafın 12 kuş türünden hangisi olduğu, (b) bir evin fiyatı, (c) bir filmin türleri; film aynı anda hem komedi hem dram olabilir, 8 tür var.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) 12 nöron, softmax, çapraz entropi. (b) 1 nöron, aktivasyonsuz, karesel hata. (c) 8 nöron, her birinde ayrı sigmoid, her biri için ikili çapraz entropi. (c)'de softmax yanlış olurdu: olasılıkların toplamını 1 yapar, yani bir türün artması ötekini düşürür.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

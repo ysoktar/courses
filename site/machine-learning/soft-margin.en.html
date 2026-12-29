@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soft margin and C · Machine Learning</title>
+<meta name="description" content="Allowing a few mistakes: slack variables and the effect of C.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="soft-margin">
+<main><div class="content">
+
+<h1>Soft margin and C</h1>
+<p class="lead">In real data one or two points always stray to the other side: a wrong label, a measuring error, an unusual example. Because of a single such point the hard margin either finds no solution or makes the street extremely thin. The soft margin allows a few points to break the rule, but every violation has a price.</p>
+<div class="callout goals"><ul>
+<li>compute the slack of a point</li>
+<li>explain the difference between hard and soft margin</li>
+<li>say how C affects margin, bias and variance</li>
+</ul></div>
+<h2 id="slack">Slack variables</h2>
+<p>Every example gets a number \(\xi_i \ge 0\) (xi) that shows how much it breaks the constraint. The constraint is softened, and the total violation is added to the aim as a penalty:</p>
+<div class="formula"><div class="formula-name">Soft margin SVM</div>
+\[\min_{w, b, \xi}\; \tfrac12\lVert w\rVert^2 + C\sum_i \xi_i \qquad y_i(w \cdot x_i + b) \ge 1 - \xi_i, \;\; \xi_i \ge 0\]
+\[\xi_i = \max\big(0,\; 1 - y_i(w \cdot x_i + b)\big)\]
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>\(\xi\)</th><th>Where is the point?</th></tr></thead><tbody><tr><td>0</td><td>on the right side, outside the margin or on its edge</td></tr><tr><td>between 0 and 1</td><td>on the right side but inside the street</td></tr><tr><td>larger than 1</td><td>on the wrong side: misclassified</td></tr></tbody></table></div>
+<div class="callout example" data-label="Three points">
+<p>The separator is \(0.5x_1 + 0.5x_2 - 2 = 0\). All three are positive. (4, 4): value 2, \(\xi = \max(0, 1 - 2) = 0\). (2.5, 2.5): value 0.5, \(\xi = 0.5\), inside the street. (1, 2): value −0.5, \(\xi = 1 + 0.5 = 1.5\), on the wrong side. With \(C = 10\) the penalty of these three points is \(10 \cdot (0 + 0.5 + 1.5) = 20\).</p>
+</div>
+<p>The support vectors are now not only the points on the edge but also those inside the street and on the wrong side (\(\xi > 0\)). The problem is still convex and has one solution.</p>
+<h2 id="c">Choosing C</h2>
+<p>\(C\) settles the bargain between “a wide street” and “few violations”; it is a hyperparameter chosen by <a href="validation.en.html">cross-validation</a>.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Small C (violations are cheap)</th><th>Large C (violations are expensive)</th></tr></thead><tbody><tr><td>Margin</td><td>wide</td><td>narrow</td></tr><tr><td>Support vectors</td><td>many</td><td>few</td></tr><tr><td>Bias</td><td>high</td><td>low</td></tr><tr><td>Variance</td><td>low</td><td>high</td></tr><tr><td>Danger</td><td>underfitting</td><td>overfitting</td></tr></tbody></table></div>
+<p>\(C \to \infty\) forbids violations and takes us back to the hard margin. If \(C\) is very small, penalties hardly count, the street widens and the border ignores the training data.</p>
+<div data-widget="svm" data-soft="yes"></div>
+<div class="callout warning" data-label="C has two opposite definitions">
+<p>In some books and lecture notes \(C\) is not the price of violations but a <strong>budget</strong> for them: \(\sum_i \xi_i \le C\). Then everything is reversed: a <em>large</em> budget means a wide margin, many support vectors, high bias and low variance; \(C = 0\) gives the hard margin. Look at the formula in the question: if \(C\) multiplies the sum it is a price, if it is a limit on the right-hand side it is a budget. It is safest to say in your answer which definition you use. In software libraries \(C\) is the price.</p>
+</div>
+<h2 id="when">Which one when?</h2>
+<p>The hard margin suits only data that is perfectly separable and free of noise; one outlier changes the whole border. The soft margin is used when classes overlap, when labels may be wrong, and when, even for separable data, we want to give up a few points for a wider street. In practice the soft margin is chosen almost always.</p>
+<div class="quiz" data-answer="1">
+<p>Training accuracy is 99%, validation accuracy 78%. The aim is \(\frac12\lVert w\rVert^2 + C\sum\xi_i\). What should be done with C?</p>
+<ol>
+<li>Make it smaller</li>
+<li data-why="Violations get more expensive and the border fits the training data even more closely.">Make it larger</li>
+<li data-why="C controls exactly this balance.">C has nothing to do with it</li>
+</ol>
+<div class="explain">The large gap is overfitting. A smaller C gives a wider margin and lower variance.</div>
+</div>
+<div data-widget="drill" data-topic="soft-margin"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Two candidate separators: A with \(\lVert w\rVert^2 = 4\) and sum of ξ 0; B with \(\lVert w\rVert^2 = 1\) and sum of ξ 0.8. Which is chosen by \(\frac12\lVert w\rVert^2 + C\sum\xi\) for C = 1 and for C = 10? Find the value at which they are equal.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>C = 1: A 2, B \(0.5 + 0.8 = 1.3\) → B (a wide street with some violation). C = 10: A 2, B 8.5 → A. They are equal at \(0.5 + 0.8C = 2\), \(C = 1.875\).</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>For C = 0.01, 1, 1000 the training error is 18%, 6%, 1% and the validation error 19%, 8%, 17%. Describe the street and give the diagnosis for each; which C?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>0.01: violations are cheap, the street is very wide, underfitting. 1000: violations are very expensive, a narrow street drawn to suit single points, overfitting. 1: smallest validation error, <strong>chosen</strong>; one may search finely between 0.3 and 10.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K seçimi ve K-ortalamaların sınırları · Yapay Öğrenme</title>
+<meta name="description" content="Dirsek yöntemi, siluet, başlangıç, aykırı değerler ve yumuşak atama.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="choosing-k">
+<main><div class="content">
+
+<h1>Küme sayısını seçmek</h1>
+<p class="lead">K-means'e kaç küme aradığınızı siz söylersiniz. Doğru cevap bilinmediğine göre hangi K'nin iyi olduğunu nasıl anlarız? Hatanın en küçük olduğu K'yi seçemeyiz, çünkü her noktayı tek başına bir küme yapınca hata hep sıfırdır. Bu sayfa iki pratik yol gösteriyor: dirsek yöntemi ve siluet katsayısı.</p>
+<div class="callout goals"><ul>
+<li>Dirsek grafiğini okumak</li>
+<li>Bir noktanın siluet katsayısını hesaplamak ve yorumlamak</li>
+</ul></div>
+<h2 id="elbow">Dirsek yöntemi</h2>
+<p>K-means'i \(K = 1, 2, 3, \dots\) için çalıştırıp her birinin küme içi karesel toplamını (WCSS) çizeriz. Eğri hep iner. Gerçek bir küme ayrıldığında düşüş büyük, zaten sıkı olan bir küme bölündüğünde küçüktür. Eğrinin dik inişten yatay gidişe döndüğü “dirsek” iyi bir K'dir.</p>
+<p>Önceki sayfadaki altı nokta için en iyi değerler:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>K</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody><tr><td>WCSS</td><td>50,2</td><td>4,0</td><td>2,3</td><td>1,3</td><td>0,5</td></tr><tr><td>Azalma</td><td>–</td><td>46,2</td><td>1,7</td><td>1,0</td><td>0,8</td></tr></tbody></table></div>
+<p>İkinci küme hatayı 46 birim indirdi, üçüncüsü yalnız 1,7. Dirsek \(K = 2\)'dedir. Gerçek verilerde dirsek her zaman bu kadar belirgin olmaz; eğri yumuşak bir yay çiziyorsa yöntem bir şey söylemez ve siluete bakılır.</p>
+<h2 id="silhouette">Siluet katsayısı</h2>
+<p>Siluet her noktaya iki soru sorar: “kendi kümene ne kadar yakınsın?” ve “en yakın öteki kümeye ne kadar yakınsın?”</p>
+<div class="formula"><div class="formula-name">Siluet katsayısı</div>
+\[s = \frac{b - a}{\max(a, b)}\]
+\(a\): kendi kümesindeki öteki noktalara ortalama uzaklık · \(b\): en yakın öteki kümenin noktalarına ortalama uzaklık
+</div>
+<ul><li><strong>1'e yakın:</strong> nokta kendi kümesinin içinde, ötekilerden uzakta.</li><li><strong>0'a yakın:</strong> iki kümenin sınırında.</li><li><strong>Eksi:</strong> başka bir kümeye daha yakın; büyük olasılıkla yanlış kümede.</li></ul>
+<div class="callout example" data-label="B(2, 1) noktası">
+<p>Kümeler {A, B, C} ve {D, E, F}. A(1,1)'e uzaklık 1, C(1,2)'ye \(\sqrt2 = 1,41\): \(a = 1,21\). D(5,4), E(6,5), F(7,4)'e uzaklıklar 4,24, 5,66, 5,83: \(b = 5,24\). \(s = \frac{5,24 - 1,21}{5,24} = 0,77\). B kümesine iyi oturuyor.</p>
+</div>
+<p>K'yi seçmek için her K'de bütün noktaların siluetlerinin ortalaması alınır ve <em>en büyük ortalamayı</em> veren K seçilir. WCSS'nin tersine bu ölçü K büyüdükçe kendiliğinden iyileşmez: sıkı bir küme gereksiz yere bölünürse \(b\) küçülür ve siluet düşer. Tek başına kalan bir noktanın silueti 0 sayılır; \(K = 1\) için ise \(b\) olmadığından tanımlı değildir. Bedeli, bütün nokta çiftlerinin uzaklığını istemesidir.</p>
+<div data-widget="choosek"></div>
+<h2 id="use">Amaç da belirler</h2>
+<p>Tişörtleri üç bedende üretecekseniz veri dört kümeyi gösterse de K = 3'tür. Kümeleme gözetimli öğrenme için bir ön adımsa en iyi K, doğrulama kümesinde son modele en iyi sonucu verdirendir. Doğru kümeler bilinmediği için kümelemenin tek bir doğru cevabı yoktur; birkaç K denenir ve kümelerin içeriğine bakılarak anlamlı olup olmadıklarına karar verilir.</p>
+<div class="quiz" data-answer="1">
+<p>Ortalama siluet K = 2'de 0,45, K = 3'te 0,68, K = 4'te 0,51. WCSS ise sırayla 400, 150, 120. Hangi K?</p>
+<ol>
+<li>K = 3; iki yöntem de onu gösteriyor.</li>
+<li data-why="WCSS K arttıkça hep küçülür; tek başına ölçü olamaz.">K = 4, çünkü WCSS en küçük.</li>
+<li data-why="3'e geçmek hatayı 250 azaltıyor ve silueti yükseltiyor.">K = 2, çünkü daha yalın.</li>
+</ol>
+<div class="explain">Siluet K = 3'te en büyük; WCSS 2'den 3'e 250, 3'ten 4'e yalnız 30 azalıyor, yani dirsek de 3'te.</div>
+</div>
+<div data-widget="drill" data-topic="choosing-k"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>K = 1…6 için WCSS: 900, 420, 180, 150, 130, 118. Dirsek nerede? K = 6'nın WCSS'i en küçük; neden onu seçmiyoruz? Siluet K = 3'te 0,61, K = 4'te 0,44 ise bu kararı destekler mi?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Düşüşler 480, 240, 30, 20, 12: K = 3'ten sonra kazanç birden azalıyor, dirsek <strong>3</strong>. WCSS K arttıkça hep düşer, sonunda 0 olur; bu yüzden “en küçük” bir ölçüt değildir. Siluet de 3'te daha yüksek: 4. küme, gerçek bir grubu ikiye bölüyor olmalı.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Kümeler {0, 2} ve {5, 6, 10}. 2 ve 5 noktalarının siluetini bulun; hangisi yanlış kümede olabilir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>2: \(a = 2\), \(b = (3 + 4 + 8)/3 = 5\); \(s = 3/5 = 0,6\). 5: \(a = (1 + 5)/2 = 3\), \(b = (5 + 3)/2 = 4\); \(s = 1/4 = 0,25\). İkisi de artı, yani yerleri doğru; 5 sınıra daha yakındır, çünkü 10 kendi kümesini genişletiyor.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

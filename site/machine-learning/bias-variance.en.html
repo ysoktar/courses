@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bias, variance and overfitting · Machine Learning</title>
+<meta name="description" content="Models that are too simple or too flexible; generalization and model selection.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="bias-variance">
+<main><div class="content">
+
+<h1>Bias, variance and overfitting</h1>
+<p class="lead">You are asked to draw a curve through a few points. A straight line drawn with a ruler misses the bend in the points; a wriggling line through every point takes the measurement errors for part of the rule. All models try to find a place between these two mistakes.</p>
+<div class="callout goals"><ul>
+<li>define underfitting, overfitting and generalization</li>
+<li>read from training and validation error which state a model is in</li>
+<li>explain ways to prevent overfitting and the principles of model selection</li>
+</ul></div>
+<h2 id="under-over">Two kinds of failure</h2>
+<p><strong>Underfitting</strong>: the model is too simple to describe the pattern in the data. A model that tries to describe a curved relation with a straight line is wrong however much data you give it. The sign is that <em>both</em> training <em>and</em> validation error are high.</p>
+<p><strong>Overfitting</strong>: the model is so flexible that besides the pattern it learns the accidents: measurement errors, wrong labels, coincidences that occur only in these examples. They do not repeat in new data. The sign is a low training error together with a high validation error.</p>
+<p><strong>Generalization</strong> is what we want: working well on examples from the same distribution that were not seen in training.</p>
+<div data-widget="fit"></div>
+<h2 id="bias-variance">Bias and variance</h2>
+<p>A thought experiment shows the causes behind these two failures. Imagine that we collect 100 different training sets from the same source and train the same kind of model on each. We get 100 different curves.</p>
+<ul><li><strong>Bias</strong>: how far is the <em>average</em> of these 100 curves from the true curve? Straight lines cannot capture a curved relation even on average; their bias is large. The cause is a restrictive assumption the model makes from the start.</li><li><strong>Variance</strong>: how much do the curves differ <em>from each other</em>? A polynomial of degree 9 takes a completely different shape when the points move a little; its variance is large. The cause is that the model is too sensitive to the examples at hand.</li></ul>
+<div class="formula"><div class="formula-name">The three parts of the expected squared error</div>
+\[\text{error} = \text{bias}^2 + \text{variance} + \text{irreducible noise}\]
+</div>
+<p>As a model becomes more complex, its bias falls and its variance rises. The total error first falls and then rises; the best model lies at the bottom of the valley. The last term is the randomness in the data itself, and no model can reduce it.</p>
+<figure class="draw">
+<svg viewBox="0 0 580 260" role="img" aria-label="Bias, variance and total error as complexity grows"><path d="M60 20V220H540" stroke="var(--text-2)" stroke-width="1.6" fill="none"/><path d="M248.6 140.75303264760944V220" stroke="var(--border-strong)" stroke-dasharray="4 4"/><path d="M60.0 77.5L67.7 85.6L75.3 93.2L83.0 100.4L90.7 107.2L98.3 113.5L106.0 119.5L113.7 125.1L121.3 130.4L129.0 135.4L136.7 140.2L144.3 144.6L152.0 148.8L159.7 152.7L167.3 156.4L175.0 159.9L182.7 163.2L190.3 166.3L198.0 169.2L205.7 171.9L213.3 174.5L221.0 176.9L228.7 179.2L236.3 181.4L244.0 183.4L251.7 185.3L259.3 187.1L267.0 188.8L274.7 190.4L282.3 191.9L290.0 193.4L297.7 194.7L305.3 196.0L313.0 197.1L320.7 198.3L328.3 199.3L336.0 200.3L343.7 201.2L351.3 202.1L359.0 202.9L366.7 203.7L374.3 204.4L382.0 205.1L389.7 205.8L397.3 206.4L405.0 207.0L412.7 207.5L420.3 208.0L428.0 208.5L435.7 209.0L443.3 209.4L451.0 209.8L458.7 210.2L466.3 210.5L474.0 210.9L481.7 211.2L489.3 211.5L497.0 211.8L504.7 212.0L512.3 212.3L520.0 212.5" stroke="#2f7fc4" stroke-width="2.2" fill="none"/><path d="M60.0 214.4L67.7 214.4L75.3 214.4L83.0 214.4L90.7 214.3L98.3 214.3L106.0 214.1L113.7 214.0L121.3 213.8L129.0 213.5L136.7 213.3L144.3 212.9L152.0 212.5L159.7 212.1L167.3 211.6L175.0 211.0L182.7 210.4L190.3 209.7L198.0 209.0L205.7 208.1L213.3 207.2L221.0 206.2L228.7 205.2L236.3 204.1L244.0 202.8L251.7 201.5L259.3 200.1L267.0 198.7L274.7 197.1L282.3 195.5L290.0 193.7L297.7 191.9L305.3 189.9L313.0 187.9L320.7 185.7L328.3 183.5L336.0 181.1L343.7 178.7L351.3 176.1L359.0 173.4L366.7 170.6L374.3 167.7L382.0 164.7L389.7 161.5L397.3 158.3L405.0 154.9L412.7 151.4L420.3 147.8L428.0 144.0L435.7 140.1L443.3 136.1L451.0 132.0L458.7 127.7L466.3 123.3L474.0 118.8L481.7 114.1L489.3 109.3L497.0 104.4L504.7 99.3L512.3 94.0L520.0 88.6" stroke="#d2662b" stroke-width="2.2" fill="none"/><path d="M60 194.1H520" stroke="var(--text-2)" stroke-width="1.5" stroke-dasharray="6 5"/><path d="M60.0 46.1L67.7 54.2L75.3 61.8L83.0 68.9L90.7 75.6L98.3 81.9L106.0 87.7L113.7 93.2L121.3 98.3L129.0 103.1L136.7 107.5L144.3 111.6L152.0 115.4L159.7 118.9L167.3 122.1L175.0 125.0L182.7 127.7L190.3 130.1L198.0 132.2L205.7 134.1L213.3 135.8L221.0 137.3L228.7 138.5L236.3 139.5L244.0 140.4L251.7 141.0L259.3 141.4L267.0 141.6L274.7 141.6L282.3 141.5L290.0 141.2L297.7 140.7L305.3 140.0L313.0 139.1L320.7 138.1L328.3 136.9L336.0 135.5L343.7 134.0L351.3 132.3L359.0 130.4L366.7 128.4L374.3 126.3L382.0 123.9L389.7 121.4L397.3 118.8L405.0 116.0L412.7 113.0L420.3 109.9L428.0 106.6L435.7 103.2L443.3 99.6L451.0 95.9L458.7 92.0L466.3 88.0L474.0 83.8L481.7 79.4L489.3 74.9L497.0 70.2L504.7 65.4L512.3 60.4L520.0 55.3" stroke="var(--accent)" stroke-width="2.4" fill="none"/><text x="150" y="58" text-anchor="start" font-weight="700">total error</text><text x="82" y="142" text-anchor="start">bias²</text><text x="474" y="150" text-anchor="start">variance</text><text x="528" y="198.1" text-anchor="start" class="mut">noise</text><text x="248.6" y="238" text-anchor="middle" font-weight="700">best</text><text x="300" y="255" text-anchor="middle" class="mut">model complexity →</text><text x="48" y="24" text-anchor="end" class="mut">error</text></svg>
+<figcaption>Bias falls while variance rises; their sum forms a valley. No model can push the noise line down.</figcaption>
+</figure>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Underfitting</th><th>Balanced</th><th>Overfitting</th></tr></thead><tbody><tr><td>Bias / variance</td><td>high / low</td><td>both reasonable</td><td>low / high</td></tr><tr><td>Training error</td><td>high</td><td>low</td><td>very low</td></tr><tr><td>Validation error</td><td>high</td><td>close to training</td><td>much higher than training</td></tr><tr><td>In KNN</td><td>very large K</td><td>K chosen by validation</td><td>K = 1</td></tr><tr><td>In a decision tree</td><td>a tree of 1–2 levels</td><td>a pruned tree</td><td>one example per leaf</td></tr></tbody></table></div>
+<h2 id="detect">Diagnosis and cure</h2>
+<p>You cannot tell from a single number whether a model overfits; you have to compare two errors. A training error of 2% with a validation error of 15% points to overfitting. With 14% and 15% the problem is underfitting: the model has not even learned the training data, and giving it more data will not help.</p>
+<ul><li><strong>Against overfitting:</strong> collect more training data; simplify the model (larger K, shallower tree, smaller network); remove irrelevant features; add a penalty for complexity (regularization); stop training early; choose hyperparameters by cross-validation.</li><li><strong>Against underfitting:</strong> choose a more flexible model; add more meaningful features; reduce the penalty; train longer.</li></ul>
+<h2 id="selection">Three principles of model selection</h2>
+<ul><li><strong>Ockham's razor:</strong> of two models with the same performance choose the simpler one. It is less likely to have reached that result by accident, and it is faster and easier to explain.</li><li><strong>No Free Lunch:</strong> averaged over <em>all</em> possible problems, no classifier is better than another. A method works well because its assumption suits the problem. So the answer to “which algorithm is best?” depends on the data we are talking about.</li><li><strong>Power according to the amount of data:</strong> try simple models first and move to stronger ones as the data grows.</li></ul>
+<p>The last principle matters especially for deep learning. With classical (shallow) methods we prepare the features ourselves; good features and a simple model can do well with little data. Deep networks work the features out of the raw data by themselves, but need many examples to do so. For a table of a few hundred rows a deep network is usually the wrong choice.</p>
+<div class="quiz" data-answer="2">
+<p>A model has a training error of 21% and a validation error of 22%. What should be done?</p>
+<ol>
+<li data-why="The two errors are close already: there is no variance problem and more data changes little.">Collect more training data</li>
+<li>Try a more flexible model or better features</li>
+<li data-why="That is done against overfitting; here it would raise the error further.">Simplify the model</li>
+</ol>
+<div class="explain">The training error is high too: the model cannot describe the pattern. This is high bias, and the cure is to give the model more power of expression.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>For polynomials of degree 1, 3, 5, 9 the training error is 40, 12, 9, 1 and the validation error 43, 15, 14, 38. (a) Which degree is chosen? (b) What is the diagnosis for 1 and for 9? (c) Why could 3 be defended as well as 5?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) 5, with the smallest validation error. (b) 1: both errors are high and close, underfitting (bias). 9: training 1, validation 38, overfitting (variance). (c) The difference between 15 and 14 could turn round with another split; when results are this close, the simpler model does the same job with fewer parameters.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>Sketch the training and validation error against the number of training examples, once for a model that overfits and once for one that underfits. In which case does collecting more data help?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>For the overfitting model the training error is low and the validation error high; with more data validation falls, training rises a little and the gap closes: data <strong>helps</strong>. For the underfitting one the two curves soon meet at a high level and stay flat: more data lets the same poor model make the same error, and the model has to become more flexible.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

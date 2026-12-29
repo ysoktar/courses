@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dikkat mekanizması · Yapay Öğrenme</title>
+<meta name="description" content="Her adımda girişin hangi parçasına bakılacağını öğrenmek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="attention">
+<main><div class="content">
+
+<h1>Dikkat mekanizması</h1>
+<p class="lead">Kodlayıcı–çözücü ağ, kırk kelimelik bir cümleyi çevirmeden önce tamamını okuyup <em>tek bir vektöre</em> sığdırır. Kısa cümlelerde bu yeter, uzunlarda baştaki kelimeler kaybolur. İnsan çevirmen ise yazdığı kelimeye göre dönüp cümlenin ilgili yerine bakar. Dikkat mekanizması ağa bu geri bakma olanağını verir.</p>
+<div class="callout goals"><ul>
+<li>Dikkat ağırlıklarını ve bağlam vektörünü hesaplamak</li>
+<li>Dikkatin neden gerekli olduğunu ve yararlarını açıklamak</li>
+<li>RNN ile dizi sınıflandırmada dikkati kullanmak</li>
+</ul></div>
+<h2 id="bottleneck">Darboğaz</h2>
+<p>Kodlayıcı RNN girdiyi okurken her kelime için bir gizli durum üretir: \(h_1, \dots, h_n\). Klasik yapıda çözücüye yalnız sonuncusu, \(h_n\) verilir. Cümle ne kadar uzun olursa olsun bütün bilgi, boyu sabit olan bu vektörden geçmek zorundadır; üstelik \(h_n\) en çok son kelimeleri yansıtır. Oysa ötekiler de hesaplanmıştı; onları atıyoruz.</p>
+<h2 id="mechanism">Mekanizma</h2>
+<p>Dikkat, çözücünün her adımında <em>bütün</em> kodlayıcı durumlarını kullanır, ama eşit ölçüde değil. \(s\) çözücünün o andaki durumu olsun:</p>
+<ol><li><strong>Puan:</strong> her \(h_i\) için “şu an ne kadar ilgili?” sorusuna bir sayı hesapla, \(e_i = \text{puan}(s, h_i)\). En basiti iç çarpımdır, \(s \cdot h_i\); küçük bir sinir ağı da olabilir ve ötekilerle birlikte eğitilir.</li><li><strong>Ağırlık:</strong> puanları softmax'tan geçir: \(\alpha_i = \frac{e^{e_i}}{\sum_j e^{e_j}}\). Toplamları 1 olur.</li><li><strong>Bağlam vektörü:</strong> durumların ağırlıklı ortalamasını al: \(\mathbf c = \sum_i \alpha_i h_i\).</li><li>Bir sonraki kelimeyi \(s\) ve \(\mathbf c\) ile birlikte tahmin et.</li></ol>
+<div class="callout example" data-label="Üç kelimelik girdi">
+<p>\(h_1 = (1, 0)\), \(h_2 = (0, 1)\), \(h_3 = (1, 1)\) ve \(s = (2, 0)\). Puanlar iç çarpımla \(2, 0, 2\). \(e^2 = 7,39\), \(e^0 = 1\); toplam 15,78. Ağırlıklar \((0,468;\, 0,063;\, 0,468)\). Bağlam vektörü:</p>
+\[\mathbf c = 0,468(1,0) + 0,063(0,1) + 0,468(1,1) = (0,937;\; 0,532)\]
+<p>\(s\) birinci bileşeni “sorduğu” için birinci bileşeni güçlü olan 1. ve 3. kelimeler öne çıktı.</p>
+</div>
+<div data-widget="attention"></div>
+<h2 id="benefits">Ne kazandırır?</h2>
+<ul><li>Uzun dizilerde başlangıçtaki bilgi kaybolmaz; çözücü her duruma doğrudan ulaşır.</li><li>Gradyan da aynı kısa yoldan geri döner, 30 adımı tek tek geçmek zorunda kalmaz. Bu, kaybolan gradyanı azaltır.</li><li>Ağırlıklara bakarak modelin bir kelimeyi üretirken nereye baktığını görebiliriz; bu, kararı biraz olsun yorumlanabilir yapar.</li></ul>
+<h2 id="classification">RNN ile dizi sınıflandırmada dikkat</h2>
+<p>Bir yorumun olumlu olup olmadığına karar vereceğiz. Çözücü yoktur, dolayısıyla \(s\) de yoktur. Onun yerine eğitimle öğrenilen sabit bir vektör \(u\) kullanılır; \(u\)'nun sorduğu soru “bu görev için hangi kelimeler önemli?”dir:</p>
+\[\alpha = \text{softmax}(u \cdot h_1, \dots, u \cdot h_n) \qquad \mathbf c = \sum_i \alpha_i h_i \qquad \hat y = \text{softmax}(W\mathbf c + b)\]
+<p>Son gizli durumu almak yalnız cümlenin sonuna, bütün durumların düz ortalamasını almak her kelimeye eşit bakar. Dikkat “harika” ya da “bozuldu” gibi kelimelere büyük, “ve” gibi kelimelere küçük ağırlık verir; ağırlıklar her cümle için yeniden hesaplanır.</p>
+<div class="quiz" data-answer="2">
+<p>Dikkat ağırlıkları (0,05; 0,9; 0,05) çıktı. Bağlam vektörü için ne söylenebilir?</p>
+<ol>
+<li data-why="Bunun için ağırlıkların hepsi 1/3 olmalıydı.">Üç durumun düz ortalamasıdır.</li>
+<li>\(h_2\)'ye çok yakındır.</li>
+<li data-why="Softmax hiçbir ağırlığı tam 0 yapmaz.">Yalnız \(h_2\)'dir, ötekiler hiç kullanılmamıştır.</li>
+</ol>
+<div class="explain">\(\mathbf c = 0,05h_1 + 0,9h_2 + 0,05h_3\). Model bu adımda neredeyse yalnız ikinci kelimeye bakıyor.</div>
+</div>
+<div data-widget="drill" data-topic="attention"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Puanlar (0, 0, 0) ise dikkat ağırlıkları nedir, bağlam vektörü neye eşittir? Puanlar (0, 0, 10) olursa?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Eşit puan → ağırlıklar \(\frac13\), bağlam gizli durumların düz ortalaması. (0, 0, 10): üçüncünün ağırlığı \(\frac{e^{10}}{e^{10} + 2} \approx 0,9999\); bağlam neredeyse \(h_3\)'ün kendisi. Dikkat, “hepsinin ortalaması” ile “tek birini seçmek” arasında öğrenilen bir ayardır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Uzun bir cümleyi çevirirken yalnız kodlayıcının son gizli durumunu kullanmak neden zorlanır? Dikkat, her çıktı kelimesinde neyi değiştirir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Bütün cümle sabit boyutlu tek bir vektöre sığdırılır; cümle uzadıkça baştaki ayrıntılar silinir. Dikkat varken kod çözücü her kelimede kodlayıcının bütün gizli durumlarına yeniden bakar ve o anda gerekli olana ağırlık verir; “kırmızı”yı üretirken kaynak cümledeki “red” öne çıkar. Bağlam vektörü artık her adımda farklıdır.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

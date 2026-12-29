@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boosting · Machine Learning</title>
+<meta name="description" content="Training weak models in sequence, each on the mistakes of the last.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="boosting">
+<main><div class="content">
+
+<h1>Boosting</h1>
+<p class="lead">In bagging the trees are trained side by side and know nothing of each other. In boosting they are trained in sequence, and each new model concentrates on the examples the earlier ones could not handle. In this way models that are each only a little better than a coin toss add up to a strong one.</p>
+<div class="callout goals"><ul>
+<li>compare bagging and boosting</li>
+<li>compute one round of AdaBoost by hand</li>
+<li>show how gradient boosting works on residuals</li>
+<li>compute the rates of a cascade of classifiers</li>
+</ul></div>
+<h2 id="compare">Bagging and boosting</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Bagging</th><th>Boosting</th></tr></thead><tbody><tr><td>Order of training</td><td>parallel, independent</td><td>sequential, each depends on the last</td></tr><tr><td>Base model</td><td>strong and unstable (deep tree)</td><td>weak (tree of 1–6 levels)</td></tr><tr><td>Weights of examples</td><td>equal, drawn at random</td><td>raised for the ones got wrong</td></tr><tr><td>Weights of votes</td><td>equal</td><td>a better model counts more</td></tr><tr><td>Mainly lowers</td><td>variance</td><td>bias</td></tr><tr><td>With too many models</td><td>the error stays constant</td><td>it can overfit</td></tr></tbody></table></div>
+<h2 id="adaboost">AdaBoost</h2>
+<p>The weak learner is usually a tree with a single question (a stump). The labels are −1 and +1.</p>
+<ol><li>Give every example the same weight: \(w_i = \frac1n\).</li><li>Find the stump with the smallest weighted error \(\varepsilon\) (the sum of the weights of the examples it gets wrong).</li><li>Give the stump a vote of weight \(\alpha = \frac12 \ln\frac{1-\varepsilon}{\varepsilon}\).</li><li>Multiply the weights of the wrong examples by \(e^{\alpha}\) and those of the right ones by \(e^{-\alpha}\); then divide so that they sum to 1.</li><li>Go back to step 2. The final decision is the weighted vote of the stumps: \(\operatorname{sign}\left(\sum_t \alpha_t h_t(x)\right)\).</li></ol>
+<div class="callout example" data-label="One round">
+<p>10 examples, each with weight 0.1. The best stump gets 3 wrong: \(\varepsilon = 0.3\).</p>
+\[\alpha = \tfrac12 \ln\tfrac{0.7}{0.3} = 0.424 \qquad e^{\alpha} = 1.528 \qquad e^{-\alpha} = 0.655\]
+<p>The wrong ones become \(0.1 \cdot 1.528 = 0.1528\), the right ones \(0.1 \cdot 0.655 = 0.0655\). The total is \(3 \cdot 0.1528 + 7 \cdot 0.0655 = 0.917\). After division: 0.167 for the wrong, 0.071 for the right ones.</p>
+<p>The three wrong examples now weigh exactly 0.5 together. This is no accident; the formula was chosen for it. With the new weights the old stump has an error of 0.5, no better than a coin toss, so the next stump has to find a different question.</p>
+</div>
+<p>The meaning of the formula for \(\alpha\): the vote grows as \(\varepsilon\) approaches zero, it is zero at \(\varepsilon = 0.5\), and negative for \(\varepsilon > 0.5\) (the opposite of what the stump says is used).</p>
+<div data-widget="adaboost"></div>
+<h2 id="gradient">Gradient boosting</h2>
+<p>Instead of reweighting examples, gradient boosting trains each new tree to predict the <strong>errors</strong> (residuals) of the model so far. For squared loss the residual is the negative gradient of the loss with respect to the prediction; that is where the name comes from. With another loss function the same method also works for classification.</p>
+<div class="callout example" data-label="Two rounds">
+<p>\(x = 1, 2, 3, 4\) and \(y = 4, 6, 12, 14\). The learning rate is \(\nu = 0.5\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>x = 1</th><th>x = 2</th><th>x = 3</th><th>x = 4</th></tr></thead><tbody><tr><td>First prediction: the mean</td><td>9</td><td>9</td><td>9</td><td>9</td></tr><tr><td>Residual y − prediction</td><td>−5</td><td>−3</td><td>3</td><td>5</td></tr><tr><td>Stump fitted to the residuals (x &lt; 2.5)</td><td>−4</td><td>−4</td><td>4</td><td>4</td></tr><tr><td>New prediction 9 + 0.5 · stump</td><td>7</td><td>7</td><td>11</td><td>11</td></tr><tr><td>New residual</td><td>−3</td><td>−1</td><td>1</td><td>3</td></tr></tbody></table></div>
+<p>The squared error fell from \(25 + 9 + 9 + 25 = 68\) to \(9 + 1 + 1 + 9 = 20\). The next tree learns the residuals −3, −1, 1, 3, and so on.</p>
+</div>
+<p>With a small \(\nu\) each tree corrects only a little; more trees are needed, but the model usually generalizes better. Unlike in bagging, the number of trees adds flexibility here, because every tree learns the remaining error and finally the noise. So the number of trees is chosen by the validation error. <strong>XGBoost</strong> is a fast implementation of this method with a regularization penalty, parallel computation and support for large data; LightGBM and CatBoost belong to the same family.</p>
+<h2 id="cascade">An application: finding faces with a cascade</h2>
+<p>The Viola–Jones face detector asks “is there a face here?” for tens of thousands of small windows of an image. For a window of 24 × 24 pixels more than 180,000 simple brightness features can be defined (is the eye region darker than the cheeks, for example). AdaBoost does two jobs at once here: as each round picks the best <em>single</em> feature it selects features, and by combining the chosen ones it builds the classifier.</p>
+<p>Almost none of the windows contains a face; computing 200 features for each would waste time. So the classifiers are arranged in a <strong>cascade</strong>: the first stage uses a few features to throw out what is clearly not a face, and only what passes goes on to the next, stricter stage. To count as a face a window has to pass all stages, so the rates are multiplied:</p>
+\[\text{10 stages:}\quad 0.99^{10} \approx 0.90 \;\text{(detection)} \qquad 0.30^{10} \approx 6 \cdot 10^{-6} \;\text{(false alarms)}\]
+<p>A false alarm rate of 30% for one stage looks bad; the product over ten stages is six in a million. For this every stage has to let almost all real faces through: with a detection rate of 0.95 instead of 0.99 per stage the total would fall to 0.60.</p>
+<div class="quiz" data-answer="3">
+<p>A stump in AdaBoost has a weighted error of 0.5. What is the weight of its vote?</p>
+<ol>
+<li data-why="ε and α are not the same: α = ½ ln((1−ε)/ε).">0.5</li>
+<li data-why="For that ε would have to be about 0.12.">1</li>
+<li>0</li>
+</ol>
+<div class="explain">\(\frac12\ln\frac{0.5}{0.5} = \frac12\ln 1 = 0\). The vote of a model that knows as much as a coin does not count.</div>
+</div>
+<div data-widget="drill" data-topic="boosting"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>2 of 8 equally weighted examples are wrong. Find α and the new weights, and check the total weight of the wrong ones. What would α say for ε = 0.5 and ε = 0.6?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>ε = 0.25; \(\alpha = \frac12\ln 3 \approx 0.549\). The wrong ones get \(\frac{0.5}{2} = 0.25\), the right ones \(\frac{0.5}{6} \approx 0.083\); the wrong ones add up to 0.5. ε = 0.5: α = 0, a model like a coin toss has no say. ε = 0.6: α is negative (−0.203), and the opposite of what the model says is used.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>In data with 10% wrong labels the validation error of AdaBoost rises after a while, that of a random forest does not. Why?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Examples with wrong labels are always “mistakes”, and their weight grows in every round; the later stumps struggle to get just these right and learn the noise. In a forest the trees do not look at each other's mistakes; wrong labels fall into some of the trees only and dissolve in the vote.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

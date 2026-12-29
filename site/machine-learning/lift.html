@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Puanlama ve kaldıraç · Yapay Öğrenme</title>
+<meta name="description" content="Müşterileri sıralamak ve kaç kişiye ulaşılacağına karar vermek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="lift">
+<main><div class="content">
+
+<h1>Puanlama ve kaldıraç</h1>
+<p class="lead">Bir mağazanın 80 000 müşterisi var ve basılı kupon göndermek istiyor. Kupon bastırıp yollamak 2 TL, kuponla alışveriş yapan bir müşteriden kazanç 30 TL. Herkese göndermek pahalı, kimseye göndermemek kazançsız. Bu durumda modelden beklediğimiz şey kesin bir evet/hayır değil, müşterileri alma olasılığına göre <em>sıralamasıdır</em>.</p>
+<div class="callout goals"><ul>
+<li>Sınıflandırıcıyı puanlayıcı olarak kullanmak</li>
+<li>Kaldıraç tablosunu kurmak ve eğrisini çizmek</li>
+<li>Maliyet ve kazanca göre kaç kişiye ulaşılacağına karar vermek</li>
+</ul></div>
+<h2 id="scoring">Puan ver, sırala, dilimlere böl</h2>
+<p>Olasılık üretebilen her sınıflandırıcı puanlayıcı olarak kullanılabilir. Lojistik regresyonun çıktısı zaten olasılıktır; karar ağacında örneğin düştüğü yapraktaki pozitif oranı puan sayılır. Test kümesindeki müşteriler puana göre büyükten küçüğe sıralanır ve eşit büyüklükte (genellikle 10) dilime bölünür. Sonra her dilimde kaç <em>gerçek</em> alıcı bulunduğuna bakılır.</p>
+<p>Test kümesinde 8000 müşteri olsun ve bunların 400'ü kuponla alışveriş yapmış olsun. Her dilimde 800 kişi vardır:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Dilim</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th></tr></thead><tbody><tr><td>Alıcı</td><td>150</td><td>90</td><td>56</td><td>36</td><td>24</td><td>16</td><td>12</td><td>8</td><td>5</td><td>3</td></tr><tr><td>Bütün alıcıların yüzdesi</td><td>37,5</td><td>22,5</td><td>14</td><td>9</td><td>6</td><td>4</td><td>3</td><td>2</td><td>1,25</td><td>0,75</td></tr><tr><td>Birikimli yüzde</td><td>37,5</td><td>60</td><td>74</td><td>83</td><td>89</td><td>93</td><td>96</td><td>98</td><td>99,25</td><td>100</td></tr></tbody></table></div>
+<p>Müşterileri rastgele sıralasaydık her dilime ortalama 40 alıcı düşerdi. İlk dilimde 150 var: model, en olası %10'luk grupta rastgele seçimin \(150/40 = 3,75\) katı alıcı topluyor. Bu orana <strong>kaldıraç</strong> (lift) denir. Birikimli yüzdeyi çizdiğimizde rastgele seçim köşegeni, iyi bir model ise köşegenin üstünde hızla yükselen bir eğriyi verir: müşterilerin %30'una ulaşarak alıcıların %74'üne ulaşırız.</p>
+<h2 id="decision">Nerede durmalı?</h2>
+<p>Bir dilime kupon göndermenin maliyeti \(800 \cdot 2 = 1600\) TL'dir. Bir dilimin kendini ödemesi için en az \(1600 / 30 \approx 54\) alıcı gerekir. Üçüncü dilimde 56 alıcı var, kıl payı kazandırır; dördüncüde 36 var, zarar ettirir. Demek ki ilk üç dilime gönderilir:</p>
+\[\text{kazanç} = (150 + 90 + 56) \cdot 30 - 3 \cdot 1600 = 8880 - 4800 = 4080 \text{ TL}\]
+<p>Herkese gönderseydik \(400 \cdot 30 - 8000 \cdot 2 = -4000\) TL, yani zarar ederdik. Aynı model, aynı müşteriler; fark yalnız nerede durduğumuzdur. Karar kuralı tek bir müşteri için de yazılabilir: alma olasılığı \(2 / 30 = 0,067\)'den büyük olan herkese gönderin. 0,5 eşiği burada yanlış olurdu, çünkü kaçırılan bir alıcı, boşa giden bir kupondan 15 kat pahalıdır.</p>
+<div data-widget="lift"></div>
+<div class="quiz" data-answer="1">
+<p>Kupon maliyeti 2 TL'den 1 TL'ye düşerse ne yapılmalıdır?</p>
+<ol>
+<li>4. dilime de gönderilmeli</li>
+<li data-why="Maliyet düşünce daha çok dilim kendini öder, daha az değil.">Yalnız ilk dilime gönderilmeli</li>
+<li data-why="Sıralama değişmez; yalnız duracağımız yer değişir.">Modeli yeniden eğitmek gerekir</li>
+</ol>
+<div class="explain">Bir dilimin maliyeti 800 TL olur, kendini ödemesi için 800 / 30 ≈ 27 alıcı yeter. 4. dilimde 36 alıcı var, 5. dilimde ise 24.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>10 000 abonenin 300'ü iptal edecek. Modelin en yüksek puan verdiği 1000 kişide 150 iptalci var. Lift'i bulun. Arama 4 lira, vazgeçirilen abone 100 lira kazandırıyor ve aranan iptalcilerin beşte biri vazgeçiyorsa bu 1000 kişiyi aramak kârlı mı?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Lift \(= (150/1000)/(300/10\,000) = 0,15/0,03 = 5\). Kazanç \(150 \cdot \frac15 \cdot 100 = 3000\), maliyet 4000: <strong>zarar 1000 lira</strong>. Yüksek lift tek başına yetmez. Daha küçük, daha yoğun bir dilim kârlı olabilir: başabaş için iptalci oranı \(4/(0,2 \cdot 100) = \%20\) olmalı.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Bütün müşterilere ulaşılırsa lift neden her model için 1'dir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Herkes seçilince seçilen dilimdeki alıcı oranı, genel alıcı oranının kendisidir. Model yalnız sıralar; sıranın tamamını almak sıralamayı işe yaramaz kılar. Bu yüzden lift hep “ilk %k'de” diye söylenir.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

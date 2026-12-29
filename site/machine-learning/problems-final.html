@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Final problemleri · Yapay Öğrenme</title>
+<meta name="description" content="Ağ tasarımı, evrişim, kümeleme ve kavram soruları, çözümleriyle.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="problems-final">
+<main><div class="content">
+
+<h1>Açık uçlu sorular: final</h1>
+<p class="lead">24–49. konulardan otuz bir soru: ağ tasarımı, elle ileri ve geri geçiş, evrişim, K-means, dendrogram, SVM ve açıklama soruları. Çizim isteyen yerlerde ağı gerçekten çizin; ağırlıkları ve eşikleri üzerine yazmadan çözüm tamamlanmış sayılmaz.</p>
+<h2 id="networks">Sinir ağları</h2>
+<div class="problem">
+<h3>1. Noktaları ayıran ağ</h3>
+<p>Sınıf 1: (1, 1), (2, 2). Sınıf 0: (0, 4), (4, 0), (5, 3), (3, 5). Gizli katmanı işaret (±1), çıkışı basamak (0/1) olan bir ağ tasarlayın. Ağı çizin, bütün parametreleri yazın ve en az üç noktada denetleyin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Önce noktaları çizin. 1'ler köşegenin üzerinde ve orijine yakın, 0'lar daha uzakta: 1'lerde \(x_1 + x_2\) 2 ve 4, 0'larda 4, 4, 8, 8. (2, 2) ile (0, 4) aynı toplamı verdiği için tek doğru \(x_1 + x_2 = c\) yetmez. 0'ların hepsinde koordinatlardan biri en az 3'tür; 1'lerde hiçbiri 2'yi geçmez. Demek ki \(x_1 = 2,5\) ve \(x_2 = 2,5\) doğruları yeter: (0, 4) için \(x_2 > 2,5\), (4, 0) için \(x_1 > 2,5\), (5, 3) ile (3, 5) için ikisi de sağlanır.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Nöron</th><th>\(w_0\)</th><th>\(w_1\)</th><th>\(w_2\)</th><th>+1 olduğu yer</th></tr></thead><tbody><tr><td>\(h_1\) (işaret)</td><td>2,5</td><td>−1</td><td>0</td><td>\(x_1 < 2,5\)</td></tr><tr><td>\(h_2\) (işaret)</td><td>2,5</td><td>0</td><td>−1</td><td>\(x_2 < 2,5\)</td></tr><tr><td>y (basamak)</td><td>−1</td><td>1</td><td>1</td><td>ikisi de +1</td></tr></tbody></table></div>
+<p>Çıkış iki ±1 girdinin VE'sidir: eşik \(m - 1 = 1\), yani eğilim −1. Denetim: (2, 2): (+1, +1), \(1 + 1 - 1 = 1 > 0\) → 1. (0, 4): (+1, −1), toplam −1 → 0. (5, 3): (−1, −1), toplam −3 → 0. Başka doğrular da çözüm olabilir; önemli olan altı noktanın da doğru çıkmasıdır.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>2. Üç mantık ifadesi</h3>
+<p>Girdiler 0/1, bütün nöronlar basamak. Her ifade için ağı çizin, ağırlıkları ve eşikleri yazın: (a) \((\neg x_1 \wedge x_2) \wedge (x_3 \vee \neg x_4)\), (b) \(x_1 \vee (\neg x_2 \wedge x_3 \wedge x_4) \vee \neg x_5\), (c) \(\neg x_1 \wedge (x_2 \vee \neg x_3 \vee x_4) \wedge (\neg x_5 \vee \neg x_6)\).</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Kural: düz girdi +1, değillenmiş −1; VE'nin eşiği \(p - 0,5\), VEYA'nınki \(0,5 - q\) (\(p\) düz, \(q\) değillenmiş).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Gizli nöronlar</th><th>Çıkış</th></tr></thead><tbody><tr><td>(a)</td><td>\(h_1 = x_3 \vee \neg x_4\): \((1, -1)\), \(T = -0,5\)</td><td>\(\neg x_1 \wedge x_2 \wedge h_1\): \((-1, 1, 1)\), \(T = 1,5\)</td></tr><tr><td>(b)</td><td>\(h_1 = \neg x_2 \wedge x_3 \wedge x_4\): \((-1, 1, 1)\), \(T = 1,5\)</td><td>\(x_1 \vee h_1 \vee \neg x_5\): \((1, 1, -1)\), \(T = -0,5\)</td></tr><tr><td>(c)</td><td>\(h_1\): \((1, -1, 1)\), \(T = -0,5\); \(\;h_2 = \neg x_5 \vee \neg x_6\): \((-1, -1)\), \(T = -1,5\)</td><td>\(\neg x_1 \wedge h_1 \wedge h_2\): \((-1, 1, 1)\), \(T = 1,5\)</td></tr></tbody></table></div>
+<p>(a)'da parantezin gereksiz olduğuna dikkat edin: VE'lerin iç içe yazılması bir şey değiştirmez, hepsi çıkış nöronunda toplanır. Girdiden çıkışa atlayan oklar istenmiyorsa (\(x_1\), \(x_2\) gibi) değişkeni aynen geçiren bir gizli nöron ekleyin: \(w = 1\), \(T = 0,5\). (a)'yı \(x = (0, 1, 0, 1)\) ile deneyin: \(h_1\): \(0 - 1 = -1 < -0,5\) → 0; çıkış: \(0 + 1 + 0 = 1 < 1,5\) → 0. Doğru, çünkü ikinci parantez sağlanmıyor.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>3. Üç doğru, iki bölge</h3>
+<p>Köşeleri (0, 0), (6, 0) ve (0, 6) olan üçgenin kenarları uzatılıp doğru yapılıyor. Ağ yalnız şu iki bölgede 1 versin: R₁ = üçgenin içi, R₂ = \(x_1 < 0\) ve \(x_2 < 0\) olan yer. İlk gizli katman işaret, sonrakiler basamak. (a) Ağı iki gizli katmanla kurun. (b) Tek gizli katman yeter mi?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Doğrular: \(h_1 = \text{sign}(x_1)\), \(h_2 = \text{sign}(x_2)\), \(h_3 = \text{sign}(6 - x_1 - x_2)\). Bölgelerin kodları: R₁ = (+, +, +), R₂ = (−, −, +).</p>
+<ul><li>\(g_1\) (R₁): \((1, 1, 1)\), \(T = 3 - 1 = 2\)</li><li>\(g_2\) (R₂): \((-1, -1, 1)\), \(T = 2\); \(x_1 < 0\) ve \(x_2 < 0\) iken \(h_3\) zaten hep +1'dir, bu yüzden \((-1, -1, 0)\), \(T = 1\) de olur</li><li>y (VEYA, artık girdiler 0/1): \((1, 1)\), \(T = 0,5\)</li></ul>
+<p>Denetim: (1, 1) → (+, +, +) → \(g_1 = 1\) → 1. (−1, −2) → (−, −, +) → \(g_2\): \(1 + 1 + 1 = 3 > 2\) → 1. (−1, 3) → (−, +, +) → \(g_1\): 1, \(g_2\): 1; ikisi de 2'yi geçmez → 0.</p>
+<p>(b) Bu üç nöronla hayır. (+, +) ve (−, −) kodları 1, (+, −) ve (−, +) kodları 0 istiyor (\(h_3 = +1\) iken); bu XOR'un kendisidir ve tek bir çıkış nöronu bunu ayıramaz.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>4. Tam üç tanesi</h3>
+<p>Beş girdi 0/1. Ağ, tam üç girdi 1 olduğunda 1, öteki bütün durumlarda 0 versin. (a) Bütün nöronlar basamak. (b) Gizli katman işaret, çıkış basamak. (c) N girdi ve K için genelleyin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>“Tam üç” = “en az üç” ve “en az dört değil”. \(h_1\): bütün ağırlıklar 1, \(T = 2,5\); \(h_2\): bütün ağırlıklar 1, \(T = 3,5\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>1'lerin sayısı</th><th>0–2</th><th>3</th><th>4–5</th></tr></thead><tbody><tr><td>(a) basamak: \((h_1, h_2)\), \(h_1 - h_2\)</td><td>(0, 0), 0</td><td>(1, 0), <strong>1</strong></td><td>(1, 1), 0</td></tr><tr><td>(b) işaret: \((h_1, h_2)\), \(h_1 - h_2\)</td><td>(−1, −1), 0</td><td>(1, −1), <strong>2</strong></td><td>(1, 1), 0</td></tr></tbody></table></div>
+<p>İki durumda da çıkışın ağırlıkları \((1, -1)\)'dir. Eşik (a)'da 0 ile 1'in ortası 0,5, (b)'de 0 ile 2'nin ortası 1. (c) Yalnız gizli eşikler değişir: \(K - 0,5\) ve \(K + 0,5\). Girdi sayısı N, ağırlık sayısını artırır ama yapıyı değiştirmez.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>5. Bir ileri, bir geri geçiş</h3>
+<p>2–2–1 ağda bütün aktivasyonlar sigmoid, \(L = \frac12(o - y)^2\). \(h_1\)'in ağırlıkları (eğilim, \(x_1\), \(x_2\)) = (0,1, 0,3, −0,2), \(h_2\)'ninkiler (−0,2, 0,1, 0,4), çıkışınkiler (eğilim, \(h_1\), \(h_2\)) = (0,2, 0,5, −0,3). Girdi (1, 2), hedef 0, \(\eta = 0,5\). (a) İleri geçişi yapın. (b) δ'ları bulun. (c) \(h_1 \to o\) ve \(x_2 \to h_2\) ağırlıklarının yeni değerlerini hesaplayın. (d) Geri yayılım neden her ağırlığın türevini ayrı ayrı hesaplamaktan ucuzdur?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) \(z_1 = 0,1 + 0,3 - 0,4 = 0\), \(h_1 = 0,5\); \(z_2 = -0,2 + 0,1 + 0,8 = 0,7\), \(h_2 \approx 0,668\); \(z_o = 0,2 + 0,25 - 0,200 \approx 0,250\), \(o \approx 0,562\); \(L \approx 0,158\).</p>
+<p>(b) \(\delta_o = (o - y)\,o(1 - o) = 0,562 \cdot 0,562 \cdot 0,438 \approx 0,1384\). \(\delta_1 = h_1(1 - h_1) \cdot 0,5 \cdot \delta_o \approx 0,0173\); \(\delta_2 = 0,668 \cdot 0,332 \cdot (-0,3) \cdot 0,1384 \approx -0,0092\).</p>
+<p>(c) \(h_1 \to o\): \(0,5 - 0,5 \cdot 0,1384 \cdot 0,5 \approx 0,465\). \(x_2 \to h_2\): \(0,4 - 0,5 \cdot (-0,0092) \cdot 2 \approx 0,409\). Çıktı çok büyüktü; \(h_1\)'in olumlu katkısı azaldı, \(h_2\)'nin olumsuz katkısı artacak biçimde \(h_2\) büyüyor. İkisi de \(o\)'yu düşürür.</p>
+<p>(d) Bir nöronun δ'sı, ona gelen bütün ağırlıkların türevinde ortaktır ve bir önceki katmanın δ'larında yeniden kullanılır. Bu yüzden tek bir geri geçiş bütün türevleri verir; maliyeti kabaca bir ileri geçiş kadardır. Ağırlıkları tek tek oynatıp kaybı ölçmek, ağırlık sayısı kadar ileri geçiş isterdi.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>6. Aktivasyonları karşılaştırmak</h3>
+<p>(a) İşaret fonksiyonu yerine tanh kullanmanın iki nedenini yazın. (b) ReLU ile tanh'ın grafiklerini çizin ve değer aralıklarını yazın. (c) ReLU'nun tanh'a göre bir üstünlüğünü ve bir zayıflığını açıklayın. (d) Hangisini nerede kullanırsınız?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) tanh'ın türevi vardır ve hiçbir yerde sıfır değildir; işaretin türevi 0'dır, gradyan inişi hiçbir ağırlığı değiştiremez. tanh ayrıca −1 ile 1 arasında bütün değerleri verir: “az” ile “çok”u ayırır, işaret her ikisine de 1 der.</p>
+<p>(b) ReLU: \(z \le 0\) için yatay eksen, \(z > 0\) için 45°'lik doğru; aralık \([0, \infty)\). tanh: orijinden geçen S biçimli eğri, uçlarda −1 ve 1'e yaslanır; aralık \((-1, 1)\).</p>
+<p>(c) Üstünlük: artı tarafta türevi hep 1'dir, derin ağda gradyan küçülmez (hesabı da ucuzdur). tanh'ın türevi uçlarda 0'a iner. Zayıflık: eksi tarafta türevi 0'dır; toplamı bütün örneklerde eksi kalan bir nöron bir daha hiç değişmez (“ölü ReLU”). (d) Derin ağların ve CNN'lerin gizli katmanlarında ReLU; çıktının −1 ile 1 arasında kalması gereken yerlerde, örneğin RNN'nin gizli durumunda, tanh.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>7. Dört haber türü ve softmax</h3>
+<p>Bir ağ haberleri spor, ekonomi, sanat ve bilim olarak ayıracak. (a) “Sanat” etiketini one-hot yazın. Neden 3 yazmıyoruz? (b) Üç sınıflı küçük bir örnekte puanlar (1, 3, 2). Softmax olasılıklarını bulun. (c) Doğru sınıf ikinciyse ve üçüncüyse çapraz entropi kaybı? (d) Puanları toplama bölmek yerine neden üstel kullanılır?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) (0, 0, 1, 0). 3 yazmak “sanat ekonomiden bir fazla” demek olurdu; ağ, bilimi 4 yerine 3 bulduğunda sporu 3 bulmasından daha az cezalandırılırdı. Oysa sınıfların sırası yok. (b) \(e^1, e^3, e^2 \approx 2,72,\ 20,09,\ 7,39\); toplam 30,19. Olasılıklar 0,090, 0,665, 0,245. (c) \(-\ln 0,665 \approx 0,41\); \(-\ln 0,245 \approx 1,41\).</p>
+<p>(d) Puanlar eksi olabilir; o zaman paylar eksi çıkar ya da toplam sıfır olur. Üstel her sayıyı artı yapar, sırayı korur ve en büyük puanı öne çıkarır. Çapraz entropiyle birlikte kullanıldığında çıkıştaki gradyan da çok yalındır: olasılık − etiket.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>8. Derin ağın dört derdi</h3>
+<p>(a) 20 katmanlı, sigmoidli bir ağda ilk katmanların neden öğrenmediğini sayılarla gösterin ve üç çare yazın. (b) Erken durdurmanın adımlarını yazın; hangi ağırlıklar saklanır? (c) Dropout eğitimde ve testte ne yapar, neden işe yarar? (d) Batch normalization nedir, ne kazandırır?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Geri geçişte her katmanda gradyan, sigmoidin türeviyle (en çok 0,25) çarpılır. Ağırlıklar 1 civarındaysa 20 katman sonra çarpan en çok \(0,25^{20} \approx 10^{-12}\)'dir: ilk ağırlıklar yerinden kıpırdamaz. Çareler: ReLU, kısa yol bağlantıları (gradyana çarpılmadan geçen bir yol açar), batch normalization ve uygun başlangıç ağırlıkları.</p>
+<p>(b) Her epoch'tan sonra doğrulama kaybını ölç; en iyisiyse ağırlıkları kaydet; sabır sayısı kadar epoch boyunca iyileşme olmazsa dur ve <em>kaydedilen en iyi</em> ağırlıklara dön. Son epoch'un ağırlıkları kullanılmaz, çünkü o sırada aşırı öğrenme başlamıştır. Epoch sayısını ayrıca aramak da gerekmez.</p>
+<p>(c) Eğitimde her adımda nöronların p kadarı rastgele kapatılır; testte hepsi açıktır ve çıktılar eğitimdeki ortalamayla aynı ölçeğe getirilir. Hiçbir nöron belli bir komşusuna güvenemez, bilgi yayılır; sonuç, çok sayıda küçük ağın ortalamasına benzer ve varyans düşer.</p>
+<p>(d) Bir katmanın değerleri, o yığının ortalaması ve standart sapmasıyla ölçeklenir; ardından öğrenilen iki sayıyla (γ, β) yeniden ölçeklenip kaydırılır. Katmanlara gelen değerler sürekli yer değiştirmediği için daha büyük adımla, daha hızlı eğitim yapılabilir.</p>
+</div></details>
+</div>
+<h2 id="images">Görüntü ve video</h2>
+<div class="problem">
+<h3>9. Bir boyutlu evrişim, üç dolgu</h3>
+<p>Dizi 3, 1, 4, 1, 5, 9, 2; filtre (1, 0, −1), çevrilmeden uygulanıyor. Çıktıyı (a) dolgu yok, adım 1; (b) çıktı girdiyle aynı uzunlukta olacak biçimde sıfır dolgu, adım 1; (c) aynı dolgu, adım 2 için bulun. (d) Bu filtre neye tepki verir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) \(3 - 4,\ 1 - 1,\ 4 - 5,\ 1 - 9,\ 5 - 2\) → <strong>−1, 0, −1, −8, 3</strong> (uzunluk \(7 - 3 + 1 = 5\)).</p>
+<p>(b) Her iki uca bir sıfır: 0, 3, 1, 4, 1, 5, 9, 2, 0. Başa \(0 - 1 = -1\), sona \(9 - 0 = 9\) eklenir: <strong>−1, −1, 0, −1, −8, 3, 9</strong>. (c) (b)'nin birer atlanmış hâli: <strong>−1, 0, −8, 9</strong>; uzunluk \(\lfloor (7 - 3 + 2)/2 \rfloor + 1 = 4\).</p>
+<p>(d) Soldaki ile sağdaki komşunun farkına: dizi yükseliyorsa eksi, düşüyorsa artı, düzse 0 verir. En büyük tepki (−8) 1'den 9'a sıçrama çevresindedir. (b)'nin sonundaki 9 ise gerçek bir düşüş değil, dolgu sıfırının etkisidir.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>10. Bulanıklaştırmak ve kenar bulmak</h3>
+<p>Bir görüntünün her satırı 2, 2, 2, 8, 8. İki filtre: A = her elemanı 1/9 olan 3 × 3, B = her satırı (−1, 0, 1) olan 3 × 3. (a) Dolgusuz, adım 1 ile ikisinin de çıktı satırını bulun. (b) Hangisi alçak, hangisi yüksek geçirendir? Nereden anlarsınız? (c) Birer kullanım yazın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) A: \(\frac{3(2+2+2)}{9} = 2\), \(\frac{3(2 + 2 + 8)}{9} = 4\), \(\frac{3(2 + 8 + 8)}{9} = 6\) → <strong>2, 4, 6</strong>. B: \(3(2 - 2) = 0\), \(3(8 - 2) = 18\), \(18\) → <strong>0, 18, 18</strong>.</p>
+<p>(b) A alçak geçirendir: keskin sıçramayı 2, 4, 6 diye yumuşattı. Elemanlarının toplamı 1'dir, düz bölgeyi olduğu gibi bırakır. B yüksek geçirendir: elemanlarının toplamı 0 olduğundan düz bölgede 0, değişim olan yerde büyük değer verir. (c) A: gürültü azaltmak. B: dikey kenarları bulmak.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>11. Katmanın boyutları</h3>
+<p>96 × 96 × 8'lik girdiye 32 tane 5 × 3 filtre uygulanıyor; adım (2, 2), dolgu (1, 1). (a) Çıktının boyutunu, ağırlık ve eğilim sayılarını bulun. (b) Aynı girdiyi aynı sayıda çıktıya tam bağlı katmanla bağlamak kaç ağırlık isterdi? (c) Bu fark, evrişimin hangi iki varsayımından gelir? (d) Bu varsayımlar hangi veride yanlış olurdu?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Yükseklik \(\lfloor (96 - 5 + 2)/2 \rfloor + 1 = 47\), genişlik \(\lfloor (96 - 3 + 2)/2 \rfloor + 1 = 48\): <strong>47 × 48 × 32</strong>. Bir filtre \(5 \cdot 3 \cdot 8 = 120\) ağırlık; toplam \(120 \cdot 32 = 3840\) ağırlık ve 32 eğilim.</p>
+<p>(b) \(73\,728 \cdot 72\,192 \approx 5,3\) milyar. (c) <strong>Yerellik:</strong> bir özelliği anlamak için yakın pikseller yeter. <strong>Ağırlık paylaşımı:</strong> bir kenar sol üstte de sağ altta da aynı filtreyle bulunur. (d) Sütunların sırasının anlamı olmadığı bir tabloda (yaş, gelir, şehir): komşu sütunların birbiriyle ilgisi yoktur ve aynı ağırlığı yaşa da gelire de uygulamak anlamsızdır.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>12. Az sayıda röntgenle çalışmak</h3>
+<p>900 röntgenle kırık bulan bir ağ isteniyor. Elinizde günlük fotoğraflarla eğitilmiş bir CNN var. (a) Aktarımlı öğrenmeyi adımlarıyla anlatın; sıfırdan eğitmekten farkı ne? (b) Kedi ve araba fotoğrafları röntgende neden işe yarar? (c) Aynı ağ, etiketsiz fotoğraflar arasında benzerlerini bulmak için nasıl kullanılır?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Hazır ağın son sınıflandırma katmanı atılır, yerine “kırık / sağlam” katmanı konur. Önce öteki katmanlar dondurulup yalnız yeni katman eğitilir; veri yeterse sonra son birkaç blok da küçük bir öğrenme oranıyla eğitilir (ince ayar). Sıfırdan eğitimde ağırlıklar rastgele başlar ve milyonlarca parametreyi 900 örnekle bulmak gerekir; sonuç büyük olasılıkla ezberdir.</p>
+<p>(b) İlk katmanlar kenar, doku, köşe gibi her görüntüde bulunan desenleri tanır; bunlar kırık çizgisi için de gereklidir. Yalnız son katmanlar kedilere özgüdür ve onlar değiştirilir.</p>
+<p>(c) Son katmandan önceki vektör alınır; bu, görüntünün gömmesidir. Her fotoğraf için bu vektör saklanır, yeni fotoğrafa en yakın vektörler (kosinüs ya da Öklid) aranır. Etiket gerekmez.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>13. Üç video modeli</h3>
+<p>(a) “Kapıyı açıyor” ile “kapıyı kapatıyor” videolarını ayırmak neden tek kareyle olmaz? (b) CNN tabanlı üç video modelini girdileri, blokları ve bağlantılarıyla çizin. (c) Optik akış nedir ve neden ayrı bir kolda verilir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Aradaki kareler iki videoda da aynıdır; fark karelerin sırasındadır. Tek kare zamanı taşımaz.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Model</th><th>Girdi</th><th>Bağlantı</th></tr></thead><tbody><tr><td>3B CNN</td><td>art arda 16 kare</td><td>3B evrişim blokları → tam bağlı → softmax</td></tr><tr><td>İki kollu</td><td>bir RGB kare + optik akış haritaları</td><td>iki ayrı 2B CNN → sonuçlar birleştirilir → softmax</td></tr><tr><td>CNN + LSTM</td><td>videodan seçilmiş kareler</td><td>her kareye aynı CNN → vektörler → LSTM → softmax</td></tr></tbody></table></div>
+<p>(c) Ardışık iki kare arasında her pikselin hangi yöne ne kadar kaydığını veren iki kanallı haritadır (yatay ve dikey yer değiştirme). Görünüş (“bir kapı var”) ile hareket (“kol öne gidiyor”) farklı türden bilgilerdir; ayrı kollar her birini ayrı öğrenir. Böylece ağın hareketi piksellerden kendi başına keşfetmesi de gerekmez.</p>
+</div></details>
+</div>
+<h2 id="sequences">Diziler ve kelimeler</h2>
+<div class="problem">
+<h3>14. RNN'yi elle açmak</h3>
+<p>\(h_t = \tanh(0,8x_t + 0,5h_{t-1})\), \(h_0 = 0\), girdi 1, 0, −1. (a) Üç gizli durumu hesaplayın. (b) \(x_2 = 0\) olduğu hâlde \(h_2\) neden sıfır değil? (c) Zamanda geri yayılımı (BPTT) anlatın; olağan geri yayılımdan farkı nedir? (d) Gradyan kırpma neyi çözer, neyi çözmez? (e) Çift yönlü RNN ne ekler, ne zaman kullanılamaz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) \(h_1 = \tanh 0,8 \approx 0,664\); \(h_2 = \tanh(0 + 0,332) \approx 0,320\); \(h_3 = \tanh(-0,8 + 0,160) \approx -0,565\). (b) Gizli durum, ilk girdinin izini \(0,5h_1\) üzerinden taşır; ağın belleği budur.</p>
+<p>(c) Ağ zaman boyunca açılır: her adım bir katman gibi yazılır. Kayıp hesaplanır, δ'lar son adımdan ilk adıma taşınır. Farkı, bütün adımların <em>aynı</em> ağırlıkları kullanmasıdır: bir ağırlığın gradyanı, her adımdaki katkılarının toplamıdır. Uzun dizide aynı \(W_h\) defalarca çarpıldığından gradyan söner ya da patlar.</p>
+<p>(d) Gradyanın uzunluğu bir sınırı aşarsa, yönü korunarak sınıra indirilir; patlayan gradyanın ağırlıkları bir adımda fırlatması önlenir. Sönen gradyana yaramaz: küçük bir sayıyı kırpmak onu büyütmez; bunun çaresi LSTM ya da GRU'dur. (e) Diziyi bir kez baştan, bir kez sondan okuyup iki gizli durumu birleştirir; böylece bir kelime, ardından gelenlerle birlikte anlaşılır. Gelecek henüz bilinmiyorsa (canlı tahmin, sıradaki kelime) kullanılamaz.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>15. Kapıları açıp kapamak</h3>
+<p>(a) LSTM'nin üç kapısını ve görevlerini yazın; bir kapı bilgiyi nasıl tutar ya da atar? (b) \(c_{t-1} = 1,2\), \(f = 0,9\), \(i = 0,3\), \(g = -0,6\), \(o = 0,5\) için \(c_t\) ve \(h_t\)? (c) Bu yapı sönen gradyanı nasıl azaltır? (d) GRU'nun LSTM'den farkını, bir üstünlüğünü ve bir zayıflığını yazın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Unutma kapısı eski belleğin ne kadarının kalacağını, girdi kapısı yeni içeriğin ne kadarının yazılacağını, çıktı kapısı belleğin ne kadarının gizli duruma geçeceğini belirler. Her biri \(x_t\) ile \(h_{t-1}\)'e bakan bir sigmoiddir: 0–1 arası sayılar üretir ve bilgiyle eleman eleman çarpılır. 0 siler, 1 aynen geçirir.</p>
+<p>(b) \(c_t = 0,9 \cdot 1,2 + 0,3 \cdot (-0,6) = 1,08 - 0,18 = 0,9\); \(h_t = 0,5\tanh 0,9 \approx 0,358\).</p>
+<p>(c) Bellek toplama ile ilerler: gradyan bir adımdan öncekine giderken yaklaşık \(f\) ile çarpılır, tanh'ın türevi ve ağırlık matrisiyle değil. Ağ \(f\)'yi 1'e yakın tutmayı öğrenirse gradyan onlarca adım boyunca kaybolmaz. (d) GRU'da ayrı bir hücre durumu yoktur ve iki kapı (güncelleme, sıfırlama) vardır. Parametresi daha azdır: az veriyle ve daha hızlı eğitilir. Buna karşılık ne kadar unutacağı ile ne kadar yazacağı aynı kapıya bağlıdır; uzun ve karmaşık dizilerde LSTM'nin ayrı kapıları daha esnektir.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>16. Dikkat ile cümle sınıflandırmak</h3>
+<p>Bir RNN üç kelimelik bir yorum için \(h_1 = (1, 0)\), \(h_2 = (0, 2)\), \(h_3 = (1, 1)\) üretti. Sorgu \(q = (1, 1)\). (a) İç çarpım puanlarını, dikkat ağırlıklarını ve bağlam vektörünü bulun. (b) Yalnız son gizli durumu kullanmaya göre ne kazanıldı? (c) Bu bağlam vektörüyle sınıflandırmayı nasıl bitirirsiniz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Puanlar 1, 2, 2. \(e^1, e^2, e^2 \approx 2,72,\ 7,39,\ 7,39\), toplam 17,50; ağırlıklar 0,155, 0,422, 0,422. Bağlam: \(0,155(1, 0) + 0,422(0, 2) + 0,422(1, 1) \approx (0,578,\ 1,267)\).</p>
+<p>(b) Uzun bir yorumda baştaki “berbat” kelimesi son gizli duruma gelene kadar silikleşir. Dikkat her kelimenin gizli durumuna doğrudan ulaşır ve önemli olana büyük ağırlık verir; gradyan da kısa yoldan döner. Ağırlıklar ayrıca kararın hangi kelimelere dayandığını gösterir. (c) Bağlam vektörü tam bağlı bir katmandan ve softmax'tan geçirilir; \(q\) da öteki ağırlıklarla birlikte eğitilir.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>17. Kelimeleri vektöre çevirmek</h3>
+<p>Cümle: “yağmur dinince çocuklar yine parka koştu”. (a) Pencere 1 (sağda ve solda bir komşu) ile skip-gram'ın (girdi, etiket) çiftlerini yazın. (b) Modelin katmanlarını ve eğitimden sonra neyin saklandığını anlatın. (c) Gömmeler one-hot'ın hangi iki sınırını aşar? (d) “Paris − Fransa + İtalya ≈ Roma” ne söyler?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) (yağmur, dinince), (dinince, yağmur), (dinince, çocuklar), (çocuklar, dinince), (çocuklar, yine), (yine, çocuklar), (yine, parka), (parka, yine), (parka, koştu), (koştu, parka): \(2 \cdot 5 = 10\) çift.</p>
+<p>(b) Girdi, kelimenin one-hot vektörüdür (sözlük boyutu V). Aktivasyonsuz bir gizli katman (boyutu D, örneğin 300) ve V sınıflı softmax vardır; ağ komşu kelimeyi tahmin etmeyi öğrenir. Eğitimden sonra çıkış katmanı atılır, girdi–gizli ağırlık matrisi (V × D) saklanır: her satırı bir kelimenin gömmesidir.</p>
+<p>(c) One-hot vektörler on binlerce boyutludur ve bütün kelimeler birbirine eşit uzaklıktadır. Gömme birkaç yüz boyutludur ve benzer yerlerde geçen kelimeler (kedi, köpek) yakın düşer. (d) “Ülkeden başkente” farkı, farklı ülkelerde yaklaşık aynı yöne karşılık gelir: uzayda ilişkiler doğrultu olarak kodlanmıştır. İşlem tam Roma'yı vermez, en yakın kelime Roma çıkar.</p>
+</div></details>
+</div>
+<h2 id="rewards">Pekiştirmeli öğrenme</h2>
+<div class="problem">
+<h3>18. Ödülle öğrenmek ne zaman gerekir?</h3>
+<p>(a) Pekiştirmeli öğrenmeyi gözetimli öğrenmeden ayıran üç farkı yazın. (b) Satranç için ustaların hamlelerinden oluşan etiketli bir veri var. Yine de pekiştirmeli öğrenme neden seçilebilir? (c) Pasif ve aktif pekiştirmeli öğrenme arasındaki fark nedir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Doğru yanıt verilmez, yalnız yapılanın ödülü gelir. Ödül gecikebilir: oyunu kaybettiren hamle yirmi hamle önce yapılmış olabilir. Etmenin kararları göreceği veriyi belirler; gözetimli öğrenmede örnekler modelden bağımsızdır.</p>
+<p>(b) Ustaları taklit eden model en çok onlar kadar iyi olur ve onların hatalarını da öğrenir. Ödülle öğrenen program kendine karşı oynayarak sınırsız deneyim üretir ve insanların denemediği hamleler bulabilir. (c) Pasifte politika sabittir, yalnız durumların değeri öğrenilir (“bu yol ne kadar iyi?”). Aktifte etmen eylemi kendisi seçer ve en iyi politikayı arar; bu yüzden keşfetmesi gerekir. Politika önceden belli değilse, ki çoğu durumda öyledir, aktif öğrenme gerekir.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>19. Monte Carlo ile TD, aynı bölümde</h3>
+<p>Bütün değerler 0, \(\gamma = 1\), \(\alpha = 0,5\). Etmen A → B → C → son yolunu izledi; ödüller −1, −1, +8. (a) Monte Carlo ile üç durumun yeni değerini bulun. (b) TD(0) ile bulun. (c) Aynı bölüm bir kez daha yaşanırsa TD'de V(B) ne olur? (d) TD'nin iki üstünlüğünü yazın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Getiriler sondan: C'den 8, B'den \(-1 + 8 = 7\), A'dan \(-1 + 7 = 6\). Yarım adımla V(A) = 3, V(B) = 3,5, V(C) = 4.</p>
+<p>(b) Her adımda örnek \(r + \gamma V(s')\) ve V(s') o anda hâlâ 0: V(A) = −0,5, V(B) = −0,5, V(C) = 4. +8'in haberi yalnız son duruma ulaştı.</p>
+<p>(c) Örnek \(-1 + V(C) = 3\); \(V(B) = -0,5 + 0,5(3 + 0,5) = 1,25\). İyi haber her bölümde bir durum geriye yürür. (d) Bölümün bitmesini beklemeden her adımda öğrenir; bu yüzden hiç bitmeyen işlerde de çalışır. Örneği tek bir ödüle ve bir tahmine dayandığından, bütün bölümün rastlantılarını taşıyan Monte Carlo'ya göre daha az oynar.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>20. Q tablosu ve keşif</h3>
+<p>s durumunda Q: sol 2, sağ 5, dur 1. Etmen “sağ” yaptı, \(r = -1\) aldı ve Q değerleri 3, 6, 0 olan s′ durumuna geçti; \(\alpha = 0,5\), \(\gamma = 0,9\). (a) Yeni Q(s, sağ)? (b) \(\varepsilon = 0,3\) ile s'de her eylemin seçilme olasılığı? (c) \(\varepsilon = 0\) ve \(\varepsilon = 1\) ne yapar; ε neden zamanla küçültülür? (d) Keşif için başka bir yöntem yazın. (e) Durum bir kamera görüntüsü olsaydı tablo neden yetmezdi, DQN ne yapar?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Örnek \(-1 + 0,9 \cdot 6 = 4,4\); \(Q = 0,5 \cdot 5 + 0,5 \cdot 4,4 = 4,7\). Hâlâ en büyüğü odur. (b) Sağ: \(0,7 + 0,3/3 = 0,8\); sol ve dur 0,1'er.</p>
+<p>(c) \(\varepsilon = 0\): hep bildiğinin en iyisi; ilk rastladığı idare eder yolda takılıp kalabilir. \(\varepsilon = 1\): hep rastgele; öğrenir ama öğrendiğini kullanmaz. Başta Q değerleri güvenilmez olduğundan keşif değerlidir; değerler oturdukça kullanmak daha kazançlıdır. (d) Keşif fonksiyonu: \(Q + k/n\) gibi, az denenmiş eylemlere ek puan vermek. Rastgelelikten farkı, zaten iyi bilinen kötü eylemlere zaman harcamamasıdır.</p>
+<p>(e) Olası görüntülerin sayısı tabloya sığmaz ve hiçbir görüntü tam olarak iki kez gelmez. DQN tablonun yerine, görüntüyü alıp her eylemin Q değerini veren bir ağ koyar; benzer görüntüler benzer değer alır, yani genelleme yapar. Eğitimi dengede tutmak için tekrar belleği ve hedef ağ kullanır.</p>
+</div></details>
+</div>
+<h2 id="clusters">Kümeleme ve temsil</h2>
+<div class="problem">
+<h3>21. K-means: üç tur</h3>
+<p>A(1, 1), B(2, 1), C(1, 3), D(4, 4), E(6, 5), F(7, 7), G(8, 5); K = 2, başlangıç merkezleri A ve B. (a) Atama ve güncellemeyi üç kez uygulayın, son kümeleri yazın. (b) SSE'nin nasıl değiştiğine bakın. (c) Başlangıç neden önemlidir ve ne yapılır?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Tur</th><th>1. küme</th><th>2. küme</th><th>Yeni merkezler</th><th>SSE</th></tr></thead><tbody><tr><td>1</td><td>A, C</td><td>B, D, E, F, G</td><td>(1, 2) · (5,4, 4,4)</td><td>44,4</td></tr><tr><td>2</td><td>A, B, C</td><td>D, E, F, G</td><td>(1,33, 1,67) · (6,25, 5,25)</td><td>16,8</td></tr><tr><td>3</td><td>A, B, C</td><td>D, E, F, G</td><td>değişmedi</td><td>16,8</td></tr></tbody></table></div>
+<p>1. turda D: A'ya kareli uzaklık \(9 + 9 = 18\), B'ye \(4 + 9 = 13\) → 2. küme. 2. turda B: (1, 2)'ye 2, (5,4, 4,4)'e 23,1 → 1. kümeye geçer. (b) SSE hiç artmaz: atama her noktayı daha yakın merkeze verir, ortalama ise bir kümenin kareler toplamını en küçük yapan noktadır. Bu yüzden algoritma durur, ama durduğu yer en iyi çözüm olmayabilir.</p>
+<p>(c) Kötü bir başlangıç yerel bir en iyide takılabilir: iki merkez aynı gerçek kümeye düşer, iki ayrı küme birleşir. Çareler: farklı başlangıçlarla birkaç kez çalıştırıp SSE'si en küçük olanı almak; merkezleri birbirinden uzak seçen K-means++.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>22. K'yi ve yöntemi sorgulamak</h3>
+<p>(a) Dirsek yöntemini anlatın. SSE'nin en küçük olduğu K neden seçilmez? (b) Önceki sorunun son kümelerinde D'nin silueti yaklaşık 0,04, A'nınki 0,78. Bunları yorumlayın. (c) K-means'in dört zayıflığını ve birer çaresini yazın. (d) Yumuşak K-means ne değiştirir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) K = 1, 2, 3, … için SSE çizilir; hızlı düşüşün yavaşladığı köşe seçilir. K arttıkça SSE hep azalır ve K = nokta sayısı iken 0 olur; en küçüğünü seçmek her noktayı ayrı küme yapmak demektir. (b) Siluet, kendi kümesine olan ortalama uzaklığı en yakın öteki kümeninkiyle karşılaştırır. A kendi kümesine çok daha yakındır. D iki kümeye neredeyse eşit uzaklıktadır, sınırdadır; K = 3 denemeye değer.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Zayıflık</th><th>Çare</th></tr></thead><tbody><tr><td>K önceden verilmeli</td><td>dirsek, siluet</td></tr><tr><td>başlangıca bağlı</td><td>tekrar, K-means++</td></tr><tr><td>aykırı değer ortalamayı çeker</td><td>aykırıları ayıklamak, K-medoid</td></tr><tr><td>yuvarlak, benzer büyüklükte kümeler ister</td><td>tek bağlantılı hiyerarşik ya da yoğunluk tabanlı kümeleme</td></tr></tbody></table></div>
+<p>(d) Bir nokta tek bir kümeye değil, uzaklığa bağlı oranlarla hepsine ait olur (örneğin D: %55, %45); merkezler bu oranlarla ağırlıklı ortalamadır. Sınırdaki noktaların kararsızlığı kaybolmaz ve küçük veri değişiklikleri sonucu birden değiştirmez.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>23. Uzaklık tablosundan dendrogram</h3>
+<p>Beş gözlemin uzaklıkları aşağıda. (a) Tam bağlantıyla (complete linkage) dendrogramı çizin, birleşme yüksekliklerini yazın. (b) Tek bağlantıyla yükseklikler ne olur? (c) İki küme istenirse hangileri çıkar? (d) İki bağlantının birer zayıflığını, hiyerarşik kümelemenin K-means'e göre üstünlüğünü ve bedelini yazın.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr></thead><tbody><tr><td>A</td><td>0</td><td>3</td><td>9</td><td>7</td><td>8</td></tr><tr><td>B</td><td>3</td><td>0</td><td>10</td><td>6</td><td>9</td></tr><tr><td>C</td><td>9</td><td>10</td><td>0</td><td>5</td><td>4</td></tr><tr><td>D</td><td>7</td><td>6</td><td>5</td><td>0</td><td>2</td></tr><tr><td>E</td><td>8</td><td>9</td><td>4</td><td>2</td><td>0</td></tr></tbody></table></div>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) En küçük uzaklık 2: D–E birleşir. Yeni kümenin ötekilere uzaklığı <em>en büyük</em> olandır: A–{D,E} 8, B–{D,E} 9, C–{D,E} 5. Sonra 3: A–B; {A,B}–C 10, {A,B}–{D,E} 9. Sonra 5: C–{D,E}. En son \(\max(10, 9) = 10\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Birleşme</th><th>D–E</th><th>A–B</th><th>C–{D, E}</th><th>{A, B}–{C, D, E}</th></tr></thead><tbody><tr><td>Tam bağlantı</td><td>2</td><td>3</td><td>5</td><td>10</td></tr><tr><td>Tek bağlantı</td><td>2</td><td>3</td><td>4</td><td>6</td></tr></tbody></table></div>
+<p>(c) En yüksek birleşmenin altından kesilir: {A, B} ve {C, D, E}; iki bağlantıda da aynı. (d) Tek bağlantı, aradaki birkaç nokta yüzünden iki ayrı kümeyi zincir gibi birbirine bağlayabilir. Tam bağlantı aykırı değerlere duyarlıdır ve büyük kümeleri bölmeye eğilimlidir. Hiyerarşik yöntem K'yi önceden istemez, dendrogram her K için sonucu birden gösterir ve başlangıca bağlı değildir. Bedeli: bütün çiftlerin uzaklığı gerekir (\(n^2\)), büyük veride yavaştır; erken yapılan yanlış bir birleşme geri alınmaz.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>24. Aynı konuda iki yazı</h3>
+<p>Üç belgede “maç”, “gol”, “faiz” sayıları: X = (2, 1, 0), Y = (4, 2, 0), Z = (1, 0, 2). (a) X–Y ve X–Z için Öklid uzaklığını ve kosinüs benzerliğini hesaplayın. (b) İki ölçü neden farklı bir şey söylüyor? (c) Belgelerde neden çoğunlukla kosinüs seçilir? (d) Boyut sayısı arttıkça uzaklıklara ne olur?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) X–Y: uzaklık \(\sqrt5 \approx 2,24\), kosinüs 1. X–Z: uzaklık \(\sqrt{1 + 1 + 4} \approx 2,45\), kosinüs \(2/(\sqrt5\sqrt5) = 0,4\). (b) Öklid, vektörlerin uçları arasındaki uzaklığa; kosinüs, aralarındaki açıya bakar. Y, X'in iki katıdır: yön aynı, uzunluk farklı. Öklid'e göre X'in Y'ye ve Z'ye uzaklığı neredeyse eşittir, kosinüs ise konunun aynı olduğunu görür.</p>
+<p>(c) Uzun bir yazıda bütün kelimeler daha çok geçer; bu konuyla değil uzunlukla ilgilidir. Kosinüs uzunluğu yok sayar. (d) Noktalar birbirinden neredeyse eşit uzaklığa gelir: en yakın ile en uzak komşunun oranı 1'e yaklaşır ve “yakın” sözü anlamını yitirir (boyut laneti). Kümelemeden önce öznitelik seçmek, PCA ya da otokodlayıcıyla boyut azaltmak yardımcı olur.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>25. Etiketsiz verinin üç kullanımı</h3>
+<p>(a) Gözetimsiz öğrenmenin gözetimli öğrenmeye yardım ettiği üç durum yazın; her birinde yöntemi ve yararını söyleyin. (b) Kümelemeyle anormallik nasıl bulunur, asıl zorluğu nedir? (c) Otokodlayıcının yapısını çizin. Evrişimli otokodlayıcıyla gürültülü bir fotoğraf nasıl temizlenir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li><strong>Öznitelik çok, örnek az:</strong> PCA ile boyut azaltmak; daha az parametre, daha az aşırı öğrenme.</li><li><strong>Etiketli veri az, etiketsiz veri çok:</strong> etiketsiz veriyle otokodlayıcı eğitip kodlayıcısını sınıflandırıcının girişinde kullanmak; etiketlilere kalan iş azalır.</li><li><strong>Veri birbirinden farklı gruplardan oluşuyor:</strong> önce kümelemek, küme numarasını öznitelik olarak eklemek ya da her kümeye ayrı model kurmak.</li></ul>
+<p>(b) Olağan veriler kümelenir; en yakın merkeze uzaklığı bir eşiği aşan nokta anormal sayılır. Zorluk eşiktir: anormal örnek az olduğundan (çoğu kez hiç etiket yoktur) hangi uzaklığın “fazla” olduğunu denetlemek güçtür. Anormaller çoksa kendi kümelerini de kurabilirler.</p>
+<p>(c) Girdi → kodlayıcı (gittikçe daralan katmanlar) → kod (darboğaz) → kod çözücü (genişleyen katmanlar) → girdiyle aynı boyutta çıktı; kayıp, çıktı ile girdinin farkıdır. Temizleme için temiz fotoğraflara gürültü eklenir, ağa <em>gürültülüsü</em> verilir, kayıp <em>temizine</em> göre hesaplanır. Dar koda rastgele gürültü sığmaz, düzenli biçimler sığar; ağ yalnız onları geri kurar.</p>
+</div></details>
+</div>
+<h2 id="margins">Marjin ve çekirdekler</h2>
+<div class="problem">
+<h3>26. Sert marjinli SVM, elle</h3>
+<p>Artılar (3, 3), (4, 2), (4, 4); eksiler (1, 1), (0, 2), (1, 0). (a) Eniyileme problemini yazın; kısıt hangi noktalarda eşitlikle sağlanır? (b) Noktaları çizip ayırıcıyı bulun: \(w\), \(b\), destek vektörleri, marjin. (c) (4, 4) silinirse, (3, 3) silinirse ne değişir? (d) (2, 3) hangi sınıfa girer ve sokağın içinde mi?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) \(\frac12\lVert w\rVert^2\) en küçük (ya da eşdeğer olarak sokağın genişliği \(2/\lVert w\rVert\) en büyük), koşul \(y_i(w \cdot x_i + b) \ge 1\). Eşitlik yalnız sokağın kenarındaki noktalarda, destek vektörlerinde olur.</p>
+<p>(b) Eksiler en çok \(x_1 + x_2 = 2\)'ye, artılar en az 6'ya ulaşıyor; bu iki paralel doğru arasında nokta yok. \(w = (a, a)\): \(6a + b = 1\), \(2a + b = -1\) → \(a = 0,5\), \(b = -2\). Ayırıcı \(x_1 + x_2 = 4\). Destek vektörleri (3, 3), (4, 2), (1, 1), (0, 2). Genişlik \(2/\sqrt{0,5} \approx 2,83\); ayırıcıdan kenara 1,41.</p>
+<p>(c) (4, 4) destek vektörü değil: hiçbir şey değişmez. (3, 3) silinince o kenarda (4, 2) kalır ve sokak dönüp genişleyebilir; ayırıcı yeniden hesaplanmalıdır. (d) \(0,5 \cdot 5 - 2 = 0,5 > 0\): artı; \(|0,5| < 1\) olduğundan sokağın içinde.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>27. Slack değişkenler ve C</h3>
+<p>Önceki ayırıcıyla (\(w = (0,5, 0,5)\), \(b = -2\)) üç yeni nokta geliyor: P(3, 2)+, Q(2, 1)+, R(5, 5)+. (a) Her biri için ξ'yi bulup yerini söyleyin. (b) Yumuşak marjinin amaç fonksiyonunu yazın; C'yi büyütmek ve küçültmek marjini, yanlılığı ve varyansı nasıl etkiler? (c) Sert marjin ne zaman yetmez?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) \(\xi = \max(0,\ 1 - y(w \cdot x + b))\). P: değer 0,5, \(\xi = 0,5\): doğru tarafta, sokağın içinde. Q: −0,5, \(\xi = 1,5\): yanlış tarafta. R: 3, \(\xi = 0\): sokağın dışında, sorun yok.</p>
+<p>(b) \(\frac12\lVert w\rVert^2 + C\sum \xi_i\) en küçük, \(\xi_i \ge 0\). Büyük C'de her ihlal pahalıdır: sokak daralır, eğitim hatası azalır, sınır tek tek noktalara duyarlı olur (varyans ↑, yanlılık ↓). Küçük C geniş sokağa ve birkaç hataya izin verir (yanlılık ↑, varyans ↓). C doğrulamayla seçilir. Bazı kaynaklarda C'nin anlamı terstir (“izin verilen toplam ihlal”); formüle bakmadan yorum yapmayın.</p>
+<p>(c) Sınıflar hiçbir hiperdüzlemle ayrılmıyorsa sert marjinin çözümü yoktur. Ayrılsa bile tek bir gürültülü nokta sokağı çok daraltabilir; bu noktayı feda etmek yeni verilerde daha iyi sonuç verir.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>28. Çekirdek hilesi</h3>
+<p>\(K(x, y) = (x \cdot y)^2\) iki boyutlu girdilerde. (a) Karşılık gelen dönüşümün \(\varphi(x) = (x_1^2,\ \sqrt2x_1x_2,\ x_2^2)\) olduğunu gösterin. (b) \(x = (1, 2)\), \(y = (3, 1)\) ile sayısal olarak denetleyin. (c) “Hile” nerede; ne zaman gerekir? (d) Doğrusal ayrılamayan veriyi ayırmanın üç yolunu yazın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) \((x_1y_1 + x_2y_2)^2 = x_1^2y_1^2 + 2x_1x_2y_1y_2 + x_2^2y_2^2 = \varphi(x) \cdot \varphi(y)\). (b) \(K = (3 + 2)^2 = 25\). \(\varphi(x) = (1, 2\sqrt2, 4)\), \(\varphi(y) = (9, 3\sqrt2, 1)\); iç çarpım \(9 + 12 + 4 = 25\).</p>
+<p>(c) SVM'nin eğitimi de tahmini de noktaları yalnız iç çarpımlar içinde kullanır. İç çarpımın yerine K yazılınca yüksek boyuttaki sonuç, o boyuta hiç gitmeden elde edilir. Gauss çekirdeğinde bu uzay sonsuz boyutludur; φ'yi yazmak zaten mümkün değildir. Sınır girdi uzayında doğrusal değilse gerekir.</p>
+<p>(d) Çekirdekli SVM; gizli katmanlı bir ağ (dönüşümü kendisi öğrenir); RBF ağı ya da elle eklenmiş \(x_1^2\), \(x_1x_2\) gibi öznitelikler. Birkaç nokta yüzünden ayrılmıyorsa dördüncü bir yol, hatayı kabul edip yumuşak marjin kullanmaktır.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>29. VC boyutu</h3>
+<p>(a) VC boyutunu tanımlayın. (b) Sayı doğrusunda “\(x > a\) ise +” kuralının VC boyutunu bulun; “\(a < x < b\) ise +” kuralınınkini de. (c) Karmaşıklık ile genelleme arasındaki dengeyi VC boyutuyla anlatın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Modelin, uygun bir yerleşimde, bütün etiketlemelerini hatasız gerçekleştirebildiği en büyük nokta sayısı. (b) Eşik kuralı bir noktayı + da − de yapabilir. İki noktada soldaki +, sağdaki − olamaz (soldaki +'ysa sağdaki de +'dır): boyut <strong>1</strong>. Aralık kuralı iki noktanın dört etiketlemesini de yapar; üç noktada + − + istenince ortadakini dışarıda bırakamaz: boyut <strong>2</strong>.</p>
+<p>(c) Yeni verideki hata, eğitim hatası ile VC boyutu \(h\) büyüdükçe artan, örnek sayısı \(n\) büyüdükçe azalan bir terimin toplamıyla sınırlanır. \(h\)'si büyük model eğitim hatasını düşürür ama ikinci terimi büyütür. Toplamın en küçük olduğu orta bir karmaşıklık vardır; veri çoğaldıkça bu nokta daha karmaşık modellere kayar.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>30. RBF ağı ve akrabaları</h3>
+<p>(a) RBF ağının üç katmanını anlatın. (b) Merkezler (0, 0) ve (2, 0), \(\sigma = 1\), \(w_0 = 0,5\), \(w_1 = 2\), \(w_2 = -1\). (1, 0) ve (0, 0) için çıktı? (c) Dört hiperparametresini ve nasıl seçildiklerini yazın. (d) RBF ağını MLP ve SVM ile karşılaştırın. (e) SVM'nin ikişer üstünlüğünü ve zayıflığını yazın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Girdi; her biri bir merkeze yakınlığı ölçen Gauss tepecikleri \(\varphi_j = e^{-\lVert x - c_j\rVert^2/2\sigma^2}\); bunların ağırlıklı toplamı. (b) (1, 0): iki merkeze de uzaklık 1, \(\varphi = 0,607\); \(0,5 + 1,213 - 0,607 \approx 1,107\). (0, 0): \(\varphi_1 = 1\), \(\varphi_2 = e^{-2} \approx 0,135\); \(0,5 + 2 - 0,135 \approx 2,365\).</p>
+<p>(c) Tepecik sayısı (doğrulamayla), merkezler (K-means'in merkezleri ya da örneklerden rastgele), genişlik σ (merkezler arası uzaklığa göre ya da doğrulamayla), tepeciğin türü (çoğunlukla Gauss). Çıkış ağırlıkları hiperparametre değildir; doğrusal bir problemle öğrenilir.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>RBF</th><th>MLP</th><th>SVM</th></tr></thead><tbody><tr><td>Bir gizli birim</td><td>yalnız merkezinin çevresinde etkilidir</td><td>bir doğrunun bütün bir tarafında etkilidir</td><td>(Gauss çekirdeğinde) destek vektörünün çevresinde</td></tr><tr><td>Merkezler / öznitelikler</td><td>önceden, çoğunlukla kümelemeyle</td><td>geri yayılımla birlikte öğrenilir</td><td>eğitimden çıkar: destek vektörleri</td></tr><tr><td>Eğitim</td><td>hızlı, iki aşamalı</td><td>yavaş, yerel çukurlar olabilir</td><td>tek en iyi çözüm</td></tr></tbody></table></div>
+<p>(e) Üstünlük: en geniş marjini aradığı için az örnekle bile iyi geneller; çözüm tektir ve yalnız destek vektörleri saklanır. Zayıflık: örnek sayısı büyüyünce eğitim çok yavaşlar; çekirdek ve C'nin aranması gerekir, doğrudan olasılık vermez ve çok sınıf için birkaç SVM'nin birleştirilmesi gerekir.</p>
+</div></details>
+</div>
+<div class="problem">
+<h3>31. Hepsini bir arada düşünmek: arı kovanı</h3>
+<p>300 kovanın içine mikrofon kondu. Her kovandan saatte bir 10 saniyelik ses geliyor; yalnız 1500 kaydın yanında arıcının “oğul verecek / vermeyecek” notu var, 200 000 kaydın yanında yok. Oğul verme çok seyrek. Amaç, oğul vermeyi iki gün önceden haber vermek. Bir çözüm tasarlayın: veri hazırlığı, bölme, model, etiketsiz verinin kullanımı, ölçü. Her kararı bir cümleyle gerekçelendirin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Tek bir doğru yanıt yoktur; aranan, kararların probleme bağlanmasıdır. Bir örnek:</p>
+<ul><li><strong>Hazırlık:</strong> sesi spektrograma çevirmek (zaman × frekans görüntüsü); böylece evrişim kullanılabilir. Ölçekleme değerleri yalnız eğitim kovanlarından alınır.</li><li><strong>Bölme:</strong> kayıtları değil <em>kovanları</em> bölmek. Aynı kovanın kayıtları birbirine çok benzer; ikisi ayrı kümelere düşerse test hatası olduğundan küçük görünür.</li><li><strong>Etiketsiz veri:</strong> 200 000 spektrogramla evrişimli otokodlayıcı eğitip kodlayıcısını almak; 1500 etiket yalnız üst katmanları öğretir.</li><li><strong>Model:</strong> kodlayıcı → son 48 saatin vektörleri → LSTM ya da GRU → sigmoid. Haber, tek bir sesten çok, günler içindeki değişimdedir. Az etiket olduğundan dropout ve erken durdurma.</li><li><strong>Ölçü:</strong> doğruluk değil, geri çağırma ağırlıklı bir ölçü: kaçırılan oğul bütün koloniyi götürür, boş alarm bir kovan ziyaretine mal olur. Eşik bu maliyetlerle seçilir. Temel çizgi olarak basit bir model (ses şiddetiyle lojistik regresyon) mutlaka karşılaştırılır.</li></ul>
+</div></details>
+</div>
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dimensionality reduction and PCA · Machine Learning</title>
+<meta name="description" content="Feature selection, feature extraction, the curse of dimensionality and principal components.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pca">
+<main><div class="content">
+
+<h1>Dimensionality reduction and PCA</h1>
+<p class="lead">Adding a feature looks like giving the model one more piece of information. But every new column enlarges the space the data lives in, and the same number of examples becomes thinner and thinner in it. This page shows two ways of reducing the number of columns and the most used method, principal component analysis (PCA).</p>
+<div class="callout goals"><ul>
+<li>explain the curse of dimensionality with numbers</li>
+<li>tell feature selection from feature extraction</li>
+<li>carry out PCA on a two-dimensional example and decide how many components to keep</li>
+</ul></div>
+<h2 id="curse">The curse of dimensionality</h2>
+<p>To sample the interval from 0 to 1 in steps of 0.1, 10 points are enough. For the same density a square needs \(10^2 = 100\), a cube \(10^3 = 1000\), and 10 features \(10^{10}\) points. The number of examples we have does not grow when we add features. In the end most of the space holds no example at all, and the model has nothing to go by there.</p>
+<p>The second problem is distance. With many features every distance is a sum of many small differences, and these sums become alike. Among randomly scattered points the ratio between the farthest and the nearest neighbour is very large in 2 dimensions and approaches 1 in 1000. “Nearest” loses its meaning, so methods such as K-nearest neighbours and K-means get worse. Together these two problems are called the <strong>curse of dimensionality</strong>.</p>
+<h2 id="two-ways">Two ways: selection and extraction</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Feature selection</th><th>Feature extraction</th></tr></thead><tbody><tr><td>What it does</td><td>Keeps some of the existing columns and drops the rest</td><td>Combines all columns into fewer new ones</td></tr><tr><td>Example</td><td>Keeping area and district for a house price and dropping the colour of the door</td><td>PCA: one number “body size” from height and weight</td></tr><tr><td>Strength</td><td>The columns keep their meaning and the result can be interpreted</td><td>Some of the information in all columns is kept</td></tr><tr><td>Weakness</td><td>The information in a dropped column is lost completely</td><td>The new columns may have no everyday meaning</td></tr></tbody></table></div>
+<h2 id="idea">The idea of PCA</h2>
+<p>Imagine that we measured the height and the arm length of adults. Tall people have long arms; the points gather around a slanted line. If we describe each person by the one number that says where they stand along this line, instead of by two numbers, we lose very little. PCA finds this line.</p>
+<p>Which line is best? The one on which the points stay as spread out as possible when we drop them onto it at right angles (projection). If projections coincide, two different people get the same number and can no longer be told apart. So PCA looks for the direction that <strong>makes the variance of the projections largest</strong>. The same choice also makes the sum of squared perpendicular distances to the line smallest: the total variance is fixed, and the more of it lies along the line, the less is left across it.</p>
+<div data-widget="pca"></div>
+<p>The direction of largest variance is called the <strong>first principal component</strong>. The second is the one with the largest variance among the directions perpendicular to the first, so it does not repeat what the first already says.</p>
+<h2 id="steps">The steps</h2>
+<ol><li>If the features have different units, <a href="scaling.en.html">standardize</a> them. Otherwise the column with the small unit seems to have a large variance and decides the component alone.</li><li>Subtract its mean from every column (centring).</li><li>Compute the covariance matrix \(C\). The variances are on its diagonal, the joint variation of pairs of columns off it.</li><li>Find the eigenvalues and eigenvectors of \(C\). An eigenvector gives a direction, its eigenvalue the variance in that direction.</li><li>Sort the eigenvalues from largest to smallest and take the first \(k\) eigenvectors.</li><li>Multiply the centred data by these \(k\) vectors: the \(k\) new columns are ready.</li></ol>
+<div class="callout example" data-label="By hand with four points">
+<p>The points are \((1,1), (2,3), (4,3), (5,5)\). The mean is \((3, 3)\); the centred points are \((-2,-2), (-1,0), (1,0), (2,2)\). Variances and covariance (dividing by \(n = 4\)):</p>
+\[C = \begin{pmatrix} \frac{4+1+1+4}{4} & \frac{4+0+0+4}{4} \\[2pt] \frac{4+0+0+4}{4} & \frac{4+0+0+4}{4} \end{pmatrix} = \begin{pmatrix} 2.5 & 2 \\ 2 & 2 \end{pmatrix}\]
+<p>The eigenvalues come from \(\lambda^2 - 4.5\lambda + (2.5 \cdot 2 - 2^2) = \lambda^2 - 4.5\lambda + 1 = 0\): \(\lambda_1 = 4.27\), \(\lambda_2 = 0.23\). The first component carries \(4.27 / 4.5 = 0.95\) of the total variance. \((C - \lambda_1 I)v = 0\) gives \(v_1 \approx (0.75,\, 0.66)\). The new value of the point \((2,2)\) is \(2 \cdot 0.75 + 2 \cdot 0.66 = 2.82\). We go on with one column instead of two and lose only 5% of the variance.</p>
+</div>
+<h2 id="how-many">How many components should be kept?</h2>
+<ul><li><strong>If it is used on its own:</strong> components are added until the kept eigenvalues sum to, say, 95% of all eigenvalues. For a picture 2 or 3 components are taken.</li><li><strong>If a supervised model follows:</strong> \(k\) is chosen like a hyperparameter of that model. A few values are tried and the one with the best validation performance is kept. Keeping 95% of the variance does not guarantee that the information separating the classes is kept.</li></ul>
+<div class="callout warning" data-label="PCA does not look at the labels">
+<p>PCA is unsupervised: it does not know which point belongs to which class. If two classes are separated along a direction of small variance, PCA throws away exactly that direction and makes classification harder. It can also only build linear combinations; it cannot reduce data on a circle or a curled ribbon to a single line. For a non-linear counterpart see <a href="autoencoders.en.html">autoencoders</a>.</p>
+</div>
+<p>What PCA gives: faster training with fewer columns, correlated columns gathered into one, less noise (directions of small variance are often noise), and the possibility of drawing high-dimensional data in 2 dimensions.</p>
+<div class="quiz" data-answer="2">
+<p>The eigenvalues of the covariance matrix are 6, 3, 0.8 and 0.2. How many components are needed to keep at least 90% of the variance?</p>
+<ol>
+<li data-why="Only 6 / 10 = 60% is kept.">1</li>
+<li>2</li>
+<li data-why="98% is kept, but two were already enough.">3</li>
+</ol>
+<div class="explain">The total is 10. The first two components carry \(6 + 3 = 9\), exactly 90%.</div>
+</div>
+<div data-widget="drill" data-topic="pca"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>The covariance matrix of three scaled features has the eigenvalues 1.8, 0.9, 0.3. How many components are needed to keep at least 85% of the variance? What would the eigenvalues be if the features were not correlated at all, and would PCA help?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The total is 3. One component keeps 60%, two keep \(2.7/3 = 90\%\): <strong>two</strong>. Without correlation all three eigenvalues would be 1; every component carries the same share (33%), and dropping one loses a third. PCA gains something when features repeat each other.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>Draw a data set with two features in which the two classes overlap when projected onto the first component of PCA but separate perfectly on the second. What does the drawing teach about PCA?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Two parallel strips, long horizontally and thin vertically: class A above, class B below. The largest variance is horizontal, so that is the first component, and the strips fall on top of each other there. What separates them is the vertical direction. PCA does not see the labels, so it chooses the direction of largest spread, which need not be the one that separates best.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

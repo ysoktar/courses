@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word embeddings · Machine Learning</title>
+<meta name="description" content="Turning words into vectors so that similar meanings lie close; Word2Vec.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="word-embeddings">
+<main><div class="content">
+
+<h1>Word embeddings</h1>
+<p class="lead">How do we teach a model that “red” and “crimson” are close while “red” and “chair” are not? The letters of the words do not say so. But if two words keep turning up in similar sentences, their meanings are similar too. Word embeddings turn this observation into vectors.</p>
+<div class="callout goals"><ul>
+<li>name the limits of one-hot encoding for words</li>
+<li>derive the inputs and labels of Word2Vec from a sentence</li>
+<li>explain word arithmetic and the bias in embeddings</li>
+</ul></div>
+<h2 id="one-hot">Why is one-hot not enough?</h2>
+<p>In a vocabulary of 50,000 words every word becomes a vector of 50,000 dimensions with a single 1. There are two problems. The first is size: the first layer has very many weights, and data is needed for each word separately. The second matters more: any two words are equally far apart and their dot product is 0. The model cannot carry over what it learned about “crimson jumper” to “red jumper”, because the words have nothing visible in common.</p>
+<p>A <strong>word embedding</strong> gives each word a dense vector of 100–300 numbers. Nobody writes these numbers by hand; they are learned from data, and words of similar meaning get vectors that lie close together.</p>
+<h2 id="word2vec">Word2Vec</h2>
+<p>We have no labelled data, only text. Word2Vec produces the labels from the text itself: hide a word and predict it from its neighbours. A network that can do this has to learn which words can stand in for each other. There are two versions:</p>
+<ul><li><strong>CBOW:</strong> the input is the neighbouring words, the label the word in the middle.</li><li><strong>Skip-gram:</strong> the input is the word in the middle, the labels its neighbours.</li></ul>
+<div class="callout example" data-label="A window of one or two words on each side">
+<p>The sentence is “the cat slept quietly beside the stove”. CBOW examples with a window of <em>two</em> words on each side:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Input (neighbours)</th><th>Label</th></tr></thead><tbody><tr><td>cat, slept</td><td>the</td></tr><tr><td>the, slept, quietly</td><td>cat</td></tr><tr><td>the, cat, quietly, beside</td><td>slept</td></tr><tr><td>cat, slept, beside, the</td><td>quietly</td></tr><tr><td>…</td><td>…</td></tr></tbody></table></div>
+<p>The simplest model, which only looks at pairs of neighbours (2-grams), predicts each word from the one before: (the → cat), (cat → slept), (slept → quietly), (quietly → beside), (beside → the), (the → stove). A sentence of seven words gives six training examples.</p>
+</div>
+<div data-widget="skipgram"></div>
+<p><strong>The structure of the network.</strong> The input is a one-hot vector (50,000), the hidden layer has 300 linear neurons, the output is a softmax over 50,000 words: “which word is its neighbour?” When training is over, <em>we do not care about the output</em>. Multiplying a one-hot vector by the weight matrix picks out the row of that word, and this row of 300 numbers is the embedding of the word.</p>
+<h2 id="arithmetic">Word arithmetic</h2>
+<p>The trained vectors show a surprising regularity:</p>
+\[\vec{\text{king}} - \vec{\text{man}} + \vec{\text{woman}} \approx \vec{\text{queen}}\]
+<p>Let us see it with invented numbers in two dimensions: king (8, 2), man (6, 1), woman (1, 1.2). King − man = (2, 1), the difference “being a ruler”. Added to woman it gives (3, 2.2), and the word nearest to that point is queen. What this tells us is that <em>directions</em> in the space carry meaning: the direction “from man to woman” is about the same from uncle to aunt and from king to queen. Directions for capital–country and singular–plural appear in the same way. The similarity of two words is usually measured by <a href="distances.en.html#cosine">cosine similarity</a>.</p>
+<h2 id="bias">Bias in embeddings</h2>
+<p>The model learns meaning not from a dictionary but from texts written by people, and it learns the prejudices in those texts too. When words were projected onto the “man–woman” direction, “engineer” was found on the side of men and “nurse” on that of women. This is not the meaning of the professions but a habit of the texts. A system that uses such vectors to screen job applications turns the habit into decisions. (This “bias” is not the statistical term of the <a href="bias-variance.en.html">bias–variance</a> distinction.)</p>
+<div class="callout note" data-label="A limit">
+<p>Word2Vec gives each word a <em>single</em> vector. The river and the money meaning of “bank” are mixed in one. For vectors that depend on the context one needs RNN states or attention-based models.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>Why does Word2Vec need no labelled data?</p>
+<ol>
+<li data-why="Its training is a classification network and has labels.">Because it clusters the words</li>
+<li>Because it makes the labels itself from neighbourhood in the text</li>
+<li data-why="The weights are trained by backpropagation; they are what we want.">Because it leaves the weights random</li>
+</ol>
+<div class="explain">The hidden word is the label. Billions of training examples are obtained without human work; this is called self-supervised learning.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>The vocabulary has 20,000 words and the embedding 100 dimensions. Compare the number of weights (without biases) for feeding the one-hot word straight into a layer of 64 neurons and for embedding it first. Explain the embedding matrix as choosing a row.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Directly: \(20{,}000 \cdot 64 = 1.28\) million. With an embedding: \(20{,}000 \cdot 100 + 100 \cdot 64 \approx 2.01\) million; but the embedding matrix is learned beforehand from large unlabelled text and taken ready-made, which leaves only 6400 weights for the labelled data. Multiplying a one-hot vector by a matrix leaves only the row where the 1 is: an embedding is looking up a row in a table.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>In an embedding “hot” and “cold” came out very close to each other. Is that a mistake in training? Explain with the prediction of neighbours. For which task is it a problem?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>It is no mistake. The method gives similar vectors to words that occur among the same words; both fit “the weather is ___ today”. An embedding says “used in the same places”, not “means the same”. In sentiment analysis this can be a problem: “good” and “bad” are close for the same reason, and the last layers of the network must learn from labelled data to tell them apart.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

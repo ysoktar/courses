@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distance and similarity · Machine Learning</title>
+<meta name="description" content="Euclidean, cosine, simple matching and Jaccard: which one for which data.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="distances">
+<main><div class="content">
+
+<h1>Distance and similarity measures</h1>
+<p class="lead">KNN, K-means and hierarchical clustering all ask the same question: how similar are these two examples? The answer depends on the kind of data. The measure that compares heights does not suit two news articles or the symptoms of two patients; with the wrong measure the clusters are meaningless even if the algorithm works perfectly.</p>
+<div class="callout goals"><ul>
+<li>compute Euclidean, Manhattan and cosine measures for numeric data</li>
+<li>explain why cosine is preferred for documents</li>
+<li>choose the right coefficient for symmetric and asymmetric binary data</li>
+</ul></div>
+<h2 id="numeric">Numeric data</h2>
+<div class="formula"><div class="formula-name">The Minkowski family</div>
+\[d_p(x, y) = \Big(\sum_i |x_i - y_i|^p\Big)^{1/p} \qquad p = 1:\;\text{Manhattan} \quad p = 2:\;\text{Euclidean} \quad p \to \infty:\; \max_i|x_i - y_i|\]
+</div>
+<p>The differences between (1, 2) and (4, 6) are 3 and 4: Manhattan 7, Euclidean 5, largest difference 4. Euclidean is the distance as the crow flies and stresses a single large difference; Manhattan is like walking along streets and suffers less from one extreme feature. For all of them the features are <a href="scaling.en.html">scaled</a> first; otherwise the column with the largest unit decides alone.</p>
+<h2 id="cosine">Cosine similarity</h2>
+<p>Let us represent a document as a <strong>bag of words</strong>, a vector that counts how often each word of the vocabulary occurs. The order of the words is dropped. Let the vocabulary be (football, goal, budget):</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>football</th><th>goal</th><th>budget</th></tr></thead><tbody><tr><td>q: short sports report</td><td>1</td><td>2</td><td>0</td></tr><tr><td>d₁: long sports report</td><td>10</td><td>20</td><td>0</td></tr><tr><td>d₂: short report on a club budget</td><td>0</td><td>1</td><td>1</td></tr></tbody></table></div>
+<p>The Euclidean distance is \(\sqrt{9^2 + 18^2} = 20.1\) for \(q\)–\(d_1\) and \(\sqrt{1 + 1 + 1} = 1.73\) for \(q\)–\(d_2\). So it tells us that the sports report is much closer to the budget report, only because both are short. Yet \(q\) and \(d_1\) use the same words in the same proportion. The measure we need should look at the <em>direction</em> of a vector and not at its length:</p>
+<div class="formula"><div class="formula-name">Cosine similarity</div>
+\[\cos(x, y) = \frac{x \cdot y}{\lVert x\rVert\,\lVert y\rVert} = \frac{\sum_i x_iy_i}{\sqrt{\sum_i x_i^2}\,\sqrt{\sum_i y_i^2}} \qquad d(x, y) = 1 - \cos(x, y)\]
+</div>
+<p>\(\cos(q, d_1) = \frac{10 + 40}{\sqrt5 \cdot \sqrt{500}} = 1\), \(\cos(q, d_2) = \frac{2}{\sqrt5 \cdot \sqrt2} = 0.63\). The order is right now.</p>
+<p>If values cannot be negative (such as counts), the similarity is between 0 and 1; otherwise it goes down to −1. For text there is another advantage: most entries of a vector of 50,000 words are zero, and only words that occur in both documents matter for the dot product. Where the length itself matters (such as <em>how much</em> a customer spends), cosine is the wrong measure: it treats someone who spends 10 liras like someone who spends 10,000.</p>
+<div data-widget="similarity"></div>
+<h2 id="binary">Binary attributes</h2>
+<p>We count the 0/1 attributes of two examples: \(a\): 1 in both, \(b\) and \(c\): 1 in only one of them, \(d\): 0 in both.</p>
+<div class="formula"><div class="formula-name">Distance for binary data</div>
+\[\text{symmetric (simple matching):}\; \frac{b + c}{a + b + c + d} \qquad \text{asymmetric (Jaccard):}\; \frac{b + c}{a + b + c}\]
+</div>
+<p>The difference is \(d\). If both values matter equally (day/night shift), shared 0s are a similarity and count. If one of the values is rare and important (symptom present/absent), they do not: that two patients both do <em>not</em> have malaria does not make them similar; otherwise hundreds of absent diseases would make everyone alike.</p>
+<div class="callout example" data-label="Two patients, eight symptoms">
+<p>\(x = (1,0,1,0,0,0,1,0)\), \(y = (1,0,0,0,0,0,1,1)\). \(a = 2\), \(b = 1\), \(c = 1\), \(d = 4\). The simple matching distance is \(\frac{2}{8} = 0.25\), the Jaccard distance \(\frac{2}{4} = 0.5\). Symptoms are asymmetric, so Jaccard is the right choice.</p>
+</div>
+<h2 id="nominal">Categories with more than two values</h2>
+<p>For unordered attributes such as colour or city we only ask “is it the same?” If \(q\) of \(r\) attributes agree, the distance is \(\frac{r - q}{r}\). Between (red, Ankara, diesel) and (red, İzmir, diesel) it is \(\frac{3 - 2}{3} = 0.33\).</p>
+<div class="quiz" data-answer="2">
+<p>You want to cluster customers by the <em>proportions</em> in which they buy product types; the total does not matter. Which measure?</p>
+<ol>
+<li data-why="It separates big from small spenders, not proportions.">Euclidean on raw spending</li>
+<li>Cosine</li>
+<li data-why="It only uses “bought or not” and drops the proportion.">Jaccard</li>
+</ol>
+<div class="explain">Cosine ignores the length of the vector and looks only at the proportions of its components.</div>
+</div>
+<div data-widget="drill" data-topic="distances"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Two shopping baskets: A = {bread, milk, cheese, olives}, B = {bread, milk, tea}. The shop has 1000 products. Find the Jaccard similarity and the Hamming distance. Why is it misleading to say “they agree on 997 of 1000 products”?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>2 in common, 5 in the union: Jaccard 0.4. They differ on cheese, olives and tea: Hamming 3. If the 995 products neither basket contains count as agreement, even baskets with nothing in common come out 99% similar. Jaccard does not count shared <em>absences</em>.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Which distance would you choose for (a) a taxi ride in a city with a grid of streets, (b) two news texts, (c) two DNA pieces of the same length, (d) scaled height and weight?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) Manhattan: one can only go along the streets. (b) Cosine: the proportions of the words matter, not the length of the text. (c) Hamming: the number of letters that differ. (d) Euclidean: both measures are on one scale and the straight distance makes sense.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

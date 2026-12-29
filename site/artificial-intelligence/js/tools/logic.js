@@ -3,7 +3,7 @@ import { h, t, tool, choice, select, stats, button, field, show } from "../../..
 import { stepper } from "../../../shared/js/stepper.js";
 import * as P from "../lib/logic.js";
 import * as F from "../lib/fol.js";
-import { area, chips, say, table } from "./drawing.js";
+import { area, chips, say, table } from "../../../shared/js/drawing.js";
 
 const lines = (x) => x.split(/\s*;\s*|\n/).map((y) => y.trim()).filter(Boolean), unread = (e, ex) => say(t(`Okunamadı: “${e.message}” dolayında. Örnek: ${ex}`, `Cannot read it near “${e.message}”. For example: ${ex}`), false);
 /** Runs f; a sentence that cannot be read is told in `info` */

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Training, validation and test · Machine Learning</title>
+<meta name="description" content="Why data is split in three, and K-fold cross-validation.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="validation">
+<main><div class="content">
+
+<h1>Training, validation and test</h1>
+<p class="lead">If a student has already solved the exact questions of an exam and scores 100, we cannot tell whether they know the subject. The same holds for a model: its performance on the examples it was trained on does not show what it will do on new ones. This page explains how to split the data so that the measurement is honest.</p>
+<div class="callout goals"><ul>
+<li>tell apart the jobs of the training, validation and test sets</li>
+<li>carry out K-fold cross-validation and choose K</li>
+<li>explain why the test set must not be used to choose hyperparameters</li>
+</ul></div>
+<h2 id="split">Why do we split the data?</h2>
+<p>The extreme case is a model that memorizes all training data: it looks the instance up in a table and reads the label next to it. Its error on the training data is zero; for an instance that is not in the table it knows nothing. We can only discover that this model is useless by giving it examples it has not seen. So we split the data into two disjoint parts at the start: the <strong>training set</strong> is for building the model, the <strong>test set</strong> (holdout set) for measuring its performance. As the test set was never used in training, the result on it is an unbiased estimate of future performance.</p>
+<h2 id="validation-set">The third part: the validation set</h2>
+<p>Most models have settings that must be chosen before training, for instance K in K-nearest neighbours. Say we train 11 models for K = 1, 3, 5, …, 21 and choose the K with the best result on the test set. Then we have used the test set 11 times, not once. The model we chose came first partly because it is really good and partly because it was lucky on these test examples. The performance we report is too high by this share of luck.</p>
+<p>So another part is taken out of the training set:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Set</th><th>What for?</th><th>Usual share</th></tr></thead><tbody><tr><td>Training</td><td>Learning the parameters</td><td>%60–80</td></tr><tr><td>Validation (development)</td><td>Choosing hyperparameters and the model, deciding when to stop training</td><td>%10–20</td></tr><tr><td>Test</td><td>Measuring the final model <em>once</em></td><td>%10–20</td></tr></tbody></table></div>
+<p>The order is this: for each hyperparameter value the model is trained on the training set and measured on the validation set; the one with the best validation result is chosen; at the very end this model is measured on the test set, and that is the number to report. If you like, after the choice the model is trained once more on training and validation data together with the chosen hyperparameter.</p>
+<p>There are two common ways to decide which values to try. In <strong>grid search</strong> a few values are written down for each hyperparameter and all combinations are tried. In <strong>random search</strong> combinations are drawn at random from ranges; with many hyperparameters it usually does better for the same number of trials, because more different values of the hyperparameter that matters get tried.</p>
+<h2 id="kfold">K-fold cross-validation</h2>
+<p>If we only have 100 examples, setting 20 aside for validation causes two problems: 80 remain for training, and a result measured on 20 examples depends a lot on which 20 they are. <strong>K-fold cross-validation</strong> uses every example for both jobs in turn:</p>
+<ol><li>Shuffle the data and divide it into K parts (folds) of equal size.</li><li>Set part 1 aside, train the model on the other K − 1 parts, measure it on the part set aside.</li><li>Do the same for parts 2, 3, …, K. Each time the model is trained from scratch.</li><li>Take the mean of the K results.</li></ol>
+<div data-widget="folds"></div>
+<div class="callout example" data-label="Five folds">
+<p>Let the accuracies on 5 folds be 0.82, 0.78, 0.85, 0.80 and 0.75. Our estimate is \(\frac{0.82 + 0.78 + 0.85 + 0.80 + 0.75}{5} = 0.80\). The spread of 0.10 between the folds tells us something else as well: with a single split we might have found 0.75 or 0.85, depending on luck.</p>
+</div>
+<p>K = 5 or 10 is the usual choice. A larger K means more training data in each round, but also more models to train. The extreme is <strong>leave-one-out</strong>, where K equals the number of examples: with 40 examples, 40 models are trained and each is tested on a single one. It is used only when there is very little data.</p>
+<div class="callout note" data-label="Does cross-validation replace the test set?">
+<p>Not if you used it to choose a hyperparameter: the value you chose came first in this very measurement, so its mean is a little optimistic. Set the test set aside at the start and run cross-validation on the rest.</p>
+</div>
+<h2 id="special">What to watch when splitting</h2>
+<ul><li><strong>Unbalanced classes:</strong> if 3% of the examples are positive, a random part may contain none. A split that keeps the class shares in every part is called stratified.</li><li><strong>Sequential data:</strong> a model that predicts tomorrow's price must not be trained on data that contains tomorrow. For time series the training set always comes from the period before the test set, without shuffling.</li><li><strong>Related examples:</strong> if one X-ray of a patient is in training and another in testing, the model may recognize the patient rather than the disease. All examples of one person should stay in the same part.</li></ul>
+<h2 id="criteria">What else besides accuracy?</h2>
+<p>If two models have similar accuracy, other measures decide: time for training and for prediction, robustness to noisy or missing data, whether it still works when the data grows (scalability), whether its decisions can be explained (interpretability), and the size of the model. If a bank has to say why it refused a loan, a decision tree with slightly lower accuracy may be the better choice.</p>
+<div class="quiz" data-answer="2">
+<p>You have 1000 examples and try 6 values of K with 10-fold cross-validation. How many models are trained in all?</p>
+<ol>
+<li data-why="That is for a single value of K.">10</li>
+<li>60</li>
+<li data-why="The number of examples does not matter here; it would for leave-one-out.">6000</li>
+</ol>
+<div class="explain">Each value of K needs 10 folds, that is, 10 separate trainings: 6 · 10 = 60.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>There are 800 examples. A grid search with 5-fold cross-validation tries 6 values for the depth of a decision tree and 4 for the minimum examples per leaf. How many trees are trained, and on how many examples each? What is the final model trained on?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>\(6 \cdot 4 = 24\) combinations, each 5 times: <strong>120 trees</strong> on 640 examples each. After choosing the best combination the model is trained once more on all 800. (To report the real error you also need a test set that has not been touched.)</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>A hospital has 20 images of each patient. The images were split 80–20 at random and the test accuracy was 98%; on new patients it is 71%. What happened?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Images of the same patient ended up in both training and test; the model recognized the patient, not the disease. The split should have been made by patient: all images of one patient belong in the same set.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

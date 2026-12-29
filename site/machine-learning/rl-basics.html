@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajan, ödül ve politika · Yapay Öğrenme</title>
+<meta name="description" content="Etiket yerine ödülden öğrenmek; değer fonksiyonu ve model.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="rl-basics">
+<main><div class="content">
+
+<h1>Pekiştirmeli öğrenmenin temelleri</h1>
+<p class="lead">Bir köpeğe oturmayı öğretirken ona doğru hareketin tarifini vermezsiniz; oturduğunda ödül verirsiniz, o da neyin işe yaradığını deneyerek bulur. Pekiştirmeli öğrenme (reinforcement learning, RL) bir programa aynı yolla davranış öğretir. Zorluk, ödülün çoğu zaman geç gelmesidir: satrançta kazandıran hamle otuz hamle önce yapılmış olabilir.</p>
+<div class="callout goals"><ul>
+<li>Durum, eylem, ödül, politika ve değer kavramlarını bir örnekte göstermek</li>
+<li>İndirimli toplam ödülü hesaplamak</li>
+<li>RL'yi gözetimli öğrenmeyle karşılaştırmak ve ne zaman seçileceğini söylemek</li>
+</ul></div>
+<h2 id="loop">Etmen ve çevre</h2>
+<p>Karar veren programa <strong>etmen</strong> (agent), onun dışındaki her şeye <strong>çevre</strong> (environment) denir. Etmen bulunduğu <strong>durumu</strong> \(s\) (state) görür, bir <strong>eylem</strong> \(a\) (action) seçer; çevre ona bir <strong>ödül</strong> \(r\) (reward) verir ve onu yeni bir duruma \(s'\) götürür. Sonra döngü baştan başlar.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Depo robotu</th><th>Satranç</th></tr></thead><tbody><tr><td>Durum</td><td>robotun konumu, pil, taşıdığı yük</td><td>taşların dizilişi</td></tr><tr><td>Eylem</td><td>ilerle, dön, yükü bırak</td><td>kurallara uygun bir hamle</td></tr><tr><td>Ödül</td><td>teslimde +10, her saniye −0,1, çarpmada −20</td><td>yalnız sonda: kazanma +1, kaybetme −1</td></tr></tbody></table></div>
+<h2 id="return">Amaç: toplam ödül</h2>
+<p>Etmen o andaki ödülü değil, bundan sonra toplayacağı ödüllerin toplamını büyütmek ister. Bu yüzden bazen şimdi kaybetmek akıllıcadır: robotun şarja gitmesi zaman kaybettirir, ama sonraki teslimleri mümkün kılar. Uzaktaki ödüller genellikle bir <strong>indirim katsayısıyla</strong> \(\gamma\) (0 ile 1 arası) küçültülür:</p>
+<div class="formula"><div class="formula-name">İndirimli toplam ödül (getiri)</div>
+\[G = r_1 + \gamma r_2 + \gamma^2 r_3 + \gamma^3 r_4 + \dots\]
+</div>
+<p>\(\gamma = 0,9\) ile “iki adım 0, sonra 10” ödül dizisi bugün \(0,81 \cdot 10 = 8,1\) eder; “hemen 7” ise 7. Etmen beklemeyi seçer. \(\gamma = 0,8\) olsaydı bekleyen seçenek 6,4'e düşer ve etmen hemen 7'yi alırdı. Küçük \(\gamma\) etmeni kısa görüşlü yapar; \(\gamma < 1\) ayrıca sonu olmayan görevlerde toplamın sonsuza gitmesini önler.</p>
+<h2 id="components">Etmenin içinde ne var?</h2>
+<ul><li><strong>Politika</strong> \(\pi\) (policy): davranışın kendisi. Her durum için hangi eylemin seçileceğini söyler; kesin ya da olasılıklı olabilir.</li><li><strong>Değer fonksiyonu</strong> (value function): \(V(s)\), \(s\)'den başlayıp politikaya uyunca beklenen toplam ödül. “Bu durumda olmak ne kadar iyi?” sorusunun cevabıdır. \(Q(s, a)\) ise \(s\)'de önce \(a\)'yı yapınca beklenen toplamdır.</li><li><strong>Model:</strong> çevrenin nasıl davranacağının tahmini: \(T(s, a, s')\) olasılıkla \(s'\)'ye gidilir, \(R(s,a,s')\) ödülü alınır.</li></ul>
+<p>Bir labirentte politika her kareye çizilmiş bir oktur, değer fonksiyonu her kareye yazılmış “çıkışa kaç adım kaldı” bilgisidir, model ise labirentin haritasıdır. Etmen bunların hepsine sahip olmak zorunda değildir. <strong>Modele dayalı</strong> (model-based) yöntemler önce haritayı çıkarır, sonra planlar; <strong>modelsiz</strong> (model-free) yöntemler haritayı hiç çıkarmadan değerleri doğrudan öğrenir.</p>
+<div class="callout example" data-label="Model saymayla öğrenilir">
+<p>Robot K durumunda “doğu” eylemini 8 kez denedi; 6 kez T'ye, 2 kez kayıp Ç'ye gitti. Tahmin: \(T(K, \text{doğu}, T) = \frac68 = 0,75\), \(T(K, \text{doğu}, Ç) = 0,25\). Ödül tahmini de o geçişlerde görülen ödüllerin ortalamasıdır.</p>
+</div>
+<h2 id="observability">Durumun ne kadarını görüyor?</h2>
+<p>Etmen çevrenin durumunu tam görüyorsa problem bir <strong>Markov karar sürecidir</strong> (MDP): gelecek yalnız şimdiki duruma ve eyleme bağlıdır, oraya nasıl geldiğimize değil. Satranç böyledir. Pokerde rakibin kartları, kameralı bir robotta duvarın arkası görünmez; bunlar kısmen gözlenebilir (partially observable) problemlerdir ve etmenin geçmişi hatırlaması gerekir.</p>
+<h2 id="supervised">Gözetimli öğrenmeden farkı</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Gözetimli</th><th>Pekiştirmeli</th></tr></thead><tbody><tr><td>Geri bildirim</td><td>her örnek için doğru cevap</td><td>yalnız “ne kadar iyi oldu” sayısı</td></tr><tr><td>Zamanı</td><td>hemen</td><td>gecikmeli olabilir</td></tr><tr><td>Veri</td><td>önceden toplanmış, birbirinden bağımsız</td><td>etmenin kendi eylemleriyle oluşur, ardışık</td></tr></tbody></table></div>
+<p>İkisi de mümkünken neden RL seçelim? Örneğin uzman satranççıların hamlelerinden gözetimli bir model eğitebiliriz. Ama o model en iyi ihtimalle uzmanları <em>taklit eder</em>; yalnız sonuca bakan bir etmen ise insanların düşünmediği yolları da bulabilir. AlphaGo'nun 2016'da yorumcuların önce hata sandığı bir hamlesi böyleydi. RL ayrıca doğru cevabı kimsenin bilmediği ama sonucun ölçülebildiği (bir veri merkezini soğutmak), kararların birbirini etkilediği ve etiketlemenin çok pahalı olduğu işlerde tercih edilir.</p>
+<div class="callout warning" data-label="Ödülü yazdığınız gibi alırsınız">
+<p>Etmen niyetinizi değil, ödül fonksiyonunu izler. Bir robota kırmızı küpü mavinin üstüne koymayı öğretmek için “kırmızı küpün <em>alt yüzünün</em> yüksekliği” ödül yapılmıştı; robot küpü ters çevirmeyi öğrendi, çünkü o zaman alt yüz yukarı geliyordu. Buna <strong>ödül hilesi</strong> (reward hacking) denir.</p>
+</div>
+<div class="quiz" data-answer="2">
+<p>Bir temizlik robotuna “emdiği her gram toz için +1” ödülü veriliyor. En olası beklenmedik davranış nedir?</p>
+<ol>
+<li data-why="O zaman hiç ödül alamaz.">Hiç hareket etmemek</li>
+<li>Topladığı tozu döküp yeniden emmek</li>
+<li data-why="Öteki odalarda da toz, yani ödül var.">Yalnız bir odayı temizlemek</li>
+</ol>
+<div class="explain">Ödül “temiz ev” yerine “emilen toz”u ölçüyor. Tozu yeniden dökmek bu ölçüyü sınırsız artırır.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Bir asansörü pekiştirmeli öğrenmeyle yönetmek istiyorsunuz. Durumu, eylemleri ve ödülü yazın. “Her taşınan yolcu için +1” ödülü neden kötü bir davranış öğretebilir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Durum: asansörün katı ve yönü, içerideki ve katlardaki çağrılar. Eylemler: yukarı, aşağı, dur ve kapıyı aç. Ödül: bekleyen her kişi için saniyede −1 gibi. “+1 taşınan yolcu” ile etmen kalabalık iki kat arasında gidip gelmeyi öğrenir; en üst katta tek başına bekleyen kişi hiç alınmaz. Etmen sizin istediğinizi değil, ödülün söylediğini en büyük yapar.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Yol A: hemen +4. Yol B: üç adım sonra (0, 0, 0'dan sonra) +10. Hangi γ'larda B daha iyidir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>\(10\gamma^3 > 4\) → \(\gamma > \sqrt[3]{0,4} \approx 0,737\). γ = 0,9'da B'nin değeri 7,29; γ = 0,5'te 1,25. γ, etmenin ne kadar uzağı gördüğünü ayarlar.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

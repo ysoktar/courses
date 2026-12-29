@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoencoders · Machine Learning</title>
+<meta name="description" content="Squeezing the input and rebuilding it: compression, denoising, anomalies.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="autoencoders">
+<main><div class="content">
+
+<h1>Autoencoders</h1>
+<p class="lead">You have to describe a picture to a friend over the phone in only ten words, and your friend has to draw it again. For the drawing to be good, those ten words must go to the most important information. An autoencoder gives a neural network the same task: squeeze the input through a narrow place and rebuild it on the other side.</p>
+<div class="callout goals"><ul>
+<li>draw the structure of an autoencoder and of its convolutional version</li>
+<li>compare it with PCA</li>
+<li>explain denoising and anomaly detection</li>
+</ul></div>
+<h2 id="structure">The structure</h2>
+<figure class="draw">
+<svg viewBox="0 0 580 225" role="img" aria-label="Encoder, code, decoder"><defs><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs><rect x="50" y="25" width="34" height="160" rx="6" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.6"/><rect x="145" y="55" width="34" height="100" rx="6" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.6"/><rect x="273" y="85" width="34" height="40" rx="6" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.6"/><rect x="401" y="55" width="34" height="100" rx="6" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.6"/><rect x="496" y="25" width="34" height="160" rx="6" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.6"/><path d="M86 105L141 105" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m4)"/><path d="M181 105L269 105" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m4)"/><path d="M309 105L397 105" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m4)"/><path d="M437 105L492 105" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m4)"/><text x="67" y="205" text-anchor="middle">x (784)</text><text x="162" y="175" text-anchor="middle">128</text><text x="290" y="148" text-anchor="middle" font-weight="700">z (32)</text><text x="418" y="175" text-anchor="middle">128</text><text x="513" y="205" text-anchor="middle">x̂ (784)</text><text x="150" y="18" text-anchor="middle" font-weight="650">encoder f</text><text x="430" y="18" text-anchor="middle" font-weight="650">decoder g</text><text x="290" y="72" text-anchor="middle" class="mut">code</text></svg>
+<figcaption>A picture of 28 × 28 pixels (784 numbers) has to pass through 32 numbers. The sizes are an example; how much room the code gets is your choice.</figcaption>
+</figure>
+<p>The <strong>encoder</strong> shrinks the input step by step down to the <strong>code</strong> \(z\) in the middle (bottleneck, latent vector); the <strong>decoder</strong> tries to rebuild the input from the code. The loss is the difference between input and output:</p>
+\[z = f(x) \qquad \hat x = g(z) \qquad L = \lVert x - \hat x\rVert^2\]
+<p>No labels are needed: the “right answer” is the input itself. Training is by backpropagation as usual. As the middle layer is smaller than the input, the network cannot simply copy; it has to find regularities and use them. If the code were as wide as the input, it could pass the numbers through without learning anything.</p>
+<div class="callout example" data-label="Counting parameters">
+<p>Images of 28 × 28 = 784 pixels, a code of 32 numbers, encoder and decoder with one layer each: \(784 \cdot 32 + 32 = 25\,120\) and \(32 \cdot 784 + 784 = 25\,872\), 50,992 parameters in total. Every image shrinks by a factor of about 25.</p>
+</div>
+<h2 id="pca">Its relation to PCA</h2>
+<p>Both describe the data with few numbers and keep the error of rebuilding it small. A one-layer autoencoder with linear activations finds the same subspace as PCA. The difference begins with non-linear activations: if points lie on a circle, a single angle describes them, but the straight axis of PCA cannot do that.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>PCA</th><th>Autoencoder</th></tr></thead><tbody><tr><td>Mapping</td><td>linear</td><td>can be non-linear</td></tr><tr><td>Training</td><td>eigenvectors; one solution, fast</td><td>gradient descent; slow, depends on the start</td></tr><tr><td>Components</td><td>orthogonal, in order of importance</td><td>no order, not orthogonal</td></tr><tr><td>Data needed</td><td>little</td><td>much</td></tr></tbody></table></div>
+<h2 id="cae">Convolutional autoencoder</h2>
+<p>Unrolling an image into a column of 784 numbers loses the information which pixels are neighbours. In a <strong>convolutional autoencoder</strong> (CAE) the encoder consists of convolution and pooling layers, for example 28 × 28 × 1 → 14 × 14 × 16 → 7 × 7 × 8. The decoder is its mirror image: layers of upsampling or transposed convolution lead back to 28 × 28 × 1. Thanks to weight sharing it has few parameters and recognizes a pattern wherever it is in the image. It is used for image compression, search for similar images and denoising.</p>
+<h2 id="denoising">Denoising</h2>
+<ol><li>Collect clean images \(x\).</li><li>Add noise to each on purpose: \(\tilde x = x + \text{noise}\).</li><li>Feed the noisy \(\tilde x\) to the network but compare its output with the <em>clean</em> \(x\): \(L = \lVert x - g(f(\tilde x))\rVert^2\).</li><li>After training, feed a really noisy image and take the cleaned one.</li></ol>
+<p>Why does it work? Noise is random, different in every pixel, and cannot be summarized; edges and shapes are regular. Only what is regular fits through the narrow code.</p>
+<h2 id="uses">Other uses</h2>
+<ul><li><strong>Feature extraction:</strong> it is trained on much unlabelled data, the decoder is thrown away, and the codes become the input of a classifier with few labels or of a clustering.</li><li><strong>Anomaly detection:</strong> it is trained on normal examples only. It cannot rebuild an input of a kind it has never seen; if the reconstruction error is large, the example is unusual.</li><li><strong>Compression and transmission:</strong> the code is sent and decoded at the other end. It works well only on the kind of data it was trained on.</li></ul>
+<div class="quiz" data-answer="1">
+<p>An autoencoder trained on photos of intact parts receives a cracked part. What do you expect?</p>
+<ol>
+<li>It cannot rebuild the crack; the error is large there.</li>
+<li data-why="The code has no room for cracks; the network has never seen one.">It rebuilds the crack perfectly.</li>
+<li data-why="An autoencoder produces a copy of the input, not a class.">It answers with the class “cracked”.</li>
+</ol>
+<div class="explain">The output looks like the part “if it were intact”. The difference from the input even shows where the crack is.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>Write down the layer sizes of an autoencoder for 28 × 28 black-and-white images with a code of 16 numbers. The loss compares what with what? What happens if you give the code 784 numbers?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>784 → 128 → 16 → 128 → 784, with ReLU in the hidden layers and a sigmoid at the output (if pixels lie in 0–1). The loss compares the output with the <em>same image</em> that went in; there are no labels. With a code of 784 the network learns to copy its input: the loss goes to zero, but the code sums up nothing.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>How does an autoencoder trained only on photos of sound parts give away a cracked one? Why were no labelled examples of cracks needed?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The narrow code is just enough to describe the regular look of sound parts. Given a cracked part, the network rebuilds it “as if sound”; where the crack is, output and input differ strongly and the reconstruction error rises. If the error exceeds a threshold the part is set aside. The network does not recognize cracks; it notices what does not look like what it knows, and therefore also catches defects never seen before.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

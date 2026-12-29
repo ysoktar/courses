@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hyperparameter table · Machine Learning</title>
+<meta name="description" content="What happens to bias, variance and overfitting when a setting grows, with reasons.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="hyperparameters">
+<main><div class="content">
+
+<h1>Hyperparameters: which knob does what?</h1>
+<p class="lead">A hyperparameter is a value you choose before training: K, the depth, the learning rate, C. This page brings together all the knobs of the course and says, with the reason, how each changes bias, variance and overfitting.</p>
+<div class="callout goals"><ul>
+<li>work out the effect of a knob by reasoning instead of memorising the list</li>
+<li>say which knob to turn, and in which direction, for a model that overfits or underfits</li>
+<li>search for hyperparameters with validation data</li>
+</ul></div>
+<h2 id="rule">One question instead of a list</h2>
+<p>When you turn a knob, ask yourself: <strong>is it now easier or harder for the model to fit the training data?</strong> If easier, the model has become more flexible: bias falls, variance rises, overfitting becomes more likely. If harder, the opposite happens. The rule is enough for almost every row; for the few exceptions we give the reason separately.</p>
+<div data-widget="buckets" data-set="bias"></div>
+<h2 id="table">The knobs, when increased</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Model</th><th>Knob ↑</th><th>Bias</th><th>Variance</th><th>Overfitting</th><th>Why?</th></tr></thead><tbody><tr><td><a href="knn.en.html">KNN</a></td><td>number of neighbours K</td><td>↑</td><td>↓</td><td>less</td><td>the decision averages more examples</td></tr><tr><td><a href="decision-trees.en.html">Decision tree</a></td><td>maximum depth</td><td>↓</td><td>↑</td><td>more</td><td>more questions, smaller leaves</td></tr><tr><td></td><td>minimum examples per leaf</td><td>↑</td><td>↓</td><td>less</td><td>no leaf for a handful of examples</td></tr><tr><td></td><td><a href="pruning.en.html">pruning penalty α</a></td><td>↑</td><td>↓</td><td>less</td><td>every leaf costs more, the tree shrinks</td></tr><tr><td><a href="random-forest.en.html">Random forest</a></td><td>number of trees</td><td>=</td><td>↓</td><td>no more</td><td>average of more trees; levels off</td></tr><tr><td></td><td>features tried per split p</td><td>↓</td><td>↑</td><td>more</td><td>trees get stronger but more alike</td></tr><tr><td><a href="boosting.en.html">Boosting</a></td><td>number of models</td><td>↓</td><td>↑</td><td>more</td><td>each new model works on the remaining error, in the end on noise</td></tr><tr><td></td><td>learning rate ν</td><td>↓</td><td>↑</td><td>more</td><td>every tree counts for more</td></tr><tr><td><a href="mlp.en.html">MLP</a></td><td>number of hidden layers</td><td>↓</td><td>↑</td><td>more</td><td>more parameters, a more winding border</td></tr><tr><td></td><td>size of hidden layers</td><td>↓</td><td>↑</td><td>more</td><td>for the same reason</td></tr><tr><td></td><td>number of epochs</td><td>↓</td><td>↑</td><td>more</td><td>the weights adapt to details of the training data as well</td></tr><tr><td></td><td><a href="training.en.html#dropout">dropout rate</a></td><td>↑</td><td>↓</td><td>less</td><td>the network cannot rely on single neurons</td></tr><tr><td><a href="cnn.en.html">CNN</a></td><td>number of convolutional layers</td><td>↓</td><td>↑</td><td>more</td><td>more filters, more complex patterns</td></tr><tr><td></td><td>size of convolutional layers</td><td>↓</td><td>↑</td><td>more</td><td>more filters and weights in a layer</td></tr><tr><td></td><td>number of pooling layers</td><td>↑</td><td>↓</td><td>less</td><td>detail is thrown away, fewer numbers reach the dense layer</td></tr><tr><td><a href="soft-margin.en.html">SVM</a></td><td>penalty C</td><td>↓</td><td>↑</td><td>more</td><td>violations cost more, the street narrows</td></tr><tr><td></td><td><a href="kernels.en.html">σ of the Gaussian kernel</a></td><td>↑</td><td>↓</td><td>less</td><td>distant points matter too, the border gets smoother</td></tr><tr><td><a href="rbf.en.html">RBF network</a></td><td>number of bumps</td><td>↓</td><td>↑</td><td>more</td><td>the curve can bend in more places</td></tr><tr><td><a href="q-learning.en.html">Reinforcement</a></td><td>number of states</td><td>↓</td><td>↑</td><td>more</td><td>finer distinctions, less experience per state</td></tr><tr><td></td><td>too little exploration</td><td>↑</td><td>↑</td><td>more</td><td>see below</td></tr><tr><td></td><td>too much exploitation</td><td>↑</td><td>↑</td><td>more</td><td>see below</td></tr></tbody></table></div>
+<div class="callout warning">
+<p><strong>The direction of C.</strong> Here C is the <em>penalty</em> on violations (\(\frac12\lVert w\rVert^2 + C\sum\xi_i\)). In some books C is the limit on the total violation allowed; then the arrows turn round. If a question gives the formula, look at that first.</p>
+</div>
+<h2 id="rl">“Overfitting” in reinforcement learning</h2>
+<p>In reinforcement learning the agent collects its own training data, so exploration decides how <em>varied</em> the data is. An agent that explores too little, or exploits too much, always sees the same few paths. It fits those very well, but what it has seen does not represent the world.</p>
+<p>This has two consequences. The values of actions never tried stay wrong all the time: bias. And the learned policy depends strongly on which path happened to go well in the first trials; another start would give quite another policy: variance. As soon as the environment changes a little the agent is lost; this is what overfitting means here. The remedy is not a simpler model but more exploration.</p>
+<h2 id="how">How do we find the values?</h2>
+<ol><li><strong>Diagnose first.</strong> A high training error calls for flexibility; a low training error with a high validation error calls for restriction. Trying without a diagnosis wastes time.</li><li><strong>Search a wide range by factors:</strong> 0.01, 0.1, 1, 10, 100 for C; 0.1, 0.01, 0.001 for the learning rate. Then search finely around the best.</li><li><strong>With several knobs</strong> grid search tries all combinations; random search sees more values of each knob with the same budget and is often more efficient.</li><li><strong>Always look at the validation error</strong>, with <a href="validation.en.html">cross-validation</a> at its mean. The test set comes last, once.</li></ol>
+<div class="quiz" data-answer="2">
+<p>A network with 4 hidden layers has a training error of 2% and a validation error of 19%. Which change does <em>not</em> suit this problem?</p>
+<ol>
+<li data-why="Suitable: it restricts the network and lowers variance.">Raising dropout from 0.1 to 0.4</li>
+<li data-why="Right: the model is memorising the training data already.">Doubling the neurons per layer</li>
+<li data-why="Suitable: early stopping cuts where memorising begins.">Stopping when the validation loss starts to rise</li>
+<li data-why="Suitable: many examples are hard to memorise.">Collecting more training data</li>
+</ol>
+<div class="explain">The large gap between training and validation means overfitting. Adding neurons makes the model more flexible still and widens the gap.</div>
+</div>
+
+</div></main>
+</body>
+</html>

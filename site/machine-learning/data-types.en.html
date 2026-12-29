@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data types and encoding · Machine Learning</title>
+<meta name="description" content="Numerical, ordinal and nominal data; when one-hot encoding is needed.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="data-types">
+<main><div class="content">
+
+<h1>Data types and encoding</h1>
+<p class="lead">Learning algorithms only work with numbers. We have to turn “occupation = teacher” into a number; but if we do it the wrong way, we tell the model something that is not in the data, for instance that “engineer is greater than teacher”.</p>
+<div class="callout goals"><ul>
+<li>tell numerical, ordinal and nominal data apart</li>
+<li>compare integer, one-hot and binary encoding and choose the right one</li>
+<li>recognize sequential data (text, sound, time series)</li>
+</ul></div>
+<h2 id="types">What kind of relation is there between the values?</h2>
+<p>What we may do with a feature depends on which operations make sense between its values. In the table below each row adds one more meaning to the row above:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Type</th><th>Example</th><th>What makes sense</th><th>What does not</th></tr></thead><tbody><tr><td>Nominal</td><td>occupation, city, blood group</td><td>same or different?</td><td>teacher &lt; engineer</td></tr><tr><td>Ordinal</td><td>size small / medium / large</td><td>greater, smaller</td><td>“medium to large is as far as small to medium”</td></tr><tr><td>Numerical, differences count</td><td>temperature (°C)</td><td>20° is 10 degrees warmer than 10°</td><td>20° is twice as warm as 10°</td></tr><tr><td>Numerical, ratios count</td><td>weight, income</td><td>100 kg is twice 50 kg</td><td>–</td></tr></tbody></table></div>
+<p>Ratios make no sense in degrees Celsius because 0 does not mean “no temperature”; the starting point was chosen arbitrarily. For weight, 0 really means “none”. Numerical data can also be <strong>continuous</strong> (height: 171.3 cm) or <strong>discrete</strong> (number of children: 2).</p>
+<p>Whether a feature is ordinal sometimes depends on the purpose. Animal species is nominal by itself; but if the problem is “how much feed is needed?”, the order mouse &lt; rabbit &lt; horse becomes meaningful, and giving it to the model makes the job easier.</p>
+<h2 id="encoding">Turning categories into numbers</h2>
+<p>For <strong>ordinal</strong> data it is enough to give the categories numbers that keep the order: small = 1, medium = 2, large = 3. The model reads “large is more than medium” from these numbers, and that is true.</p>
+<p>For <strong>nominal</strong> data the same step causes trouble. Let us code cities as Ankara = 1, Bursa = 2, Çorum = 3. For a model that looks at distances, Ankara and Çorum now differ by 2 and Ankara and Bursa by 1; what is more, the average of Ankara and Çorum is Bursa. None of this is in the data; the coding made it up.</p>
+<p>The solution is <strong>one-hot encoding</strong>: every category gets a column of its own; the column of the instance's category holds 1 and the others 0.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>City</th><th>Integer</th><th>One-hot</th><th>Binary</th></tr></thead><tbody><tr><td>Ankara</td><td>1</td><td>1 0 0 0</td><td>0 0</td></tr><tr><td>Bursa</td><td>2</td><td>0 1 0 0</td><td>0 1</td></tr><tr><td>Çorum</td><td>3</td><td>0 0 1 0</td><td>1 0</td></tr><tr><td>Denizli</td><td>4</td><td>0 0 0 1</td><td>1 1</td></tr></tbody></table></div>
+<p>With one-hot encoding any two cities are the same distance apart: the vectors differ in two places, so the distance is \(\sqrt{1^2 + 1^2} = \sqrt 2\). No city looks “closer” to another. The price is the number of columns: \(m\) categories mean \(m\) columns.</p>
+<p><strong>Binary encoding</strong> writes the number of the category in base two and uses only \(\lceil\log_2 m\rceil\) columns: for 1000 categories one-hot needs 1000 columns, binary encoding 10. But the equal distances are lost: in the table Ankara (00) and Denizli (11) differ in two places, Ankara and Bursa (01) in one. And the second column shows Bursa and Denizli with the same value although they have nothing in common. So one-hot is the default for nominal data; when there are very many categories, binary encoding or <a href="word-embeddings.en.html">learned embeddings</a> are considered.</p>
+<div class="callout key" data-label="Where are one-hot vectors used?">
+<ul><li><strong>At the input:</strong> to give nominal features to a model.</li><li><strong>At the output:</strong> to write the correct answer in multiclass classification. With three classes the network has three outputs and the label “dog” is written (0, 1, 0). The probabilities the network gives are compared with this vector (<a href="mlp.en.html#softmax">softmax</a>).</li></ul>
+</div>
+<h2 id="sequential">Data whose order matters</h2>
+<p>If you shuffle the rows of a customer table, nothing is lost. If you shuffle the words of a sentence, the meaning is gone. The second is called <strong>sequential</strong> data. A <strong>time series</strong> is a special case: the measurements come at equal intervals (the temperature of every hour). Clicks on a website are sequential, but their intervals are not equal, so they are not a time series. A time series is called <strong>stationary</strong> if its mean and its variability do not change over time; sales that grow year by year are not stationary.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Data</th><th>Does order matter?</th><th>Its values</th><th>How it becomes numbers</th></tr></thead><tbody><tr><td>Time series</td><td>yes</td><td>numerical</td><td>the measurement itself</td></tr><tr><td>Text</td><td>yes</td><td>categorical (words)</td><td>one-hot or word embedding</td></tr><tr><td>Sound</td><td>yes</td><td>numerical</td><td>thousands of amplitude samples per second</td></tr><tr><td>Image</td><td>no order in time</td><td>numerical</td><td>red, green, blue for each pixel: height × width × 3</td></tr><tr><td>Video</td><td>yes</td><td>numerical</td><td>images one after another</td></tr></tbody></table></div>
+<h2 id="features">Good features depend on the task</h2>
+<p>The same thing can be turned into numbers in countless ways. If we write a human as [number of eyes, can walk, can fly] = [2, 1, 0], we have a good description for telling species apart; but the same vector says nothing about whether a person will pay back a loan, because it is the same for all applicants. Finding features that suit the task is called <strong>feature engineering</strong>, and with classical methods it often matters more than the choice of algorithm.</p>
+<div data-widget="buckets" data-set="datatypes"></div>
+<div class="quiz" data-answer="3">
+<p>How should level of education (primary, secondary, university, doctorate) be given to a model that predicts income?</p>
+<ol>
+<li data-why="It works, but it throws away the order.">One-hot in any case, because it is categorical</li>
+<li data-why="It saves columns but keeps neither the order nor equal distances.">With binary encoding</li>
+<li>With numbers that keep the order: 1, 2, 3, 4</li>
+</ol>
+<div class="explain">This data is ordinal, and the order is real information related to income. The numbers carry it in a single column.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>A table of used cars has make (15 values), fuel (petrol, diesel, electric), damage (none, light, heavy), kilometres and gearbox (automatic or not). How do you encode each column, and how many columns are there in the end?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Make: one-hot, 15. Fuel: one-hot, 3. Damage: ordinal, 0/1/2 in 1 column. Kilometres: a number, 1 (scaled). Gearbox: 0/1, 1 column. Altogether <strong>21</strong>. Writing 0/1/2 for damage also assumes that heavy is twice as much as light; if that seems wrong, one-hot encode it as well (23 columns).</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>In a table someone took the mean of the area codes (212, 312, 232) and wrote it into the empty cells. What did they do wrong, and what should have been done?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>An area code is a name even though it is written in digits; the mean (252) may belong to no city and means nothing. Fill the gap with the most frequent value, or with a separate category “unknown”, and then encode it one-hot.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

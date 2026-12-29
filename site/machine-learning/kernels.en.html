@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The kernel trick · Machine Learning</title>
+<meta name="description" content="Computing dot products in a high-dimensional space without going there.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="kernels">
+<main><div class="content">
+
+<h1>The kernel trick</h1>
+<p class="lead">On a line, let −2 and 2 be positive, −0.5 and 0.5 negative. No single border point separates them. But if we write \(x^2\) next to each \(x\), the positive ones are at 4, the negative ones at 0.25, and the border \(x^2 = 2\) does the job. The kernel trick is a way to do this “lifting” without ever computing the new coordinates.</p>
+<div class="callout goals"><ul>
+<li>show why lifting the data makes it separable</li>
+<li>check that a kernel equals the dot product after lifting</li>
+<li>classify a point with a kernel SVM</li>
+</ul></div>
+<h2 id="lift">Lifting the data</h2>
+<p>In two dimensions, imagine negative points around the centre and positive ones surrounding them like a ring. Add the feature \(z = x_1^2 + x_2^2\): the negative points stay low, the positive ones are high, and a horizontal plane separates them. Its trace below is a circle. In general we move the data with a non-linear mapping \(\phi\) to a space of higher dimension and find a <em>linear</em> separator there; in the original space it is a curved border.</p>
+<p>The problem is the cost. From 100 features, all products of two give about 5,000 new features, all products of five tens of millions.</p>
+<h2 id="trick">The trick</h2>
+<p>Neither training nor using an SVM ever needs the coordinates of the points by themselves; only the <em>dot products</em> between points are used. So a function that finds \(\phi(x) \cdot \phi(y)\) without computing \(\phi\) is enough. Such a \(K\) is called a <strong>kernel</strong>:</p>
+\[K(x, y) = \phi(x) \cdot \phi(y)\]
+<div class="callout example" data-label="K(x, y) = (x·y + 1)²">
+<p>\(x = (1, 2)\), \(y = (3, 1)\). The short way: \(x \cdot y = 5\), \(K = 6^2 = 36\).</p>
+<p>The long way: the mapping of this kernel is \(\phi(x) = (1,\; \sqrt2x_1,\; \sqrt2x_2,\; x_1^2,\; x_2^2,\; \sqrt2x_1x_2)\). Adding the products of the six components gives \(1 + 6 + 4 + 9 + 4 + 12 = 36\). The same number, but the first way worked in two dimensions, the second in six.</p>
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kernel</th><th>\(K(x, y)\)</th><th>To choose</th><th>When?</th></tr></thead><tbody><tr><td>Linear</td><td>\(x \cdot y\)</td><td>–</td><td>when there are many features already (text)</td></tr><tr><td>Polynomial</td><td>\((x \cdot y + 1)^p\)</td><td>\(p\)</td><td>when features act together</td></tr><tr><td>Gaussian (RBF)</td><td>\(e^{-\lVert x - y\rVert^2 / 2\sigma^2}\)</td><td>\(\sigma\)</td><td>first choice without prior knowledge</td></tr><tr><td>Neural net</td><td>\(\tanh(k\,x \cdot y - \delta)\)</td><td>\(k, \delta\)</td><td>rarely used</td></tr></tbody></table></div>
+<p>The Gaussian kernel can be read as a <em>similarity</em> of two points: 1 for the same point, towards 0 as they move apart. The space it stands for has infinitely many dimensions, so the long way does not even exist. With a small \(\sigma\) each support vector influences only its neighbourhood and the border is winding (variance ↑); with a large \(\sigma\) the border is almost straight (bias ↑).</p>
+<h2 id="classify">Classifying a new point</h2>
+<p>We cannot write down the \(w\) of the high-dimensional space, but we need not: \(w\) is a weighted sum of the support vectors. The new point is compared only with them:</p>
+<div class="formula"><div class="formula-name">Decision of a kernel SVM</div>
+\[f(x) = \sum_{s \,\in\, SV} \alpha_s\, y_s\, K(x_s, x) + b \qquad \text{class} = \text{sign}\,f(x)\]
+</div>
+<div class="callout example" data-label="Two support vectors">
+<p>Positive (1, 1) and negative (3, 3), both with weight \(\alpha = 0.8\), \(b = 0.1\), Gaussian kernel with \(\sigma = 1\). The new point is (1, 2): squared distances 1 and 5, \(K = e^{-0.5} = 0.607\) and \(e^{-2.5} = 0.082\). \(f = 0.8 \cdot 0.607 - 0.8 \cdot 0.082 + 0.1 = 0.52 > 0\): positive.</p>
+</div>
+<p>With many support vectors prediction gets slow too, because each has to be stored and compared.</p>
+<div data-widget="kernel"></div>
+<h2 id="three-ways">Three ways to separate inseparable data</h2>
+<ol><li><strong>Making features:</strong> adding columns such as \(x_1^2\), \(x_1x_2\), \(x_1^2 + x_2^2\) by hand. With knowledge of the field this is the plainest way.</li><li><strong>Kernels:</strong> doing the same with a very large set of features not tied to the task, without computing them.</li><li><strong>Non-linear hidden layers:</strong> an MLP or an RBF network learns the mapping from the data; in the last hidden layer the classes become linearly separable.</li></ol>
+<p>Does raising the dimension not invite overfitting while it makes separation easier? With just any separator it would. By choosing the one with the widest margin, an SVM takes back much of the extra freedom that the high dimension brings.</p>
+<div class="quiz" data-answer="2">
+<p>What happens if \(\sigma\) is chosen very small in an SVM with a Gaussian kernel?</p>
+<ol>
+<li data-why="That happens for a very large σ.">The border approaches a straight line.</li>
+<li>A separate island forms around every training point: overfitting.</li>
+<li data-why="It is a valid kernel for every σ > 0.">The kernel trick stops working.</li>
+</ol>
+<div class="explain">Beyond a few σ the similarity is practically 0, so each support vector only has a say close by. It resembles KNN with K = 1.</div>
+</div>
+<div data-widget="drill" data-topic="kernels"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>On the number line + : −2, 2; − : 0. Take the points into the plane with \(\varphi(x) = (x, x^2)\) and find the separator with the widest street. Which x are called +?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(−2, 4), (2, 4) are positive, (0, 0) negative. The street is horizontal: the separator is \(x^2 = 2\); \(w = (0, \frac12)\), \(b = -1\) (values +1, +1, −1). + if \(|x| > \sqrt2\). A straight border in the plane becomes two thresholds on the line.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>What does the border look like with a Gaussian kernel when σ is very small and when it is very large? Compare the extremes with KNN.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Very small σ: each support vector acts only close by, and islands form around the positives; it memorises like K = 1 (variance). Very large σ: all points act almost equally everywhere, the border straightens and cannot follow a curved one; it is like a large K (bias).</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

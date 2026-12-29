@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The widest margin · Machine Learning</title>
+<meta name="description" content="Of all lines that separate the classes, the one farthest from the nearest points.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="svm">
+<main><div class="content">
+
+<h1>The maximum margin classifier: SVM</h1>
+<p class="lead">We have found a line that separates two classes, but infinitely many lines do the same. A line that passes very close to one class puts a new point on the wrong side as soon as it lies a little off. Safer is the line that runs down the middle of the “street” between the classes and leaves the street as wide as possible. Support vector machines (SVM) find this line.</p>
+<div class="callout goals"><ul>
+<li>show the margin and the support vectors in a figure and in the formula</li>
+<li>write down the optimization problem of the hard margin SVM</li>
+<li>find the separator of a small example by hand</li>
+<li>name the strengths and weaknesses of SVM and its difference from an MLP</li>
+</ul></div>
+<h2 id="margin">Margin and support vectors</h2>
+<p>Let the separator be \(w \cdot x + b = 0\) and the labels \(y_i = \pm 1\). The class is the sign of \(w \cdot x + b\). The <strong>margin</strong> is the gap between the separator and the points nearest to it. The points that lie exactly on the edge of the margin are the <strong>support vectors</strong>. They are the examples that are hardest to classify, and they alone determine the separator: if another point is deleted or moved (without entering the margin), the result does not change.</p>
+<figure class="draw">
+<svg viewBox="0 0 560 330" role="img" aria-label="The widest street and the support vectors"><defs><marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs><path d="M75.2 34.80000000000001L335.2 294.8" stroke="var(--accent)" stroke-width="2.4" fill="none"/><path d="M75.2 138.79999999999998L231.20000000000002 294.8" stroke="var(--text-2)" stroke-width="1.6" stroke-dasharray="6 5"/><path d="M148.00000000000003 3.6000000000000227L408 263.6" stroke="var(--text-2)" stroke-width="1.6" stroke-dasharray="6 5"/><circle cx="257.20000000000005" cy="112.79999999999998" r="13" fill="none" stroke="var(--accent)" stroke-width="2.4"/><circle cx="257.20000000000005" cy="112.79999999999998" r="6.5" fill="#2f7fc4"/><circle cx="309.2" cy="60.80000000000001" r="6.5" fill="#2f7fc4"/><circle cx="361.2" cy="164.79999999999998" r="6.5" fill="#2f7fc4"/><circle cx="153.2" cy="216.8" r="13" fill="none" stroke="var(--accent)" stroke-width="2.4"/><rect x="147.2" y="210.8" width="12" height="12" rx="2" fill="#d2662b"/><circle cx="101.2" cy="164.79999999999998" r="13" fill="none" stroke="var(--accent)" stroke-width="2.4"/><rect x="95.2" y="158.79999999999998" width="12" height="12" rx="2" fill="#d2662b"/><rect x="147.2" y="262.8" width="12" height="12" rx="2" fill="#d2662b"/><path d="M285.79999999999995 271.4L358.59999999999997 216.8" stroke="none"/><path d="M162.56 207.44L246.79999999999998 123.20000000000002" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m5)" marker-start="url(#m5)"/><text x="198.24" y="146.6" text-anchor="end" font-weight="700">2/‖w‖</text><text x="338" y="285.6" text-anchor="start">w·x + b = 0</text><text x="226.79999999999998" y="303.6" text-anchor="start" class="mut">−1</text><text x="413" y="263.6" text-anchor="start" class="mut">+1</text></svg>
+<figcaption>The example solved by hand below. The thick line is the separator, the dashed lines are the edges of the street, and the ringed points are the support vectors.</figcaption>
+</figure>
+<h2 id="problem">The optimization problem</h2>
+<p>Multiplying \(w\) and \(b\) by the same number does not change the line. We use this freedom to make \(|w \cdot x + b| = 1\) at the nearest points. Then the two edges of the margin are the lines \(w \cdot x + b = \pm 1\), and since the distance of a point from the separator is \(\frac{|w \cdot x + b|}{\lVert w\rVert}\), each edge is \(\frac{1}{\lVert w\rVert}\) away; the full width of the street is \(\frac{2}{\lVert w\rVert}\).</p>
+<div class="formula"><div class="formula-name">Hard margin SVM</div>
+\[\max_{w, b}\; \frac{2}{\lVert w\rVert} \;\;\Longleftrightarrow\;\; \min_{w, b}\; \tfrac12\lVert w\rVert^2 \qquad \text{subject to:}\;\; y_i(w \cdot x_i + b) \ge 1 \;\;\text{for every i}\]
+</div>
+<p>The constraint says two things at once: every point is on the right side, and it is outside the street. <em>Equality holds only for support vectors.</em> Minimizing the square of \(\lVert w\rVert\) instead of \(\lVert w\rVert\) gives the same \(w\), but the square is convex and easy to differentiate. As the problem is convex there is one solution; there is no worry about learning rates, starting values or local valleys. It is solved by quadratic programming; as the time grows at least with the square of the number of examples, approximate methods are used for very large data.</p>
+<div class="callout example" data-label="A separator by hand">
+<p>Positive points (3, 3), (4, 4), (5, 2); negative points (1, 1), (0, 2), (1, 0). The closest opposite pair is (1, 1) and (3, 3). The line joining them has direction (1, 1), so let us try \(w = (a, a)\). At the support vectors we want equality:</p>
+\[3a + 3a + b = 1 \qquad a + a + b = -1 \;\;\Rightarrow\;\; a = 0.5,\; b = -2\]
+<p>The separator is \(0.5x_1 + 0.5x_2 - 2 = 0\), that is \(x_1 + x_2 = 4\). Check: (4, 4) → 2, (5, 2) → 1.5, (1, 0) → −1.5, (0, 2) → −1. All constraints hold; (0, 2) turned out to lie on the edge as well and is also a support vector. \(\lVert w\rVert = 0.707\), and the street is \(\frac{2}{0.707} = 2.83\) wide; this equals the distance between (1, 1) and (3, 3), so no wider street is possible.</p>
+</div>
+<div data-widget="svm"></div>
+<h2 id="why">Why does a wide margin generalize well?</h2>
+<p>A narrow street can be placed at many different angles; a wide one has hardly any room to move. So “separators with a wide margin” are a smaller family of models (their <a href="vc-dimension.en.html">VC dimension</a> is low) and less able to fit chance. Even randomly labelled points can often be separated, but hardly ever with a wide margin; if we find one, it is probably no coincidence.</p>
+<h2 id="pros">Strengths and weaknesses</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Strengths</th><th>Weaknesses</th></tr></thead><tbody><tr><td>one best solution (convex)</td><td>training is slow and memory-hungry on large data</td></tr><tr><td>works even with more features than examples</td><td>you have to choose the kernel and its parameters</td></tr><tr><td>only the support vectors are stored for prediction</td><td>gives no probabilities directly; made for two classes</td></tr><tr><td>curved borders with kernels</td><td>sensitive to unscaled features and noisy labels</td></tr></tbody></table></div>
+<p><strong>The difference from an MLP.</strong> An MLP <em>learns the features itself</em> in its layers; in return it has a loss that is not convex, and you have to choose its structure (layers, neurons). An SVM finds the single solution with the largest margin in a fixed feature space (given by the kernel). With little data the SVM is usually ahead, with much data and raw inputs such as images the MLP and its relatives.</p>
+<div class="quiz" data-answer="3">
+<p>In a trained hard margin SVM 50 points far from the margin on the right side are deleted. What changes after training again?</p>
+<ol>
+<li data-why="The support vectors that limit the margin are still there.">The margin becomes wider.</li>
+<li data-why="An SVM looks at the nearest points, not at averages.">The separator moves towards the remaining points.</li>
+<li>Nothing</li>
+</ol>
+<div class="explain">The separator depends only on the support vectors. In logistic regression every point has at least a small influence.</div>
+</div>
+<div data-widget="drill" data-topic="svm"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>\(w = (2, -1)\), \(b = 1\). (a) Find the value and the class of (1, 1), (0, 3), (−1, −1). (b) Which of them could be support vectors? (c) How far is (1, 1) from the separator? (d) If \(w\) and \(b\) are doubled, does the separator change, and what does the formula for the margin say?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) 2 → +; −2 → −; 0 → exactly on the separator. (b) None: at a support vector the value is ±1. (c) \(2/\sqrt5 \approx 0.894\). (d) The line stays the same, but \(2/\lVert w\rVert\) is halved: the formula gives the margin only for a \(w\) scaled so that the nearest points have the values ±1.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>Positives (4, 1), (5, 3); negatives (1, 1), (0, 3), (1, 4). Find the widest street by drawing and write down \(w\) and \(b\). What would change with (3, 3) in place of (5, 3)?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The rightmost negatives have \(x_1 = 1\), the leftmost positive is (4, 1); the shortest distance between the classes, (1, 1)–(4, 1), is 3, and a vertical street reaches it. The separator is \(x_1 = 2.5\): \(w = (\frac23, 0)\), \(b = -\frac53\). With a positive at (3, 3) the vertical street shrinks to 2; a slightly tilted one may be wider, so the separator has to be found again.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

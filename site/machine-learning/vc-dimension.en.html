@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VC dimension · Machine Learning</title>
+<meta name="description" content="Measuring the power of a model class by the points it can shatter.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="vc-dimension">
+<main><div class="content">
+
+<h1>The VC dimension</h1>
+<p class="lead">If a student can invent a plausible explanation for anything, their explanations tell us nothing. The same holds for models: if a model can learn even randomly assigned labels perfectly, it proves nothing when it learns your data perfectly. The VC dimension measures this power to “fit anything” of a family of models with a single number.</p>
+<div class="callout goals"><ul>
+<li>find a VC dimension using the idea of shattering</li>
+<li>explain what the bound on the test error says</li>
+<li>interpret the relation between complexity and generalization</li>
+</ul></div>
+<h2 id="shatter">Shattering</h2>
+<p>There are \(2^h\) ways to assign two classes to \(h\) points. If a family of models can learn <em>all</em> of them without error, we say that it <strong>shatters</strong> the points. The <strong>VC dimension</strong> (Vapnik–Chervonenkis) is the largest number of points that can be shattered.</p>
+<p>Mind the detail: it is enough that <em>one</em> arrangement of \(h\) points can be shattered, not every one. To show that the VC dimension is <em>not</em> \(h\), one has to show that no arrangement of \(h\) points can be shattered.</p>
+<div class="callout example" data-label="A line in the plane">
+<p>All 8 labellings of 3 points forming a triangle can be separated by a line: if all are the same, the line passes outside; if one differs, it cuts off that corner. (3 points on one line cannot be shattered, but one arrangement is enough.) With 4 points there are two cases: if they are the corners of a quadrilateral, give opposite corners the same label (XOR); if one lies inside the triangle of the others, give it a different label. Neither can be separated by one line. So the VC dimension is <strong>3</strong>.</p>
+</div>
+<div data-widget="shatter"></div>
+<p>In general the VC dimension of a hyperplane in \(k\) dimensions is \(k + 1\). This equals the number of parameters, but that is a coincidence: a model that classifies by the sign of \(\sin(\omega x)\) has a single parameter \(\omega\) and shatters as many (suitably chosen) points as you like; its VC dimension is infinite. A one-dimensional model that calls the inside of an interval positive has VC dimension 2: it cannot produce the triple + − +.</p>
+<h2 id="bound">A guarantee for the test error</h2>
+<p>For a model of VC dimension \(h\) trained on \(N\) examples, with probability at least \(1 - p\):</p>
+<div class="formula"><div class="formula-name">The VC bound</div>
+\[E_{\text{test}} \;\le\; E_{\text{train}} + \sqrt{\frac{h + h\ln(2N/h) - \ln(p/4)}{N}}\]
+</div>
+<p>The second term is the penalty for complexity: it grows with \(h\) and shrinks with \(N\). For \(N = 1000\) and \(p = 0.05\) it is 0.16 at \(h = 3\) and 0.49 at \(h = 50\). Of two models with the same training error, the one with the smaller VC dimension has the better guarantee; for the same penalty a complex model needs more examples.</p>
+<p>This is the <a href="bias-variance.en.html">bias–variance trade-off</a> in another language. If \(h\) is small the training error stays large (underfitting); if \(h\) is large the penalty grows (overfitting). Choosing the complexity that makes the sum smallest is called <strong>structural risk minimization</strong>.</p>
+<p>In practice the bound is very loose; a penalty such as 0.49 says little. Models are therefore still chosen with a validation set. The worth of the bound is that it explains why: separators with a <a href="svm.en.html">wide margin</a> have a low VC dimension, and this is why SVMs generalize well.</p>
+<div class="quiz" data-answer="3">
+<p>A family of models shatters one set of 5 points we found; it has been proved that it shatters no set of 6 points. What is its VC dimension?</p>
+<ol>
+<li data-why="It is proved that no set of 6 works, so the upper limit is known too.">At least 5, but we cannot tell</li>
+<li data-why="The VC dimension is the largest number that succeeds.">6, because it fails at 6</li>
+<li>5</li>
+</ol>
+<div class="explain">One set of 5 gives “at least 5”, the absence of any set of 6 gives “at most 5”.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Prove</p>
+<p>Show that axis-parallel rectangles in the plane (inside is +) have a VC dimension of at least 4; why can 5 points not be shattered?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Place four points as a diamond: top, bottom, left, right. Whichever subset is to be +, the smallest rectangle around it leaves out the others, so all 16 labellings work. With five points call the topmost, bottommost, leftmost and rightmost + and a remaining one −. Any rectangle containing those four contains the fifth as well, so this labelling is impossible. The VC dimension is exactly 4.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Model A has VC dimension 10, model B 1000; both have a training error of 5% on 2000 examples. Which would you trust on new data? And with 10 million examples?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>With 2000 examples A: B is flexible enough to produce any labelling of 1000 points, so its low training error may be memorising; the extra term of the bound is large for it. With 10 million examples the extra term shrinks for both; with equal training errors little difference remains, and B can be used to learn more complex relations that so much data supports.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

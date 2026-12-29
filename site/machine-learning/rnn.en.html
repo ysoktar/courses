@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recurrent networks · Machine Learning</title>
+<meta name="description" content="The hidden state, backpropagation through time and clipping exploding gradients.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="rnn">
+<main><div class="content">
+
+<h1>Recurrent networks</h1>
+<p class="lead">To understand “the film was not bad”, you have to remember “not” when you reach “bad”. An MLP sees every input on its own and wants inputs of a fixed size; sentences, however, differ in length, and their meaning lies in the order. Recurrent networks (RNN) solve this by carrying a summary of what they have read to the next step.</p>
+<div class="callout goals"><ul>
+<li>show how the hidden state carries information about the past</li>
+<li>compare backpropagation through time (BPTT) with ordinary backpropagation</li>
+<li>explain gradient clipping and bidirectional RNNs</li>
+</ul></div>
+<h2 id="cell">The hidden state</h2>
+<div class="formula"><div class="formula-name">Vanilla RNN cell</div>
+\[h_t = \tanh(W_x x_t + W_h h_{t-1}) \qquad y_t = \text{softmax}(W_y h_t)\]
+</div>
+<p>The <strong>hidden state</strong> \(h_t\) is computed from two things: the current input \(x_t\) and the previous hidden state \(h_{t-1}\). As \(h_{t-1}\) contains the one before it, \(h_t\) is a compressed summary of everything seen since the first step. One may call it the memory of the network.</p>
+<figure class="draw">
+<svg viewBox="0 0 600 215" role="img" aria-label="An RNN unfolded in time"><defs><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs><rect x="18" y="80" width="74" height="46" rx="9" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.5"/><text x="55" y="108" text-anchor="middle" font-weight="650">h</text><path d="M75 78C75 34 35 34 35 76" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><text x="55" y="40" text-anchor="middle" class="mut">Wₕ</text><text x="55" y="200" text-anchor="middle">x</text><path d="M55 184L55 130" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><text x="132" y="110" text-anchor="middle" style="font-size:24px">=</text><path d="M160 103L196 103" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><text x="176" y="93" text-anchor="middle" class="mut">h₀</text><rect x="200" y="80" width="74" height="46" rx="9" fill="var(--accent-wash)" stroke="var(--border-strong)" stroke-width="1.5"/><text x="237" y="108" text-anchor="middle" font-weight="650">h₁</text><text x="237" y="200" text-anchor="middle">x₁</text><path d="M237 184L237 130" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><path d="M237 78L237 38" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><text x="237" y="28" text-anchor="middle">y₁</text><text x="247" y="162" text-anchor="start" class="mut">Wₓ</text><text x="247" y="62" text-anchor="start" class="mut">W<tspan dy="3" font-size="9">y</tspan></text><path d="M276 103L336 103" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><text x="306" y="93" text-anchor="middle" class="mut">Wₕ</text><rect x="340" y="80" width="74" height="46" rx="9" fill="var(--accent-wash)" stroke="var(--border-strong)" stroke-width="1.5"/><text x="377" y="108" text-anchor="middle" font-weight="650">h₂</text><text x="377" y="200" text-anchor="middle">x₂</text><path d="M377 184L377 130" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><path d="M377 78L377 38" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><text x="377" y="28" text-anchor="middle">y₂</text><text x="387" y="162" text-anchor="start" class="mut">Wₓ</text><text x="387" y="62" text-anchor="start" class="mut">W<tspan dy="3" font-size="9">y</tspan></text><path d="M416 103L476 103" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><text x="446" y="93" text-anchor="middle" class="mut">Wₕ</text><rect x="480" y="80" width="74" height="46" rx="9" fill="var(--accent-wash)" stroke="var(--border-strong)" stroke-width="1.5"/><text x="517" y="108" text-anchor="middle" font-weight="650">h₃</text><text x="517" y="200" text-anchor="middle">x₃</text><path d="M517 184L517 130" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><path d="M517 78L517 38" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><text x="517" y="28" text-anchor="middle">y₃</text><text x="527" y="162" text-anchor="start" class="mut">Wₓ</text><text x="527" y="62" text-anchor="start" class="mut">W<tspan dy="3" font-size="9">y</tspan></text><path d="M556 103L588 103" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/></svg>
+<figcaption>On the left the network itself, on the right three steps of the same network. Every step uses the same three matrices.</figcaption>
+</figure>
+<div class="callout example" data-label="A memory of one number">
+<p>Let \(W_x = 1\), \(W_h = 0.5\), \(h_0 = 0\) and the input be \(1, 0, 0\).</p>
+\[h_1 = \tanh(1) = 0.762 \qquad h_2 = \tanh(0.5 \cdot 0.762) = 0.363 \qquad h_3 = \tanh(0.5 \cdot 0.363) = 0.180\]
+<p>The second and third inputs are 0, but the state is not: the network still remembers having seen a 1 at the start. The trace, however, loses more than half at every step; that is the very problem we will meet in a moment.</p>
+</div>
+<p>\(W_x\), \(W_h\) and \(W_y\) are <strong>the same in all steps</strong>. Thanks to this sharing the network handles sequences of any length, the number of parameters does not grow with the length, and the meaning of “yesterday” is learned once, whatever its position. These are the reasons for choosing an RNN over an MLP for time series and language.</p>
+<h2 id="shapes">Shapes of input and output</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Shape</th><th>Example</th><th>How?</th></tr></thead><tbody><tr><td>many → one</td><td>is a review positive?</td><td>the last hidden state (or the mean of all) goes to a classifier</td></tr><tr><td>one → many</td><td>writing a caption for an image</td><td>a CNN vector is the first state, each word produced is the next input</td></tr><tr><td>many → many, equal</td><td>tagging each word</td><td>one output per step</td></tr><tr><td>many → many, different</td><td>translation</td><td>an encoder RNN reads, a decoder RNN writes (seq2seq)</td></tr></tbody></table></div>
+<h2 id="bptt">Backpropagation through time</h2>
+<p>To train an RNN, the loop is <strong>unfolded</strong>: for a sequence of 20 steps, 20 copies of the cell are placed side by side. This is an ordinary feedforward network with 20 layers; the only difference is that all layers use <em>the same weights</em>. In the forward pass the losses of all steps are computed and added; in the backward pass the gradient flows from the last step to the first. Each copy yields its own gradient for the shared weight; these are <strong>summed</strong> (or averaged) and the weight is updated once. This is called backpropagation through time (BPTT).</p>
+<h2 id="gradient">Vanishing and exploding gradients</h2>
+<p>On its way back the gradient is multiplied at every step by \(W_h\) (and by the derivative of tanh, which is below 1). The same number is multiplied again and again, so the result either fades or explodes: \(0.8^{20} = 0.012\), \(1.2^{20} = 38\).</p>
+<ul><li><strong>Vanishing gradient:</strong> the influence of a word 20 steps ago on today's error becomes too small to measure; the network cannot learn long dependencies. The remedy is a different structure: <a href="lstm.en.html">LSTM and GRU</a>.</li><li><strong>Exploding gradient:</strong> a single update throws the weights far away and the loss jumps. The remedy is simple: <strong>gradient clipping</strong>.</li></ul>
+<div class="formula"><div class="formula-name">Gradient clipping (\(c\): threshold)</div>
+\[\text{if}\; \lVert g \rVert > c: \quad g \leftarrow c\,\frac{g}{\lVert g \rVert}\]
+</div>
+<p>For example, with \(g = (6, 8)\) and \(c = 5\) we have \(\lVert g\rVert = 10\), and the gradient is halved: \((3, 4)\). The direction stays, only the length of the step is limited.</p>
+<h2 id="bidirectional">Bidirectional and multi-layer RNNs</h2>
+<p>In “the bank was …” we only know whether a river or money is meant after reading on: “the bank was muddy” or “the bank was closed”. When a one-directional RNN reaches the word, it has not seen the future. A <strong>bidirectional RNN</strong> runs two separate RNNs; one reads from start to end, the other from end to start. For every word the two hidden states are joined, so that both what came before and what comes after is known. The price is that the whole sequence must be available: when predicting tomorrow's temperature we cannot read from the future.</p>
+<p>RNNs can also be stacked: the hidden states of the first layer become the input of the second, which learns more abstract patterns.</p>
+<div class="quiz" data-answer="1">
+<p>How does BPTT differ from ordinary backpropagation?</p>
+<ol>
+<li>All copies in the unfolded network share a weight, and their gradients are summed.</li>
+<li data-why="It is; ordinary backpropagation runs on the unfolded network.">The chain rule is not used.</li>
+<li data-why="The gradient flows back through all steps.">Only the gradient of the last step is computed.</li>
+</ol>
+<div class="explain">In an MLP every layer has its own weights, updated by their own gradient. In an RNN one weight is used in all steps, so the shares of all steps are added.</div>
+</div>
+<div data-widget="drill" data-topic="rnn"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Let \(W_h = 0.6\) and the derivative of tanh be 0.8 at every step. By what factor does the gradient change over 10 steps back? And if \(W_h = 1.5\)? Which case does clipping help?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>\((0.48)^{10} \approx 0.00065\): it vanishes. \((1.2)^{10} \approx 6.2\), and ~9100 over 50 steps: it explodes. Clipping helps only in the second case. The first needs an LSTM or a GRU.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>Sketch the input–output shape of the RNN for four tasks: (a) the mood of a film review, (b) the part of speech of every word in a sentence, (c) writing a caption for a picture, (d) translation.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) Many to one: words go in, one output at the last step. (b) One output per step, the same length as the input; a bidirectional RNN suits it. (c) One to many: the picture, as a vector, gives the starting state and words are produced one after another. (d) Many to many with different lengths: one RNN reads the sentence, a second produces the translation (encoder–decoder).</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

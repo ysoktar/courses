@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hiyerarşik kümeleme · Yapay Öğrenme</title>
+<meta name="description" content="Tekil, tam ve ortalama bağlantı; dendrogram çizmek ve kesmek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="hierarchical">
+<main><div class="content">
+
+<h1>Hiyerarşik kümeleme</h1>
+<p class="lead">Hayvanları kaç gruba ayırmalıyız? Kedi ile aslan bir grupta, ikisi ve köpek daha büyük bir grupta, hepsi memeliler grubunda. Tek bir küme sayısı yerine iç içe geçmiş gruplar daha doğru bir resim verir. Hiyerarşik kümeleme bu ağacı kurar; kaç küme istediğinize ağacı gördükten sonra karar verirsiniz.</p>
+<div class="callout goals"><ul>
+<li>Uzaklık matrisinden tek, tam ve ortalama bağlantıyla dendrogram çizmek</li>
+<li>Dendrogramı keserek küme elde etmek</li>
+<li>K-means ile üstünlük ve zayıflıklarını karşılaştırmak</li>
+</ul></div>
+<h2 id="agglomerative">Aşağıdan yukarıya birleştirmek</h2>
+<p><strong>Birleştirici</strong> (agglomerative) yöntem her noktayı bir küme sayarak başlar, her adımda en yakın iki kümeyi birleştirir ve tek küme kalınca durur. Bunun tersi olan <strong>bölücü</strong> (divisive) yöntem bütün noktaları içeren tek kümeyle başlayıp böler; daha az kullanılır, çünkü bir kümeyi bölmenin çok fazla yolu vardır.</p>
+<p>Noktalar arasındaki uzaklık bellidir, ama iki <em>küme</em> arasındaki uzaklık nedir? Bunu <strong>bağlantı</strong> (linkage) belirler:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Bağlantı</th><th>İki kümenin uzaklığı</th><th>Özelliği</th></tr></thead><tbody><tr><td>Tek (single)</td><td>en yakın iki noktanın uzaklığı</td><td>her biçimde küme bulabilir; ama aradaki birkaç gürültü noktası iki kümeyi zincir gibi bağlar</td></tr><tr><td>Tam (complete)</td><td>en uzak iki noktanın uzaklığı</td><td>sıkı kümeler verir; aykırı değere duyarlıdır, tek uzak nokta uzaklığı büyütür</td></tr><tr><td>Ortalama (average)</td><td>bütün çiftlerin ortalaması</td><td>ikisinin arasında bir uzlaşma</td></tr><tr><td>Merkez (centroid)</td><td>merkezlerin uzaklığı</td><td>hesabı ucuz</td></tr></tbody></table></div>
+<h2 id="example">Elle bir örnek</h2>
+<div class="callout example" data-label="Beş nokta: 1, 2, 4, 8, 13">
+<p>Uzaklık matrisi (P = 1, Q = 2, R = 4, S = 8, T = 13):</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>P</th><th>Q</th><th>R</th><th>S</th><th>T</th></tr></thead><tbody><tr><td>P</td><td>0</td><td><strong>1</strong></td><td>3</td><td>7</td><td>12</td></tr><tr><td>Q</td><td>;; 0</td><td>2</td><td>6</td><td>11</td></tr><tr><td>R</td><td>;;</td><td>0</td><td>4</td><td>9</td></tr><tr><td>S</td><td>;;</td><td>;; 0</td><td>5</td></tr></tbody></table></div>
+<p>En küçük sayı 1: P ve Q birleşir. Sonra {P, Q}'nun ötekilere uzaklığı yeniden hesaplanır. Tam bağlantıda her sütunda iki sayının <em>büyüğü</em>, tekte <em>küçüğü</em> alınır: R için tamda 3, tekte 2.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Adım</th><th>Tek bağlantı</th><th>Tam bağlantı</th></tr></thead><tbody><tr><td>1</td><td>P + Q, yükseklik 1</td><td>P + Q, yükseklik 1</td></tr><tr><td>2</td><td>{P, Q} + R, 2</td><td>{P, Q} + R, 3</td></tr><tr><td>3</td><td>{P, Q, R} + S, 4</td><td><strong>S + T, 5</strong></td></tr><tr><td>4</td><td>{P, Q, R, S} + T, 5</td><td>{P, Q, R} + {S, T}, 12</td></tr></tbody></table></div>
+<p>Üçüncü adıma dikkat: tam bağlantıda {P, Q, R} ile S'nin uzaklığı en uzak çiftten, P–S'den 7'dir; S ile T'nin 5'i daha küçük olduğu için önce onlar birleşir. Aynı veri, farklı bağlantıyla farklı ağaç verdi.</p>
+</div>
+<div data-widget="dendrogram"></div>
+<h2 id="dendrogram">Dendrogramı okumak</h2>
+<p>Yapraklar noktalar, her yatay çizgi bir birleşmedir ve yüksekliği birleşen kümelerin uzaklığını gösterir. Aşağıda birleşenler birbirine çok benzer, yukarıda birleşenler farklıdır. Yaprakların soldan sağa sırası bir şey anlatmaz; yalnız hangi yükseklikte birleştiklerine bakılır.</p>
+<p>Küme elde etmek için ağaç yatay bir çizgiyle kesilir; çizginin altında kalan her parça bir kümedir. Tam bağlantılı ağaç 8 yüksekliğinde kesilirse {P, Q, R} ve {S, T}; tek bağlantılı ağaç 4,5'te kesilirse {P, Q, R, S} ve {T} çıkar. İyi bir kesim yeri, art arda iki birleşme arasındaki en büyük boşluktur: 5 ile 12 arasındaki boşluk iki kümeyi gösterir.</p>
+<h2 id="compare">K-means ile karşılaştırma</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Hiyerarşik</th><th>K-means</th></tr></thead><tbody><tr><td>Küme sayısı</td><td>sonradan seçilir</td><td>başta verilmeli</td></tr><tr><td>Sonuç</td><td>iç içe gruplar, yorumlanabilir ağaç</td><td>tek bir bölünme</td></tr><tr><td>Yineleyince</td><td>hep aynı</td><td>başlangıca göre değişir</td></tr><tr><td>Maliyet</td><td>en az O(n²) zaman ve bellek; büyük veride zor</td><td>O(tKn), hızlı</td></tr><tr><td>Yanlış adım</td><td>birleşme geri alınmaz</td><td>nokta sonraki turda küme değiştirebilir</td></tr></tbody></table></div>
+<div class="quiz" data-answer="3">
+<p>Tam bağlantıda {A, B} ile C'nin uzaklığı nedir? d(A,C) = 7, d(B,C) = 3, d(A,B) = 2.</p>
+<ol>
+<li data-why="Bu tek bağlantıdır.">3</li>
+<li data-why="Bu ortalama bağlantıdır.">5</li>
+<li>7</li>
+</ol>
+<div class="explain">Tam bağlantı en uzak çifti alır: max(7, 3) = 7. Kümenin içindeki 2 hesaba girmez.</div>
+</div>
+<div data-widget="drill" data-topic="hierarchical"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>2, 3, 7, 8, 14 noktalarını tek ve tam bağlantıyla kümeleyin; birleşmeleri ve yükseklikleri yazıp dendrogramları çizin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>İkisi de önce 2–3 (1) ve 7–8 (1). Tek: {2,3}–{7,8} uzaklığı 4, {7,8}–14 uzaklığı 6 → 4'te birleşir, 14 en son 6'da katılır. Tam: {2,3}–{7,8} uzaklığı 6, {7,8}–14 uzaklığı 7 → 6'da birleşir; son birleşme \(14 - 2 = 12\). Ağacın biçimi burada aynı, yükseklikler farklıdır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>Bir dendrogramda birleşme yükseklikleri 1, 1, 2, 2, 3, 11, 12. Kaç küme seçersiniz, nereden kesersiniz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>7 birleşme, 8 gözlem demektir. En büyük boşluk 3 ile 11 arasındadır; örneğin 7'den kesilir. Kesiğin üstünde 2 birleşme kalır, yani <strong>3 küme</strong>. 3'e kadar olan birleşmeler yakın noktaları toplar, 11'deki ise birbirinden uzak grupları zorla birleştirir.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

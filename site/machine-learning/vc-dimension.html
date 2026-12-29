@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VC boyutu · Yapay Öğrenme</title>
+<meta name="description" content="Bir model sınıfının gücünü, parçalayabildiği nokta sayısıyla ölçmek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="vc-dimension">
+<main><div class="content">
+
+<h1>VC boyutu</h1>
+<p class="lead">Bir öğrenci, sorulan her soruya makul bir açıklama uydurabiliyorsa açıklamaları bir şey anlatmaz. Modeller için de aynısı geçerlidir: rastgele dağıtılmış etiketleri bile kusursuz öğrenebilen bir model, sizin verinizi kusursuz öğrendiğinde bu bir kanıt sayılmaz. VC boyutu, bir model ailesinin bu “her şeye uyabilme” gücünü tek sayıyla ölçer.</p>
+<div class="callout goals"><ul>
+<li>“Parçalama” kavramıyla VC boyutunu bulmak</li>
+<li>Test hatası sınırının ne söylediğini açıklamak</li>
+<li>Karmaşıklık ile genelleme arasındaki ilişkiyi yorumlamak</li>
+</ul></div>
+<h2 id="shatter">Parçalamak</h2>
+<p>\(h\) noktaya iki sınıfı dağıtmanın \(2^h\) yolu vardır. Bir model ailesi bu dağılımların <em>hepsini</em> hatasız öğrenebiliyorsa o noktaları <strong>parçalıyor</strong> (shatter) deriz. <strong>VC boyutu</strong> (Vapnik–Chervonenkis), parçalanabilen en büyük nokta sayısıdır.</p>
+<p>Dikkat edilecek nokta: \(h\) noktanın <em>bir</em> yerleşiminin parçalanması yeter, her yerleşimin parçalanması gerekmez. VC boyutunun \(h\) <em>olmadığını</em> göstermek için ise \(h\) noktanın hiçbir yerleşiminin parçalanamadığını göstermek gerekir.</p>
+<div class="callout example" data-label="Düzlemde doğru">
+<p>Üçgen biçiminde duran 3 noktanın 8 etiketlemesinin hepsi bir doğruyla ayrılır: hepsi aynıysa doğru dışarıdan geçer, biri farklıysa onu köşede keser. (Aynı doğru üzerindeki 3 nokta parçalanamaz, ama bir yerleşim yeter.) 4 noktada iki durum vardır: noktalar bir dörtgenin köşeleriyse karşılıklı köşelere aynı etiketi verin (XOR); biri ötekilerin üçgeninin içindeyse içtekine farklı etiket verin. İkisi de tek doğruyla ayrılamaz. Öyleyse VC boyutu <strong>3</strong>'tür.</p>
+</div>
+<div data-widget="shatter"></div>
+<p>Genel olarak \(k\) boyutta bir hiperdüzlemin VC boyutu \(k + 1\)'dir. Bu, parametre sayısıyla aynı çıkar, ama bir rastlantıdır: \(\sin(\omega x)\)'in işaretiyle sınıflandıran model tek bir \(\omega\) parametresiyle istediği kadar çok (uygun seçilmiş) noktayı parçalar; VC boyutu sonsuzdur. Bir doğru parçasının içi/dışı ile sınıflandıran bir boyutlu modelin VC boyutu 2'dir: + − + üçlüsünü yapamaz.</p>
+<h2 id="bound">Test hatası için bir güvence</h2>
+<p>VC boyutu \(h\) olan bir model \(N\) örnekle eğitildiğinde, en az \(1 - p\) olasılıkla:</p>
+<div class="formula"><div class="formula-name">VC sınırı</div>
+\[E_{\text{test}} \;\le\; E_{\text{eğitim}} + \sqrt{\frac{h + h\ln(2N/h) - \ln(p/4)}{N}}\]
+</div>
+<p>İkinci terim karmaşıklığın cezasıdır: \(h\) ile büyür, \(N\) ile küçülür. \(N = 1000\) ve \(p = 0,05\) için \(h = 3\)'te 0,16, \(h = 50\)'de 0,49'dur. Aynı eğitim hatasını veren iki modelden VC boyutu küçük olanın güvencesi daha iyidir; aynı ceza için karmaşık model daha çok örnek ister.</p>
+<p>Bu, <a href="bias-variance.html">yanlılık–varyans ikileminin</a> başka bir dille anlatımıdır. \(h\) küçükse eğitim hatası büyük kalır (az öğrenme), \(h\) büyükse ceza terimi büyür (aşırı öğrenme). Toplamı en küçük yapan karmaşıklığı seçmeye <strong>yapısal risk en küçükleme</strong> (structural risk minimization) denir.</p>
+<p>Uygulamada bu sınır çok gevşektir; 0.49 gibi bir ceza pek bir şey söylemez. Bu yüzden model yine doğrulama kümesiyle seçilir. Sınırın değeri, nedenini açıklamasındadır: <a href="svm.html">geniş marjinli</a> ayırıcıların VC boyutu düşüktür ve SVM bu yüzden iyi geneller.</p>
+<div class="quiz" data-answer="3">
+<p>Bir model ailesi, bulduğumuz 5 noktalık bir kümeyi parçalıyor; 6 noktalık hiçbir kümeyi parçalayamadığı da kanıtlandı. VC boyutu nedir?</p>
+<ol>
+<li data-why="6 nokta için hiçbir kümenin olmadığı kanıtlandı; üst sınır da belli.">En az 5, ama bilemeyiz</li>
+<li data-why="VC boyutu başarılan en büyük sayıdır.">6, çünkü 6'da başarısız</li>
+<li>5</li>
+</ol>
+<div class="explain">Bir tane 5'lik küme bulmak “en az 5”i, hiçbir 6'lık kümenin olmaması “en çok 5”i verir.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kanıt</p>
+<p>Düzlemde eksenlere paralel dikdörtgenlerin (içi +) VC boyutunun en az 4 olduğunu gösterin; 5 nokta neden parçalanamaz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Dört noktayı elmas biçiminde koyun: üst, alt, sol, sağ. Hangi alt küme + istenirse, yalnız onları içine alan en küçük dikdörtgen ötekileri dışarıda bırakır; 16 etiketleme de olur. Beş noktada en üstteki, en alttaki, en soldaki ve en sağdaki noktalara + deyin, kalana −. Bu dördünü içeren her dikdörtgen beşinciyi de içerir; bu etiketleme yapılamaz. VC boyutu tam 4'tür.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>A modelinin VC boyutu 10, B'ninki 1000; ikisi de 2000 örnekte %5 eğitim hatası veriyor. Yeni veri için hangisine güvenirsiniz? Örnek sayısı 10 milyon olsaydı?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>2000 örnekte A'ya: B, 1000 noktanın her etiketlemesini üretebilecek kadar esnektir, düşük eğitim hatası ezber olabilir; sınırdaki ek terim onun için büyüktür. 10 milyon örnekte ek terim ikisi için de küçülür; eşit eğitim hatasıyla aralarında pek fark kalmaz ve B, verinin izin verdiği daha karmaşık ilişkileri öğrenmek için kullanılabilir.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

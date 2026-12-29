@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bagging · Yapay Öğrenme</title>
+<meta name="description" content="Aynı veriden farklı örneklemler çekip modellerin oyunu birleştirmek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="bagging">
+<main><div class="content">
+
+<h1>Bagging</h1>
+<p class="lead">Tek bir karar ağacı kararsızdır: eğitim verisindeki birkaç satır değişince bambaşka bir ağaç çıkabilir. Bagging bu kararsızlığı bir avantaja çevirir: veriden biraz farklı birçok örneklem üretir, her birinde ayrı bir ağaç eğitir ve ağaçların oyunu birleştirir.</p>
+<div class="callout goals"><ul>
+<li>Birleştirmenin neden varyansı düşürdüğünü açıklamak</li>
+<li>Bootstrap örneklemi çekmek ve %63 / %37 oranını bulmak</li>
+<li>Torba dışı (OOB) hatayı doğrulama yerine kullanmak</li>
+</ul></div>
+<h2 id="vote">Birçok model neden tekinden iyidir?</h2>
+<p>Üç kişiye aynı evet/hayır sorusunu soralım. Her biri %70 olasılıkla doğru biliyor ve birbirlerinden <em>bağımsız</em> yanılıyorlar. Çoğunluğa uyarsak doğru cevabı bulma olasılığımız, üçünün de bilmesi ya da tam ikisinin bilmesidir:</p>
+\[0,7^3 + 3 \cdot 0,7^2 \cdot 0,3 = 0,343 + 0,441 = 0,784\]
+<p>Kişi sayısı arttıkça bu olasılık daha da yükselir. Önemli olan “bağımsız” sözcüğüdür. Üçü de aynı yanlış kitaptan çalışmışsa aynı soruda yanılır ve oylama hiçbir şey kazandırmaz. Bu fikre dayanan yöntemlere <strong>topluluk öğrenmesi</strong> (ensemble learning) denir; sınıflandırmada çoğunluk oyu, regresyonda ortalama alınır. Bütün mesele birbirine benzemeyen modeller elde etmektir:</p>
+<ul><li><strong>Farklı algoritmalar kullanmak:</strong> bazen işe yarar, ama aynı veriye bakan modeller çoğunlukla aynı zor örneklerde yanılır.</li><li><strong>Veriyi parçalara bölmek:</strong> her model farklı veri görür, fakat payına düşen veri azdır ve her biri zayıf kalır.</li><li><strong>Bagging:</strong> her modele tam boyutta ama farklı bir örneklem vermek.</li></ul>
+<h2 id="bootstrap">Bootstrap örneklemi</h2>
+<p>\(n\) örneklik eğitim kümesinden, her çekişten sonra çekileni <em>yerine koyarak</em> \(n\) kez örnek çekeriz. Bazı örnekler iki üç kez gelir, bazıları hiç gelmez. Buna <strong>bootstrap</strong> örneklemi denir. Bagging (bootstrap aggregating) \(m\) tane böyle örneklem çeker, her birinde bir model eğitir ve sonuçları birleştirir.</p>
+<p>Örneklemler birbirine fazla benzemez mi? Belirli bir örneğin tek bir çekişte seçilmeme olasılığı \(1 - \frac1n\)'dir. Çekişler bağımsız olduğu için \(n\) çekişin hiçbirinde seçilmeme olasılığı</p>
+\[\left(1 - \frac1n\right)^n \;\longrightarrow\; \frac1e \approx 0,368\]
+<p>olur. \(n = 5\) için 0,328, \(n = 100\) için 0,366: sınıra çabuk yaklaşır. Demek ki her model, eğitim örneklerinin ortalama %63'ünü görür, %37'sini hiç görmez. Modeller bu yüzden birbirinden farklı çıkar.</p>
+<div data-widget="bootstrap"></div>
+<h2 id="oob">Torba dışı hata</h2>
+<p>Bir modelin hiç görmediği %37'lik kısma <strong>torba dışı</strong> (out-of-bag, OOB) örnekler denir. Bunlar o model için hazır bir test kümesidir. Her örnek için yalnız onu <em>görmemiş</em> modellerin oyunu toplarız ve sonucu gerçek etiketle karşılaştırırız. Bütün örnekler üzerinden bulunan hata, çapraz doğrulamaya yakın bir ölçüm verir ve ek eğitim gerektirmez.</p>
+<h2 id="effect">Yanlılık aynı kalır, varyans azalır</h2>
+<p>Varyansı \(\sigma^2\) olan \(m\) tane tahminin ortalamasını alalım; aralarındaki korelasyon \(\rho\) olsun:</p>
+<div class="formula"><div class="formula-name">Ortalamanın varyansı</div>
+\[\operatorname{Var} = \rho\,\sigma^2 + \frac{1 - \rho}{m}\,\sigma^2\]
+</div>
+<p>İkinci terim model sayısı arttıkça sıfıra gider; birincisi gitmez. Modeller ne kadar benzeşirse (\(\rho\) büyükse) kazanç o kadar azdır. Yanlılık ise değişmez: aynı türden modellerin ortalaması, tek bir modelin ortalamada yaptığı hatayı yapmaya devam eder. Bu yüzden bagging, düşük yanlılıklı ama yüksek varyanslı modellerde (derin, budanmamış ağaçlar) işe yarar; K = 25 gibi zaten kararlı bir KNN modeline pek bir şey katmaz.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Üstünlükleri</th><th>Zayıflıkları</th></tr></thead><tbody><tr><td>Varyansı ve aşırı öğrenmeyi azaltır</td><td>Yüz ağacın ortak kararı artık çizilip açıklanamaz</td></tr><tr><td>Gürültülü örneklere daha dayanıklıdır</td><td>Yanlılığı azaltmaz</td></tr><tr><td>Modeller paralel eğitilebilir</td><td>Çok güçlü bir öznitelik varsa bütün ağaçlar kökte onu seçer ve birbirine benzer</td></tr></tbody></table></div>
+<p>Son zayıflığı gideren yöntem <a href="random-forest.html">rastgele ormandır</a>.</p>
+<div class="quiz" data-answer="2">
+<p>200 ağaçlı bir bagging modelinde belirli bir eğitim örneğinin OOB tahminine yaklaşık kaç ağaç katılır?</p>
+<ol>
+<li data-why="Bu, örneği görmüş olan ağaçların sayısıdır.">126</li>
+<li>74</li>
+<li data-why="Örneği görmüş ağaçlar sayılırsa sonuç iyimser olur.">200</li>
+</ol>
+<div class="explain">Bir ağacın örneği görmemiş olma olasılığı yaklaşık 0,37'dir: 200 · 0,37 = 74.</div>
+</div>
+<div data-widget="drill" data-topic="bagging"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Birbirinden bağımsız 5 modelin her biri 0,7 olasılıkla doğru. Çoğunluk oyunun doğru olma olasılığını bulun. Beş model birbirinin aynısı olsaydı sonuç ne olurdu?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>En az 3 doğru: \(\binom53 0,7^3 0,3^2 + \binom54 0,7^4 0,3 + 0,7^5 = 0,3087 + 0,3602 + 0,1681 \approx 0,837\). Aynı modeller hep birlikte doğru ya da yanlış olur: 0,7, hiç kazanç yok. Bagging'in farklı örneklemler çekmesinin nedeni budur.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Bagging neden derin karar ağaçlarında çok, doğrusal regresyonda az işe yarar?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Ortalama almak varyansı düşürür. Derin ağacın yanlılığı az, varyansı yüksektir: örneklem değişince bambaşka bir ağaç çıkar, ortalama bu oynamayı siler. Doğrusal regresyon farklı örneklemlerde neredeyse aynı doğruyu verir; ortalanacak bir oynama yoktur, varsa hatası yanlılıktandır ve ortalama onu düzeltmez.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

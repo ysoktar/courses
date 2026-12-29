@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multilayer networks and activations · Machine Learning</title>
+<meta name="description" content="Layers, tanh, ReLU and softmax: which one goes where.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="mlp">
+<main><div class="content">
+
+<h1>Multilayer networks and activations</h1>
+<p class="lead">A single neuron can only draw a straight border. If we arrange neurons in layers and feed the output of one layer to the next, curved and broken borders become possible too. For this to work, a non-linear function between the layers is essential. This page explains the structure of a network and how these functions are chosen.</p>
+<div class="callout goals"><ul>
+<li>compute the forward pass and the number of parameters of an MLP</li>
+<li>use tanh, ReLU and softmax in the right place</li>
+<li>compute softmax probabilities and the cross-entropy loss</li>
+</ul></div>
+<h2 id="structure">Structure and forward pass</h2>
+<p>A <strong>multilayer perceptron</strong> (MLP) has an input layer, one or more <strong>hidden layers</strong> and an output layer. Every neuron receives <em>all</em> outputs of the previous layer; information only flows forward. The work of one layer is a single line in matrix form:</p>
+<div class="formula"><div class="formula-name">One layer</div>
+\[\mathbf{a} = f(W\mathbf{x} + \mathbf{b})\]
+</div>
+<p>Each row of \(W\) holds the weights of one neuron. For a layer from 4 inputs to 3 neurons \(W\) is 3 × 4 and \(\mathbf b\) has 3 numbers: \(3 \cdot 4 + 3 = 15\) parameters. A network of sizes 4–3–2 has \((4 \cdot 3 + 3) + (3 \cdot 2 + 2) = 23\) in total.</p>
+<h2 id="nonlinear">Why is non-linearity essential?</h2>
+<p>Remove the activation and put two layers one after the other: \(W_2(W_1 x + b_1) + b_2 = (W_2W_1)x + (W_2b_1 + b_2)\). The result is again one matrix times \(x\) plus a constant, that is, a network with one layer. Even with a hundred layers it could draw nothing but a straight border. The \(f\) in between prevents this collapse and gives every layer something new to do.</p>
+<h2 id="hidden">Activations of hidden layers</h2>
+<div data-widget="activations"></div>
+<ul><li><strong>Step and sign:</strong> they return 0/1 or −1/+1. They are handy when <a href="mlp-design.en.html">designing a network by hand</a>, but their derivative is 0, so gradient descent cannot train them.</li><li><strong>tanh:</strong> a smooth version of the sign function with values between −1 and 1. It replaces sign for two reasons: it can be differentiated, and it tells “slightly positive” from “very positive”. As its output is centred around 0, it works better in hidden layers than the sigmoid.</li><li><strong>ReLU</strong> (rectified linear unit): \(\max(0, z)\). It is today's default for hidden layers.</li></ul>
+<p>The <strong>advantage</strong> of ReLU over tanh is that its derivative on the positive side is always 1. tanh flattens for large \(|z|\), its derivative drops to 0, and in deep networks <a href="training.en.html#vanishing">the gradient vanishes</a>; with ReLU this does not happen, and computing it is a single comparison. Its <strong>weakness</strong> is that on the negative side both its value and its derivative are 0. If the \(z\) of a neuron becomes negative for all examples, its weights are never updated again; this is called a <strong>dying ReLU</strong>.</p>
+<p><strong>Leaky ReLU</strong> returns \(\alpha z\) (for instance 0.01\(z\)) instead of 0 on the negative side; this leaves a small slope and lets the neuron recover. <strong>ELU</strong> uses \(\alpha(e^z - 1)\) there; it is smooth, but the exponential costs more to compute.</p>
+<h2 id="softmax">The output layer and softmax</h2>
+<p>The activation of the output layer depends on the problem:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Problem</th><th>Output neurons</th><th>Activation</th><th>Loss</th></tr></thead><tbody><tr><td>Regression</td><td>1</td><td>linear (z itself)</td><td>MSE, MAE</td></tr><tr><td>Two classes</td><td>1</td><td>sigmoid</td><td>binary cross-entropy</td></tr><tr><td>K classes</td><td>K</td><td>softmax</td><td>cross-entropy</td></tr></tbody></table></div>
+<p>In a problem with K classes the raw scores of the last layer (\(z\), logits) may be negative and do not sum to 1. <strong>Softmax</strong> turns them into probabilities:</p>
+<div class="formula"><div class="formula-name">Softmax</div>
+\[p_i = \frac{e^{z_i}}{\sum_{j=1}^{K} e^{z_j}}\]
+</div>
+<p>The exponential makes every score positive, and dividing by the sum makes them add up to 1. The highest score gets the highest probability, but the others are not set to zero; so we see how sure the model is, and the function stays differentiable.</p>
+<div class="callout example" data-label="Cat, dog, bird">
+<p>The scores are \(z = (2,\, 1,\, 0.1)\). \(e^z = (7.39,\, 2.72,\, 1.11)\), sum 11.21. The probabilities are \((0.66,\, 0.24,\, 0.10)\). If the picture really shows a cat, the label is written <a href="data-types.en.html#encoding">one-hot</a> as \((1, 0, 0)\), and the loss only looks at the probability of the correct class:</p>
+\[L = -\sum_c y_c \ln p_c = -\ln 0.66 = 0.417\]
+</div>
+<div data-widget="softmax"></div>
+<p>Why not predict the classes as 1, 2, 3 with a single output? Because then confusing a bird (3) with a dog (2) would count as a smaller error than confusing it with a cat (1), and a network undecided between cat and bird would answer “dog” on average. One-hot labels and K outputs remove this order, which does not exist between the classes.</p>
+<h2 id="universal">How powerful is it?</h2>
+<p>A <em>single</em> hidden layer that is wide enough can imitate any continuous function as closely as we like; that is why an MLP is called a <strong>universal approximator</strong>. It is not hard to see: the difference of two step neurons gives a bump that is 1 in some interval and 0 outside, and bumps of different heights side by side build any curve step by step. But this only says that suitable weights <em>exist</em>; it does not say that we can find them, nor that the number of neurons will be reasonable. Deep networks often reach the same accuracy with far fewer neurons, because later layers reuse the parts found by earlier ones.</p>
+<div class="quiz" data-answer="2">
+<p>What happens if the output of a network that predicts house prices gets a sigmoid?</p>
+<ol>
+<li data-why="Whatever the weights are, the output stays between 0 and 1.">Nothing, the weights will adapt.</li>
+<li>Every prediction stays between 0 and 1; no price can come out.</li>
+<li data-why="The labels are still prices; accuracy is not defined here.">It becomes a classification network and its accuracy rises.</li>
+</ol>
+<div class="explain">In regression the output is left linear so that it can be any number. (If prices are scaled to 0–1 a sigmoid is possible, but houses more expensive than those seen in training still cannot be predicted.)</div>
+</div>
+<div data-widget="drill" data-topic="mlp"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>20 inputs, two hidden layers with 32 and 16 neurons, 5 classes. Find the number of parameters. If the hidden layers had no activation, which simple model would this network equal?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>\(21 \cdot 32 + 33 \cdot 16 + 17 \cdot 5 = 672 + 528 + 85 = 1285\). A combination of linear functions is linear again; the network would equal a model that goes straight from the input to the softmax with \(21 \cdot 5 = 105\) parameters (multiclass logistic regression).</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>Write down the output layer (number of neurons, activation, loss) for three tasks: (a) which of 12 species of bird a photo shows, (b) the price of a house, (c) the genres of a film; it can be a comedy and a drama at the same time, and there are 8 genres.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) 12 neurons, softmax, cross-entropy. (b) 1 neuron, no activation, squared error. (c) 8 neurons, each with its own sigmoid and a binary cross-entropy. Softmax would be wrong in (c): it makes the probabilities add up to 1, so one genre could only rise if another fell.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backpropagation · Machine Learning</title>
+<meta name="description" content="Carrying the error from the output to the input with the chain rule.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="backpropagation">
+<main><div class="content">
+
+<h1>Backpropagation</h1>
+<p class="lead">When a network gives a wrong answer, which weight is to blame? For the weights at the output this is easy, but a weight in a hidden layer affects the output only indirectly. Backpropagation computes the share of every weight by passing the error backwards from the output.</p>
+<div class="callout goals"><ul>
+<li>say what the forward and the backward pass compute</li>
+<li>carry out one update of a small network by hand</li>
+<li>explain why the method is efficient</li>
+</ul></div>
+<h2 id="idea">The idea</h2>
+<p>For gradient descent we need the <em>derivative</em> for every weight: “if I raise this weight a little, how much does the loss change?” We could find out by trying, but for a million weights we would have to run the network a million times. Backpropagation finds all derivatives in one forward and one backward pass.</p>
+<ol><li><strong>Forward pass:</strong> feed the input, compute layer by layer, keep all intermediate values, find the loss.</li><li><strong>Backward pass:</strong> start at the output. With the chain rule compute the derivatives of the last layer, then of the one before; each layer uses the result of the next.</li><li><strong>Update:</strong> subtract \(\eta\) times the derivative from every weight.</li></ol>
+<p>This is where the efficiency comes from: how a hidden neuron affects the output is computed once and reused for all weights that lead into it.</p>
+<h2 id="deltas">The error share δ</h2>
+<p>Every neuron gets a value \(\delta = \frac{\partial L}{\partial z}\): how much the loss changes when the sum of this neuron grows a little. For sigmoid activations (\(\sigma' = \sigma(1-\sigma)\)) and the loss \(L = \frac12(o - y)^2\):</p>
+<div class="formula"><div class="formula-name">Backpropagation (sigmoid, squared loss)</div>
+\[\text{output:}\;\; \delta_o = (o - y)\,o(1 - o) \qquad \text{hidden:}\;\; \delta_j = h_j(1 - h_j)\sum_k w_{jk}\,\delta_k\]
+\[\frac{\partial L}{\partial w_{ij}} = \delta_j \cdot a_i \qquad (a_i\text{: output of the neuron where the arrow starts})\]
+</div>
+<p>In words the formula for a hidden neuron says: “the error shares of the neurons after me are multiplied by the weights that connect us and added; then I multiply by my own slope.” If a neuron to which it is strongly connected was far wrong, its share is large.</p>
+<div class="callout example" data-label="One step in a 2–2–1 network">
+<p>The input is \(x = (1, 0)\), the wanted output \(y = 1\), \(\eta = 1\). The weights: \((0.4,\, 0.2)\) with bias 0.1 for \(h_1\); \((-0.3,\, 0.5)\) with bias 0.1 for \(h_2\); \((0.6,\, -0.2)\) with bias 0.05 for the output.</p>
+<p><strong>Forward.</strong> \(h_1 = \sigma(0.4 + 0.1) = \sigma(0.5) = 0.622\), \(h_2 = \sigma(-0.3 + 0.1) = \sigma(-0.2) = 0.450\). The sum at the output is \(0.6 \cdot 0.622 - 0.2 \cdot 0.450 + 0.05 = 0.333\), \(o = \sigma(0.333) = 0.583\). The loss is \(\frac12(1 - 0.583)^2 = 0.0871\).</p>
+<p><strong>Backward.</strong> \(\delta_o = (0.583 - 1)\cdot 0.583 \cdot 0.417 = -0.1015\).</p>
+\[\delta_1 = 0.622 \cdot 0.378 \cdot 0.6 \cdot (-0.1015) = -0.0143 \qquad \delta_2 = 0.450 \cdot 0.550 \cdot (-0.2)\cdot(-0.1015) = 0.0050\]
+<p><strong>Update.</strong> The weight from \(h_1\) to the output becomes \(0.6 - (-0.1015)\cdot 0.622 = 0.663\). The one from \(x_1\) to \(h_1\) becomes \(0.4 - (-0.0143) \cdot 1 = 0.414\). As \(x_2 = 0\), the two weights leaving it <em>do not change at all</em> for this example: their derivatives are \(\delta \cdot 0\). With the new weights the output rises from 0.583 to 0.622 and the loss falls to 0.0713.</p>
+</div>
+<div data-widget="backprop"></div>
+<h2 id="notes">Things to watch</h2>
+<ul><li><strong>First all δ, then the update.</strong> The δ of the hidden layer are computed with the <em>old</em> values of the output weights.</li><li><strong>Do not start all weights at 0.</strong> Then the neurons of a layer have the same output and the same gradient and remain copies of each other. Small random values break this symmetry.</li><li><strong>With softmax and cross-entropy</strong> the share of the output simplifies to \(\delta_i = p_i - y_i\), prediction minus label.</li><li>Backpropagation only <em>computes</em> the gradient; the weights are changed by <a href="gradient-descent.en.html">gradient descent</a> or one of its variants.</li></ul>
+<div class="quiz" data-answer="1">
+<p>The output of a hidden neuron is \(h = 0.999\) (sigmoid). How does this example affect the weights leading into it?</p>
+<ol>
+<li>They hardly change.</li>
+<li data-why="A large output affects the weights leaving the neuron; those entering it are multiplied by h(1−h).">They change a lot, because the output is large.</li>
+<li data-why="The derivative of the bias is the same δ, which is tiny too.">Only the bias changes.</li>
+</ol>
+<div class="explain">The factor \(h(1-h) = 0.001\) in \(\delta\) makes the gradient a thousand times smaller. The neuron is “saturated”; in deep networks this leads to <a href="training.en.html#vanishing">vanishing gradients</a>.</div>
+</div>
+<div data-widget="drill" data-topic="backpropagation"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>\(h_1 = 0.6\) and \(h_2 = 0.9\) are connected to two outputs with \(\delta_{o1} = 0.1\), \(\delta_{o2} = -0.2\). The weights from \(h_1\) are 0.5 and ~1, from \(h_2\) ~2 and ~0. The activations are sigmoids. Find \(\delta_{h1}\) and \(\delta_{h2}\).</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>\(\delta_{h1} = 0.6 \cdot 0.4 \cdot (0.5 \cdot 0.1 + 1 \cdot (-0.2)) = 0.24 \cdot (-0.15) = -0.036\). \(\delta_{h2} = 0.9 \cdot 0.1 \cdot (2 \cdot 0.1 + 0) = 0.018\). A hidden neuron collects its share of the error from <em>all</em> outputs it is connected to.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>All weights of a network were initialized to 0; training makes no progress and all hidden neurons stay identical. Why? What should be done?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Neurons of one layer get the same input with the same weights; their outputs and their δs are equal, so they always receive the same update. A hundred neurons behave like one. Moreover, while the output weights are 0 the hidden δs are 0 too. Starting with small <em>random</em> weights breaks this symmetry.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boyut azaltma ve PCA · Yapay Öğrenme</title>
+<meta name="description" content="Öznitelik seçme, öznitelik çıkarma, boyut laneti ve temel bileşenler.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pca">
+<main><div class="content">
+
+<h1>Boyut azaltma ve PCA</h1>
+<p class="lead">Bir öznitelik daha eklemek modele bir bilgi daha vermek gibi görünür. Ama her yeni sütun, verinin içinde bulunduğu uzayı büyütür ve aynı sayıda örnek bu uzayda gittikçe seyrek kalır. Bu sayfada sütun sayısını azaltmanın iki yolunu ve bunlardan en çok kullanılanını, temel bileşenler analizini (PCA) göreceksiniz.</p>
+<div class="callout goals"><ul>
+<li>Boyut lanetini sayılarla açıklamak</li>
+<li>Öznitelik seçme ile öznitelik çıkarmayı ayırt etmek</li>
+<li>PCA'nın adımlarını iki boyutlu bir örnekte uygulamak ve kaç bileşen tutulacağına karar vermek</li>
+</ul></div>
+<h2 id="curse">Boyut laneti</h2>
+<p>0 ile 1 arasını 0,1 aralıklarla örneklemek için 10 nokta yeter. Aynı sıklığı bir karede sağlamak için \(10^2 = 100\), bir küpte \(10^3 = 1000\), 10 öznitelikte \(10^{10}\) nokta gerekir. Elimizdeki örnek sayısı ise öznitelik ekledikçe artmaz. Sonuçta uzayın büyük kısmında hiç örnek kalmaz ve model oralarda neye göre karar vereceğini bilemez.</p>
+<p>İkinci sorun uzaklıklardır. Çok sayıda öznitelikte her uzaklık, birçok küçük farkın toplamıdır ve bu toplamlar birbirine yaklaşır. Rastgele dağılmış noktalar arasında en yakın komşu ile en uzak komşu arasındaki oran, 2 boyutta çok büyükken 1000 boyutta 1'e yaklaşır. “En yakın” sözü anlamını yitirdiği için K en yakın komşu ve K-ortalamalar gibi yöntemler kötüleşir. Bu iki soruna birlikte <strong>boyut laneti</strong> (curse of dimensionality) denir.</p>
+<h2 id="two-ways">İki yol: seçmek ve çıkarmak</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Öznitelik seçme (feature selection)</th><th>Öznitelik çıkarma (feature extraction)</th></tr></thead><tbody><tr><td>Ne yapar?</td><td>Var olan sütunlardan bir kısmını tutar, kalanını atar</td><td>Bütün sütunları birleştirip daha az sayıda yeni sütun üretir</td></tr><tr><td>Örnek</td><td>Ev fiyatında alan ve semti tutup kapı rengini atmak</td><td>PCA: boy ve kilodan tek bir “beden büyüklüğü” sayısı</td></tr><tr><td>Üstünlüğü</td><td>Sütunların anlamı korunur, sonuç yorumlanabilir</td><td>Atılan sütunlardaki bilginin de bir kısmı kalır</td></tr><tr><td>Zayıflığı</td><td>Atılan sütundaki bilgi tamamen gider</td><td>Yeni sütunların günlük bir anlamı olmayabilir</td></tr></tbody></table></div>
+<h2 id="idea">PCA'nın fikri</h2>
+<p>Yetişkinlerin boyunu ve kol uzunluğunu ölçtüğümüzü düşünün. Uzun boyluların kolları da uzundur; noktalar eğik bir çizginin çevresinde toplanır. Her kişiyi iki sayı yerine o çizgi boyunca nerede durduğunu söyleyen tek sayıyla anlatsak çok az şey kaybederiz. PCA bu çizgiyi bulur.</p>
+<p>Hangi çizgi en iyisidir? Noktaları çizgiye dik olarak indirdiğimizde (izdüşüm) birbirinden olabildiğince ayrık kaldıkları çizgi. İzdüşümler üst üste binerse iki farklı kişi aynı sayıyla gösterilir ve onları ayırt etme olanağı kaybolur. Bu yüzden PCA, izdüşümlerin <strong>varyansını en büyük yapan</strong> yönü arar. Aynı seçim, noktaların çizgiye olan dik uzaklıklarının kareleri toplamını da en küçük yapar: toplam varyans sabittir, çizgi boyunca ne kadar çoksa çizgiye dik yönde o kadar az kalır.</p>
+<div data-widget="pca"></div>
+<p>En büyük varyanslı yöne <strong>1. temel bileşen</strong> denir. 2. bileşen, birinciye dik yönler içinde varyansı en büyük olandır; böylece birincinin zaten anlattığını tekrar etmez.</p>
+<h2 id="steps">Adımlar</h2>
+<ol><li>Öznitelikler farklı birimlerdeyse <a href="scaling.html">standartlaştırın</a>. Yoksa birimi küçük olan sütun, varyansı büyük göründüğü için bileşeni tek başına belirler.</li><li>Her sütundan ortalamasını çıkarın (merkezleme).</li><li>Kovaryans matrisi \(C\)'yi hesaplayın. Köşegende varyanslar, dışında sütun çiftlerinin birlikte değişimi durur.</li><li>\(C\)'nin özdeğerlerini ve özvektörlerini bulun. Özvektör yönü, özdeğer o yöndeki varyansı verir.</li><li>Özdeğerleri büyükten küçüğe sıralayıp ilk \(k\) özvektörü seçin.</li><li>Merkezlenmiş veriyi bu \(k\) vektörle çarpın: yeni \(k\) sütun hazırdır.</li></ol>
+<div class="callout example" data-label="Dört noktayla elle">
+<p>Noktalar \((1,1), (2,3), (4,3), (5,5)\). Ortalama \((3, 3)\); merkezlenmiş noktalar \((-2,-2), (-1,0), (1,0), (2,2)\). Varyanslar ve kovaryans (\(n = 4\)'e bölerek):</p>
+\[C = \begin{pmatrix} \frac{4+1+1+4}{4} & \frac{4+0+0+4}{4} \\[2pt] \frac{4+0+0+4}{4} & \frac{4+0+0+4}{4} \end{pmatrix} = \begin{pmatrix} 2,5 & 2 \\ 2 & 2 \end{pmatrix}\]
+<p>Özdeğerler \(\lambda^2 - 4,5\lambda + (2,5 \cdot 2 - 2^2) = \lambda^2 - 4,5\lambda + 1 = 0\) denkleminden gelir: \(\lambda_1 = 4,27\), \(\lambda_2 = 0,23\). Birinci bileşen toplam varyansın \(4,27 / 4,5 = 0,95\)'ini taşır. \((C - \lambda_1 I)v = 0\) denkleminden \(v_1 \approx (0,75;\, 0,66)\) bulunur. \((2,2)\) noktasının yeni değeri \(2 \cdot 0,75 + 2 \cdot 0,66 = 2,82\)'dir. İki sütun yerine bir sütunla devam eder ve varyansın yalnız %5'ini kaybederiz.</p>
+</div>
+<h2 id="how-many">Kaç bileşen tutulmalı?</h2>
+<ul><li><strong>Tek başına kullanılıyorsa:</strong> tutulan özdeğerlerin toplamı, bütün özdeğerlerin toplamının örneğin %95'ine ulaşıncaya kadar bileşen eklenir. Görselleştirme için 2 ya da 3 bileşen alınır.</li><li><strong>Ardından gözetimli bir model geliyorsa:</strong> \(k\) o modelin bir hiperparametresi gibi seçilir. Birkaç \(k\) denenir ve doğrulama başarısı en yüksek olan alınır. Varyansın %95'ini korumak, sınıfları ayıran bilginin korunduğunu garanti etmez.</li></ul>
+<div class="callout warning" data-label="PCA etiketlere bakmaz">
+<p>PCA gözetimsizdir: hangi noktanın hangi sınıftan olduğunu bilmez. İki sınıf, varyansın küçük olduğu yönde ayrılıyorsa PCA tam da o yönü atar ve sınıflandırmayı zorlaştırır. Ayrıca yalnız doğrusal birleşimler kurabilir; bir çember ya da kıvrılmış bir şerit üzerindeki veriyi tek bir doğruya indiremez. Doğrusal olmayan karşılığı için <a href="autoencoders.html">otokodlayıcılara</a> bakın.</p>
+</div>
+<p>PCA'nın sağladıkları: daha az sütunla daha hızlı eğitim, birbiriyle ilişkili sütunların tek sütunda toplanması, küçük varyanslı yönler çoğu zaman gürültü olduğu için gürültünün azalması ve yüksek boyutlu verinin 2 boyutta çizilebilmesi.</p>
+<div class="quiz" data-answer="2">
+<p>Kovaryans matrisinin özdeğerleri 6, 3, 0,8 ve 0,2. Varyansın en az %90'ını korumak için kaç bileşen gerekir?</p>
+<ol>
+<li data-why="6 / 10 = %60 kalır.">1</li>
+<li>2</li>
+<li data-why="%98 kalır ama ikisi de yetiyordu.">3</li>
+</ol>
+<div class="explain">Toplam 10'dur. İlk iki bileşen \(6 + 3 = 9\), yani tam %90 taşır.</div>
+</div>
+<div data-widget="drill" data-topic="pca"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Ölçeklenmiş üç özniteliğin kovaryans matrisinin özdeğerleri 1,8, 0,9, 0,3. Varyansın en az %85'ini korumak için kaç bileşen gerekir? Öznitelikler hiç ilişkili olmasaydı özdeğerler ne olurdu ve PCA işe yarar mıydı?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Toplam 3. Bir bileşen %60, iki bileşen \(2,7/3 = \%90\): <strong>iki</strong>. İlişki olmasaydı üç özdeğer de 1 olurdu; her bileşen aynı bilgiyi (%33) taşır, birini atmak üçte birini kaybettirir. PCA, birbirini tekrar eden öznitelikler varsa kazandırır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Çizim</p>
+<p>İki öznitelikli bir veri çizin: PCA'nın 1. bileşenine izdüşürünce iki sınıf üst üste binsin, 2. bileşende ise tam ayrılsın. Bu çizim PCA hakkında ne öğretir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Yatayda uzun, düşeyde ince iki paralel şerit: üstteki sınıf A, alttaki sınıf B. En büyük varyans yataydadır, 1. bileşen odur; iki şerit onun üzerinde üst üste düşer. Ayıran bilgi düşey yöndedir. PCA etiketleri görmediği için en çok yayılan yönü seçer, en iyi ayıran yönü değil.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

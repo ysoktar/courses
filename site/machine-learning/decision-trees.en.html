@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building a decision tree · Machine Learning</title>
+<meta name="description" content="Splitting from the root to the leaves; numeric thresholds and regression trees.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="decision-trees">
+<main><div class="content">
+
+<h1>Building a decision tree</h1>
+<p class="lead">A decision tree finds the answer with a series of simple questions: “Is there a complaint? If not, is it a new customer? Is the contract monthly?” It resembles the way a doctor or a mechanic thinks, so its decisions are easy to explain. This page shows how such a tree is built from data.</p>
+<div class="callout goals"><ul>
+<li>build a tree from a table step by step with information gain</li>
+<li>find the best threshold for a numeric feature</li>
+<li>choose a split in a regression tree with the RSS</li>
+<li>write down the border and the rules of a tree</li>
+</ul></div>
+<h2 id="parts">The parts of a tree</h2>
+<p>Inner nodes ask about a feature, branches are its values, leaves give the answer. A new instance starts at the root and at every node follows the branch that fits its value. If a leaf holds training examples of different classes, the answer is the class of the majority.</p>
+<h2 id="algorithm">The building algorithm</h2>
+<p>Many trees fit the same data. We want a small one: it is easier to understand and memorizes fewer accidents. Finding the smallest tree is NP-hard, which means that no method is known that is clearly faster than trying them all. So we proceed <strong>greedily</strong>: at each step we choose the question that looks best at the moment and never go back.</p>
+<ol><li>Put all examples at the root.</li><li>If one of the stopping conditions holds, make the node a leaf.</li><li>Otherwise compute the <a href="entropy.en.html#gain">information gain</a> of every feature and split by the largest.</li><li>For every branch go back to step 2 with only the examples that fell into it.</li></ol>
+<p>Stopping conditions: all examples in the node are of the same class; no feature is left to ask about (the majority class is written); no example fell into the branch (the majority of the parent is written); the maximum depth is reached; the number of examples in the node has fallen below a limit we set.</p>
+<div class="callout example" data-label="The subscription table">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Complaint</th><th>Customer</th><th>Contract</th><th>Result</th></tr></thead><tbody><tr><td>1</td><td>yes</td><td>new</td><td>monthly</td><td>cancel</td></tr><tr><td>2</td><td>yes</td><td>medium</td><td>monthly</td><td>cancel</td></tr><tr><td>3</td><td>yes</td><td>medium</td><td>yearly</td><td>cancel</td></tr><tr><td>4</td><td>yes</td><td>old</td><td>monthly</td><td>cancel</td></tr><tr><td>5</td><td>no</td><td>new</td><td>monthly</td><td>cancel</td></tr><tr><td>6</td><td>no</td><td>new</td><td>monthly</td><td>cancel</td></tr><tr><td>7</td><td>no</td><td>new</td><td>yearly</td><td>stay</td></tr><tr><td>8</td><td>no</td><td>medium</td><td>monthly</td><td>stay</td></tr><tr><td>9</td><td>no</td><td>medium</td><td>yearly</td><td>stay</td></tr><tr><td>10</td><td>no</td><td>old</td><td>monthly</td><td>stay</td></tr><tr><td>11</td><td>no</td><td>old</td><td>yearly</td><td>stay</td></tr><tr><td>12</td><td>no</td><td>old</td><td>yearly</td><td>stay</td></tr></tbody></table></div>
+<p><strong>Root.</strong> Gains: Complaint 0.459, Contract 0.196, Customer 0.126. Complaint is chosen. All four examples in the “yes” branch cancelled; it becomes a leaf.</p><p><strong>The “no” branch.</strong> 8 examples are left (2 cancel, 6 stay), \(H = 0.811\). The gains are computed <em>again</em> with these 8:</p>
+\[\text{Customer}: 0.811 - \tfrac38 H(\tfrac23) = 0.811 - 0.344 = 0.467 \qquad \text{Contract}: 0.811 - \tfrac48 \cdot 1 = 0.311\]
+<p>Customer, the weakest feature at the root, comes first here. That is why we compute again at every node: what a question is worth depends on what has been asked before.</p><p><strong>The “new” branch.</strong> 2 cancel, 1 stay. The only feature left, Contract, separates them perfectly. The tree is finished; the “medium” and “old” branches are pure.</p>
+</div>
+<div data-widget="treebuilder"></div>
+<h2 id="rules">From the tree to rules</h2>
+<p>Every path from the root to a leaf is a rule; the conditions on the path are joined with “and”. The tree above gives five rules:</p>
+<ul><li>Complaint = yes → cancel</li><li>Complaint = no and Customer = medium → stay</li><li>Complaint = no and Customer = old → stay</li><li>Complaint = no and Customer = new and Contract = monthly → cancel</li><li>Complaint = no and Customer = new and Contract = yearly → stay</li></ul>
+<h2 id="numeric">Numeric features</h2>
+<p>Opening a branch for every value of a feature like age makes no sense: each branch gets one person, the gain looks largest, and nothing is learned. Instead we choose a <strong>threshold</strong> and split in two: “age &lt; 28?” The candidates are the midpoints of neighbouring sorted values; any other number between them gives the same split and need not be tried.</p>
+<div class="callout example" data-label="Membership by age">
+<p>Ages and results: 22 (no), 25 (no), 31 (yes), 38 (yes), 45 (yes), 52 (no). \(H = 1\). The candidates are 23.5, 28, 34.5, 41.5, 48.5.</p>
+<ul><li>28: on the left (0 yes, 2 no), pure; on the right (3 yes, 1 no), \(H = 0.811\). Gain \(1 - \frac46 \cdot 0.811 = 0.459\).</li><li>48.5: on the left (3, 2), \(H = 0.971\); pure on the right. Gain \(1 - \frac56 \cdot 0.971 = 0.191\).</li></ul>
+<p>The others are lower, so 28 is chosen. The same feature can be asked again further down with another threshold: in the right branch 48.5 separates the last example.</p>
+</div>
+<h2 id="regression">Regression trees</h2>
+<p>When the label is a number, the answer of a leaf is the <em>mean</em> of the training examples in it. How mixed a group is, is no longer measured by entropy but by the residual sum of squares (RSS) around the leaf mean. Every feature and every threshold is tried, and the one with the smallest total RSS of the two parts is chosen:</p>
+\[\text{RSS} = \sum_{i \in \text{left}} (y_i - \bar y_{\text{left}})^2 + \sum_{i \in \text{right}} (y_i - \bar y_{\text{right}})^2\]
+<div class="callout example" data-label="Six points">
+<p>For \(x = 1, \dots, 6\) let \(y = 5, 6, 5, 12, 13, 14\). Splitting at \(x &lt; 3.5\), the left mean is 5.33, the right mean 13, and RSS \(= 0.67 + 2 = 2.67\). Splitting at \(x &lt; 2.5\), the left mean is 5.5, the right mean 11, and RSS \(= 0.5 + 50 = 50.5\). The first is clearly better; the tree predicts 5.33 for \(x = 2\) and 13 for \(x = 5\).</p>
+</div>
+<h2 id="boundary">Border, strengths and weaknesses</h2>
+<p>Every question looks at one feature; in two dimensions the borders therefore consist of pieces parallel to the axes, and the plane is cut into rectangles. If the true border is a slanted line such as \(x_1 = x_2\), the tree can only imitate it with small steps; a linear model does it in one line. A border such as “the square in the middle and the rest”, on the other hand, cannot be drawn by a linear model at all, while a tree does it with four questions.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Strengths</th><th>Weaknesses</th></tr></thead><tbody><tr><td>Can be drawn and explained easily</td><td>Splits only parallel to the axes</td></tr><tr><td>Assumes nothing about the distribution of the data</td><td>Unstable: a few changed examples can give a very different tree</td></tr><tr><td>Needs no scaling and mixes categorical and numeric data</td><td>On its own usually weaker than other methods when there are many features</td></tr><tr><td></td><td>Overfits easily (<a href="pruning.en.html">pruning</a>)</td></tr></tbody></table></div>
+<div class="quiz" data-answer="2">
+<p>The sorted values of a feature are 3, 7, 7, 10, 16. Which thresholds should be tried?</p>
+<ol>
+<li data-why="One takes the midpoints of different neighbouring values, not the values themselves.">3, 7, 10, 16</li>
+<li>5, 8.5, 13</li>
+<li data-why="There is no way to split between two equal 7s.">5, 7, 8.5, 13</li>
+</ol>
+<div class="explain">The midpoints of different neighbours: (3+7)/2, (7+10)/2, (10+16)/2.</div>
+</div>
+<div data-widget="drill" data-topic="decision-trees"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Temperature 12, 15, 18, 21, 24, 27; was the lesson held outside: N, N, Y, Y, Y, N. Write down the thresholds to try, and compare the information gain of the two where the class changes.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The thresholds are 13.5, 16.5, 19.5, 22.5, 25.5. Root: 3–3, \(H = 1\). 16.5: left (0Y, 2N), right (3Y, 1N); left over \(\frac46 \cdot 0.811 = 0.541\), gain <strong>0.459</strong>. 25.5: left (3Y, 2N) \(H = 0.971\), right (0, 1); gain \(1 - \frac56 \cdot 0.971 = 0.191\). Choose 16.5; then 25.5 is asked in the right branch, and the tree is complete.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>A tree with two numeric features asks: if \(x_1 < 3\) then A; otherwise if \(x_2 < 2\) then B, else A. Draw the regions in the plane. How would such a tree imitate a slanted border (\(x_1 = x_2\))?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Left of the vertical line \(x_1 = 3\) is A. To its right, below the horizontal line \(x_2 = 2\) is B, above it A. All borders of a tree are perpendicular to the axes; it can only approximate a slanted line by a staircase of small steps. That takes many questions; logistic regression or an SVM suits such data better.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

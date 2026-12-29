@@ -4,7 +4,7 @@ import { stepper } from "../../../shared/js/stepper.js";
 import * as L from "../lib/local.js";
 import { attacks, climbQueens, conflicts, minConflicts } from "../lib/csp.js";
 import { seeded } from "../lib/chance.js";
-import { fmt, s, say, table } from "./drawing.js";
+import { fmt, s, say, table } from "../../../shared/js/drawing.js";
 
 const curve = sample((x) => L.height(x), 0, 100, 200), TOP = Array.from({ length: 101 }, (_, x) => x).reduce((a, b) => (L.height(b) > L.height(a) ? b : a));
 const hill = (series, marks) => chart({ x: { label: t("durum x", "state x"), min: 0, max: 100 }, y: { label: t("değer", "value"), min: 0, max: 115 }, series: [{ name: t("değer", "value"), color: "var(--text-2)", points: curve }, ...series], marks, height: 260 });

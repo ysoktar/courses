@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Training a network · Machine Learning</title>
+<meta name="description" content="Vanishing gradients, early stopping, dropout, batch normalization, optimizers.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="training">
+<main><div class="content">
+
+<h1>Training a network</h1>
+<p class="lead">Backpropagation gives us the gradient, but that is not enough to train a deep network in practice. The gradient may fade before it reaches the first layers, the network may memorize the training data, or the loss may refuse to go down. This page takes these problems one by one and explains the remedy and why it works.</p>
+<div class="callout goals"><ul>
+<li>explain the cause of vanishing gradients and the remedies</li>
+<li>apply early stopping, dropout and batch normalization</li>
+<li>say how the hyperparameters of an MLP affect bias and variance</li>
+</ul></div>
+<h2 id="vanishing">Vanishing gradients</h2>
+<p>In the backward pass the error is multiplied at every layer by the derivative of the activation. The derivative of the sigmoid is at most 0.25 (at \(z = 0\)) and smaller almost everywhere else. With weights around 1, the gradient has been multiplied by \(0.25^5 \approx 0.001\) at best after 5 layers and by \(0.25^{10} \approx 10^{-6}\) after 10. The layers near the output learn, while those near the input stay close to their random starting values. And if the features extracted by the first layers are poor, the later ones cannot make up for it. This is the <strong>vanishing gradient</strong> problem.</p>
+<p>Remedies:</p><ul><li><strong>ReLU</strong> in hidden layers: its derivative on the positive side is 1, so the product does not shrink.</li><li><strong>Batch normalization</strong>: keeps the sums in the middle region of sigmoid or tanh, where they are not flat.</li><li><strong>Skip connections</strong> (ResNet): they add the input of a layer to its output, and the gradient can go back along this path without shrinking.</li><li>For sequences, the <a href="lstm.en.html">LSTM</a>.</li></ul>
+<h2 id="early">Early stopping</h2>
+<p>As training goes on, the training loss keeps falling. The validation loss falls at first and then begins to rise: the network is no longer learning the general pattern but the details of the training examples. <strong>Early stopping</strong> catches this point:</p>
+<ol><li>At the end of every epoch measure the validation loss.</li><li>If it is the best so far, save the weights.</li><li>If there is no improvement for a set number of epochs (the <strong>patience</strong>), stop.</li><li>Go back to the saved weights.</li></ol>
+<p>Patience is needed because the validation loss fluctuates; if we stopped at the first rise we might miss an improvement in the next epoch. The benefit is twofold: it prevents overfitting, and it saves us from guessing the number of epochs and from training longer than necessary.</p>
+<div data-widget="earlystop"></div>
+<h2 id="dropout">Dropout</h2>
+<p>In every training step a <strong>dropout</strong> layer switches off each neuron with probability \(p\) (its output becomes 0). With \(p = 0.5\) and 100 neurons about 50 work in each step, and another 50 in the next. A neuron cannot rely on a particular neighbour being there, so it learns features that are useful on their own. The effect resembles averaging many different small networks and lowers the variance as <a href="bagging.en.html">bagging</a> does.</p>
+<p>When predicting, no neuron is switched off. To keep the sums as large as in training, the outputs that stay on during training are multiplied by \(\frac{1}{1-p}\) (doubled for \(p = 0.5\)).</p>
+<h2 id="batchnorm">Batch normalization</h2>
+<p>We <a href="scaling.en.html">have seen</a> that scaling the inputs speeds up training. But the input of the second layer is the output of the first, and its mean and spread shift as the weights change. <strong>Batch normalization</strong> does the same scaling inside the network: in every mini-batch the mean of a neuron's sums before the activation is subtracted and the result divided by their standard deviation; then it is scaled and shifted by two numbers the network learns:</p>
+\[\hat z = \frac{z - \mu_{\text{batch}}}{\sqrt{\sigma^2_{\text{batch}} + \epsilon}} \qquad z' = \gamma\hat z + \beta\]
+<p>\(\gamma\) and \(\beta\) let the network undo the normalization where it does harm. When predicting, the mean of a single example makes no sense, so the mean and variance collected during training are used. The benefits: gradients are more stable, a larger learning rate can be used, and the result depends less on the starting weights.</p>
+<h2 id="optimizers">Optimizers</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Method</th><th>What it adds to mini-batch gradient descent</th></tr></thead><tbody><tr><td>Momentum</td><td>Keeps part of the previous update: \(v \leftarrow \beta v + \nabla L\), \(w \leftarrow w - \eta v\). In a narrow valley the zigzags between the walls cancel and speed builds up along the bottom.</td></tr><tr><td>Adagrad</td><td>Gives each weight its own learning rate; the rate of a weight that is updated a lot becomes smaller. As it only ever falls, long trainings may come to a halt.</td></tr><tr><td>RMSProp</td><td>A corrected Adagrad: it looks only at the size of recent gradients instead of the whole past.</td></tr><tr><td>Adam</td><td>Combines momentum and RMSProp. In most projects it is the first thing to try.</td></tr></tbody></table></div>
+<h2 id="hyper">Hyperparameters</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>When it grows</th><th>Bias</th><th>Variance</th><th>Why?</th></tr></thead><tbody><tr><td>Number of epochs</td><td>↓</td><td>↑</td><td>the network fits the training data more closely</td></tr><tr><td>Number of hidden layers</td><td>↓</td><td>↑</td><td>more complex functions become possible</td></tr><tr><td>Size of hidden layers</td><td>↓</td><td>↑</td><td>more parameters</td></tr><tr><td>Dropout probability p</td><td>↑</td><td>↓</td><td>a smaller network works in each step</td></tr></tbody></table></div>
+<p>The whole of training in short: split the data in three; start with small random weights; update on the training set with mini-batches; stop early with the validation set; repeat with other hyperparameters; measure the chosen network once on the test set.</p>
+<div class="quiz" data-answer="3">
+<p>The training loss keeps falling, but the validation loss has been rising since epoch 12. Which of these does <em>not</em> help?</p>
+<ol>
+<li data-why="That is exactly what early stopping does.">Going back to the weights of epoch 12</li>
+<li data-why="It lowers the variance and helps against overfitting.">Adding dropout</li>
+<li>Adding neurons to the hidden layers</li>
+</ol>
+<div class="explain">This is overfitting. More neurons give the network more power to memorize and widen the gap.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>The validation loss in epochs 1–8 is 0.80, 0.61, 0.50, 0.47, 0.49, 0.46, 0.48, 0.52. Where does training stop with patience 1, 2 and 3, and which weights are kept? What is the danger of a patience of 1?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Patience 1: stops at epoch 5 and keeps epoch 4 (0.47). Patience 2: one bad epoch at 5, then a new best of 0.46 at 6; 7 and 8 are bad, so it stops at 8 and keeps epoch 6. Patience 3: at 8 there are only two bad epochs, training goes on; the best so far is 6. A patience of 1 stops at a small ripple of the curve and misses the better epoch 6.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>With dropout, the training loss is sometimes <em>higher</em> than the validation loss. Is that a mistake?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>No. The training loss is measured with part of the neurons switched off, the validation loss with the whole network on; the first belongs to a weaker network. If the training loss is averaged over the epoch while validation is measured at its end, that pushes in the same direction.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

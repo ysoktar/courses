@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>En geniş marjinli ayırıcı · Yapay Öğrenme</title>
+<meta name="description" content="Sınıfları ayıran doğrular içinden en yakın noktalara en uzak olanı.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="svm">
+<main><div class="content">
+
+<h1>En büyük marjinli sınıflandırıcı: SVM</h1>
+<p class="lead">İki sınıfı ayıran bir doğru bulduk; ama aynı işi yapan sonsuz sayıda doğru var. Birine çok yaklaşan bir doğru, yeni gelen ve biraz kaymış bir noktayı yanlış tarafa koyar. İki sınıfın arasındaki “sokağın” tam ortasından geçen ve sokağı olabildiğince geniş bırakan doğru daha güvenlidir. Destek vektör makineleri (SVM) bu doğruyu bulur.</p>
+<div class="callout goals"><ul>
+<li>Marjini ve destek vektörlerini şekilde ve formülde göstermek</li>
+<li>Sert marjinli SVM'nin eniyileme problemini yazmak</li>
+<li>Küçük bir örnekte ayırıcıyı elle bulmak</li>
+<li>SVM'nin üstünlük ve zayıflıklarını, MLP'den farkını söylemek</li>
+</ul></div>
+<h2 id="margin">Marjin ve destek vektörleri</h2>
+<p>Ayırıcı \(w \cdot x + b = 0\) olsun. Etiketler \(y_i = \pm 1\). Sınıflandırma, \(w \cdot x + b\)'nin işaretidir. <strong>Marjin</strong> (margin), ayırıcı ile ona en yakın noktalar arasındaki boşluktur. Marjinin tam kenarında duran noktalara <strong>destek vektörleri</strong> (support vectors) denir. Bunlar sınıflandırılması en zor örneklerdir ve ayırıcıyı yalnız onlar belirler: başka bir nokta silinse ya da (marjine girmeden) yer değiştirse sonuç değişmez.</p>
+<figure class="draw">
+<svg viewBox="0 0 560 330" role="img" aria-label="En geniş sokak ve destek vektörleri"><defs><marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs><path d="M75.2 34.80000000000001L335.2 294.8" stroke="var(--accent)" stroke-width="2.4" fill="none"/><path d="M75.2 138.79999999999998L231.20000000000002 294.8" stroke="var(--text-2)" stroke-width="1.6" stroke-dasharray="6 5"/><path d="M148.00000000000003 3.6000000000000227L408 263.6" stroke="var(--text-2)" stroke-width="1.6" stroke-dasharray="6 5"/><circle cx="257.20000000000005" cy="112.79999999999998" r="13" fill="none" stroke="var(--accent)" stroke-width="2.4"/><circle cx="257.20000000000005" cy="112.79999999999998" r="6.5" fill="#2f7fc4"/><circle cx="309.2" cy="60.80000000000001" r="6.5" fill="#2f7fc4"/><circle cx="361.2" cy="164.79999999999998" r="6.5" fill="#2f7fc4"/><circle cx="153.2" cy="216.8" r="13" fill="none" stroke="var(--accent)" stroke-width="2.4"/><rect x="147.2" y="210.8" width="12" height="12" rx="2" fill="#d2662b"/><circle cx="101.2" cy="164.79999999999998" r="13" fill="none" stroke="var(--accent)" stroke-width="2.4"/><rect x="95.2" y="158.79999999999998" width="12" height="12" rx="2" fill="#d2662b"/><rect x="147.2" y="262.8" width="12" height="12" rx="2" fill="#d2662b"/><path d="M285.79999999999995 271.4L358.59999999999997 216.8" stroke="none"/><path d="M162.56 207.44L246.79999999999998 123.20000000000002" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m5)" marker-start="url(#m5)"/><text x="198.24" y="146.6" text-anchor="end" font-weight="700">2/‖w‖</text><text x="338" y="285.6" text-anchor="start">w·x + b = 0</text><text x="226.79999999999998" y="303.6" text-anchor="start" class="mut">−1</text><text x="413" y="263.6" text-anchor="start" class="mut">+1</text></svg>
+<figcaption>Aşağıda elle çözülecek örnek. Kalın çizgi ayırıcı, kesikli çizgiler sokağın kenarları, halkalı noktalar destek vektörleridir.</figcaption>
+</figure>
+<h2 id="problem">Eniyileme problemi</h2>
+<p>\(w\) ve \(b\)'yi aynı sayıyla çarpmak doğruyu değiştirmez. Bu serbestliği, en yakın noktalarda \(|w \cdot x + b| = 1\) olacak biçimde kullanırız. O zaman marjinin iki kenarı \(w \cdot x + b = \pm 1\) doğrularıdır ve bir noktanın ayırıcıya uzaklığı \(\frac{|w \cdot x + b|}{\lVert w\rVert}\) olduğundan her kenar \(\frac{1}{\lVert w\rVert}\) uzaktadır; sokağın tam genişliği \(\frac{2}{\lVert w\rVert}\)'dir.</p>
+<div class="formula"><div class="formula-name">Sert marjinli (hard margin) SVM</div>
+\[\max_{w, b}\; \frac{2}{\lVert w\rVert} \;\;\Longleftrightarrow\;\; \min_{w, b}\; \tfrac12\lVert w\rVert^2 \qquad \text{koşul:}\;\; y_i(w \cdot x_i + b) \ge 1 \;\;\text{her i için}\]
+</div>
+<p>Koşul iki şeyi birden söyler: her nokta doğru taraftadır ve sokağın dışındadır. <em>Eşitlik yalnız destek vektörlerinde</em> sağlanır. \(\lVert w \rVert\) yerine karesini küçültmek aynı \(w\)'yu verir, ama karesi dışbükey ve türevi kolay bir fonksiyondur. Problem dışbükey olduğu için tek çözümü vardır; öğrenme oranı, başlangıç değeri ya da yerel çukur derdi yoktur. Çözüm yöntemi karesel programlamadır (quadratic programming); süresi örnek sayısının en az karesiyle büyüdüğü için çok büyük verilerde yaklaşık yöntemler kullanılır.</p>
+<div class="callout example" data-label="Elle bir ayırıcı">
+<p>Artılar (3, 3), (4, 4), (5, 2); eksiler (1, 1), (0, 2), (1, 0). En yakın karşıt çift (1, 1) ile (3, 3). Onları birleştiren doğrunun yönü (1, 1) olduğu için \(w = (a, a)\) deneyelim. Destek vektörlerinde eşitlik isteriz:</p>
+\[3a + 3a + b = 1 \qquad a + a + b = -1 \;\;\Rightarrow\;\; a = 0,5,\; b = -2\]
+<p>Ayırıcı \(0,5x_1 + 0,5x_2 - 2 = 0\), yani \(x_1 + x_2 = 4\). Denetim: (4, 4) → 2, (5, 2) → 1,5, (1, 0) → −1,5, (0, 2) → −1. Bütün koşullar sağlanıyor; (0, 2) de marjinin kenarında çıktı, o da bir destek vektörüdür. \(\lVert w\rVert = 0,707\), sokağın genişliği \(\frac{2}{0,707} = 2,83\); bu, (1, 1) ile (3, 3) arasındaki uzaklığa eşittir, daha geniş bir sokak olamazdı.</p>
+</div>
+<div data-widget="svm"></div>
+<h2 id="why">Geniş marjin neden iyi geneller?</h2>
+<p>Dar bir sokağı çok farklı açılarda yerleştirebiliriz; geniş bir sokağın ise neredeyse hiç oynama payı yoktur. Yani “geniş marjinli ayırıcılar” daha küçük bir model ailesidir (<a href="vc-dimension.html">VC boyutu</a> düşüktür) ve rastlantıya uyma olasılığı azdır. Rastgele etiketlenmiş noktalarda da bir ayırıcı bulunabilir, ama geniş marjinli olanı bulmak çok zordur; böyle birini bulduysak bu büyük olasılıkla rastlantı değildir.</p>
+<h2 id="pros">Üstünlükler ve zayıflıklar</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Üstünlükleri</th><th>Zayıflıkları</th></tr></thead><tbody><tr><td>tek ve en iyi çözüm (dışbükey)</td><td>eğitimi büyük veride yavaş, çok bellek ister</td></tr><tr><td>öznitelik sayısı örnek sayısından çokken de iyi çalışır</td><td>çekirdeği ve parametrelerini siz seçersiniz</td></tr><tr><td>tahmin için yalnız destek vektörleri saklanır</td><td>doğrudan olasılık vermez; doğal olarak iki sınıflıdır</td></tr><tr><td>çekirdekle eğri sınırlar kurar</td><td>ölçeklenmemiş özniteliklere ve gürültülü etiketlere duyarlı</td></tr></tbody></table></div>
+<p><strong>MLP'den farkı.</strong> MLP öznitelikleri katmanlarında <em>kendisi öğrenir</em>, bunun karşılığında dışbükey olmayan bir kayıpla uğraşır; yapısını (katman, nöron) sizin seçmeniz gerekir. SVM sabit bir öznitelik uzayında (çekirdeğin belirlediği) marjini en büyük yapan tek çözümü bulur. Az veride SVM, çok veride ve görüntü gibi ham girdilerde MLP ve türevleri genellikle öndedir.</p>
+<div class="quiz" data-answer="3">
+<p>Eğitilmiş bir sert marjinli SVM'de, marjinden çok uzakta ve doğru tarafta olan 50 nokta siliniyor. Yeniden eğitince ne değişir?</p>
+<ol>
+<li data-why="Marjini sınırlayan destek vektörleri yerinde duruyor.">Marjin genişler.</li>
+<li data-why="SVM ortalamaya değil, en yakın noktalara bakar.">Ayırıcı kalan noktalara doğru kayar.</li>
+<li>Hiçbir şey</li>
+</ol>
+<div class="explain">Ayırıcı yalnız destek vektörlerine bağlıdır. Lojistik regresyonda ise bütün noktaların az da olsa etkisi vardır.</div>
+</div>
+<div data-widget="drill" data-topic="svm"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>\(w = (2, -1)\), \(b = 1\). (a) (1, 1), (0, 3), (−1, −1) noktalarının değerini ve sınıfını bulun. (b) Hangileri destek vektörü olabilir? (c) (1, 1)'in ayırıcıya uzaklığı kaç? (d) \(w\) ve \(b\) iki katına çıkarılırsa ayırıcı değişir mi, marjin formülü ne der?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) 2 → +; −2 → −; 0 → tam ayırıcının üzerinde. (b) Hiçbiri: destek vektörlerinde değer ±1'dir. (c) \(2/\sqrt5 \approx 0,894\). (d) Doğru aynı kalır, ama \(2/\lVert w\rVert\) yarıya iner: formül ancak en yakın noktaların değeri ±1 olacak biçimde ölçeklenmiş \(w\) için marjini verir.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Çizim</p>
+<p>Artılar (4, 1), (5, 3); eksiler (1, 1), (0, 3), (1, 4). Çizerek en geniş sokağı bulun, \(w\) ve \(b\)'yi yazın. (5, 3) yerine (3, 3) olsaydı ne değişirdi?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Eksilerin en sağı \(x_1 = 1\), artıların en solu (4, 1); aralarındaki en kısa uzaklık (1, 1)–(4, 1), 3 birim ve düşey bir sokak buna ulaşır. Ayırıcı \(x_1 = 2,5\): \(w = (\frac23, 0)\), \(b = -\frac53\). (3, 3) artısı gelince düşey sokak 2 birime iner; biraz eğik bir sokak daha geniş olabilir, bu yüzden ayırıcı yeniden aranır.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

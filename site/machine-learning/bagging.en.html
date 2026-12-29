@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bagging · Machine Learning</title>
+<meta name="description" content="Drawing different samples from the same data and combining the votes.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="bagging">
+<main><div class="content">
+
+<h1>Bagging</h1>
+<p class="lead">A single decision tree is unstable: change a few rows of the training data and a very different tree may come out. Bagging turns this into an advantage: it makes many slightly different samples of the data, trains a separate tree on each, and combines their votes.</p>
+<div class="callout goals"><ul>
+<li>explain why combining lowers the variance</li>
+<li>draw a bootstrap sample and derive the 63% / 37% rule</li>
+<li>use the out-of-bag error instead of validation</li>
+</ul></div>
+<h2 id="vote">Why are many models better than one?</h2>
+<p>We ask three people the same yes/no question. Each is right with probability 70%, and their mistakes are <em>independent</em>. If we follow the majority, we are right when all three or exactly two of them are:</p>
+\[0.7^3 + 3 \cdot 0.7^2 \cdot 0.3 = 0.343 + 0.441 = 0.784\]
+<p>With more people the probability rises further. The important word is “independent”. If all three studied the same faulty book, they fail on the same question and voting gains nothing. Methods built on this idea are called <strong>ensemble learning</strong>; for classification they take the majority vote, for regression the mean. The whole question is how to get models that do not resemble each other:</p>
+<ul><li><strong>Using different algorithms:</strong> it sometimes helps, but models that look at the same data mostly fail on the same hard examples.</li><li><strong>Cutting the data into parts:</strong> each model sees different data, but its share is small and each stays weak.</li><li><strong>Bagging:</strong> giving each model a different sample of full size.</li></ul>
+<h2 id="bootstrap">The bootstrap sample</h2>
+<p>From a training set of \(n\) examples we draw \(n\) times, <em>putting each one back</em> after it is drawn. Some examples come up two or three times, others never. This is a <strong>bootstrap</strong> sample. Bagging (bootstrap aggregating) draws \(m\) such samples, trains a model on each, and combines the results.</p>
+<p>Are the samples not too similar? The probability that a given example is not chosen in one draw is \(1 - \frac1n\). The draws are independent, so the probability that it is missed in all \(n\) of them is</p>
+\[\left(1 - \frac1n\right)^n \;\longrightarrow\; \frac1e \approx 0.368\]
+<p>For \(n = 5\) this is 0.328, for \(n = 100\) it is 0.366: the limit is approached quickly. So each model sees 63% of the training examples on average and never sees the other 37%. That is why the models differ.</p>
+<div data-widget="bootstrap"></div>
+<h2 id="oob">The out-of-bag error</h2>
+<p>The 37% that a model never saw are called its <strong>out-of-bag</strong> (OOB) examples. For that model they are a ready-made test set. For every example we collect only the votes of the models that did <em>not</em> see it and compare the result with the true label. The error over all examples is close to what cross-validation would give and needs no extra training.</p>
+<h2 id="effect">Bias stays, variance falls</h2>
+<p>Take the mean of \(m\) predictions, each with variance \(\sigma^2\), and let \(\rho\) be the correlation between them:</p>
+<div class="formula"><div class="formula-name">Variance of the mean</div>
+\[\operatorname{Var} = \rho\,\sigma^2 + \frac{1 - \rho}{m}\,\sigma^2\]
+</div>
+<p>The second term goes to zero as the number of models grows; the first does not. The more alike the models are (the larger \(\rho\)), the smaller the gain. The bias does not change: the mean of models of one kind keeps making the error that a single one makes on average. So bagging helps models with low bias and high variance (deep, unpruned trees); it adds little to a model that is stable already, such as KNN with K = 25.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Strengths</th><th>Weaknesses</th></tr></thead><tbody><tr><td>Lowers variance and overfitting</td><td>The joint decision of a hundred trees can no longer be drawn and explained</td></tr><tr><td>More robust to noisy examples</td><td>Does not lower the bias</td></tr><tr><td>The models can be trained in parallel</td><td>If one feature is very strong, all trees choose it at the root and resemble each other</td></tr></tbody></table></div>
+<p>The last weakness is what the <a href="random-forest.en.html">random forest</a> removes.</p>
+<div class="quiz" data-answer="2">
+<p>In a bagging model of 200 trees, about how many trees take part in the OOB prediction of a given training example?</p>
+<ol>
+<li data-why="That is the number of trees that saw the example.">126</li>
+<li>74</li>
+<li data-why="Counting trees that saw the example makes the result optimistic.">200</li>
+</ol>
+<div class="explain">The probability that a tree did not see the example is about 0.37: 200 · 0.37 = 74.</div>
+</div>
+<div data-widget="drill" data-topic="bagging"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Five independent models are each right with probability 0.7. Find the probability that the majority is right. What would it be if the five models were identical?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>At least 3 right: \(\binom53 0.7^3 0.3^2 + \binom54 0.7^4 0.3 + 0.7^5 = 0.3087 + 0.3602 + 0.1681 \approx 0.837\). Identical models are right or wrong together: 0.7, no gain at all. This is why bagging draws different samples.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Why does bagging help deep decision trees a lot and linear regression only a little?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Averaging lowers variance. A deep tree has little bias and high variance: another sample gives quite another tree, and the average wipes out these swings. Linear regression gives almost the same line on different samples; there is little to average, and any error comes from bias, which averaging does not correct.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

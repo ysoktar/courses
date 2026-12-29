@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Değerleri deneyimden öğrenmek · Yapay Öğrenme</title>
+<meta name="description" content="Doğrudan değerlendirme, Monte Carlo ve zamansal fark (TD).">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="td-learning">
+<main><div class="content">
+
+<h1>Değerleri deneyimden öğrenmek</h1>
+<p class="lead">İşe hep aynı yoldan gidiyorsunuz ve kavşağa geldiğinizde “buradan sonra kaç dakikam kaldı?” sorusunun cevabını iyileştirmek istiyorsunuz. Her gün varana kadar bekleyip ortalama alabilirsiniz. Ya da her kavşakta tahmininizi, bir sonraki kavşaktaki tahmine bakarak hemen düzeltebilirsiniz. İkinci yol zamansal fark öğrenmesidir.</p>
+<div class="callout goals"><ul>
+<li>Bölümlerden doğrudan değerlendirme (Monte Carlo) ile değer bulmak</li>
+<li>TD güncellemesini elle yapmak</li>
+<li>İki yöntemi karşılaştırmak; pasif ve aktif öğrenmeyi ayırmak</li>
+</ul></div>
+<h2 id="passive">Soru: sabit politikanın değeri</h2>
+<p>Önce eylem seçmeyi bir yana bırakıyoruz. Politika \(\pi\) verilmiş; geçiş olasılıklarını ve ödülleri bilmiyoruz; politikayı uygulayarak her durumun değerini öğrenmek istiyoruz. Buna <strong>pasif pekiştirmeli öğrenme</strong> ya da politika değerlendirme denir. Etmen yolcu koltuğundadır: nereye gidileceğine karışmaz, yalnız not tutar. Yine de bu gerçek bir deneyimdir; kâğıt üzerinde plan yapmıyor, hareket ediyoruz.</p>
+<h2 id="direct">Doğrudan değerlendirme (Monte Carlo)</h2>
+<p>Bir bölümü (episode) sonuna kadar oyna; geçtiğin her durum için, oradan sona kadar toplanan ödülü yaz; bölümler üzerinden ortalamasını al.</p>
+<div class="callout example" data-label="Üç bölüm">
+<p>D (depo) ve R (rampa) durumlarından K kavşağına, oradan T'ye (teslim, +12) ya da kayarak Ç'ye (çukur, −8) gidiliyor. Her adımın ödülü −1, \(\gamma = 1\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Bölüm</th><th>Yol</th><th>Getiriler</th></tr></thead><tbody><tr><td>1</td><td>D → K → T, çıkış +12</td><td>D: 10, K: 11, T: 12</td></tr><tr><td>2</td><td>R → K → T, çıkış +12</td><td>R: 10, K: 11, T: 12</td></tr><tr><td>3</td><td>R → K → Ç, çıkış −8</td><td>R: −10, K: −9, Ç: −8</td></tr></tbody></table></div>
+<p>Ortalamalar: \(V(D) = 10\), \(V(R) = 0\), \(V(K) = \frac{11 + 11 - 9}{3} = 4,33\), \(V(T) = 12\), \(V(Ç) = -8\).</p>
+</div>
+<p>Yöntem yalındır, hiçbir model istemez ve yeterince bölümle doğru ortalamaya ulaşır. Ama sonuca bakın: D'den de R'den de K'ye bir adımda gidiliyor, öyleyse ikisinin değeri de \(V(K) - 1\), yani aynı olmalıydı. Biz 10 ve 0 bulduk, çünkü her durumu ötekilerden habersiz, ayrı ayrı öğreniyoruz. Durumlar arasındaki bağ bilgisi boşa gidiyor ve bu yüzden çok bölüm gerekiyor.</p>
+<h2 id="td">Zamansal fark öğrenmesi</h2>
+<p>Bir geçiş yaşadık: \(s\)'den \(r\) ödülüyle \(s'\)'ye geldik. \(s\)'nin değeri için elimizde yeni bir örnek var: aldığımız ödül artı geldiğimiz yerin <em>şu anki tahmini</em>. Eski tahminimizi bu örneğe doğru biraz kaydırırız:</p>
+<div class="formula"><div class="formula-name">TD güncellemesi (\(\alpha\): öğrenme oranı)</div>
+\[V(s) \leftarrow V(s) + \alpha\big[\,\underbrace{r + \gamma V(s')}_{\text{örnek}} - V(s)\,\big]\]
+</div>
+<p>Köşeli ayracın içi <strong>zamansal farktır</strong> (temporal difference): “beklediğimden ne kadar iyi çıktı?” Sıfırsa tahmin zaten tutarlıdır.</p>
+<div class="callout example" data-label="Aynı bölümler, TD ile">
+<p>\(\alpha = 0,5\), \(\gamma = 1\), bütün değerler 0'dan başlıyor.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Geçiş</th><th>Hesap</th><th>Yeni değer</th></tr></thead><tbody><tr><td>D → K</td><td>\(0 + 0,5(-1 + 0 - 0)\)</td><td>\(V(D) = -0,5\)</td></tr><tr><td>K → T</td><td>\(0 + 0,5(-1 + 0 - 0)\)</td><td>\(V(K) = -0,5\)</td></tr><tr><td>T'den çıkış</td><td>\(0 + 0,5(12 - 0)\)</td><td>\(V(T) = 6\)</td></tr><tr><td>R → K</td><td>\(0 + 0,5(-1 - 0,5 - 0)\)</td><td>\(V(R) = -0,75\)</td></tr><tr><td>K → T</td><td>\(-0,5 + 0,5(-1 + 6 + 0,5)\)</td><td>\(V(K) = 2,25\)</td></tr><tr><td>T'den çıkış</td><td>\(6 + 0,5(12 - 6)\)</td><td>\(V(T) = 9\)</td></tr></tbody></table></div>
+<p>Teslimin ödülü ilk bölümde yalnız T'ye, ikincide T üzerinden K'ye ulaştı; üçüncü bölümde R ve D'ye doğru ilerleyecek. Bilgi her bölümde bir adım geriye yayılıyor.</p>
+</div>
+<div data-widget="td"></div>
+<h2 id="ema">Üstel hareketli ortalama</h2>
+<p>TD güncellemesi \(V \leftarrow (1 - \alpha)V + \alpha \cdot \text{örnek}\) biçiminde de yazılabilir; bu bir <strong>üstel hareketli ortalamadır</strong>. Yeni örneklerin ağırlığı büyüktür, eskiler her adımda \((1 - \alpha)\) ile çarpılarak unutulur. Bu istediğimiz bir şeydir, çünkü ilk örnekler henüz yanlış olan \(V(s')\) tahminleriyle hesaplanmıştı. Değerlerin sonunda yerine oturması için \(\alpha\) zamanla küçültülür.</p>
+<h2 id="compare">Karşılaştırma</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Monte Carlo</th><th>TD</th></tr></thead><tbody><tr><td>Ne zaman günceller?</td><td>bölüm bitince</td><td>her adımdan sonra</td></tr><tr><td>Sonu olmayan görev</td><td>kullanılamaz</td><td>kullanılır</td></tr><tr><td>Örneğin varyansı</td><td>büyük: sona kadarki bütün rastlantıları içerir</td><td>küçük: yalnız bir adımın rastlantısı</td></tr><tr><td>Örneğin yanlılığı</td><td>yok, gerçek sonuç</td><td>başta var, çünkü V(s') de bir tahmindir</td></tr></tbody></table></div>
+<h2 id="active">Pasiften aktife</h2>
+<p><strong>Aktif pekiştirmeli öğrenmede</strong> politika verilmez; etmen eylemlerini kendisi seçer ve amacı <em>en iyi</em> politikayı bulmaktır. İyi bir politika elimizde yoksa ya da eldekini geçmek istiyorsak bunu tercih ederiz. Böylece yeni bir ikilem doğar: bildiğimiz en iyi eylemi mi yapalım, yoksa bilmediğimizi mi deneyelim? Ayrıca \(V\) değerleri artık yetmez. En iyi eylemi seçmek için her eylemin nereye götüreceğini, yani modeli bilmek gerekir; onu da bilmiyoruz. Çözüm, <a href="q-learning.html">durum–eylem çiftlerinin değerini</a> öğrenmektir.</p>
+<div class="quiz" data-answer="1">
+<p>\(V(s) = 4\), \(V(s') = 10\), \(r = -1\), \(\gamma = 1\), \(\alpha = 0,1\). Yeni \(V(s)\) nedir?</p>
+<ol>
+<li>\(4,5\)</li>
+<li data-why="Bu örneğin kendisidir; α = 1 olsaydı doğru olurdu.">\(9\)</li>
+<li data-why="Eski değer çıkarılmamış: 4 + 0,1 · 9.">\(4,9\)</li>
+</ol>
+<div class="explain">Örnek \(-1 + 10 = 9\), fark \(9 - 4 = 5\), yeni değer \(4 + 0,1 \cdot 5 = 4,5\).</div>
+</div>
+<div data-widget="drill" data-topic="td-learning"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>V(A) = 2, V(B) = 6, α = 0,1, γ = 0,9. A'dan B'ye geçişte r = −1. V(A)'yı güncelleyin. Aynı geçiş çok kez yaşanırsa (V(B) sabit) V(A) nereye gider?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Örnek \(-1 + 5,4 = 4,4\); \(V(A) = 2 + 0,1 \cdot 2,4 = 2,24\). Her seferinde aradaki farkın onda biri kapanır; sınır 4,4'tür, orada düzeltme sıfırlanır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>α'yı zamanla küçültmek neden işe yarar? Ortam zamanla değişiyorsa neden küçültmek istemeyiz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Ödüller rastgele oynuyorsa sabit α, değeri son örneklerle sürekli sallar; α küçüldükçe yeni örneğin payı azalır ve değer ortalamaya oturur. Ortam değişiyorsa eski örnekler artık yanlış bilgidir; sabit α eskileri unutturur ve değerin yeniyi izlemesini sağlar.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

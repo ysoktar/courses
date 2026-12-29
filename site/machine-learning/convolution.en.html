@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convolution and filters · Machine Learning</title>
+<meta name="description" content="Sliding a filter over a signal and an image; padding and stride.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="convolution">
+<main><div class="content">
+
+<h1>Convolution and filters</h1>
+<p class="lead">To remove small fluctuations from a temperature record, you replace every value by its mean with its neighbours. To find sudden changes, you look at the difference of neighbours. Both are the same operation: sliding a short strip of numbers over the data and taking a weighted sum at every stop. It is called convolution and is the basis of networks that recognize images.</p>
+<div class="callout goals"><ul>
+<li>compute a one-dimensional convolution by hand with padding and stride</li>
+<li>apply a two-dimensional filter to an image</li>
+<li>tell low-pass from high-pass filters</li>
+<li>find the output size with the formula</li>
+</ul></div>
+<h2 id="one-d">In one dimension</h2>
+<p>The strip that slides is called the <strong>filter</strong> or <strong>kernel</strong>. Let us apply the averaging filter \(g = (\frac13, \frac13, \frac13)\) to the sequence \(f = (2, 4, 6, 3, 0, 3, 9)\). The filter is placed on the first three numbers, facing numbers are multiplied and added, and then it moves one step to the right:</p>
+\[\tfrac{2+4+6}{3} = 4, \quad \tfrac{4+6+3}{3} = \tfrac{13}{3}, \quad \tfrac{6+3+0}{3} = 3, \quad \tfrac{3+0+3}{3} = 2, \quad \tfrac{0+3+9}{3} = 4\]
+<p>From 7 numbers we got 5, because the filter could not be centred on the first and last number. What happens at the border is decided by the <strong>padding</strong>:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Padding</th><th>Added at the border</th><th>First output</th><th>Last output</th><th>Length</th></tr></thead><tbody><tr><td>none (valid)</td><td>–</td><td>4</td><td>4</td><td>5</td></tr><tr><td>zero</td><td>a 0</td><td>\(\frac{0+2+4}{3} = 2\)</td><td>\(\frac{3+9+0}{3} = 4\)</td><td>7</td></tr><tr><td>same value (replicate)</td><td>the border number again</td><td>\(\frac{2+2+4}{3} = \frac83\)</td><td>\(\frac{3+9+9}{3} = 7\)</td><td>7</td></tr></tbody></table></div>
+<div class="callout warning" data-label="“Same padding” has two meanings">
+<p>In this course it means repeating the border value. In libraries such as Keras it means “the output should have the same size as the input”, and zeros are added. Check which one a question means.</p>
+</div>
+<p>The <strong>stride</strong> is how many numbers the filter moves at a time. With stride 2 only the first, third and fifth of the outputs without padding would remain: 4, 3, 4.</p>
+<div data-widget="conv1d"></div>
+<h2 id="flip">Convolution or filtering?</h2>
+<p>In mathematical convolution the filter is first flipped (written from the end) and then slid. Sliding without flipping is called cross-correlation, or simply filtering. For symmetric filters such as \((\frac13, \frac13, \frac13)\) the result is the same. \((-1, 0, 1)\) becomes \((1, 0, -1)\) when flipped and the sign of the result changes. Neural network libraries say “convolution” but do not flip; since the weights are learned anyway, it makes no difference. When solving by hand, read which one the question wants.</p>
+<h2 id="low-high">Low-pass and high-pass filters</h2>
+<p>The averaging filter smooths sudden jumps and leaves slow changes alone. Fast changes are the <em>high frequencies</em> of a signal; as it filters them out, it is called a <strong>low-pass</strong> filter. In an image it blurs and reduces noise.</p>
+<p>The filter \((-1, 0, 1)\) subtracts the left neighbour from the right one. Applied to \((5, 5, 5, 9, 9, 9)\) without flipping it gives \((0, 4, 4, 0)\): constant regions are wiped out and only the place where 5 turns into 9 remains. This is a <strong>high-pass</strong> filter; in an image it brings out edges and texture. An easy way to recognize a filter is to add its numbers: if the sum is 1, a flat region stays as it is (smoothing); if it is 0, a flat region disappears (edge detection).</p>
+<h2 id="two-d">In two dimensions</h2>
+<p>A grey image is a table of numbers between 0 (black) and 255 (white); a colour image has three such tables, one each for red, green and blue. The filter is a small table too and slides row by row.</p>
+<div class="callout example" data-label="A 4 × 4 image and a 3 × 3 filter">
+\[\begin{pmatrix}1&2&0&1\\3&1&2&0\\0&2&1&3\\2&0&1&1\end{pmatrix} \quad\text{filter}\; \begin{pmatrix}0&1&0\\1&-4&1\\0&1&0\end{pmatrix} \quad\Rightarrow\quad \begin{pmatrix}5&-6\\-6&4\end{pmatrix}\]
+<p>The upper left result: the centre of the filter lies on the 1, its neighbours are 2, 3, 2, 2: \(2 + 3 + 2 + 2 - 4 \cdot 1 = 5\). This filter compares a pixel with its four neighbours; its numbers sum to 0, so it is a high-pass filter.</p>
+</div>
+<p>Two common filters: the <strong>box filter</strong> (nine times \(\frac19\)) blurs an image; the <strong>Sobel filter</strong> finds edges. Its version for vertical edges subtracts the right column from the left and gives double weight to the middle row; for horizontal edges the table is turned by 90°:</p>
+\[\begin{pmatrix}1&0&-1\\2&0&-2\\1&0&-1\end{pmatrix}\;\text{(vertical edges)} \qquad \begin{pmatrix}1&2&1\\0&0&0\\-1&-2&-1\end{pmatrix}\;\text{(horizontal edges)}\]
+<div data-widget="conv2d"></div>
+<h2 id="size">The size of the output</h2>
+<div class="formula"><div class="formula-name">Separately for each direction (\(W\): input, \(F\): filter, \(P\): padding on each side, \(S\): stride)</div>
+\[W_{\text{out}} = \left\lfloor \frac{W - F + 2P}{S} \right\rfloor + 1\]
+</div>
+<p>The reason: after the first placement there are \(W + 2P - F\) positions left to move; jumping \(S\) at a time we can move that many times divided by \(S\), and the first position is added. An incomplete step is not taken, hence the rounding down. When a stride is given as (3, 2), the first number is for rows (down) and the second for columns (right), and the formula is used twice.</p>
+<div class="quiz" data-answer="2">
+<p>A 3 × 3 filter with padding 1 and stride (3, 2) is applied to a 10 × 10 image. What is the output size?</p>
+<ol>
+<li data-why="The stride across is 2: ⌊9/2⌋ + 1 = 5.">4 × 4</li>
+<li>4 × 5</li>
+<li data-why="The first number of the stride is downwards.">5 × 4</li>
+</ol>
+<div class="explain">Height ⌊(10 − 3 + 2)/3⌋ + 1 = 4, width ⌊(10 − 3 + 2)/2⌋ + 1 = 5.</div>
+</div>
+<div data-widget="drill" data-topic="convolution"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>For a one-dimensional signal write a filter of length 3 that (a) averages three neighbours, (b) gives a large positive value at a sudden rise. Try both on 1, 1, 1, 7, 7, 7.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) \((\frac13, \frac13, \frac13)\) → 1, 3, 5, 7. (b) \((-1, 0, 1)\) → 0, 6, 6, 0. The elements add up to 1 in the first and to 0 in the second. (If convolution is defined with flipping, (b) is written (1, 0, −1).)</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>In a 5 × 5 image every element is 1 except the centre, which is 10. Apply the 3 × 3 Laplace filter (centre −4, four neighbours 1, corners 0) without padding, stride 1.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The 3 × 3 output: centre \(4 \cdot 1 - 4 \cdot 10 = -36\); its four neighbours \(10 + 3 - 4 = 9\); corners \(4 - 4 = 0\). The filter singled out the one bright pixel and gave 0 in the flat parts.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

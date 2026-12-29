@@ -2,7 +2,7 @@
 import { h, t, tool, choice, select, stats, button, show } from "../../../shared/js/ui.js";
 import { stepper } from "../../../shared/js/stepper.js";
 import { seeded } from "../lib/chance.js";
-import { fmt, say, table } from "./drawing.js";
+import { fmt, say, table } from "../../../shared/js/drawing.js";
 
 const N = 6, MOVES = { "↑": -N, "↓": N, "←": -1, "→": 1 }, legal = (i, m) => !(m === "↑" && i < N) && !(m === "↓" && i >= N * (N - 1)) && !(m === "←" && i % N === 0) && !(m === "→" && i % N === N - 1);
 /** The four programs: each gets only what its sensors give, and its own memory. → "suck", "wait" or an arrow */

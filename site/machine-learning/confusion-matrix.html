@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karmaşıklık matrisi · Yapay Öğrenme</title>
+<meta name="description" content="Doğruluk, hassasiyet, geri çağırma ve F1.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="confusion-matrix">
+<main><div class="content">
+
+<h1>Karmaşıklık matrisi</h1>
+<p class="lead">Bir ağ güvenliği sistemi günde 10 000 bağlantıyı inceliyor ve bunların 100'ü saldırı. Her bağlantıya “saldırı değil” diyen, yani hiçbir iş yapmayan bir program 9 900 bağlantıda haklı çıkar: doğruluğu %99'dur. Doğruluk burada bizi yanıltıyor, çünkü iki farklı hatayı tek sayıya karıştırıyor. Karmaşıklık matrisi onları ayırır.</p>
+<div class="callout goals"><ul>
+<li>Karmaşıklık matrisini kurmak ve TP, FP, FN, TN'yi okumak</li>
+<li>Doğruluk, hassasiyet, geri çağırma ve F1'i hesaplamak</li>
+<li>Bir problemde hangi hatanın daha pahalı olduğuna göre ölçü seçmek</li>
+</ul></div>
+<h2 id="four">Dört durum</h2>
+<p>Yakalamak istediğimiz sınıfa <strong>pozitif sınıf</strong> denir (saldırı, hastalık, spam); “pozitif” iyi anlamına gelmez. Her tahmin şu dört kutudan birine düşer. İkinci harf modelin ne <em>dediğini</em> (positive / negative), birinci harf bunun doğru olup olmadığını (true / false) söyler:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>tahmin: spam</th><th>tahmin: spam değil</th><th>toplam</th></tr></thead><tbody><tr><td>gerçek: spam</td><td><strong>TP = 30</strong></td><td><strong>FN = 10</strong></td><td>40</td></tr><tr><td>gerçek: spam değil</td><td><strong>FP = 20</strong></td><td><strong>TN = 140</strong></td><td>160</td></tr><tr><td>toplam</td><td>50</td><td>150</td><td>200</td></tr></tbody></table></div>
+<p>200 e-postalık bu testte 30 spam yakalandı (TP), 10 spam gelen kutusuna kaçtı (FN), 20 normal e-posta yanlışlıkla spam klasörüne atıldı (FP), 140 normal e-posta yerinde kaldı (TN).</p>
+<h2 id="measures">Dört ölçü</h2>
+<div class="formula"><div class="formula-name">Sınıflandırma ölçüleri</div>
+\[\text{doğruluk} = \frac{TP + TN}{TP + TN + FP + FN} \qquad \text{hassasiyet} = \frac{TP}{TP + FP}\]
+\[\text{geri çağırma} = \frac{TP}{TP + FN} \qquad F_1 = \frac{2 \cdot \text{hassasiyet} \cdot \text{geri çağırma}}{\text{hassasiyet} + \text{geri çağırma}}\]
+</div>
+<ul><li><strong>Doğruluk</strong> (accuracy): bütün tahminlerin ne kadarı doğru? \(\frac{30 + 140}{200} = 0,85\).</li><li><strong>Hassasiyet</strong> (precision): “spam” dediklerimizin ne kadarı gerçekten spam? \(\frac{30}{50} = 0,60\). Paydada yalnız modelin pozitif <em>dedikleri</em> vardır; her FP onu düşürür.</li><li><strong>Geri çağırma</strong> (recall): gerçek spamların ne kadarını yakaladık? \(\frac{30}{40} = 0,75\). Paydada <em>gerçek</em> pozitifler vardır; her FN onu düşürür.</li><li><strong>F1:</strong> ikisinin harmonik ortalaması. \(\frac{2 \cdot 0,60 \cdot 0,75}{0,60 + 0,75} = 0,667\).</li></ul>
+<p>F1'de neden sıradan ortalama kullanılmıyor? Her e-postaya “spam” diyen modeli düşünün: geri çağırması 1, hassasiyeti \(40/200 = 0,20\). Sıradan ortalama 0,60 verir ve bu işe yaramaz modeli orta düzey gösterir. Harmonik ortalama \(\frac{2 \cdot 1 \cdot 0,2}{1,2} = 0,33\)'tür; iki sayıdan küçük olanına yakın kalır. F1'in yüksek olması için ikisinin birden yüksek olması gerekir.</p>
+<p>Baştaki saldırı örneğine dönelim. “Saldırı değil” demekten başka bir şey yapmayan programda TP = 0'dır; geri çağırması 0 olur ve sorun hemen görünür. Hassasiyet ve geri çağırmanın formüllerinde TN bulunmadığına dikkat edin: sayısı çok olan negatif sınıf bu ölçüleri şişiremez.</p>
+<h2 id="which">Hangi hata daha pahalı?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Problem</th><th>FP ne demek?</th><th>FN ne demek?</th><th>Öne çıkan ölçü</th></tr></thead><tbody><tr><td>Kanser taraması</td><td>sağlıklı kişiye ek test</td><td>hastalık gözden kaçar</td><td>geri çağırma</td></tr><tr><td>Spam filtresi</td><td>iş teklifi spam klasöründe kaybolur</td><td>bir reklam gelen kutusuna düşer</td><td>hassasiyet</td></tr><tr><td>Arama motoru, ilk 10 sonuç</td><td>ilgisiz sayfa gösterilir</td><td>ilgili sayfalardan biri eksik kalır</td><td>hassasiyet</td></tr></tbody></table></div>
+<p>İkisi genellikle birbirine karşı çalışır. Daha çok örneğe “pozitif” dersek kaçırdıklarımız azalır (geri çağırma artar), ama yanlış alarmlar çoğalır (hassasiyet düşer). Bu dengenin ayar düğmesi <a href="roc.html">eşik değeridir</a>.</p>
+<div data-widget="threshold" data-view="matrix"></div>
+<h2 id="multiclass">İkiden çok sınıf</h2>
+<p>Üç sınıf varsa matris 3 × 3 olur. Her sınıfın hassasiyetini ve geri çağırmasını bulmak için o sınıfı pozitif, geri kalan her şeyi negatif sayarız.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>gerçek \ tahmin</th><th>kedi</th><th>köpek</th><th>kuş</th><th>toplam</th></tr></thead><tbody><tr><td>kedi</td><td><strong>24</strong></td><td>5</td><td>1</td><td>30</td></tr><tr><td>köpek</td><td>6</td><td><strong>32</strong></td><td>2</td><td>40</td></tr><tr><td>kuş</td><td>0</td><td>3</td><td><strong>27</strong></td><td>30</td></tr><tr><td>toplam</td><td>30</td><td>40</td><td>30</td><td>100</td></tr></tbody></table></div>
+<p>Doğruluk, köşegenin toplamıdır: \(\frac{24 + 32 + 27}{100} = 0,83\). Kedi sınıfı için hassasiyet, <em>sütuna</em> bakar: kedi denen 30 örneğin 24'ü kedi, 0,80. Geri çağırma <em>satıra</em> bakar: 30 gerçek kedinin 24'ü bulundu, 0,80. Köşegen dışındaki en büyük sayılar (5 ve 6) modelin en çok kediyle köpeği karıştırdığını gösterir; matrisin tek sayıya göre üstünlüğü budur. Her satırı kendi toplamına bölersek <strong>normalleştirilmiş</strong> matris elde ederiz ve sınıf büyüklükleri farklı olsa da satırları karşılaştırabiliriz.</p>
+<div class="quiz" data-answer="3">
+<p>Bir hastalık testinde TP = 45, FN = 5, FP = 55, TN = 895. Hangi yorum doğrudur?</p>
+<ol>
+<li data-why="50 hastanın yalnız 5'i kaçıyor; geri çağırma 0,90.">Hastaların yarıdan fazlasını kaçırıyor.</li>
+<li data-why="%90 geri çağırmadır. Pozitif çıkanların 45 / 100'ü hastadır.">Pozitif çıkan biri %90 olasılıkla hastadır.</li>
+<li>Hastaların %90'ını buluyor, ama pozitif dediklerinin yarıdan fazlası sağlıklı.</li>
+</ol>
+<div class="explain">Geri çağırma 45/50 = 0,90, hassasiyet 45/100 = 0,45. Hastalık seyrek olduğu için az oranda yanlış alarm bile hasta sayısını aşar.</div>
+</div>
+<div data-widget="drill" data-topic="confusion-matrix"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>1000 kişilik taramada 40 hasta var. Test hastaların 36'sını buluyor, 96 sağlıklıya da yanlışlıkla “hasta” diyor. Matrisi kurun; doğruluk, hassasiyet, geri çağırma ve F1'i bulun. Pozitif çıkan biri ne kadar korkmalı?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>TP 36, FN 4, FP 96, TN 864. Doğruluk \(900/1000 = 0,90\); hassasiyet \(36/132 \approx 0,273\); geri çağırma \(36/40 = 0,90\); \(F_1 = 72/(72 + 96 + 4) \approx 0,419\). Pozitif çıkan dört kişiden yalnız biri hastadır: ikinci bir test gerekir. Test yine de yararlıdır, çünkü hastaların %90'ını yakalar.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>F1 neden hassasiyet ile geri çağırmanın olağan ortalaması değildir? Herkese “pozitif” diyen bir modelle açıklayın (pozitif oranı %2).</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Geri çağırma 1, hassasiyet 0,02. Olağan ortalama 0,51 verir ve işe yaramaz bir model orta karar görünür. Harmonik ortalama \(2 \cdot 0,02/1,02 \approx 0,04\): ikisinden biri kötüyse sonuç da kötüdür.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

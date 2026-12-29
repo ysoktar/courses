@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Large state spaces and DQN · Machine Learning</title>
+<meta name="description" content="Features or a neural network instead of a table; Double DQN and reward hacking.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="deep-rl">
+<main><div class="content">
+
+<h1>From table to network: DQN</h1>
+<p class="lead">Q-learning keeps one number for every state–action pair. In a 5 × 5 maze that is 100 numbers. For a game screen of 84 × 84 grey pixels, there are more possible states than atoms in the universe; we can neither fill such a table nor store it. The solution is to replace the table by a function that <em>predicts</em> it.</p>
+<div class="callout goals"><ul>
+<li>explain why Q is approximated with features or a network</li>
+<li>describe how DQN differs from Q-learning and what the replay buffer does</li>
+<li>say which problem double DQN solves</li>
+</ul></div>
+<h2 id="features">Generalizing across states</h2>
+<p>A table treats two very similar states as complete strangers: if it has never been in the state with the ghost one square to the right, it knows nothing about it. We would like to carry over what we learned in a few states to similar ones. The first way is to describe a state by numbers: distance to the nearest ghost, distance to the nearest food, whether we are in a tunnel. Then Q is written as a weighted sum:</p>
+<div class="formula"><div class="formula-name">Linear Q with features</div>
+\[Q(s,a) = w_1 f_1(s,a) + \dots + w_n f_n(s,a) \qquad w_i \leftarrow w_i + \alpha\,[\,\text{sample} - Q(s,a)\,]\,f_i(s,a)\]
+</div>
+<p>All experience is summed up in a few weights. The weakness: two states with the same features may really differ a lot in value, and the model cannot see it.</p>
+<h2 id="dqn">The deep Q-network</h2>
+<p>A <strong>DQN</strong> (deep Q-network) learns the features too. Its input is the state (for instance the last four frames of the game, passed through a <a href="cnn.en.html">CNN</a>), and its output has one Q-value per action. A single forward pass scores all actions. The network is trained as in regression; the “label” is the sample of Q-learning:</p>
+\[L = \big(\,r + \gamma \max_{a'} Q(s', a') - Q(s, a)\,\big)^2\]
+<p>The <strong>replay buffer</strong>: transitions \((s, a, r, s')\) are stored in a large memory, and the network is trained on mini-batches drawn from it at random. There are two reasons. Consecutive frames are very similar; a network trained on them alone fits what it saw last and forgets the rest, and drawing at random breaks this link. Also, each experience is useful many times instead of being thrown away after one use.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Q-learning</th><th>DQN</th></tr></thead><tbody><tr><td>Where is Q?</td><td>in a table</td><td>in the weights of a network</td></tr><tr><td>A state never seen</td><td>no information</td><td>estimated from similar ones</td></tr><tr><td>Suited to</td><td>few discrete states</td><td>huge state spaces such as images</td></tr><tr><td>Guarantee</td><td>converges to the optimum under its conditions</td><td>none; training may be unstable</td></tr></tbody></table></div>
+<h2 id="problems">Its difficulties</h2>
+<ul><li>It needs much data and computation; to play a game at human level may take experience equal to weeks of play.</li><li>With one output neuron per action it is made for discrete actions; for continuous ones such as “turn the wheel by 12.7°” it cannot be used directly.</li><li><strong>Moving target:</strong> the label contains the network's own estimate. Every update of the network moves the target too, and training may oscillate.</li><li><strong>Overestimation:</strong> estimates are noisy, and the max picks those that err upwards. If the true value of three actions is 5 and the estimates are 4.6, 5.1, 5.8, the max gives 5.8. This excess spreads to earlier states through the updates.</li></ul>
+<h2 id="double">Double DQN</h2>
+<p>The cause of the overestimation is that the same network both <em>chooses</em> the best action and <em>assesses</em> it: an action that looks high by mistake is chosen and also used with that high value. <strong>Double DQN</strong> separates the two jobs. The Q-network chooses the action, and its value comes from the <strong>target network</strong>, an older copy of the Q-network that is updated only now and then.</p>
+\[\text{target} = r + \gamma\, Q_{\text{target net}}\big(s',\; \arg\max_{a'} Q(s', a')\big)\]
+<p>It is less likely that both networks err in the same direction on the same action. As the target network changes rarely, the problem of the moving target is eased as well.</p>
+<h2 id="policy">Searching for the policy directly</h2>
+<p>It is not the Q-values that have to be right but their <em>order</em>: a network that predicts 3 and 2 instead of 100 and 90 chooses the same action. <strong>Policy-based</strong> methods skip the values and change the parameters of the policy directly so that the total reward rises. The simplest way is to nudge each weight and see whether the policy gets better; as every trial means playing many episodes, this is expensive with many weights. Strengths: it suits continuous actions and can learn random policies (in rock–paper–scissors a fixed policy is beaten at once). Weaknesses: it can get stuck in local optima and leaves much of the information in the data unused.</p>
+<div class="quiz" data-answer="2">
+<p>Why is a DQN unstable if it is trained only on the latest transition, without a replay buffer?</p>
+<ol>
+<li data-why="The reward is known in every transition.">Because the reward cannot be computed</li>
+<li>Because consecutive examples are very similar</li>
+<li data-why="The buffer does not change the size of the network.">Because the network is too small</li>
+</ol>
+<div class="explain">If the agent spends five minutes on the left of the screen, the network sees only the left and spoils what it learned about the right. Drawing at random from the buffer mixes the examples.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Without a replay buffer a DQN may forget the first part of a game while it learns the last. Why? How does drawing at random from the buffer solve two problems at once?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Consecutive experiences are very similar; the network changes to fit only them, and the shared weights spoil the Q-values of earlier states. A random batch contains examples from all over the game (the similarity is broken), and each experience is used more than once (no data is wasted).</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>The state of an agent is 6 numbers, and it has 4 actions. Write down the layers of a small DQN, and the target and the loss for a transition (s, a, r, s′). Why is there no softmax at the output?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>6 → 64 ReLU → 64 ReLU → 4 (no activation). Target \(y = r + \gamma\max_{a'} Q_{\text{target}}(s', a')\); loss \((y - Q(s, a))^2\), only at the output of the action taken; nothing is known about the other three. The outputs are not probabilities but expected total rewards: they may be negative or large and need not add up to 1.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

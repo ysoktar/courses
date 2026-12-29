@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logistic regression · Machine Learning</title>
+<meta name="description" content="Turning a linear sum into a probability with the sigmoid; cross-entropy loss.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="logistic-regression">
+<main><div class="content">
+
+<h1>Logistic regression</h1>
+<p class="lead">This time we want to predict not how many points a student gets but whether they pass. In spite of its name, logistic regression is a <em>classification</em> method: it turns a linear sum into a probability between 0 and 1.</p>
+<div class="callout goals"><ul>
+<li>explain why linear regression causes trouble in classification</li>
+<li>compute a probability with the sigmoid and find the border</li>
+<li>use the cross-entropy loss and the update rule</li>
+</ul></div>
+<h2 id="why">Why is a straight line not enough?</h2>
+<p>We could code failing as 0 and passing as 1, apply linear regression, and say “passes” when the prediction exceeds 0.5. Two problems arise. First, the line does not stay between 0 and 1: for someone who studied a lot it gives a value like 1.6, which cannot be a probability. Second, an extreme example shifts the border. If we add a student who studied 30 hours and of course passed, the line tilts to reach this distant point; the place where it crosses 0.5 moves to the right, and students who used to be classified correctly are now said to fail. Yet the new student told us nothing new.</p>
+<h2 id="sigmoid">The sigmoid function</h2>
+<p>The solution is to pass the linear sum \(z\) through an S-shaped function:</p>
+<div class="formula"><div class="formula-name">Logistic model</div>
+\[z = b_0 + b_1x_1 + \dots + b_nx_n \qquad p = P(y = 1 \mid x) = \sigma(z) = \frac{1}{1 + e^{-z}}\]
+</div>
+<p>At \(z = 0\) we have \(p = 0.5\); as \(z\) grows, \(p\) approaches 1, as it falls, 0, without ever reaching them. The student with 30 hours is no longer a problem: the probability is very close to 1 already, and nothing is gained by shifting the curve.</p>
+<div class="callout example" data-label="The probability of passing">
+<p>\(z = -4 + 1.5x\) (\(x\): hours of study). For 2 hours \(z = -1\), \(p = 0.27\); for 3 hours \(z = 0.5\), \(p = 0.62\). The border is \(z = 0\), that is \(x = 4/1.5 = 2.67\) hours.</p>
+</div>
+<p>Although the curve is S-shaped, <em>the border is linear</em>: the points with \(p = 0.5\) form the line \(b_0 + b_1x_1 + b_2x_2 = 0\). That is why logistic regression is called a linear model. A coefficient shows the effect of its feature: since \(\frac{p}{1-p} = e^z\), one more unit of \(x\) multiplies the odds of passing by \(e^{b_1}\). In the model above each extra hour multiplies them by \(e^{1.5} = 4.5\).</p>
+<div data-widget="logistic"></div>
+<h2 id="loss">The loss function: cross-entropy</h2>
+<p>Which coefficients are good? Those that give a high probability to students who passed and a low one to those who failed. We define the loss of one example like this:</p>
+<div class="formula"><div class="formula-name">Binary cross-entropy</div>
+\[L = -\big[\,y \ln p + (1 - y)\ln(1 - p)\,\big]\]
+</div>
+<p>If \(y = 1\) only \(-\ln p\) is left. If we said 0.9 for a student who passed, the loss is 0.105; for 0.5 it is 0.693, for 0.1 it is 2.303. The punishment of a confident but wrong prediction grows without limit. There are two reasons to use it instead of the squared error: together with the sigmoid it gives a surface with a single valley (convex), so that <a href="gradient-descent.en.html">gradient descent</a> does not get stuck in a local one; and its gradient does not shrink when the model is completely wrong, so the correction goes on.</p>
+<h2 id="update">The update rule</h2>
+<p>The derivative of the loss with respect to a coefficient turns out surprisingly simple: error times input.</p>
+<div class="formula"><div class="formula-name">Update of logistic regression (mini-batch of \(m\) examples, \(\eta\): learning rate)</div>
+\[\frac{\partial L}{\partial b_j} = \frac1m\sum_{i=1}^{m}(p_i - y_i)\,x_{ij} \qquad b_j \leftarrow b_j - \eta\,\frac{\partial L}{\partial b_j} \qquad (x_{i0} = 1)\]
+</div>
+<details class="disclosure"><summary>Why is the derivative so simple?</summary><div class="disclosure-body">
+<p>By the chain rule \(\frac{\partial L}{\partial b_j} = \frac{\partial L}{\partial p}\cdot\frac{dp}{dz}\cdot\frac{\partial z}{\partial b_j}\). The first factor is \(\frac{p - y}{p(1 - p)}\), the second \(p(1-p)\), the third \(x_j\). The \(p(1-p)\) in the denominator cancels and \((p - y)x_j\) is left.</p>
+</div></details>
+<div class="callout example" data-label="One step">
+<p>\(b_0 = b_1 = 0\), \(\eta = 0.1\); the example is \(x = 2\), \(y = 1\). \(z = 0\), \(p = 0.5\), the error is \(p - y = -0.5\). The new values are \(b_0 = 0 - 0.1 \cdot (-0.5) \cdot 1 = 0.05\) and \(b_1 = 0 - 0.1 \cdot (-0.5) \cdot 2 = 0.1\). For the same example we now have \(z = 0.25\), \(p = 0.56\): the probability moved in the right direction.</p>
+</div>
+<h2 id="limits">More classes and limits</h2>
+<p>With two classes it is called binomial, with more multinomial logistic regression; the latter uses <a href="mlp.en.html#softmax">softmax</a> instead of the sigmoid and the loss \(-\sum_c y_c \ln p_c\).</p>
+<ul><li>It assumes that the features act linearly on \(z\). An effect such as “neither too little nor too much” (hours of sleep, for instance) can only be learned by adding a feature like \(x^2\).</li><li>Extreme examples with a wrong label have a very large loss and pull the border towards them.</li><li>It assumes that examples are independent; ten records of one person count like ten separate pieces of evidence.</li></ul>
+<div class="quiz" data-answer="1">
+<p>What does the model \(z = 2 - x_1 + 3x_2\) say about the point (2, 0)?</p>
+<ol>
+<li>It lies exactly on the border, \(p = 0.5\).</li>
+<li data-why="For that z would have to be very small; here z = 0.">It certainly belongs to the negative class.</li>
+<li data-why="This mixes up z = 0 and p = 0; sigmoid(0) = 0.5.">\(p = 0\).</li>
+</ol>
+<div class="explain">\(z = 2 - 2 + 0 = 0\) and \(\sigma(0) = 0.5\).</div>
+</div>
+<div data-widget="drill" data-topic="logistic-regression"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>\(z = -2 + 0.5x_1 + x_2\). Find the probability at the point (2, 3) and the equation of the decision border. By what factor do the odds grow when \(x_2\) grows by one?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>\(z = -2 + 1 + 3 = 2\), \(p = \sigma(2) \approx 0.881\). The border is \(0.5x_1 + x_2 = 2\), that is, the line \(x_2 = 2 - 0.5x_1\). The odds are multiplied by \(e^1 \approx 2.72\).</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Two models say 0.51 and 0.99 for the same example (label 1). Their accuracy is the same; why do their cross-entropy losses differ? Which model does the loss prefer?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>With a threshold of 0.5 both are right. The loss, however, is \(-\ln 0.51 \approx 0.673\) and \(-\ln 0.99 \approx 0.010\): it looks at how much probability the right class received and prefers the second. So training keeps correcting the weights on examples that are right but undecided.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

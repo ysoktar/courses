@@ -2,7 +2,7 @@
 import { h, t, tool, choice, stats, button, field, show } from "../../../shared/js/ui.js";
 import { stepper } from "../../../shared/js/stepper.js";
 import * as G from "../lib/games.js";
-import { fmt, say, treeSvg } from "./drawing.js";
+import { fmt, say, treeSvg } from "../../../shared/js/drawing.js";
 
 const num = (x) => (x === Infinity ? "+∞" : x === -Infinity ? "−∞" : fmt(x, 3));
 const flat = (n, parent = null, out = []) => { out.push([n, parent]); n.kids.forEach((k) => flat(k, n, out)); return out; };

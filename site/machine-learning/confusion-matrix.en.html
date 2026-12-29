@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The confusion matrix · Machine Learning</title>
+<meta name="description" content="Accuracy, precision, recall and F1.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="confusion-matrix">
+<main><div class="content">
+
+<h1>The confusion matrix</h1>
+<p class="lead">A network security system examines 10,000 connections a day, 100 of which are attacks. A program that calls every connection “no attack”, and so does nothing at all, is right about 9,900 of them: its accuracy is 99%. Accuracy misleads us here because it mixes two different errors in one number. The confusion matrix keeps them apart.</p>
+<div class="callout goals"><ul>
+<li>set up a confusion matrix and read TP, FP, FN and TN</li>
+<li>compute accuracy, precision, recall and F1</li>
+<li>choose a measure according to which error costs more</li>
+</ul></div>
+<h2 id="four">Four cases</h2>
+<p>The class we want to catch is called the <strong>positive class</strong> (attack, disease, spam); “positive” does not mean good. Every prediction falls into one of four boxes. The second letter says what the model <em>answered</em> (positive / negative), the first whether that was right (true / false):</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>predicted: spam</th><th>predicted: not spam</th><th>total</th></tr></thead><tbody><tr><td>actual: spam</td><td><strong>TP = 30</strong></td><td><strong>FN = 10</strong></td><td>40</td></tr><tr><td>actual: not spam</td><td><strong>FP = 20</strong></td><td><strong>TN = 140</strong></td><td>160</td></tr><tr><td>total</td><td>50</td><td>150</td><td>200</td></tr></tbody></table></div>
+<p>In this test with 200 e-mails, 30 spam messages were caught (TP), 10 slipped into the inbox (FN), 20 normal messages were thrown into the spam folder by mistake (FP), and 140 normal ones stayed where they belong (TN).</p>
+<h2 id="measures">Four measures</h2>
+<div class="formula"><div class="formula-name">Classification measures</div>
+\[\text{accuracy} = \frac{TP + TN}{TP + TN + FP + FN} \qquad \text{precision} = \frac{TP}{TP + FP}\]
+\[\text{recall} = \frac{TP}{TP + FN} \qquad F_1 = \frac{2 \cdot \text{precision} \cdot \text{recall}}{\text{precision} + \text{recall}}\]
+</div>
+<ul><li><strong>Accuracy</strong>: what share of all predictions is right? \(\frac{30 + 140}{200} = 0.85\).</li><li><strong>Precision</strong>: of the messages we called spam, how many are really spam? \(\frac{30}{50} = 0.60\). The denominator holds what the model <em>called</em> positive; every FP lowers it.</li><li><strong>Recall</strong>: of the real spam, how much did we catch? \(\frac{30}{40} = 0.75\). The denominator holds the <em>actual</em> positives; every FN lowers it.</li><li><strong>F1</strong>: the harmonic mean of the two. \(\frac{2 \cdot 0.60 \cdot 0.75}{0.60 + 0.75} = 0.667\).</li></ul>
+<p>Why does F1 not use the ordinary mean? Think of a model that calls every message spam: its recall is 1, its precision \(40/200 = 0.20\). The ordinary mean gives 0.60 and makes this useless model look average. The harmonic mean is \(\frac{2 \cdot 1 \cdot 0.2}{1.2} = 0.33\); it stays close to the smaller of the two. For F1 to be high, both must be high.</p>
+<p>Back to the attacks from the beginning. The program that always answers “no attack” has TP = 0, so its recall is 0 and the problem shows at once. Notice that TN does not occur in the formulas of precision and recall: the large negative class cannot inflate them.</p>
+<h2 id="which">Which error costs more?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Problem</th><th>What is a FP?</th><th>What is a FN?</th><th>Measure that matters</th></tr></thead><tbody><tr><td>Cancer screening</td><td>an extra test for a healthy person</td><td>the disease is missed</td><td>recall</td></tr><tr><td>Spam filter</td><td>a job offer is lost in the spam folder</td><td>an advert reaches the inbox</td><td>precision</td></tr><tr><td>Search engine, top 10 results</td><td>an irrelevant page is shown</td><td>one relevant page is missing</td><td>precision</td></tr></tbody></table></div>
+<p>The two usually work against each other. If we call more instances positive, we miss fewer (recall rises) but raise more false alarms (precision falls). The knob that sets this balance is the <a href="roc.en.html">threshold</a>.</p>
+<div data-widget="threshold" data-view="matrix"></div>
+<h2 id="multiclass">More than two classes</h2>
+<p>With three classes the matrix is 3 × 3. To find precision and recall of a class we treat it as positive and everything else as negative.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>actual \ predicted</th><th>cat</th><th>dog</th><th>bird</th><th>total</th></tr></thead><tbody><tr><td>cat</td><td><strong>24</strong></td><td>5</td><td>1</td><td>30</td></tr><tr><td>dog</td><td>6</td><td><strong>32</strong></td><td>2</td><td>40</td></tr><tr><td>bird</td><td>0</td><td>3</td><td><strong>27</strong></td><td>30</td></tr><tr><td>total</td><td>30</td><td>40</td><td>30</td><td>100</td></tr></tbody></table></div>
+<p>Accuracy is the sum of the diagonal: \(\frac{24 + 32 + 27}{100} = 0.83\). Precision for the class cat looks at the <em>column</em>: 24 of the 30 instances called cat are cats, 0.80. Recall looks at the <em>row</em>: 24 of the 30 actual cats were found, 0.80. The largest numbers off the diagonal (5 and 6) show that the model mostly confuses cats and dogs; that is what a matrix tells us and a single number does not. If we divide each row by its total we get the <strong>normalized</strong> matrix, and rows can be compared even when the classes differ in size.</p>
+<div class="quiz" data-answer="3">
+<p>A medical test has TP = 45, FN = 5, FP = 55, TN = 895. Which reading is right?</p>
+<ol>
+<li data-why="Only 5 of 50 patients are missed; recall is 0.90.">It misses more than half of the patients.</li>
+<li data-why="90% is the recall. Of those who test positive, 45 out of 100 are ill.">Someone who tests positive is ill with probability 90%.</li>
+<li>It finds 90% of the patients, but more than half of those it calls positive are healthy.</li>
+</ol>
+<div class="explain">Recall is 45/50 = 0.90, precision 45/100 = 0.45. As the disease is rare, even a small rate of false alarms outnumbers the patients.</div>
+</div>
+<div data-widget="drill" data-topic="confusion-matrix"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A screening of 1000 people includes 40 ill ones. The test finds 36 of them and also calls 96 healthy people “ill” by mistake. Set up the matrix and find accuracy, precision, recall and F1. How worried should someone with a positive result be?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>TP 36, FN 4, FP 96, TN 864. Accuracy \(900/1000 = 0.90\); precision \(36/132 \approx 0.273\); recall \(36/40 = 0.90\); \(F_1 = 72/(72 + 96 + 4) \approx 0.419\). Only about one in four people with a positive result is ill: a second test is needed. The test is still useful, because it catches 90% of the ill.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Why is F1 not the ordinary mean of precision and recall? Explain with a model that calls everybody positive (2% are positive).</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Recall is 1, precision 0.02. The ordinary mean gives 0.51 and makes a useless model look average. The harmonic mean is \(2 \cdot 0.02/1.02 \approx 0.04\): if either is bad, the result is bad.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

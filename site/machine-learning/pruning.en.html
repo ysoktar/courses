@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pruning · Machine Learning</title>
+<meta name="description" content="Keeping a tree from memorizing noise by stopping early or cutting back.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pruning">
+<main><div class="content">
+
+<h1>Pruning</h1>
+<p class="lead">If we do not stop a decision tree, it grows until every leaf holds a single training example. The training error is then zero, but the lower branches describe individual people rather than a general rule. Pruning means cutting such branches and leaving the tree at a size that suits the data.</p>
+<div class="callout goals"><ul>
+<li>compare pre-pruning and post-pruning</li>
+<li>choose a subtree with the cost–complexity measure</li>
+<li>say how the hyperparameters of a tree affect bias and variance</li>
+</ul></div>
+<div data-widget="regtree"></div>
+<h2 id="pre">Pre-pruning: stopping early</h2>
+<p>We set a rule and stop while the tree is growing: a maximum depth, a minimum number of examples for splitting a node, or a minimum improvement a split must bring. It is cheap, because the large tree is never built.</p>
+<p>Its weak point is that it cannot look ahead. Think of the XOR pattern: the lower left and upper right corners of a square are A, the other two B. The first horizontal or vertical split leaves half A and half B on both sides; the gain is zero, and pre-pruning stops because “nothing comes of this”. One more step would have given four pure regions.</p>
+<h2 id="post">Post-pruning: grow, then cut back</h2>
+<p>The more common way is therefore to grow the tree first and then cut the branches that do not help. In its simplest form we start at the bottom and ask for every inner node: “if I turn this into a leaf, does the validation error rise?” If not, the subtree is removed.</p>
+<p><strong>Cost complexity pruning</strong> (weakest link pruning) chooses the branches more systematically. Every subtree gets a cost for both its error and its size:</p>
+<div class="formula"><div class="formula-name">Cost complexity</div>
+\[R_\alpha(T) = R(T) + \alpha\,|T|\]
+<p>Here \(R(T)\) is the training error (RSS in regression), \(|T|\) the number of leaves and \(\alpha \ge 0\) the penalty per leaf.</p>
+</div>
+<div class="callout example" data-label="Four candidate trees">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Leaves</th><th>Training error (wrong examples)</th><th>α = 0</th><th>α = 1</th><th>α = 2</th><th>α = 8</th></tr></thead><tbody><tr><td>8</td><td>2</td><td><strong>2</strong></td><td>10</td><td>18</td><td>66</td></tr><tr><td>5</td><td>4</td><td>4</td><td><strong>9</strong></td><td>14</td><td>44</td></tr><tr><td>3</td><td>7</td><td>7</td><td>10</td><td><strong>13</strong></td><td>31</td></tr><tr><td>1</td><td>20</td><td>20</td><td>21</td><td>22</td><td><strong>28</strong></td></tr></tbody></table></div>
+<p>With α = 0 leaves are free and the largest tree wins. As α grows, branches whose improvement does not cover their penalty are cut one after another, until only the root is left. The trees form a nested sequence, so all of them can be obtained in one go.</p>
+</div>
+<p>α is a hyperparameter and is chosen by cross-validation: in every fold the large tree is grown, pruned for each α and measured on the fold set aside; the α with the smallest mean error is used to prune the tree built on all data.</p>
+<h2 id="hyper">Hyperparameters and their effects</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>When it grows</th><th>Tree</th><th>Bias</th><th>Variance</th><th>Overfitting</th></tr></thead><tbody><tr><td>Maximum depth</td><td>larger</td><td>↓</td><td>↑</td><td>more likely</td></tr><tr><td>Minimum examples to split</td><td>smaller</td><td>↑</td><td>↓</td><td>less likely</td></tr><tr><td>Pruning penalty α</td><td>smaller</td><td>↑</td><td>↓</td><td>less likely</td></tr></tbody></table></div>
+<div class="quiz" data-answer="3">
+<p>Two trees: (error 3, 7 leaves) and (error 8, 2 leaves). Beyond which α is the small tree chosen?</p>
+<ol>
+<li data-why="3 + 3.5 = 6.5 and 8 + 1 = 9: the large tree is still cheaper.">0.5</li>
+<li data-why="That is the difference of the errors; it must be divided by the difference in leaves.">5</li>
+<li>1</li>
+</ol>
+<div class="explain">They are equal when \(3 + 7\alpha = 8 + 2\alpha\), that is at \(\alpha = 5/5 = 1\).</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>The steps of pruning a tree: 9 leaves error 2, 5 leaves error 6, 2 leaves error 15, 1 leaf error 30. Find the range of α for which the tree with 5 leaves is best by \(\text{error} + \alpha \cdot \text{leaves}\).</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Better than 9 leaves: \(6 + 5\alpha \le 2 + 9\alpha\) → \(\alpha \ge 1\). Better than 2 leaves: \(6 + 5\alpha \le 15 + 2\alpha\) → \(\alpha \le 3\). Against 1 leaf: \(6 + 5\alpha \le 30 + \alpha\) → \(\alpha \le 6\). The range is <strong>\(1 \le \alpha \le 3\)</strong>. α is the least reduction of the error demanded in return for one leaf.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Why is growing the tree and pruning afterwards sometimes better than stopping early (pre-pruning)? Think of XOR data.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>In XOR the first question gains nothing (both branches are half and half), but after the second every leaf is pure. The rule “stop if the gain is small” stops at the first step and never finds this tree. Post-pruning sees the whole tree and cuts only branches that do not help; the price is more computation.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

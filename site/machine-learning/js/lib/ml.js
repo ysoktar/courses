@@ -12,15 +12,6 @@ export const round = (x, d = 3) => {
   const r = Math.round((x + Math.sign(x) * 1e-12) * f) / f;
   return Object.is(r, -0) ? 0 : r;
 };
-/** Format with up to d decimals, Turkish-free (dot) so it matches the exam papers. */
-export const fmt = (x, d = 3) => {
-  if (x === undefined || x === null) return "–";
-  if (Number.isNaN(x)) return T("tanımsız", "undefined");
-  if (x === Infinity) return "∞";
-  if (x === -Infinity) return "−∞";
-  const r = round(x, d);
-  return String(r).replace("-", "−");
-};
 export const sum = (a) => a.reduce((s, x) => s + x, 0);
 export const mean = (a) => sum(a) / a.length;
 export const log2 = (x) => Math.log(x) / Math.LN2;
@@ -83,64 +74,6 @@ export function splitStats(rows, feature, target, classes, crit = "entropy") {
   return { feature, branches, parent, weighted, gain, splitInfo, gainRatio: splitInfo > 0 ? gain / splitInfo : 0 };
 }
 
-/**
- * ID3 (or the same greedy algorithm with Gini / gain ratio). Every node keeps the full candidate table, so a page can
- * print the exam-style computation level by level.
- * Ties are broken by the order of `features` (as on paper: the first column wins).
- */
-export function id3(rows, features, target, { crit = "entropy", useGainRatio = false, classes, depth = 0, maxDepth = Infinity } = {}) {
-  classes ??= uniq(rows.map((r) => r[target]));
-  const counts = countClasses(rows, target, classes);
-  const imp = impurity(counts, crit);
-  const majority = classes[counts.indexOf(Math.max(...counts))];
-  const node = { rows, counts, imp, majority, depth };
-  if (imp === 0 || !features.length || depth >= maxDepth) return { ...node, leaf: true, label: majority };
-  const cands = features.map((f) => splitStats(rows, f, target, classes, crit));
-  const score = (c) => (useGainRatio ? c.gainRatio : c.gain);
-  let best = cands[0];
-  for (const c of cands) if (score(c) > score(best) + 1e-12) best = c;
-  if (score(best) <= 1e-12) return { ...node, leaf: true, label: majority, cands };
-  const rest = features.filter((f) => f !== best.feature);
-  const children = best.branches.map((b) => ({
-    value: b.value,
-    child: id3(b.rows, rest, target, { crit, useGainRatio, classes, depth: depth + 1, maxDepth }),
-  }));
-  return { ...node, leaf: false, feature: best.feature, cands, best, children };
-}
-export function treePredict(tree, x) {
-  let t = tree;
-  while (!t.leaf) {
-    const ch = t.children.find((c) => c.value === x[t.feature]);
-    if (!ch) return t.majority;
-    t = ch.child;
-  }
-  return t.label;
-}
-
-/**
- * Candidate thresholds of a numeric feature: midpoints between consecutive distinct sorted values (all) and whether
- * the label changes there. Gain of "x <= t".
- */
-export function thresholdTable(values, labels, crit = "entropy") {
-  const classes = uniq(labels);
-  const idx = values.map((v, i) => i).sort((a, b) => values[a] - values[b]);
-  const xs = idx.map((i) => values[i]), ys = idx.map((i) => labels[i]);
-  const parent = impurity(classes.map((c) => ys.filter((y) => y === c).length), crit);
-  const out = [];
-  for (let i = 0; i + 1 < xs.length; i++) {
-    if (xs[i] === xs[i + 1]) continue;
-    const t = (xs[i] + xs[i + 1]) / 2;
-    const L = ys.filter((_, j) => xs[j] <= t), R = ys.filter((_, j) => xs[j] > t);
-    const cl = classes.map((c) => L.filter((y) => y === c).length), cr = classes.map((c) => R.filter((y) => y === c).length);
-    const w = (L.length / ys.length) * impurity(cl, crit) + (R.length / ys.length) * impurity(cr, crit);
-    // the label "changes" when the classes on both sides of the cut are not one and the same single class
-    const leftSet = uniq(ys.filter((_, j) => xs[j] === xs[i])), rightSet = uniq(ys.filter((_, j) => xs[j] === xs[i + 1]));
-    const changes = !(leftSet.length === 1 && rightSet.length === 1 && leftSet[0] === rightSet[0]);
-    out.push({ t, left: cl, right: cr, nl: L.length, nr: R.length, weighted: w, gain: parent - w, changes });
-  }
-  return { classes, parent, rows: out, sorted: xs.map((x, i) => [x, ys[i]]) };
-}
-
 /** Regression tree split: SSE of each side for "x <= t". */
 export function sse(ys) { if (!ys.length) return 0; const m = mean(ys); return sum(ys.map((y) => (y - m) ** 2)); }
 export function regressionSplits(xs, ys) {
@@ -168,18 +101,6 @@ export function zscore(xs, ref = xs) {
   return { mean: mu, sd, values: xs.map((x) => (sd === 0 ? 0 : (x - mu) / sd)) };
 }
 
-/** Confusion counts for binary labels; `pos` is the positive label. */
-export function confusion(y, yhat, pos = 1) {
-  let TP = 0, FP = 0, FN = 0, TN = 0;
-  const tags = y.map((t, i) => {
-    const p = yhat[i] === pos, a = t === pos;
-    if (a && p) { TP++; return "TP"; }
-    if (a && !p) { FN++; return "FN"; }
-    if (!a && p) { FP++; return "FP"; }
-    TN++; return "TN";
-  });
-  return { TP, FP, FN, TN, tags };
-}
 export function metrics({ TP, FP, FN, TN }) {
   const n = TP + FP + FN + TN;
   const precision = TP + FP ? TP / (TP + FP) : NaN;
@@ -266,18 +187,6 @@ export function knnVote(ranked, k, { weighted = false } = {}) {
   const boundaryTie = ranked.length > k && k > 0 && Math.abs(ranked[k].d - ranked[k - 1].d) < 1e-12;
   return { top, votes: Object.fromEntries(votes), label: sorted[0]?.[0], tie, boundaryTie };
 }
-/** Leave-one-out accuracy for a list of k values. */
-export function loo(points, ks, metric = "euclid2") {
-  return ks.map((k) => {
-    const rows = points.map((p, i) => {
-      const rest = points.filter((_, j) => j !== i);
-      const r = knnRank(rest, p.x, metric);
-      const v = knnVote(r, k);
-      return { name: p.name, y: p.y, pred: v.label, ok: v.label === p.y, top: v.top };
-    });
-    return { k, rows, acc: rows.filter((r) => r.ok).length / rows.length };
-  });
-}
 
 // ---------------------------------------------------------------- linear models
 export function leastSquares1(x, y) {
@@ -289,64 +198,12 @@ export function leastSquares1(x, y) {
   const r = regressionMetrics(y, pred);
   return { xbar: xb, ybar: yb, sxy, sxx, w0, w1, pred, residuals: r.errors, mse: r.mse, r2: r.r2, sst: r.sst, sse: r.sse };
 }
-/** Gradient descent on L(w) = (1/n) Σ (w x - y)² (no bias), as in the practice sheet. */
-export function gdNoBias(points, w0, eta, steps) {
-  const n = points.length;
-  const out = [];
-  let w = w0;
-  const loss = (w) => mean(points.map(([x, y]) => (w * x - y) ** 2));
-  for (let s = 0; s < steps; s++) {
-    const g = (2 / n) * sum(points.map(([x, y]) => (w * x - y) * x));
-    const nw = w - eta * g;
-    out.push({ step: s + 1, w, loss: loss(w), grad: g, next: nw });
-    w = nw;
-  }
-  return { steps: out, w, loss: loss(w) };
-}
 export function logLoss(p, y) { const e = 1e-15; p = Math.min(1 - e, Math.max(e, p)); return -(y * Math.log(p) + (1 - y) * Math.log(1 - p)); }
-/** One gradient step of logistic regression on one example (y in {0,1}). */
-export function logisticStep(w, b, x, y, eta) {
-  const z = sum(w.map((wi, i) => wi * x[i])) + b;
-  const p = sigmoid(z);
-  const gw = x.map((xi) => (p - y) * xi), gb = p - y;
-  const nw = w.map((wi, i) => wi - eta * gw[i]), nb = b - eta * gb;
-  const z2 = sum(nw.map((wi, i) => wi * x[i])) + nb;
-  const p2 = sigmoid(z2);
-  return { z, p, loss: logLoss(p, y), gw, gb, w: nw, b: nb, z2, p2, loss2: logLoss(p2, y) };
-}
 export function softmax(z) {
   const m = Math.max(...z);
   const e = z.map((v) => Math.exp(v - m));
   const s = sum(e);
   return e.map((v) => v / s);
-}
-
-/**
- * Perceptron, labels in {-1,+1}: predict +1 when w·x + b >= 0 (the course convention); on a mistake
- * w <- w + eta y x, b <- b + eta y. Runs `epochs` passes or until a pass makes no mistake.
- */
-export function perceptron(data, w0, b0, eta, { epochs = 1, stopWhenClean = true } = {}) {
-  let w = [...w0], b = b0;
-  const passes = [];
-  for (let e = 0; e < epochs; e++) {
-    const steps = [];
-    let mistakes = 0;
-    for (const [i, { x, y }] of data.entries()) {
-      const z = sum(w.map((wi, j) => wi * x[j])) + b;
-      const pred = z >= 0 ? 1 : -1;
-      const wrong = pred !== y;
-      if (wrong) {
-        mistakes++;
-        w = w.map((wi, j) => wi + eta * y * x[j]);
-        b = b + eta * y;
-      }
-      steps.push({ i, x, y, z, pred, wrong, w: [...w], b });
-    }
-    passes.push({ epoch: e + 1, steps, mistakes, w: [...w], b });
-    if (stopWhenClean && mistakes === 0) break;
-  }
-  const evalRows = data.map(({ x, y }) => { const z = sum(w.map((wi, j) => wi * x[j])) + b; return { x, y, z, pred: z >= 0 ? 1 : -1 }; });
-  return { passes, w, b, evalRows, converged: passes.at(-1).mistakes === 0 };
 }
 
 // ---------------------------------------------------------------- ensembles
@@ -424,10 +281,6 @@ export function svmPoint(w, b, x, y) {
   }
   return { f, yf, hinge, distance: Math.abs(f) / norm(w), where };
 }
-export function softObjective(w, b, pts, C) {
-  const slacks = pts.map((p) => Math.max(0, 1 - p.y * (dot(w, p.x) + b)));
-  return { slacks, half: 0.5 * dot(w, w), sumXi: sum(slacks), J: 0.5 * dot(w, w) + C * sum(slacks) };
-}
 /**
  * Hard-margin linear SVM for small 2-D data sets by enumeration: in 2-D the optimum is fixed by 2 support vectors (one per
  * class, w along their difference) or 3 (two on one side: w perpendicular to their segment). Every candidate that satisfies
@@ -466,20 +319,6 @@ export function hardMarginSVM(pts) {
   const sv = pts.filter((p) => Math.abs(p.y * (dot(best.w, p.x) + best.b) - 1) < 1e-7);
   return { w: best.w, b: best.b, norm: norm(best.w), margin: 1 / norm(best.w), width: 2 / norm(best.w), sv };
 }
-/**
- * Dual coefficients α for the support vectors of a hard-margin solution: w = Σ α_i y_i x_i, Σ α_i y_i = 0, α >= 0.
- * Solved as a small least-squares system; with 3 support vectors in 2-D it is exact.
- */
-export function svmAlphas(w, sv) {
-  const m = sv.length;
-  // rows: two components of w, then the sum constraint
-  const A = [sv.map((p) => p.y * p.x[0]), sv.map((p) => p.y * p.x[1]), sv.map((p) => p.y)];
-  const rhs = [w[0], w[1], 0];
-  // normal equations (A^T A) a = A^T rhs
-  const AtA = Array.from({ length: m }, (_, i) => Array.from({ length: m }, (_, j) => sum(A.map((r) => r[i] * r[j]))));
-  const Atb = Array.from({ length: m }, (_, i) => sum(A.map((r, k) => r[i] * rhs[k])));
-  return solve(AtA, Atb);
-}
 export function solve(M, v) {
   const n = v.length;
   const A = M.map((r, i) => [...r, v[i]]);
@@ -499,59 +338,6 @@ export const kernels = {
 };
 
 // ---------------------------------------------------------------- neural networks
-export const act = {
-  relu: { f: (z) => Math.max(0, z), d: (z) => (z > 0 ? 1 : 0), name: "ReLU" },
-  sigmoid: { f: sigmoid, d: (z) => sigmoid(z) * (1 - sigmoid(z)), name: "sigmoid" },
-  tanh: { f: Math.tanh, d: (z) => 1 - Math.tanh(z) ** 2, name: "tanh" },
-  linear: { f: (z) => z, d: () => 1, name: T("doğrusal", "linear") },
-  step: { f: (z) => (z > 0 ? 1 : 0), d: () => 0, name: "step" },
-  sign: { f: (z) => (z > 0 ? 1 : -1), d: () => 0, name: "sign" },
-};
-/**
- * 2-2-1 network: hidden h_j = g(W_j·x + b_j), output ŷ = σ(v·h + c), binary cross-entropy. Forward pass, all gradients
- * (backpropagation by the delta rule) and one gradient step with learning rate eta.
- */
-export function mlp221({ W, b, v, c, x, y, hidden = "relu", eta = 0.1 }) {
-  const g = act[hidden];
-  const z = W.map((row, j) => dot(row, x) + b[j]);
-  const hv = z.map(g.f);
-  const u = dot(v, hv) + c;
-  const yhat = sigmoid(u);
-  const loss = logLoss(yhat, y);
-  const dOut = yhat - y;
-  const dv = hv.map((hj) => dOut * hj), dc = dOut;
-  const delta = z.map((zj, j) => dOut * v[j] * g.d(zj));
-  const dW = delta.map((dj) => x.map((xi) => dj * xi)), db = delta;
-  return {
-    z, h: hv, u, yhat, loss, dOut, dv, dc, delta, dW, db,
-    next: {
-      W: W.map((row, j) => row.map((wji, i) => wji - eta * dW[j][i])), b: b.map((bj, j) => bj - eta * db[j]),
-      v: v.map((vj, j) => vj - eta * dv[j]), c: c - eta * dc,
-    },
-  };
-}
-
-/**
- * Boolean formula -> step-activation MLP (one hidden unit per AND-term, output = OR), the course's design recipe.
- * term: list of literals {i, neg}. A unit fires (step(z) = 1 iff z > 0) when all its literals hold:
- *   weight +1 for x_i, -1 for ¬x_i, bias = -(number of positive literals) + 0.5.
- * Output OR of m units: weights 1, bias -0.5. A single literal term can feed the output directly but is kept as a unit
- * here for uniformity.
- */
-export function dnfToMLP(terms, nVars) {
-  const units = terms.map((t) => {
-    const w = Array(nVars).fill(0);
-    for (const l of t) w[l.i] = l.neg ? -1 : 1;
-    const bias = -t.filter((l) => !l.neg).length + 0.5;
-    return { w, bias, term: t };
-  });
-  return { units, out: { w: units.map(() => 1), bias: -0.5 } };
-}
-export function evalMLP(net, x) {
-  const h = net.units.map((u) => (dot(u.w, x) + u.bias > 0 ? 1 : 0));
-  return { h, y: dot(net.out.w, h) + net.out.bias > 0 ? 1 : 0 };
-}
-export function allBinary(n) { return Array.from({ length: 2 ** n }, (_, k) => Array.from({ length: n }, (_, i) => (k >> (n - 1 - i)) & 1)); }
 
 // ---------------------------------------------------------------- CNN arithmetic (week 9)
 export const convOut = (n, k, p, s) => Math.floor((n + 2 * p - k) / s) + 1;

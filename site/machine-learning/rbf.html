@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RBF ağları · Yapay Öğrenme</title>
+<meta name="description" content="Bir fonksiyonu yerel tepeciklerin toplamıyla kurmak; MLP ve SVM ile farkı.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="rbf">
+<main><div class="content">
+
+<h1>RBF ağları</h1>
+<p class="lead">Engebeli bir araziyi çadırlarla taklit edebilirsiniz: uygun yerlere, uygun genişlikte ve yükseklikte tepecikler koyarsınız; toplamları arazinin biçimini verir. RBF ağı bir fonksiyonu tam böyle kurar. Her tepecik yalnız kendi çevresini etkilediği için ağın nerede ne yaptığını görmek kolaydır.</p>
+<div class="callout goals"><ul>
+<li>RBF ağının yapısını ve çıktısını hesaplamak</li>
+<li>Merkezleri, genişlikleri, ağırlıkları ve baz sayısını seçmek</li>
+<li>RBF ağını MLP ve SVM ile karşılaştırmak</li>
+</ul></div>
+<h2 id="structure">Yapı</h2>
+<p>RBF (radial basis function) ağının üç katmanı vardır: girdi, <em>tek</em> bir gizli katman ve doğrusal bir çıkış. Gizli katmandaki her nöronun bir merkezi \(c_k\) ve bir genişliği \(\sigma_k\) vardır; çıktısı girdinin merkeze ne kadar yakın olduğudur:</p>
+<div class="formula"><div class="formula-name">RBF ağı</div>
+\[\varphi_k(x) = \exp\!\left(-\frac{\lVert x - c_k\rVert^2}{2\sigma_k^2}\right) \qquad \hat y = w_0 + \sum_{k=1}^{K} w_k\,\varphi_k(x)\]
+</div>
+<p>\(x = c_k\) iken \(\varphi_k = 1\)'dir ve uzaklaştıkça 0'a iner; değeri yalnız uzaklığa bağlı olduğu için adı “radyal”dir. Ağırlık \(w_k\) tepeciğin yüksekliğidir, eksi de olabilir. MLP'deki gibi ağırlık çarpı girdi hesabı gizli katmanda yoktur; ona <em>uzaklık</em> hesabı geçmiştir.</p>
+<div data-widget="rbf"></div>
+<h2 id="training">Eğitim: dört seçim</h2>
+<ol><li><strong>Merkezler.</strong> Tepecikler verinin bulunduğu yerlere konmalıdır. Girdiler <a href="k-means.html">K-means</a> ile kümelenir, küme merkezleri \(c_k\) olur. Etiketler bu adımda kullanılmaz.</li><li><strong>Genişlikler.</strong> Komşu tepecikler biraz örtüşmelidir. Hepsine aynı genişlik verilebilir: \(\sigma = \frac{d_{\max}}{\sqrt{2K}}\), \(d_{\max}\) merkezler arasındaki en büyük uzaklık. Ya da her birine kendi kümesinin standart sapması verilir. \(\sigma\) çok küçükse tepecikler iğneye döner ve aralarında ağ 0 der (aşırı öğrenme); çok büyükse hepsi birbirine benzer ve ayrıntı kaybolur (az öğrenme).</li><li><strong>Ağırlıklar.</strong> Merkezler ve genişlikler sabitlenince \(\varphi_k\)'ler yeni özniteliklerdir ve problem <a href="linear-regression.html">doğrusal regresyona</a> dönüşür. En küçük karelerle doğrudan ya da onun örnek örnek ilerleyen biçimi olan LMS (least mean squares) ile çözülür: \(w_k \leftarrow w_k + \eta(y - \hat y)\varphi_k\). \(\varphi_0 = 1\) alınarak \(w_0\) da eğitilir.</li><li><strong>Baz sayısı K.</strong> Çapraz doğrulamayla seçilir: birkaç K denenir, doğrulama hatası en küçük olan alınır. Hatalar yakınsa Occam'ın usturasına uyulur: veriyi yeterince iyi anlatan en yalın model.</li></ol>
+<h2 id="xor">XOR'u RBF ile çözmek</h2>
+<div class="callout example" data-label="İki merkez yeter">
+<p>Merkezler \(c_1 = (0,0)\) ve \(c_2 = (1,1)\). \(d_{\max} = \sqrt2\), \(K = 2\): \(\sigma = \frac{\sqrt2}{2} = 0,707\), \(2\sigma^2 = 1\). Yani \(\varphi_k = e^{-\lVert x - c_k\rVert^2}\).</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>\(x\)</th><th>\(\varphi_1\)</th><th>\(\varphi_2\)</th><th>\(\varphi_1 + \varphi_2\)</th><th>XOR</th></tr></thead><tbody><tr><td>(0, 0)</td><td>1</td><td>0,135</td><td>1,135</td><td>0</td></tr><tr><td>(1, 1)</td><td>0,135</td><td>1</td><td>1,135</td><td>0</td></tr><tr><td>(0, 1), (1, 0)</td><td>0,368</td><td>0,368</td><td>0,736</td><td>1</td></tr></tbody></table></div>
+<p>\((\varphi_1, \varphi_2)\) düzleminde sınıflar bir doğruyla ayrılır: \(w = (-1, -1)\), \(w_0 = 0,935\) alınca çıktı XOR = 1 için 0,2, ötekiler için −0,2'dir. Gizli katman, <a href="kernels.html">çekirdekte</a> olduğu gibi, ayrılamayan veriyi ayrılabilir yaptı.</p>
+</div>
+<h2 id="compare">MLP ve SVM ile karşılaştırma</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>RBF ağı</th><th>MLP</th></tr></thead><tbody><tr><td>Gizli nöron</td><td>merkeze uzaklık</td><td>ağırlıklı toplam, sonra aktivasyon</td></tr><tr><td>Etki alanı</td><td>yerel: yalnız merkezin çevresi</td><td>genel: doğrunun bütün bir yanı</td></tr><tr><td>Öznitelik çıkarma</td><td>tek adım: örneklere benzerlik; merkezler etiketsiz bulunur</td><td>katman katman öğrenilen birleşimler, etiketle eğitilir</td></tr><tr><td>Eğitim</td><td>hızlı; son adım doğrusal</td><td>yavaş; geri yayılım, yerel en küçükler</td></tr><tr><td>Gereken nöron</td><td>çok; boyut arttıkça uzayı doldurmak zorlaşır</td><td>daha az</td></tr><tr><td>Eğitim verisinden uzakta</td><td>çıktı w₀'a döner</td><td>çok büyük değerler verebilir</td></tr></tbody></table></div>
+<p><strong>SVM ile farkı.</strong> Gauss çekirdekli SVM'nin karar formülü RBF ağınınkine çok benzer: ikisi de tepecikler toplar. Farklı olan merkezlerin nereden geldiğidir. RBF ağında merkezler verinin <em>yoğun</em> olduğu yerlerdedir (küme merkezleri) ve sayısını siz seçersiniz; her baz kendi bölgesindeki fonksiyon değerini biçimlendirir. SVM'de merkezler <em>destek vektörleridir</em>: sınıf sınırına yakın eğitim noktaları. Sayıları eniyilemeden çıkar, sınırdan uzaktaki noktaların hiçbir etkisi olmaz ve amaç fonksiyonu yaklaştırmak değil marjini büyütmektir.</p>
+<div class="quiz" data-answer="1">
+<p>Baz sayısını 10'dan 200'e çıkardınız (300 eğitim örneği). Ne beklersiniz?</p>
+<ol>
+<li>Yanlılık azalır, varyans artar, aşırı öğrenme olasılığı büyür.</li>
+<li data-why="Bu, baz sayısı azaltılınca olur.">Yanlılık artar, varyans azalır.</li>
+<li data-why="Model de çok esnekleşir.">Yalnız eğitim süresi değişir.</li>
+</ol>
+<div class="explain">Neredeyse her örneğin kendi tepeciği olur ve ağ eğitim değerlerini gürültüsüyle birlikte ezberler.</div>
+</div>
+<div data-widget="drill" data-topic="rbf"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Sayı doğrusunda merkezler 0 ve 4, σ = 1. \(w_0 = 0\), \(w_1 = 1\), \(w_2 = 3\). x = 0, 2, 4 ve 10 için çıktıyı bulun. x = 10'daki değer RBF ağı hakkında ne söyler?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>x = 0: \(1 + 3e^{-8} \approx 1,001\). x = 2: \(4e^{-2} \approx 0,541\). x = 4: \(3 + e^{-8} \approx 3,000\). x = 10: \(3e^{-18} \approx 0\). Ağ yalnız merkezlerinin çevresinde konuşur; verinin olmadığı yerde \(w_0\)'a döner. σ = 1 ile 2 birim uzaktaki merkezler arada çukur bırakır; genişlik artırılırsa eğri daha düzgün olur.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>Bir sensör ağı, 200 ölçüm noktasından sıcaklık haritası çıkaracak. RBF ağı ile MLP'yi eğitim süresi, yorumlanabilirlik ve ölçüm olmayan bölgedeki davranış bakımından karşılaştırın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>RBF: merkezler kümelemeyle bulunur, ağırlıklar tek bir doğrusal problemle; eğitim çok kısadır. Her ağırlık “şu noktanın çevresi ne kadar sıcak” diye okunur. Ölçüm olmayan yerde sabite döner. MLP: birçok epoch ister, ağırlıkları tek tek okunmaz, ölçümlerin dışında bir eğilimi sürdürür ama bu tahmin keyfî olabilir. 200 noktalık düzgün bir haritada RBF doğal seçimdir; öznitelik çok, veri bol ise MLP üstün gelir, çünkü gerekli özellikleri kendisi öğrenir.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

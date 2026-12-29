@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sürüm uzayı · Yapay Öğrenme</title>
+<meta name="description" content="Örneklerle çelişmeyen bütün kuralları iki sınırla tutmak: Candidate Elimination.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="version-space">
+<main><div class="content">
+
+<h1>Sürüm uzayı ve Candidate Elimination</h1>
+<p class="lead">Find-S tek bir kural verir ve o kurala ne kadar güvenebileceğimizi söylemez. Bunun yerine örneklerle çelişmeyen bütün kuralları tutarsak, yeni bir gün hakkında kuralların hepsi aynı şeyi söylüyorsa emin olabilir, bölünüyorlarsa bilmediğimizi anlayabiliriz.</p>
+<div class="callout goals"><ul>
+<li>Sürüm uzayını tanımlamak ve elemanlarını listelemek</li>
+<li>S ve G sınırlarını Candidate Elimination ile adım adım güncellemek</li>
+<li>Yeni bir örneği sürüm uzayıyla sınıflandırmak ve en öğretici soruyu seçmek</li>
+<li>Tümevarım yanlılığının neden gerekli olduğunu açıklamak</li>
+</ul></div>
+<h2 id="consistent">Tutarlı hipotezler</h2>
+<p>Bir hipotez, eğitim örneklerinin <em>hepsinde</em> doğru cevabı veriyorsa (evetlere evet, hayırlara hayır diyorsa) <strong>tutarlıdır</strong> (consistent). <strong>Sürüm uzayı</strong> (version space), hipotez uzayındaki tutarlı hipotezlerin kümesidir. Tutarlı olmayı <em>sağlamak</em> (satisfy) ile karıştırmayın: bir örnek, hipotez ona 1 diyorsa hipotezi sağlar; etiketinin ne olduğu önemli değildir.</p>
+<p>Sürüm uzayını bulmanın en düz yolu <strong>List-Then-Eliminate</strong> algoritmasıdır: bütün hipotezleri listele, her örnekte yanlış cevap verenleri sil, kalanları yaz. Doğru çalışır, ama bütün hipotezleri listelemek yalnız çok küçük uzaylarda mümkündür. Neyse ki listenin tamamına gerek yoktur; iki ucunu bilmek yeter.</p>
+<h2 id="borders">İki sınır: S ve G</h2>
+<ul><li><strong>S</strong> (specific boundary): tutarlı hipotezlerin en özel olanları. Olumlu örneklerin özetidir.</li><li><strong>G</strong> (general boundary): tutarlı hipotezlerin en genel olanları. Olumsuz örneklerin özetidir.</li></ul>
+<p>S'deki bir hipotezden daha genel ve G'deki bir hipotezden daha özel olan her hipotez de tutarlıdır. Nedeni şudur: S'den genel olduğu için bütün olumlu örnekleri kapsar, G'den özel olduğu için hiçbir olumsuz örneği kapsamaz. Yani S ile G, aradaki bütün listeyi belirler.</p>
+<h2 id="algorithm">Candidate Elimination</h2>
+<p>Başlangıçta S = {⟨∅, ∅, ∅, ∅⟩} ve G = {⟨?, ?, ?, ?⟩}; yani henüz hiçbir şey elenmemiştir. Her yeni örnek sınırlardan birini içeri iter:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Olumlu örnek gelirse</th><th>Olumsuz örnek gelirse</th></tr></thead><tbody><tr><td>Önce sil</td><td>G'den bu örneğe hayır diyenleri</td><td>S'den bu örneğe evet diyenleri</td></tr><tr><td>Sonra değiştir</td><td>S'deki uymayan hipotezi, örneği kabul edecek en küçük adımla genelleştir</td><td>G'deki uymayan hipotezi, örneği reddedecek en küçük adımla özelleştir</td></tr><tr><td>Şunu denetle</td><td>yeni S üyesi, G'deki bir hipotezden daha özel olmalı</td><td>yeni G üyesi, S'deki bir hipotezden daha genel olmalı</td></tr></tbody></table></div>
+<div class="callout example" data-label="Bisiklet günlerinde">
+<ol><li><strong>1. ve 2. gün (evet).</strong> S, Find-S'te olduğu gibi genişler: ⟨açık, ılık, ?, kuru⟩. G zaten iki güne de evet diyor, ⟨?, ?, ?, ?⟩ olarak kalır.</li><li><strong>3. gün (yağmurlu, soğuk, güçlü, ıslak; hayır).</strong> S bu güne hayır diyor, değişmez. G ise evet diyor, özelleşmelidir. Bir koşul ekleyerek bu günü dışlamanın yolları: hava = açık ya da bulutlu, sıcaklık = ılık, rüzgâr = zayıf, yol = kuru. Ama yeni hipotez S'den daha genel olmalı, yani 1. ve 2. güne evet demeyi sürdürmeli. “Bulutlu” iki günü de reddeder, “zayıf” 2. günü reddeder; ikisi elenir. G = {⟨açık, ?, ?, ?⟩, ⟨?, ılık, ?, ?⟩, ⟨?, ?, ?, kuru⟩}.</li><li><strong>4. gün (açık, ılık, güçlü, ıslak; evet).</strong> G'deki ⟨?, ?, ?, kuru⟩ bu güne hayır diyor, silinir. S'nin yol koşulu gevşer: ⟨açık, ılık, ?, ?⟩.</li></ol>
+<p>Üçüncü günden sonra sürüm uzayında 7 hipotez vardı (açık, ılık ve kuru koşullarının boş olmayan bütün alt kümeleri). Dördüncü günden sonra 3 hipotez kaldı: S'nin kendisi ve G'nin iki üyesi.</p>
+</div>
+<div data-widget="versionspace"></div>
+<h2 id="use">Sürüm uzayını kullanmak</h2>
+<p>Yeni bir günü sınıflandırırken kalan hipotezlerin hepsine sorarız. Açık ve ılık bir güne üçü de evet der: gerçek kural hangisi olursa olsun cevap evettir. Bulutlu ve soğuk bir güne üçü de hayır der. Açık ve soğuk bir güne ise yalnız ⟨açık, ?, ?, ?⟩ evet der; veri bu soruyu henüz çözmemiştir. Çoğunluğa göre tahmin yapabiliriz, ama artık bunun kesin olmadığını biliyoruz.</p>
+<p>Aynı bakış, bir sonraki örneği <em>seçme</em> olanağı varsa hangisinin sorulacağını da söyler: hipotezleri olabildiğince ikiye bölen örnek. Açık ve ılık bir günün etiketini öğrenmek hiçbir şeyi elemez. Açık ve soğuk bir günün etiketi ise ya iki hipotezi ya da bir hipotezi eler.</p>
+<p>S ve G aynı tek hipotezde buluşursa kavram öğrenilmiştir. Sürüm uzayı boşalırsa ya verilerde bir hata vardır ya da gerçek kavram seçtiğimiz biçimde yazılamıyordur.</p>
+<h2 id="bias">Tümevarım yanlılığı</h2>
+<p>Biz yalnız “ve” ile bağlanan koşullara izin verdik. Deniz aslında “hava açık <em>ya da</em> bulutluysa” biniyorsa bu kural uzayımızda yoktur. İki olumlu gün, biri açık biri bulutlu, S'yi ⟨?, …⟩ yapmaya zorlar ve yağmurlu günler de kabul edilmiş olur.</p>
+<p>O hâlde her türlü kuralı serbest bıraksak daha iyi olmaz mı? Olmaz. 24 farklı günün her alt kümesi bir kural sayılırsa \(2^{24}\), yani yaklaşık 16,8 milyon hipotez olur. Bu durumda görülmemiş bir gün için, veriye uyan hipotezlerin tam yarısı evet, yarısı hayır der; çünkü her hipotezin, yalnız o günde ondan ayrılan bir eşi vardır. Model gördüğü günleri ezberler ama hiçbir yeni gün hakkında bir şey söyleyemez.</p>
+<p>Demek ki genelleme yapabilmek için bir varsayım şarttır. Buna <strong>tümevarım yanlılığı</strong> (inductive bias) denir. Buradaki varsayım “gerçek kural, ve ile bağlanan koşullardan oluşur”dur; doğrusal modellerde “sınır bir doğrudur” olacaktır. Bunun yanında bütün öğrenme yöntemleri <strong>tümevarımlı öğrenme hipotezine</strong> dayanır: yeterince çok eğitim örneğine iyi uyan bir hipotez, görülmemiş örneklere de iyi uyar.</p>
+<div class="quiz" data-answer="1">
+<p>S = {⟨açık, ılık, ?, ?⟩}, G = {⟨açık, ?, ?, ?⟩, ⟨?, ılık, ?, ?⟩} iken (açık, soğuk, zayıf, kuru, <strong>hayır</strong>) gelirse G ne olur?</p>
+<ol>
+<li>{⟨?, ılık, ?, ?⟩}</li>
+<li data-why="Bu hipotez yeni güne evet diyor; oysa etiket hayır.">{⟨açık, ?, ?, ?⟩}</li>
+<li data-why="Birincisi ikincisinden daha özeldir; G'de yalnız en genel olanlar kalır.">{⟨açık, ılık, ?, ?⟩, ⟨?, ılık, ?, ?⟩}</li>
+</ol>
+<div class="explain">⟨açık, ?, ?, ?⟩ yanlış cevap verdiği için özelleşir. S'den genel kalan tek özelleşme ⟨açık, ılık, ?, ?⟩'dir, ama o da ⟨?, ılık, ?, ?⟩'den daha özel olduğu için G'ye alınmaz.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Öznitelikler: renk (mavi, sarı) ve şekil (daire, kare). S = {⟨mavi, daire⟩}, G = {⟨?, ?⟩}. Eksi örnek (sarı, daire) gelince S ve G ne olur? Ardından artı örnek (mavi, kare) gelirse?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Eksi (sarı, daire): G en az daraltmayla ⟨mavi, ?⟩ olur; ⟨?, kare⟩ da bu eksiyi dışlar ama S'yi kapsamadığından atılır. S değişmez. Artı (mavi, kare): S genelleşir, ⟨mavi, ?⟩. Artık S = G: öğrenme bitti, kural “mavi olan”.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>S ve G'nin arasında hâlâ hipotez varken yeni bir örnek için ne zaman kesin yanıt verebiliriz, ne zaman veremeyiz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>S'deki bütün hipotezler “evet” diyorsa daha genel olanların hepsi de “evet” der: kesin evet. G'deki bütün hipotezler “hayır” diyorsa daha özel olanlar da “hayır” der: kesin hayır. Arada kalan örnekte hipotezler anlaşamaz; etiketi sorulacak en yararlı örnek de odur.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LSTM ve GRU · Yapay Öğrenme</title>
+<meta name="description" content="Neyin unutulacağını, neyin saklanacağını öğrenen kapılar.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="lstm">
+<main><div class="content">
+
+<h1>LSTM ve GRU</h1>
+<p class="lead">Yalın RNN, belleğini her adımda baştan yazar: eski durum bir matrisle çarpılır, tanh'tan geçer ve yirmi adım sonra ilk kelimeden eser kalmaz. LSTM, belleği ayrı bir hatta taşır ve “neyi sileyim, neyi ekleyeyim, neyi göstereyim?” sorularını öğrenilen kapılara bırakır.</p>
+<div class="callout goals"><ul>
+<li>LSTM'nin üç kapısını ve görevlerini söylemek</li>
+<li>Bir kapının bilgiyi nasıl tuttuğunu ya da attığını hesapla göstermek</li>
+<li>Hücre durumunun kaybolan gradyanı neden azalttığını açıklamak</li>
+<li>GRU'yu LSTM ile karşılaştırmak</li>
+</ul></div>
+<h2 id="gate">Kapı nedir?</h2>
+<p>Bir kapı, girdiye ve önceki duruma bakıp 0 ile 1 arasında sayılar üreten küçük bir sigmoid katmanıdır. Bu sayılar bilgiyle <em>eleman eleman</em> (\(\odot\)) çarpılır: 0 ile çarpılan silinir, 1 ile çarpılan olduğu gibi geçer, 0,3 ile çarpılanın bir kısmı kalır. Kapının ağırlıkları eğitimle öğrenildiği için ağ, “olumsuzluk eki gördüğümde şu bilgiyi sakla” gibi kuralları kendisi bulur. Sigmoid kullanılması rastlantı değildir: hem 0–1 aralığındadır hem türevlenebilir.</p>
+<h2 id="lstm">LSTM hücresi</h2>
+<p>LSTM iki durum taşır: uzun süreli bellek olan <strong>hücre durumu</strong> \(c_t\) ve o adımda dışarı gösterilen <strong>gizli durum</strong> \(h_t\).</p>
+<div class="formula"><div class="formula-name">LSTM</div>
+\[f_t = \sigma(W_f[x_t, h_{t-1}] + b_f) \qquad i_t = \sigma(W_i[x_t, h_{t-1}] + b_i) \qquad o_t = \sigma(W_o[x_t, h_{t-1}] + b_o)\]
+\[g_t = \tanh(W_g[x_t, h_{t-1}] + b_g) \qquad c_t = f_t \odot c_{t-1} + i_t \odot g_t \qquad h_t = o_t \odot \tanh(c_t)\]
+</div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kapı</th><th>Sorduğu soru</th><th>Örnek</th></tr></thead><tbody><tr><td>Unutma kapısı f (forget)</td><td>Eski belleğin ne kadarı kalsın?</td><td>yeni cümle başladı, eski öznenin sayısını unut</td></tr><tr><td>Giriş kapısı i (input)</td><td>Yeni aday bilgi g'nin ne kadarı yazılsın?</td><td>yeni özne çoğul, bunu kaydet</td></tr><tr><td>Çıkış kapısı o (output)</td><td>Belleğin ne kadarı şimdi gösterilsin?</td><td>fiile gelindi, çoğul bilgisini kullan</td></tr></tbody></table></div>
+<div class="callout example" data-label="Bir adım">
+<p>\(c_{t-1} = 2\); \(f = 0,9\), \(i = 0,2\), \(g = 0,5\), \(o = 1\).</p>
+\[c_t = 0,9 \cdot 2 + 0,2 \cdot 0,5 = 1,9 \qquad h_t = 1 \cdot \tanh(1,9) = 0,956\]
+<p>Belleğin %90'ı kaldı, yeni bilgiden az şey eklendi. \(f = 1\) ve \(i = 0\) olsaydı bellek hiç değişmeden bir sonraki adıma geçerdi.</p>
+</div>
+<div data-widget="lstm"></div>
+<h2 id="gradient">Kaybolan gradyana neden iyi gelir?</h2>
+<p>Fark, hücre durumunun nasıl güncellendiğindedir. Yalın RNN'de yeni durum eskisinin <em>matrisle çarpılmış ve tanh'tan geçirilmiş</em> hâlidir; gradyan her adımda bu ikisiyle çarpılır. LSTM'de ise eski belleğe yeni bilgi <em>eklenir</em>. \(c_t\)'nin \(c_{t-1}\)'e göre türevi (kapıların kendi bağımlılığını bir yana bırakırsak) doğrudan \(f_t\)'dir. Ağ bir bilgiyi saklamak istediğinde \(f_t \approx 1\) yapar ve gradyan o hat boyunca küçülmeden geri akar: \(0,99^{20} = 0,82\) iken \(0,5^{20} \approx 10^{-6}\). Bu hatta “sabit hata döngüsü” (constant error carousel) denir.</p>
+<p>Bu bir garanti değildir: \(f_t\) küçükse gradyan yine söner, ama bu artık ağın bilerek verdiği bir unutma kararıdır. Patlayan gradyana karşı ise LSTM'de de <a href="rnn.html#gradient">kırpma</a> kullanılır.</p>
+<h2 id="gru">GRU</h2>
+<p><strong>GRU</strong> (gated recurrent unit) LSTM'nin sadeleştirilmiş hâlidir. Ayrı bir hücre durumu yoktur, bellek ile gizli durum aynıdır. Kapı sayısı ikiye iner:</p>
+<div class="formula"><div class="formula-name">GRU</div>
+\[z_t = \sigma(W_z[x_t, h_{t-1}] + b_z) \qquad r_t = \sigma(W_r[x_t, h_{t-1}] + b_r)\]
+\[h'_t = \tanh(W[x_t,\, r_t \odot h_{t-1}]) \qquad h_t = (1 - z_t) \odot h_{t-1} + z_t \odot h'_t\]
+</div>
+<ul><li><strong>Güncelleme kapısı</strong> \(z\) (update): unutma ve giriş kapılarını birleştirir. Yeniye \(z\) kadar yer açılıyorsa eskiden \(1 - z\) kadarı kalır; ikisi ayrı ayrı seçilemez.</li><li><strong>Sıfırlama kapısı</strong> \(r\) (reset): yeni aday hesaplanırken geçmişin ne kadarına bakılacağını belirler.</li></ul>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>LSTM</th><th>GRU</th></tr></thead><tbody><tr><td>Kapılar</td><td>3 (unutma, giriş, çıkış)</td><td>2 (güncelleme, sıfırlama)</td></tr><tr><td>Durum</td><td>\(c_t\), \(h_t\)</td><td>\(h_t\)</td></tr><tr><td>Parametre (\(n\) girdi, \(m\) durum)</td><td>\(4\,m(n + m + 1)\)</td><td>\(3\,m(n + m + 1)\)</td></tr><tr><td>Üstünlüğü</td><td>sakla ve ekle kararları bağımsız; çok uzun bağlarda daha esnek</td><td>daha hızlı eğitilir, küçük veride daha az aşırı öğrenir</td></tr><tr><td>Zayıflığı</td><td>daha çok parametre ve hesap</td><td>belleği gizli durumdan ayrı tutamaz</td></tr></tbody></table></div>
+<p>Uygulamada biri ötekinden her zaman iyi değildir; ikisi de denenip doğrulama verisinde karşılaştırılır.</p>
+<div class="quiz" data-answer="3">
+<p>Bir LSTM'de \(f_t = 1\), \(i_t = 0\), \(o_t = 0\). Ne olur?</p>
+<ol>
+<li data-why="Silmek için f = 0 gerekir.">Bellek silinir.</li>
+<li data-why="i = 0 olduğu için yeni bilgi yazılmaz.">Bellek yeni girdiyle değiştirilir.</li>
+<li>Bellek aynen saklanır, ama dışarıya hiçbir şey gösterilmez.</li>
+</ol>
+<div class="explain">\(c_t = c_{t-1}\) ve \(h_t = 0\). Ağ, bilgiyi daha sonra kullanmak üzere bekletiyor.</div>
+</div>
+<div data-widget="drill" data-topic="lstm"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Aynı girdiyle iki LSTM: A'da f = 1, i = 0; B'de f = 0, i = 1. \(c_{t-1} = 2\), g = −0,5, o = 1. Her birinde \(c_t\) ve \(h_t\)? İki ayar hangi davranışı temsil eder?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>A: c = 2, \(h = \tanh 2 \approx 0,964\); belleği olduğu gibi taşır (bu kelime önemsiz). B: c = −0,5, \(h \approx -0,462\); eskiyi siler, yalnız yeniyi yazar (yeni bir cümle başladı).</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>Girdi 50, gizli durum 100 boyutlu olsun. Yalın RNN, GRU ve LSTM hücrelerinin parametre sayılarını bulun (her kapı ve aday için bir ağırlık takımı). Az veriyle hangisinden başlarsınız?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Bir takım: \(100 \cdot (50 + 100 + 1) = 15\,100\). RNN 1 takım: 15 100. GRU 3 takım (iki kapı + aday): 45 300. LSTM 4 takım (üç kapı + aday): 60 400. Az veriyle GRU mantıklıdır: kaybolan gradyana karşı kapıları vardır ve LSTM'den dörtte bir daha az parametre öğrenir.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

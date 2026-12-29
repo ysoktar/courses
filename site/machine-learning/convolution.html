@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evrişim ve filtreler · Yapay Öğrenme</title>
+<meta name="description" content="Bir filtreyi sinyalin ve görüntünün üzerinde kaydırmak; dolgu ve adım.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="convolution">
+<main><div class="content">
+
+<h1>Evrişim ve filtreler</h1>
+<p class="lead">Bir sıcaklık kaydındaki küçük dalgalanmaları gidermek istiyorsanız her değerin yerine komşularıyla ortalamasını yazarsınız. Ani değişimleri bulmak istiyorsanız komşuların farkına bakarsınız. İkisi de aynı işlemdir: küçük bir sayı şeridini verinin üzerinde kaydırıp her durakta bir ağırlıklı toplam almak. Bu işleme evrişim denir ve görüntü tanıyan ağların temelidir.</p>
+<div class="callout goals"><ul>
+<li>Bir boyutlu evrişimi dolgu ve adımla elle hesaplamak</li>
+<li>İki boyutlu bir filtreyi görüntüye uygulamak</li>
+<li>Alçak geçiren ve yüksek geçiren filtreleri ayırt etmek</li>
+<li>Çıktı boyutunu formülle bulmak</li>
+</ul></div>
+<h2 id="one-d">Bir boyutta</h2>
+<p>Kaydırılan şeride <strong>filtre</strong> ya da <strong>çekirdek</strong> (kernel) denir. \(f = (2, 4, 6, 3, 0, 3, 9)\) dizisine üçlü ortalama filtresi \(g = (\frac13, \frac13, \frac13)\) uygulayalım. Filtre ilk üç sayının üzerine konur, karşılıklı sayılar çarpılıp toplanır; sonra bir adım sağa kaydırılır:</p>
+\[\tfrac{2+4+6}{3} = 4, \quad \tfrac{4+6+3}{3} = \tfrac{13}{3}, \quad \tfrac{6+3+0}{3} = 3, \quad \tfrac{3+0+3}{3} = 2, \quad \tfrac{0+3+9}{3} = 4\]
+<p>7 sayıdan 5 sayı elde ettik, çünkü filtre ilk ve son sayının üzerine ortalanamadı. Kenarda ne yapılacağına <strong>dolgu</strong> (padding) karar verir:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Dolgu</th><th>Kenara eklenen</th><th>İlk çıktı</th><th>Son çıktı</th><th>Uzunluk</th></tr></thead><tbody><tr><td>yok (valid)</td><td>–</td><td>4</td><td>4</td><td>5</td></tr><tr><td>sıfır (zero)</td><td>0 yazılır</td><td>\(\frac{0+2+4}{3} = 2\)</td><td>\(\frac{3+9+0}{3} = 4\)</td><td>7</td></tr><tr><td>aynı değer (same, replicate)</td><td>kenardaki sayı yinelenir</td><td>\(\frac{2+2+4}{3} = \frac83\)</td><td>\(\frac{3+9+9}{3} = 7\)</td><td>7</td></tr></tbody></table></div>
+<div class="callout warning" data-label="“Same padding” iki anlamda kullanılır">
+<p>Bu derste kenar değerinin yinelenmesi anlamına gelir. Keras gibi kütüphanelerde ise “çıktı girişle aynı boyutta olsun” demektir ve kenara 0 eklenir. Soruda hangisinin kastedildiğine bakın.</p>
+</div>
+<p><strong>Adım</strong> (stride), filtrenin her seferinde kaç sayı kaydırıldığıdır. Adım 2 olsaydı dolgusuz çıktının birinci, üçüncü ve beşinci sayıları kalırdı: 4, 3, 4.</p>
+<div data-widget="conv1d"></div>
+<h2 id="flip">Evrişim mi, filtreleme mi?</h2>
+<p>Matematikteki evrişimde filtre önce ters çevrilir (sondan başa yazılır), sonra kaydırılır. Ters çevirmeden kaydırmaya çapraz ilinti (cross-correlation) ya da kısaca filtreleme denir. \((\frac13, \frac13, \frac13)\) gibi simetrik filtrelerde sonuç aynıdır. \((-1, 0, 1)\) ters çevrilince \((1, 0, -1)\) olur ve sonucun işareti değişir. Sinir ağı kütüphaneleri “evrişim” dedikleri hâlde ters çevirme yapmaz; ağırlıklar zaten öğrenildiği için bu fark önemsizdir. Elle çözerken sorunun hangisini istediğini okuyun.</p>
+<h2 id="low-high">Alçak ve yüksek geçiren filtreler</h2>
+<p>Ortalama filtresi ani sıçramaları yumuşatır, yavaş değişimi bırakır. Hızlı değişimler sinyalin <em>yüksek frekanslarıdır</em>; onları süzdüğü için bu filtreye <strong>alçak geçiren</strong> (low-pass) denir. Görüntüde bulanıklaştırır ve gürültüyü azaltır.</p>
+<p>\((-1, 0, 1)\) filtresi sağdaki komşudan soldakini çıkarır. \((5, 5, 5, 9, 9, 9)\) dizisine (ters çevirmeden) uygulayınca \((0, 4, 4, 0)\) çıkar: sabit bölgeler silinir, yalnız 5'ten 9'a geçilen yer kalır. Bu <strong>yüksek geçiren</strong> (high-pass) bir filtredir; görüntüde kenarları ve dokuyu ortaya çıkarır. Bir filtreyi tanımanın kolay yolu sayılarını toplamaktır: toplam 1 ise düz bir bölge olduğu gibi kalır (yumuşatma), 0 ise düz bölge kaybolur (kenar bulma).</p>
+<h2 id="two-d">İki boyutta</h2>
+<p>Gri bir görüntü, 0 (siyah) ile 255 (beyaz) arasında sayılardan oluşan bir tablodur; renkli görüntüde her piksel için kırmızı, yeşil ve mavi olmak üzere üç tablo vardır. Filtre de küçük bir tablodur ve satır satır kaydırılır.</p>
+<div class="callout example" data-label="4 × 4 görüntü, 3 × 3 filtre">
+\[\begin{pmatrix}1&2&0&1\\3&1&2&0\\0&2&1&3\\2&0&1&1\end{pmatrix} \quad\text{filtre}\; \begin{pmatrix}0&1&0\\1&-4&1\\0&1&0\end{pmatrix} \quad\Rightarrow\quad \begin{pmatrix}5&-6\\-6&4\end{pmatrix}\]
+<p>Sol üst sonuç: filtrenin ortası 1'in üzerinde; komşular 2, 3, 2, 2: \(2 + 3 + 2 + 2 - 4 \cdot 1 = 5\). Bu filtre bir pikseli dört komşusuyla karşılaştırır, sayılarının toplamı 0 olduğu için yüksek geçirendir.</p>
+</div>
+<p>Sık kullanılan iki filtre: <strong>kutu filtresi</strong> (box filter, dokuz tane \(\frac19\)) görüntüyü bulanıklaştırır; <strong>Sobel filtresi</strong> kenar bulur. Sobel'in dikey kenarları bulan biçimi sol sütundan sağ sütunu çıkarır, orta satıra iki kat ağırlık verir; yatay kenarlar için tablo 90° döndürülür:</p>
+\[\begin{pmatrix}1&0&-1\\2&0&-2\\1&0&-1\end{pmatrix}\;\text{(dikey kenar)} \qquad \begin{pmatrix}1&2&1\\0&0&0\\-1&-2&-1\end{pmatrix}\;\text{(yatay kenar)}\]
+<div data-widget="conv2d"></div>
+<h2 id="size">Çıktının boyutu</h2>
+<div class="formula"><div class="formula-name">Her yönde ayrı ayrı (\(W\): girdi, \(F\): filtre, \(P\): her kenardaki dolgu, \(S\): adım)</div>
+\[W_{\text{çıktı}} = \left\lfloor \frac{W - F + 2P}{S} \right\rfloor + 1\]
+</div>
+<p>Nedeni: ilk yerleştirmeden sonra filtrenin kayabileceği \(W + 2P - F\) konum kalır; \(S\)'şer atlayarak bunun tam bölümü kadar kez kayarız, bir de ilk konum vardır. Yarım kalan adım atılmaz, o yüzden aşağı yuvarlanır. Adım (3, 2) gibi verildiğinde ilk sayı satırlar (aşağı), ikinci sayı sütunlar (sağa) içindir ve formül iki kez uygulanır.</p>
+<div class="quiz" data-answer="2">
+<p>10 × 10 görüntüye 3 × 3 filtre, dolgu 1, adım (3, 2) uygulanıyor. Çıktı boyutu nedir?</p>
+<ol>
+<li data-why="Genişlikte adım 2: ⌊9/2⌋ + 1 = 5.">4 × 4</li>
+<li>4 × 5</li>
+<li data-why="Adımın ilk sayısı aşağı doğrudur.">5 × 4</li>
+</ol>
+<div class="explain">Yükseklik ⌊(10 − 3 + 2)/3⌋ + 1 = 4, genişlik ⌊(10 − 3 + 2)/2⌋ + 1 = 5.</div>
+</div>
+<div data-widget="drill" data-topic="convolution"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Bir boyutlu bir sinyalde (a) son üç değerin ortalamasını alan, (b) ani artışlarda büyük artı değer veren birer 3'lük filtre yazın. İkisini de 1, 1, 1, 7, 7, 7 üzerinde deneyin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) \((\frac13, \frac13, \frac13)\) → 1, 3, 5, 7. (b) \((-1, 0, 1)\) → 0, 6, 6, 0. Birincide elemanların toplamı 1, ikincide 0'dır. (Ters çevirerek tanımlanan evrişimde (b) için (1, 0, −1) yazılır.)</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>5 × 5 görüntünün her elemanı 1, ortadaki 10. 3 × 3 Laplace filtresini (merkez −4, dört komşu 1, köşeler 0) dolgusuz, adım 1 ile uygulayın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>3 × 3 çıktı: ortası \(4 \cdot 1 - 4 \cdot 10 = -36\); ortanın dört komşusu \(10 + 3 - 4 = 9\); köşeler \(4 - 4 = 0\). Filtre tek parlak pikseli çevresinden ayırdı; düz yerlerde 0 verdi.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

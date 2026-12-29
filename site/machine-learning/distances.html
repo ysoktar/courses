@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uzaklık ve benzerlik · Yapay Öğrenme</title>
+<meta name="description" content="Öklid, kosinüs, eşleşme oranı ve Jaccard: hangi veri için hangisi?">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="distances">
+<main><div class="content">
+
+<h1>Uzaklık ve benzerlik ölçüleri</h1>
+<p class="lead">KNN, K-means ve hiyerarşik kümeleme hep aynı soruyu sorar: bu iki örnek ne kadar benziyor? Cevap verinin türüne bağlıdır. Boyları karşılaştıran ölçü, iki haberi ya da iki hastanın belirtilerini karşılaştırmaya uymaz; yanlış ölçü seçilirse algoritma kusursuz çalışsa bile kümeler anlamsız çıkar.</p>
+<div class="callout goals"><ul>
+<li>Sayısal veride Öklid, Manhattan ve kosinüs ölçülerini hesaplamak</li>
+<li>Belgelerde neden kosinüsün yeğlendiğini açıklamak</li>
+<li>Simetrik ve asimetrik ikili verilerde doğru katsayıyı seçmek</li>
+</ul></div>
+<h2 id="numeric">Sayısal veriler</h2>
+<div class="formula"><div class="formula-name">Minkowski ailesi</div>
+\[d_p(x, y) = \Big(\sum_i |x_i - y_i|^p\Big)^{1/p} \qquad p = 1:\;\text{Manhattan} \quad p = 2:\;\text{Öklid} \quad p \to \infty:\; \max_i|x_i - y_i|\]
+</div>
+<p>(1, 2) ile (4, 6) arasındaki farklar 3 ve 4'tür: Manhattan 7, Öklid 5, en büyük fark 4. Öklid kuş uçuşu uzaklıktır ve büyük tek bir farkı öne çıkarır; Manhattan sokaklardan yürümek gibidir ve aykırı bir öznitelikten daha az etkilenir. Hepsinde öznitelikler önce <a href="scaling.html">ölçeklenir</a>; yoksa birimi büyük olan sütun kararı tek başına verir.</p>
+<h2 id="cosine">Kosinüs benzerliği</h2>
+<p>Bir belgeyi <strong>kelime torbası</strong> (bag of words) olarak, yani sözlükteki her kelimenin kaç kez geçtiğini sayan bir vektörle gösterelim. Kelimelerin sırası atılır. Sözlük (futbol, gol, bütçe) olsun:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>futbol</th><th>gol</th><th>bütçe</th></tr></thead><tbody><tr><td>q: kısa spor haberi</td><td>1</td><td>2</td><td>0</td></tr><tr><td>d₁: uzun spor haberi</td><td>10</td><td>20</td><td>0</td></tr><tr><td>d₂: kısa kulüp bütçesi haberi</td><td>0</td><td>1</td><td>1</td></tr></tbody></table></div>
+<p>Öklid uzaklığı \(q\)–\(d_1\) için \(\sqrt{9^2 + 18^2} = 20,1\), \(q\)–\(d_2\) için \(\sqrt{1 + 1 + 1} = 1,73\)'tür. Yani bize spor haberinin bütçe haberine çok daha yakın olduğunu söyler; yalnızca ikisi de kısa olduğu için. Oysa \(q\) ile \(d_1\) aynı kelimeleri aynı oranda kullanıyor. Aradığımız ölçü vektörün boyuna değil <em>yönüne</em> bakmalıdır:</p>
+<div class="formula"><div class="formula-name">Kosinüs benzerliği</div>
+\[\cos(x, y) = \frac{x \cdot y}{\lVert x\rVert\,\lVert y\rVert} = \frac{\sum_i x_iy_i}{\sqrt{\sum_i x_i^2}\,\sqrt{\sum_i y_i^2}} \qquad d(x, y) = 1 - \cos(x, y)\]
+</div>
+<p>\(\cos(q, d_1) = \frac{10 + 40}{\sqrt5 \cdot \sqrt{500}} = 1\), \(\cos(q, d_2) = \frac{2}{\sqrt5 \cdot \sqrt2} = 0,63\). Sıra düzeldi.</p>
+<p>Değerler eksi olamıyorsa (sayımlar gibi) benzerlik 0 ile 1 arasındadır; eksi değerler varsa −1'e kadar iner. Metinlerde bir üstünlüğü daha vardır: 50 000 kelimelik vektörlerin çoğu sıfırdır ve iç çarpımda yalnız iki belgede de geçen kelimeler hesaplanır. Boyun kendisi önemliyse (müşterinin <em>ne kadar</em> harcadığı gibi) kosinüs yanlış ölçüdür: 10 lira ile 10 000 lira harcayanı aynı sayar.</p>
+<div data-widget="similarity"></div>
+<h2 id="binary">İkili öznitelikler</h2>
+<p>İki örneğin 0/1 özniteliklerini sayarız: \(a\): ikisinde de 1, \(b\) ve \(c\): yalnız birinde 1, \(d\): ikisinde de 0.</p>
+<div class="formula"><div class="formula-name">İkili veride uzaklık</div>
+\[\text{simetrik (basit eşleşme):}\; \frac{b + c}{a + b + c + d} \qquad \text{asimetrik (Jaccard):}\; \frac{b + c}{a + b + c}\]
+</div>
+<p>Fark \(d\)'dedir. İki değer eşit önemdeyse (gündüz/gece vardiyası) ortak 0'lar da benzerliktir ve sayılır. Değerlerden biri ender ve önemliyse (belirti var/yok) sayılmaz: iki hastanın ikisinde de sıtma <em>olmaması</em> onları benzer yapmaz; öyle olsaydı yüzlerce olmayan hastalık herkesi birbirine benzetirdi.</p>
+<div class="callout example" data-label="İki hasta, sekiz belirti">
+<p>\(x = (1,0,1,0,0,0,1,0)\), \(y = (1,0,0,0,0,0,1,1)\). \(a = 2\), \(b = 1\), \(c = 1\), \(d = 4\). Basit eşleşme uzaklığı \(\frac{2}{8} = 0,25\), Jaccard uzaklığı \(\frac{2}{4} = 0,5\). Belirtiler asimetrik olduğu için doğru seçim Jaccard'dır.</p>
+</div>
+<h2 id="nominal">İkiden çok değerli kategoriler</h2>
+<p>Renk, şehir gibi sırasız özniteliklerde yalnız “aynı mı?” diye sorulur. \(r\) öznitelikten \(q\) tanesi aynıysa uzaklık \(\frac{r - q}{r}\)'dir. (kırmızı, Ankara, dizel) ile (kırmızı, İzmir, dizel) arasında \(\frac{3 - 2}{3} = 0,33\).</p>
+<div class="quiz" data-answer="2">
+<p>Müşterileri, hangi ürün türünden <em>hangi oranda</em> aldıklarına göre kümelemek istiyorsunuz; toplam harcama önemsiz. Hangi ölçü?</p>
+<ol>
+<li data-why="Çok harcayanlarla az harcayanları ayırır, oranları değil.">Ham harcamalarda Öklid</li>
+<li>Kosinüs</li>
+<li data-why="Yalnız “aldı mı” bilgisini kullanır, oranı atar.">Jaccard</li>
+</ol>
+<div class="explain">Kosinüs vektörün boyunu yok sayar, yalnız bileşenlerin oranına bakar.</div>
+</div>
+<div data-widget="drill" data-topic="distances"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>İki alışveriş sepeti: A = {ekmek, süt, peynir, zeytin}, B = {ekmek, süt, çay}. Mağazada 1000 ürün var. Jaccard benzerliğini ve Hamming uzaklığını bulun. “1000 üründen 997'sinde aynılar” demek neden yanıltıcıdır?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Ortak 2, birleşim 5: Jaccard 0,4. Farklı olan ürünler peynir, zeytin, çay: Hamming 3. İki sepetin de almadığı 995 ürün “aynılık” sayılırsa hiç ortak ürünü olmayan sepetler bile %99 benzer çıkar. Jaccard ortak <em>yoklukları</em> saymaz.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Hangi uzaklığı seçersiniz: (a) bir şehirde taksi yolu, (b) iki haber metni, (c) aynı uzunlukta iki DNA parçası, (d) ölçeklenmiş boy–kilo?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Manhattan: yalnız sokaklar boyunca gidilir. (b) Kosinüs: metnin uzunluğu değil, kelimelerin oranı önemlidir. (c) Hamming: farklı harflerin sayısı. (d) Öklid: iki ölçü de aynı ölçekte ve düz uzaklık anlamlıdır.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

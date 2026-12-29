@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perceptron · Yapay Öğrenme</title>
+<meta name="description" content="Yanlış yaptıkça ağırlıklarını düzelten tek nöron ve sınırları.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="perceptron">
+<main><div class="content">
+
+<h1>Perceptron</h1>
+<p class="lead">1957'de önerilen perceptron, bugünkü sinir ağlarının yapı taşıdır. Girdilerini ağırlıklarla çarpıp toplar ve toplam bir sınırı aşıyorsa “evet” der. Öğrenme biçimi de çok yalındır: doğru bildiği örnekte hiçbir şey yapmaz, yanlış bildiği örnekte ağırlıklarını o örneğe doğru kaydırır.</p>
+<div class="callout goals"><ul>
+<li>Perceptron'un çıktısını ve karar sınırını hesaplamak</li>
+<li>Öğrenme kuralını elle uygulamak</li>
+<li>Neden XOR'u öğrenemediğini açıklamak</li>
+<li>Basamak yerine sigmoid kullanmanın nedenlerini söylemek</li>
+</ul></div>
+<h2 id="neuron">Yapay nöron</h2>
+<figure class="draw">
+<svg viewBox="0 0 560 230" role="img" aria-label="Yapay nöronun üç işi"><defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs><circle cx="60" cy="40" r="21" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.6"/><text x="60" y="45" text-anchor="middle">1</text><path d="M82 40L226 102.25" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m2)"/><text x="150" y="63.5" text-anchor="middle" font-weight="700">w₀</text><circle cx="60" cy="115" r="21" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.6"/><text x="60" y="120" text-anchor="middle">x₁</text><path d="M82 115L226 115" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m2)"/><text x="150" y="107" text-anchor="middle" font-weight="700">w₁</text><circle cx="60" cy="190" r="21" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.6"/><text x="60" y="195" text-anchor="middle">x₂</text><path d="M82 190L226 127.75" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m2)"/><text x="150" y="150.5" text-anchor="middle" font-weight="700">w₂</text><circle cx="258" cy="115" r="30" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="2"/><text x="258" y="122" text-anchor="middle" font-weight="700" style="font-size:20px">Σ</text><path d="M289 115L362 115" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m2)"/><text x="325" y="105" text-anchor="middle">z</text><rect x="366" y="88" width="66" height="54" rx="9" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="2"/><path d="M378 130H398V102H420" stroke="var(--accent)" stroke-width="2.4" fill="none"/><path d="M433 115L498 115" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m2)"/><text x="512" y="120" text-anchor="start" font-weight="700">ŷ</text><text x="258" y="168" text-anchor="middle" class="mut">topla</text><text x="399" y="168" text-anchor="middle" class="mut">aktivasyon f</text></svg>
+<figcaption>Eğilim w₀, değeri hep 1 olan bir girdinin ağırlığı gibi düşünülebilir.</figcaption>
+</figure>
+<p>Bir yapay nöron üç iş yapar: her girdiyi kendi ağırlığıyla çarpar, bir <strong>eğilim</strong> (bias) ekleyerek toplar ve sonucu bir <strong>aktivasyon fonksiyonundan</strong> geçirir:</p>
+\[z = w_0 + w_1x_1 + \dots + w_nx_n \qquad \hat y = f(z)\]
+<p>\(w_0\) eğilimdir; değeri hep 1 olan bir girdinin ağırlığı gibi düşünülür. Klasik perceptron basamak biçiminde bir \(f\) kullanır: burada \(z > 0\) ise \(+1\), değilse \(-1\). Karar sınırı \(z = 0\)'dır; iki girdide bir doğru, üç girdide bir düzlem. Eğilim olmasaydı bu doğru hep başlangıç noktasından geçmek zorunda kalırdı.</p>
+<h2 id="rule">Öğrenme kuralı</h2>
+<div class="formula"><div class="formula-name">Perceptron güncellemesi</div>
+\[w_j \leftarrow w_j + \eta\,(y - \hat y)\,x_j \qquad (x_0 = 1)\]
+</div>
+<p>Tahmin doğruysa \(y - \hat y = 0\) olur, ağırlıklar değişmez. Etiketi \(+1\) olan bir örneğe \(-1\) dediysek fark \(+2\)'dir: ağırlıklara örneğin bir katı eklenir, aynı örnek için toplam \(z\) büyür. Tersi durumda çıkarılır. Girdisi 0 olan ağırlık hiç değişmez; o girdinin hataya katkısı olmamıştır.</p>
+<div class="callout example" data-label="“x₁ açık, x₂ kapalı” kuralını öğrenmek">
+<p>Yalnız \((1,0)\) örneği \(+1\), ötekiler \(-1\). \(\eta = 0,1\), bütün ağırlıklar 0 ile başlıyor. Örnekleri \((1,0), (1,1), (0,1), (0,0)\) sırasıyla veriyoruz.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Örnek</th><th>y</th><th>z</th><th>ŷ</th><th>\(w_0, w_1, w_2\) (sonra)</th></tr></thead><tbody><tr><td>(1, 0)</td><td>+1</td><td>0</td><td>−1 ✗</td><td>0,2, 0,2, 0</td></tr><tr><td>(1, 1)</td><td>−1</td><td>0,4</td><td>+1 ✗</td><td>0, 0, −0,2</td></tr><tr><td>(0, 1)</td><td>−1</td><td>−0,2</td><td>−1 ✓</td><td>0, 0, −0,2</td></tr><tr><td>(0, 0)</td><td>−1</td><td>0</td><td>−1 ✓</td><td>0, 0, −0,2</td></tr></tbody></table></div>
+<p>İlk satırın hesabı: \(\Delta w_0 = 0,1 \cdot (1 - (-1)) \cdot 1 = 0,2\), \(\Delta w_1 = 0,2\), \(\Delta w_2 = 0,1 \cdot 2 \cdot 0 = 0\). Aynı işlem sürdürülürse üçüncü epoch'un sonunda ağırlıklar \((0;\, 0,2;\, -0,4)\) olur; dördüncü epoch'ta hiç yanlış yapılmaz ve öğrenme biter.</p>
+</div>
+<div data-widget="perceptron"></div>
+<h2 id="converge">Ne zaman biter, ne zaman bitmez?</h2>
+<p>İki sınıf bir doğruyla (hiperdüzlemle) ayrılabiliyorsa veri <strong>doğrusal ayrılabilir</strong> (linearly separable) denir ve perceptron sonlu sayıda düzeltmeden sonra bir ayırıcı bulur. Ama yalnızca <em>bir</em> ayırıcı garanti edilir; hangisi olacağı başlangıç ağırlıklarına ve örneklerin sırasına bağlıdır, noktalara çok yakın geçen bir doğru da olabilir. En iyisini aramak <a href="svm.html">SVM'nin</a> işidir.</p>
+<p>Veri doğrusal ayrılabilir değilse algoritma hiçbir zaman durmaz: ağırlıkların her değerinde en az bir örnek yanlıştır ve düzeltilmesi başka birini bozar. En ünlü örnek XOR'dur. Bir an \(z > 0\) koşullarının sağlandığını varsayalım: \((1,0)\) için \(w_0 + w_1 > 0\) ve \((0,1)\) için \(w_0 + w_2 > 0\); toplarsak \(2w_0 + w_1 + w_2 > 0\). Öte yandan \((0,0)\) için \(w_0 \le 0\) ve \((1,1)\) için \(w_0 + w_1 + w_2 \le 0\); toplarsak \(2w_0 + w_1 + w_2 \le 0\). İki sonuç çelişir; böyle ağırlıklar yoktur. Çözüm, <a href="mlp-design.html">birden çok nöronu katmanlar hâlinde</a> kullanmaktır.</p>
+<h2 id="sigmoid">Basamak yerine sigmoid</h2>
+<ul><li><strong>Türevi vardır.</strong> Basamak fonksiyonu her yerde düzdür, türevi 0'dır (sıçrama noktasında tanımsızdır). Gradyan inişi “ağırlığı biraz artırırsam hata ne kadar değişir?” diye sorar; basamakta cevap hep “hiç” olur. Sigmoid her noktada bir eğime sahiptir.</li><li><strong>Ne kadar emin olduğunu söyler.</strong> Basamak yalnız evet ya da hayır der; sigmoid 0 ile 1 arasında, olasılık gibi yorumlanabilen bir değer verir.</li></ul>
+<p>Sigmoid aktivasyonlu, çapraz entropiyle eğitilen tek bir nöron, <a href="logistic-regression.html">lojistik regresyonun</a> kendisidir.</p>
+<div class="callout note" data-label="Hiperparametreler">
+<p>Öğrenme oranı, mini-batch büyüklüğü ve epoch sayısı. Epoch sayısı, veri ayrılabilir değilse eğitimin bir yerde durması için zorunludur.</p>
+</div>
+<div class="quiz" data-answer="3">
+<p>\(w = (0,1;\, 0,3;\, -0,2)\), \(\eta = 0,1\). Örnek \(x = (1, 1)\), \(y = -1\). Yeni \(w\) nedir?</p>
+<ol>
+<li data-why="z = 0,2 > 0 olduğu için tahmin +1; örnek yanlış bilindi.">\((0,1;\, 0,3;\, -0,2)\)</li>
+<li data-why="İşaret ters: y − ŷ = −2 olduğu için çıkarılır.">\((0,3;\, 0,5;\, 0)\)</li>
+<li>\((-0,1;\, 0,1;\, -0,4)\)</li>
+</ol>
+<div class="explain">\(z = 0,1 + 0,3 - 0,2 = 0,2\), \(\hat y = +1\). Her ağırlığa \(0,1 \cdot (-2) \cdot 1 = -0,2\) eklenir.</div>
+</div>
+<div data-widget="drill" data-topic="perceptron"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>\(w = (w_0, w_1, w_2) = (0,5, -1, 1)\), η = 0,5. (1, 1) → −1 örneğiyle bir güncelleme yapın. Aynı örneğe yeniden bakın: artık doğru mu? Tek güncelleme her zaman yeter mi?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>\(z = 0,5 - 1 + 1 = 0,5 > 0\) → +1, yanlış. \(\Delta w = 0,5 \cdot (-2) \cdot (1, 1, 1) = (-1, -1, -1)\); \(w = (-0,5, -2, 0)\). Yeni \(z = -2,5\) → −1, doğru. Her zaman yetmez: güncelleme z'yi \(2\eta\lVert x\rVert^2\) kadar (eğilim girdisi dâhil) kaydırır; z bundan büyükse örnek hâlâ yanlış kalır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Çizim</p>
+<p>\(w = (-3, 1, 1,5)\) perceptronunun karar doğrusunu çizin, eksenleri kestiği noktaları bulun, + tarafını gösterin. \(w\) iki katına çıkarılırsa çizim değişir mi?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>\(x_1 + 1,5x_2 = 3\): (3, 0) ve (0, 2). (0, 0) için \(z = -3 < 0\), orijin eksi taraftadır; + tarafı doğrunun üstü ve sağıdır, \((1, 1,5)\) oku o yöne bakar. İki katına çıkarmak denklemi değiştirmez: doğru da işaretler de aynı kalır.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

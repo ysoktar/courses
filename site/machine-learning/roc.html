@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eşik, ROC ve AUC · Yapay Öğrenme</title>
+<meta name="description" content="Eşiği değiştirince ne kazanır, ne kaybederiz?">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="roc">
+<main><div class="content">
+
+<h1>Eşik, ROC eğrisi ve AUC</h1>
+<p class="lead">Çoğu model doğrudan “spam” demez; “%72 olasılıkla spam” der. Kararı veren, bizim seçtiğimiz sınırdır: 0,5'in üstüne mi, 0,9'un üstüne mi spam diyeceğiz? Aynı model farklı sınırlarla çok farklı sonuçlar verir. ROC eğrisi bütün sınırları tek resimde gösterir.</p>
+<div class="callout goals"><ul>
+<li>Eşiği değiştirmenin TP, FP, hassasiyet ve geri çağırmaya etkisini söylemek</li>
+<li>Puan listesinden ROC eğrisini elle çizmek</li>
+<li>AUC'yi hesaplamak ve yorumlamak</li>
+</ul></div>
+<h2 id="threshold">Eşiği oynatmak</h2>
+<p>Model her örneğe bir puan (pozitif olma olasılığı) versin; puanı eşiğe eşit ya da eşikten büyük olanlara pozitif diyelim. Eşiği <em>düşürünce</em> daha çok örnek pozitif sayılır: yakalanan gerçek pozitifler (TP) artar, ama araya karışan negatifler (FP) de artar. Geri çağırma hiçbir zaman azalmaz; hassasiyet genellikle düşer. Eşiği yükseltmek tersini yapar.</p>
+<div data-widget="threshold" data-view="both"></div>
+<h2 id="curve">ROC eğrisi</h2>
+<p>ROC (Receiver Operating Characteristic) eğrisi, her eşik için iki oranı bir noktaya çevirir:</p>
+<div class="formula"><div class="formula-name">ROC'un eksenleri</div>
+\[\text{TPR} = \frac{TP}{TP + FN} \;(\text{dikey, geri çağırma}) \qquad \text{FPR} = \frac{FP}{FP + TN} \;(\text{yatay, yanlış alarm oranı})\]
+</div>
+<p>Eşik en yüksekken hiçbir şeye pozitif denmez: nokta \((0,0)\)'dadır. Eşik en düşükken her şeye pozitif denir: \((1,1)\). Aradaki eşikler bu iki köşeyi birleştiren eğriyi çizer. Hatasız bir model \((0,1)\) köşesinden geçer: hiçbir negatife dokunmadan bütün pozitifleri yakalar. Puanları rastgele veren bir model pozitif ve negatifleri aynı oranda yakaladığı için köşegen üzerinde kalır.</p>
+<div class="callout example" data-label="Sekiz örnekle elle çizim">
+<p>Puana göre sıralı örnekler: 0,95 (+), 0,85 (+), 0,70 (−), 0,65 (+), 0,50 (−), 0,40 (+), 0,30 (−), 0,10 (−). Dört pozitif, dört negatif var. Listeyi yukarıdan aşağı gezelim: her pozitifte \(\frac14\) <em>yukarı</em>, her negatifte \(\frac14\) <em>sağa</em> gideriz.</p>
+\[(0,0) \to (0,\tfrac14) \to (0,\tfrac24) \to (\tfrac14,\tfrac24) \to (\tfrac14,\tfrac34) \to (\tfrac24,\tfrac34) \to (\tfrac24,1) \to (\tfrac34,1) \to (1,1)\]
+</div>
+<h2 id="auc">AUC: eğrinin altındaki alan</h2>
+<p>İki modeli karşılaştırmak için eğrileri tek sayıya indiririz: altlarındaki alan. Yukarıdaki basamaklı eğride alan, her sağa adımda o andaki yükseklik × \(\frac14\)'tür: \(\frac14\left(\frac24 + \frac34 + 1 + 1\right) = \frac{13}{16} = 0,8125\).</p>
+<p>Bu sayının somut bir anlamı vardır: rastgele seçilen bir pozitif örneğin, rastgele seçilen bir negatiften <em>daha yüksek puan alma olasılığı</em>. Gerçekten de 4 × 4 = 16 pozitif–negatif çiftinin 13'ünde pozitif öndedir. Buradan uç değerler de anlaşılır: AUC = 1, her pozitifin her negatiften önde olduğu kusursuz sıralama; AUC = 0,5, yazı turadan farksız puanlama. 0,5'in altı ise puanların ters sıralandığını gösterir.</p>
+<p>AUC tek bir eşiğe bağlı olmadığı için, eşik henüz seçilmemişken modelleri karşılaştırmaya yarar. Ama modeli kullanırken yine bir eşik seçmek gerekir; bunu yanlış alarmın ve kaçırmanın maliyetine bakarak doğrulama verisinde yaparız. İki eğri birbirini kesiyorsa AUC'si büyük olan her eşikte daha iyi değildir: yalnız düşük yanlış alarm oranında çalışacaksanız eğrilerin sol tarafına bakın.</p>
+<div class="quiz" data-answer="2">
+<p>Bir modelin eşiğini 0,5'ten 0,3'e indirdiniz. Hangisi <em>kesinlikle</em> doğrudur?</p>
+<ol>
+<li data-why="Çoğunlukla düşer ama kesin değildir: yeni eklenenlerin hepsi pozitif olabilir.">Hassasiyet düşer.</li>
+<li>Geri çağırma azalmaz.</li>
+<li data-why="AUC bütün eşikler üzerinden hesaplanır; seçilen eşiğe bağlı değildir.">AUC değişir.</li>
+</ol>
+<div class="explain">Eşik düşünce eski pozitif tahminlerin hepsi pozitif kalır, bazıları eklenir. TP azalamaz, paydadaki TP + FN ise sabittir.</div>
+</div>
+<div data-widget="drill" data-topic="roc"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Çizim</p>
+<p>Beş örnek puana göre sıralı: + − + + −. ROC eğrisini çizin, altındaki alanı hem dikdörtgenlerle hem çift sayarak bulun.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>3 pozitif, 2 negatif: \((0,0) \to (0, \frac13) \to (\frac12, \frac13) \to (\frac12, 1) \to (1, 1)\). Alan \(\frac12 \cdot \frac13 + \frac12 \cdot 1 = \frac23\). Çiftler: ilk negatifin önünde 1, ikincinin önünde 3 pozitif var; \(4/6 = \frac23\).</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>İki modelin ROC eğrisi kesişiyor. A, FPR 0,1'in solunda daha yüksek; B, sağında daha yüksek ve AUC'si daha büyük. Yalnız çok emin olunca işlem yapan bir dolandırıcılık ekibi hangisini seçmeli?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>A'yı. Ekip düşük FPR bölgesinde çalışır; orada A aynı yanlış alarmla daha çok dolandırıcılık yakalar. AUC bütün eşiklerin ortalamasıdır ve ekibin hiç kullanmayacağı bölgeyi de sayar.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

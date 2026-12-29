@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hipotezler ve Find-S · Yapay Öğrenme</title>
+<meta name="description" content="Evet/hayır örneklerinden bir kuralı en özelden başlayarak genişletmek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="find-s">
+<main><div class="content">
+
+<h1>Hipotezler ve Find-S</h1>
+<p class="lead">Deniz bazı günler bisiklete biniyor, bazı günler binmiyor. Birkaç günün havasına bakarak “Deniz hangi günlerde biner?” sorusuna bir kural bulabilir miyiz? Bu küçük soru, öğrenmenin aslında olası kurallar arasında bir <em>arama</em> olduğunu gösterir.</p>
+<div class="callout goals"><ul>
+<li>Bir kavramı evet/hayır fonksiyonu, hipotezi de koşullar listesi olarak yazmak</li>
+<li>Örnek ve hipotez uzaylarının büyüklüğünü saymak</li>
+<li>Find-S algoritmasını elle uygulamak ve sınırlarını söylemek</li>
+</ul></div>
+<h2 id="concept">Kavram ve hipotez</h2>
+<p>Bir <strong>kavram</strong> (concept), büyük bir kümenin içinden bazı elemanları seçer: “kuş” kavramı hayvanlar içinden kuşları seçer. Bunu her elemana 1 (evet) ya da 0 (hayır) diyen bir \(c(x)\) fonksiyonu gibi düşünebiliriz. <strong>Kavram öğrenme</strong>, evet ve hayır diye etiketlenmiş birkaç örnekten bu fonksiyonu bulmaya çalışmaktır. Bizim örneğimizde her gün dört öznitelikle anlatılıyor:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Gün</th><th>Hava</th><th>Sıcaklık</th><th>Rüzgâr</th><th>Yol</th><th>Bisiklet</th></tr></thead><tbody><tr><td>1</td><td>açık</td><td>ılık</td><td>zayıf</td><td>kuru</td><td>evet</td></tr><tr><td>2</td><td>açık</td><td>ılık</td><td>güçlü</td><td>kuru</td><td>evet</td></tr><tr><td>3</td><td>yağmurlu</td><td>soğuk</td><td>güçlü</td><td>ıslak</td><td>hayır</td></tr><tr><td>4</td><td>açık</td><td>ılık</td><td>güçlü</td><td>ıslak</td><td>evet</td></tr></tbody></table></div>
+<p>Aradığımız kuralın biçimini de seçmemiz gerekir. En basit seçim, koşulları “ve” ile bağlamaktır. Bir <strong>hipotez</strong> (hypothesis) her öznitelik için bir koşul içerir ve koşul üç şeyden biri olabilir:</p>
+<ul><li>belirli bir değer: Yol = kuru</li><li>“?”: bu özniteliğin değeri ne olursa olsun kabul</li><li>“∅”: hiçbir değer kabul değil</li></ul>
+<p>Örneğin ⟨açık, ?, ?, kuru⟩ hipotezi “hava açık <em>ve</em> yol kuru ise biner, sıcaklık ve rüzgâr fark etmez” demektir. ⟨?, ?, ?, ?⟩ her güne evet der; içinde ∅ bulunan bir hipotez ise hiçbir güne evet demez, çünkü o koşulu hiçbir gün sağlayamaz.</p>
+<h2 id="count">Arama uzayı ne kadar büyük?</h2>
+<p>Hava 3, öteki öznitelikler 2'şer değer alıyor. Buna göre:</p>
+<ul><li><strong>Farklı günler:</strong> \(3 \cdot 2 \cdot 2 \cdot 2 = 24\).</li><li><strong>Yazılışı farklı hipotezler:</strong> her öznitelikte kendi değerlerine “?” ve “∅” eklenir: \(5 \cdot 4 \cdot 4 \cdot 4 = 320\).</li><li><strong>Anlamı farklı hipotezler:</strong> içinde en az bir ∅ olan hipotezlerin hepsi aynı şeyi söyler (“hiçbir gün”), bu yüzden tek hipotez sayılır. ∅'siz olanlar \(4 \cdot 3 \cdot 3 \cdot 3 = 108\) tanedir. Toplam \(1 + 108 = 109\).</li></ul>
+<p>Öğrenme, bu 109 kural içinden örneklere uyanı aramaktır. Burada hepsini tek tek denemek mümkündür; ama öznitelik sayısı arttıkça uzay katlanarak büyür. O yüzden aramayı düzenleyecek bir sıraya ihtiyaç duyarız.</p>
+<h2 id="order">Genelden özele sıralama</h2>
+<p>\(h_2\) hipotezi, \(h_1\)'in evet dediği her örneğe evet diyorsa \(h_2\), \(h_1\)'den <strong>daha geneldir</strong> (ya da ona eşittir):</p>
+<div class="formula"><div class="formula-name">Daha genel olma</div>
+\[h_2 \ge_g h_1 \iff \forall x:\; h_1(x) = 1 \Rightarrow h_2(x) = 1\]
+</div>
+<p>⟨açık, ?, ?, ?⟩, ⟨açık, ılık, ?, ?⟩'den daha geneldir: ikincisi bir koşul fazla istediği için daha az güne evet der. Her iki hipotez karşılaştırılamaz: ⟨açık, ?, ?, ?⟩ ile ⟨?, ılık, ?, ?⟩ içinde hiçbiri ötekini kapsamaz (açık ve soğuk bir güne yalnız birincisi, bulutlu ve ılık bir güne yalnız ikincisi evet der). Bu yüzden buna <em>kısmi</em> sıralama denir.</p>
+<h2 id="find-s">Find-S algoritması</h2>
+<p>Find-S en özel hipotezden, yani “hiçbir güne evet deme”den başlar ve yalnız mecbur kaldıkça genişler. Olumlu bir örnek geldiğinde, hipotezin bu örneği reddetmesine yol açan her koşulu, örneği kabul edecek <em>en küçük</em> değişiklikle gevşetir. Olumsuz örneklerde hiçbir şey yapmaz.</p>
+<div class="callout example" data-label="Tablodaki dört gün">
+<ol><li>Başlangıç: \(h = \) ⟨∅, ∅, ∅, ∅⟩.</li><li>1. gün (evet): hiçbir koşul sağlanmıyor. ∅'den sonraki en küçük genişletme, günün kendi değeridir: ⟨açık, ılık, zayıf, kuru⟩.</li><li>2. gün (evet): yalnız rüzgâr uymuyor. “zayıf” ile “güçlü”yü birlikte kabul eden tek koşul “?”: ⟨açık, ılık, ?, kuru⟩.</li><li>3. gün (hayır): atlanır, hipotez değişmez. Zaten bu güne “hayır” diyor.</li><li>4. gün (evet): yol uymuyor, “?” olur: ⟨açık, ılık, ?, ?⟩.</li></ol>
+<p>Sonuç: “Deniz, hava açık ve ılıksa biner.”</p>
+</div>
+<p>Olumsuz örneklere bakmamak ilk anda hata gibi görünür. Gerekçesi şudur: gerçek kavramın hipotez uzayımızda bulunduğunu ve verinin hatasız olduğunu varsayalım. \(h\), olumlu örnekleri kapsayan <em>en özel</em> hipotezdir; gerçek kavram da bu örnekleri kapsadığı için \(h\) kadar ya da ondan daha geneldir. Gerçek kavram olumsuz örneği kapsamıyorsa, ondan daha dar olan \(h\) de kapsamaz. Demek ki bu iki varsayım altında olumsuz örnek hiçbir zaman \(h\)'yi değiştirmezdi.</p>
+<h2 id="limits">Find-S'in eksikleri</h2>
+<ul><li><strong>Tek cevap verir ve başka cevap olup olmadığını söylemez.</strong> Yukarıdaki dört güne ⟨açık, ?, ?, ?⟩ de tam olarak uyar; Find-S bize bunu bildirmez.</li><li><strong>En özel hipotezi seçmesinin bir gerekçesi yoktur.</strong> En genel ya da ortadaki bir hipotez daha iyi olabilirdi.</li><li><strong>Hatalı veriyi fark etmez.</strong> Yanlışlıkla “evet” yazılmış tek bir gün hipotezi gereğinden çok genişletir. Olumsuz örneklere bakmadığı için de ortaya çıkan çelişkiyi göremez.</li></ul>
+<p>İlk eksiği gidermenin yolu, tek bir hipotez yerine veriye uyan <em>bütün</em> hipotezleri tutmaktır. <a href="version-space.html">Sürüm uzayı</a> bunu yapar.</p>
+<div class="quiz" data-answer="2">
+<p>Beşinci gün olarak (açık, soğuk, zayıf, kuru, <strong>evet</strong>) gelirse Find-S'in hipotezi ne olur?</p>
+<ol>
+<li data-why="Bu hipotez yeni güne hayır der, çünkü gün soğuk.">⟨açık, ılık, ?, ?⟩</li>
+<li>⟨açık, ?, ?, ?⟩</li>
+<li data-why="Hava bütün olumlu günlerde açık; o koşulu gevşetmek için neden yok.">⟨?, ?, ?, ?⟩</li>
+</ol>
+<div class="explain">Yalnız sıcaklık koşulu sağlanmıyor. “ılık” ile “soğuk”u birlikte kabul eden en küçük genişletme “?”dir; diğer koşullar kalır.</div>
+</div>
+<div data-widget="drill" data-topic="find-s"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Öznitelikler: kapak (sert, yumuşak), tür (roman, şiir, tarih), boy (cep, büyük). Artı: (sert, roman, cep), (yumuşak, roman, cep). Eksi: (sert, tarih, cep). Find-S'in her örnekten sonraki hipotezini yazın ve sonucu cümleyle söyleyin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Başlangıç ⟨∅, ∅, ∅⟩ → ⟨sert, roman, cep⟩ → kapak değiştiği için ⟨?, roman, cep⟩. Eksi örnek atlanır (hipotez ona zaten hayır diyor). Sonuç: “cep boy romanları seviyor, kapak önemli değil”.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bir öğrenci eksi örnekte de genelleştirme yapıp yukarıdaki soruda ⟨?, ?, cep⟩ buluyor. Hatası ne; bu hipotez hangi örneği yanlış sınıflandırır?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Find-S yalnız artı örneği kapsamak için genişler. Eksi örneği kapsayacak kadar genişleten hipotez (sert, tarih, cep) için de “evet” der, yani eksi örneği yanlış sınıflandırır.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

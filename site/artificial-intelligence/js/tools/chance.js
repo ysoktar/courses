@@ -2,7 +2,7 @@
 import { h, t, tool, choice, select, slider, stats, button, chart, fix, show } from "../../../shared/js/ui.js";
 import { stepper } from "../../../shared/js/stepper.js";
 import * as P from "../lib/chance.js";
-import { fmt, area, s, say, table } from "./drawing.js";
+import { fmt, area, s, say, table } from "../../../shared/js/drawing.js";
 
 const pct = (x, d = 1) => t(`%${fix(100 * x, d)}`, `${fix(100 * x, d)}%`), f3 = (x) => fix(x, 3), yes = t("var", "yes"), no = t("yok", "no");
 export const JOINT = { vars: [t("Yağmur", "Rain"), t("Trafik", "Traffic"), t("Geç", "Late")], rows: [[[yes, yes, yes], 0.14], [[yes, yes, no], 0.07], [[yes, no, yes], 0.02], [[yes, no, no], 0.07], [[no, yes, yes], 0.12], [[no, yes, no], 0.16], [[no, no, yes], 0.04], [[no, no, no], 0.38]] };

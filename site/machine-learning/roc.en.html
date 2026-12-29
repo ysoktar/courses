@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threshold, ROC and AUC · Machine Learning</title>
+<meta name="description" content="What is gained and what is lost when the threshold moves.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="roc">
+<main><div class="content">
+
+<h1>Threshold, ROC curve and AUC</h1>
+<p class="lead">Most models do not simply say “spam”; they say “spam with probability 72%”. The decision is made by a limit we choose: do we call it spam above 0.5 or above 0.9? The same model gives very different results with different limits. The ROC curve shows all limits in one picture.</p>
+<div class="callout goals"><ul>
+<li>say how moving the threshold affects TP, FP, precision and recall</li>
+<li>draw a ROC curve by hand from a list of scores</li>
+<li>compute and interpret the AUC</li>
+</ul></div>
+<h2 id="threshold">Moving the threshold</h2>
+<p>Let the model give every instance a score (its probability of being positive), and call those positive whose score reaches the threshold. When we <em>lower</em> the threshold, more instances count as positive: more real positives are caught (TP), but more negatives slip in as well (FP). Recall never falls; precision usually does. Raising the threshold does the opposite.</p>
+<div data-widget="threshold" data-view="both"></div>
+<h2 id="curve">The ROC curve</h2>
+<p>The ROC (Receiver Operating Characteristic) curve turns two rates into one point for every threshold:</p>
+<div class="formula"><div class="formula-name">The axes of ROC</div>
+\[\text{TPR} = \frac{TP}{TP + FN} \;(\text{vertical, recall}) \qquad \text{FPR} = \frac{FP}{FP + TN} \;(\text{horizontal, false alarm rate})\]
+</div>
+<p>At the highest threshold nothing is called positive: the point is \((0,0)\). At the lowest everything is: \((1,1)\). The thresholds in between draw the curve that joins these corners. A model without errors passes through the corner \((0,1)\): it catches all positives without touching a negative. A model that gives random scores catches positives and negatives at the same rate and stays on the diagonal.</p>
+<div class="callout example" data-label="Drawing by hand with eight instances">
+<p>The instances sorted by score: 0.95 (+), 0.85 (+), 0.70 (−), 0.65 (+), 0.50 (−), 0.40 (+), 0.30 (−), 0.10 (−). There are four positives and four negatives. Walk down the list: at every positive we go \(\frac14\) <em>up</em>, at every negative \(\frac14\) <em>right</em>.</p>
+\[(0,0) \to (0,\tfrac14) \to (0,\tfrac24) \to (\tfrac14,\tfrac24) \to (\tfrac14,\tfrac34) \to (\tfrac24,\tfrac34) \to (\tfrac24,1) \to (\tfrac34,1) \to (1,1)\]
+</div>
+<h2 id="auc">AUC: the area under the curve</h2>
+<p>To compare two models we reduce their curves to one number: the area under them. In the staircase above, each step to the right adds the current height × \(\frac14\): \(\frac14\left(\frac24 + \frac34 + 1 + 1\right) = \frac{13}{16} = 0.8125\).</p>
+<p>This number has a concrete meaning: the <em>probability that a randomly chosen positive gets a higher score</em> than a randomly chosen negative. Indeed, in 13 of the 4 × 4 = 16 positive–negative pairs the positive is ahead. This explains the extremes too: AUC = 1 is a perfect ranking with every positive ahead of every negative; AUC = 0.5 is no better than tossing a coin. Below 0.5 the scores are ranked the wrong way round.</p>
+<p>As the AUC does not depend on one threshold, it is useful for comparing models before a threshold has been chosen. To use the model we still have to choose one; we do so on validation data, weighing the cost of a false alarm against that of a miss. If two curves cross, the one with the larger AUC is not better at every threshold: if you will only work at a low false alarm rate, look at the left part of the curves.</p>
+<div class="quiz" data-answer="2">
+<p>You lower the threshold of a model from 0.5 to 0.3. Which statement is <em>certainly</em> true?</p>
+<ol>
+<li data-why="It usually does, but not certainly: all the newly added ones may be positives.">Precision falls.</li>
+<li>Recall does not fall.</li>
+<li data-why="The AUC is computed over all thresholds and does not depend on the chosen one.">The AUC changes.</li>
+</ol>
+<div class="explain">When the threshold falls, all former positive predictions stay positive and some are added. TP cannot fall, and TP + FN in the denominator is fixed.</div>
+</div>
+<div data-widget="drill" data-topic="roc"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>Five examples ranked by score: + − + + −. Draw the ROC curve and find the area under it, both with rectangles and by counting pairs.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>3 positives, 2 negatives: \((0,0) \to (0, \frac13) \to (\frac12, \frac13) \to (\frac12, 1) \to (1, 1)\). The area is \(\frac12 \cdot \frac13 + \frac12 \cdot 1 = \frac23\). Pairs: 1 positive is ahead of the first negative, 3 ahead of the second; \(4/6 = \frac23\).</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>The ROC curves of two models cross. A is higher to the left of FPR 0.1; B is higher to the right and has the larger AUC. Which should a fraud team choose that acts only when it is very sure?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>A. The team works in the region of low FPR, and there A catches more fraud for the same number of false alarms. The AUC averages over all thresholds and includes a region the team will never use.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

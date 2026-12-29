@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budama · Yapay Öğrenme</title>
+<meta name="description" content="Ağacın gürültüyü ezberlemesini erken durarak ya da budayarak önlemek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pruning">
+<main><div class="content">
+
+<h1>Budama</h1>
+<p class="lead">Bir karar ağacını durdurmazsak her yaprakta tek bir eğitim örneği kalana kadar büyür. O zaman eğitim hatası sıfır olur, ama ağacın alt dalları genel bir kuralı değil, tek tek kişileri anlatır. Budama, bu dalları kesip ağacı veriye göre doğru büyüklükte bırakma işidir.</p>
+<div class="callout goals"><ul>
+<li>Ön budama ile son budamayı karşılaştırmak</li>
+<li>Maliyet–karmaşıklık ölçüsüyle bir alt ağacı seçmek</li>
+<li>Ağacın hiperparametrelerinin yanlılık ve varyansa etkisini söylemek</li>
+</ul></div>
+<div data-widget="regtree"></div>
+<h2 id="pre">Ön budama: erken durmak</h2>
+<p>Ağacı büyütürken bir kural koyup dururuz: en büyük derinlik, bir düğümü bölmek için gereken en az örnek sayısı, ya da bölünmenin sağlaması gereken en az iyileşme. Ucuzdur, çünkü büyük ağaç hiç kurulmaz.</p>
+<p>Zayıf yanı, ileriyi görememesidir. XOR düzenini düşünün: karenin sol alt ve sağ üst köşesi A, öteki iki köşe B. Yatay ya da dikey ilk bölünme iki tarafta da yarı yarıya A ve B bırakır; kazanç sıfırdır ve ön budama “buradan bir şey çıkmaz” diyerek durur. Oysa bir adım daha atılsa dört saf bölge oluşurdu.</p>
+<h2 id="post">Son budama: büyütüp geri kesmek</h2>
+<p>Bu yüzden daha yaygın yol, ağacı önce büyütmek, sonra işe yaramayan dalları kesmektir. En basit biçimi şudur: alttan başlayarak her iç düğüm için “bunu yaprak yapsam doğrulama hatası artar mı?” diye sorulur; artmıyorsa alt ağaç silinir.</p>
+<p><strong>Maliyet–karmaşıklık budaması</strong> (cost complexity ya da weakest link pruning) kesilecek dalları daha düzenli seçer. Her alt ağaca hem hatası hem büyüklüğü için bir maliyet yazılır:</p>
+<div class="formula"><div class="formula-name">Maliyet–karmaşıklık</div>
+\[R_\alpha(T) = R(T) + \alpha\,|T|\]
+<p>Burada \(R(T)\) eğitim hatası (regresyonda RSS), \(|T|\) yaprak sayısı, \(\alpha \ge 0\) ise yaprak başına cezadır.</p>
+</div>
+<div class="callout example" data-label="Dört aday ağaç">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yaprak sayısı</th><th>Eğitim hatası (yanlış örnek)</th><th>α = 0</th><th>α = 1</th><th>α = 2</th><th>α = 8</th></tr></thead><tbody><tr><td>8</td><td>2</td><td><strong>2</strong></td><td>10</td><td>18</td><td>66</td></tr><tr><td>5</td><td>4</td><td>4</td><td><strong>9</strong></td><td>14</td><td>44</td></tr><tr><td>3</td><td>7</td><td>7</td><td>10</td><td><strong>13</strong></td><td>31</td></tr><tr><td>1</td><td>20</td><td>20</td><td>21</td><td>22</td><td><strong>28</strong></td></tr></tbody></table></div>
+<p>α = 0 iken yaprak bedavadır, en büyük ağaç kazanır. α büyüdükçe, sağladığı iyileşme cezasını karşılamayan dallar sırayla kesilir; sonunda yalnız kök kalır. Ağaçlar iç içe geçmiş bir dizi oluşturduğu için hepsini bir kerede elde etmek kolaydır.</p>
+</div>
+<p>α bir hiperparametredir ve çapraz doğrulamayla seçilir: her katta büyük ağaç kurulur, her α için budanır ve ayrılan katta ölçülür; ortalama hatası en küçük olan α ile bütün veride kurulan ağaç budanır.</p>
+<h2 id="hyper">Hiperparametreler ve etkileri</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Artarsa</th><th>Ağaç</th><th>Yanlılık</th><th>Varyans</th><th>Aşırı öğrenme</th></tr></thead><tbody><tr><td>En büyük derinlik</td><td>büyür</td><td>↓</td><td>↑</td><td>daha olası</td></tr><tr><td>Bölmek için en az örnek sayısı</td><td>küçülür</td><td>↑</td><td>↓</td><td>daha az olası</td></tr><tr><td>Budama cezası α</td><td>küçülür</td><td>↑</td><td>↓</td><td>daha az olası</td></tr></tbody></table></div>
+<div class="quiz" data-answer="3">
+<p>Ağaçların hatası ve yaprak sayısı: (hata 3, 7 yaprak), (hata 8, 2 yaprak). Hangi α değerinden sonra küçük ağaç seçilir?</p>
+<ol>
+<li data-why="3 + 3,5 = 6,5 ve 8 + 1 = 9: büyük ağaç hâlâ daha ucuz.">0,5</li>
+<li data-why="Hatalar arasındaki farktır; yaprak farkına bölmek gerekir.">5</li>
+<li>1</li>
+</ol>
+<div class="explain">Eşitlik \(3 + 7\alpha = 8 + 2\alpha\) denkleminde, \(\alpha = 5/5 = 1\)'dedir.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Bir ağacın budama adımları: 9 yaprak hata 2, 5 yaprak hata 6, 2 yaprak hata 15, 1 yaprak hata 30. \(\text{hata} + \alpha \cdot \text{yaprak}\) ölçüsünde 5 yapraklı ağacın en iyi olduğu α aralığını bulun.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>9 yapraktan iyi olması için \(6 + 5\alpha \le 2 + 9\alpha\) → \(\alpha \ge 1\). 2 yapraktan iyi olması için \(6 + 5\alpha \le 15 + 2\alpha\) → \(\alpha \le 3\). 1 yaprağa karşı \(6 + 5\alpha \le 30 + \alpha\) → \(\alpha \le 6\). Aralık <strong>\(1 \le \alpha \le 3\)</strong>. α, bir yaprağın karşılığında istenen en az hata azalmasıdır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Erken durdurmak (önceden budama) yerine ağacı büyütüp sonra budamak neden bazen daha iyidir? XOR verisini düşünün.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>XOR'da ilk soru hiçbir şey kazandırmaz (iki kol da yarı yarıya), ama ikinci sorudan sonra her yaprak saftır. “Kazanç azsa dur” kuralı ilk adımda durur ve bu ağacı hiç bulamaz. Sonradan budama, ağacın tamamını görüp yalnız işe yaramayan dalları keser; bedeli daha çok hesaptır.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

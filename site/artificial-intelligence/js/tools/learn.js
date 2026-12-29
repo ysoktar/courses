@@ -3,7 +3,7 @@ import { h, t, tool, choice, slider, stats, button, chart, fix, sample, show } f
 import { stepper } from "../../../shared/js/stepper.js";
 import * as L from "../lib/learn.js";
 import { seeded } from "../lib/chance.js";
-import { fmt, check, s, say, table, treeSvg } from "./drawing.js";
+import { fmt, check, s, say, table, treeSvg } from "../../../shared/js/drawing.js";
 
 const f3 = (x) => fix(x, 3), A = "#2f7fc4", B = "#d2662b";
 /** The picture of points on a square: 0 … 10 both ways. onPick(x, y); under: marks behind the points */

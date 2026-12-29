@@ -2,7 +2,7 @@
 import { h, t, tool, choice, select, stats, button, field, show } from "../../../shared/js/ui.js";
 import { stepper } from "../../../shared/js/stepper.js";
 import * as C from "../lib/csp.js";
-import { area, s, say, table } from "./drawing.js";
+import { area, s, say, table } from "../../../shared/js/drawing.js";
 
 const COLOURS = [[t("K", "R"), t("kırmızı", "red"), "#d2473f"], [t("Y", "G"), t("yeşil", "green"), "#3c9a55"], [t("M", "B"), t("mavi", "blue"), "#3a78c9"], [t("S", "Y"), t("sarı", "yellow"), "#c99a14"]];
 export const MAPS = {

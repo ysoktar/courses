@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entropi, Gini ve bilgi kazancı · Yapay Öğrenme</title>
+<meta name="description" content="Bir sorunun belirsizliği ne kadar azalttığını ölçmek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="entropy">
+<main><div class="content">
+
+<h1>Entropi, Gini ve bilgi kazancı</h1>
+<p class="lead">“Aklımdan bir hayvan tuttum” oyununda iyi oyuncu ilk soruda “zürafa mı?” diye sormaz; “memeli mi?” diye sorar. Çünkü ikinci soru, cevabı ne olursa olsun olasılıkların çoğunu eler. Karar ağacı da her adımda böyle bir soru seçmek zorundadır. Bunun için “belirsizlik ne kadar azaldı?” sorusunu sayıya çevirmemiz gerekir.</p>
+<div class="callout goals"><ul>
+<li>Bir grubun entropisini ve Gini indeksini hesaplamak</li>
+<li>Bir bölünmenin bilgi kazancını bulmak ve öznitelikleri karşılaştırmak</li>
+<li>Neden sınıflandırma hatası yerine bu ölçülerin kullanıldığını açıklamak</li>
+</ul></div>
+<h2 id="impurity">Karışıklığı ölçmek</h2>
+<p>Bir torbada yalnız kırmızı toplar varsa çekeceğiniz topun rengini bilirsiniz; torba <strong>saftır</strong> (pure). Yarısı kırmızı yarısı mavi ise hiçbir şey bilmezsiniz. Aradaki durumlar için, torba safken 0, en karışıkken en büyük olan bir ölçü istiyoruz.</p>
+<div class="formula"><div class="formula-name">Entropi ve Gini indeksi (\(p_i\): i. sınıfın oranı)</div>
+\[H = -\sum_i p_i \log_2 p_i \qquad\qquad G = \sum_i p_i(1 - p_i) = 1 - \sum_i p_i^2\]
+</div>
+<p><strong>Entropi</strong> (entropy) bit cinsinden ölçülür: ortalama olarak kaç evet/hayır sorusuyla cevabı öğrenebiliriz? Hilesiz bir para için \(H = -\frac12\log_2\frac12 - \frac12\log_2\frac12 = 1\) bit. %99 tura gelen hileli bir para için \(H \approx 0,08\) bit: sonucu zaten tahmin edebildiğimiz için bize söylenmesi pek değerli değildir. Tek sınıflı bir grupta \(H = 0\)'dır (\(0 \cdot \log_2 0\) sıfır sayılır).</p>
+<p><strong>Gini indeksi</strong> başka bir soruya cevap verir: gruptan rastgele bir örnek çekip ona, yine gruptaki oranlara göre rastgele bir etiket versek yanılma olasılığımız nedir? İki sınıfta en büyük değeri 0,5'tir.</p>
+<div class="callout example" data-label="10 meyve: 6 elma, 3 armut, 1 ayva">
+\[G = 0,6 \cdot 0,4 + 0,3 \cdot 0,7 + 0,1 \cdot 0,9 = 0,24 + 0,21 + 0,09 = 0,54\]
+\[H = -0,6\log_2 0,6 - 0,3\log_2 0,3 - 0,1\log_2 0,1 = 0,442 + 0,521 + 0,332 = 1,295 \text{ bit}\]
+<p>Üç sınıf olduğu için entropi 1'i aşabildi; \(m\) sınıfta en büyük değeri \(\log_2 m\)'dir.</p>
+</div>
+<div class="callout note" data-label="Hesap makinesinde log₂">
+<p>\(\log_2 x = \frac{\ln x}{\ln 2} = \frac{\log_{10} x}{0,30103}\). Sık kullanılan iki sınıflı değerler: \(H(\frac13) = 0,918\), \(H(\frac14) = 0,811\), \(H(\frac25) = 0,971\), \(H(\frac15) = 0,722\).</p>
+</div>
+<h2 id="gain">Bilgi kazancı</h2>
+<p>Bir öznitelik \(A\), \(D\) grubunu değerlerine göre \(D_1, \dots, D_v\) alt gruplarına böler. Bölündükten sonra kalan belirsizlik, alt grupların entropilerinin <em>büyüklükleriyle ağırlıklı</em> ortalamasıdır; iki örneklik saf bir grup, seksen örneklik karışık bir grubun yanında az sayılmalıdır. <strong>Bilgi kazancı</strong> (information gain), önce ile sonra arasındaki farktır:</p>
+<div class="formula"><div class="formula-name">Bilgi kazancı</div>
+\[H_A(D) = \sum_{j=1}^{v} \frac{|D_j|}{|D|}\, H(D_j) \qquad \text{kazanç}(D, A) = H(D) - H_A(D)\]
+</div>
+<div class="callout example" data-label="Hangi müşteri aboneliğini iptal eder?">
+<p>12 müşterinin 6'sı iptal etmiş, 6'sı kalmış: \(H(D) = 1\). İki öznitelik için tablo:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Bölünme</th><th>İptal</th><th>Kalır</th><th>H</th></tr></thead><tbody><tr><td>Şikâyet = var</td><td>4</td><td>0</td><td>0</td></tr><tr><td>Şikâyet = yok</td><td>2</td><td>6</td><td>0,811</td></tr><tr><td>Sözleşme = aylık</td><td>5</td><td>2</td><td>0,863</td></tr><tr><td>Sözleşme = yıllık</td><td>1</td><td>4</td><td>0,722</td></tr></tbody></table></div>
+\[\text{kazanç(Şikâyet)} = 1 - \left(\tfrac{4}{12}\cdot 0 + \tfrac{8}{12}\cdot 0,811\right) = 1 - 0,541 = 0,459\]
+\[\text{kazanç(Sözleşme)} = 1 - \left(\tfrac{7}{12}\cdot 0,863 + \tfrac{5}{12}\cdot 0,722\right) = 1 - 0,804 = 0,196\]
+<p>Şikâyet, belirsizliği daha çok azaltır; ilk soru o olmalıdır. Bunun nedeni tabloda da görünür: şikâyeti olan dört müşterinin hepsi iptal etmiştir.</p>
+</div>
+<div data-widget="impurity"></div>
+<h2 id="why-not-error">Neden doğrudan hata oranı değil?</h2>
+<p>Bölünmeyi “kaç örnek yanlış sınıfa düşer?” diye ölçmek akla daha yakın görünebilir. Sorun, bu ölçünün yeterince duyarlı olmamasıdır. 40 A ve 40 B'den oluşan bir grubu iki yoldan bölelim:</p>
+<ul><li>1. bölünme: (30 A, 10 B) ve (10 A, 30 B). Yanlış: 10 + 10 = 20.</li><li>2. bölünme: (20 A, 40 B) ve (20 A, 0 B). Yanlış: 20 + 0 = 20.</li></ul>
+<p>Hata oranı ikisini eşit görür. Oysa ikinci bölünme 20 örneklik saf bir grup ayırmıştır; o kol bitmiştir. Gini birinci bölünmeye 0,375, ikinciye 0,333 verir ve ikincisini seçer; entropi de aynı kararı verir. Gini ile entropi uygulamada hemen hemen aynı ağacı kurar; Gini logaritma gerektirmediği için biraz daha hızlıdır.</p>
+<div class="quiz" data-answer="1">
+<p>16 örneğin 8'i +, 8'i −. Bir öznitelik bunları (4+, 4−) ve (4+, 4−) olarak bölüyor. Bilgi kazancı kaçtır?</p>
+<ol>
+<li>0</li>
+<li data-why="Alt gruplar da yarı yarıya: belirsizlik hiç azalmadı.">0,5</li>
+<li data-why="Bu, alt gruplar tamamen saf olsaydı doğru olurdu.">1</li>
+</ol>
+<div class="explain">Bölünmeden önce de sonra da entropi 1 bittir. Soruyu sormak sınıf hakkında hiçbir şey öğretmemiştir.</div>
+</div>
+<div data-widget="drill" data-topic="entropy"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>12 örnekten 6'sı evet. Soru A kolları (4, 0), (1, 3), (1, 3) diye üçe; soru B (5, 1), (1, 5) diye ikiye ayırıyor. Hangi soru daha çok bilgi kazandırır?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Kök \(H = 1\). A: saf kol 0, ötekiler 0,811'er; kalan \(\frac{8}{12} \cdot 0,811 = 0,541\), kazanç <strong>0,459</strong>. B: her kol \(H(1/6) \approx 0,650\), kazanç 0,350. A daha iyi.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Müşteri numarası neden en yüksek bilgi kazancını verir ve neden yine de kötü bir sorudur?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Her müşterinin numarası ayrı olduğundan her kolda tek örnek kalır; hepsi saftır, entropi 0'a iner. Ama yeni bir müşterinin numarası ağaçta hiç yoktur: soru hiçbir kural öğretmemiştir. Çok değerli özniteliklerin bu avantajını kazanç oranı gibi düzeltmeler azaltır; kimlik sütunları ise baştan çıkarılır.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

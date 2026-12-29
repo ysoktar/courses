@@ -1,7 +1,7 @@
 // Fuzzy sets, a fan controller by Mamdani and Sugeno, and certainty factors.
 import { h, t, tool, choice, slider, stats, chart, fix, sample, show } from "../../../shared/js/ui.js";
 import * as F from "../lib/fuzzy.js";
-import { fmt, s, say, table } from "./drawing.js";
+import { fmt, s, say, table } from "../../../shared/js/drawing.js";
 
 const HUE = ["#2f7fc4", "#3c9a55", "#c0392b"], T = t("sıcaklık", "temperature"), H = t("nem", "humidity"), V = t("fan", "fan");
 export const SETS = {

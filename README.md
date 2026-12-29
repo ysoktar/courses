@@ -109,5 +109,5 @@ The first five courses were merged from five repositories, at these commits; the
 [parallel-computing](https://github.com/ysoktar/parallel-computing) `8753b99`,
 [machine-learning](https://github.com/ysoktar/machine-learning) `058b5a5`,
 [spanish](https://github.com/ysoktar/spanish) `03ea126`.
-Pages kept their names and progress its storage keys. All of it lives on `ysoktar.github.io`, so what readers did on the old
+Machine Learning was rewritten later, so its pages have new names; the other pages kept theirs and progress its storage keys. All of it lives on `ysoktar.github.io`, so what readers did on the old
 sites carries over.

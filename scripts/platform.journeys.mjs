@@ -69,7 +69,7 @@ export default {
   async "renamed pages forward, other addresses get a helpful page"(open) {
     const page = await open("machine-learning/index.html", {}, /404/);
     await page.goto(new URL("deneme-final.en.html", page.url()).href);
-    await page.waitForURL(/exam-final\.en\.html#deneme-finali$/);
+    await page.waitForURL(/mock-exams\.en\.html#final$/);
     await page.goto(new URL("../parallel-computing/en/final-calc.html", page.url()).href);
     await page.waitForURL(/parallel-computing\/en\/calculations\.html$/);
   },

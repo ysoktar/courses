@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Büyük durum uzayları ve DQN · Yapay Öğrenme</title>
+<meta name="description" content="Tablo yerine öznitelik ya da sinir ağı; Double DQN ve ödül hilesi.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="deep-rl">
+<main><div class="content">
+
+<h1>Tablodan ağa: DQN</h1>
+<p class="lead">Q-öğrenme her durum–eylem çifti için bir sayı tutar. 5 × 5'lik bir labirentte bu 100 sayıdır. 84 × 84 gri pikselli bir oyun ekranında ise olası durumların sayısı evrendeki atomlardan çoktur; tabloyu ne doldurabilir ne saklayabiliriz. Çözüm, tablonun yerine onu <em>tahmin eden</em> bir fonksiyon koymaktır.</p>
+<div class="callout goals"><ul>
+<li>Özniteliklerle ve ağla Q yaklaştırmanın gereğini açıklamak</li>
+<li>DQN'in Q-öğrenmeden farklarını ve tekrar belleğini anlatmak</li>
+<li>Double DQN'in hangi soruna çare olduğunu söylemek</li>
+</ul></div>
+<h2 id="features">Durumlar arasında genelleme</h2>
+<p>Tablo, birbirine çok benzeyen iki durumu tamamen yabancı sayar: hayaletin bir kare sağda olduğu durumu hiç yaşamadıysa onun hakkında hiçbir şey bilmez. Oysa birkaç durumdan öğrendiğimizi benzerlerine taşımak isteriz. İlk yol, durumu sayılarla betimlemektir: en yakın hayalete uzaklık, en yakın yeme uzaklık, tünelde olup olmadığı. Sonra Q bir ağırlıklı toplam olarak yazılır:</p>
+<div class="formula"><div class="formula-name">Öznitelikli doğrusal Q</div>
+\[Q(s,a) = w_1 f_1(s,a) + \dots + w_n f_n(s,a) \qquad w_i \leftarrow w_i + \alpha\,[\,\text{örnek} - Q(s,a)\,]\,f_i(s,a)\]
+</div>
+<p>Bütün deneyim birkaç ağırlıkta özetlenir. Zayıf yanı: öznitelikleri aynı olan iki durumun gerçek değeri çok farklı olabilir ve model bunu göremez.</p>
+<h2 id="dqn">Derin Q-ağı</h2>
+<p><strong>DQN</strong> (deep Q-network) öznitelikleri de kendisi öğrenir. Girdisi durumdur (örneğin son dört oyun karesi, bir <a href="cnn.html">CNN'den</a> geçer), çıkışında her eylem için bir Q değeri vardır. Böylece tek bir ileri geçiş bütün eylemleri puanlar. Ağ, regresyondaki gibi eğitilir; “etiket” Q-öğrenmenin örneğidir:</p>
+\[L = \big(\,r + \gamma \max_{a'} Q(s', a') - Q(s, a)\,\big)^2\]
+<p><strong>Tekrar belleği</strong> (replay buffer): yaşanan geçişler \((s, a, r, s')\) büyük bir bellekte saklanır ve ağ buradan rastgele çekilen mini-batch'lerle eğitilir. İki nedeni vardır. Art arda gelen kareler birbirine çok benzer; yalnız onlarla eğitilen ağ son gördüklerine uyup eskileri unutur, rastgele çekmek bu bağı koparır. Ayrıca her deneyim bir kez kullanılıp atılmak yerine defalarca işe yarar.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Q-öğrenme</th><th>DQN</th></tr></thead><tbody><tr><td>Q nerede?</td><td>tabloda</td><td>ağın ağırlıklarında</td></tr><tr><td>Hiç görülmemiş durum</td><td>bilgi yok</td><td>benzerlerinden tahmin</td></tr><tr><td>Uygun olduğu yer</td><td>az sayıda ayrık durum</td><td>görüntü gibi çok büyük durum uzayları</td></tr><tr><td>Güvence</td><td>koşulları sağlanırsa en iyiye yakınsar</td><td>yok; eğitim kararsız olabilir</td></tr></tbody></table></div>
+<h2 id="problems">Zorlukları</h2>
+<ul><li>Çok veri ve hesap ister; bir oyunu insan düzeyinde oynamak için haftalarca oyun süresine denk deneyim gerekebilir.</li><li>Çıkışında eylem başına bir nöron olduğu için ayrık eylemler içindir; “direksiyonu 12,7° çevir” gibi sürekli eylemlerde doğrudan kullanılamaz.</li><li><strong>Hareketli hedef:</strong> etiketin içinde ağın kendi tahmini vardır. Ağ her güncellendiğinde hedef de kayar ve eğitim salınabilir.</li><li><strong>Fazla iyimserlik:</strong> tahminlerde gürültü vardır ve max alınca yukarı doğru yanılanlar seçilir. Üç eylemin gerçek değeri de 5 iken tahminler 4,6, 5,1, 5,8 ise max 5.8 verir. Bu fazlalık güncellemelerle önceki durumlara da yayılır.</li></ul>
+<h2 id="double">Double DQN</h2>
+<p>Fazla iyimserliğin nedeni, aynı ağın hem en iyi eylemi <em>seçmesi</em> hem de ona <em>değer biçmesidir</em>: yanlışlıkla yüksek görünen eylem hem seçilir hem de o yüksek değeriyle kullanılır. <strong>Double DQN</strong> bu iki işi ayırır. Eylemi Q-ağı seçer, değerini <strong>hedef ağ</strong> (target network) söyler; hedef ağ, Q-ağının arada bir güncellenen eski bir kopyasıdır.</p>
+\[\text{hedef} = r + \gamma\, Q_{\text{hedef ağ}}\big(s',\; \arg\max_{a'} Q(s', a')\big)\]
+<p>İki ağın aynı eylemde aynı yönde yanılması daha az olasıdır. Hedef ağ seyrek değiştiği için hareketli hedef sorunu da hafifler.</p>
+<h2 id="policy">Politikayı doğrudan aramak</h2>
+<p>Q değerlerinin doğru olması değil, <em>sıralarının</em> doğru olması gerekir: 100 ve 90 yerine 3 ve 2 tahmin eden ağ da aynı eylemi seçer. <strong>Politika tabanlı</strong> yöntemler değerleri atlayıp politikanın parametrelerini doğrudan toplam ödülü artıracak biçimde değiştirir. En basiti, her ağırlığı biraz oynatıp politikanın iyileşip iyileşmediğine bakmaktır; her deneme çok sayıda bölüm oynamayı gerektirdiği için ağırlık çoksa pahalıdır. Üstünlükleri: sürekli eylemlere uygundur, olasılıklı politika öğrenebilir (taş–kâğıt–makasta kesin bir politika hemen yenilir). Zayıflığı: yerel en iyilere takılabilir ve verideki bilginin çoğunu kullanmaz.</p>
+<div class="quiz" data-answer="2">
+<p>Tekrar belleği olmadan, yalnız son geçişle eğitilen bir DQN neden kararsız olur?</p>
+<ol>
+<li data-why="Ödül her geçişte bellidir.">Ödül hesaplanamadığı için</li>
+<li>Art arda gelen örnekler birbirine çok benzediği için</li>
+<li data-why="Bellek ağın boyutunu değiştirmez.">Ağ çok küçük olduğu için</li>
+</ol>
+<div class="explain">Etmen beş dakika boyunca ekranın solundaysa ağ yalnız sol tarafı görür ve sağ taraf için öğrendiklerini bozar. Bellekten rastgele çekmek örnekleri karıştırır.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Tekrar belleği olmadan DQN, oyunun son bölümünü öğrenirken ilk bölümünü unutabilir. Neden? Bellekten rastgele çekmek iki sorunu nasıl birden çözer?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Art arda gelen deneyimler birbirine çok benzer; ağ yalnız onlara uyacak biçimde değişir ve ortak ağırlıklar eski durumların Q değerlerini de bozar. Rastgele çekilen bir grup, oyunun her yerinden örnek içerir (benzerlik kırılır) ve her deneyim birden çok kez kullanılır (veri boşa gitmez).</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Bir etmenin durumu 6 sayı, eylemleri 4 tane. Küçük bir DQN'nin katmanlarını, bir geçiş (s, a, r, s′) için hedefi ve kaybı yazın. Çıkışta neden softmax kullanılmaz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>6 → 64 ReLU → 64 ReLU → 4 (aktivasyonsuz). Hedef \(y = r + \gamma\max_{a'} Q_{\text{hedef ağ}}(s', a')\); kayıp \((y - Q(s, a))^2\), yalnız yapılan eylemin çıkışında; öteki üç çıkış hakkında bilgi yoktur. Çıkışlar olasılık değil, beklenen toplam ödüldür: eksi de büyük de olabilir ve toplamları 1 olmak zorunda değildir.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

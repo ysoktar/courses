@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ağı eğitmek · Yapay Öğrenme</title>
+<meta name="description" content="Kaybolan gradyan, erken durdurma, dropout, batch normalization, eniyileyiciler.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="training">
+<main><div class="content">
+
+<h1>Ağı eğitmek</h1>
+<p class="lead">Geri yayılım bize gradyanı verir, ama derin bir ağı gerçekten eğitmek için bu yetmez. Gradyan ilk katmanlara ulaşmadan sönebilir, ağ eğitim verisini ezberleyebilir ya da kayıp bir türlü inmeyebilir. Bu sayfa her soruna karşı kullanılan yöntemi, nedenini söyleyerek anlatır.</p>
+<div class="callout goals"><ul>
+<li>Kaybolan gradyanın nedenini ve çarelerini açıklamak</li>
+<li>Erken durdurma, dropout ve batch normalization'ı uygulamak</li>
+<li>Bir MLP'nin hiperparametrelerinin yanlılık ve varyansa etkisini söylemek</li>
+</ul></div>
+<h2 id="vanishing">Kaybolan gradyan</h2>
+<p>Geri geçişte hata, her katmanda aktivasyonun türeviyle çarpılır. Sigmoid'in türevi en çok 0,25'tir (\(z = 0\)'da), çoğu yerde daha küçüktür. Ağırlıklar 1 civarındaysa 5 katman geriye giderken gradyan en iyi durumda \(0,25^5 \approx 0,001\), 10 katmanda \(0,25^{10} \approx 10^{-6}\) ile çarpılmış olur. Çıkışa yakın katmanlar öğrenirken girişe yakın katmanlar neredeyse başlangıçtaki rastgele değerlerinde kalır. Bu, ilk katmanların çıkardığı öznitelikler kötüyse sonrakilerin de düzelemeyeceği anlamına gelir. Soruna <strong>kaybolan gradyan</strong> (vanishing gradient) denir.</p>
+<p>Çareler:</p><ul><li>Gizli katmanlarda <strong>ReLU</strong> kullanmak: artı tarafta türevi 1'dir, çarpım küçülmez.</li><li><strong>Batch normalization</strong>: toplamları sigmoid ya da tanh'ın düz olmayan orta bölgesinde tutar.</li><li><strong>Kısa yol bağlantıları</strong> (skip connection, ResNet): bir katmanın girdisini çıktısına ekler; gradyan bu yoldan küçülmeden geri döner.</li><li>Dizilerde <a href="lstm.html">LSTM</a>.</li></ul>
+<h2 id="early">Erken durdurma</h2>
+<p>Eğitim ilerledikçe eğitim kaybı hep azalır. Doğrulama kaybı ise önce azalır, bir yerden sonra artmaya başlar: ağ artık genel örüntüyü değil, eğitim örneklerinin ayrıntılarını öğreniyordur. <strong>Erken durdurma</strong> (early stopping) tam bu noktayı yakalar:</p>
+<ol><li>Her epoch'un sonunda doğrulama kaybını ölç.</li><li>Şimdiye kadarki en iyi değerse ağırlıkları kaydet.</li><li>Belirlenen sayıda epoch (sabır, <strong>patience</strong>) boyunca iyileşme olmazsa dur.</li><li>Kaydedilen en iyi ağırlıklara dön.</li></ol>
+<p>Sabır gereklidir, çünkü doğrulama kaybı dalgalanır; ilk artışta durursak bir sonraki epoch'taki iyileşmeyi kaçırabiliriz. Yararı iki yönlüdür: aşırı öğrenmeyi önler ve epoch sayısını önceden tahmin etme derdini, gereksiz eğitim süresiyle birlikte ortadan kaldırır.</p>
+<div data-widget="earlystop"></div>
+<h2 id="dropout">Dropout</h2>
+<p><strong>Dropout</strong> katmanı, her eğitim adımında nöronların her birini \(p\) olasılıkla geçici olarak kapatır (çıktısını 0 yapar). \(p = 0,5\) ve 100 nöronda her adımda yaklaşık 50 nöron çalışır, bir sonraki adımda başka bir 50. Bir nöron, belirli bir komşusunun hep yanında olacağına güvenemez; bu yüzden tek başına da işe yarayan öznitelikler öğrenir. Sonuç, birbirinden farklı çok sayıda küçük ağın ortalamasını almaya benzer ve <a href="bagging.html">bagging</a> gibi varyansı düşürür.</p>
+<p>Tahmin yaparken hiçbir nöron kapatılmaz. Toplamların eğitimdekiyle aynı büyüklükte kalması için, eğitimde açık kalan çıktılar \(\frac{1}{1-p}\) ile çarpılır (\(p = 0,5\) için iki katı).</p>
+<h2 id="batchnorm">Batch normalization</h2>
+<p>Girdileri ölçeklemenin eğitimi hızlandırdığını <a href="scaling.html">görmüştük</a>. Ama ikinci katmanın girdisi, birinci katmanın çıktısıdır ve ağırlıklar değiştikçe onun ortalaması ve yayılımı da kayar. <strong>Batch normalization</strong> aynı ölçeklemeyi ağın içinde yapar: her mini-batch'te bir nöronun aktivasyondan önceki toplamlarının ortalaması çıkarılır, standart sapmasına bölünür; sonra ağın öğrendiği iki sayıyla yeniden ölçeklenip kaydırılır:</p>
+\[\hat z = \frac{z - \mu_{\text{batch}}}{\sqrt{\sigma^2_{\text{batch}} + \epsilon}} \qquad z' = \gamma\hat z + \beta\]
+<p>\(\gamma\) ve \(\beta\), normalleştirme bir yerde zararlıysa ağın onu geri alabilmesini sağlar. Tahmin yaparken tek bir örneğin ortalaması anlamsız olduğundan eğitim boyunca biriktirilen ortalama ve varyans kullanılır. Yararları: gradyanlar daha kararlı olur, daha büyük öğrenme oranı kullanılabilir, başlangıç ağırlıklarına bağımlılık azalır.</p>
+<h2 id="optimizers">Eniyileyiciler</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yöntem</th><th>Mini-batch gradyan inişine ne ekler?</th></tr></thead><tbody><tr><td>Momentum</td><td>Önceki güncellemenin bir kısmını sürdürür: \(v \leftarrow \beta v + \nabla L\), \(w \leftarrow w - \eta v\). Dar bir vadide yan duvarlar arasındaki zikzaklar birbirini götürür, dibe doğru hız birikir.</td></tr><tr><td>Adagrad</td><td>Her ağırlığa kendi öğrenme oranını verir; çok güncellenen ağırlığın oranı küçülür. Oran sürekli azaldığı için uzun eğitimde durabilir.</td></tr><tr><td>RMSProp</td><td>Adagrad'ın düzeltilmiş hâli: bütün geçmiş yerine yalnız yakın geçmişteki gradyanların büyüklüğüne bakar.</td></tr><tr><td>Adam</td><td>Momentum ile RMSProp'u birleştirir. Çoğu projede ilk denenen seçenektir.</td></tr></tbody></table></div>
+<h2 id="hyper">Hiperparametreler</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Artarsa</th><th>Yanlılık</th><th>Varyans</th><th>Neden?</th></tr></thead><tbody><tr><td>Epoch sayısı</td><td>↓</td><td>↑</td><td>ağ eğitim verisine daha çok uyar</td></tr><tr><td>Gizli katman sayısı</td><td>↓</td><td>↑</td><td>daha karmaşık fonksiyonlar kurulabilir</td></tr><tr><td>Gizli katman büyüklüğü</td><td>↓</td><td>↑</td><td>parametre sayısı artar</td></tr><tr><td>Dropout olasılığı p</td><td>↑</td><td>↓</td><td>her adımda daha küçük bir ağ çalışır</td></tr></tbody></table></div>
+<p>Bütün eğitim şöyle özetlenir: veriyi üçe böl; küçük rastgele ağırlıklarla başla; eğitim kümesinde mini-batch'lerle güncelle; doğrulama kümesiyle erken durdur; farklı hiperparametrelerle yinele; seçilen ağı test kümesinde bir kez ölç.</p>
+<div class="quiz" data-answer="3">
+<p>Eğitim kaybı sürekli düşerken doğrulama kaybı 12. epoch'tan beri artıyor. Hangisi bu soruna çare <em>değildir</em>?</p>
+<ol>
+<li data-why="Erken durdurmanın yaptığı tam budur.">12. epoch'taki ağırlıklara dönmek</li>
+<li data-why="Varyansı düşürür, aşırı öğrenmeye karşı işe yarar.">Dropout eklemek</li>
+<li>Gizli katmanlara nöron eklemek</li>
+</ol>
+<div class="explain">Durum aşırı öğrenmedir. Nöron eklemek ağın ezberleme gücünü artırır ve arayı daha da açar.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>Epoch 1–8'de doğrulama kaybı: 0,80, 0,61, 0,50, 0,47, 0,49, 0,46, 0,48, 0,52. Sabır 1, 2 ve 3 iken eğitim nerede durur, hangi ağırlıklar kalır? Sabrı 1 seçmenin sakıncası ne?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Sabır 1: 5. epoch'ta durur, 4'ünkiler kalır (0,47). Sabır 2: 5'te bir kez kötüleşir, 6'da 0,46 ile yeni en iyi; 7 ve 8 kötü, 8'de durur, 6'nınkiler kalır. Sabır 3: 8'de henüz iki kötü epoch var, eğitim sürer; en iyi şimdilik 6. Sabır 1, eğrinin küçük bir dalgasında erken durup daha iyi olan 6. epoch'u kaçırır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Dropout açıkken eğitim kaybı bazen doğrulama kaybından <em>yüksek</em> çıkar. Bu bir hata mıdır?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Değildir. Eğitim kaybı nöronların bir kısmı kapalıyken, doğrulama kaybı bütün ağ açıkken ölçülür; ilki daha zayıf bir ağın kaybıdır. Eğitim kaybı epoch boyunca ortalanıp doğrulama epoch'un sonunda ölçülüyorsa bu da aynı yöne iter.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

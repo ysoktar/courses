@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veri türleri ve kodlama · Yapay Öğrenme</title>
+<meta name="description" content="Sayısal, sıralı ve sırasız veri; one-hot kodlama ne zaman gerekir?">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="data-types">
+<main><div class="content">
+
+<h1>Veri türleri ve kodlama</h1>
+<p class="lead">Öğrenme algoritmaları yalnız sayılarla çalışır. “Meslek = öğretmen” bilgisini bir sayıya çevirmek zorundayız; ama yanlış çevirirsek modele veride olmayan bir bilgi, örneğin “mühendis, öğretmenden büyüktür” bilgisini vermiş oluruz.</p>
+<div class="callout goals"><ul>
+<li>Sayısal, sıralı ve sırasız veriyi ayırt etmek</li>
+<li>Tamsayı, one-hot ve ikili kodlamayı karşılaştırıp doğru olanı seçmek</li>
+<li>Sıralı akan veriyi (metin, ses, zaman serisi) tanımak</li>
+</ul></div>
+<h2 id="types">Aralarında ne tür bir ilişki var?</h2>
+<p>Bir öznitelikle ne yapabileceğimizi, değerleri arasında hangi işlemlerin anlamlı olduğu belirler. Aşağıdaki tabloda her satır, bir üsttekine bir anlam daha ekler:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Tür</th><th>Örnek</th><th>Anlamlı olan</th><th>Anlamsız olan</th></tr></thead><tbody><tr><td>Sırasız (nominal)</td><td>meslek, şehir, kan grubu</td><td>aynı mı, farklı mı?</td><td>öğretmen &lt; mühendis</td></tr><tr><td>Sıralı (ordinal)</td><td>küçük / orta / büyük beden</td><td>büyüktür, küçüktür</td><td>“orta ile büyük arası, küçük ile orta arasına eşittir”</td></tr><tr><td>Sayısal, farkları anlamlı</td><td>sıcaklık (°C)</td><td>20°, 10°'den 10 derece sıcaktır</td><td>20°, 10°'nin iki katı sıcaktır</td></tr><tr><td>Sayısal, oranları anlamlı</td><td>ağırlık, gelir</td><td>100 kg, 50 kg'ın iki katıdır</td><td>–</td></tr></tbody></table></div>
+<p>Santigrat derecede oranın anlamsız olmasının nedeni, 0'ın “sıcaklık yok” demek olmamasıdır; başlangıç noktası keyfî seçilmiştir. Ağırlıkta ise 0 gerçekten “hiç” demektir. Sayısal veri ayrıca <strong>sürekli</strong> (boy: 171,3 cm) ya da <strong>kesikli</strong> (çocuk sayısı: 2) olabilir.</p>
+<p>Bir özniteliğin sıralı olup olmadığı bazen kullanım amacına bağlıdır. Hayvan türü tek başına sırasızdır; ama problem “ne kadar yem gerekir?” ise fare &lt; tavşan &lt; at sıralaması anlam kazanır ve bu bilgiyi modele vermek işimizi kolaylaştırır.</p>
+<h2 id="encoding">Kategorileri sayıya çevirmek</h2>
+<p><strong>Sıralı</strong> veride kategorilere sırayı koruyan sayılar vermek yeterlidir: küçük = 1, orta = 2, büyük = 3. Model “büyük, ortadan büyüktür” bilgisini bu sayılardan okur ve bu bilgi doğrudur.</p>
+<p><strong>Sırasız</strong> veride aynı şeyi yaparsak sorun çıkar. Şehirleri Ankara = 1, Bursa = 2, Çorum = 3 diye kodlayalım. Uzaklığa bakan bir model için Ankara ile Çorum'un farkı 2, Ankara ile Bursa'nınki 1 olur; üstelik Ankara ile Çorum'un ortalaması Bursa çıkar. Bunların hiçbiri veride yoktur, kodlama uydurmuştur.</p>
+<p>Çözüm <strong>one-hot kodlamadır</strong> (one-hot encoding): her kategoriye ayrı bir sütun açılır, örneğin ait olduğu sütuna 1, ötekilere 0 yazılır.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Şehir</th><th>Tamsayı</th><th>One-hot</th><th>İkili (binary)</th></tr></thead><tbody><tr><td>Ankara</td><td>1</td><td>1 0 0 0</td><td>0 0</td></tr><tr><td>Bursa</td><td>2</td><td>0 1 0 0</td><td>0 1</td></tr><tr><td>Çorum</td><td>3</td><td>0 0 1 0</td><td>1 0</td></tr><tr><td>Denizli</td><td>4</td><td>0 0 0 1</td><td>1 1</td></tr></tbody></table></div>
+<p>One-hot kodlamada her iki şehir arasındaki uzaklık aynıdır: vektörler iki yerde ayrılır, uzaklık \(\sqrt{1^2 + 1^2} = \sqrt 2\)'dir. Böylece hiçbir şehir ötekine “daha yakın” görünmez. Bedeli sütun sayısıdır: \(m\) kategori \(m\) sütun demektir.</p>
+<p><strong>İkili kodlama</strong> (binary encoding), kategorinin sıra numarasını ikilik tabanda yazar ve yalnız \(\lceil\log_2 m\rceil\) sütun kullanır: 1000 kategori için one-hot 1000, ikili kodlama 10 sütun ister. Ama eşit uzaklık kaybolur: tabloda Ankara (00) ile Denizli (11) iki yerde, Ankara ile Bursa (01) bir yerde ayrılır. Üstelik ikinci sütun Bursa ile Denizli'yi, aralarında hiçbir ortaklık yokken, aynı değerle gösterir. Bu yüzden sırasız veride varsayılan seçim one-hot'tır; kategori sayısı çok büyükse ikili kodlama ya da <a href="word-embeddings.html">öğrenilen gömmeler</a> düşünülür.</p>
+<div class="callout key" data-label="One-hot vektörler nerelerde kullanılır?">
+<ul><li><strong>Girişte:</strong> sırasız öznitelikleri modele vermek için.</li><li><strong>Çıkışta:</strong> çok sınıflı sınıflandırmada doğru cevabı yazmak için. Üç sınıf varsa ağın üç çıkışı olur ve “köpek” etiketi (0, 1, 0) diye yazılır. Ağın verdiği olasılıklar bu vektörle karşılaştırılır (<a href="mlp.html#softmax">softmax</a>).</li></ul>
+</div>
+<h2 id="sequential">Sırası önemli olan veri</h2>
+<p>Müşteri tablosunun satırlarını karıştırırsanız hiçbir şey kaybolmaz. Bir cümlenin kelimelerini karıştırırsanız anlam bozulur. İkincisine <strong>sıralı akan</strong> (sequential) veri denir. <strong>Zaman serisi</strong> bunun özel bir hâlidir: ölçümler eşit zaman aralıklarıyla gelir (her saatin sıcaklığı). Bir web sitesindeki tıklamalar sıralıdır ama aralıkları eşit olmadığı için zaman serisi değildir. Bir zaman serisinin ortalaması ve değişkenliği zamanla değişmiyorsa <strong>durağan</strong> (stationary) denir; yıldan yıla artan satışlar durağan değildir.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Veri</th><th>Sırası önemli mi?</th><th>Değerleri</th><th>Nasıl sayıya çevrilir?</th></tr></thead><tbody><tr><td>Zaman serisi</td><td>evet</td><td>sayısal</td><td>ölçümün kendisi</td></tr><tr><td>Metin</td><td>evet</td><td>kategorik (kelimeler)</td><td>one-hot ya da kelime gömmesi</td></tr><tr><td>Ses</td><td>evet</td><td>sayısal</td><td>saniyede binlerce genlik ölçümü</td></tr><tr><td>Görüntü</td><td>zamanda sıra yok</td><td>sayısal</td><td>her piksel için kırmızı, yeşil, mavi: yükseklik × genişlik × 3</td></tr><tr><td>Video</td><td>evet</td><td>sayısal</td><td>art arda görüntüler</td></tr></tbody></table></div>
+<h2 id="features">Öznitelik seçimi göreve bağlıdır</h2>
+<p>Aynı nesne sayısız yolla sayıya çevrilebilir. Bir insanı [göz sayısı, yürüyebilir, uçabilir] = [2, 1, 0] diye yazarsak, canlıların türünü ayırmak için iyi bir tanım yapmış oluruz; ama aynı vektör bir insanın kredi borcunu ödeyip ödemeyeceği hakkında hiçbir şey söylemez, çünkü bütün başvuranlarda aynıdır. Göreve uygun öznitelik bulma işine <strong>öznitelik mühendisliği</strong> (feature engineering) denir ve klasik yöntemlerde başarıyı çoğu zaman algoritma seçiminden daha çok etkiler.</p>
+<div data-widget="buckets" data-set="datatypes"></div>
+<div class="quiz" data-answer="3">
+<p>Öğrenim durumu (ilkokul, lise, üniversite, doktora) bir gelir tahmin modeline nasıl verilmelidir?</p>
+<ol>
+<li data-why="Çalışır, ama aralarındaki sırayı atmış olursunuz.">Mutlaka one-hot, çünkü kategoriktir</li>
+<li data-why="Sütun azaltır, ama sırayı da eşit uzaklığı da korumaz.">İkili kodlamayla</li>
+<li>Sırayı koruyan sayılarla: 1, 2, 3, 4</li>
+</ol>
+<div class="explain">Bu veri sıralıdır ve sıra, gelirle ilişkili gerçek bir bilgidir. Sayılar bu bilgiyi tek sütunda taşır.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Bir ikinci el araç tablosu: marka (15 değer), yakıt (benzin, dizel, elektrik), hasar durumu (yok, hafif, ağır), kilometre, vites (otomatik mi?). Her sütunu nasıl kodlarsınız, toplam kaç sütun olur?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Marka: one-hot, 15. Yakıt: one-hot, 3. Hasar: sıralı, 0/1/2 ile 1 sütun. Kilometre: sayı, 1 (ölçeklenir). Vites: 0/1, 1 sütun. Toplam <strong>21</strong>. Hasarda 0/1/2 yazmak “ağır hasar hafifin iki katıdır” varsayımını da getirir; bu doğru gelmiyorsa o da one-hot yapılır (23 sütun).</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bir tabloda telefon alan kodlarının (212, 312, 232) ortalaması alınıp eksik hücrelere yazılmış. Neyi yanlış yapmışlar, ne yapılmalıydı?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Alan kodu rakamla yazılsa da bir addır; ortalaması (252) hiçbir şehrin kodu olmayabilir ve bir anlam taşımaz. Eksik yere en sık görülen değer ya da “bilinmiyor” diye ayrı bir kategori konur, sonra one-hot kodlanır.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

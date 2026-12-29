@@ -3,7 +3,7 @@ import { h, t, tool, choice, select, slider, stats, button, show } from "../../.
 import { stepper } from "../../../shared/js/stepper.js";
 import * as S from "../lib/search.js";
 import { seeded } from "../lib/chance.js";
-import { fmt, area, check, chips, s, say, table, treeSvg } from "./drawing.js";
+import { fmt, area, check, chips, s, say, table, treeSvg } from "../../../shared/js/drawing.js";
 
 export const METHODS = [["breadth", t("Genişlik", "Breadth")], ["depth", t("Derinlik", "Depth")], ["uniform", t("Eşit masraf", "Uniform cost")], ["greedy", t("Açgözlü", "Greedy")], ["astar", "A*"]];
 const n1 = (x) => (Number.isInteger(x) ? String(x) : fmt(x, 3));

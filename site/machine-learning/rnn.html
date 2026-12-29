@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yinelemeli ağlar · Yapay Öğrenme</title>
+<meta name="description" content="Gizli durum, zamanda geri yayılım ve patlayan gradyanı kırpmak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="rnn">
+<main><div class="content">
+
+<h1>Yinelemeli ağlar</h1>
+<p class="lead">“Film fena değildi” cümlesini anlamak için “değildi” kelimesine geldiğinizde “fena”yı hatırlamanız gerekir. MLP her girdiyi tek başına görür ve boyutunun sabit olmasını ister; oysa cümleler farklı uzunluktadır ve anlam sıradadır. Yinelemeli ağlar (RNN), okuduklarının özetini bir sonraki adıma taşıyarak bu sorunu çözer.</p>
+<div class="callout goals"><ul>
+<li>Gizli durumun geçmiş bilgisini nasıl taşıdığını göstermek</li>
+<li>Zamanda geri yayılımı (BPTT) sıradan geri yayılımla karşılaştırmak</li>
+<li>Gradyan kırpmayı ve çift yönlü RNN'i açıklamak</li>
+</ul></div>
+<h2 id="cell">Gizli durum</h2>
+<div class="formula"><div class="formula-name">Yalın (vanilla) RNN hücresi</div>
+\[h_t = \tanh(W_x x_t + W_h h_{t-1}) \qquad y_t = \text{softmax}(W_y h_t)\]
+</div>
+<p><strong>Gizli durum</strong> \(h_t\) iki şeyden hesaplanır: o andaki girdi \(x_t\) ve bir önceki gizli durum \(h_{t-1}\). \(h_{t-1}\) de kendinden öncekini içerdiği için \(h_t\), ilk adımdan bu yana görülen her şeyin sıkıştırılmış bir özetidir. Buna ağın belleği denebilir.</p>
+<figure class="draw">
+<svg viewBox="0 0 600 215" role="img" aria-label="Zamanda açılmış bir RNN"><defs><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--text-2)"/></marker></defs><rect x="18" y="80" width="74" height="46" rx="9" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.5"/><text x="55" y="108" text-anchor="middle" font-weight="650">h</text><path d="M75 78C75 34 35 34 35 76" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><text x="55" y="40" text-anchor="middle" class="mut">Wₕ</text><text x="55" y="200" text-anchor="middle">x</text><path d="M55 184L55 130" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><text x="132" y="110" text-anchor="middle" style="font-size:24px">=</text><path d="M160 103L196 103" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><text x="176" y="93" text-anchor="middle" class="mut">h₀</text><rect x="200" y="80" width="74" height="46" rx="9" fill="var(--accent-wash)" stroke="var(--border-strong)" stroke-width="1.5"/><text x="237" y="108" text-anchor="middle" font-weight="650">h₁</text><text x="237" y="200" text-anchor="middle">x₁</text><path d="M237 184L237 130" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><path d="M237 78L237 38" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><text x="237" y="28" text-anchor="middle">y₁</text><text x="247" y="162" text-anchor="start" class="mut">Wₓ</text><text x="247" y="62" text-anchor="start" class="mut">W<tspan dy="3" font-size="9">y</tspan></text><path d="M276 103L336 103" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><text x="306" y="93" text-anchor="middle" class="mut">Wₕ</text><rect x="340" y="80" width="74" height="46" rx="9" fill="var(--accent-wash)" stroke="var(--border-strong)" stroke-width="1.5"/><text x="377" y="108" text-anchor="middle" font-weight="650">h₂</text><text x="377" y="200" text-anchor="middle">x₂</text><path d="M377 184L377 130" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><path d="M377 78L377 38" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><text x="377" y="28" text-anchor="middle">y₂</text><text x="387" y="162" text-anchor="start" class="mut">Wₓ</text><text x="387" y="62" text-anchor="start" class="mut">W<tspan dy="3" font-size="9">y</tspan></text><path d="M416 103L476 103" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><text x="446" y="93" text-anchor="middle" class="mut">Wₕ</text><rect x="480" y="80" width="74" height="46" rx="9" fill="var(--accent-wash)" stroke="var(--border-strong)" stroke-width="1.5"/><text x="517" y="108" text-anchor="middle" font-weight="650">h₃</text><text x="517" y="200" text-anchor="middle">x₃</text><path d="M517 184L517 130" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><path d="M517 78L517 38" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/><text x="517" y="28" text-anchor="middle">y₃</text><text x="527" y="162" text-anchor="start" class="mut">Wₓ</text><text x="527" y="62" text-anchor="start" class="mut">W<tspan dy="3" font-size="9">y</tspan></text><path d="M556 103L588 103" stroke="var(--text-2)" stroke-width="1.6" fill="none" marker-end="url(#m3)"/></svg>
+<figcaption>Solda ağın kendisi, sağda aynı ağın üç adımı. Bütün adımlarda aynı üç matris kullanılır.</figcaption>
+</figure>
+<div class="callout example" data-label="Tek sayılık bir bellek">
+<p>\(W_x = 1\), \(W_h = 0,5\), \(h_0 = 0\) ve girdi \(1, 0, 0\) olsun.</p>
+\[h_1 = \tanh(1) = 0,762 \qquad h_2 = \tanh(0,5 \cdot 0,762) = 0,363 \qquad h_3 = \tanh(0,5 \cdot 0,363) = 0,180\]
+<p>İkinci ve üçüncü girdi 0 olduğu hâlde durum 0 değildir: ağ, başta bir 1 gördüğünü hâlâ hatırlıyor. Ama iz her adımda yarıdan fazla siliniyor; bu, birazdan göreceğimiz sorunun kendisidir.</p>
+</div>
+<p>\(W_x\), \(W_h\) ve \(W_y\) <strong>bütün adımlarda aynıdır</strong>. Bu paylaşım sayesinde ağ her uzunlukta diziyi işler, parametre sayısı dizinin uzunluğuyla artmaz ve “dün” kelimesinin anlamını hangi sırada gelirse gelsin bir kez öğrenir. Zaman serisi tahmininde ve dil işlemede MLP yerine RNN seçmemizin nedenleri bunlardır.</p>
+<h2 id="shapes">Girdi ve çıktı biçimleri</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Biçim</th><th>Örnek</th><th>Nasıl?</th></tr></thead><tbody><tr><td>çok → bir</td><td>yorumun olumlu olup olmadığı</td><td>son gizli durum (ya da hepsinin ortalaması) sınıflandırıcıya gider</td></tr><tr><td>bir → çok</td><td>resme başlık yazmak</td><td>CNN vektörü ilk durum olur, her üretilen kelime sonraki girdi</td></tr><tr><td>çok → çok, eşit</td><td>her kelimenin türünü bulmak</td><td>her adımda bir çıktı</td></tr><tr><td>çok → çok, farklı</td><td>çeviri</td><td>kodlayıcı RNN okur, çözücü RNN yazar (seq2seq)</td></tr></tbody></table></div>
+<h2 id="bptt">Zamanda geri yayılım</h2>
+<p>RNN'i eğitmek için döngü <strong>açılır</strong> (unfolding): 20 adımlık bir dizi için hücrenin 20 kopyası yan yana dizilir. Bu, 20 katmanlı sıradan bir ileri beslemeli ağdır; tek farkı bütün katmanların <em>aynı ağırlıkları</em> kullanmasıdır. İleri geçişte her adımın kaybı hesaplanıp toplanır, geri geçişte gradyan son adımdan ilk adıma doğru akar. Her kopya, paylaşılan ağırlık için ayrı bir gradyan üretir; bunlar <strong>toplanır</strong> (ya da ortalanır) ve ağırlık bir kez güncellenir. Yönteme zamanda geri yayılım (backpropagation through time, BPTT) denir.</p>
+<h2 id="gradient">Kaybolan ve patlayan gradyan</h2>
+<p>Gradyan geriye giderken her adımda \(W_h\) ile (ve tanh'ın 1'den küçük türeviyle) çarpılır. Aynı sayı defalarca çarpıldığı için sonuç ya söner ya patlar: \(0,8^{20} = 0,012\), \(1,2^{20} = 38\).</p>
+<ul><li><strong>Kaybolan gradyan:</strong> 20 adım önceki kelimenin bugünkü hataya etkisi ölçülemeyecek kadar küçülür; ağ uzun bağları öğrenemez. Çaresi yapıyı değiştirmektir: <a href="lstm.html">LSTM ve GRU</a>.</li><li><strong>Patlayan gradyan:</strong> tek bir güncelleme ağırlıkları çok uzağa fırlatır, kayıp birden büyür. Çaresi basittir: <strong>gradyan kırpma</strong> (gradient clipping).</li></ul>
+<div class="formula"><div class="formula-name">Gradyan kırpma (\(c\): eşik)</div>
+\[\text{eğer}\; \lVert g \rVert > c: \quad g \leftarrow c\,\frac{g}{\lVert g \rVert}\]
+</div>
+<p>Örneğin \(g = (6, 8)\) ve \(c = 5\) ise \(\lVert g\rVert = 10\) olur, gradyan yarıya indirilir: \((3, 4)\). Yön aynı kalır, yalnız adımın boyu sınırlanır.</p>
+<h2 id="bidirectional">Çift yönlü ve çok katmanlı RNN</h2>
+<p>“Yüzü …” diye başlayan bir cümlede “yüzü” surat mı, yüz lira mı, ancak devamını okuyunca anlaşılır: “yüzü güldü” ya da “yüzü bozdurdu”. Tek yönlü RNN o kelimeye geldiğinde geleceği görmemiştir. <strong>Çift yönlü RNN</strong> (bidirectional) iki ayrı RNN çalıştırır; biri baştan sona, öteki sondan başa okur. Her kelime için iki gizli durum birleştirilir, böylece hem öncesi hem sonrası bilinir. Bedeli, dizinin tamamının elde olması gerektiğidir: yarının sıcaklığını tahmin ederken gelecekten okuyamayız.</p>
+<p>RNN'ler üst üste de konabilir: birinci katmanın gizli durumları ikinci katmanın girdisi olur ve daha soyut örüntüler öğrenilir.</p>
+<div class="quiz" data-answer="1">
+<p>BPTT'nin sıradan geri yayılımdan farkı nedir?</p>
+<ol>
+<li>Açılmış ağın bütün kopyaları aynı ağırlığı paylaşır, gradyanları toplanır.</li>
+<li data-why="Kullanılır; açılmış ağda sıradan geri yayılım yapılır.">Zincir kuralı kullanılmaz.</li>
+<li data-why="Gradyan bütün adımlardan geriye akar.">Yalnız son adımın gradyanı hesaplanır.</li>
+</ol>
+<div class="explain">MLP'de her katmanın ağırlığı ayrıdır ve kendi gradyanıyla güncellenir. RNN'de tek ağırlık bütün adımlarda kullanıldığı için bütün adımların payı toplanır.</div>
+</div>
+<div data-widget="drill" data-topic="rnn"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>\(W_h = 0,6\), tanh'ın türevi her adımda 0,8 olsun. 10 adım geriye giden gradyan kaç katına iner? \(W_h = 1,5\) olsaydı? Hangisine kırpma yarar?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>\((0,48)^{10} \approx 0,00065\): söner. \((1,2)^{10} \approx 6,2\); 50 adımda ~9100: patlar. Kırpma yalnız ikincisine yarar. Birincisi için LSTM ya da GRU gerekir.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Dört iş için RNN'nin girdi–çıktı biçimini çizin: (a) film yorumundan duygu, (b) cümledeki her kelimenin türü, (c) bir resme açıklama yazmak, (d) çeviri.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Çoktan bire: kelimeler girer, son adımda tek çıktı. (b) Her adımda bir çıktı (girdi ile aynı uzunluk); iki yönlü RNN uygundur. (c) Birden çoğa: resim bir vektör olarak başlangıç durumunu verir, kelimeler sırayla üretilir. (d) Çoktan çoğa, uzunluklar farklı: bir RNN cümleyi okur, ikincisi çeviriyi üretir (kodlayıcı–kod çözücü).</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

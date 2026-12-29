@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lojistik regresyon · Yapay Öğrenme</title>
+<meta name="description" content="Doğrusal bir toplamı sigmoid ile olasılığa çevirmek; çapraz entropi kaybı.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="logistic-regression">
+<main><div class="content">
+
+<h1>Lojistik regresyon</h1>
+<p class="lead">Bu kez öğrencinin kaç puan alacağını değil, geçip geçmeyeceğini tahmin edeceğiz. Adında “regresyon” geçse de lojistik regresyon bir <em>sınıflandırma</em> yöntemidir: doğrusal bir toplamı 0 ile 1 arasında bir olasılığa çevirir.</p>
+<div class="callout goals"><ul>
+<li>Doğrusal regresyonun sınıflandırmada neden sorun çıkardığını açıklamak</li>
+<li>Sigmoid ile olasılık hesaplamak ve karar sınırını bulmak</li>
+<li>Çapraz entropi kaybını ve güncelleme kuralını kullanmak</li>
+</ul></div>
+<h2 id="why">Neden düz doğru yetmiyor?</h2>
+<p>Kalanı 0, geçeni 1 diye kodlayıp doğrusal regresyon uygulayabilir, tahmin 0,5'i aşınca “geçer” diyebiliriz. İki sorun çıkar. Birincisi, doğru 0 ile 1 arasında kalmaz: çok çalışan biri için 1,6 gibi, olasılık olamayacak bir değer verir. İkincisi, uçtaki bir örnek sınırı kaydırır. 30 saat çalışmış ve elbette geçmiş bir öğrenciyi eklediğimizde doğru, bu uzak noktaya yetişmek için yatar; 0,5'i kestiği yer sağa kayar ve daha önce doğru bilinen öğrencilere artık “kalır” denir. Oysa yeni öğrenci bize hiçbir yeni bilgi vermemişti.</p>
+<h2 id="sigmoid">Sigmoid fonksiyonu</h2>
+<p>Çözüm, doğrusal toplamı \(z\)'yi S biçimli bir fonksiyondan geçirmektir:</p>
+<div class="formula"><div class="formula-name">Lojistik model</div>
+\[z = b_0 + b_1x_1 + \dots + b_nx_n \qquad p = P(y = 1 \mid x) = \sigma(z) = \frac{1}{1 + e^{-z}}\]
+</div>
+<p>\(z = 0\) iken \(p = 0,5\)'tir; \(z\) büyüdükçe \(p\) 1'e, küçüldükçe 0'a yaklaşır ama hiçbir zaman ulaşmaz. 30 saat çalışan öğrenci artık sorun değildir: olasılığı zaten 1'e çok yakındır, onu biraz daha yaklaştırmak için eğrinin kaymasına gerek yoktur.</p>
+<div class="callout example" data-label="Geçme olasılığı">
+<p>\(z = -4 + 1,5x\) (\(x\): çalışma saati). 2 saat için \(z = -1\), \(p = 0,27\); 3 saat için \(z = 0,5\), \(p = 0,62\). Karar sınırı \(z = 0\), yani \(x = 4/1,5 = 2,67\) saattir.</p>
+</div>
+<p>Eğri S biçimli olsa da <em>karar sınırı doğrusaldır</em>: \(p = 0,5\) olan noktalar \(b_0 + b_1x_1 + b_2x_2 = 0\) doğrusunu oluşturur. Lojistik regresyona bu yüzden doğrusal model denir. Katsayı, özniteliğin etkisini gösterir: \(\frac{p}{1-p} = e^z\) olduğundan \(x\) bir birim artınca geçme şansının kalma şansına oranı (odds) \(e^{b_1}\) katına çıkar. Yukarıdaki modelde her ek saat bu oranı \(e^{1,5} = 4,5\) katına çıkarır.</p>
+<div data-widget="logistic"></div>
+<h2 id="loss">Kayıp fonksiyonu: çapraz entropi</h2>
+<p>Hangi katsayılar iyidir? Gerçekte geçen öğrencilere yüksek, kalanlara düşük olasılık verenler. Bir örneğin kaybını şöyle tanımlarız:</p>
+<div class="formula"><div class="formula-name">İkili çapraz entropi</div>
+\[L = -\big[\,y \ln p + (1 - y)\ln(1 - p)\,\big]\]
+</div>
+<p>\(y = 1\) ise yalnız \(-\ln p\) kalır. Geçen öğrenciye 0,9 dediysek kayıp 0,105, 0,5 dediysek 0,693, 0,1 dediysek 2,303'tür. Kendinden emin ama yanlış bir tahminin cezası sınırsız büyür. Karesel hata yerine bunun kullanılmasının iki nedeni vardır: sigmoid ile birlikte tek çukurlu (dışbükey, convex) bir yüzey verir, böylece <a href="gradient-descent.html">gradyan inişi</a> yerel bir çukura takılmaz; ve model tamamen yanılmışken bile gradyanı küçülmez, düzeltme sürer.</p>
+<h2 id="update">Güncelleme kuralı</h2>
+<p>Kaybın katsayılara göre türevi beklenmedik ölçüde sade çıkar: hata çarpı girdi.</p>
+<div class="formula"><div class="formula-name">Lojistik regresyonun güncellemesi (\(m\) örneklik mini-batch, \(\eta\): öğrenme oranı)</div>
+\[\frac{\partial L}{\partial b_j} = \frac1m\sum_{i=1}^{m}(p_i - y_i)\,x_{ij} \qquad b_j \leftarrow b_j - \eta\,\frac{\partial L}{\partial b_j} \qquad (x_{i0} = 1)\]
+</div>
+<details class="disclosure"><summary>Türev neden bu kadar sade?</summary><div class="disclosure-body">
+<p>Zincir kuralı: \(\frac{\partial L}{\partial b_j} = \frac{\partial L}{\partial p}\cdot\frac{dp}{dz}\cdot\frac{\partial z}{\partial b_j}\). Birinci çarpan \(\frac{p - y}{p(1 - p)}\), ikincisi \(p(1-p)\), üçüncüsü \(x_j\). Paydadaki \(p(1-p)\) sadeleşir, geriye \((p - y)x_j\) kalır.</p>
+</div></details>
+<div class="callout example" data-label="Bir adım">
+<p>\(b_0 = b_1 = 0\), \(\eta = 0,1\); örnek \(x = 2\), \(y = 1\). \(z = 0\), \(p = 0,5\), hata \(p - y = -0,5\). Yeni değerler \(b_0 = 0 - 0,1 \cdot (-0,5) \cdot 1 = 0,05\) ve \(b_1 = 0 - 0,1 \cdot (-0,5) \cdot 2 = 0,1\). Aynı örnek için şimdi \(z = 0,25\), \(p = 0,56\): olasılık doğru yönde ilerledi.</p>
+</div>
+<h2 id="limits">Çok sınıf ve sınırlar</h2>
+<p>İki sınıflı hâline binom, daha çok sınıflı hâline multinom lojistik regresyon denir; ikincisinde sigmoid yerine <a href="mlp.html#softmax">softmax</a>, kayıp olarak da \(-\sum_c y_c \ln p_c\) kullanılır.</p>
+<ul><li>Özniteliklerin \(z\) üzerindeki etkisinin doğrusal olduğunu varsayar. “Ne çok az ne çok fazla olmalı” türünden bir etkiyi (uyku süresi gibi) ancak \(x^2\) gibi yeni bir öznitelik ekleyerek öğrenebilir.</li><li>Yanlış etiketlenmiş uç örnekler, kayıpları çok büyük olduğu için sınırı kendilerine çeker.</li><li>Örneklerin birbirinden bağımsız olduğunu varsayar; aynı kişinin on kaydı on ayrı kanıt gibi sayılır.</li></ul>
+<div class="quiz" data-answer="1">
+<p>\(z = 2 - x_1 + 3x_2\) modelinde (2, 0) noktası için ne söylenir?</p>
+<ol>
+<li>Tam karar sınırındadır, \(p = 0,5\).</li>
+<li data-why="Bunun için z çok küçük olmalıydı; burada z = 0.">Kesin olarak negatif sınıftadır.</li>
+<li data-why="z = 0 ile p = 0 karıştırılmış; sigmoid(0) = 0,5.">\(p = 0\)'dır.</li>
+</ol>
+<div class="explain">\(z = 2 - 2 + 0 = 0\) ve \(\sigma(0) = 0,5\).</div>
+</div>
+<div data-widget="drill" data-topic="logistic-regression"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>\(z = -2 + 0,5x_1 + x_2\). (2, 3) noktasının olasılığını, karar sınırının denklemini bulun. \(x_2\) bir artınca odds kaç katına çıkar?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>\(z = -2 + 1 + 3 = 2\), \(p = \sigma(2) \approx 0,881\). Sınır \(0,5x_1 + x_2 = 2\), yani \(x_2 = 2 - 0,5x_1\) doğrusu. Odds \(e^1 \approx 2,72\) katına çıkar.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>İki model aynı örnekte (etiket 1) 0,51 ve 0,99 diyor. Doğrulukları aynı, çapraz entropi kayıpları neden farklı? Kayıp hangi modeli yeğler?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Eşik 0,5 iken ikisi de doğrudur. Kayıp ise \(-\ln 0,51 \approx 0,673\) ve \(-\ln 0,99 \approx 0,010\): doğru sınıfa ne kadar olasılık verildiğine bakar ve ikinciyi yeğler. Bu sayede eğitim, zaten doğru olan ama kararsız örneklerde de ağırlıkları düzeltmeye devam eder.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

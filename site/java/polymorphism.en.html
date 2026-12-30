@@ -214,6 +214,35 @@ class Battle {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="polymorphism"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p><code>A</code> has <code>void f(Object o)</code>; <code>B extends A</code> has <code>void f(Object o)</code> and <code>void f(String s)</code>. Which methods do <code>A x = new B(); x.f("s"); ((B) x).f("s"); ((B) x).f((Object) "s");</code> call? Write down what the compiler chooses and what the machine chooses.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="java" data-title="A choice in two stages"><pre>class A { void f(Object o) { System.out.print("A.Object "); } }
+class B extends A {
+  void f(Object o) { System.out.print("B.Object "); }
+  void f(String s) { System.out.print("B.String "); }
+}
+public class Main {
+  public static void main(String[] args) {
+    A x = new B();
+    x.f("s");
+    ((B) x).f("s");
+    ((B) x).f((Object) "s");
+  }
+}</pre></div>
+<p>The compiler chooses the signature by the <em>declared</em> types: <code>x</code> is an <code>A</code>, which has only <code>f(Object)</code>. The machine chooses by the <em>real</em> type whose body of that signature runs: <code>B</code>'s. That the argument really is a <code>String</code> does not influence the first stage, so the first call does not go to <code>B.String</code>.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>In a parcel program the chain <code>if (p instanceof Letter) … else if (p instanceof Box) … else if (p instanceof Pallet) …</code> occurs in three places: price, label, choice of vehicle. Redesign it. Name one place where <code>instanceof</code> is right all the same.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p><code>abstract class Parcel { abstract double price(); abstract String label(); abstract boolean fits(Vehicle v); }</code>, and each kind writes its own three answers. The three chains become <code>p.price()</code>, <code>p.label()</code>, <code>p.fits(v)</code>. Adding a <code>Tube</code> is one new class, and the compiler tells you if you forget a method; in a chain the forgotten branch would be skipped in silence.</p>
+<p>A right use: inside <code>equals(Object o)</code>. The type of the other object really is unknown there, and the behaviour cannot be left to that object.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

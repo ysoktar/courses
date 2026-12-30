@@ -185,6 +185,43 @@ class Range implements Iterable&lt;Integer&gt; {
   @Override public Iterator&lt;Integer&gt; iterator() { return new It(); }
 }</pre></div>
 <div data-widget="drill" data-topic="inner-classes"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Given <code>class Library { class Book { … } }</code>, why does <code>new Library.Book()</code> not compile in <code>main</code>? Give two consequences of the tie between a book and the object outside, and say when you choose <code>static</code>.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Every object of a member inner class carries a hidden reference to the <code>Library</code> in which it was made, and you have to say which one: <code>library.new Book()</code>. Consequences: (1) the book reads the <code>private</code> fields of the library directly; (2) as long as one book is held, the whole library cannot be removed from memory, and writing the book to a file tries to write the library too.</p>
+<p>Choose <code>static</code> if the inner object does not need the fields of the outer one: a list node, a builder, a small data class. When in doubt start with <code>static</code>; the compiler will tell you if it is not enough.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a class <code>Range</code> that counts from 1 to n so that <code>for (int x : new Range(5))</code> works and the same range can be used in two nested loops. Why should the iterator be an inner class, and why must the counter not be a field of <code>Range</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Range"><pre>import java.util.*;
+class Range implements Iterable&lt;Integer&gt; {
+  private final int n;
+  Range(int n) { this.n = n; }
+  public Iterator&lt;Integer&gt; iterator() {
+    return new Iterator&lt;&gt;() {
+      int next = 1;
+      public boolean hasNext() { return next &lt;= n; }
+      public Integer next() {
+        if (!hasNext()) throw new NoSuchElementException();
+        return next++;
+      }
+    };
+  }
+}
+public class Main {
+  public static void main(String[] args) {
+    Range r = new Range(3);
+    for (int a : r) for (int b : r) System.out.print(a * b + " ");
+  }
+}</pre></div>
+<p>Every <code>for</code> asks for a new iterator, and each has its own counter. If the counter were in <code>Range</code>, the inner loop would use up the counter of the outer one and only 3 numbers would be printed. The inner class sees <code>n</code> directly.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

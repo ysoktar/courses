@@ -223,6 +223,25 @@ public class Main {
 <h2>Alıştırma</h2>
 <p>Kendi pencerenizi tasarlayın: <a href="projects.html#gui">programlama ödevlerindeki</a> sıcaklık çevirici iyi bir başlangıçtır.</p>
 <div data-widget="drill" data-topic="gui"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>“Celsius ↔ Fahrenheit” penceresi: iki metin kutusu, hangisine yazılırsa öteki güncellenir. Bileşenleri ve yerleşimi çizin, dinleyicileri yazın. Sonsuz döngü nerede doğabilir, nasıl kırarsınız? “abc” yazılırsa ne olmalı?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p><code>JFrame</code> → <code>JPanel(GridLayout(2, 2))</code>: etiket ve kutu, etiket ve kutu. Her kutuya bir <code>ActionListener</code> (Enter): kendi değerini oku, çevir, ötekine <code>setText</code>.</p>
+<p><code>ActionListener</code> <code>setText</code> ile tetiklenmez, döngü yoktur. Her tuşta güncellemek için <code>DocumentListener</code> kullanırsanız <code>setText</code> öteki dinleyiciyi uyandırır, o da geri yazar: bir <code>boolean updating</code> alanı koyup programın kendi yaptığı değişikliği yok sayın.</p>
+<p>“abc”: <code>NumberFormatException</code> yakalanır, öteki kutu boşaltılır, yazılan kutunun kenarı kırmızı olur. Her tuşta ileti penceresi açmak kullanıcıyı yazarken durdurur.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Düğmeye basınca 10 saniye süren bir hesap yapılıyor ve pencere donuyor; ilerleme yazısı da ancak sonunda görünüyor. Neden? Düzeltin ve düzeltmenin yeni getirdiği kuralı söyleyin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Dinleyici, olay iş parçacığında çalışır; aynı iş parçacığı çizmekten, tuşlardan ve farelerden de sorumludur. <code>setText</code> yalnız “yeniden çizilsin” isteği bırakır; o isteği işleyecek olan, 10 saniye boyunca bizim hesabımızla meşguldür.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">button.<i class="j-m">addActionListener</i>(e -&gt; {</span><span class="jl">  button.<i class="j-m">setEnabled</i>(<i class="j-k">false</i>);</span><span class="jl">  <i class="j-k">new</i> <i class="j-t">Thread</i>(() -&gt; {</span><span class="jl">    <i class="j-t">String</i> result = <i class="j-m">slow</i>();</span><span class="jl">    <i class="j-t">SwingUtilities</i>.<i class="j-m">invokeLater</i>(() -&gt; { label.<i class="j-m">setText</i>(result); button.<i class="j-m">setEnabled</i>(<i class="j-k">true</i>); });</span><span class="jl">  }).<i class="j-m">start</i>();</span><span class="jl">});</span></code></pre>
+<p>Yeni kural: Swing bileşenlerine yalnız olay iş parçacığından dokunulur; başka iş parçacığı isteğini <code>invokeLater</code> ile bırakır. <code>SwingWorker</code> aynı işi hazır yapar. Düğmeyi kapatmak ikinci bir hesabın başlamasını önler.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

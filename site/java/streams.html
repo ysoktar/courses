@@ -162,6 +162,47 @@ class Flow {
   static boolean prime(int n) { return n &gt; 1 &amp;&amp; IntStream.rangeClosed(2, (int) Math.sqrt(n)).noneMatch(d -&gt; n % d == 0); }
 }</pre></div>
 <div data-widget="drill" data-topic="streams"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Bir metindeki kelimelerin uzunluklarına göre kaç kez geçtiğini (uzunluk → sayı, uzunluğa göre sıralı) önce döngüyle, sonra akışla yazın. Hangisini ne zaman seçersiniz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="java" data-title="İki yazılış, tek sonuç"><pre>import java.util.*;
+import java.util.stream.*;
+public class Main {
+  public static void main(String[] args) {
+    String text = "to be or not to be that is the question";
+    Map&lt;Integer, Integer&gt; a = new TreeMap&lt;&gt;();
+    for (String w : text.split(" ")) a.merge(w.length(), 1, Integer::sum);
+    System.out.println(a);
+    Map&lt;Integer, Long&gt; b = Arrays.stream(text.split(" "))
+        .collect(Collectors.groupingBy(String::length, TreeMap::new, Collectors.counting()));
+    System.out.println(b);
+  }
+}</pre></div>
+<p>Akış, “ne” istediğinizi adım adım okutuyorsa: süz, dönüştür, topla. Döngü, erken çıkılacaksa, birkaç değişken birden güncellenecekse ya da denetlenen özel durum fırlatılacaksa daha sadedir. İkisi de doğruysa okuyanın daha hızlı anladığını seçin.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p><code>Stream.of(5, 2, 8, 1).filter(x -&gt; { print("f" + x); return x &gt; 1; }).map(x -&gt; { print("m" + x); return x * 2; }).findFirst()</code> ne yazdırır? <code>findFirst</code>'ten önce <code>sorted()</code> eklenirse? Bitirici işlem silinirse?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Tembel hesap"><pre>import java.util.stream.*;
+public class Main {
+  static Stream&lt;Integer&gt; pipe() {
+    return Stream.of(5, 2, 8, 1)
+        .filter(x -&gt; { System.out.print("f" + x + " "); return x &gt; 1; })
+        .map(x -&gt; { System.out.print("m" + x + " "); return x * 2; });
+  }
+  public static void main(String[] args) {
+    System.out.println(pipe().findFirst().get());
+    System.out.println(pipe().sorted().findFirst().get());
+    pipe();
+  }
+}</pre></div>
+<p>Elemanlar borudan <em>teker teker</em> geçer: 5 süzülür, dönüştürülür, aranan bulunur; ötekilere hiç bakılmaz. <code>sorted</code> en küçüğü bilmek için hepsini görmek zorundadır. Bitirici işlem yoksa hiçbir şey çalışmaz: üçüncü çağrı hiçbir şey yazmaz.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

@@ -205,6 +205,23 @@ public class Main extends JPanel {
 </div>
 <h2>Practice</h2>
 <div data-widget="drill" data-topic="drawing"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A window is 400 × 300 pixels. \(y = x^2\) is to be drawn for \(x \in [-2, 2]\), \(y \in [-1, 5]\). (a) Write the two formulas from mathematical coordinates to pixels. (b) On which pixels do (0, 0), (2, 4) and (−1, 1) fall? (c) What do you do so that the drawing survives a resized window?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) \(p_x = (x + 2) \cdot 400/4 = 100(x + 2)\); \(p_y = 300 - (y + 1) \cdot 300/6 = 300 - 50(y + 1)\). The minus sign is there because \(y\) grows downwards on the screen.</p>
+<p>(b) \((200, 250)\), \((400, 50)\), \((100, 200)\). (c) Use <code>getWidth()</code> and <code>getHeight()</code> at every drawing and not 400 and 300; <code>paintComponent</code> is called again when the size changes. Draw the curve by computing one point per column of pixels and joining neighbours with lines.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>An animated ball: <code>paintComponent</code> first does <code>x += 5</code>, then draws a circle, and ends with <code>Thread.sleep(20); repaint();</code>. The ball speeds up at times, leaves a trail, and buttons react late. Find the cause of each symptom and write the right structure.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>Speeding up: a window is redrawn for other reasons as well (resizing, another window passing over it), and every drawing moves the ball. Drawing must not change the state.</li><li>The trail: <code>super.paintComponent(g)</code> is missing, so the old picture is not wiped.</li><li>Late reactions: <code>sleep</code> puts the event thread to sleep.</li></ul>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">new</i> javax.swing.<i class="j-t">Timer</i>(<i class="j-n">20</i>, e -&gt; { x += <i class="j-n">5</i>; <i class="j-m">repaint</i>(); }).<i class="j-m">start</i>();</span><span class="jl">​</span><span class="jl"><i class="j-k">protected</i> <i class="j-k">void</i> <i class="j-m">paintComponent</i>(<i class="j-t">Graphics</i> g) {</span><span class="jl">  <i class="j-k">super</i>.<i class="j-m">paintComponent</i>(g);</span><span class="jl">  g.<i class="j-m">fillOval</i>(x, y, <i class="j-n">30</i>, <i class="j-n">30</i>);</span><span class="jl">}</span></code></pre>
+</div></details>
+</div>
 
 </div></main>
 </body>

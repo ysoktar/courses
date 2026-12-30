@@ -258,6 +258,23 @@ class Stock {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="exceptions"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>Trace the output and the return value of <code>try { print("a"); if (x == 0) throw new IOException(); print("b"); return 1; } catch (IOException e) { print("c"); return 2; } finally { print("d"); }</code> for \(x = 0\) and \(x = 1\). What happens if <code>return 3;</code> is added to the <code>finally</code>, and why must it not be done?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>\(x = 0\): a c d, returns 2. \(x = 1\): a b d, returns 1. The <code>finally</code> runs after the value of the <code>return</code> has been computed but before the method is left.</p>
+<p><code>return 3;</code> overrides both values: it always returns 3. Worse, an exception that was not caught is swallowed too: even if a <code>NullPointerException</code> occurs in the <code>try</code>, the method quietly gives 3. The error is lost.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>In a bank application <code>withdraw(amount)</code> can meet (a) a negative amount, (b) insufficient funds, (c) an unreachable server. Choose the kind of exception for each (checked, unchecked, your own class) and say what the caller does. Why is “<code>catch (Exception e) {}</code>” wrong for all three?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Kind</th><th>The caller</th></tr></thead><tbody><tr><td>a</td><td><code>IllegalArgumentException</code>, unchecked</td><td>does not catch it; it should have checked the amount and repairs its code</td></tr><tr><td>b</td><td><code>InsufficientFundsException</code>, checked, carrying the missing amount</td><td>tells the user how much is missing</td></tr><tr><td>c</td><td><code>IOException</code>, checked</td><td>tries again or says “try later”</td></tr></tbody></table></div>
+<p>The empty <code>catch</code> swallows all three and every future error; the program goes on as if the money had been withdrawn. At the very least, log it and throw again.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

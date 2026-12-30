@@ -170,6 +170,41 @@
   }
 }</pre></div>
 <div data-widget="drill" data-topic="threads"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Prove</p>
+<p>Two threads each do <code>c++</code> twice on a shared <code>int c = 0</code>. Separate reading from writing and give an order in which the final value is 2. Can it be 1? (Each increment: r ← c, c ← r + 1.)</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">A: read 0                                  c</span><span class="jl">B: read 0, write 1, read 1            1</span><span class="jl">A: write 1, read 1, write 2           2</span><span class="jl">B: write 2                                 2</span></code></pre>
+<p>It cannot be 1: the last write is the <em>second</em> increment of one thread. That thread had written at least 1 in its first increment, and every value written to the counter is at least 1; so its second read gives at least 1 and it writes at least 2. In general, with two threads that increment n times, the smallest result is also 2 (n ≥ 2). Do not expect a race to be “only a little off”.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Find the sum of the numbers from 1 to 1 000 000 with four threads, without writing to a shared variable unlocked. What would you see without <code>join</code>? Why is the speed-up less than 4?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Four parts, one sum"><pre>public class Main {
+  static class Part extends Thread {
+    final int from, to;
+    long sum;
+    Part(int from, int to) { this.from = from; this.to = to; }
+    public void run() { for (int i = from; i &lt;= to; i++) sum += i; }
+  }
+  public static void main(String[] args) throws InterruptedException {
+    int n = 20000, k = 4;
+    Part[] parts = new Part[k];
+    for (int i = 0; i &lt; k; i++) {
+      parts[i] = new Part(i * (n / k) + 1, (i + 1) * (n / k));
+      parts[i].start();
+    }
+    long total = 0;
+    for (Part p : parts) { p.join(); total += p.sum; }
+    System.out.println(total);
+  }
+}</pre></div>
+<p>(n = 20 000, so that it finishes quickly on the page.) Every thread writes to its own field, and the main thread adds up what is finished. Without <code>join</code> most parts would be read before they are done: another result at every run, often near 0. The speed-up is limited by the cost of starting threads, the adding that stays sequential, and the number of cores; for such a small job a single thread may even be faster.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

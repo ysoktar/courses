@@ -163,6 +163,39 @@ final class Money {
   @Override public String toString() { return amount + " " + currency; }
 }</pre></div>
 <div data-widget="drill" data-topic="object"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>A class <code>Isbn</code> contains <code>public boolean equals(Isbn o) { return code == o.code; }</code>, where <code>code</code> is a <code>String</code>. Find four separate mistakes or omissions and write it correctly.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ol><li>The parameter is not <code>Object</code>: this overloads and does not override; <code>ArrayList.contains</code> never calls it.</li><li>The texts are compared with <code>==</code>, which asks for the same object.</li><li>It crashes if <code>o</code> is <code>null</code>; <code>equals</code> should say <code>false</code>.</li><li>There is no <code>hashCode</code>: two equal ISBNs land in different buckets of a <code>HashSet</code>.</li></ol>
+<div data-widget="java" data-title="Isbn"><pre>import java.util.*;
+final class Isbn {
+  private final String code;
+  Isbn(String code) { this.code = code; }
+  @Override public boolean equals(Object o) {
+    return o instanceof Isbn i &amp;&amp; code.equals(i.code);
+  }
+  @Override public int hashCode() { return code.hashCode(); }
+}
+public class Main {
+  public static void main(String[] args) {
+    Set&lt;Isbn&gt; set = new HashSet&lt;&gt;();
+    set.add(new Isbn("97-1"));
+    set.add(new Isbn(new String("97-1")));
+    System.out.println(set.size() + " " + new Isbn("97-1").equals(null));
+  }
+}</pre></div>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Prove</p>
+<p>For <code>ColorPoint(x, y, colour)</code>, derived from <code>Point(x, y)</code>, this <code>equals</code> was written: “if the other is a <code>ColorPoint</code>, compare the colour as well; if it is a plain <code>Point</code>, look at x, y only”. Show with three objects which clause of the contract of <code>equals</code> it breaks.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>\(a\) = red (1, 2), \(b\) = plain (1, 2), \(c\) = blue (1, 2). \(a = b\) is true and \(b = c\) is true, but \(a = c\) is false: transitivity is broken. How many elements a <code>HashSet</code> holds then depends on the order of adding.</p>
+<p>The cure: never count a plain and a coloured point as equal (compare <code>getClass()</code>), or keep a <code>Point</code> inside <code>ColorPoint</code> and drop the inheritance. The second is cleaner.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

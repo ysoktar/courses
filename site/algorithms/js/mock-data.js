@@ -1,4 +1,5 @@
 // The two mock exams. A plain string option is the same in both languages.
+import { OPEN } from "./mock-open.js";
 const both = (o) => o.map((s) => (Array.isArray(s) ? s : [s, s]));
 const Q = (page, q, q_en, options, answer, why, why_en = why, code) => ({ page, q, q_en, options: both(options), answer, why, why_en, code });
 
@@ -48,3 +49,4 @@ export const EXAMS = {
     Q("hard-problems", "X'in NP-tam olduğunu göstermek için X ∈ NP'den başka ne gerekir?", "What is needed besides X ∈ NP to show that X is NP-complete?", [["X'i NP-tam bir probleme indirgemek", "Reduce X to an NP-complete problem"], ["X için üstel bir algoritma yazmak", "Write an exponential algorithm for X"], ["NP-tam bir problemi X'e indirgemek", "Reduce an NP-complete problem to X"], ["X'in P'de olmadığını göstermek", "Show that X is not in P"]], 2, "Bilinen Y ≤ X: X en az Y kadar zordur. Tersi hiçbir şey göstermez.", "A known Y ≤ X: X is at least as hard as Y. The other direction shows nothing."),
   ] },
 };
+for (const name of Object.keys(EXAMS)) Object.assign(EXAMS[name], OPEN[name]);

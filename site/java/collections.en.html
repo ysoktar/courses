@@ -181,6 +181,24 @@ class Pick {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="collections"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>A game server keeps (a) the names of the players online, no repeats, order irrelevant; (b) a score board always sorted by score, asked for the “top 10”; (c) those waiting in line; (d) the last 20 messages of a player. Give the container, the element type and the cost of the most frequent operation.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Container</th><th>Frequent operation</th></tr></thead><tbody><tr><td>a</td><td><code>HashSet&lt;String&gt;</code></td><td><code>contains</code>, \(O(1)\) on average</td></tr><tr><td>b</td><td><code>TreeSet&lt;Score&gt;</code>, compared by score, then name</td><td>add and remove \(O(\log n)\), walking the top 10 \(O(10 + \log n)\)</td></tr><tr><td>c</td><td><code>ArrayDeque&lt;Player&gt;</code></td><td>\(O(1)\) at both ends</td></tr><tr><td>d</td><td><code>ArrayDeque&lt;String&gt;</code></td><td>add at the end; drop the first when there are 21: \(O(1)\)</td></tr></tbody></table></div>
+<p>In (b) a comparison by score alone would treat a second player with an equal score as “the same” and drop them. When a score changes, remove the player first and add them with the new score; changing it inside the tree breaks the order.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p><code>for (String s : list) if (s.isEmpty()) list.remove(s);</code> sometimes throws a <code>ConcurrentModificationException</code> and sometimes not. Explain both; give three correct versions and their costs for a list of \(n\) elements.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The loop uses a hidden iterator; when the list changes behind its back, the next <code>next()</code> notices and throws. If the second to last element is removed, <code>hasNext()</code> compares with the size and says “finished”: nothing is thrown, but the last element is never checked. The silent mistake is the worse one.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">list.<i class="j-m">removeIf</i>(<i class="j-t">String</i>::isEmpty);                                          <i class="j-c">// O(n)</i></span><span class="jl"><i class="j-k">for</i> (<i class="j-t">Iterator</i>&lt;<i class="j-t">String</i>&gt; it = list.<i class="j-m">iterator</i>(); it.<i class="j-m">hasNext</i>(); )              <i class="j-c">// O(n²)</i></span><span class="jl">  <i class="j-k">if</i> (it.<i class="j-m">next</i>().<i class="j-m">isEmpty</i>()) it.<i class="j-m">remove</i>();</span><span class="jl"><i class="j-k">for</i> (<i class="j-k">int</i> i = list.<i class="j-m">size</i>() - <i class="j-n">1</i>; i &gt;= <i class="j-n">0</i>; i--)                               <i class="j-c">// O(n²)</i></span><span class="jl">  <i class="j-k">if</i> (list.<i class="j-m">get</i>(i).<i class="j-m">isEmpty</i>()) list.<i class="j-m">remove</i>(i);</span></code></pre>
+<p>(The last two are \(O(n^2)\) on an <code>ArrayList</code> because every removal shifts the tail; on a <code>LinkedList</code> the iterator takes \(O(n)\).)</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

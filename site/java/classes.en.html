@@ -164,6 +164,45 @@
   @Override public String toString() { return number + ":" + owner; }
 }</pre></div>
 <div data-widget="drill" data-topic="classes"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>Design a class <code>Ticket</code> for a car park: minute of entry, plate, serial number. The first hour costs 20 lira, every further hour begun 10. Which fields are <code>final</code>, which is <code>static</code>? Why do you not write a <code>setEntry</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Ticket"><pre>class Ticket {
+  private static int last = 0;
+  private final int number, entry;
+  private final String plate;
+  Ticket(String plate, int entry) {
+    if (plate.isBlank() || entry &lt; 0) throw new IllegalArgumentException();
+    this.plate = plate;
+    this.entry = entry;
+    number = ++last;
+  }
+  int price(int now) {
+    if (now &lt; entry) throw new IllegalArgumentException("before entry");
+    int hours = Math.max(1, (now - entry + 59) / 60);
+    return 20 + 10 * (hours - 1);
+  }
+  public String toString() { return "#" + number + " " + plate; }
+}
+public class Main {
+  public static void main(String[] args) {
+    Ticket a = new Ticket("06 ABC 12", 100), b = new Ticket("34 XYZ 7", 130);
+    System.out.println(a + " " + a.price(160) + " " + a.price(161) + " | " + b);
+  }
+}</pre></div>
+<p><code>last</code> is the single counter of the class: <code>static</code>. The three facts of a ticket are known at birth and never change: <code>final</code>. With <code>setEntry</code> the entry time could be moved forward later and the price wiped out; preventing that is exactly the point of the class. Test the edges: 60 minutes cost 20, 61 minutes 30 lira.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>Draw the memory and find the output: <code>Point a = new Point(1, 2); Point b = a; Point c = new Point(1, 2); b.x = 5; a = c; a.y = 9;</code> What are the objects of <code>a</code>, <code>b</code>, <code>c</code> now, and the values of <code>a == c</code> and <code>b == c</code>? Which object is left to the garbage collector?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">a ──┐</span><span class="jl">c ──┴─&gt; Point(1, 9)</span><span class="jl">b ────&gt; Point(5, 2)</span></code></pre>
+<p>Two uses of <code>new</code>, two objects. <code>b = a</code> copies the arrow; <code>b.x = 5</code> changes the first object. After <code>a = c</code>, <code>a</code> shows the second and <code>b</code> stays. <code>a == c</code> is true, <code>b == c</code> false. Neither is garbage: a variable reaches each. After <code>b = null</code> the first could be collected.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

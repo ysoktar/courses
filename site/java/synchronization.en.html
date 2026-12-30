@@ -218,6 +218,22 @@ class Driver extends Thread {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="synchronization"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>The methods <code>push</code>, <code>pop</code> and <code>isEmpty</code> of <code>class Stack</code> are all <code>synchronized</code>. The code using it: <code>if (!stack.isEmpty()) x = stack.pop();</code>. It still crashes with two threads. Why? Write two repairs.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The lock is released <em>between</em> the two calls. With one element on the stack both get the answer “not empty”, one takes it, and the <code>pop</code> of the other finds an empty stack. Safe steps put together are not a safe step.</p>
+<ul><li>On the caller's side: <code>synchronized (stack) { if (!stack.isEmpty()) x = stack.pop(); }</code>. Everybody has to remember it.</li><li>Better, add an indivisible operation to the class: <code>synchronized Integer tryPop() { return isEmpty() ? null : pop(); }</code>. (<code>synchronized</code> is re-entrant: a thread does not lock itself out in the inner calls.)</li></ul>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>In producer–consumer code, what happens if you write (a) <code>if</code> and not <code>while (empty) wait();</code>, (b) <code>notify()</code> and not <code>notifyAll()</code>, (c) <code>Thread.sleep(10)</code> and not <code>wait()</code>? Describe for each an order of events that fails.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>(a) Two consumers wait, the producer puts one element in and wakes both. The first takes it; the second goes on with the line <em>after</em> <code>wait</code> and tries to take from an empty box. It has to ask again after waking.</li><li>(b) A consumer may wake another consumer, which finds the box empty and goes back to sleep. The producer never wakes, and everybody waits for ever.</li><li>(c) <code>sleep</code> does not release the lock: while the consumer sleeps with it, the producer cannot get in, and the box stays empty. <code>wait</code> sleeps and releases the lock.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

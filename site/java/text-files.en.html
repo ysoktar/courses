@@ -179,6 +179,46 @@ class Summer {
 }</pre></div>
 <p>A longer one: <a href="projects.en.html#text-files">the word counter</a>.</p>
 <div data-widget="drill" data-topic="text-files"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a method that finds the average from a text with lines <code>name,mark</code>. Skip and count empty lines, missing fields and marks that are no numbers. What does it gain in testing if the method takes a <code>Reader</code> and not a <code>File</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Withstanding broken lines"><pre>import java.io.*;
+public class Main {
+  static String average(Reader source) throws IOException {
+    int n = 0, bad = 0;
+    double sum = 0;
+    try (BufferedReader in = new BufferedReader(source)) {
+      for (String line; (line = in.readLine()) != null; ) {
+        String[] f = line.split(",");
+        try {
+          sum += Double.parseDouble(f[1].trim());
+          n++;
+        } catch (ArrayIndexOutOfBoundsException | NumberFormatException e) {
+          bad++;
+        }
+      }
+    }
+    return (n == 0 ? "no marks" : "" + sum / n) + ", " + bad + " bad";
+  }
+  public static void main(String[] args) throws IOException {
+    System.out.println(average(new StringReader("ada, 90\n\nbob\ncan,x\nece,70\n")));
+    System.out.println(average(new StringReader("")));
+  }
+}</pre></div>
+<p>With a <code>StringReader</code> a test is written in one line without opening a file; in real use you pass <code>new FileReader("marks.csv")</code>. Do not forget \(0/0\) for an empty file: with <code>double</code> it does not crash but prints <code>NaN</code>.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>The program runs without an error, but <code>out.txt</code> stays empty or half full: <code>PrintWriter out = new PrintWriter("out.txt"); for (…) out.println(x);</code>. Why? The same line also wipes the file each time although you wanted to append. Repair both.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>What is written goes into a buffer in memory first and reaches the disk when the buffer is full or <code>close</code> is called. If the program ends without closing, the last part is lost. <code>new PrintWriter("out.txt")</code> empties an existing file when it opens it; to append, give <code>true</code> to a <code>FileWriter</code>.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">try</i> (<i class="j-t">PrintWriter</i> out = <i class="j-k">new</i> <i class="j-t">PrintWriter</i>(<i class="j-k">new</i> <i class="j-t">FileWriter</i>(<i class="j-s">"out.txt"</i>, <i class="j-k">true</i>))) {</span><span class="jl">  <i class="j-k">for</i> (<i class="j-k">int</i> x : data) out.<i class="j-m">println</i>(x);</span><span class="jl">}</span></code></pre>
+<p>The <code>try</code> block closes it at the end, also after an exception. A <code>PrintWriter</code> does not throw on write errors; ask <code>checkError()</code> if it matters.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

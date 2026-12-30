@@ -200,6 +200,44 @@ class Student implements Honours, Comparable&lt;Student&gt; {
   @Override public String toString() { return name; }
 }</pre></div>
 <div data-widget="drill" data-topic="interfaces"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a <code>Comparator</code> that sorts students by mark, falling, and on a tie by name, rising, in two ways: with an anonymous class and with a chain of <code>Comparator.comparing…</code>. What is the danger of <code>return b.mark - a.mark;</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Sorting by two criteria"><pre>import java.util.*;
+class Student {
+  final String name; final int mark;
+  Student(String name, int mark) { this.name = name; this.mark = mark; }
+  int getMark() { return mark; }
+  String getName() { return name; }
+}
+public class Main {
+  public static void main(String[] args) {
+    List&lt;Student&gt; a = new ArrayList&lt;&gt;(List.of(
+        new Student("Can", 80), new Student("Ada", 95), new Student("Bob", 80)));
+    a.sort(new Comparator&lt;Student&gt;() {
+      public int compare(Student x, Student y) {
+        int c = Integer.compare(y.mark, x.mark);
+        return c != 0 ? c : x.name.compareTo(y.name);
+      }
+    });
+    for (Student s : a) System.out.print(s.name + " ");
+    a.sort(Comparator.comparingInt(Student::getMark).reversed()
+        .thenComparing(Student::getName));
+    for (Student s : a) System.out.print(s.name + " ");
+  }
+}</pre></div>
+<p>A subtraction may overflow: \(2\,000\,000\,000 - (-2\,000\,000\,000)\) does not fit into an <code>int</code> and comes out negative; the order is silently wrong. Marks never overflow, but make <code>Integer.compare</code> your habit.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>Interface or abstract class for each: (a) “being comparable”, (b) documents that share an <code>id</code> field and the code for saving, (c) a class that has to be both <code>Runnable</code> and <code>Employee</code>, (d) adding a method to a contract that has been in use for ten years.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>(a) An interface: an ability; a text and a number share no data at all.</li><li>(b) An abstract class: there is common <em>state</em>, and an interface cannot hold instance fields.</li><li>(c) <code>class Worker extends Employee implements Runnable</code>: one class, as many interfaces as you like.</li><li>(d) A <code>default</code> method in the interface. Without a body, every class that implements it would stop compiling.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

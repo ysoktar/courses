@@ -163,6 +163,39 @@ final class Money {
   @Override public String toString() { return amount + " " + currency; }
 }</pre></div>
 <div data-widget="drill" data-topic="object"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p><code>Isbn</code> sınıfında <code>public boolean equals(Isbn o) { return code == o.code; }</code> yazıyor; <code>code</code> bir <code>String</code>. Dört ayrı yanlışı ya da eksiği bulun ve doğrusunu yazın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ol><li>Parametre <code>Object</code> değil: ezme değil aşırı yüklemedir; <code>ArrayList.contains</code> bunu hiç çağırmaz.</li><li>Metinler <code>==</code> ile karşılaştırılmış: aynı nesne mi diye bakar.</li><li><code>o</code> <code>null</code> ise çöker; <code>equals</code> <code>false</code> demeliydi.</li><li><code>hashCode</code> yok: eşit iki ISBN <code>HashSet</code>'te iki ayrı kovaya düşer.</li></ol>
+<div data-widget="java" data-title="Isbn"><pre>import java.util.*;
+final class Isbn {
+  private final String code;
+  Isbn(String code) { this.code = code; }
+  @Override public boolean equals(Object o) {
+    return o instanceof Isbn i &amp;&amp; code.equals(i.code);
+  }
+  @Override public int hashCode() { return code.hashCode(); }
+}
+public class Main {
+  public static void main(String[] args) {
+    Set&lt;Isbn&gt; set = new HashSet&lt;&gt;();
+    set.add(new Isbn("97-1"));
+    set.add(new Isbn(new String("97-1")));
+    System.out.println(set.size() + " " + new Isbn("97-1").equals(null));
+  }
+}</pre></div>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Kanıt</p>
+<p><code>Point(x, y)</code>'den türeyen <code>ColorPoint(x, y, renk)</code> için şu <code>equals</code> yazılmış: “karşımdaki <code>ColorPoint</code> ise rengi de karşılaştır, düz <code>Point</code> ise yalnız x, y'ye bak”. Bunun <code>equals</code> sözleşmesinin hangi maddesini bozduğunu üç nesneyle gösterin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>\(a\) = kırmızı (1, 2), \(b\) = düz (1, 2), \(c\) = mavi (1, 2). \(a = b\) doğru, \(b = c\) doğru, ama \(a = c\) yanlış: geçişlilik bozuldu. Bir <code>HashSet</code>'in kaç eleman tutacağı ekleme sırasına bağlı kalır.</p>
+<p>Çare: düz noktayla renkli noktayı hiç eşit saymamak (<code>getClass()</code> karşılaştırmak) ya da kalıtım yerine <code>ColorPoint</code>'in içinde bir <code>Point</code> tutmak. İkincisi daha temizdir.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

@@ -200,6 +200,44 @@ class Student implements Honours, Comparable&lt;Student&gt; {
   @Override public String toString() { return name; }
 }</pre></div>
 <div data-widget="drill" data-topic="interfaces"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Öğrencileri önce nota göre azalan, eşitlikte ada göre artan sıralayan bir <code>Comparator</code>'ı iki biçimde yazın: adsız sınıfla ve <code>Comparator.comparing…</code> zinciriyle. <code>return b.mark - a.mark;</code> yazmanın tehlikesi nedir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="java" data-title="İki ölçütlü sıralama"><pre>import java.util.*;
+class Student {
+  final String name; final int mark;
+  Student(String name, int mark) { this.name = name; this.mark = mark; }
+  int getMark() { return mark; }
+  String getName() { return name; }
+}
+public class Main {
+  public static void main(String[] args) {
+    List&lt;Student&gt; a = new ArrayList&lt;&gt;(List.of(
+        new Student("Can", 80), new Student("Ada", 95), new Student("Bob", 80)));
+    a.sort(new Comparator&lt;Student&gt;() {
+      public int compare(Student x, Student y) {
+        int c = Integer.compare(y.mark, x.mark);
+        return c != 0 ? c : x.name.compareTo(y.name);
+      }
+    });
+    for (Student s : a) System.out.print(s.name + " ");
+    a.sort(Comparator.comparingInt(Student::getMark).reversed()
+        .thenComparing(Student::getName));
+    for (Student s : a) System.out.print(s.name + " ");
+  }
+}</pre></div>
+<p>Çıkarma taşabilir: \(2\,000\,000\,000 - (-2\,000\,000\,000)\) bir <code>int</code>'e sığmaz ve eksi çıkar; sıralama sessizce bozulur. Notlarda taşmaz ama alışkanlık olarak <code>Integer.compare</code> yazın.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>Şunların her biri için arayüz mü, soyut sınıf mı: (a) “karşılaştırılabilir olmak”, (b) ortak bir <code>id</code> alanı ve kayıt kodu olan belgeler, (c) hem <code>Runnable</code> hem <code>Employee</code> olması gereken sınıf, (d) on yıldır kullanılan bir sözleşmeye yeni bir metot eklemek.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li>(a) Arayüz: yetenek; metinle sayının ortak hiçbir verisi yoktur.</li><li>(b) Soyut sınıf: ortak <em>durum</em> var; arayüz nesne alanı tutamaz.</li><li>(c) <code>class Worker extends Employee implements Runnable</code>: sınıftan bir tane, arayüzden istediğiniz kadar.</li><li>(d) Arayüzde <code>default</code> metot. Gövdesiz eklenseydi onu uygulayan bütün sınıflar derlenmez olurdu.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

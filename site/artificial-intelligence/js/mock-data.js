@@ -1,4 +1,5 @@
 // The two mock exams. A plain string option is the same in both languages apart from its decimal mark. The tests work the numbers out again.
+import { OPEN } from "./mock-open.js";
 const n = (s) => (Array.isArray(s) ? s : [s.replace(/(?<=\d)\.(?=\d)/g, ","), s]);
 const Q = (page, q, q_en, options, answer, why, why_en = why, code) => ({ page, q, q_en, code, options: options.map(n), answer, why, why_en });
 const GRAPH = "S→A 2   S→B 5   S→C 4\nA→D 6   B→D 2   C→G 7\nD→G 3\nh: S=8  A=7  B=5  C=6  D=3  G=0";
@@ -48,3 +49,4 @@ export const EXAMS = {
     Q("expert-systems", "Kararın her adımı müfettişe yazılı açıklanacak, kurallar mevzuatta açıkça yazıyor, örnek veri yok. Yöntem?", "Every step of the decision must be explained to an inspector in writing, the rules stand in the regulations, there are no example data. The method?", [["çok katmanlı ağ", "a multilayer network"], ["kural tabanı ve zincirleme", "a rule base with chaining"], ["k-ortalama", "k-means"], ["genetik algoritma", "a genetic algorithm"]], 1, "Bilgi hazır kural olarak var; ispat ağacı gerekçedir.", "The knowledge is there as rules; the proof tree is the reason."),
   ] },
 };
+for (const name of Object.keys(EXAMS)) Object.assign(EXAMS[name], OPEN[name]);

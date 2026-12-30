@@ -185,6 +185,43 @@ class Range implements Iterable&lt;Integer&gt; {
   @Override public Iterator&lt;Integer&gt; iterator() { return new It(); }
 }</pre></div>
 <div data-widget="drill" data-topic="inner-classes"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p><code>class Library { class Book { … } }</code> yazılmış. <code>main</code>'de <code>new Library.Book()</code> neden derlenmez? Kitabın dışarıdaki nesneye bağının iki sonucunu yazın ve ne zaman <code>static</code> seçeceğinizi söyleyin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Üye iç sınıfın her nesnesi, içinde yaratıldığı bir <code>Library</code>'ye gizli bir başvuru taşır; hangisi olduğu söylenmelidir: <code>library.new Book()</code>. Sonuçlar: (1) kitap, kütüphanenin <code>private</code> alanlarını doğrudan okur; (2) bir tek kitap elde kaldıkça bütün kütüphane bellekten silinemez, ayrıca kitabı dosyaya yazmak kütüphaneyi de yazmaya kalkar.</p>
+<p>İç nesne dıştakinin alanlarına gerek duymuyorsa <code>static</code>: liste düğümü, builder, küçük veri sınıfı. Kuşkudaysanız <code>static</code> ile başlayın; gerekirse derleyici söyler.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>1'den n'ye kadar sayan bir <code>Range</code> sınıfı yazın; <code>for (int x : new Range(5))</code> çalışsın ve aynı aralık iç içe iki döngüde kullanılabilsin. Yineleyici neden iç sınıf olmalı, sayaç neden <code>Range</code>'in alanı olmamalı?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Range"><pre>import java.util.*;
+class Range implements Iterable&lt;Integer&gt; {
+  private final int n;
+  Range(int n) { this.n = n; }
+  public Iterator&lt;Integer&gt; iterator() {
+    return new Iterator&lt;&gt;() {
+      int next = 1;
+      public boolean hasNext() { return next &lt;= n; }
+      public Integer next() {
+        if (!hasNext()) throw new NoSuchElementException();
+        return next++;
+      }
+    };
+  }
+}
+public class Main {
+  public static void main(String[] args) {
+    Range r = new Range(3);
+    for (int a : r) for (int b : r) System.out.print(a * b + " ");
+  }
+}</pre></div>
+<p>Her <code>for</code> yeni bir yineleyici ister; her birinin kendi sayacı vardır. Sayaç <code>Range</code>'de olsaydı içteki döngü dıştakinin sayacını tüketir, yalnız 3 sayı yazılırdı. İç sınıf <code>n</code>'yi doğrudan görür.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

@@ -179,6 +179,46 @@ class Summer {
 }</pre></div>
 <p>Daha uzunu: <a href="projects.html#text-files">kelime sayacı</a>.</p>
 <div data-widget="drill" data-topic="text-files"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Satırları <code>ad,not</code> olan bir metinden ortalamayı bulan metodu yazın. Boş satır, eksik alan ve sayı olmayan not atlanıp sayılsın. Metodun <code>File</code> değil <code>Reader</code> almasının test için kazancı nedir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Bozuk satırlara dayanıklı"><pre>import java.io.*;
+public class Main {
+  static String average(Reader source) throws IOException {
+    int n = 0, bad = 0;
+    double sum = 0;
+    try (BufferedReader in = new BufferedReader(source)) {
+      for (String line; (line = in.readLine()) != null; ) {
+        String[] f = line.split(",");
+        try {
+          sum += Double.parseDouble(f[1].trim());
+          n++;
+        } catch (ArrayIndexOutOfBoundsException | NumberFormatException e) {
+          bad++;
+        }
+      }
+    }
+    return (n == 0 ? "no marks" : "" + sum / n) + ", " + bad + " bad";
+  }
+  public static void main(String[] args) throws IOException {
+    System.out.println(average(new StringReader("ada, 90\n\nbob\ncan,x\nece,70\n")));
+    System.out.println(average(new StringReader("")));
+  }
+}</pre></div>
+<p><code>StringReader</code> ile test dosya açmadan, tek satırda yazılır; gerçek kullanımda <code>new FileReader("marks.csv")</code> verilir. Boş dosyada \(0/0\)'ı unutmayın: <code>double</code>'da çökmez, <code>NaN</code> yazar.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Program çalışıyor, hata vermiyor ama <code>out.txt</code> boş ya da yarım kalıyor: <code>PrintWriter out = new PrintWriter("out.txt"); for (…) out.println(x);</code>. Neden? Eklemek isterken dosyanın her seferinde sıfırlanması da aynı satırdan. İkisini düzeltin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Yazılanlar önce bellekteki tampona gider; tampon dolunca ya da <code>close</code> çağrılınca diske iner. Program kapatmadan bitince son parça kaybolur. <code>new PrintWriter("out.txt")</code> var olan dosyayı açarken boşaltır; ekleme için <code>FileWriter</code>'a <code>true</code> verilir.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">try</i> (<i class="j-t">PrintWriter</i> out = <i class="j-k">new</i> <i class="j-t">PrintWriter</i>(<i class="j-k">new</i> <i class="j-t">FileWriter</i>(<i class="j-s">"out.txt"</i>, <i class="j-k">true</i>))) {</span><span class="jl">  <i class="j-k">for</i> (<i class="j-k">int</i> x : data) out.<i class="j-m">println</i>(x);</span><span class="jl">}</span></code></pre>
+<p><code>try</code> bloğu biterken, özel durumda da kapatır. <code>PrintWriter</code> yazma hatalarını fırlatmaz; önemliyse <code>checkError()</code> sorun.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

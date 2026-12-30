@@ -223,6 +223,25 @@ public class Main {
 <h2>Practice</h2>
 <p>Design a window of your own: the temperature converter in the <a href="projects.en.html#gui">programming exercises</a> is a good start.</p>
 <div data-widget="drill" data-topic="gui"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>A window “Celsius ↔ Fahrenheit” has two text fields; typing in either updates the other. Draw the components and the layout and describe the listeners. Where can an endless loop arise, and how do you break it? What should happen for “abc”?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p><code>JFrame</code> → <code>JPanel(GridLayout(2, 2))</code>: label and field, label and field. Each field gets an <code>ActionListener</code> (Enter): read its own value, convert, <code>setText</code> on the other.</p>
+<p>An <code>ActionListener</code> is not triggered by <code>setText</code>, so there is no loop. If you use a <code>DocumentListener</code> to update at every key, <code>setText</code> wakes the other listener, which writes back: keep a field <code>boolean updating</code> and ignore changes made by the program itself.</p>
+<p>“abc”: catch the <code>NumberFormatException</code>, clear the other field and give the typed one a red border. Opening a message box at every key would stop the user in the middle of typing.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Pressing a button starts a calculation of 10 seconds and the window freezes; even the progress text appears only at the end. Why? Repair it and state the new rule that comes with the repair.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The listener runs on the event thread, and the same thread is responsible for drawing, keys and the mouse. <code>setText</code> only leaves a request to repaint; the one who should handle it is busy with our calculation for 10 seconds.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">button.<i class="j-m">addActionListener</i>(e -&gt; {</span><span class="jl">  button.<i class="j-m">setEnabled</i>(<i class="j-k">false</i>);</span><span class="jl">  <i class="j-k">new</i> <i class="j-t">Thread</i>(() -&gt; {</span><span class="jl">    <i class="j-t">String</i> result = <i class="j-m">slow</i>();</span><span class="jl">    <i class="j-t">SwingUtilities</i>.<i class="j-m">invokeLater</i>(() -&gt; { label.<i class="j-m">setText</i>(result); button.<i class="j-m">setEnabled</i>(<i class="j-k">true</i>); });</span><span class="jl">  }).<i class="j-m">start</i>();</span><span class="jl">});</span></code></pre>
+<p>The new rule: Swing components are touched only from the event thread; another thread leaves its request with <code>invokeLater</code>. <code>SwingWorker</code> does the same ready-made. Disabling the button prevents a second calculation from starting.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

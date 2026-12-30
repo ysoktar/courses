@@ -168,6 +168,43 @@ class Stack2&lt;T&gt; {
   int size() { return size; }
 }</pre></div>
 <div data-widget="drill" data-topic="generics"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write <code>Pair&lt;A, B&gt;</code> with a method <code>swap()</code> that returns a <code>Pair&lt;B, A&gt;</code>. Then write a generic method that gives the smallest and largest element of a list as a <code>Pair</code>. Which bound must you put on <code>T</code>, and why?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Pair"><pre>import java.util.*;
+class Pair&lt;A, B&gt; {
+  final A first; final B second;
+  Pair(A first, B second) { this.first = first; this.second = second; }
+  Pair&lt;B, A&gt; swap() { return new Pair&lt;&gt;(second, first); }
+  public String toString() { return "(" + first + ", " + second + ")"; }
+}
+public class Main {
+  static &lt;T extends Comparable&lt;T&gt;&gt; Pair&lt;T, T&gt; range(List&lt;T&gt; list) {
+    T low = list.get(0), high = list.get(0);
+    for (T x : list) {
+      if (x.compareTo(low) &lt; 0) low = x;
+      if (x.compareTo(high) &gt; 0) high = x;
+    }
+    return new Pair&lt;&gt;(low, high);
+  }
+  public static void main(String[] args) {
+    System.out.println(new Pair&lt;&gt;("a", 1).swap());
+    System.out.println(range(List.of(4, 9, 2)) + " " + range(List.of("fig", "ant")));
+  }
+}</pre></div>
+<p><code>T extends Comparable&lt;T&gt;</code>: without a bound <code>x.compareTo</code> does not compile, because all that is known about <code>T</code> is that it is an <code>Object</code>. For an empty list <code>get(0)</code> throws, and that is the right answer for a list without a smallest element.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Use type erasure to explain: (a) why is <code>new T[10]</code> forbidden? (b) Why can <code>void f(List&lt;String&gt; a)</code> and <code>void f(List&lt;Integer&gt; a)</code> not be in the same class? (c) Why does <code>x instanceof List&lt;String&gt;</code> not compile for an <code>Object x</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The compiler uses <code>&lt;…&gt;</code> for checking only and then erases it; in the running program <code>T</code> is <code>Object</code>.</p>
+<ul><li>(a) An array knows the type of its elements at run time and checks every write. Since <code>T</code> is unknown then, the right array cannot be built.</li><li>(b) After erasure both are <code>f(List)</code>: the same signature twice.</li><li>(c) At run time only “this is a <code>List</code>” is known. You can write <code>x instanceof List&lt;?&gt;</code> and ask the elements one by one.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

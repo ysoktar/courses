@@ -181,6 +181,24 @@ class Pick {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="collections"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Bir oyun sunucusu: (a) çevrimiçi oyuncu adları, tekrar yok, sıra önemsiz; (b) puan tablosu, hep puana göre sıralı ve “ilk 10” sorulacak; (c) sırada bekleyenler; (d) oyuncunun son 20 iletisi. Kap, eleman türü ve en sık işlemin maliyetini yazın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Kap</th><th>Sık işlem</th></tr></thead><tbody><tr><td>a</td><td><code>HashSet&lt;String&gt;</code></td><td><code>contains</code> ortalama \(O(1)\)</td></tr><tr><td>b</td><td><code>TreeSet&lt;Score&gt;</code>, puan sonra ad ile karşılaştırır</td><td>ekle ve sil \(O(\log n)\), ilk 10'u gezmek \(O(10 + \log n)\)</td></tr><tr><td>c</td><td><code>ArrayDeque&lt;Player&gt;</code></td><td>iki uçta \(O(1)\)</td></tr><tr><td>d</td><td><code>ArrayDeque&lt;String&gt;</code></td><td>sona ekle; 21 olunca baştan at: \(O(1)\)</td></tr></tbody></table></div>
+<p>(b)'de yalnız puana bakan karşılaştırma, eşit puanlı ikinci oyuncuyu “aynı” sayıp atar. Puanı değişen oyuncu önce silinmeli, sonra yeni puanıyla eklenmelidir; ağacın içinde değiştirmek sırayı bozar.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p><code>for (String s : list) if (s.isEmpty()) list.remove(s);</code> bazen <code>ConcurrentModificationException</code> fırlatıyor, bazen fırlatmıyor. İkisinin de nedenini açıklayın; üç doğru yazılış verin ve \(n\) elemanlı listede maliyetlerini söyleyin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Döngü gizli bir yineleyici kullanır; liste ondan habersiz değişince sıradaki <code>next()</code> bunu fark edip fırlatır. Sondan bir önceki eleman silinirse <code>hasNext()</code> boyuta bakıp “bitti” der: fırlatılmaz, ama son eleman hiç denetlenmez. Sessiz hata daha kötüdür.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">list.<i class="j-m">removeIf</i>(<i class="j-t">String</i>::isEmpty);                                          <i class="j-c">// O(n)</i></span><span class="jl"><i class="j-k">for</i> (<i class="j-t">Iterator</i>&lt;<i class="j-t">String</i>&gt; it = list.<i class="j-m">iterator</i>(); it.<i class="j-m">hasNext</i>(); )              <i class="j-c">// O(n²)</i></span><span class="jl">  <i class="j-k">if</i> (it.<i class="j-m">next</i>().<i class="j-m">isEmpty</i>()) it.<i class="j-m">remove</i>();</span><span class="jl"><i class="j-k">for</i> (<i class="j-k">int</i> i = list.<i class="j-m">size</i>() - <i class="j-n">1</i>; i &gt;= <i class="j-n">0</i>; i--)                               <i class="j-c">// O(n²)</i></span><span class="jl">  <i class="j-k">if</i> (list.<i class="j-m">get</i>(i).<i class="j-m">isEmpty</i>()) list.<i class="j-m">remove</i>(i);</span></code></pre>
+<p>(Son ikisi <code>ArrayList</code>'te her silmede kuyruğu kaydırdığı için \(O(n^2)\); <code>LinkedList</code>'te yineleyici \(O(n)\).)</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

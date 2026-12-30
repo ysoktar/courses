@@ -36,7 +36,7 @@ export const DRILLS = [
   }),
   G("http", "Adresin parçası", "Parts of an address", (r) => {
     const host = r.pick(HOST), path = `/${r.pick(["ara", "liste", "kitap"])}`, q = `s=${r.num(2, 9, 1)}`, frag = r.pick(["yorum", "alt", "son"]), [i, tr, en] = r.pick([[0, "Hangi parça bağlanılacak sunucuyu söyler?", "Which part names the server to connect to?"], [1, "Hangi parça yoldur?", "Which part is the path?"], [2, "Hangi parça sorgu dizesidir?", "Which part is the query string?"], [3, "Hangi parça sunucuya hiç gönderilmez?", "Which part is never sent to the server?"]]), L = [host, path, q, `#${frag}`];
-    return choose(r, t(`https://${host}${path}?${q}#${frag} — ${tr}`, `https://${host}${path}?${q}#${frag} — ${en}`), undefined, L[i], L, [t("şema://sunucu/yol?sorgu#bölüm; bölüm yalnızca tarayıcının içindir.", "scheme://host/path?query#fragment; the fragment is only for the browser.")]);
+    return choose(r, t(`https://${host}${path}?${q}#${frag}: ${tr}`, `https://${host}${path}?${q}#${frag}: ${en}`), undefined, L[i], L, [t("şema://sunucu/yol?sorgu#bölüm; bölüm yalnızca tarayıcının içindir.", "scheme://host/path?query#fragment; the fragment is only for the browser.")]);
   }),
   // ---- 3 HTML
   G("html", "Kaç çocuk?", "How many children?", (r) => {

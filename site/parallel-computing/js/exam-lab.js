@@ -96,7 +96,7 @@ function mountBarrier(root){
     const table=h("table",{class:"tbl-mini"},h("thead",{},h("tr",{},...["Thread",t("Durum","State"),"shared[i]",t("Komşu okuması","Neighbour read")].map(x=>h("th",{},x)))));
     const body=h("tbody");
     for(let i=0;i<4;i++)body.append(h("tr",{},h("td",{},i),h("td",{},names[state.phase[i]]),
-      h("td",{},state.shared[i]??"—"),h("td",{},state.phase[i]===4?(state.reads[i]??t("Yazılmadan okundu (yarış)","Read before write (race)")):"—")));
+      h("td",{},state.shared[i]??"–"),h("td",{},state.phase[i]===4?(state.reads[i]??t("Yazılmadan okundu (yarış)","Read before write (race)")):"–")));
     table.append(body);
     timeline.replaceChildren(table,h("p",{class:"exam-lab-status"},state.reads.some((v,i)=>state.phase[i]===4&&v===null)?
       t("Olası data race: gerçek CUDA sonucu garanti edilmez.","Potential data race: actual CUDA output is not guaranteed."):

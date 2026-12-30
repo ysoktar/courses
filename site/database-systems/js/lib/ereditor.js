@@ -388,7 +388,7 @@ export function createEditor(host, opts = {}) {
     return h("label", {}, i, label);
   };
   const entSelect = (value, onChange, { allowNone = false } = {}) => {
-    const s = h("select", {}, allowNone ? h("option", { value: "" }, "—") : null, ...model.entities.map((e) => h("option", { value: e.name }, e.name)));
+    const s = h("select", {}, allowNone ? h("option", { value: "" }, "–") : null, ...model.entities.map((e) => h("option", { value: e.name }, e.name)));
     s.value = value || "";
     s.addEventListener("change", () => onChange(s.value));
     return s;
@@ -489,7 +489,7 @@ export function createEditor(host, opts = {}) {
       const sup = findEntity(model, o.super);
       const subsBox = h("div", { class: "flags" }, ...model.entities.filter((e) => U(e.name) !== U(o.super)).map((e) =>
         check(e.name, o.subs.some((x) => U(x) === U(e.name)), (v) => { o.subs = v ? [...o.subs, e.name] : o.subs.filter((x) => U(x) !== U(e.name)); if (!o.subs.length) { alert(tl("En az bir alt sınıf kalmalı.", "At least one subclass must remain.")); o.subs = [e.name]; } commit(); })));
-      const onSel = h("select", {}, h("option", { value: "" }, "— (user/predicate-defined)"), ...(sup?.attrs || []).map((a) => h("option", { value: a.name }, a.name)));
+      const onSel = h("select", {}, h("option", { value: "" }, "– (user/predicate-defined)"), ...(sup?.attrs || []).map((a) => h("option", { value: a.name }, a.name)));
       onSel.value = o.on || "";
       onSel.addEventListener("change", () => { o.on = onSel.value || null; commit(); });
       const dj = h("select", {}, h("option", { value: "d" }, "disjoint (d)"), h("option", { value: "o" }, "overlapping (o)"));

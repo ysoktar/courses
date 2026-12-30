@@ -75,7 +75,7 @@ export function practice({ nav: NAV, prefix, drills: DRILLS, exams, hint, code =
         h("div", { class: "dr-answer" }, answer?.el, answer && button(t("Denetle", "Check"), check, "primary"), button(t("Çözümü göster", "Show the solution"), () => { count(false); solution(); }), button(t("Yeni soru →", "New question →"), next)), say, steps, tally);
       paintTally();
     };
-    const topic = only ? null : select({ label: t("Konu", "Topic"), options: [["all", t("karışık", "mixed")], ...[...new Set(DRILLS.map((d) => d.page))].map((p) => [p, title(p)]), ...DRILLS.map((d, i) => [`${d.page}#${i}`, `— ${d.name}`])], value: "all", onChange: next });
+    const topic = only ? null : select({ label: t("Konu", "Topic"), options: [["all", t("karışık", "mixed")], ...[...new Set(DRILLS.map((d) => d.page))].map((p) => [p, title(p)]), ...DRILLS.map((d, i) => [`${d.page}#${i}`, `· ${d.name}`])], value: "all", onChange: next });
     tool(host, { title: only ? t("Bu konudan sınırsız soru", "Unlimited questions on this topic") : t("Alıştırma üreteci", "Practice generator"), sub: howto, controls: topic ? [topic.el] : [], body: [out] });
     next();
   }

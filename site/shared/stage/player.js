@@ -38,7 +38,7 @@ export function player(label, { code, idle = "", tries = true, counts: COUNTS = 
     clearTimeout(timer);
     // the next step that looks at another place the reader can see now
     const here = frames[at], next = frames[at + 1];
-    if (!next) { waiting = null; st.el.classList.remove("asks"); note.textContent = `${here.note} ${clicks ? t(`— ${clicks} seçim, ${wrong} yanlış.`, `— ${clicks} choices, ${wrong} wrong.`) : ""}`; return; }
+    if (!next) { waiting = null; st.el.classList.remove("asks"); note.textContent = `${here.note} ${clicks ? t(`(${clicks} seçim, ${wrong} yanlış)`, `(${clicks} choices, ${wrong} wrong)`) : ""}`; return; }
     if (next.focus && next.focus !== here.focus && here.scene.nodes.some((n) => n.id === next.focus)) { waiting = next.focus; st.el.classList.add("asks"); note.textContent = `${at ? `${here.note} ` : ""}${t("Şimdi nereye bakılır? Tıklayın.", "Which place is looked at now? Click it.")}`; return; }
     waiting = null; st.el.classList.remove("asks");
     timer = setTimeout(() => { if (st.el.isConnected) { draw(at + 1); ask(); } }, at ? 1200 : 300);

@@ -460,16 +460,16 @@ function drawTree(root, { bplus, kind = bplus ? "bplus" : "btree", hl = new Set(
 {
   const host = $("#bitmap");
   const ROWS = [["Smith", "M", 5], ["Wong", "M", 5], ["Zelaya", "F", 4], ["Wallace", "F", 4], ["Narayan", "M", 5], ["English", "F", 5], ["Jabbar", "M", 4], ["Borg", "M", 1]];
-  const sexSel = h("select", {}, ...["—", "M", "F"].map((v) => h("option", { value: v }, v)));
-  const dnoSel = h("select", {}, ...["—", "1", "4", "5"].map((v) => h("option", { value: v }, v)));
+  const sexSel = h("select", {}, ...["–", "M", "F"].map((v) => h("option", { value: v }, v)));
+  const dnoSel = h("select", {}, ...["–", "1", "4", "5"].map((v) => h("option", { value: v }, v)));
   sexSel.value = "F"; dnoSel.value = "5";
   const out = h("div");
   const bits = (pred) => ROWS.map((r) => (pred(r) ? 1 : 0));
   const bitRow = (label, b, cls = "") => h("tr", { class: cls }, h("th", {}, label), ...b.map((x) => h("td", { class: x ? "b1" : "b0" }, String(x))));
   const run = () => {
     const parts = [];
-    if (sexSel.value !== "—") parts.push([`Sex = '${sexSel.value}'`, bits((r) => r[1] === sexSel.value)]);
-    if (dnoSel.value !== "—") parts.push([`Dno = ${dnoSel.value}`, bits((r) => String(r[2]) === dnoSel.value)]);
+    if (sexSel.value !== "–") parts.push([`Sex = '${sexSel.value}'`, bits((r) => r[1] === sexSel.value)]);
+    if (dnoSel.value !== "–") parts.push([`Dno = ${dnoSel.value}`, bits((r) => String(r[2]) === dnoSel.value)]);
     const all = [["Sex = 'M'", bits((r) => r[1] === "M")], ["Sex = 'F'", bits((r) => r[1] === "F")], ["Dno = 1", bits((r) => r[2] === 1)], ["Dno = 4", bits((r) => r[2] === 4)], ["Dno = 5", bits((r) => r[2] === 5)]];
     const res = parts.length ? parts.reduce((a, [, b]) => a.map((x, i) => x & b[i]), Array(ROWS.length).fill(1)) : null;
     out.replaceChildren(
@@ -609,7 +609,7 @@ import { decidePlayer, calcSteps } from "../lib/decide.js";
       const n = set.length;
       out.replaceChildren(
         h("div", { class: "bloom-bits" }, ...bits.map((b, i) => h("span", { class: "bloom-bit" + (b ? " one" : "") + (qp.includes(i) ? " q" : "") }, h("span", { class: "bloom-i" }, String(i)), String(b)))),
-        h("p", { class: "small" }, tl(`Kümede (${n}): ${set.join(", ") || "—"}. m = ${M} bit, k = ${K} hash fonksiyonu, n = ${n} eleman.`, `In the set (${n}): ${set.join(", ") || "—"}. m = ${M} bits, k = ${K} hash functions, n = ${n} items.`)),
+        h("p", { class: "small" }, tl(`Kümede (${n}): ${set.join(", ") || "–"}. m = ${M} bit, k = ${K} hash fonksiyonu, n = ${n} eleman.`, `In the set (${n}): ${set.join(", ") || "–"}. m = ${M} bits, k = ${K} hash functions, n = ${n} items.`)),
         fpMath(n),
         q ? h("div", { class: `res-msg ${!all ? "ok" : inSet ? "ok" : "warn"}`, style: { fontFamily: "inherit" } },
           tl(`h(${q}) → bitler ${qp.join(", ")}: ${qp.map((p) => bits[p]).join(", ")}. `, `h(${q}) → bits ${qp.join(", ")}: ${qp.map((p) => bits[p]).join(", ")}. `),

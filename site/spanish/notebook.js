@@ -161,7 +161,7 @@ NN("n-verbos-importantes","001",[22,25],"001 tekrarı: önemli fiiller","Sınav 
  NP("Kalıplar",[["venir a / venir de","-e gelmek / -den gelmek"],["salir de compras / ir de compras","alışverişe çıkmak / gitmek"],["ir en avión · en tren · en coche","uçakla · trenle · arabayla gitmek"],["ir a pie","yürüyerek gitmek"],["Quiero escribir un texto bonito para el examen de español.","İspanyolca sınavı için güzel bir metin yazmak istiyorum."]])
 ]),
 NN("n-preposiciones","001",[23],"Yer edatları","Bir şey nerede? Zıt çiftlerle.",[
- NT("Edatlar",["İspanyolca","Türkçe","Zıddı"],[["delante de","önünde","detrás de (arkasında)"],["cerca de","yakınında","lejos de (uzağında)"],["encima de","üstünde","debajo de (altında)"],["a la izquierda de","solunda","a la derecha de (sağında)"],["al lado de","yanında","—"],["entre … y …","… ile … arasında","—"]]),
+ NT("Edatlar",["İspanyolca","Türkçe","Zıddı"],[["delante de","önünde","detrás de (arkasında)"],["cerca de","yakınında","lejos de (uzağında)"],["encima de","üstünde","debajo de (altında)"],["a la izquierda de","solunda","a la derecha de (sağında)"],["al lado de","yanında","–"],["entre … y …","… ile … arasında","–"]]),
  NP("Örnek",[["El libro está encima de la mesa.","Kitap masanın üstünde."],["La farmacia está entre el banco y el cine.","Eczane bankayla sinemanın arasında."],["Mi casa está cerca de la universidad.","Evim üniversiteye yakın."]]),
  NF("de + el = del: al lado del banco, delante del cine.")
 ]),

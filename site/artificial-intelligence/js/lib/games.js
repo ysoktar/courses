@@ -1,4 +1,4 @@
-// Game trees. A tree is typed with brackets: [[3 12 8] [2 4 6]] — the root is MAX's turn (or MIN's) and the turns alternate;
+// Game trees. A tree is typed with brackets: [[3 12 8] [2 4 6]]: the root is MAX's turn (or MIN's) and the turns alternate;
 // {1/2: 4, 1/2: [1 2]} is a throw of the dice. A leaf is a number.
 
 /** @returns {{ id, kids: node[], value?: number, chance?: boolean, p?: number }} | { error } */

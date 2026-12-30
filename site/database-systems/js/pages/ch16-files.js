@@ -239,7 +239,7 @@ import { decidePlayer, calcSteps } from "../lib/decide.js";
   const simulate = (reqs, n, strat) => {
     let frames = [], last = {}, rows = [];
     reqs.forEach((p, t) => {
-      const before = frames.join(", ") || "—";
+      const before = frames.join(", ") || "–";
       let what;
       if (frames.includes(p)) { last[p] = t; what = tl(`${p} tamponda: isabet`, `${p} is in the buffer: a hit`); }
       else if (frames.length < n) { frames.push(p); last[p] = t; what = tl(`${p} boş tampona okunur`, `${p} is read into a free frame`); }

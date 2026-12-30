@@ -182,7 +182,7 @@ const participleCell=v=>state.verbReveal?markIrregular(v.lemma,'part',0,particip
 // Bir zaman, bütün fiiller.
 function verbTable(list){
  const t=curTense(),info=tenseInfo(t),heads=tensePersons(t),perf=t==='perf',cols=heads.length+1+(perf?1:0);
- const row=v=>{const f=conjugate(v,t);return `<tr><td class="sticky-col"><button class="link-btn" data-action="verb-open" data-id="${E(v.lemma)}" lang="es">${E(v.lemma)}</button><span>${E(v.tr)}</span></td>${perf?`<td lang="es">${participleCell(v)}</td>`:''}${heads.map((_,i)=>`<td lang="es">${f[i]!=null?markForm(v,t,i,f[i]):'—'}</td>`).join('')}</tr>`};
+ const row=v=>{const f=conjugate(v,t);return `<tr><td class="sticky-col"><button class="link-btn" data-action="verb-open" data-id="${E(v.lemma)}" lang="es">${E(v.lemma)}</button><span>${E(v.tr)}</span></td>${perf?`<td lang="es">${participleCell(v)}</td>`:''}${heads.map((_,i)=>`<td lang="es">${f[i]!=null?markForm(v,t,i,f[i]):'–'}</td>`).join('')}</tr>`};
  const body=[...new Set(list.map(v=>v.kind))].map(k=>`<tr class="group-row"><td colspan="${cols}"><span>${E(k)}</span></td></tr>${list.filter(v=>v.kind===k).map(row).join('')}`).join('');
  return `<div class="section-heading" id="cekim-tablosu"><div><h2>${E(info.name)}</h2><p class="sub">${E(info.tr)} · ${list.length} fiil</p></div>${revealButton()}</div>${tenseLessonLinks(t)}${COLOR_KEY}<div class="table-scroller"><table class="conj-table"><thead><tr><th class="sticky-col">Fiil</th>${perf?'<th>participio</th>':''}${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
@@ -191,7 +191,7 @@ const revealButton=()=>`<button class="btn ghost" data-action="verb-reveal">${st
 function verbChart(v){
  const card=(title,tr,tag,rows)=>`<section class="card tense-card"><header><div>${title}<span>${E(tr)}</span></div>${tag}</header><table><tbody>${rows}</tbody></table></section>`;
  const line=(person,html)=>`<tr><th scope="row">${E(person)}</th><td lang="es">${html}</td></tr>`;
- const cards=TENSES.filter(x=>x.id!=='ger'&&tenseAllowed(x.id)).map(x=>{const f=conjugate(v,x.id);return card(`<button class="link-btn" data-action="verb-tense" data-id="${x.id}">${E(x.name)}</button>`,x.tr,tenseTag(x.id),tensePersons(x.id).map((h,i)=>line(h,f[i]!=null?markForm(v,x.id,i,f[i]):'—')).join(''))});
+ const cards=TENSES.filter(x=>x.id!=='ger'&&tenseAllowed(x.id)).map(x=>{const f=conjugate(v,x.id);return card(`<button class="link-btn" data-action="verb-tense" data-id="${x.id}">${E(x.name)}</button>`,x.tr,tenseTag(x.id),tensePersons(x.id).map((h,i)=>line(h,f[i]!=null?markForm(v,x.id,i,f[i]):'–')).join(''))});
  if(tenseAllowed('ger'))cards.push(card('<strong>Gerundio ve participio</strong>','-arak / -mış biçimleri',tenseTag('ger'),line('gerundio',markForm(v,'ger',0,conjugate(v,'ger')[0]))+line('participio',participleCell(v))));
  const hidden=TENSES.filter(x=>!tenseAllowed(x.id));
  return `${COLOR_KEY}<div class="tense-grid">${cards.join('')}</div>${hidden.length?`<p class="section sub">İSP ${state.verbCourse} seçili, sonraki kurslardaki ${hidden.length} çekim gizli. <button class="link-btn link" data-action="verb-showall">Hepsini göster</button></p>`:''}`;

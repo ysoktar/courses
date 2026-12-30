@@ -66,7 +66,7 @@ export function transform(host) {
 // exact sines of the special angles
 const SIN = { 0: "0", 30: "\\frac{1}{2}", 45: "\\frac{\\sqrt2}{2}", 60: "\\frac{\\sqrt3}{2}", 90: "1" };
 const sine = (d) => { d = ((d % 360) + 360) % 360; const neg = d > 180, a = neg ? d - 180 : d, b = a > 90 ? 180 - a : a; return SIN[b] === undefined ? null : `${neg && b !== 0 ? "-" : ""}${SIN[b]}`; }, cosine = (d) => sine(d + 90);
-const TAN = { 0: "0", 30: "\\frac{\\sqrt3}{3}", 45: "1", 60: "\\sqrt3", 90: null }, tangent = (d) => { d = ((d % 180) + 180) % 180; if (d === 90) return "—"; const neg = d > 90, b = neg ? 180 - d : d; return TAN[b] === undefined ? null : `${neg ? "-" : ""}${TAN[b]}`; };
+const TAN = { 0: "0", 30: "\\frac{\\sqrt3}{3}", 45: "1", 60: "\\sqrt3", 90: null }, tangent = (d) => { d = ((d % 180) + 180) % 180; if (d === 90) return "–"; const neg = d > 90, b = neg ? 180 - d : d; return TAN[b] === undefined ? null : `${neg ? "-" : ""}${TAN[b]}`; };
 /** The unit circle beside the graph it draws */
 export function circle(host) {
   let deg = 60; const out = h("div", { class: "scroll-x" }), wave = h("div", {});
@@ -78,7 +78,7 @@ export function circle(host) {
     { at: [x, y], drag: (u, w) => { deg = Math.round((((Math.atan2(w, u) * 180) / Math.PI + 360) % 360) / 5) * 5; turn.value = deg; paint(); }, label: `P` }].filter(Boolean) }; });
   const paint = () => {
     const a = (deg * Math.PI) / 180, v = (e, x) => e ?? n(x, 3); c.paint();
-    show(out, h("div", { class: "stats" }, [[t("sin θ (mavi, dikey)", "sin θ (blue, upright)"), v(sine(deg), Math.sin(a))], [t("cos θ (turuncu, yatay)", "cos θ (orange, level)"), v(cosine(deg), Math.cos(a))], ["tan θ", v(tangent(deg), Math.tan(a))]].map(([l, x]) => h("div", { class: "stat" }, h("div", { class: "stat-label" }, l), h("div", { class: "stat-value" }, x === "—" ? t("tanımsız", "no value") : m(`\\(${x}\\)`))))));
+    show(out, h("div", { class: "stats" }, [[t("sin θ (mavi, dikey)", "sin θ (blue, upright)"), v(sine(deg), Math.sin(a))], [t("cos θ (turuncu, yatay)", "cos θ (orange, level)"), v(cosine(deg), Math.cos(a))], ["tan θ", v(tangent(deg), Math.tan(a))]].map(([l, x]) => h("div", { class: "stat" }, h("div", { class: "stat-label" }, l), h("div", { class: "stat-value" }, x === "–" ? t("tanımsız", "no value") : m(`\\(${x}\\)`))))));
     const f = F[which.value], y = f(a); show(wave, plane({ view: [-0.4, 2 * Math.PI + 0.3, which.value === "tan" ? -3.4 : -1.45, which.value === "tan" ? 3.4 : 1.45], pi: true, width: 520, height: 400, xName: "θ", items: [{ f, color: { sin: "var(--s1)", cos: "var(--s2)", tan: "var(--s3)" }[which.value] }, Math.abs(y) < 1e6 && { seg: [a, 0, a, y], color: "var(--text-2)", dash: true, thin: true }, Math.abs(y) < 1e6 && { at: [a, y] }].filter(Boolean) }));
   };
   tool(host, { title: t("Birim çember", "The unit circle"), sub: t("P noktasını çember üzerinde sürükleyin ya da kaydırıcıyı oynatın.", "Pull P around the circle, or move the slider."), controls: [turn.el, which.el], body: [h("div", { class: "pair" }, c.el, wave), out] });

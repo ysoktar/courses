@@ -1,7 +1,7 @@
-// Search over pages, sections with their text, and glossary terms: this course, or every course at once. Opens from the
-// header button, with "/" or Ctrl/⌘ K. The index of a course (shared/search/<course>-<lang>.js, written by
+// Search over pages, sections with their text, and glossary terms: this course, or every course at once. A box in the
+// header (on the home page, in the page) with its results in a list below it; "/" or Ctrl/⌘ K goes there. The index of a course (shared/search/<course>-<lang>.js, written by
 // scripts/lib/search-index.mjs) is a classic script loaded on first use, so it also works in the copy opened from file://.
-import { h, $, $$, loadScript } from "./dom.js";
+import { h, $$, loadScript } from "./dom.js";
 import { t, LANG } from "./i18n.js";
 import { ICONS } from "./icons.js";
 import { store } from "./store.js";
@@ -22,7 +22,7 @@ const SOFT = { k: "g", p: "b", t: "d" };
 export function stemIn(text, word) {
   if (text.includes(word)) return word;
   const soft = word.length > 3 && SOFT[word.at(-1)] ? [word.slice(0, -1) + SOFT[word.at(-1)]] : [];
-  const cuts = (word.length > 6 ? [1, 2, 3] : [1, 2]).map((k) => word.slice(0, -k)).filter((s) => s.length >= 4);
+  const cuts = (word.length > 6 ? [1, 2, 3] : [1, 2]).map((k) => word.slice(0, -k)).filter((s) => s.length >= Math.max(4, 0.7 * word.length));
   return [...soft, ...cuts].find((s) => text.includes(s));
 }
 const isLetter = (c) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
@@ -98,97 +98,87 @@ function load(course) {
 const KIND = { term: ["Terim", "Term"], page: ["Sayfa", "Page"], section: ["Bölüm", "Section"] };
 const SCOPE_KEY = "courses:search-all";
 
-/** The dialog. `site` is the course of the page (see chrome.js), or null on the hub page. */
-function createDialog(site) {
-  let all = !site || (!OFFLINE_COPY && store.get(SCOPE_KEY, false)), entries = [], at = -1;
-  const input = h("input", { type: "search", class: "search-input", placeholder: t("Konu, terim ya da soru arayın", "Search topics, terms or questions"), autocomplete: "off", spellcheck: "false", enterkeyhint: "go",
-    role: "combobox", "aria-expanded": "true", "aria-controls": "search-results", "aria-autocomplete": "list", "aria-label": t("Aranacak sözcük", "Search words") });
+/** The box with its list of results. `site` is the course of the page (see chrome.js), or null on the home page.
+ *  It also turns on the keyboard shortcuts, so a page has one. */
+export function searchBox(site, placeholder = t("Ara", "Search")) {
+  let all = !site || (!OFFLINE_COPY && store.get(SCOPE_KEY, false)), entries = null, at = -1;
+  const label = t("Sitede ara", "Search the site");
+  const input = h("input", { type: "search", class: "search-input", placeholder, title: t("Sitede ara (/ veya Ctrl+K)", "Search the site (/ or Ctrl+K)"), autocomplete: "off", spellcheck: "false", enterkeyhint: "go",
+    role: "combobox", "aria-expanded": "false", "aria-controls": "search-results", "aria-autocomplete": "list", "aria-label": label });
   const list = h("div", { id: "search-results", class: "search-results", role: "listbox", "aria-label": t("Sonuçlar", "Results") });
   const status = h("p", { class: "search-status", role: "status" });
-  const scopes = site && !OFFLINE_COPY ? [[false, t("Bu ders", "This course")], [true, t("Bütün dersler", "All courses")]].map(([value, label]) =>
-    h("button", { type: "button", "aria-pressed": String(all === value), onclick: () => { all = value; store.set(SCOPE_KEY, value); scopes.forEach((b, i) => b.setAttribute("aria-pressed", String(!!i === value))); input.focus(); refresh(); } }, label)) : [];
-  const dialog = h("dialog", { class: "search-dialog", "aria-label": t("Sitede ara", "Search the site"), "data-no-tr": "" },
-    h("div", { class: "search-box" }, h("span", { class: "search-icon", html: ICONS.search }), input, h("button", { type: "button", class: "search-close", "aria-label": t("Aramayı kapat", "Close the search"), onclick: () => dialog.close() }, "Esc")),
+  const scopes = site && !OFFLINE_COPY ? [[false, t("Bu ders", "This course")], [true, t("Bütün dersler", "All courses")]].map(([value, text]) =>
+    h("button", { type: "button", "aria-pressed": String(all === value), onclick: () => { all = value; store.set(SCOPE_KEY, value); scopes.forEach((b, i) => b.setAttribute("aria-pressed", String(!!i === value))); refresh(); } }, text)) : [];
+  const panel = h("div", { class: "search-panel", hidden: true },
     h("div", { class: "search-bar" }, scopes.length ? h("div", { class: "seg search-scope", role: "group", "aria-label": t("Nerede aransın", "Where to search") }, scopes) : null, status), list);
+  const box = h("div", { class: "search", role: "search", "data-no-tr": "" },
+    h("label", { class: "search-box" }, h("span", { class: "search-icon", html: ICONS.search }), input, h("kbd", { "aria-hidden": "true" }, "/")), panel);
 
+  const show = (open) => {
+    panel.hidden = !open;
+    input.setAttribute("aria-expanded", String(open));
+    // as tall as the window below the box allows; on the home page the list may also run on down the page
+    if (open) panel.style.maxHeight = `${Math.min(680, Math.max(260, (globalThis.visualViewport?.height ?? innerHeight) - input.getBoundingClientRect().bottom - 24))}px`;
+  };
+  const close = () => { show(false); box.classList.remove("active"); };
   const pick = (i) => {
     const links = $$("a", list);
     at = links.length ? (i + links.length) % links.length : -1;
     links.forEach((a, k) => a.setAttribute("aria-selected", String(k === at)));
     if (at < 0) { input.removeAttribute("aria-activedescendant"); return; }
-    links[at].scrollIntoView({ block: "nearest" });
-    input.setAttribute("aria-activedescendant", links[at].id);
+    // only the list scrolls, never the page
+    const a = links[at], top = a.offsetTop, bottom = top + a.offsetHeight;
+    if (top < list.scrollTop) list.scrollTop = top; else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+    input.setAttribute("aria-activedescendant", a.id);
   };
   const hrefOf = (e) => (e.course === site?.course.id ? site.href(e.page) + (e.hash ? `#${e.hash}` : "") : fromRoot(pagePath(courseOf(e.course), e.page, e.lang, e.hash)));
   const draw = () => {
-    const found = find(entries, input.value, site?.course.id);
-    status.textContent = !found ? t("Türkçe karakterler olmadan da arayabilirsiniz: “agac”, “ağaç” ile aynıdır.", "Type at least two letters.")
-      : !found.items.length ? t("Sonuç yok. Daha kısa bir sözcük deneyin.", "No results. Try a shorter word.")
-        : found.items.length === MAX ? t(`En yakın ${MAX} sonuç`, `The ${MAX} closest results`) : t(`${found.items.length} sonuç`, `${found.items.length} result${found.items.length === 1 ? "" : "s"}`);
-    list.replaceChildren(...(found?.items ?? []).map((e, i) => h("a", { href: hrefOf(e), id: `search-${i}`, class: "search-item", role: "option", tabindex: "-1" },
+    const found = find(entries ?? [], input.value, site?.course.id);
+    show(Boolean(found));
+    if (!found) { list.replaceChildren(); return; }
+    status.textContent = !entries ? t("Yükleniyor…", "Loading…") : !found.items.length ? t("Sonuç yok. Daha kısa bir sözcük deneyin.", "No results. Try a shorter word.")
+      : found.items.length === MAX ? t(`En yakın ${MAX} sonuç`, `The ${MAX} closest results`) : t(`${found.items.length} sonuç`, `${found.items.length} result${found.items.length === 1 ? "" : "s"}`);
+    list.replaceChildren(...found.items.map((e, i) => h("a", { href: hrefOf(e), id: `search-${i}`, class: "search-item", role: "option", tabindex: "-1" },
       h("div", { class: "search-head" }, h("span", { class: `search-kind k-${e.kind}` }, t(...KIND[e.kind])), h("b", { class: "search-label" }, marked(e.title, found.words)),
         h("span", { class: "search-sub" }, all ? [t(courseOf(e.course).brand, courseOf(e.course).brand_en), e.sub && " · "] : null, marked(e.sub, found.words))),
       e.text && h("div", { class: "search-text" }, marked(snippet(e.text, found.words), found.words)))));
+    list.scrollTop = 0;
     pick(0);
   };
   const refresh = async () => {
     const wanted = all;
-    status.textContent = t("Yükleniyor…", "Loading…");
+    entries = null;
+    draw();
     const parts = await Promise.allSettled((all ? COURSES : [site.course]).map(load));
     if (wanted !== all) return;
     entries = parts.flatMap((p) => p.value ?? []);
+    if (!box.classList.contains("active")) return;
     draw();
     if (parts.some((p) => p.status === "rejected")) status.textContent += t(" (bazı dizinler yüklenemedi)", " (some indexes could not be loaded)");
   };
+  input.addEventListener("focus", () => {
+    if (box.classList.contains("active")) return;
+    box.classList.add("active");
+    document.body.classList.remove("nav-open");
+    if (entries) draw(); else refresh();
+  });
   input.addEventListener("input", draw);
   input.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown") { e.preventDefault(); pick(at + 1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); pick(at - 1); }
-    else if (e.key === "Enter") { e.preventDefault(); $$("a", list)[at]?.click(); }
+    else if (e.key === "Enter") { e.preventDefault(); if (!panel.hidden) $$("a", list)[at]?.click(); }
+    else if (e.key === "Escape") { e.preventDefault(); close(); input.blur(); }
   });
-  // a result on the page that is already open only moves the page, so the box has to close
-  list.addEventListener("click", (e) => { if (e.target.closest("a")) dialog.close(); });
-  dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
-  document.body.append(dialog);
-  refresh();
-  return { dialog, input };
-}
-
-let box = null, opener = null;
-const GAP = 12, ROOM = 280;
-
-/** Puts the dialog exactly over the box or button that opens it, so the search does not jump to another place. It moves up
- *  only as far as the results need room, for example above the keyboard of a phone. */
-function place() {
-  if (!box?.dialog.open) return;
-  const from = opener.getBoundingClientRect(), wide = document.documentElement.clientWidth - 2 * GAP;
-  const height = globalThis.visualViewport?.height ?? innerHeight, width = from.width > 300 ? from.width : Math.min(560, wide);
-  const top = Math.max(8, Math.min(from.top, height - ROOM));
-  Object.assign(box.dialog.style, { left: `${Math.max(GAP, Math.min(from.left, GAP + wide - width))}px`, top: `${top}px`, width: `${width}px`, maxHeight: `${Math.min(680, height - top - GAP)}px` });
-}
-
-/** `from`: the box or button that was clicked; the keyboard shortcuts use the home page's box or the header button. */
-export function openSearch(site, from = $(".hub-search") ?? $(".search-btn")) {
-  opener = from;
-  if (!box) {
-    box = createDialog(site);
-    addEventListener("resize", place);
-    globalThis.visualViewport?.addEventListener("resize", place);
-  }
-  document.body.classList.remove("nav-open");
-  if (!box.dialog.open) box.dialog.showModal();
-  place();
-  box.input.select();
-}
-
-/** The search button of the header; also turns on the keyboard shortcuts. */
-export function searchButton(site) {
+  // a click in the list leaves the cursor in the box; the list closes when the reader goes on somewhere else
+  panel.addEventListener("mousedown", (e) => e.preventDefault());
+  list.addEventListener("click", (e) => { if (e.target.closest("a") && !e.ctrlKey && !e.metaKey && !e.shiftKey) { close(); input.blur(); } });
+  box.addEventListener("focusout", (e) => { if (e.relatedTarget && !box.contains(e.relatedTarget)) close(); });
+  document.addEventListener("pointerdown", (e) => { if (!box.contains(e.target)) close(); });
   document.addEventListener("keydown", (e) => {
     if (e.altKey || e.defaultPrevented) return;
     const typing = e.target.closest?.("input, textarea, select, [contenteditable]");
     const asked = e.ctrlKey || e.metaKey ? e.key.toLowerCase() === "k" : e.key === "/" && !typing;
-    if (asked) { e.preventDefault(); openSearch(site); }
+    if (asked) { e.preventDefault(); input.focus(); input.select(); }
   });
-  return h("button", { type: "button", class: "icon-btn search-btn", "aria-label": t("Sitede ara", "Search the site"), "aria-haspopup": "dialog", title: t("Sitede ara (/ veya Ctrl+K)", "Search the site (/ or Ctrl+K)"), onclick: (e) => openSearch(site, e.currentTarget),
-    html: `${ICONS.search}<span class="label">${t("Ara", "Search")}</span><kbd class="label" aria-hidden="true">/</kbd>` });
+  return box;
 }

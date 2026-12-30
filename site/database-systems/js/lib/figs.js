@@ -208,7 +208,7 @@ export function rwItem(host) {
   ];
   let i = 0;
   const box = (k, ttl, v, prev, dirty) => h("div", { class: "vz-mem" + (steps[i].ch?.includes(k) ? " changed" : "") + (dirty ? " dirty" : "") },
-    h("div", { class: "vz-cap" }, ttl), h("div", { class: "vz-val" }, v == null ? "—" : prev != null && prev !== v ? h("span", {}, h("s", { class: "vz-old" }, String(prev)), " → ", h("b", {}, String(v))) : String(v)),
+    h("div", { class: "vz-cap" }, ttl), h("div", { class: "vz-val" }, v == null ? "–" : prev != null && prev !== v ? h("span", {}, h("s", { class: "vz-old" }, String(prev)), " → ", h("b", {}, String(v))) : String(v)),
     dirty ? h("div", { class: "vz-cap vz-bad" }, tl("diskten farklı", "differs from disk")) : null);
   const view = h("div"), ops = h("div", { class: "vz-ops" });
   function draw() {

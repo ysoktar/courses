@@ -8,7 +8,7 @@ import { themeButton } from "./theme.js";
 import { COURSES, courseOf, courseLogo, flattenNav, languagesOf, pageFile, pagePath } from "./courses.js";
 import { fromRoot, OFFLINE_COPY, ONLINE, REPO } from "./paths.js";
 import { rememberPlace } from "./progress.js";
-import { searchButton } from "./search.js";
+import { searchBox } from "./search.js";
 import { keepSection } from "./toc.js";
 import { pager } from "./pager.js";
 import { headingText } from "./headings.js";
@@ -73,7 +73,7 @@ function header(site, actions) {
   const brand = h("a", { class: "brand", href: site.href("index"), "aria-label": t(`${site.course.title}: ana sayfa`, `${site.course.title_en}: home`), html: courseLogo(site.course) });
   brand.append(h("span", { class: "brand-title" }, tx(site.course, "title")), h("span", { class: "brand-short" }, tx(site.course, "brand")), h("span", { class: "brand-sub" }, site.course.code));
   return h("header", { class: "site-header" }, menu, brand, h("div", { class: "header-spacer" }),
-    h("div", { class: "header-actions" }, searchButton(site), OFFLINE_COPY ? null : courseMenu(site.course.id), languageLink(site), h("div", { class: "minor-actions" }, actions())));
+    h("div", { class: "header-actions" }, searchBox(site), OFFLINE_COPY ? null : courseMenu(site.course.id), languageLink(site), h("div", { class: "minor-actions" }, actions())));
 }
 
 function sidebar(site, actions, { badge, mark }) {

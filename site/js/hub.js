@@ -8,7 +8,7 @@ import { externalLink } from "../shared/js/chrome.js";
 import { COURSES, courseOf, courseLogo, languagesOf, pagePath } from "../shared/js/courses.js";
 import { fromRoot, REPO } from "../shared/js/paths.js";
 import { doneCount, lastPlace } from "../shared/js/progress.js";
-import { openSearch, searchButton } from "../shared/js/search.js";
+import { searchBox } from "../shared/js/search.js";
 import { startApp } from "../shared/js/app.js";
 import { BUILD_DATE } from "../shared/js/build-info.js";
 
@@ -20,7 +20,7 @@ function header() {
   const lang = h("a", { class: "icon-btn lang-btn", href: fromRoot(EN ? "index.html" : "en/index.html"), lang: other, hreflang: other, title: EN ? "Bu sayfanın Türkçesi" : "This page in English", "aria-label": EN ? "Türkçe" : "English",
     html: `${ICONS.lang}<span class="lang-code">${other.toUpperCase()}</span>`, onclick: () => raw.set("lang", other) });
   return h("header", { class: "site-header" }, h("a", { class: "brand", href: fromRoot(EN ? "en/index.html" : "index.html"), html: ICONS.courses }, h("b", {}, t("Dersler", "Courses"))),
-    h("div", { class: "header-spacer" }), h("div", { class: "header-actions" }, searchButton(null), lang, themeButton(), externalLink("github", REPO, t("Kaynak kod GitHub'da", "Source code on GitHub"))));
+    h("div", { class: "header-spacer" }), h("div", { class: "header-actions" }, lang, themeButton(), externalLink("github", REPO, t("Kaynak kod GitHub'da", "Source code on GitHub"))));
 }
 
 /** The places left most recently, newest first. */
@@ -44,7 +44,7 @@ function courseRow(course) {
 }
 
 document.body.prepend(h("a", { class: "skip-link", href: "#content" }, t("İçeriğe geç", "Skip to content")), header());
-$("#hub-search").replaceWith(h("button", { type: "button", class: "hub-search", onclick: (e) => openSearch(null, e.currentTarget), html: ICONS.search }, h("span", {}, t("Konu, terim ya da soru arayın", "Search topics, terms or questions")), h("kbd", { "aria-hidden": "true" }, "/")));
+$("#hub-search").replaceWith(searchBox(null, t("Konu, terim ya da soru arayın", "Search topics, terms or questions")));
 continueList();
 $("#hub-courses").append(...COURSES.map(courseRow));
 $("main").append(h("footer", { class: "site-footer" },

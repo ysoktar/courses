@@ -75,6 +75,7 @@ const hooks = (html) => {
     local: (body.match(/<div class="quiz"[^>]*data-local/g) || []).length,
     fixes: [...body.matchAll(/data-(errata|book|software)="([^"]+)"/g)].map((m) => m[1] + ":" + m[2]),
     beyond: (body.match(/data-beyond=/g) || []).length,
+    asked: [...body.matchAll(/<div class="problem ask">[\s\S]*?<\/details>/g)].map((m) => (m[0].match(/<(?:p|li|tr)[\s>]/g) || []).length),
         bank: [...body.matchAll(/data-(pages|optional)="([^"]*)"/g)].map((m) => m[1] + "=" + m[2]),
     // practice-bank topics are translated, so compare how many questions each topic has, in order
     topics: [...body.matchAll(/data-topic="([^"]*)"/g)].map((m) => m[1]).reduce((a, x, i, all) => (i && all[i - 1] === x ? (a[a.length - 1]++, a) : [...a, 1]), []),
@@ -87,6 +88,16 @@ test("every Turkish article keeps the English page's ids, quiz answers, correcti
     assert.ok(existsSync(join(site, f)), `i18n/tr/pages/${f} has an English page`);
     const en = hooks(readFileSync(join(site, f), "utf8")), trh = hooks(readFileSync(join(trDir, f), "utf8"));
     for (const k of Object.keys(en)) assert.deepEqual(trh[k], en[k], `${f}: ${k}`);
+  }
+});
+
+test("every topic asks at least two written questions, each with a solution", () => {
+  const free = new Set(["index", "lab", "formulas", "notebook-check", "exam-midterm", "exam-final"]); // hub, tools, and the guides with their own worked problems
+  for (const { id } of NAV.flatMap((p) => p.items)) {
+    if (free.has(id)) continue;
+    const asks = readFileSync(join(site, `${id}.html`), "utf8").split('<div class="problem ask">').slice(1);
+    assert.ok(asks.length >= 2, `${id}: ${asks.length} written questions`);
+    for (const a of asks) assert.match(a, /<details class="disclosure"><summary>Solution<\/summary><div class="disclosure-body">\s*<(?:p|ul|ol|div)/, id);
   }
 });
 

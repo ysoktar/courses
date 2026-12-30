@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { EXAMS } from "../../../site/chemistry/js/mock-data.js";
 import { NAV } from "../../../site/chemistry/js/nav.js";
+import { openTests } from "../../../test/mocks.mjs";
 
 const PAGES = new Map(NAV.flatMap((p) => p.items).map((p) => [p.id, p]));
 for (const [name, exam] of Object.entries(EXAMS)) {
@@ -18,3 +19,4 @@ for (const [name, exam] of Object.entries(EXAMS)) {
     for (let k = 0; k < 4; k++) { const c = exam.questions.filter((q) => q.answer === k).length; assert.ok(c >= 3 && c <= 7, `${k}: ${c}`); }
   });
 }
+openTests({ EXAMS, NAV });

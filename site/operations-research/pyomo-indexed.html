@@ -50,6 +50,22 @@ acma 13.333</pre>
 <div class="explain">Her (depo, dükkân) çifti için bir tane: \(5 \cdot 8\). Yol kapasitesi gibi bir kısıt için doğru, arz için yanlış yazımdır.</div>
 </div>
 <div data-widget="drill" data-topic="pyomo-indexed"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Beslenme modelini indisli yazın: yiyecekler \(F\), besinler \(N\), fiyat \(c_f\), içerik \(a_{nf}\), en az \(b_n\). Sonra tek satır ekleyerek “hiçbir yiyecek toplam ağırlığın yarısını geçmesin” deyin. Yeni bir yiyecek eklenince hangi satırlar değişir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">m = pyo.<i class="j-t">ConcreteModel</i>()</span><span class="jl">m.<i class="j-t">F</i> = pyo.<i class="j-t">Set</i>(initialize=price.<i class="j-m">keys</i>())</span><span class="jl">m.<i class="j-t">N</i> = pyo.<i class="j-t">Set</i>(initialize=need.<i class="j-m">keys</i>())</span><span class="jl">m.x = pyo.<i class="j-t">Var</i>(m.<i class="j-t">F</i>, domain=pyo.<i class="j-t">NonNegativeReals</i>)</span><span class="jl">m.cost = pyo.<i class="j-t">Objective</i>(expr=<i class="j-m">sum</i>(price[f] * m.x[f] <i class="j-k">for</i> f in m.<i class="j-t">F</i>))</span><span class="jl">​</span><span class="jl">def <i class="j-m">enough</i>(m, n):</span><span class="jl">    <i class="j-k">return</i> <i class="j-m">sum</i>(content[n, f] * m.x[f] <i class="j-k">for</i> f in m.<i class="j-t">F</i>) &gt;= need[n]</span><span class="jl">m.enough = pyo.<i class="j-t">Constraint</i>(m.<i class="j-t">N</i>, rule=enough)</span><span class="jl">​</span><span class="jl">def <i class="j-m">half</i>(m, f):</span><span class="jl">    <i class="j-k">return</i> m.x[f] &lt;= <i class="j-n">0.5</i> * <i class="j-m">sum</i>(m.x[g] <i class="j-k">for</i> g in m.<i class="j-t">F</i>)</span><span class="jl">m.half = pyo.<i class="j-t">Constraint</i>(m.<i class="j-t">F</i>, rule=half)</span></code></pre>
+<p>Yalnız veri: <code>price</code> ve <code>content</code> sözlükleri. Model satırları aynı kalır; indisli yazmanın nedeni budur. İç toplamda <code>g</code> kullanmak şarttır: <code>f</code> yazılsaydı dıştaki indis gölgelenir ve kısıt başka bir şey söylerdi.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p><code>def flow(m, t): return m.s[t-1] + m.x[t] == d[t] + m.s[t]</code>, \(T = \{1, 2, 3\}\). (a) Hata iletisi <code>KeyError: 0</code>: neden, iki düzeltme? (b) Bir kuralda <code>return</code> unutulursa? (c) <code>if m.x[t] &gt; 0:</code> ile koşullu kısıt yazmak neden olmaz? (d) Modelin gerçekten istediğiniz model olduğunu nasıl denetlersiniz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li>(a) \(t = 1\) için <code>s[0]</code> istenir, kümede yoktur. Ya <code>(m.s[t-1] if t &gt; 1 else s0)</code> ya da \(s\)'yi \(\{0, …, 3\}\) üstünde tanımlayıp <code>m.s[0].fix(s0)</code>.</li><li>(b) <code>None</code> döner; Pyomo bunu hata sayar. Kasıtlı atlamak için <code>pyo.Constraint.Skip</code>.</li><li>(c) Kural model <em>kurulurken</em> çalışır, o anda <code>x</code>'in değeri yoktur. Değere bağlı koşul, 0–1 değişkenle modelin içine yazılır.</li><li>(d) <code>m.pprint()</code> ile küçük veride her kısıtı okuyun ve elle bildiğiniz bir çözümü karşılaştırın.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

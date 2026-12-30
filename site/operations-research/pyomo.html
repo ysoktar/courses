@@ -50,6 +50,22 @@
 <div class="explain">Yazılmayınca en küçükler; pozitif kârların en küçüğü 0'dır.</div>
 </div>
 <div data-widget="drill" data-topic="pyomo"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>\(\max 40x_1 + 25x_2\); \(4x_1 + 2x_2 \le 160\), \(2x_1 + 2x_2 \le 110\), \(x \ge 0\) modelini Pyomo'da yazın, çözücünün durumunu denetleyin, planı ve marangozluğun gölge fiyatını yazdırın. Kısıtta <code>&lt;</code> yazmak neden kabul edilmez?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">import</i> pyomo.environ as pyo</span><span class="jl">​</span><span class="jl">m = pyo.<i class="j-t">ConcreteModel</i>()</span><span class="jl">m.x1 = pyo.<i class="j-t">Var</i>(domain=pyo.<i class="j-t">NonNegativeReals</i>)</span><span class="jl">m.x2 = pyo.<i class="j-t">Var</i>(domain=pyo.<i class="j-t">NonNegativeReals</i>)</span><span class="jl">m.profit = pyo.<i class="j-t">Objective</i>(expr=<i class="j-n">40</i> * m.x1 + <i class="j-n">25</i> * m.x2, sense=pyo.maximize)</span><span class="jl">m.wood = pyo.<i class="j-t">Constraint</i>(expr=<i class="j-n">4</i> * m.x1 + <i class="j-n">2</i> * m.x2 &lt;= <i class="j-n">160</i>)</span><span class="jl">m.paint = pyo.<i class="j-t">Constraint</i>(expr=<i class="j-n">2</i> * m.x1 + <i class="j-n">2</i> * m.x2 &lt;= <i class="j-n">110</i>)</span><span class="jl">m.dual = pyo.<i class="j-t">Suffix</i>(direction=pyo.<i class="j-t">Suffix</i>.IMPORT)</span><span class="jl">​</span><span class="jl">result = pyo.<i class="j-t">SolverFactory</i>(<i class="j-s">"glpk"</i>).<i class="j-m">solve</i>(m)</span><span class="jl"><i class="j-k">if</i> result.solver.termination_condition != pyo.<i class="j-t">TerminationCondition</i>.optimal:</span><span class="jl">    raise <i class="j-t">SystemExit</i>(result.solver.termination_condition)</span><span class="jl"><i class="j-m">print</i>(pyo.<i class="j-m">value</i>(m.x1), pyo.<i class="j-m">value</i>(m.x2), pyo.<i class="j-m">value</i>(m.profit), m.dual[m.wood])</span></code></pre>
+<p>Beklenen: 25, 30, 1750 ve 7,5. Kesin eşitsizlikte sınır noktası bölgede olmaz, en iyi değer yaklaşılıp ulaşılamayan bir şeye dönüşür: \(\max x, x \lt 1\)'in çözümü yoktur. Bu yüzden Pyomo yalnız <code>&lt;=</code>, <code>&gt;=</code>, <code>==</code> alır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bulun ve düzeltin: (a) <code>m.x = pyo.Var()</code> ve çözümde −30 çıktı; (b) sonuç hep 0 çıkıyor, amaç <code>pyo.Objective(expr=40*m.x1)</code>; (c) <code>print(m.x1)</code> <code>x1</code> yazıyor; (d) çözümden sonra <code>if m.x1 &gt; 10:</code> hata veriyor.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li>(a) Varsayılan küme bütün gerçek sayılardır: <code>domain=pyo.NonNegativeReals</code>.</li><li>(b) Varsayılan yön küçültmedir, en ucuz kâr hiç üretmemektir: <code>sense=pyo.maximize</code>.</li><li>(c) Değişken bir sayı değil bir nesnedir: <code>pyo.value(m.x1)</code>.</li><li>(d) Aynı neden: karşılaştırma doğru ya da yanlış değil, bir <em>kısıt ifadesi</em> üretir. <code>if pyo.value(m.x1) &gt; 10:</code></li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

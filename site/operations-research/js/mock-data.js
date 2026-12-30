@@ -1,4 +1,5 @@
 // The two mock exams. A plain string option is the same in both languages apart from its decimal mark; a question may carry a model or a tableau.
+import { OPEN } from "./mock-open.js";
 const n = (s) => (Array.isArray(s) ? s : [s.replace(/(?<=\d)\.(?=\d)/g, ","), s]);
 const Q = (page, q, q_en, options, answer, why, why_en = why, code) => ({ page, q, q_en, code, options: options.map(n), answer, why, why_en });
 export const EXAMS = {
@@ -47,3 +48,4 @@ export const EXAMS = {
     Q("economics", "Bir kaynağın gölge fiyatı 12 TL, izin verilen artış 10. 8 birim, tanesi 9 TL'den alınırsa net kazanç?", "The shadow price of a resource is 12 TL, the allowable increase 10. Buying 8 units at 9 TL each gains …", ["96 TL", "3 TL", "24 TL", "72 TL"], 2, "8·(12 − 9)."),
   ] },
 };
+for (const name of Object.keys(EXAMS)) Object.assign(EXAMS[name], OPEN[name]);

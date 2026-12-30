@@ -50,6 +50,22 @@
 <div class="explain">Without it Pyomo minimises, and the least of a positive profit is 0.</div>
 </div>
 <div data-widget="drill" data-topic="pyomo"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write the model \(\max 40x_1 + 25x_2\); \(4x_1 + 2x_2 \le 160\), \(2x_1 + 2x_2 \le 110\), \(x \ge 0\) in Pyomo, check the status of the solver, and print the plan and the shadow price of carpentry. Why is <code>&lt;</code> not accepted in a constraint?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">import</i> pyomo.environ as pyo</span><span class="jl">​</span><span class="jl">m = pyo.<i class="j-t">ConcreteModel</i>()</span><span class="jl">m.x1 = pyo.<i class="j-t">Var</i>(domain=pyo.<i class="j-t">NonNegativeReals</i>)</span><span class="jl">m.x2 = pyo.<i class="j-t">Var</i>(domain=pyo.<i class="j-t">NonNegativeReals</i>)</span><span class="jl">m.profit = pyo.<i class="j-t">Objective</i>(expr=<i class="j-n">40</i> * m.x1 + <i class="j-n">25</i> * m.x2, sense=pyo.maximize)</span><span class="jl">m.wood = pyo.<i class="j-t">Constraint</i>(expr=<i class="j-n">4</i> * m.x1 + <i class="j-n">2</i> * m.x2 &lt;= <i class="j-n">160</i>)</span><span class="jl">m.paint = pyo.<i class="j-t">Constraint</i>(expr=<i class="j-n">2</i> * m.x1 + <i class="j-n">2</i> * m.x2 &lt;= <i class="j-n">110</i>)</span><span class="jl">m.dual = pyo.<i class="j-t">Suffix</i>(direction=pyo.<i class="j-t">Suffix</i>.IMPORT)</span><span class="jl">​</span><span class="jl">result = pyo.<i class="j-t">SolverFactory</i>(<i class="j-s">"glpk"</i>).<i class="j-m">solve</i>(m)</span><span class="jl"><i class="j-k">if</i> result.solver.termination_condition != pyo.<i class="j-t">TerminationCondition</i>.optimal:</span><span class="jl">    raise <i class="j-t">SystemExit</i>(result.solver.termination_condition)</span><span class="jl"><i class="j-m">print</i>(pyo.<i class="j-m">value</i>(m.x1), pyo.<i class="j-m">value</i>(m.x2), pyo.<i class="j-m">value</i>(m.profit), m.dual[m.wood])</span></code></pre>
+<p>Expected: 25, 30, 1750 and 7.5. With a strict inequality the boundary is not in the region and the optimum turns into something approached but never reached: \(\max x, x \lt 1\) has no solution. So Pyomo takes only <code>&lt;=</code>, <code>&gt;=</code>, <code>==</code>.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>Find and repair: (a) <code>m.x = pyo.Var()</code>, and the solution shows −30; (b) the result is always 0 with the objective <code>pyo.Objective(expr=40*m.x1)</code>; (c) <code>print(m.x1)</code> prints <code>x1</code>; (d) after solving, <code>if m.x1 &gt; 10:</code> raises an error.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>(a) The default domain is all real numbers: <code>domain=pyo.NonNegativeReals</code>.</li><li>(b) The default direction is minimizing, and the least profit is to produce nothing: <code>sense=pyo.maximize</code>.</li><li>(c) A variable is an object and not a number: <code>pyo.value(m.x1)</code>.</li><li>(d) For the same reason: the comparison gives not true or false but a <em>constraint expression</em>. <code>if pyo.value(m.x1) &gt; 10:</code></li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

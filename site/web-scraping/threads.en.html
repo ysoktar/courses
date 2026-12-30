@@ -185,6 +185,23 @@ class Parallel {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="threads"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>3 sites with 600 pages each; a response takes 0.8 s; every site asks for at most 1 request per second. (a) One thread, site after site: how long? (b) One thread per site? (c) 30 threads without a limit: the time, and the load the sites see? (d) If parsing takes 20 ms of processor time per page, where is the bottleneck?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) Requests start 1 s apart (the 0.8 s of the response fits inside): \(1800 \cdot 1\) s = 30 minutes. (b) Three sites at the same time: 600 s = 10 minutes. Each site still sees 1 request per second.</p>
+<p>(c) \(1800 \cdot 0.8/30 = 48\) s; each site sees \(600/48 = 12.5\) requests per second, 12 times the limit: you get blocked. (d) In (b) 3 pages per second, 60 ms of processor time: 6 percent. The bottleneck is the pause we put in on purpose; more cores gain nothing.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>8 threads run this code; find three mistakes of concurrency: <code>if (!seen.contains(u)) { seen.add(u); String h = fetch(u); count++; Thread.sleep(1000); results.add(parse(h)); }</code>. <code>seen</code> is a <code>HashSet</code> and <code>results</code> an <code>ArrayList</code>. Why does the <code>sleep</code> not keep the limit of the site?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ol><li>Asking and adding are two steps: two threads both hear “not there” and download the same page. <code>Set&lt;String&gt; seen = ConcurrentHashMap.newKeySet();</code> and <code>if (seen.add(u))</code>: a single, indivisible step.</li><li><code>HashSet</code> and <code>ArrayList</code> break when changed at the same time: lost elements, sometimes an exception. Return the results by <code>Future</code> or put them into a concurrent queue.</li><li><code>count++</code> is read–add–write: lost increments. <code>AtomicInteger</code>.</li></ol>
+<p>Each thread waits 1 second for itself: all 8 together send about 8 requests per second. The limit has to be <em>shared</em>: one object per site, protected by a lock, that holds the “next permitted moment”.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

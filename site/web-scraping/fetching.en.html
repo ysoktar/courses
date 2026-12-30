@@ -170,6 +170,23 @@ class Fetcher {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="fetching"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>Find six omissions or mistakes and say what each leads to:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">static</i> <i class="j-t">String</i> <i class="j-m">page</i>(<i class="j-t">String</i> url) <i class="j-k">throws</i> <i class="j-t">Exception</i> {</span><span class="jl">    <i class="j-t">HttpClient</i> client = <i class="j-t">HttpClient</i>.<i class="j-m">newHttpClient</i>();</span><span class="jl">    <i class="j-t">HttpRequest</i> r = <i class="j-t">HttpRequest</i>.<i class="j-m">newBuilder</i>(URI.<i class="j-m">create</i>(url + <i class="j-s">"?q="</i> + query)).<i class="j-m">build</i>();</span><span class="jl">    <i class="j-k">var</i> response = client.<i class="j-m">send</i>(r, <i class="j-t">HttpResponse</i>.<i class="j-t">BodyHandlers</i>.<i class="j-m">ofByteArray</i>());</span><span class="jl">    <i class="j-k">return</i> <i class="j-k">new</i> <i class="j-t">String</i>(response.<i class="j-m">body</i>());</span><span class="jl">}</span></code></pre>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ol><li>The client is built anew for every page: connections cannot be reused, and each request starts with a handshake.</li><li>No timeout: a single server that never answers makes the program wait for ever.</li><li>No <code>User-Agent</code>: the site cannot reach you, and some reject Java's default name.</li><li><code>query</code> is not encoded: with a blank <code>URI.create</code> throws, with <code>&amp;</code> a second parameter arises.</li><li>The status is not checked: the HTML of a 404 page is taken for data. (Redirects are not followed either: the empty body of a 301 arrives.)</li><li>The character encoding is left to the default of the machine: use the <code>charset</code> of <code>Content-Type</code>, or else <code>UTF_8</code>.</li></ol>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>You see “cafÃ©” in place of “café”. (a) What happened at the level of bytes? (b) Which mistake in the other direction would show “caf�”? (c) Can the damaged text be repaired after it has been stored, in each of the two cases?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) é takes two bytes in UTF-8: C3 A9. The reader used an old table (Windows-1252) in which each byte is a letter of its own: C3 → Ã, A9 → ©. (b) The page used one byte per letter (é = E9 in ISO-8859-1) but was read as UTF-8: E9 alone is invalid there and is replaced by �.</p>
+<p>(c) In the first case the information is there: turn the letters back into Windows-1252 bytes and read them as UTF-8. In the second the original byte is lost; � does not say which letter it was. Only the stored raw bytes help: keep raw pages as <em>bytes</em> and not as text.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

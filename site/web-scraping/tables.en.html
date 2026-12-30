@@ -171,6 +171,44 @@ class Table {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="tables"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>A table may have the header “Product, Stock, Price” or “Product, Brand, Price, Stock”. The headers arrive as a <code>List&lt;String&gt;</code> and the rows as a <code>List&lt;List&lt;String&gt;&gt;</code>. Write a method that turns them into a list of <code>record Item(String name, int stock, String price)</code>. What should happen without a price column, and for a short row?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Find a column by its name"><pre>import java.util.*;
+public class Main {
+  record Item(String name, int stock, String price) {}
+  static int column(List&lt;String&gt; head, String title) {
+    int i = head.indexOf(title);
+    if (i &lt; 0) throw new IllegalStateException("no column " + title + " in " + head);
+    return i;
+  }
+  static List&lt;Item&gt; items(List&lt;String&gt; head, List&lt;List&lt;String&gt;&gt; rows) {
+    int name = column(head, "Product"), stock = column(head, "Stock"), price = column(head, "Price");
+    List&lt;Item&gt; out = new ArrayList&lt;&gt;();
+    for (List&lt;String&gt; r : rows) {
+      if (r.size() != head.size()) { System.out.println("skipped " + r); continue; }
+      out.add(new Item(r.get(name), Integer.parseInt(r.get(stock).trim()), r.get(price)));
+    }
+    return out;
+  }
+  public static void main(String[] args) {
+    System.out.println(items(List.of("Product", "Brand", "Price", "Stock"),
+        List.of(List.of("Pen", "A", "12", "7"), List.of("Total"))));
+  }
+}</pre></div>
+<p>A missing <em>column</em> says that the site has changed: the whole run stops with a message that shows the headers. A missing <em>cell</em> is the trouble of one row (a subtotal, a merged cell): skip and count it. If the skipped ones pile up, that is an alarm too.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>A table has a <code>rowspan</code>: the cell “Ankara” covers two rows. <code>&lt;tr&gt;&lt;td rowspan=2&gt;Ankara&lt;td&gt;Çankaya&lt;td&gt;10&lt;tr&gt;&lt;td&gt;Mamak&lt;td&gt;7&lt;tr&gt;&lt;td&gt;İzmir&lt;td&gt;Konak&lt;td&gt;9</code>. Draw the grid on the screen. What does <code>td:nth-child(2)</code> get wrong? Describe the right way to read it.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Province</th><th>District</th><th>Number</th></tr></thead><tbody><tr><td>Ankara</td><td>Çankaya</td><td>10</td></tr><tr><td>(Ankara, from above)</td><td>Mamak</td><td>7</td></tr><tr><td>İzmir</td><td>Konak</td><td>9</td></tr></tbody></table></div>
+<p>The second row has only two cells in the source, and its second one is 7: the district column comes out as Çankaya, 7, Konak. The way: for every column carry “for how many more rows, with which value”. When filling a row, first copy the columns still running, then put the arriving cells into the <em>free</em> columns in order.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

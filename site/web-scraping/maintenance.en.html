@@ -161,6 +161,24 @@ class Diff {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="maintenance"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>A scraper writes 8000 products every morning. Which check catches each of four events: (a) the site renamed <code>.price</code>, (b) the paging was cut off at page 3, (c) prices began to arrive in cents, (d) no errors, but the same data for two weeks? Give the thresholds as numbers. Why should the alarm work <em>before</em> the data are written?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>a</th><th>Share of empty fields: stop above 5% without a price (yesterday 1%)</th></tr></thead><tbody><tr><td>b</td><td>Number of records: below 80% of the median of the last 7 days</td></tr><tr><td>c</td><td>Range and ratio: more than 2% of the products changed by more than a factor of 5</td></tr><tr><td>d</td><td>Freshness: no price changed for three days (a cache or an old page)</td></tr></tbody></table></div>
+<p>Write to a separate table first, check, and move to the real one only if it passes. Bad data noticed later have already gone into reports and decisions; “no data for today” is a situation everybody understands.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Write</p>
+<p>At 07:10 the alarm says “100% of records without a price”. Write down in order what you do in the first half hour. In which case do you repair the selector and in which not? Write the note of three sentences that goes to the team afterwards.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ol><li>Make sure that writing has stopped; are yesterday's data intact?</li><li>Open the stored raw page: is it a product page, or a login, block or error page?</li><li>Open the same address in a browser and compare.</li><li>Look at the difference from yesterday's raw page.</li><li>Test the repair with a new saved page first, then parse today's raw pages again; there is no need to visit the site once more.</li></ol>
+<p>If it is a product page and only a name has changed, repair the selector. If it is a block page, the problem is our behaviour and not the selector: stop and write to the owner. If the price has left the HTML altogether, look for the new place of the data.</p>
+<p>The note: “The site renamed its price element last night; the check stopped the writing, so no wrong data got in. The selector is repaired, and today's data were completed at 09:05 from the stored pages. We are adding JSON-LD as a second source for the same page.”</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

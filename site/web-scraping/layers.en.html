@@ -185,6 +185,25 @@ class CachingFetcher implements Fetcher {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="layers"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>One <code>main</code> of 200 lines downloads, parses with selectors, writes with SQL and prints. Split it into three interfaces (with their signatures). Then say which part is touched by each of four changes: the site was redesigned, CSV replaces the database, a pause between requests, a second site.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">interface</i> <i class="j-t">Fetcher</i>  { <i class="j-t">String</i> <i class="j-m">fetch</i>(URI address) <i class="j-k">throws</i> <i class="j-t">IOException</i>, <i class="j-t">InterruptedException</i>; }</span><span class="jl"><i class="j-k">interface</i> <i class="j-t">Parser</i>   { <i class="j-t">Result</i> <i class="j-m">parse</i>(<i class="j-t">String</i> html, URI address); }</span><span class="jl"><i class="j-k">interface</i> <i class="j-t">Store</i>    { <i class="j-k">void</i> <i class="j-m">save</i>(<i class="j-t">List</i>&lt;<i class="j-t">Item</i>&gt; items); }</span><span class="jl"><i class="j-k">record</i> <i class="j-t">Result</i>(<i class="j-t">List</i>&lt;<i class="j-t">Item</i>&gt; items, <i class="j-t">Optional</i>&lt;URI&gt; next) {}</span></code></pre>
+<ul><li>Redesign: only the <code>Parser</code> (and its saved page).</li><li>CSV: a new <code>Store</code>; the others do not know.</li><li>Pause: a <code>PoliteFetcher</code> wrapped around the <code>Fetcher</code>; not even the inner one changes.</li><li>Second site: a second <code>Parser</code>; fetcher and store are shared.</li></ul>
+<p>The test of the split: can you run the <code>Parser</code> without the internet? Not if it contains <code>Jsoup.connect</code>.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Write</p>
+<p>You should be able to answer “what happened?” within a minute from the log of a scraper that runs at night. (a) Which lines are written at the start, during and at the end? (b) Improve the line <code>An error occurred!</code>. (c) Name two things that must never go into a log.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) At the start: version, settings, number of addresses. During: progress every 100 pages, every warning once. At the end one line of summary:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">2026-03-05 03:41:07 INFO  done pages=412 items=8230 new=61 rejected=4 errors=2 time=14m</span></code></pre>
+<p>(b) What, where, what was done: <code>WARN page failed url=…/p/118 status=503 attempt=3/5 wait=8s</code>. (c) Passwords, cookies and access keys; personal data. A log file is less protected than the database and sent to more people.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

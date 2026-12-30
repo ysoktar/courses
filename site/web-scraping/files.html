@@ -173,6 +173,38 @@ class Csv {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="files"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Alanları CSV satırına çeviren metodu yazın: virgül, tırnak ya da satır sonu içeren alan tırnağa alınır, içindeki tırnak ikilenir. “Ada "Kısa" Can, 12” ve boş alanla deneyin. <code>satir.split(",")</code> bunu neden geri okuyamaz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="java" data-title="CSV satırı"><pre>import java.util.*;
+import java.util.stream.*;
+public class Main {
+  static String cell(String s) {
+    if (s == null) return "";
+    boolean quote = s.contains(",") || s.contains("\"") || s.contains("\n") || s.contains("\r");
+    return quote ? '"' + s.replace("\"", "\"\"") + '"' : s;
+  }
+  static String row(String... cells) {
+    return Arrays.stream(cells).map(Main::cell).collect(Collectors.joining(","));
+  }
+  public static void main(String[] args) {
+    String line = row("7", "Ada \"Short\" Can, 12", "", "a\nb");
+    System.out.println(line);
+    System.out.println(line.split(",").length + " pieces");
+  }
+}</pre></div>
+<p><code>split</code> tırnağın içindeki virgülden de böler; 4 yerine 5 parça çıkar. <code>readLine</code> da satır sonu içeren alanı ikiye böler. Okurken kitaplık kullanın. <code>null</code> ile boş metin CSV'de ayrılamaz: ayrım önemliyse JSON seçin.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>50 000 sayfalık bir kazıma 31 200. sayfada elektrik kesilince durdu. Baştan başlamadan sürdürebilmek için neyi, ne zaman diske yazmalıydınız? Neden tek büyük JSON dizisi yerine JSON Lines? Yarım yazılmış son satırı ne yaparsınız?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li>Her sayfadan sonra kaydı dosyaya <em>ekle</em>, sonra adresi “bitti” listesine yaz; sıra bu olmalı. Kesinti ikisinin arasında olursa sayfa bir kez daha işlenir (tekrar kayıt, kimlikle ayıklanır); ters sırada kayıt sessizce yiterdi.</li><li>Açılışta “bitti” listesini oku, kalanlardan sürdür.</li><li>JSON dizisi kapanan <code>]</code> yazılana dek geçersizdir ve eklemek için baştan yazılmalıdır. JSON Lines'ta her satır tek başına geçerli: eklemek \(O(1)\).</li><li>Yarım satır: ayrıştırılamayan <em>son</em> satırı at, dosyayı oraya kadar kırp; sayfası zaten “bitti” listesinde değildir. Ortadaki bozuk satır ise başka bir hatadır, durun.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

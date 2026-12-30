@@ -159,6 +159,22 @@ class Retry {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="errors"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>The first wait is 1 s and doubles with each retry, at most 30 s, at most 7 attempts. (a) The waits and the worst total? (b) If each request also runs into a timeout of 10 s, how long does one address take? (c) If the site is down for all of 1000 addresses, how many hours? (d) Which rule prevents that?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) 6 waits between 7 attempts: 1, 2, 4, 8, 16, 30 = 61 s. (b) \(61 + 7 \cdot 10 = 131\) s. (c) \(131\,000 / 3600 \approx 36.4\) hours for nothing.</p>
+<p>(d) A circuit breaker: if 5 <em>different</em> addresses in a row fail, the trouble is the site and not the address; send nothing for 10 minutes, then probe with a single request; if that fails too, stop the run and report.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>(a) 50 scrapers received a 503 at the same moment and all wait exactly 4 s. What happens, and what does randomness repair? (b) A POST request that adds to a cart timed out: why is a retry more dangerous than for a GET? (c) Why is <code>catch (Exception e) { retry(); }</code> wrong?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>(a) After 4 seconds 50 requests arrive together again and knock down the server that is just recovering. Waiting a random time between 0 and 4 s spreads the load.</li><li>(b) A timeout does not mean “not done”: the request may have been carried out and the answer lost on the way. The second POST adds a second item. A GET changes nothing and may be repeated. For a POST ask for the state first, or send a one-time number that the server recognizes.</li><li>(c) It also catches mistakes in the program: a <code>NullPointerException</code> comes out the same in all seven attempts. Catch only what is temporary: <code>IOException</code>, 429, 5xx.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

@@ -185,6 +185,25 @@ class CachingFetcher implements Fetcher {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="layers"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>200 satırlık tek <code>main</code>: indirir, seçicilerle ayrıştırır, SQL ile yazar, ekrana basar. Üç arayüze bölün (imzalarıyla). Sonra şu dört değişiklikte hangi parçaya dokunulacağını söyleyin: site tasarım değiştirdi, veritabanı yerine CSV, istekler arası bekleme, ikinci bir site.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">interface</i> <i class="j-t">Fetcher</i>  { <i class="j-t">String</i> <i class="j-m">fetch</i>(URI address) <i class="j-k">throws</i> <i class="j-t">IOException</i>, <i class="j-t">InterruptedException</i>; }</span><span class="jl"><i class="j-k">interface</i> <i class="j-t">Parser</i>   { <i class="j-t">Result</i> <i class="j-m">parse</i>(<i class="j-t">String</i> html, URI address); }</span><span class="jl"><i class="j-k">interface</i> <i class="j-t">Store</i>    { <i class="j-k">void</i> <i class="j-m">save</i>(<i class="j-t">List</i>&lt;<i class="j-t">Item</i>&gt; items); }</span><span class="jl"><i class="j-k">record</i> <i class="j-t">Result</i>(<i class="j-t">List</i>&lt;<i class="j-t">Item</i>&gt; items, <i class="j-t">Optional</i>&lt;URI&gt; next) {}</span></code></pre>
+<ul><li>Yeni tasarım: yalnız <code>Parser</code> (ve kayıtlı sayfası).</li><li>CSV: yeni bir <code>Store</code>; ötekiler bilmez.</li><li>Bekleme: <code>Fetcher</code>'ı saran bir <code>PoliteFetcher</code>; içindeki indirici de değişmez.</li><li>İkinci site: ikinci bir <code>Parser</code>; indirici ile saklayıcı ortaktır.</li></ul>
+<p>Sınamanın ölçüsü: <code>Parser</code>'ı internetsiz çalıştırabiliyor musunuz? İçinde <code>Jsoup.connect</code> varsa hayır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Yazma</p>
+<p>Gece çalışan bir kazıyıcının günlüğüne bakıp “ne oldu?” sorusunu bir dakikada yanıtlayabilmelisiniz. (a) Başta, arada, sonda hangi satırlar yazılır? (b) Şu satırı düzeltin: <code>Hata oluştu!</code>. (c) Günlüğe asla yazılmaması gereken iki şey?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Başta: sürüm, ayarlar, kaç adres. Arada: her 100 sayfada bir ilerleme, her uyarı bir kez. Sonda tek özet satırı:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">2026-03-05 03:41:07 INFO  done pages=412 items=8230 new=61 rejected=4 errors=2 time=14m</span></code></pre>
+<p>(b) Ne, nerede, ne yapıldı: <code>WARN page failed url=…/p/118 status=503 attempt=3/5 wait=8s</code>. (c) Parola, çerez ve erişim anahtarı; kişisel veri. Günlük dosyası veritabanından daha az korunur ve daha çok kişiye gönderilir.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

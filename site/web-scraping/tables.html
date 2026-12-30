@@ -171,6 +171,44 @@ class Table {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="tables"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Başlık satırı “Ürün, Stok, Fiyat” ya da “Ürün, Marka, Fiyat, Stok” olabilen, başlıkları <code>List&lt;String&gt;</code>, satırları <code>List&lt;List&lt;String&gt;&gt;</code> olarak gelen bir tabloyu <code>record Item(String name, int stock, String price)</code> listesine çeviren metodu yazın. Fiyat sütunu yoksa ve satır kısaysa ne olmalı?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Sütunu adıyla bul"><pre>import java.util.*;
+public class Main {
+  record Item(String name, int stock, String price) {}
+  static int column(List&lt;String&gt; head, String title) {
+    int i = head.indexOf(title);
+    if (i &lt; 0) throw new IllegalStateException("no column " + title + " in " + head);
+    return i;
+  }
+  static List&lt;Item&gt; items(List&lt;String&gt; head, List&lt;List&lt;String&gt;&gt; rows) {
+    int name = column(head, "Product"), stock = column(head, "Stock"), price = column(head, "Price");
+    List&lt;Item&gt; out = new ArrayList&lt;&gt;();
+    for (List&lt;String&gt; r : rows) {
+      if (r.size() != head.size()) { System.out.println("skipped " + r); continue; }
+      out.add(new Item(r.get(name), Integer.parseInt(r.get(stock).trim()), r.get(price)));
+    }
+    return out;
+  }
+  public static void main(String[] args) {
+    System.out.println(items(List.of("Product", "Brand", "Price", "Stock"),
+        List.of(List.of("Pen", "A", "12", "7"), List.of("Total"))));
+  }
+}</pre></div>
+<p>Eksik <em>sütun</em> sitenin değiştiğini söyler: bütün çalışma, başlıkları da yazan bir iletiyle durur. Eksik <em>hücre</em> tek satırın derdidir (ara toplam, birleşik hücre): atlanır ve sayılır. Atlananlar çoğalırsa o da alarmdır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Çizim</p>
+<p>Tabloda <code>rowspan</code> var: “Ankara” hücresi iki satırı kaplıyor. <code>&lt;tr&gt;&lt;td rowspan=2&gt;Ankara&lt;td&gt;Çankaya&lt;td&gt;10&lt;tr&gt;&lt;td&gt;Mamak&lt;td&gt;7&lt;tr&gt;&lt;td&gt;İzmir&lt;td&gt;Konak&lt;td&gt;9</code>. Ekrandaki ızgarayı çizin. <code>td:nth-child(2)</code> neyi yanlış verir? Doğru okuma yöntemini anlatın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>İl</th><th>İlçe</th><th>Sayı</th></tr></thead><tbody><tr><td>Ankara</td><td>Çankaya</td><td>10</td></tr><tr><td>(Ankara, yukarıdan)</td><td>Mamak</td><td>7</td></tr><tr><td>İzmir</td><td>Konak</td><td>9</td></tr></tbody></table></div>
+<p>İkinci satırın kaynağında yalnız iki hücre vardır; ikinci hücresi 7'dir: ilçe sütununda Çankaya, 7, Konak çıkar. Yöntem: her sütun için “kaç satır daha sürüyor, değeri ne” bilgisini taşıyın. Satırı doldururken önce süren sütunları kopyalayın, sonra gelen hücreleri <em>boş</em> sütunlara sırayla yerleştirin.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

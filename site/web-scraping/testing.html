@@ -154,6 +154,53 @@ class FlakyFetcher implements Fetcher {
   int calls() { return calls; }
 }</pre></div>
 <div data-widget="drill" data-topic="testing"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Ürün sayfası ayrıştırıcısı için sekiz sınama durumu yazın (olağan, eksik, bozuk, boş). Kayıtlı sayfaları nereden alırsınız, nasıl küçültürsünüz? Site değiştiğinde kırılan sınama hangisi olmalı, neden kayıtlı sayfayla yapılan sınama bunu <em>göremez</em>?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ol><li>Olağan ürün: bütün alanlar doğru.</li><li>İndirimli ürün: eski ve yeni fiyat karışmıyor.</li><li>Stokta yok: fiyat “yok”, 0 değil.</li><li>Adında tırnak, &amp;amp; ve Türkçe harf.</li><li>Binlik ayırıcılı fiyat.</li><li>Fiyat öğesi hiç yok: anlaşılır bir hata.</li><li>Boş arama sonucu: boş liste, hata değil.</li><li>Giriş ya da “çok hızlısınız” sayfası: “ürün sayfası değil” hatası.</li></ol>
+<p>Sayfaları gerçek siteden bir kez indirin, ilgisiz bölümleri ve kişisel bilgileri silin. Bu dosyalar değişmez; ayrıştırıcının <em>dünkü</em> siteyi hâlâ okuduğunu kanıtlarlar. Bugünkü siteyi ancak günde bir çalışan canlı yoklama (bir istek, birkaç alan) görür; o, derlemeyi kırmamalı, haber vermelidir.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p><code>interface Fetcher { String fetch(String url) throws IOException; }</code> alan <code>Retrying</code> sınıfını (en çok 3 deneme) internetsiz ve beklemeden sınayın: iki kez hata verip üçüncüde yanıtlayan sahte indiriciyi yazın. Beklemeyi sınamada nasıl ortadan kaldırırsınız?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Sahte indirici, sahte saat"><pre>import java.io.IOException;
+import java.util.*;
+import java.util.function.Consumer;
+public class Main {
+  interface Fetcher { String fetch(String url) throws IOException; }
+  static class Retrying implements Fetcher {
+    final Fetcher inner; final Consumer&lt;Long&gt; sleep;
+    Retrying(Fetcher inner, Consumer&lt;Long&gt; sleep) { this.inner = inner; this.sleep = sleep; }
+    public String fetch(String url) throws IOException {
+      for (int i = 1; ; i++)
+        try { return inner.fetch(url); }
+        catch (IOException e) { if (i == 3) throw e; sleep.accept(1000L &lt;&lt; (i - 1)); }
+    }
+  }
+  static class Flaky implements Fetcher {
+    int failures, calls;
+    Flaky(int failures) { this.failures = failures; }
+    public String fetch(String url) throws IOException {
+      if (++calls &lt;= failures) throw new IOException("503");
+      return "ok";
+    }
+  }
+  public static void main(String[] args) throws IOException {
+    List&lt;Long&gt; waits = new ArrayList&lt;&gt;();
+    Flaky two = new Flaky(2);
+    System.out.println(new Retrying(two, waits::add).fetch("x") + " " + two.calls + " " + waits);
+    Flaky three = new Flaky(3);
+    try { new Retrying(three, ms -&gt; {}).fetch("x"); System.out.println("wrong"); }
+    catch (IOException e) { System.out.println("gave up after " + three.calls); }
+  }
+}</pre></div>
+<p>Bekleme de dışarıdan verilen bir parçadır: gerçekte <code>Thread.sleep</code>, sınamada süreleri listeye yazan bir fonksiyon. Böylece hem sınama anında biter hem beklemelerin 1000 ve 2000 olduğu denetlenir.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

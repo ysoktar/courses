@@ -5,6 +5,7 @@ import { outcome } from "../../../site/shared/java/questions.js";
 import { parseHtml, select } from "../../../site/shared/java/html.js";
 import { NAV } from "../../../site/web-scraping/js/nav.js";
 import "../../../site/web-scraping/js/lib/network.js";
+import { openTests } from "../../../test/mocks.mjs";
 
 const PAGES = new Map(NAV.flatMap((p) => p.items).map((p) => [p.id, p])), all = Object.values(EXAMS).flatMap((e) => e.questions);
 for (const [name, exam] of Object.entries(EXAMS)) {
@@ -27,3 +28,4 @@ test("programs and selectors of the exams give the answer marked as right", () =
   for (const q of all) if (q.runs) assert.ok(q.options[q.answer].includes(outcome(q.code)), `${q.code}\n${outcome(q.code)} ≠ ${q.options[q.answer]}`);
   for (const q of all) if (q.selector) assert.equal(q.options[q.answer][0], String(select(parseHtml(q.code), q.selector).length), q.q);
 });
+openTests({ EXAMS, NAV });

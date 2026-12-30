@@ -173,6 +173,38 @@ class Csv {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="files"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a method that turns fields into a CSV line: a field with a comma, quote or line end is put in quotes and quotes inside are doubled. Try it with “Ada "Short" Can, 12” and an empty field. Why can <code>line.split(",")</code> not read this back?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="java" data-title="A CSV line"><pre>import java.util.*;
+import java.util.stream.*;
+public class Main {
+  static String cell(String s) {
+    if (s == null) return "";
+    boolean quote = s.contains(",") || s.contains("\"") || s.contains("\n") || s.contains("\r");
+    return quote ? '"' + s.replace("\"", "\"\"") + '"' : s;
+  }
+  static String row(String... cells) {
+    return Arrays.stream(cells).map(Main::cell).collect(Collectors.joining(","));
+  }
+  public static void main(String[] args) {
+    String line = row("7", "Ada \"Short\" Can, 12", "", "a\nb");
+    System.out.println(line);
+    System.out.println(line.split(",").length + " pieces");
+  }
+}</pre></div>
+<p><code>split</code> also cuts at the comma inside the quotes, giving 5 pieces and not 4. <code>readLine</code> likewise cuts a field that contains a line end. Use a library for reading. CSV cannot tell <code>null</code> from an empty text: choose JSON if it matters.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>A run over 50 000 pages stopped at page 31 200 with a power cut. What should you have written to disk, and when, to go on without starting again? Why JSON Lines and not one large JSON array? What do you do with a last line that was written only in part?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>After every page <em>append</em> the record to the file and then write the address to the list “done”, in this order. If the cut falls between the two, the page is processed once more (a duplicate, removed by its id); in the opposite order the record would be lost in silence.</li><li>At the start read “done” and go on with the rest.</li><li>A JSON array is invalid until the closing <code>]</code> is written and has to be rewritten to append. In JSON Lines every line is valid by itself: appending is \(O(1)\).</li><li>The partial line: drop the <em>last</em> line if it cannot be parsed and cut the file there; its page is not in “done” anyway. A broken line in the middle is another matter: stop.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

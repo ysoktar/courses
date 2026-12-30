@@ -185,6 +185,23 @@ class Parallel {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="threads"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>3 site, her birinde 600 sayfa; yanıt 0,8 s; her site en çok saniyede 1 istek istiyor. (a) Tek iş parçacığı, siteler sırayla: süre? (b) Site başına bir iş parçacığı? (c) 30 iş parçacığı, sınır yok: süre ve sitelerin gördüğü yük? (d) Ayrıştırma sayfa başına 20 ms işlemci isterse darboğaz neresidir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) İstekler 1 s arayla başlar (0,8 s yanıt bunun içine sığar): \(1800 \cdot 1\) s = 30 dakika. (b) Üç site aynı anda: 600 s = 10 dakika. Her site yine saniyede 1 istek görür.</p>
+<p>(c) \(1800 \cdot 0,8/30 = 48\) s; site başına saniyede \(600/48 = 12,5\) istek: sınırın 12 katı, engellenirsiniz. (d) (b)'de saniyede 3 sayfa, 60 ms işlemci: yüzde 6. Darboğaz bilerek koyduğumuz bekleme; daha çok çekirdek hiçbir şey kazandırmaz.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>8 iş parçacığı şu kodu çalıştırıyor; üç eşzamanlılık hatasını bulun: <code>if (!seen.contains(u)) { seen.add(u); String h = fetch(u); count++; Thread.sleep(1000); results.add(parse(h)); }</code>. <code>seen</code> bir <code>HashSet</code>, <code>results</code> bir <code>ArrayList</code>. <code>sleep</code> site sınırını neden sağlamaz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ol><li>Sor ve ekle iki ayrı adım: iki iş parçacığı da “yok” yanıtını alıp aynı sayfayı indirir. <code>Set&lt;String&gt; seen = ConcurrentHashMap.newKeySet();</code> ve <code>if (seen.add(u))</code>: tek, bölünmez adım.</li><li><code>HashSet</code> ve <code>ArrayList</code> aynı anda değişince bozulur: kayıp elemanlar, bazen özel durum. Sonuçları <code>Future</code> ile döndürün ya da eşzamanlı bir kuyruğa koyun.</li><li><code>count++</code> oku–artır–yaz: kaybolan artışlar. <code>AtomicInteger</code>.</li></ol>
+<p>Her iş parçacığı kendi arasında 1 saniye bekler: 8'i birlikte saniyede yaklaşık 8 istek yollar. Sınır <em>ortak</em> olmalı: site başına “bir sonraki izinli an”ı tutan, kilitle korunan tek bir nesne.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

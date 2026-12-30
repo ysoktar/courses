@@ -77,6 +77,23 @@ public class Main {
 <div class="explain">One 404 is normal, many are a sign. Unless you count them you cannot tell the two apart.</div>
 </div>
 <div data-widget="drill" data-topic="http"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>Take the address <code>https://shop.example:8443/search/book?q=c%2B%2B&amp;page=2#reviews</code> apart. Which part never reaches the server? What is the real value of <code>q</code>, and what would the server see for <code>q=c++</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Scheme</th><th>https</th></tr></thead><tbody><tr><td>Host and port</td><td>shop.example, 8443</td></tr><tr><td>Path</td><td>/search/book</td></tr><tr><td>Query</td><td>q = “c++”, page = “2”</td></tr><tr><td>Fragment</td><td>reviews</td></tr></tbody></table></div>
+<p>The fragment (#…) is for the browser only and is not sent: two addresses that differ only there are the same page. In a query <code>+</code> means a blank; <code>q=c++</code> would be read as “c” and two blanks. So write values with <code>URLEncoder.encode</code> and never glue them by hand.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>Your scraper receives 200 (but the body says “You are too fast”), 301, 304, 403, 404, 429, 503. For each: is the page stored, is it tried again, is the address dropped, does the whole run stop? Give reasons.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>200</th><th>The status lies: count it as an error if the expected element is missing, slow down</th></tr></thead><tbody><tr><td>301</td><td>Go to the new address and replace the old one in the list</td></tr><tr><td>304</td><td>Unchanged: use what you have, no download</td></tr><tr><td>403</td><td>Do not retry; the site says no. Stop if it repeats and find out why</td></tr><tr><td>404</td><td>Mark the address as gone, go on with the others</td></tr><tr><td>429</td><td>Wait for <code>Retry-After</code> and lower the speed for good</td></tr><tr><td>503</td><td>Temporary: a few retries with growing pauses, then give up</td></tr></tbody></table></div>
+<p>The question that separates them: would the same request give another result tomorrow? For 4xx no (except 429), for 5xx perhaps.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

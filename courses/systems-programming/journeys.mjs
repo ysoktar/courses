@@ -72,4 +72,15 @@ export default {
     await page.getByRole("button", { name: "Finish and mark" }).first().click();
     await page.getByText("Look again at:").waitFor();
   },
+  async "the real gcc gets the program only when its button is pressed"(open) {
+    const page = await open("lab.en.html"), sent = [];
+    await page.route("https://godbolt.org/**", async (route) => { sent.push(route.request().postDataJSON()); await route.fulfill({ json: { code: 3, didExecute: true, stdout: [{ text: "from the real one" }], stderr: [], buildResult: { code: 0, stderr: [] } }, headers: { "Access-Control-Allow-Origin": "*" } }); });
+    const box = page.locator("section.fig", { has: page.getByRole("button", { name: "Real gcc" }) }).first();
+    await box.scrollIntoViewIfNeeded();
+    await box.getByRole("button", { name: /Run/ }).click();
+    await box.locator(".jout").first().waitFor(); assert.equal(sent.length, 0);
+    await box.getByRole("button", { name: "Real gcc" }).click();
+    await box.getByText("from the real one").waitFor(); await box.getByText("Exit code: 3").waitFor();
+    assert.equal(sent.length, 1);
+  },
 };

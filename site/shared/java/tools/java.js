@@ -9,6 +9,8 @@ import { compile } from "../index.js";
 import { explain } from "../explain.js";
 import { highlight } from "../highlight.js";
 import { Machine } from "../run.js";
+import { mainClass } from "../../js/code/compiler.js";
+import { realButton } from "../../js/code/real.js";
 import { windows } from "./window.js";
 import { trace } from "../trace.js";
 
@@ -119,6 +121,8 @@ export function java(host) {
   const doStep = () => { run++; desk?.stop(); const program = build(); if (!program) return; const v = stepView(program, area.value, { ...options(), strings: strings != null }); editor.hidden = true; edit.hidden = false; show(out, v.el); v.start(); };
   const toEdit = () => { run++; desk?.stop(); editor.hidden = false; edit.hidden = true; show(out); paint(); };
   const edit = button(t("Düzenle", "Edit"), toEdit, "small"), reset = button(t("İlk hâli", "Reset"), () => { area.value = source; toEdit(); }, "small"), runB = button(t("▶ Çalıştır", "▶ Run"), () => { edit.hidden = true; doRun(); }, "small primary"), stepB = button(t("Adım adım", "Step through"), doStep, "small");
+  // a window, a library of the page or a connection has no place on the machine of the compiler
+  const real = !/^import (?!java\.(?!awt|net|sql))/m.test(source) && !/\bJsoup\b|\bHttpClient\b/.test(source) && realButton("java", { out, program: () => ({ files: [[`${mainClass(area.value).name}.java`, `${area.value}\n`], ...Object.entries(files)], flags: "-Xlint:unchecked,rawtypes,fallthrough", stdin: input ? input.value : "" }), begin: () => { const mine = ++run; desk?.stop(); editor.hidden = false; edit.hidden = true; paint(); return () => mine === run; } });
   edit.hidden = true;
   if (/^import (javax\.swing|java\.awt)/m.test(source)) stepB.hidden = true;
   area.value = source;
@@ -129,7 +133,7 @@ export function java(host) {
   });
   delete host.dataset.widget;
   host.classList.add("tool", "jtool");
-  const bar = h("div", { class: "jbar" }, title && h("p", { class: "fig-title" }, title), h("span", { class: "jspace" }), reset, edit, stepB, runB), body = h("div", { class: "tool-body" }, editor, input && h("label", { class: "small muted" }, t("Girdi (System.in)", "Input (System.in)"), input), out);
+  const bar = h("div", { class: "jbar" }, title && h("p", { class: "fig-title" }, title), h("span", { class: "jspace" }), reset, edit, stepB, real, runB), body = h("div", { class: "tool-body" }, editor, input && h("label", { class: "small muted" }, t("Girdi (System.in)", "Input (System.in)"), input), out);
   host.replaceChildren(h("section", { class: "fig", "aria-label": title || t("Java programı", "Java program"), id }, bar, body));
   if (predict != null) {
     const guess = h("textarea", { class: "jstdin", rows: Math.max(2, Math.min(8, Number(predict) || 3)), spellcheck: "false", placeholder: t("Sizce ne yazdırır?", "What do you think it prints?"), "aria-label": t("Tahmininiz", "Your guess") }), verdict = h("div", {}), norm = (s) => s.split("\n").map((l) => l.trimEnd()).join("\n").trim();

@@ -238,7 +238,7 @@ export function compareER(student, solution) {
   for (const r of solution.relationships) {
     const candidates = unmatched.filter((x) => sig(x) === sig(r));
     const sr = candidates.find((x) => U(x.name) === U(r.name)) || candidates[0];
-    const label = `${r.ends.map((e) => e.entity).join(" — ")} (${r.name})`;
+    const label = `${r.ends.map((e) => e.entity).join(" – ")} (${r.name})`;
     if (!sr) { add(false, tl(`İlişki eksik: ${label}.`, `Missing relationship: ${label}.`)); continue; }
     unmatched.splice(unmatched.indexOf(sr), 1);
     add(!!sr.identifying === !!r.identifying, `${label}: ${r.identifying ? (sr.identifying ? "identifying ✓" : tl("<strong>identifying relationship olmalı</strong>", "<strong>should be an identifying relationship</strong>")) : (sr.identifying ? tl("identifying olmamalı", "should not be identifying") : tl("ilişki ✓", "relationship ✓"))}`);

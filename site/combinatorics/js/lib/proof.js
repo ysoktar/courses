@@ -50,7 +50,7 @@ export function readProof(text) {
 const err = (code, data = {}) => ({ ok: false, code, ...data });
 /**
  * Check every line. rows: [{ f, r, path }] with path = the boxes around the line, outermost first, each { id, v }.
- * Returns { lines: [{ ok, code?, … }], done } — done when the last line is outside every box, is the goal, and all lines hold.
+ * Returns { lines: [{ ok, code?, … }], done } done when the last line is outside every box, is the goal, and all lines hold.
  */
 export function checkProof(sequentText, rows, { ban = [] } = {}) {
   const seq = typeof sequentText === "string" ? parseSequent(sequentText) : sequentText;

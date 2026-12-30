@@ -51,7 +51,7 @@ export function decidePlayer(host, questions, { detailLabel = tl("Adım adım ç
  *  "before" of a step that starts from a base table instead of the previous result. */
 export async function sqlSteps(steps) {
   const run = async (sql) => { const r = await runSQL(sql); return r.error ? { error: r.error.message || String(r.error) } : r.last; };
-  const tableOf = (r) => (!r ? h("div", { class: "ba-empty" }, "—") : r.error ? h("div", { class: "res-msg warn" }, r.error) : h("div", {}, relationTable(r.cols, r.types, r.rows), h("div", { class: "small muted" }, tl(`${r.rows.length} satır`, `${r.rows.length} rows`))));
+  const tableOf = (r) => (!r ? h("div", { class: "ba-empty" }, "–") : r.error ? h("div", { class: "res-msg warn" }, r.error) : h("div", {}, relationTable(r.cols, r.types, r.rows), h("div", { class: "small muted" }, tl(`${r.rows.length} satır`, `${r.rows.length} rows`))));
   let prev = null;
   const ol = h("ol", { class: "map-steps" });
   for (const s of steps) {
@@ -93,7 +93,7 @@ export async function changeSteps(steps) {
     if (s.cleanup) await runSQL(s.cleanup); // DDL is not undone by ROLLBACK in MySQL
     const err = r.error ? h("div", {}, h("div", { class: "res-msg error" }, `${tl("HATA", "ERROR")} ${r.error.code ?? ""} (${r.error.state ?? ""}): ${r.error.message}`), h("p", { class: "small" }, tl("DBMS işlemi reddetti; tablo değişmedi.", "The DBMS rejected the statement; the table did not change."))) : null;
     ol.append(h("li", {}, h("div", { class: "step-title" }, s.label), h("pre", { class: "tx-inline" }, s.sql),
-      h("div", { class: "ba" }, h("div", { class: "ba-side" }, h("div", { class: "ba-label" }, tl("Önce", "Before")), before.last ? tableOf(before.last) : "—"), h("div", { class: "ba-arrow", "aria-hidden": "true" }),
+      h("div", { class: "ba" }, h("div", { class: "ba-side" }, h("div", { class: "ba-label" }, tl("Önce", "Before")), before.last ? tableOf(before.last) : "–"), h("div", { class: "ba-arrow", "aria-hidden": "true" }),
         h("div", { class: "ba-side" }, h("div", { class: "ba-label" }, tl("Sonra", "After")), err || tableOf(after))),
       s.note ? h("p", { class: "small" }, s.note) : ""));
   }

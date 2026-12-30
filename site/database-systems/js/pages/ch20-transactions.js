@@ -68,7 +68,7 @@ const PROBLEMS = {
     for (const [, , act] of P.steps) { const prev = out[out.length - 1]; const s = { db: { ...prev.db }, loc: { T1: { ...prev.loc.T1 }, T2: { ...prev.loc.T2 }, T3: { ...prev.loc.T3 } } }; act(s.db, s.loc); out.push(s); }
     return out;
   };
-  const vals = (o, changed = []) => h("span", { class: "tx-vals" }, ...(Object.keys(o).length ? Object.entries(o).map(([k, v]) => h("span", { class: "tx-val" + (changed.includes(k) ? " new" : "") }, `${k} = ${v}`)) : [h("span", { class: "muted" }, "—")]));
+  const vals = (o, changed = []) => h("span", { class: "tx-vals" }, ...(Object.keys(o).length ? Object.entries(o).map(([k, v]) => h("span", { class: "tx-val" + (changed.includes(k) ? " new" : "") }, `${k} = ${v}`)) : [h("span", { class: "muted" }, "–")]));
   const diff = (a, b) => Object.keys(b).filter((k) => a[k] !== b[k]);
   const draw = () => {
     const P = PROBLEMS[pid], st = states(), txs = [...new Set(P.steps.map((s) => s[0]))].sort();

@@ -30,6 +30,12 @@ for (const course of COURSES.filter((c) => c.layout !== "app")) for (const lang 
   });
 }
 
+test("no text uses the long dash", () => {
+  const maths = ["shared/js/search.js", "combinatorics/js/lib/proof.js", "graph-theory/js/errata.js"], found = []; // they read it in what others typed
+  for (const f of list) if (/\.(?:html|js|css|json)$/.test(f) && !f.includes("/vendor/") && !f.startsWith("shared/search/") && !maths.includes(f)) for (const line of String(files.get(f).read()).split("\n")) if (/—(?!["'])|&mdash;/.test(line)) found.push(`${f}: ${line.trim().slice(0, 120)}`);
+  assert.deepEqual(found, []);
+});
+
 test("every page loads the shared start script and starts a module", () => {
   for (const [f, s] of html) {
     if (f.includes("/i18n/") || f === "spanish/final.html") continue;

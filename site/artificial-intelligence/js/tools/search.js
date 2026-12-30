@@ -78,7 +78,7 @@ export function puzzle(host) {
 }
 
 const ITEMS = [["wolf", t("tilki", "fox"), "🦊"], ["sheep", t("tavuk", "hen"), "🐔"], ["greens", t("mısır", "corn"), "🌽"]];
-/** data-kind: ferry | groups | jugs — play it by hand, then see all states */
+/** data-kind: ferry | groups | jugs: play it by hand, then see all states */
 export function river(host) {
   const kind = host.dataset.kind ?? "ferry", A = Number(host.dataset.a ?? 5), B = Number(host.dataset.b ?? 3), want = Number(host.dataset.want ?? 4), F = S.ferry(), p = kind === "ferry" ? F : kind === "groups" ? S.crossing(3, 3, 2) : S.jugs(A, B, want), start = () => p.start; let now = start(), hist = [p.key(p.start)]; const box = h("div"), info = h("div"), map = h("div");
   const ACT = { alone: t("tek başına geç", "cross alone"), fillA: t(`${A}’liği doldur`, `fill the ${A}`), fillB: t(`${B}’lüyü doldur`, `fill the ${B}`), emptyA: t(`${A}’liği boşalt`, `empty the ${A}`), emptyB: t(`${B}’lüyü boşalt`, `empty the ${B}`), "A→B": t(`${A} → ${B} aktar`, `pour ${A} → ${B}`), "B→A": t(`${B} → ${A} aktar`, `pour ${B} → ${A}`) };

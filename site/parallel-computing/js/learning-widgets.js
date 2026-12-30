@@ -267,7 +267,7 @@ function mountRace(root){
   t1.disabled=state.threads[1].phase===3;
   const latest=state.history.at(-1);
   p.light(role?[role]:latest?[latest.action]:[]);
-  p.setFacts(text("counter",state.counter),text(lang("Mutex sahibi","Lock owner"),state.owner??"—"),
+  p.setFacts(text("counter",state.counter),text(lang("Mutex sahibi","Lock owner"),state.owner??"–"),
     text(lang("Son adım","Last step"),latest?`T${latest.thread} ${latest.action}`:lang("Başlamadı","Not started")),
     elt("p","learning-note",lang("Bu yalnızca seçilen olay sırasını gösterir. C/C++ data race tanımsız davranıştır; gerçek sonuç garanti değildir.",
       "This is an interleaving illustration. A data race in C/C++ is undefined behaviour, not a guaranteed numeric result.")));
@@ -326,7 +326,7 @@ function mountCudaIndex(root){
   p.setFacts(text(lang("Matris / tüm grid kapsamı","Matrix / grid coverage"),`${st.rows}×${st.cols} / ${a.covered.rows}×${a.covered.cols}`),
     text("gridDim",`(${a.grid.x},${a.grid.y})`),
     text("blockIdx / threadIdx",`(${blockX},${blockY}) / (${tx},${ty})`),
-    text("row,col / linear",`(${a.row},${a.col}) / ${a.offset??"—"}`),
+    text("row,col / linear",`(${a.row},${a.col}) / ${a.offset??"–"}`),
     text("local id / warp / lane",`${a.localId} / ${a.warp} / ${a.lane}`),
     elt("p",a.valid?"learning-good":"learning-bad",a.valid?
       lang("Koşul doğru, bu thread elemanı işleyebilir.","In bounds, this thread may process the cell."):
@@ -593,7 +593,7 @@ function mountBarrier(root){
    const shown=hover??selected;
    lanes.forEach((b,i)=>{
      const phase=state.phase[i];
-     b.textContent=`T${i}: ${stages[phase]} • tile[${i}]=${state.shared[i]??"?"} • next=${phase===4?(state.reads[i]??"?"):"—"}`;
+     b.textContent=`T${i}: ${stages[phase]} • tile[${i}]=${state.shared[i]??"?"} • next=${phase===4?(state.reads[i]??"?"):"–"}`;
      b.className="learning-barrier-lane"+(i===shown?" is-active":"")+(i===selected?" is-pinned":"");
      b.disabled=phase===4;
      b.setAttribute("aria-pressed",i===selected?"true":"false");

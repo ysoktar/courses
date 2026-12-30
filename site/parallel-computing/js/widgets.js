@@ -177,7 +177,7 @@ function coalesce(root) {
       kv([
         [tl("Thread'lerin istediği", "Requested by the threads"), `${uniq.size} ${tl("farklı adres", "distinct addresses")} × ${st.size} B = ${useful} B`],
         [tl("Taşınan (32B segment)", "Moved (32B segments)"), `${seg32.size} × 32 B = ${moved} B`],
-        [tl("Verim", "Efficiency"), `${useful}/${moved} = ${(eff * 100).toFixed(1)}% — ${verdict.outerHTML}`],
+        [tl("Verim", "Efficiency"), `${useful}/${moved} = ${(eff * 100).toFixed(1)}%, ${verdict.outerHTML}`],
         [tl("En iyi durum", "Best case"), tl(`32 × ${st.size} B = ${32 * st.size} B → ${ideal} adet 128B satır`, `32 × ${st.size} B = ${32 * st.size} B → ${ideal} × 128B line(s)`)],
       ]));
   }

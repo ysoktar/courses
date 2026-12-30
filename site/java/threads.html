@@ -170,6 +170,41 @@
   }
 }</pre></div>
 <div data-widget="drill" data-topic="threads"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kanıt</p>
+<p>İki iş parçacığı ortak <code>int c = 0</code>'ı ikişer kez <code>c++</code> yapıyor. Oku ve yaz adımlarını ayırarak son değerin 2 olabileceğini gösteren bir sıra yazın. 1 olabilir mi? (Her artış: r ← c, c ← r + 1.)</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">A: oku 0                                  c</span><span class="jl">B: oku 0, yaz 1, oku 1            1</span><span class="jl">A: yaz 1, oku 1, yaz 2           2</span><span class="jl">B: yaz 2                                 2</span></code></pre>
+<p>1 olamaz: son yazma, bir iş parçacığının <em>ikinci</em> artışıdır. O iş parçacığı kendi ilk artışında en az 1 yazmıştı ve sayaca yazılan her değer en az 1'dir; öyleyse ikinci okuması en az 1, yazdığı en az 2'dir. Genelde n kez artıran iki iş parçacığında da en küçük sonuç 2'dir (n ≥ 2). Yarışın sonucu “birazcık” değil, çok şaşırtabilir.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>1'den 1 000 000'a kadar sayıların toplamını dört iş parçacığıyla bulun; ortak değişkene kilitsiz yazmayın. <code>join</code> olmasaydı ne görürdünüz? Hızlanma neden 4'ten azdır?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Dört parça, tek toplam"><pre>public class Main {
+  static class Part extends Thread {
+    final int from, to;
+    long sum;
+    Part(int from, int to) { this.from = from; this.to = to; }
+    public void run() { for (int i = from; i &lt;= to; i++) sum += i; }
+  }
+  public static void main(String[] args) throws InterruptedException {
+    int n = 20000, k = 4;
+    Part[] parts = new Part[k];
+    for (int i = 0; i &lt; k; i++) {
+      parts[i] = new Part(i * (n / k) + 1, (i + 1) * (n / k));
+      parts[i].start();
+    }
+    long total = 0;
+    for (Part p : parts) { p.join(); total += p.sum; }
+    System.out.println(total);
+  }
+}</pre></div>
+<p>(Sayfada çabuk bitsin diye n = 20 000.) Her iş parçacığı kendi alanına yazar, ana iş parçacığı bitenleri toplar. <code>join</code> olmasa çoğu parça henüz bitmemişken okunurdu: sonuç her çalıştırmada başka, çoğu kez 0'a yakın. Hızlanma: iş parçacığı kurmanın bedeli, sıralı kalan toplama ve çekirdek sayısı sınırlar; bu kadar küçük bir işte tek iş parçacığı daha bile hızlı olabilir.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

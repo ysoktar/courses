@@ -162,6 +162,47 @@ class Flow {
   static boolean prime(int n) { return n &gt; 1 &amp;&amp; IntStream.rangeClosed(2, (int) Math.sqrt(n)).noneMatch(d -&gt; n % d == 0); }
 }</pre></div>
 <div data-widget="drill" data-topic="streams"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Count the words of a text by length (length → count, sorted by length), first with a loop and then with a stream. When do you choose which?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Two ways, one result"><pre>import java.util.*;
+import java.util.stream.*;
+public class Main {
+  public static void main(String[] args) {
+    String text = "to be or not to be that is the question";
+    Map&lt;Integer, Integer&gt; a = new TreeMap&lt;&gt;();
+    for (String w : text.split(" ")) a.merge(w.length(), 1, Integer::sum);
+    System.out.println(a);
+    Map&lt;Integer, Long&gt; b = Arrays.stream(text.split(" "))
+        .collect(Collectors.groupingBy(String::length, TreeMap::new, Collectors.counting()));
+    System.out.println(b);
+  }
+}</pre></div>
+<p>A stream when it reads step by step as “what” you want: filter, map, collect. A loop is simpler when you leave early, update several variables at once or throw checked exceptions. If both are right, take the one a reader understands faster.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>What does <code>Stream.of(5, 2, 8, 1).filter(x -&gt; { print("f" + x); return x &gt; 1; }).map(x -&gt; { print("m" + x); return x * 2; }).findFirst()</code> print? With <code>sorted()</code> before <code>findFirst</code>? Without the terminal operation?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Lazy evaluation"><pre>import java.util.stream.*;
+public class Main {
+  static Stream&lt;Integer&gt; pipe() {
+    return Stream.of(5, 2, 8, 1)
+        .filter(x -&gt; { System.out.print("f" + x + " "); return x &gt; 1; })
+        .map(x -&gt; { System.out.print("m" + x + " "); return x * 2; });
+  }
+  public static void main(String[] args) {
+    System.out.println(pipe().findFirst().get());
+    System.out.println(pipe().sorted().findFirst().get());
+    pipe();
+  }
+}</pre></div>
+<p>The elements pass through the pipe <em>one by one</em>: 5 is filtered, mapped, and the search is over; the others are never looked at. <code>sorted</code> has to see all of them to know the smallest. Without a terminal operation nothing runs: the third call prints nothing.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

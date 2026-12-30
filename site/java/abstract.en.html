@@ -153,6 +153,46 @@ class Markdown extends Report {
   @Override protected String cell(String s) { return "*" + s + "*"; }
 }</pre></div>
 <div data-widget="drill" data-topic="abstract"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>The skeleton of a report is always the same: title, rows, footer. The plain and the Markdown version differ only in how the parts are written. Write it with the template method pattern. Why should the skeleton be <code>final</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Template method"><pre>abstract class Report {
+  final String make(String title, String... rows) {
+    StringBuilder s = new StringBuilder(head(title));
+    for (String r : rows) s.append(row(r));
+    return s + foot(rows.length);
+  }
+  abstract String head(String title);
+  abstract String row(String text);
+  String foot(int n) { return n + " rows"; }
+}
+class Plain extends Report {
+  String head(String t) { return t.toUpperCase() + "\n"; }
+  String row(String r) { return "- " + r + "\n"; }
+}
+class Markdown extends Report {
+  String head(String t) { return "# " + t + "\n"; }
+  String row(String r) { return "* " + r + "\n"; }
+  String foot(int n) { return ""; }
+}
+public class Main {
+  public static void main(String[] args) {
+    for (Report r : new Report[] {new Plain(), new Markdown()})
+      System.out.println(r.make("fruit", "fig", "pear"));
+  }
+}</pre></div>
+<p><code>final</code> protects the promise “this is the order”: a subclass can change the parts but not their order. <code>foot</code> is not abstract because it has a default that suits most reports; such a method is called a hook.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>(a) Why does an abstract class have a constructor if no object of it can be made? (b) When does it make sense to call a class <code>abstract</code> that has no abstract method? (c) Why is <code>abstract final class</code> forbidden?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>(a) An object of a subclass contains the fields of the abstract class; the constructor called with <code>super(…)</code> sets them up and checks them.</li><li>(b) For a class with common code that is meaningless on its own: <code>Animal</code> may have written all its methods, yet you do not want an object that is “just an animal”.</li><li>(c) <code>abstract</code> says “cannot be used without deriving”, <code>final</code> says “cannot be derived from”: the class would be of no use.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

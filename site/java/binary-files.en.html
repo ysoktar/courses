@@ -166,6 +166,24 @@ class FileArray {
   void add(int x) throws IOException { f.seek(f.length()); f.writeInt(x); }
 }</pre></div>
 <div data-widget="drill" data-topic="binary-files"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Each record has an <code>int</code> number, a name of 20 <code>char</code> (fixed), and a <code>double</code> balance. (a) How many bytes? (b) At which byte does the balance of record 7 start, counting from 0? (c) Write the lines that add 10 to that balance with a <code>RandomAccessFile</code>. (d) What would break if the name were written with <code>writeUTF</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) \(4 + 20 \cdot 2 + 8 = 52\). (b) \(7 \cdot 52 + 44 = 408\). (c) Reading moves the position, so a second <code>seek</code> is needed before writing:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">file.<i class="j-m">seek</i>(<i class="j-n">7L</i> * <i class="j-n">52</i> + <i class="j-n">44</i>);</span><span class="jl"><i class="j-k">double</i> balance = file.<i class="j-m">readDouble</i>();</span><span class="jl">file.<i class="j-m">seek</i>(<i class="j-n">7L</i> * <i class="j-n">52</i> + <i class="j-n">44</i>);</span><span class="jl">file.<i class="j-m">writeDouble</i>(balance + <i class="j-n">10</i>);</span></code></pre>
+<p>(d) <code>writeUTF</code> writes a length that varies with the name; “where is record 7?” can no longer be answered by a multiplication, you have to read from the start. And making a name longer would overwrite the next record.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>A million numbers are to be stored with (a) a text file, (b) a <code>DataOutputStream</code>, (c) an <code>ObjectOutputStream</code> writing an <code>int[]</code>. Estimate the sizes (the numbers have 6 digits on average). What if a program in another language has to read them ten years from now?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) 6 digits + the end of the line: 7 MB. (b) 4 MB, 4 bytes per number. (c) 4 MB + a few dozen bytes describing the class.</p>
+<p>For a long life (a): people and every language can read it, and the format explains itself. (b) works with a written description of the format (4 bytes, big-endian). (c) does not: only Java reads it, and after a change of the class not even Java may (<code>InvalidClassException</code>); reading objects from an untrusted file is a security hole as well.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

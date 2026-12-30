@@ -164,6 +164,45 @@
   @Override public String toString() { return number + ":" + owner; }
 }</pre></div>
 <div data-widget="drill" data-topic="classes"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Bir otopark bileti için <code>Ticket</code> sınıfı tasarlayın: giriş dakikası, plaka, sıra numarası. İlk saat 20 lira, sonraki her başlamış saat 10 lira. Hangi alanlar <code>final</code>, hangisi <code>static</code>? Neden <code>setEntry</code> yazmazsınız?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Ticket"><pre>class Ticket {
+  private static int last = 0;
+  private final int number, entry;
+  private final String plate;
+  Ticket(String plate, int entry) {
+    if (plate.isBlank() || entry &lt; 0) throw new IllegalArgumentException();
+    this.plate = plate;
+    this.entry = entry;
+    number = ++last;
+  }
+  int price(int now) {
+    if (now &lt; entry) throw new IllegalArgumentException("before entry");
+    int hours = Math.max(1, (now - entry + 59) / 60);
+    return 20 + 10 * (hours - 1);
+  }
+  public String toString() { return "#" + number + " " + plate; }
+}
+public class Main {
+  public static void main(String[] args) {
+    Ticket a = new Ticket("06 ABC 12", 100), b = new Ticket("34 XYZ 7", 130);
+    System.out.println(a + " " + a.price(160) + " " + a.price(161) + " | " + b);
+  }
+}</pre></div>
+<p><code>last</code> sınıfın tek sayacıdır: <code>static</code>. Biletin üçü de doğunca belli olur ve değişmez: <code>final</code>. <code>setEntry</code> olsaydı giriş saati sonradan ileri alınabilir, ücret sıfırlanabilirdi; sınıfın koruduğu şey tam da budur. Sınırları deneyin: 60 dakika 20, 61 dakika 30 lira.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Çizim</p>
+<p>Belleği çizin ve çıktıyı bulun: <code>Point a = new Point(1, 2); Point b = a; Point c = new Point(1, 2); b.x = 5; a = c; a.y = 9;</code> Sonra <code>a</code>, <code>b</code>, <code>c</code> nesneleri nedir, <code>a == c</code> ve <code>b == c</code> kaçtır? Hangi nesne çöp toplayıcıya kalır?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">a ──┐</span><span class="jl">c ──┴─&gt; Point(1, 9)</span><span class="jl">b ────&gt; Point(5, 2)</span></code></pre>
+<p>İki <code>new</code>, iki nesne. <code>b = a</code> oku kopyalar; <code>b.x = 5</code> birinci nesneyi değiştirir. <code>a = c</code>'den sonra <code>a</code> ikinciyi gösterir, <code>b</code> yerinde kalır. <code>a == c</code> doğru, <code>b == c</code> yanlış. Hiçbiri çöp değildir: ikisine de ulaşan bir değişken var. <code>b = null</code> yazılsa birincisi toplanabilirdi.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

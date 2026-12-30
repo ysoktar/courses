@@ -218,6 +218,22 @@ class Driver extends Thread {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="synchronization"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p><code>class Stack</code>'in <code>push</code>, <code>pop</code> ve <code>isEmpty</code> metotlarının hepsi <code>synchronized</code>. Kullanan kod: <code>if (!stack.isEmpty()) x = stack.pop();</code>. İki iş parçacığıyla yine de çöküyor. Neden? İki düzeltme yazın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Kilit iki çağrı <em>arasında</em> bırakılır. Yığında tek eleman varken ikisi de “boş değil” yanıtını alır, biri çeker, ötekinin <code>pop</code>'u boş yığını bulur. Tek tek güvenli işlemlerin birleşimi güvenli değildir.</p>
+<ul><li>Çağıran tarafta: <code>synchronized (stack) { if (!stack.isEmpty()) x = stack.pop(); }</code>. Herkesin hatırlaması gerekir.</li><li>Daha iyisi, sınıfa bölünmez bir işlem eklemek: <code>synchronized Integer tryPop() { return isEmpty() ? null : pop(); }</code>. (<code>synchronized</code> yeniden girilebilir: aynı iş parçacığı içerideki çağrılarda kendini kilitlemez.)</li></ul>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Üretici–tüketici kodunda (a) <code>while (empty) wait();</code> yerine <code>if</code>, (b) <code>notifyAll()</code> yerine <code>notify()</code>, (c) <code>wait()</code> yerine <code>Thread.sleep(10)</code> yazılırsa ne olur? Her biri için bozulan bir sıra anlatın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li>(a) İki tüketici bekler, üretici bir eleman koyup ikisini uyandırır. İlki alır; ikincisi <code>wait</code>'ten <em>sonraki</em> satırdan sürer ve boş kutudan almaya kalkar. Uyanınca yeniden sormak gerekir.</li><li>(b) Tüketici bir başka tüketiciyi uyandırabilir; o da kutuyu boş bulup yeniden uyur. Üretici hiç uyanmaz ve herkes sonsuza dek bekler.</li><li>(c) <code>sleep</code> kilidi bırakmaz: tüketici kilitle uyurken üretici içeri giremez, kutu hep boş kalır. <code>wait</code> hem uyur hem kilidi bırakır.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

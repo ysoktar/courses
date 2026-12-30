@@ -59,6 +59,34 @@
 <div class="explain">Örnek \(-1 + 10 = 9\), fark \(9 - 4 = 5\), yeni değer \(4 + 0,1 \cdot 5 = 4,5\).</div>
 </div>
 <div data-widget="drill" data-topic="td-learning"></div>
+<h2 id="python">Python ile</h2>
+<div data-widget="python" data-title="TD(0) ile Monte Carlo yan yana"><pre>import numpy as np
+
+true = np.arange(1, 6) / 6                             # rastgele yürüyüş: sağdan çıkmanın olasılığı
+
+def error(method, alpha, episodes=100, runs=60):
+    total = 0
+    for run in range(runs):
+        rng = np.random.default_rng(run); V = np.r_[0, np.full(5, 0.5), 0]
+        for _ in range(episodes):
+            s, path = 3, [3]
+            while 0 &lt; s &lt; 6:
+                s2 = s + rng.choice((-1, 1)); r = float(s2 == 6)
+                if method == "TD":
+                    V[s] += alpha * (r + V[s2] - V[s])
+                s = s2; path.append(s)
+            if method == "MC":
+                for q in path[:-1]:
+                    V[q] += alpha * (r - V[q])
+        total += np.sqrt(np.mean((V[1:6] - true) ** 2))
+    return total / runs
+
+for alpha in (0.02, 0.05, 0.1):
+    print(f"alpha {alpha:&lt;5} TD {error('TD', alpha):.3f}   MC {error('MC', alpha):.3f}")</pre><pre class="out">alpha 0.02  TD 0.070   MC 0.080
+alpha 0.05  TD 0.037   MC 0.122
+alpha 0.1   TD 0.055   MC 0.175
+</pre></div>
+<p><strong>Deneyin:</strong> <code>episodes</code>'u 10 yapın. Az deneyimle hangisi önde, alpha seçimi nasıl değişir?</p>
 <h2 id="practice">Yazarak çözün</h2>
 <div class="problem ask">
 <p class="kind">Hesap</p>

@@ -50,6 +50,29 @@
 <div class="explain">Bütün örnekler oy verdiği için sonuç her zaman 60'a 40 A olur. Model yetersiz öğrenmiştir.</div>
 </div>
 <div data-widget="drill" data-topic="knn"></div>
+<h2 id="python">Python ile</h2>
+<div data-widget="python" data-title="k-NN&#x27;i yazın, sonra scikit-learn ile karşılaştırın"><pre>import numpy as np
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsClassifier
+
+X, y = load_iris(return_X_y=True)
+X, X_test, y, y_test = train_test_split(X, y, test_size=0.4, random_state=2, stratify=y)
+
+def predict(x, k):
+    near = np.argsort(np.linalg.norm(X - x, axis=1))[:k]
+    return np.bincount(y[near]).argmax()
+
+for k in (1, 5, 15, 45, 90):
+    mine = np.array([predict(x, k) for x in X_test])
+    theirs = KNeighborsClassifier(k).fit(X, y).predict(X_test)
+    print(f"k = {k:2}  accuracy {np.mean(mine == y_test):.3f}   same as sklearn: {np.mean(mine == theirs):.2f}")</pre><pre class="out">k =  1  accuracy 0.983   same as sklearn: 1.00
+k =  5  accuracy 0.983   same as sklearn: 1.00
+k = 15  accuracy 0.983   same as sklearn: 1.00
+k = 45  accuracy 0.900   same as sklearn: 1.00
+k = 90  accuracy 0.333   same as sklearn: 1.00
+</pre></div>
+<p><strong>Deneyin:</strong> k = 90 bütün eğitim kümesidir. Doğruluk neden tam 1/3'e iner?</p>
 <h2 id="practice">Yazarak çözün</h2>
 <div class="problem ask">
 <p class="kind">Hesap</p>

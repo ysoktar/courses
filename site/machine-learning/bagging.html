@@ -52,6 +52,28 @@
 <div class="explain">Bir ağacın örneği görmemiş olma olasılığı yaklaşık 0,37'dir: 200 · 0,37 = 74.</div>
 </div>
 <div data-widget="drill" data-topic="bagging"></div>
+<h2 id="python">Python ile</h2>
+<div data-widget="python" data-title="Bir ağaç, yüz ağaç"><pre>import numpy as np
+from sklearn.datasets import make_moons
+from sklearn.ensemble import BaggingClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+
+rng = np.random.default_rng(0)
+print("distinct rows in a bootstrap sample:", np.mean([len(set(rng.integers(0, 1000, 1000))) / 1000 for _ in range(50)]).round(3))
+
+X, y = make_moons(600, noise=0.35, random_state=0)
+X, X_test, y, y_test = train_test_split(X, y, test_size=0.5, random_state=0)
+print("one tree   ", round(DecisionTreeClassifier(random_state=0).fit(X, y).score(X_test, y_test), 3))
+for n in (10, 30, 100):
+    bag = BaggingClassifier(DecisionTreeClassifier(), n, oob_score=n &gt;= 30, random_state=0).fit(X, y)
+    print(f"{n:3} trees   ", round(bag.score(X_test, y_test), 3), "  out of bag", round(bag.oob_score_, 3) if n &gt;= 30 else "-")</pre><pre class="out">distinct rows in a bootstrap sample: 0.632
+one tree    0.843
+ 10 trees    0.86   out of bag -
+ 30 trees    0.85   out of bag 0.883
+100 trees    0.857   out of bag 0.89
+</pre></div>
+<p><strong>Deneyin:</strong> Ağacın yerine <code>KNeighborsClassifier(25)</code> koyun. Torbalama kararlı bir modele neden az şey katar?</p>
 <h2 id="practice">Yazarak çözün</h2>
 <div class="problem ask">
 <p class="kind">Hesap</p>

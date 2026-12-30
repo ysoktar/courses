@@ -52,6 +52,30 @@
 </ol>
 <div class="explain">Gizlenen kelime etiketin kendisidir. İnsan emeği olmadan milyarlarca eğitim örneği elde edilir; buna öz-gözetimli (self-supervised) öğrenme denir.</div>
 </div>
+<h2 id="python">Python ile</h2>
+<div data-widget="python" data-title="Birlikte geçen sözcüklerden vektör"><pre>import numpy as np
+
+text = """the cat drinks milk . the dog drinks water . the cat chases the mouse . the dog chases the cat .
+the king rules the land . the queen rules the land . the king wears a crown . the queen wears a crown""".split()
+words = sorted(set(text) - {".", "the", "a"})
+at = {w: i for i, w in enumerate(words)}
+M = np.zeros((len(words), len(words)))
+kept = [w for w in text if w in at or w == "."]
+for i, w in enumerate(kept):                           # iki yandaki ikişer komşu
+    for u in kept[max(0, i - 2):i] + kept[i + 1:i + 3]:
+        if w in at and u in at:
+            M[at[w], at[u]] += 1
+
+U, s, _ = np.linalg.svd(np.log1p(M))
+E = U[:, :4] * s[:4]
+cos = lambda a, b: E[at[a]] @ E[at[b]] / (np.linalg.norm(E[at[a]]) * np.linalg.norm(E[at[b]]))
+for a, b in (("king", "queen"), ("cat", "dog"), ("king", "milk"), ("cat", "crown")):
+    print(f"{a:5} {b:6} {cos(a, b):6.3f}")</pre><pre class="out">king  queen   0.945
+cat   dog     0.941
+king  milk    0.284
+cat   crown   0.181
+</pre></div>
+<p><strong>Deneyin:</strong> “the queen drinks milk .” cümlesini ekleyin. Hangi benzerlikler oynar?</p>
 <h2 id="practice">Yazarak çözün</h2>
 <div class="problem ask">
 <p class="kind">Hesap</p>

@@ -48,6 +48,28 @@
 </ol>
 <div class="explain">They are equal when \(3 + 7\alpha = 8 + 2\alpha\), that is at \(\alpha = 5/5 = 1\).</div>
 </div>
+<h2 id="python">In Python</h2>
+<div data-widget="python" data-title="What happens as we prune?"><pre>from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import cross_val_score, train_test_split
+from sklearn.tree import DecisionTreeClassifier
+
+X, y = load_breast_cancer(return_X_y=True)
+X, X_test, y, y_test = train_test_split(X, y, test_size=0.3, random_state=1, stratify=y)
+
+print("alpha   leaves  train  5-fold")
+for alpha in (0, 0.002, 0.005, 0.01, 0.02, 0.1):
+    tree = DecisionTreeClassifier(ccp_alpha=alpha, random_state=0)
+    cv = cross_val_score(tree, X, y, cv=5).mean()
+    tree.fit(X, y)
+    print(f"{alpha:&lt;7} {tree.get_n_leaves():6}  {tree.score(X, y):.3f}  {cv:.3f}")</pre><pre class="out">alpha   leaves  train  5-fold
+0           16  1.000  0.932
+0.002       16  1.000  0.932
+0.005        8  0.985  0.930
+0.01         7  0.980  0.932
+0.02         3  0.955  0.927
+0.1          2  0.922  0.890
+</pre></div>
+<p><strong>Try:</strong> Choose the best alpha by the 5-fold result, then measure the test set once, with that one only.</p>
 <h2 id="practice">Work these out</h2>
 <div class="problem ask">
 <p class="kind">Calculation</p>

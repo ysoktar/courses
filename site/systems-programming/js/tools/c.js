@@ -4,6 +4,7 @@
 //   data-predict="3"  asks for the output first      data-seed="7"   another order of turns      “--- name.h” in the text begins a further file
 import { h, t, button, show, tool } from "../../../shared/js/ui.js";
 import { choices } from "../../../shared/js/choices.js";
+import { realButton } from "../../../shared/js/code/real.js";
 import { compile, launch, lines as text, orders, parts, readFiles, tree, words } from "./run.js";
 import { codeBlock, editor } from "./editor.js";
 import { consoleBox, ending, stepView } from "./memory.js";
@@ -66,7 +67,10 @@ export function c(host) {
   };
   const toEdit = (clear = true) => { turn += clear ? 1 : 0; ed.el.hidden = false; edit.hidden = true; if (clear) show(out); };
   const edit = button(t("Düzenle", "Edit"), () => toEdit(), "small"), reset = button(t("İlk hâli", "Reset"), () => { files.forEach(([, s], i) => { texts[i][1] = s.trimEnd(); }); tab(which); reset.hidden = true; toEdit(); }, "small"); edit.hidden = true; reset.hidden = true;
-  const many = FORKS.test(files.map((f) => f[1]).join("")), bar = h("div", { class: "jbar" }, d.title && h("p", { class: "fig-title" }, d.title), tabs, h("span", { class: "jspace" }), reset, edit, many && button(t("Başka sıralar", "Other orders"), doOrders, "small"), many && button(t("Zaman çizgisi", "Timeline"), doLine, "small"), button(t("Adım adım", "Step through"), doStep, "small"), button(t("▶ Çalıştır", "▶ Run"), doRun, "small primary"));
+  const real = realButton("c", { out, begin: () => { toEdit(false); ed.mark([]); const mine = ++turn; return () => mine === turn; }, explain: (r) => { ed.mark(r.list.filter((x) => x.kind === "error" && x.file === texts[which][0]).map((x) => x.line)); return messages(r, goto); },
+    program: () => ({ files: [...all(), ...Object.entries(disk)], flags: "-Wall -Wextra -g -pthread", stdin: options().input, args: options().args }),
+    checks: { [t("Bellek denetimiyle", "Check the memory")]: "-fsanitize=address,undefined", ...(/pthread_create/.test(first) ? { [t("Yarış denetimiyle", "Check for races")]: "-fsanitize=thread" } : {}) } });
+  const many = FORKS.test(files.map((f) => f[1]).join("")), bar = h("div", { class: "jbar" }, d.title && h("p", { class: "fig-title" }, d.title), tabs, h("span", { class: "jspace" }), reset, edit, many && button(t("Başka sıralar", "Other orders"), doOrders, "small"), many && button(t("Zaman çizgisi", "Timeline"), doLine, "small"), button(t("Adım adım", "Step through"), doStep, "small"), real, button(t("▶ Çalıştır", "▶ Run"), doRun, "small primary"));
   const body = h("div", { class: "tool-body" }, argv && h("label", { class: "small muted g-args" }, h("code", {}, "$ ./a.out "), argv), ed.el, stdin && h("label", { class: "small muted" }, t("Klavyeden (stdin)", "Keyboard (stdin)"), stdin), out);
   delete d.widget; host.classList.add("tool", "jtool"); host.replaceChildren(h("section", { class: "fig", "aria-label": d.title || t("C programı", "C program") }, bar, body));
   if (d.predict != null) {

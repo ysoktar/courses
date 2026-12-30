@@ -57,6 +57,36 @@
 <div class="explain">Q-learning is off-policy; as long as every pair is tried enough it converges to the values of the best policy. Its regret, however, is very large.</div>
 </div>
 <div data-widget="drill" data-topic="q-learning"></div>
+<h2 id="python">In Python</h2>
+<div data-widget="python" data-title="Q-learning in a corridor of five cells"><pre>import numpy as np
+
+rng = np.random.default_rng(0)
+Q = np.zeros((5, 2))                                   # actions: 0 left, 1 right
+alpha, gamma, epsilon = 0.5, 0.9, 0.2
+
+for episode in range(1, 201):
+    s = 0
+    while s != 4:                                      # cell 4 is the goal, reward 1
+        greedy = rng.choice(np.flatnonzero(Q[s] == Q[s].max()))
+        a = rng.integers(2) if rng.random() &lt; epsilon else greedy
+        s2 = max(0, s - 1) if a == 0 else s + 1
+        r = 1.0 if s2 == 4 else 0.0
+        Q[s, a] += alpha * (r + gamma * Q[s2].max() * (s2 != 4) - Q[s, a])
+        s = s2
+    if episode in (1, 5, 200):
+        print("episode", episode, "\n", Q[:4].T.round(3))
+print("policy:", ["left right".split()[a] for a in Q[:4].argmax(axis=1)])</pre><pre class="out">episode 1 
+ [[0.  0.  0.  0. ]
+ [0.  0.  0.  0.5]]
+episode 5 
+ [[0.    0.    0.    0.   ]
+ [0.137 0.405 0.731 0.969]]
+episode 200 
+ [[0.656 0.656 0.729 0.81 ]
+ [0.729 0.81  0.9   1.   ]]
+policy: ['right', 'right', 'right', 'right']
+</pre></div>
+<p><strong>Try:</strong> Set <code>epsilon = 0</code>. Does it still learn in this corridor, and in which task would it fail?</p>
 <h2 id="practice">Work these out</h2>
 <div class="problem ask">
 <p class="kind">Calculation</p>

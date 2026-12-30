@@ -60,6 +60,33 @@
 <div class="explain">In regression the output is left linear so that it can be any number. (If prices are scaled to 0–1 a sigmoid is possible, but houses more expensive than those seen in training still cannot be predicted.)</div>
 </div>
 <div data-widget="drill" data-topic="mlp"></div>
+<h2 id="python">In Python</h2>
+<div data-widget="python" data-title="A small network that solves XOR"><pre>import numpy as np
+
+rng = np.random.default_rng(1)
+X, t = np.array([[0, 0], [0, 1], [1, 0], [1, 1.0]]), np.array([[0], [1], [1], [0.0]])
+W1, b1, W2, b2 = rng.normal(size=(2, 4)), np.zeros(4), rng.normal(size=(4, 1)), np.zeros(1)
+sigmoid = lambda z: 1 / (1 + np.exp(-z))
+
+for step in range(5001):
+    h = np.tanh(X @ W1 + b1)                 # forward
+    y = sigmoid(h @ W2 + b2)
+    if step % 1000 == 0:
+        print(step, "loss", round(float(-np.mean(t * np.log(y) + (1 - t) * np.log(1 - y))), 4))
+    d2 = (y - t) / 4                         # backward
+    d1 = d2 @ W2.T * (1 - h ** 2)
+    W2 -= h.T @ d2; b2 -= d2.sum(0)
+    W1 -= X.T @ d1; b1 -= d1.sum(0)
+
+print(y.round(3).ravel())</pre><pre class="out">0 loss 0.6712
+1000 loss 0.0024
+2000 loss 0.0012
+3000 loss 0.0008
+4000 loss 0.0006
+5000 loss 0.0005
+[0.    0.999 0.999 0.001]
+</pre></div>
+<p><strong>Try:</strong> Remove <code>np.tanh</code> (<code>h = X @ W1 + b1</code>, and 1 in place of its derivative). Why does the loss stay at 0.69?</p>
 <h2 id="practice">Work these out</h2>
 <div class="problem ask">
 <p class="kind">Calculation</p>

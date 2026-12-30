@@ -1,9 +1,11 @@
 // The shared core: heading ids, search, page paths and the HTML reader of the build.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { python } from "../site/shared/js/code/highlight.js";
 import { slug, uniqueId } from "../site/shared/js/headings.js";
 import { COURSES, courseOf, languagesOf, pagePath } from "../site/shared/js/courses.js";
 import { entriesOf, find, fold } from "../site/shared/js/search.js";
+import { compileAndRun, compileOnly, mainClass } from "../site/shared/js/code/compiler.js";
 import { headingIds, headings, plainText, sections, stampIds } from "../scripts/lib/html.mjs";
 
 test("heading ids: Turkish letters become plain, repeats get a number", () => {
@@ -50,4 +52,37 @@ test("search: folds Turkish letters, needs every word, puts names before text an
   assert.equal(titles("shared", "parallel-computing")[0], "Shared memory ile tiling");
   assert.equal(titles("   "), null);
   assert.deepEqual(titles("texture"), []);
+});
+
+test("the class whose main starts a Java program", () => {
+  assert.deepEqual(mainClass("class Node { int k; class In {} }\npublic class Main {\n  static class Pair {}\n  public static void main(String[] a) {}\n}\nclass Late {}"), { name: "Main", full: "Main" });
+  assert.deepEqual(mainClass("package shop;\n// class No { static void main(\nrecord P(int x) {}\nclass Go { static void main(String[] a) { String s = \"class X {\"; } }"), { name: "Go", full: "shop.Go" });
+  assert.equal(mainClass("void main() { }").name, "Main");
+});
+
+test("a program goes to the real compiler with its files and flags, and its answer comes back clean", async (c) => {
+  const lines = (s) => s.split("\n").map((text) => ({ text })), sent = [];
+  let reply;
+  c.mock.method(globalThis, "fetch", async (url, o) => { sent.push({ url, ...JSON.parse(o.body) }); return Response.json(reply); });
+  reply = { code: 1, didExecute: true, stdout: lines("Ağaç"), stderr: lines("Exception in thread \"main\" java.lang.IllegalStateException: x\n\tat Main.main(Main.java:3)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat Launch__.main(example.java:12)"), buildResult: { code: 0 } };
+  const java = await compileAndRun("java", [["Main.java", "class Main { public static void main(String[] a) {} }"], ["a.txt", "1\n"]], { flags: "-Xlint", stdin: "5\n" });
+  assert.deepEqual([java.ok, java.code, java.out], [true, 1, "Ağaç"]);
+  assert.equal(java.err, "Exception in thread \"main\" java.lang.IllegalStateException: x\n\tat Main.main(Main.java:3)");
+  assert.match(sent[0].source, /Class\.forName\("Main"\)/); assert.deepEqual(sent[0].files.map((f) => f.filename), ["Main.java", "a.txt"]);
+  assert.equal(sent[0].options.userArguments, "-Xlint Main.java"); assert.equal(sent[0].options.executeParameters.stdin, "5\n");
+  reply = { code: 1, didExecute: false, stdout: [], stderr: [], buildResult: { code: 1, stderr: lines("\x1b[01m<source>:2:3:\x1b[m error: expected ';'") } };
+  const cc = await compileAndRun("c", [["main.c", "int main"], ["b.h", ""], ["b.c", ""]], { flags: "-Wall" });
+  assert.equal(cc.ok, false); assert.deepEqual(cc.list, [{ file: "main.c", line: 2, kind: "error", text: "expected ';'" }]);
+  reply = { code: 0, stdout: [], stderr: lines("<source>(3): warning #177-D: unused"), asm: lines("host"), devices: { PTX: { asm: lines(".visible .entry k()\n{\n}") } } };
+  const cu = await compileOnly("cuda", [["k.cu", "__global__ void k() {}"]], { flags: "-O2" });
+  assert.deepEqual([cu.ok, cu.text, cu.devices], [true, "k.cu(3): warning #177-D: unused", { PTX: ".visible .entry k()\n{\n}" }]);
+  assert.ok(sent.every((x) => x.allowStoreCodeDebug === false));
+  assert.equal(sent[1].options.userArguments, "-Wall b.c"); assert.equal(sent[1].source, "int main");
+});
+
+test("Python in colours: every character stays, comments and texts are found", () => {
+  const src = "import numpy as np  # say\ndef f(x):\n    return f\"{x:.2f}\" + '#no' + str(1e-3)", l = python(src);
+  assert.equal(l.map((x) => x.map(([, s]) => s).join("")).join("\n"), src);
+  const of = (c) => l.flat().filter(([k]) => k === c).map(([, s]) => s);
+  assert.deepEqual([of("c"), of("s"), of("n"), of("k"), of("m")], [["# say"], ["f\"{x:.2f}\"", "'#no'"], ["1e-3"], ["import", "as", "def", "return"], ["f"]]);
 });

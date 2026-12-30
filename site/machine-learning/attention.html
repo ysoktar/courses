@@ -48,6 +48,38 @@
 <div class="explain">\(\mathbf c = 0,05h_1 + 0,9h_2 + 0,05h_3\). Model bu adımda neredeyse yalnız ikinci kelimeye bakıyor.</div>
 </div>
 <div data-widget="drill" data-topic="attention"></div>
+<h2 id="python">Python ile</h2>
+<div data-widget="python" data-title="Ölçekli iç çarpım dikkati"><pre>import numpy as np
+
+def softmax(z):
+    e = np.exp(z - z.max(axis=-1, keepdims=True))
+    return e / e.sum(axis=-1, keepdims=True)
+
+def attention(Q, K, V, mask=None):
+    scores = Q @ K.T / np.sqrt(K.shape[1])
+    if mask is not None:
+        scores = np.where(mask, scores, -np.inf)       # geleceğe bakmak yasak
+    A = softmax(scores)
+    return A, A @ V
+
+X = np.array([[1, 0, 1, 0], [0, 2, 0, 2], [1, 1, 1, 1.0]])
+A, out = attention(X, X, X)
+print("weights\n", A.round(3), "\noutput\n", out.round(3))
+A, _ = attention(X, X, X, np.tril(np.ones((3, 3), bool)))
+print("with a mask\n", A.round(3))</pre><pre class="out">weights
+ [[0.422 0.155 0.422]
+ [0.016 0.867 0.117]
+ [0.155 0.422 0.422]] 
+output
+ [[0.845 0.733 0.845 0.733]
+ [0.133 1.851 0.133 1.851]
+ [0.578 1.267 0.578 1.267]]
+with a mask
+ [[1.    0.    0.   ]
+ [0.018 0.982 0.   ]
+ [0.155 0.422 0.422]]
+</pre></div>
+<p><strong>Deneyin:</strong> X'in satırlarının yerini değiştirin. Çıktı satırları da yer değiştirir mi; konum bilgisi neden ayrıca eklenir?</p>
 <h2 id="practice">Yazarak çözün</h2>
 <div class="problem ask">
 <p class="kind">Hesap</p>

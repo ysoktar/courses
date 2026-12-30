@@ -223,6 +223,52 @@ int insertAt(Node **head, int key, int i) {
   return 1;
 }</pre></div>
 <div data-widget="drill" data-topic="linked"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p><code>void removeAll(Node **head, int x)</code> is to remove <em>all</em> nodes with value <code>x</code>. Use <code>Node **</code> and write no separate branch for nodes at the front. Describe how the pointer moves for the list x, x, 3, x.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="c" data-title="Remove every x"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+typedef struct Node { int value; struct Node *next; } Node;
+void push(Node **head, int x) {
+    Node *n = malloc(sizeof(Node));
+    n-&gt;value = x;
+    n-&gt;next = *head;
+    *head = n;
+}
+void removeAll(Node **head, int x) {
+    Node **p = head;
+    while (*p != NULL) {
+        if ((*p)-&gt;value == x) {
+            Node *old = *p;
+            *p = old-&gt;next;
+            free(old);
+        } else {
+            p = &amp;(*p)-&gt;next;
+        }
+    }
+}
+int main(void) {
+    Node *list = NULL;
+    push(&amp;list, 7); push(&amp;list, 3); push(&amp;list, 7); push(&amp;list, 7);
+    removeAll(&amp;list, 7);
+    for (Node *n = list; n != NULL; n = n-&gt;next) printf("%d ", n-&gt;value);
+    printf("\n");
+    removeAll(&amp;list, 3);
+    return 0;
+}</pre></div>
+<p><code>p</code> points not to a node but to <em>the arrow that points to a node</em>. After a removal the arrow changes and <code>p</code> stays: for x, x, <code>head</code> itself is corrected twice. At 3, <code>p</code> moves to its field <code>next</code>; when the last x goes, that field becomes <code>NULL</code>. Freeing without keeping <code>old</code> would mean reading <code>next</code> from dead memory.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Two versions that delete a binary search tree from memory: (A) <code>free(t); clear(t-&gt;left); clear(t-&gt;right);</code> (B) <code>clear(t-&gt;left); clear(t-&gt;right); free(t);</code>. Which is right? Which order of walking is it? Why can B crash too for a tree of 1 000 000 nodes built from sorted data?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>B, the postorder walk. A reads <code>left</code> and <code>right</code> of a node that has been given back: undefined behaviour, all the more dangerous because it often seems to work. (Copying the two pointers first would make A valid.)</p>
+<p>With sorted data the tree is a chain of depth 1 000 000. Each call needs a few dozen bytes on the stack; 8 MB hold about 170 000 calls at 48 bytes. In a balanced tree the depth would be 20. The cure: delete the chain with a loop, or keep the tree balanced.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

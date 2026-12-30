@@ -150,6 +150,25 @@ void swapRecords(const char *path, int i, int j) {
   fclose(fp);
 }</pre></div>
 <div data-widget="drill" data-topic="c-files"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write the core of a program that copies one file to another with <code>fread</code>/<code>fwrite</code>. In which four places can an error occur? Why does <code>while (!feof(in)) { fread(…); fwrite(buf, 1, sizeof buf, out); }</code> damage the file?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">int</i> <i class="j-m">copy</i>(const <i class="j-k">char</i> *from, const <i class="j-k">char</i> *to) {</span><span class="jl">    <i class="j-k">char</i> buf[<i class="j-n">4096</i>];</span><span class="jl">    size_t n;</span><span class="jl">    <i class="j-k">int</i> ok = <i class="j-n">1</i>;</span><span class="jl">    FILE *in = <i class="j-m">fopen</i>(from, <i class="j-s">"rb"</i>);</span><span class="jl">    <i class="j-k">if</i> (!in) { <i class="j-m">perror</i>(from); <i class="j-k">return</i> <i class="j-n">0</i>; }</span><span class="jl">    FILE *out = <i class="j-m">fopen</i>(to, <i class="j-s">"wb"</i>);</span><span class="jl">    <i class="j-k">if</i> (!out) { <i class="j-m">perror</i>(to); <i class="j-m">fclose</i>(in); <i class="j-k">return</i> <i class="j-n">0</i>; }</span><span class="jl">    <i class="j-k">while</i> ((n = <i class="j-m">fread</i>(buf, <i class="j-n">1</i>, sizeof buf, in)) &gt; <i class="j-n">0</i>)</span><span class="jl">        <i class="j-k">if</i> (<i class="j-m">fwrite</i>(buf, <i class="j-n">1</i>, n, out) != n) { ok = <i class="j-n">0</i>; <i class="j-k">break</i>; }</span><span class="jl">    <i class="j-k">if</i> (<i class="j-m">ferror</i>(in)) ok = <i class="j-n">0</i>;</span><span class="jl">    <i class="j-m">fclose</i>(in);</span><span class="jl">    <i class="j-k">if</i> (<i class="j-m">fclose</i>(out) != <i class="j-n">0</i>) ok = <i class="j-n">0</i>;</span><span class="jl">    <i class="j-k">return</i> ok;</span><span class="jl">}</span></code></pre>
+<p>Errors: the two openings, reading (<code>ferror</code>), writing; since the last buffer is written by <code>fclose</code>, a full disk may show up only there.</p>
+<p>The last part is shorter than 4096 bytes but 4096 are always written: old bytes from the buffer are added at the end. Besides, <code>feof</code> becomes true only after an <em>attempt</em> to read past the end; if the size is a multiple of 4096 there is one round too many.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A binary file has 5 records of <code>struct Rec { int id; float mark; }</code>. (a) Its size in bytes? (b) The <code>fseek</code> to record 3 (from 0), and what does <code>ftell</code> give then? (c) The lines that read it, change the mark and write it back? (d) How do you find the number of records from the file? (e) Why is deleting a record from the middle hard, and what is done?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">struct <i class="j-t">Rec</i> r;</span><span class="jl"><i class="j-m">fseek</i>(f, <i class="j-n">3L</i> * sizeof r, SEEK_SET);          <i class="j-c">/* ftell(f) == 24 */</i></span><span class="jl"><i class="j-m">fread</i>(&amp;r, sizeof r, <i class="j-n">1</i>, f);</span><span class="jl">r.mark = <i class="j-n">95</i>;</span><span class="jl"><i class="j-m">fseek</i>(f, -(<i class="j-k">long</i>) sizeof r, SEEK_CUR);</span><span class="jl"><i class="j-m">fwrite</i>(&amp;r, sizeof r, <i class="j-n">1</i>, f);</span><span class="jl">​</span><span class="jl"><i class="j-m">fseek</i>(f, <i class="j-n">0</i>, SEEK_END);</span><span class="jl"><i class="j-k">long</i> count = <i class="j-m">ftell</i>(f) / (<i class="j-k">long</i>) sizeof r;    <i class="j-c">/* 40 / 8 = 5 */</i></span></code></pre>
+<p>(a) \(5 \cdot 8 = 40\). The mode has to be <code>"r+b"</code>: <code>"wb"</code> would empty the file. The standard also demands an <code>fseek</code> between reading and writing.</p>
+<p>(e) Bytes cannot be taken out of the middle of a file; either shift the rest, or write a new file and <code>rename</code> it, or mark the record as “deleted” and clean up later.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

@@ -180,6 +180,39 @@ int main(void) { printf("%d\n", lastIndex("abc", "abcd")); }</pre><pre class="so
   return last;
 }</pre></div>
 <div data-widget="drill" data-topic="strings"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p><code>strcpy</code> ve <code>strcat</code> kullanmadan, iki metni güvenle birleştiren <code>int join(char *out, size_t size, const char *a, const char *b)</code> yazın: sığmazsa kessin, ama sonuç hep <code>'\0'</code> ile bitsin; kesildiyse 0 döndürsün. “kar” ile “puz” için en az kaç baytlık yer gerekir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="c" data-title="Taşmayan birleştirme"><pre>#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+int join(char *out, size_t size, const char *a, const char *b) {
+    size_t k = 0;
+    if (size == 0) return 0;
+    while (*a &amp;&amp; k + 1 &lt; size) out[k++] = *a++;
+    if (*a == '\0')
+        while (*b &amp;&amp; k + 1 &lt; size) out[k++] = *b++;
+    out[k] = '\0';
+    return *a == '\0' &amp;&amp; *b == '\0';
+}
+int main(void) {
+    char big[20], small[6];
+    int x = join(big, sizeof big, "snow", "man");
+    int y = join(small, sizeof small, "snow", "man");
+    printf("%s %d\n%s %d\n", big, x, small, y);
+    return 0;
+}</pre></div>
+<p>“karpuz” 6 harf + <code>'\0'</code> = 7 bayt. <code>k + 1 &lt; size</code> son bayt için yer ayırır. Hazır karşılığı: <code>snprintf(out, size, "%s%s", a, b) &lt; size</code>. <code>strncpy</code> bu işe yaramaz: dolunca <code>'\0'</code> koymaz.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Her satırın derdi nedir: (a) <code>char *s = "abc"; s[0] = 'x';</code> (b) <code>char s[3] = "abc"; puts(s);</code> (c) <code>if (s == "evet") …</code> (d) <code>char *t = malloc(strlen(s)); strcpy(t, s);</code> (e) <code>for (i = 0; i &lt; strlen(s); i++)</code>?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li>(a) Sabit metin salt okunur bellektedir: çoğu sistemde çöker. <code>char s[] = "abc";</code> yazılabilir bir kopya yapar.</li><li>(b) <code>'\0'</code>'a yer yok: C buna izin verir, <code>puts</code> rastlantıyla bulduğu 0'a kadar yazar. <code>char s[]</code>.</li><li>(c) Adresleri karşılaştırır. <code>strcmp(s, "evet") == 0</code>.</li><li>(d) Bir bayt eksik; <code>strcpy</code> sınırın dışına <code>'\0'</code> yazar. <code>malloc(strlen(s) + 1)</code>.</li><li>(e) Doğru ama yavaş: her turda metni baştan sayar, \(O(n^2)\). Uzunluğu önce saklayın ya da <code>s[i] != '\0'</code> sorun.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

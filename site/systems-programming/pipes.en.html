@@ -195,6 +195,24 @@ int main(int argc, char *argv[]) {
   return 0;
 }</pre></div>
 <div data-widget="drill" data-topic="pipes"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Build <code>ls | wc -l</code> in C: one <code>pipe</code>, two <code>fork</code>, <code>dup2</code>. How many descriptors have to be closed in the three processes, and why? What do you see if the parent forgets to close the writing end?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">int</i> fd[<i class="j-n">2</i>];</span><span class="jl"><i class="j-m">pipe</i>(fd);</span><span class="jl"><i class="j-k">if</i> (<i class="j-m">fork</i>() == <i class="j-n">0</i>) {                  <i class="j-c">/* ls */</i></span><span class="jl">    <i class="j-m">dup2</i>(fd[<i class="j-n">1</i>], <i class="j-n">1</i>);</span><span class="jl">    <i class="j-m">close</i>(fd[<i class="j-n">0</i>]); <i class="j-m">close</i>(fd[<i class="j-n">1</i>]);</span><span class="jl">    <i class="j-m">execlp</i>(<i class="j-s">"ls"</i>, <i class="j-s">"ls"</i>, NULL);</span><span class="jl">    <i class="j-m">_exit</i>(<i class="j-n">127</i>);</span><span class="jl">}</span><span class="jl"><i class="j-k">if</i> (<i class="j-m">fork</i>() == <i class="j-n">0</i>) {                  <i class="j-c">/* wc */</i></span><span class="jl">    <i class="j-m">dup2</i>(fd[<i class="j-n">0</i>], <i class="j-n">0</i>);</span><span class="jl">    <i class="j-m">close</i>(fd[<i class="j-n">0</i>]); <i class="j-m">close</i>(fd[<i class="j-n">1</i>]);</span><span class="jl">    <i class="j-m">execlp</i>(<i class="j-s">"wc"</i>, <i class="j-s">"wc"</i>, <i class="j-s">"-l"</i>, NULL);</span><span class="jl">    <i class="j-m">_exit</i>(<i class="j-n">127</i>);</span><span class="jl">}</span><span class="jl"><i class="j-m">close</i>(fd[<i class="j-n">0</i>]); <i class="j-m">close</i>(fd[<i class="j-n">1</i>]);</span><span class="jl"><i class="j-k">while</i> (<i class="j-m">wait</i>(NULL) &gt; <i class="j-n">0</i>);</span></code></pre>
+<p>Six: both ends in each process. In the children the original numbers are superfluous after <code>dup2</code>. <code>wc</code> sees the <em>end of file</em> only when <em>all</em> writing ends of the pipe are closed.</p>
+<p>If the parent keeps its writing end open, <code>ls</code> ends but <code>wc</code> waits for more data and the parent waits for <code>wc</code>: the program hangs without any message.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>A parent splits 10 million numbers among 4 children and collects their sums. (a) How many pipes, in which direction? Is a single one enough? (b) How must a child write its result so that parts do not mix? (c) How does the parent notice that a child crashed? (d) Why can the result not be returned as the exit code?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) If the numbers are in memory before <code>fork</code>, the children see a copy anyway; only results have to return, and one shared pipe from children to parent is enough. (b) A <code>struct { int part; long long sum; }</code> with a single <code>write</code>: writes up to <code>PIPE_BUF</code> bytes (4096 on Linux) are not split.</p>
+<p>(c) The parent, having closed its own writing end, reaches the end of file with only 3 results; in the status from <code>waitpid</code>, <code>WIFSIGNALED</code> says which died and why. (d) An exit code is 0–255 and reserved for “did it succeed”.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

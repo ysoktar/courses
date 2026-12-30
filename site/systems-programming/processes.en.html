@@ -208,6 +208,24 @@ int main(void) {
   return 0;
 }</pre></div>
 <div data-widget="drill" data-topic="processes"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>Draw the tree of processes and find how many lines are printed: (a) <code>fork(); fork(); printf("a\n");</code> (b) <code>if (fork() == 0) fork(); printf("b\n");</code> (c) <code>for (i = 0; i &lt; 3; i++) fork(); printf("c\n");</code> (d) <code>printf("d"); fork();</code> (no line end!).</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">(a)  P ─┬─ C1 ── C3        4 × a      (b)  P ── C1 ── C2        3 × b</span><span class="jl">        └─ C2</span><span class="jl">(c)  2³ = 8 × c</span></code></pre>
+<p>(d) The letter d appears <em>twice</em>: <code>printf</code> had only put it into a buffer; <code>fork</code> copies the buffer as well, and both processes write their copy on leaving. The cure: <code>fflush(stdout)</code> before <code>fork</code>. Lines with a line end fall into the same trap when the output goes to a file and not to the terminal.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write the smallest step of a shell that runs a given command and prints its exit code: <code>fork</code>, <code>execvp</code>, <code>waitpid</code>. When does the line after <code>execvp</code> run, and why is <code>exit(127)</code> needed there? What do you change for a command that ends with <code>&amp;</code>, and what must you not forget then?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">int</i> <i class="j-m">run</i>(<i class="j-k">char</i> *argv[]) {</span><span class="jl">    <i class="j-k">int</i> status;</span><span class="jl">    pid_t pid = <i class="j-m">fork</i>();</span><span class="jl">    <i class="j-k">if</i> (pid &lt; <i class="j-n">0</i>) { <i class="j-m">perror</i>(<i class="j-s">"fork"</i>); <i class="j-k">return</i> -<i class="j-n">1</i>; }</span><span class="jl">    <i class="j-k">if</i> (pid == <i class="j-n">0</i>) {</span><span class="jl">        <i class="j-m">execvp</i>(argv[<i class="j-n">0</i>], argv);</span><span class="jl">        <i class="j-m">perror</i>(argv[<i class="j-n">0</i>]);</span><span class="jl">        <i class="j-m">_exit</i>(<i class="j-n">127</i>);</span><span class="jl">    }</span><span class="jl">    <i class="j-m">waitpid</i>(pid, &amp;status, <i class="j-n">0</i>);</span><span class="jl">    <i class="j-k">return</i> <i class="j-m">WIFEXITED</i>(status) ? <i class="j-m">WEXITSTATUS</i>(status) : <i class="j-n">128</i> + <i class="j-m">WTERMSIG</i>(status);</span><span class="jl">}</span></code></pre>
+<p>A successful <code>execvp</code> never returns; the next line runs only if the command was not found. Without leaving there would be <em>two</em> shells, both trying to read the input.</p>
+<p><code>&amp;</code>: show a new prompt without waiting. But finished children that nobody collects stay as zombies: before every prompt <code>while (waitpid(-1, &amp;status, WNOHANG) &gt; 0);</code>.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

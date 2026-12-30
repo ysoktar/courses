@@ -195,6 +195,24 @@ int main(int argc, char *argv[]) {
   return 0;
 }</pre></div>
 <div data-widget="drill" data-topic="pipes"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p><code>ls | wc -l</code>'yi C ile kurun: bir <code>pipe</code>, iki <code>fork</code>, <code>dup2</code>. Üç süreçte toplam kaç dosya tanıtıcısı kapatılmalı, neden? Ebeveyn yazma ucunu kapatmayı unutursa ne görürsünüz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">int</i> fd[<i class="j-n">2</i>];</span><span class="jl"><i class="j-m">pipe</i>(fd);</span><span class="jl"><i class="j-k">if</i> (<i class="j-m">fork</i>() == <i class="j-n">0</i>) {                  <i class="j-c">/* ls */</i></span><span class="jl">    <i class="j-m">dup2</i>(fd[<i class="j-n">1</i>], <i class="j-n">1</i>);</span><span class="jl">    <i class="j-m">close</i>(fd[<i class="j-n">0</i>]); <i class="j-m">close</i>(fd[<i class="j-n">1</i>]);</span><span class="jl">    <i class="j-m">execlp</i>(<i class="j-s">"ls"</i>, <i class="j-s">"ls"</i>, NULL);</span><span class="jl">    <i class="j-m">_exit</i>(<i class="j-n">127</i>);</span><span class="jl">}</span><span class="jl"><i class="j-k">if</i> (<i class="j-m">fork</i>() == <i class="j-n">0</i>) {                  <i class="j-c">/* wc */</i></span><span class="jl">    <i class="j-m">dup2</i>(fd[<i class="j-n">0</i>], <i class="j-n">0</i>);</span><span class="jl">    <i class="j-m">close</i>(fd[<i class="j-n">0</i>]); <i class="j-m">close</i>(fd[<i class="j-n">1</i>]);</span><span class="jl">    <i class="j-m">execlp</i>(<i class="j-s">"wc"</i>, <i class="j-s">"wc"</i>, <i class="j-s">"-l"</i>, NULL);</span><span class="jl">    <i class="j-m">_exit</i>(<i class="j-n">127</i>);</span><span class="jl">}</span><span class="jl"><i class="j-m">close</i>(fd[<i class="j-n">0</i>]); <i class="j-m">close</i>(fd[<i class="j-n">1</i>]);</span><span class="jl"><i class="j-k">while</i> (<i class="j-m">wait</i>(NULL) &gt; <i class="j-n">0</i>);</span></code></pre>
+<p>Altı kapatma: her süreçte iki uç. Çocuklarda <code>dup2</code>'den sonra asıl numaralar gereksizdir. <code>wc</code>, okumada <em>dosya sonu</em>nu ancak borunun <em>bütün</em> yazma uçları kapanınca görür.</p>
+<p>Ebeveyn kendi yazma ucunu açık tutarsa <code>ls</code> biter ama <code>wc</code> daha veri gelir diye bekler, ebeveyn de <code>wc</code>'yi: program asılı kalır, hiçbir ileti yoktur.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Ebeveyn, 10 milyon sayıyı 4 çocuğa bölüp toplamlarını alacak. (a) Kaç boru, hangi yönde? Tek boru yeter mi? (b) Çocuk sonucu nasıl yazmalı ki parçalar karışmasın? (c) Bir çocuk çökerse ebeveyn bunu nereden anlar? (d) Çıkış koduyla döndürmek neden olmaz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) Sayılar <code>fork</code>'tan önce bellekteyse çocuklar kopyasını zaten görür; yalnız sonuç dönmelidir: çocuktan ebeveyne tek ortak boru yeter. (b) <code>struct { int part; long long sum; }</code>'u tek <code>write</code> ile: <code>PIPE_BUF</code> (Linux'ta 4096) bayta kadar yazmalar bölünmez.</p>
+<p>(c) Kendi yazma ucunu kapatan ebeveyn dosya sonunu görünce yalnız 3 sonuç almış olur; <code>waitpid</code>'in verdiği durumda <code>WIFSIGNALED</code> hangisinin neden öldüğünü söyler. (d) Çıkış kodu 0–255'tir ve “başarılı mı” sorusuna ayrılmıştır.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

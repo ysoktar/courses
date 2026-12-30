@@ -126,6 +126,25 @@ done
 wait
 echo all done</pre></div>
 <div data-widget="drill" data-topic="jobs"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a script that processes every file in <code>images/*.png</code> with a program <code>shrink</code> and runs at most 4 jobs at a time. How do you find the number of failures? Give a one-line alternative as well.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">pids=() failed=<i class="j-n">0</i></span><span class="jl"><i class="j-k">for</i> f in images<i class="j-c">/*.png; do</i></span><span class="jl"><i class="j-c">  while (( $(jobs -rp | wc -l) &gt;= 4 )); do sleep 0.1; done</i></span><span class="jl"><i class="j-c">  shrink "$f" &amp;</i></span><span class="jl"><i class="j-c">  pids+=($!)</i></span><span class="jl"><i class="j-c">done</i></span><span class="jl"><i class="j-c">for p in "${pids[@]}"; do</i></span><span class="jl"><i class="j-c">  wait "$p" || (( failed++ ))</i></span><span class="jl"><i class="j-c">done</i></span><span class="jl"><i class="j-c">echo "$failed failed"</i></span></code></pre>
+<p><code>$!</code> is the number of the last background job; <code>wait number</code> gives the exit code of that job. A bare <code>wait</code> waits for all but always returns 0, which hides the failures.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">printf <i class="j-s">'%s\0'</i> images<i class="j-c">/*.png | xargs -0 -n 1 -P 4 shrink || echo "some failed"</i></span></code></pre>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>With <code>add() { t=0; for x in "$@"; do ((t += x)); done; return $t; }</code> the line <code>add 200 100; echo $?</code> prints 44. Why? Rewrite the function without its two mistakes. What would happen with <code>exit</code> in place of <code>return</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>An exit code is a single byte: \(300 \bmod 256 = 44\). And every value other than 0 means “failed”. A result is given by <em>output</em>. The second mistake: <code>t</code> is global and overwrites the caller's <code>t</code>.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-m">add</i>() {</span><span class="jl">  local t=<i class="j-n">0</i> x</span><span class="jl">  <i class="j-k">for</i> x in <i class="j-s">"$@"</i>; <i class="j-k">do</i> (( t += x )); done</span><span class="jl">  echo <i class="j-s">"$t"</i></span><span class="jl">}</span><span class="jl">sum=$(add <i class="j-n">200</i> <i class="j-n">100</i>)</span></code></pre>
+<p><code>exit</code> would end not just the function but the whole shell (the script, or your open terminal). Inside <code>$( … )</code> it ends only that subshell.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

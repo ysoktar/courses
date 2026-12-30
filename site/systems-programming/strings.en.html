@@ -180,6 +180,39 @@ int main(void) { printf("%d\n", lastIndex("abc", "abcd")); }</pre><pre class="so
   return last;
 }</pre></div>
 <div data-widget="drill" data-topic="strings"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Without <code>strcpy</code> and <code>strcat</code>, write <code>int join(char *out, size_t size, const char *a, const char *b)</code> that joins two texts safely: cut off what does not fit, but always end with <code>'\0'</code>; return 0 if something was cut. How many bytes at least does joining “snow” and “man” need?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="c" data-title="Joining without overflow"><pre>#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+int join(char *out, size_t size, const char *a, const char *b) {
+    size_t k = 0;
+    if (size == 0) return 0;
+    while (*a &amp;&amp; k + 1 &lt; size) out[k++] = *a++;
+    if (*a == '\0')
+        while (*b &amp;&amp; k + 1 &lt; size) out[k++] = *b++;
+    out[k] = '\0';
+    return *a == '\0' &amp;&amp; *b == '\0';
+}
+int main(void) {
+    char big[20], small[6];
+    int x = join(big, sizeof big, "snow", "man");
+    int y = join(small, sizeof small, "snow", "man");
+    printf("%s %d\n%s %d\n", big, x, small, y);
+    return 0;
+}</pre></div>
+<p>“snowman” has 7 letters + <code>'\0'</code> = 8 bytes. <code>k + 1 &lt; size</code> keeps room for the last byte. The ready-made version: <code>snprintf(out, size, "%s%s", a, b) &lt; size</code>. <code>strncpy</code> will not do: when it is full it adds no <code>'\0'</code>.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>What is wrong with each line: (a) <code>char *s = "abc"; s[0] = 'x';</code> (b) <code>char s[3] = "abc"; puts(s);</code> (c) <code>if (s == "yes") …</code> (d) <code>char *t = malloc(strlen(s)); strcpy(t, s);</code> (e) <code>for (i = 0; i &lt; strlen(s); i++)</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>(a) A text constant is in read-only memory: on most systems it crashes. <code>char s[] = "abc";</code> makes a writable copy.</li><li>(b) No room for <code>'\0'</code>: C allows it, and <code>puts</code> prints until it happens to find a 0. <code>char s[]</code>.</li><li>(c) It compares addresses. <code>strcmp(s, "yes") == 0</code>.</li><li>(d) One byte short; <code>strcpy</code> writes the <code>'\0'</code> outside. <code>malloc(strlen(s) + 1)</code>.</li><li>(e) Correct but slow: it counts the text again in every round, \(O(n^2)\). Store the length first or ask <code>s[i] != '\0'</code>.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

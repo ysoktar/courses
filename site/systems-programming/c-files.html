@@ -150,6 +150,25 @@ void swapRecords(const char *path, int i, int j) {
   fclose(fp);
 }</pre></div>
 <div data-widget="drill" data-topic="c-files"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Bir dosyayı ötekine kopyalayan programın çekirdeğini <code>fread</code>/<code>fwrite</code> ile yazın. Hangi dört yerde hata çıkabilir? <code>while (!feof(in)) { fread(…); fwrite(buf, 1, sizeof buf, out); }</code> neden dosyayı bozar?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">int</i> <i class="j-m">copy</i>(const <i class="j-k">char</i> *from, const <i class="j-k">char</i> *to) {</span><span class="jl">    <i class="j-k">char</i> buf[<i class="j-n">4096</i>];</span><span class="jl">    size_t n;</span><span class="jl">    <i class="j-k">int</i> ok = <i class="j-n">1</i>;</span><span class="jl">    FILE *in = <i class="j-m">fopen</i>(from, <i class="j-s">"rb"</i>);</span><span class="jl">    <i class="j-k">if</i> (!in) { <i class="j-m">perror</i>(from); <i class="j-k">return</i> <i class="j-n">0</i>; }</span><span class="jl">    FILE *out = <i class="j-m">fopen</i>(to, <i class="j-s">"wb"</i>);</span><span class="jl">    <i class="j-k">if</i> (!out) { <i class="j-m">perror</i>(to); <i class="j-m">fclose</i>(in); <i class="j-k">return</i> <i class="j-n">0</i>; }</span><span class="jl">    <i class="j-k">while</i> ((n = <i class="j-m">fread</i>(buf, <i class="j-n">1</i>, sizeof buf, in)) &gt; <i class="j-n">0</i>)</span><span class="jl">        <i class="j-k">if</i> (<i class="j-m">fwrite</i>(buf, <i class="j-n">1</i>, n, out) != n) { ok = <i class="j-n">0</i>; <i class="j-k">break</i>; }</span><span class="jl">    <i class="j-k">if</i> (<i class="j-m">ferror</i>(in)) ok = <i class="j-n">0</i>;</span><span class="jl">    <i class="j-m">fclose</i>(in);</span><span class="jl">    <i class="j-k">if</i> (<i class="j-m">fclose</i>(out) != <i class="j-n">0</i>) ok = <i class="j-n">0</i>;</span><span class="jl">    <i class="j-k">return</i> ok;</span><span class="jl">}</span></code></pre>
+<p>Hata: iki açma, okuma (<code>ferror</code>), yazma; son tampon <code>fclose</code>'ta yazıldığı için disk dolu hatası orada da çıkabilir.</p>
+<p>Son parça 4096 bayttan kısadır ama hep 4096 yazılır: dosyanın sonuna tamponda kalan eski baytlar eklenir. Ayrıca <code>feof</code> ancak sondan <em>okumaya kalkışınca</em> doğru olur; boyu 4096'nın katıysa fazladan bir tur döner.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p><code>struct Rec { int id; float mark; }</code> kayıtlı ikili dosya, 5 kayıt. (a) Dosya kaç bayt? (b) 3. kayda (0'dan) gitmek için <code>fseek</code>, sonra <code>ftell</code> kaç verir? (c) Onu okuyup notu değiştirip geri yazan satırlar? (d) Kayıt sayısını dosyadan nasıl bulursunuz? (e) Ortadan kayıt silmek neden zordur, ne yapılır?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">struct <i class="j-t">Rec</i> r;</span><span class="jl"><i class="j-m">fseek</i>(f, <i class="j-n">3L</i> * sizeof r, SEEK_SET);          <i class="j-c">/* ftell(f) == 24 */</i></span><span class="jl"><i class="j-m">fread</i>(&amp;r, sizeof r, <i class="j-n">1</i>, f);</span><span class="jl">r.mark = <i class="j-n">95</i>;</span><span class="jl"><i class="j-m">fseek</i>(f, -(<i class="j-k">long</i>) sizeof r, SEEK_CUR);</span><span class="jl"><i class="j-m">fwrite</i>(&amp;r, sizeof r, <i class="j-n">1</i>, f);</span><span class="jl">​</span><span class="jl"><i class="j-m">fseek</i>(f, <i class="j-n">0</i>, SEEK_END);</span><span class="jl"><i class="j-k">long</i> count = <i class="j-m">ftell</i>(f) / (<i class="j-k">long</i>) sizeof r;    <i class="j-c">/* 40 / 8 = 5 */</i></span></code></pre>
+<p>(a) \(5 \cdot 8 = 40\). Kip <code>"r+b"</code> olmalı: <code>"wb"</code> dosyayı boşaltırdı. Okumadan yazmaya geçerken araya <code>fseek</code> koymak standartça da zorunludur.</p>
+<p>(e) Dosyanın ortasından bayt çıkarılamaz; ya gerisi kaydırılır ya yeni dosyaya yazılıp ad değiştirilir (<code>rename</code>) ya da kayıt “silindi” diye işaretlenip sonradan temizlenir.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

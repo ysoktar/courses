@@ -124,6 +124,22 @@ while read name mid fin; do
 done &lt; marks.txt
 echo "passed: $passed"</pre></div>
 <div data-widget="drill" data-topic="control"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a script that prints “name: N lines” for every file given as an argument, reports missing ones on standard error and prints the total at the end. Without arguments it shows its usage and exits with 2; if a file is missing the exit code is 1. It must work for names with blanks.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">#!/bin/bash</span><span class="jl"><i class="j-k">if</i> (( $# == <i class="j-n">0</i> )); then</span><span class="jl">  echo <i class="j-s">"usage: $0 file..."</i> &gt;&amp;<i class="j-n">2</i></span><span class="jl">  exit <i class="j-n">2</i></span><span class="jl">fi</span><span class="jl">total=<i class="j-n">0</i> status=<i class="j-n">0</i></span><span class="jl"><i class="j-k">for</i> f in <i class="j-s">"$@"</i>; <i class="j-k">do</i></span><span class="jl">  <i class="j-k">if</i> [[ -f $f ]]; then</span><span class="jl">    n=$(wc -l &lt; <i class="j-s">"$f"</i>)</span><span class="jl">    echo <i class="j-s">"$f: $n lines"</i></span><span class="jl">    (( total += n ))</span><span class="jl">  <i class="j-k">else</i></span><span class="jl">    echo <i class="j-s">"$f: not found"</i> &gt;&amp;<i class="j-n">2</i></span><span class="jl">    status=<i class="j-n">1</i></span><span class="jl">  fi</span><span class="jl">done</span><span class="jl">echo <i class="j-s">"total: $total"</i></span><span class="jl">exit $status</span></code></pre>
+<p>Three details: <code>"$@"</code> keeps every argument whole (<code>$*</code> splits them); <code>wc -l &lt; "$f"</code> gives the number only, without the file name; since messages go to <code>&gt;&amp;2</code>, the file of <code>script *.txt &gt; result</code> stays clean.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>What do these print, and why: (a) <code>x=""; if [ $x = "a" ]; then echo 1; fi</code> (b) <code>if [ 10 \&lt; 9 ]; then echo 1; else echo 2; fi</code> (c) <code>false || echo a &amp;&amp; echo b</code> (d) <code>n=0; ls | while read f; do ((n++)); done; echo $n</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>(a) An error message: the empty variable vanishes and <code>[ = "a" ]</code> is left. Use <code>"$x"</code> or <code>&#91;&#91; … &#93;&#93;</code>.</li><li>(b) 1: <code>\&lt;</code> compares texts, and “1” comes before “9”. For numbers <code>-lt</code> or <code>(( 10 &lt; 9 ))</code>.</li><li>(c) a and b: read from left to right with equal precedence; <code>echo a</code> succeeds, so b is printed as well.</li><li>(d) 0: in bash the loop on the right of a pipe counts in a separate subshell. <code>while …; done &lt; &lt;(ls)</code> stays in the same shell.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

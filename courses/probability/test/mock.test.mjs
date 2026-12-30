@@ -4,6 +4,7 @@ import { EXAMS } from "../../../site/probability/js/mock-data.js";
 import { NAV } from "../../../site/probability/js/nav.js";
 import * as D from "../../../site/shared/js/stats/dist.js";
 import { choose, integral, Phi } from "../../../site/shared/js/stats/num.js";
+import { openTests } from "../../../test/mocks.mjs";
 
 const PAGES = new Map(NAV.flatMap((p) => p.items).map((p) => [p.id, p]));
 for (const [name, exam] of Object.entries(EXAMS)) {
@@ -30,3 +31,4 @@ test("mock: the answers marked as right agree with a computation", () => {
   near("f(x) = c·x²", 1 / integral((x) => x * x, 0, 2)); near("Var(X) = 4, Var(Y) = 9", 7); near("2, 3 and 7 were", 0.25); near("σ = 12 is known", (1.96 * 12) / 6, 0.005);
   assert.equal(right("In how many ways can 8 people"), choose(8, 3) * choose(5, 3));
 });
+openTests({ EXAMS, NAV });

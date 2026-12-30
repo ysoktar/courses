@@ -1,4 +1,5 @@
 // The two mock exams: twenty questions each, forty minutes. The final covers the whole course, with the weight on topics 18–36.
+import { OPEN } from "./mock-open.js";
 const both = (o) => o.map((s) => (Array.isArray(s) ? s : [s, s]));
 const Q = (page, q, q_en, options, answer, why, why_en) => ({ page, q, q_en, options: both(options), answer, why, why_en });
 const say = (x, d, lang) => x.toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: 2 }).replace("-", "−");
@@ -52,3 +53,4 @@ export const EXAMS = {
     Q("bond-pricing", "Merkez bankası beklenmedik biçimde faizi yükseltti ve bütün vadelerde getiriler 1 puan arttı. Hangi tahvil yüzde olarak en çok değer kaybeder?", "The central bank raised its rate unexpectedly and yields rose by 1 point at every maturity. Which bond loses most in per cent?", [["2 yıllık, %20 kuponlu", "2 years, 20% coupon"], ["10 yıllık, %20 kuponlu", "10 years, 20% coupon"], ["2 yıllık, kuponsuz", "2 years, no coupon"], ["10 yıllık, kuponsuz", "10 years, no coupon"]], 3, "Vade uzadıkça ve kupon küçüldükçe duyarlılık artar.", "Sensitivity grows with maturity and with a smaller coupon."),
   ] },
 };
+for (const name of Object.keys(EXAMS)) Object.assign(EXAMS[name], OPEN[name]);

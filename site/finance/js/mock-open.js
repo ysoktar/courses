@@ -1,0 +1,82 @@
+// The open questions of the mock exams; every step of a solution is one point.
+export const OPEN = {
+  midterm: { minutes: 90, open: [
+    { page: "annuities", q: "Bir ev sahibi iki öneri sunuyor: (A) 24 ay boyunca her ayın başında 18 bin TL kira, (B) bugün peşin 330 bin TL. Paranız ayda %3 kazanıyor. Hangisi daha ucuz, ne kadar?", q_en: "A landlord makes two offers: (A) rent of 18 thousand TL at the start of each month for 24 months, (B) 330 thousand TL in cash today. Your money earns 3% a month. Which is cheaper, and by how much?",
+      steps: [
+        ["Dönem başı ödeme olduğu fark edilir.", "Payments at the start of the period are recognised."],
+        ["Dönem sonu değeri: 18 × (1 − 1,03<sup>−24</sup>)/0,03 = 18 × 16,9355 = 304,84 bin TL.", "End-of-period value: 18 × (1 − 1.03<sup>−24</sup>)/0.03 = 18 × 16.9355 = 304.84 thousand TL."],
+        ["1,03 ile çarpılır: 313,98 bin TL.", "Multiplied by 1.03: 313.98 thousand TL."],
+        ["A yaklaşık 16 bin TL daha ucuzdur; toplam 432 bin ile 330 bini karşılaştırmak yanlıştır.", "A is cheaper by about 16 thousand TL; comparing the total of 432 with 330 thousand is wrong."],
+      ] },
+    { page: "loans", q: "90.000 TL kredi, 12 eşit taksit, ayda %2,5. (a) Taksiti bulun. (b) İtfa tablosunun ilk iki satırını yazın. (c) 6. taksitten sonra kalan borç nedir?", q_en: "A loan of 90,000 TL, 12 equal instalments, 2.5% a month. (a) Find the instalment. (b) Write the first two rows of the amortisation table. (c) What is the balance after instalment 6?",
+      steps: [
+        ["(a) 90000 × 0,025/(1 − 1,025<sup>−12</sup>) = 8.773,84 TL.", "(a) 90000 × 0.025/(1 − 1.025<sup>−12</sup>) = 8,773.84 TL."],
+        ["(b) 1. ay: faiz 2.250, anapara 6.523,84, kalan 83.476,16.", "(b) Month 1: interest 2,250, principal 6,523.84, balance 83,476.16."],
+        ["2. ay: faiz 2.086,90, anapara 6.686,94, kalan 76.789,22.", "Month 2: interest 2,086.90, principal 6,686.94, balance 76,789.22."],
+        ["(c) Kalan 6 taksitin bugünkü değeri: 8773,84 × 5,50813 = 48.327,42 TL.", "(c) The present value of the 6 instalments left: 8773.84 × 5.50813 = 48,327.42 TL."],
+        ["Kalan borç, ödenen taksitlerin krediden çıkarılmasıyla bulunmaz; yarı yolda borcun yarısından fazlası durur.", "The balance is not the loan minus the instalments paid; halfway through more than half of the debt is left."],
+      ] },
+    { page: "rates", q: "A bankası “yılda %36, aylık ekleme”, B bankası “yılda %41, yılda bir ekleme” diyor. (a) EAR'ları bulun. (b) Enflasyon %33 ise iyi olanın reel getirisi nedir?", q_en: "Bank A says “36% a year, added monthly”, bank B “41% a year, added once a year”. (a) Find the EARs. (b) With inflation of 33%, what is the real return of the better one?",
+      steps: [
+        ["(a) A: 1,03<sup>12</sup> − 1 = %42,58.", "(a) A: 1.03<sup>12</sup> − 1 = 42.58%."],
+        ["B: %41; A daha iyidir.", "B: 41%; A is better."],
+        ["(b) 1,4258/1,33 − 1 = %7,2; 42,58 − 33 yaklaşık hesaptır.", "(b) 1.4258/1.33 − 1 = 7.2%; 42.58 − 33 is only an approximation."],
+      ] },
+    { page: "bond-pricing", q: "Nominal 1.000 TL, yılda bir %18 kupon, 4 yıl vade, piyasa faizi %24. (a) Fiyatı bulun; iskontolu mu, primli mi? (b) Cari getiriyi bulun ve YTM ile neden farklı olduğunu yazın. (c) Faiz yarın düşerse fiyat ne yöne gider, neden?", q_en: "Face value 1,000 TL, a yearly coupon of 18%, 4 years, market rate 24%. (a) Find the price; discount or premium? (b) Find the current yield and say why it differs from the YTM. (c) If rates fall tomorrow, which way does the price go, and why?",
+      steps: [
+        ["(a) 180 × 2,40428 + 1000 × 0,42297 = 855,74 TL.", "(a) 180 × 2.40428 + 1000 × 0.42297 = 855.74 TL."],
+        ["İskontolu, çünkü kupon piyasa faizinden düşük.", "At a discount, because the coupon is below the market rate."],
+        ["(b) 180/855,74 = %21,03; vadede kazanılacak 144,26 TL'yi saymadığı için YTM'den (%24) küçüktür.", "(b) 180/855.74 = 21.03%; it is below the YTM (24%) because it leaves out the 144.26 TL gained at maturity."],
+        ["(c) Yükselir: aynı nakit akışı daha düşük oranla iskonto edilir.", "(c) It rises: the same cash flows are discounted at a lower rate."],
+      ] },
+    { page: "institutions", q: "“Asimetrik bilgi” ne demektir? Ters seçim ile ahlaki tehlikeyi, bir ev sahibi ile kiracı arasındaki birer örnekle açıklayın ve her birine bir çare yazın.", q_en: "What does “asymmetric information” mean? Explain adverse selection and moral hazard with one example each between a landlord and a tenant, and write one remedy for each.",
+      steps: [
+        ["Asimetrik bilgi: taraflardan biri, işlem için önemli bir şeyi ötekinden iyi bilir.", "Asymmetric information: one side knows something that matters for the deal better than the other."],
+        ["Ters seçim, sözleşmeden önce: yüksek kirayı en kolay kabul eden, ödemeyi düşünmeyen olabilir.", "Adverse selection, before the contract: the one who most easily accepts a high rent may be the one who does not plan to pay."],
+        ["Çare: gelir belgesi, eski ev sahibinden bilgi.", "Remedy: proof of income, a word with the former landlord."],
+        ["Ahlaki tehlike, sözleşmeden sonra: kiracı kendi evi olmadığı için eşyaya özen göstermeyebilir.", "Moral hazard, after the contract: the tenant may take less care because it is not their own home."],
+        ["Çare: depozito, dönemsel kontrol.", "Remedy: a deposit, regular checks."],
+      ] },
+  ] },
+  final: { minutes: 110, open: [
+    { page: "npv", q: "Makine 400 bin TL, 4 yılda doğrusal amortisman, sonunda 60 bin TL'ye satılır. Yıllık satış 330, nakit maliyet 170 bin TL; başta 30 bin TL işletme sermayesi gerekir ve sonda geri gelir. Vergi %25, gereken getiri %16. Nakit akışlarını yazın, NBD'yi bulun, karar verin.", q_en: "A machine costs 400 thousand TL, is depreciated in equal parts over 4 years and sold for 60 thousand TL. Yearly sales are 330 and cash costs 170 thousand TL; working capital of 30 thousand TL is needed at the start and returns at the end. Tax 25%, required return 16%. Write the cash flows, find the NPV and decide.",
+      steps: [
+        ["Amortisman 100; FVÖK 60; vergi 15.", "Depreciation 100; EBIT 60; tax 15."],
+        ["OCF = 60 + 100 − 15 = 145.", "OCF = 60 + 100 − 15 = 145."],
+        ["Hurda, vergi sonrası: 60 × 0,75 = 45.", "Salvage after tax: 60 × 0.75 = 45."],
+        ["Akışlar: −430; 145; 145; 145; 145 + 45 + 30 = 220.", "Cash flows: −430; 145; 145; 145; 145 + 45 + 30 = 220."],
+        ["NBD = −430 + 145 × 2,79818 + 75 × 0,55229 = +17,16 bin TL.", "NPV = −430 + 145 × 2.79818 + 75 × 0.55229 = +17.16 thousand TL."],
+        ["NBD &gt; 0: kabul.", "NPV &gt; 0: accept."],
+      ] },
+    { page: "diversification", q: "A: getiri %18, risk %24. B: %26, risk %40. Korelasyon 0,25. %60 A, %40 B portföyünün getirisini ve riskini bulun. Risk neden iki riskin ağırlıklı ortalamasından küçüktür ve hangi risk hiç azalmaz?", q_en: "A: return 18%, risk 24%. B: 26%, risk 40%. Correlation 0.25. Find return and risk of a portfolio of 60% A and 40% B. Why is the risk below the weighted mean of the two risks, and which risk never shrinks?",
+      steps: [
+        ["Getiri 0,6 × 18 + 0,4 × 26 = %21,2.", "Return 0.6 × 18 + 0.4 × 26 = 21.2%."],
+        ["Varyans 207,36 + 256 + 115,2 = 578,56.", "Variance 207.36 + 256 + 115.2 = 578.56."],
+        ["Risk %24,05; ağırlıklı ortalama %30,4 olurdu.", "Risk 24.05%; the weighted mean would be 30.4%."],
+        ["Korelasyon 1'den küçük: birinin kötü yılında öteki çoğu kez o kadar kötü değildir.", "The correlation is below 1: when one has a bad year, the other often does less badly."],
+        ["Sistematik (piyasa) risk azalmaz.", "Systematic (market) risk does not shrink."],
+      ] },
+    { page: "capm", q: "Risksiz oran %20, piyasa getirisi %32. X payının betası 1,2, analistin beklediği getiri %38; Y'nin betası 0,6, beklenen %25. Hangisi ucuz, hangisi pahalı? SML üzerinde gösterin.", q_en: "The riskless rate is 20%, the market return 32%. Share X has beta 1.2 and an analyst expects 38%; Y has beta 0.6 and 25% is expected. Which is cheap and which dear? Show them on the SML.",
+      steps: [
+        ["Prim 32 − 20 = 12 puan.", "Premium 32 − 20 = 12 points."],
+        ["X: 20 + 1,2 × 12 = %34,4; beklenen %38 daha yüksek.", "X: 20 + 1.2 × 12 = 34.4%; the expected 38% is higher."],
+        ["Y: 20 + 0,6 × 12 = %27,2; beklenen %25 daha düşük.", "Y: 20 + 0.6 × 12 = 27.2%; the expected 25% is lower."],
+        ["Çizimde (β, getiri) eksenleri, doğru (0; 20) ve (1; 32)'den geçer; X üstünde: ucuz, Y altında: pahalı.", "In the drawing with axes (β, return) the line passes through (0, 20) and (1, 32); X lies above it: cheap, Y below: dear."],
+      ] },
+    { page: "options", q: "K = 60, prim 5 olan bir satım opsiyonu aldınız ve elinizde 62 TL'den alınmış bir pay var. Vadede S = 40, 55, 62, 80 için payın, opsiyonun ve ikisinin toplam kârını tablo yapın. Bu birleşim neye benziyor?", q_en: "You bought a put with K = 60 for 5 and own a share bought at 62 TL. Make a table of the profit of the share, the option and both for S = 40, 55, 62, 80 at expiry. What does the combination resemble?",
+      steps: [
+        ["S = 40: −22, +15, toplam −7.", "S = 40: −22, +15, total −7."],
+        ["S = 55: −7, 0, toplam −7.", "S = 55: −7, 0, total −7."],
+        ["S = 62: 0, −5, toplam −5. S = 80: +18, −5, toplam +13.", "S = 62: 0, −5, total −5. S = 80: +18, −5, total +13."],
+        ["Kayıp 7 TL ile sınırlı, kazanç açık: sigortalanmış bir pay; biçimi alım opsiyonununkine benzer.", "The loss is limited to 7 TL and the gain is open: an insured share; its shape is that of a call."],
+      ] },
+    { page: "policy-tools", q: "Merkez bankası politika faizini 2 puan artırıyor. Kararın enflasyona ulaşan yolunu en az dört halkayla yazın, etkinin ne kadar süreceğini belirtin ve bir halkanın çalışmayabileceği bir durum verin.", q_en: "The central bank raises its policy rate by 2 points. Write the way to inflation in at least four links, say how long the effect takes, and give a case in which one link may fail.",
+      steps: [
+        ["Gecelik piyasa faizi aynı gün yükselir.", "The overnight market rate rises on the same day."],
+        ["Mevduat ve kredi faizleri haftalar içinde artar.", "Deposit and loan rates rise within weeks."],
+        ["Hane ve şirket daha az borçlanır, harcama yavaşlar; parası değerlenen ülkede ithal mallar ucuzlar.", "Households and firms borrow less and spending slows; as the currency gains, imports get cheaper."],
+        ["Fiyat artışı bir–iki yıl içinde yavaşlar.", "Price increases slow down within a year or two."],
+        ["Kopabilecek halka: beklentiler; halk enflasyonun düşeceğine inanmazsa fiyat ve ücretler artmayı sürdürür. (Başka gerekçeli örnek de olur.)", "A link that may break: expectations; if people do not believe inflation will fall, prices and wages keep rising. (Another example with a reason also counts.)"],
+      ] },
+  ] },
+};

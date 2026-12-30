@@ -1,4 +1,5 @@
 // The two mock exams. P: a program and what it prints (a test runs it); Q: anything else. A plain string option is the same in both languages.
+import { OPEN } from "./mock-open.js";
 import { program } from "../../shared/java/questions.js";
 
 const both = (o) => o.map((s) => (Array.isArray(s) ? s : [s, s]));
@@ -56,3 +57,4 @@ export const EXAMS = {
     Q("graph-traversals", "DFS'nin komşuluk listesiyle ve matrisiyle süresi?", "The time of DFS with adjacency lists and with a matrix?", ["O(n + m), O(n + m)", "O(n²), O(n + m)", "O(nm), O(n²)", "O(n + m), O(n²)"], 3, "Matriste her düğümün bütün satırı taranır.", "With a matrix the whole row of every vertex is scanned."),
   ] },
 };
+for (const name of Object.keys(EXAMS)) Object.assign(EXAMS[name], OPEN[name]);

@@ -192,6 +192,23 @@ int main(int argc, char *argv[]) {
   return 0;
 }</pre></div>
 <div data-widget="drill" data-topic="signals"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Uzun süren bir hesap Ctrl-C'ye basınca hemen ölmek yerine o ana kadarki sonucu yazıp düzgün bitsin; ikinci Ctrl-C ise hemen öldürsün. Yazın. İşleyicinin içinde neden <code>printf</code> çağırmadınız, bayrak neden <code>volatile sig_atomic_t</code>?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">static</i> <i class="j-k">volatile</i> sig_atomic_t stop = <i class="j-n">0</i>;</span><span class="jl">​</span><span class="jl"><i class="j-k">static</i> <i class="j-k">void</i> <i class="j-m">on_int</i>(<i class="j-k">int</i> sig) {</span><span class="jl">    stop = <i class="j-n">1</i>;</span><span class="jl">    <i class="j-m">signal</i>(sig, SIG_DFL);</span><span class="jl">}</span><span class="jl">​</span><span class="jl"><i class="j-k">int</i> <i class="j-m">main</i>(<i class="j-k">void</i>) {</span><span class="jl">    <i class="j-k">double</i> sum = <i class="j-n">0</i>;</span><span class="jl">    <i class="j-k">long</i> k = <i class="j-n">0</i>;</span><span class="jl">    <i class="j-m">signal</i>(SIGINT, on_int);</span><span class="jl">    <i class="j-k">while</i> (!stop) { sum += (k % <i class="j-n">2</i> ? -<i class="j-n">4.0</i> : <i class="j-n">4.0</i>) / (<i class="j-n">2</i> * k + <i class="j-n">1</i>); k++; }</span><span class="jl">    <i class="j-m">printf</i>(<i class="j-s">"\n%ld terms: %.10f\n"</i>, k, sum);</span><span class="jl">    <i class="j-k">return</i> <i class="j-n">0</i>;</span><span class="jl">}</span></code></pre>
+<p>Sinyal, programın herhangi iki komutu arasına girer; belki tam <code>printf</code> kendi tamponunu değiştirirken. İçeride yeniden <code>printf</code> çağırmak onu bozabilir ya da kilitler. İşleyici yalnız bayrak kaldırır, işi asıl program yapar.</p>
+<p><code>volatile</code> olmasa derleyici “döngü içinde <code>stop</code> değişmiyor” deyip bir kez okuyabilir ve döngü hiç bitmez. <code>sig_atomic_t</code> tek parça yazılır: yarım değer okunmaz.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>(a) Çocuk süreç 5 kez <code>SIGUSR1</code> gönderdi, ebeveyn 2 kez saydı: neden, sayarak haberleşmek için ne kullanırsınız? (b) <code>kill -9</code> neden son çare olmalı? (c) Çok çocuklu bir sunucuda <code>SIGCHLD</code> işleyicisinde <code>if (waitpid(…) &gt; 0)</code> yerine neden <code>while</code>?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li>(a) Bekleyen sinyal bir sayaç değil bir bittir: işleyici çalışırken gelen birkaç aynı sinyal tek sinyale iner. Boru kullanın: her olay bir bayt.</li><li>(b) <code>SIGKILL</code> yakalanamaz: program tamponlarını yazamaz, geçici dosyaları ve kilitleri bırakır. Önce <code>SIGTERM</code> gönderip bekleyin.</li><li>(c) Aynı neden: üç çocuk birlikte ölünce tek <code>SIGCHLD</code> gelebilir. <code>if</code> birini toplar, ikisi zombi kalır; <code>while (… WNOHANG …)</code> hepsini toplar.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

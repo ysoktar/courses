@@ -154,6 +154,53 @@ class FlakyFetcher implements Fetcher {
   int calls() { return calls; }
 }</pre></div>
 <div data-widget="drill" data-topic="testing"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>Write eight test cases for the parser of a product page (normal, missing, broken, empty). Where do the saved pages come from and how do you make them small? Which test should break when the site changes, and why can a test with a saved page <em>not</em> see it?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ol><li>A normal product: all fields right.</li><li>A reduced one: old and new price are not mixed up.</li><li>Out of stock: the price is “none” and not 0.</li><li>A name with quotes, &amp;amp; and accented letters.</li><li>A price with a thousands separator.</li><li>No price element at all: a clear error.</li><li>An empty search result: an empty list, no error.</li><li>A login or “you are too fast” page: the error “not a product page”.</li></ol>
+<p>Download the pages once from the real site and delete unrelated parts and personal data. These files never change; they prove that the parser still reads the site of <em>yesterday</em>. Only a live check once a day (one request, a few fields) sees the site of today; it should not break the build but send a message.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>A class <code>Retrying</code> (at most 3 attempts) receives an <code>interface Fetcher { String fetch(String url) throws IOException; }</code>. Test it without the internet and without waiting: write a fake fetcher that fails twice and answers the third time. How do you get rid of the pauses in the test?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="java" data-title="A fake fetcher, a fake clock"><pre>import java.io.IOException;
+import java.util.*;
+import java.util.function.Consumer;
+public class Main {
+  interface Fetcher { String fetch(String url) throws IOException; }
+  static class Retrying implements Fetcher {
+    final Fetcher inner; final Consumer&lt;Long&gt; sleep;
+    Retrying(Fetcher inner, Consumer&lt;Long&gt; sleep) { this.inner = inner; this.sleep = sleep; }
+    public String fetch(String url) throws IOException {
+      for (int i = 1; ; i++)
+        try { return inner.fetch(url); }
+        catch (IOException e) { if (i == 3) throw e; sleep.accept(1000L &lt;&lt; (i - 1)); }
+    }
+  }
+  static class Flaky implements Fetcher {
+    int failures, calls;
+    Flaky(int failures) { this.failures = failures; }
+    public String fetch(String url) throws IOException {
+      if (++calls &lt;= failures) throw new IOException("503");
+      return "ok";
+    }
+  }
+  public static void main(String[] args) throws IOException {
+    List&lt;Long&gt; waits = new ArrayList&lt;&gt;();
+    Flaky two = new Flaky(2);
+    System.out.println(new Retrying(two, waits::add).fetch("x") + " " + two.calls + " " + waits);
+    Flaky three = new Flaky(3);
+    try { new Retrying(three, ms -&gt; {}).fetch("x"); System.out.println("wrong"); }
+    catch (IOException e) { System.out.println("gave up after " + three.calls); }
+  }
+}</pre></div>
+<p>The pause is a part passed in from outside as well: <code>Thread.sleep</code> in real use, in the test a function that writes the times into a list. So the test ends at once and also checks that the waits are 1000 and 2000.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

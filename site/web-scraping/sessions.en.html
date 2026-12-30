@@ -188,6 +188,23 @@ class Jar {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="sessions"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>Draw the exchange of cookies in four requests for a page behind a login: get the login form, submit it, ask for the protected page, ask again after an hour. What do <code>Set-Cookie</code> and <code>Cookie</code> carry at each step? By which two signs do you notice that the session has ended?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">1  GET  /login                          →  200  Set-Cookie: sid=a1        (_token=t7)</span><span class="jl">2  POST /login   Cookie: sid=a1, t7     →  302 /account  Set-Cookie: sid=b2</span><span class="jl">3  GET  /account Cookie: sid=b2         →  200  the page</span><span class="jl">4  GET  /account Cookie: sid=b2         →  302 /login   or 200 and the login form</span></code></pre>
+<p>The number changes at the login (a1 → b2): if you go on sending the old one, you count as not logged in. This is the most frequent mistake in scrapers: do not forget to take the cookie of response 2.</p>
+<p>Signs of the end: an unexpected redirect (<code>/login</code>), or a password field in a 200 response. Check both and log in again <em>once</em>; if that fails, stop, or you will get the account locked.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>You are writing a program that downloads the invoices of your own account. (a) Where do you keep the password, and where not? (b) What do you do to avoid logging in at every run, and what is the risk? (c) What if the site asks for a second factor? (d) What if the terms say “automatic access is forbidden”?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>(a) An environment variable or the password store of the operating system; not in the code, the repository, the command line or the log. A password that once went into a repository stays in its history: change it.</li><li>(b) You keep the cookie in a file that only you can read (600). Until it expires, that file is worth as much as the password.</li><li>(c) You type the code yourself, and the program goes on with the stored session. Automating the second factor means disabling it.</li><li>(d) Having an account is no permission; look for an export function or an API, or ask.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

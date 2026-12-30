@@ -192,6 +192,23 @@ int main(int argc, char *argv[]) {
   return 0;
 }</pre></div>
 <div data-widget="drill" data-topic="signals"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>A long calculation is not to die at once on Ctrl-C but print its result so far and end properly; a second Ctrl-C kills it at once. Write it. Why did you not call <code>printf</code> inside the handler, and why is the flag <code>volatile sig_atomic_t</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">static</i> <i class="j-k">volatile</i> sig_atomic_t stop = <i class="j-n">0</i>;</span><span class="jl">​</span><span class="jl"><i class="j-k">static</i> <i class="j-k">void</i> <i class="j-m">on_int</i>(<i class="j-k">int</i> sig) {</span><span class="jl">    stop = <i class="j-n">1</i>;</span><span class="jl">    <i class="j-m">signal</i>(sig, SIG_DFL);</span><span class="jl">}</span><span class="jl">​</span><span class="jl"><i class="j-k">int</i> <i class="j-m">main</i>(<i class="j-k">void</i>) {</span><span class="jl">    <i class="j-k">double</i> sum = <i class="j-n">0</i>;</span><span class="jl">    <i class="j-k">long</i> k = <i class="j-n">0</i>;</span><span class="jl">    <i class="j-m">signal</i>(SIGINT, on_int);</span><span class="jl">    <i class="j-k">while</i> (!stop) { sum += (k % <i class="j-n">2</i> ? -<i class="j-n">4.0</i> : <i class="j-n">4.0</i>) / (<i class="j-n">2</i> * k + <i class="j-n">1</i>); k++; }</span><span class="jl">    <i class="j-m">printf</i>(<i class="j-s">"\n%ld terms: %.10f\n"</i>, k, sum);</span><span class="jl">    <i class="j-k">return</i> <i class="j-n">0</i>;</span><span class="jl">}</span></code></pre>
+<p>A signal comes in between any two instructions, perhaps just while <code>printf</code> is changing its buffer. Calling <code>printf</code> again inside may corrupt it or lock up. The handler only raises a flag; the main program does the work.</p>
+<p>Without <code>volatile</code> the compiler may say “<code>stop</code> does not change in the loop”, read it once, and the loop never ends. <code>sig_atomic_t</code> is written in one piece: no half value is ever read.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>(a) A child sent <code>SIGUSR1</code> 5 times and the parent counted 2: why, and what do you use to communicate by counting? (b) Why should <code>kill -9</code> be the last resort? (c) In a server with many children, why <code>while</code> and not <code>if (waitpid(…) &gt; 0)</code> in the handler of <code>SIGCHLD</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>(a) A pending signal is a bit and not a counter: several equal signals that arrive while the handler runs melt into one. Use a pipe: one byte per event.</li><li>(b) <code>SIGKILL</code> cannot be caught: the program cannot write out its buffers and leaves temporary files and locks behind. Send <code>SIGTERM</code> first and wait.</li><li>(c) For the same reason: when three children die together, a single <code>SIGCHLD</code> may arrive. <code>if</code> collects one and leaves two zombies; <code>while (… WNOHANG …)</code> collects them all.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

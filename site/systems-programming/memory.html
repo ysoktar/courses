@@ -163,6 +163,44 @@ void freeRows(float **a, int rows) {
   free(a);
 }</pre></div>
 <div data-widget="drill" data-topic="memory"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Fonksiyon \(n\) sayı okuyup tersten yazıyor. Beş bellek hatasını bulun:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">void</i> <i class="j-m">reverse</i>(<i class="j-k">int</i> n) {</span><span class="jl">    <i class="j-k">int</i> *a = <i class="j-m">malloc</i>(n);</span><span class="jl">    <i class="j-k">for</i> (<i class="j-k">int</i> i = <i class="j-n">0</i>; i &lt;= n; i++) <i class="j-m">scanf</i>(<i class="j-s">"%d"</i>, &amp;a[i]);</span><span class="jl">    <i class="j-k">int</i> *p = a;</span><span class="jl">    a = <i class="j-m">realloc</i>(a, <i class="j-n">2</i> * n * <i class="j-m">sizeof</i>(<i class="j-k">int</i>));</span><span class="jl">    <i class="j-k">for</i> (<i class="j-k">int</i> i = n - <i class="j-n">1</i>; i &gt;= <i class="j-n">0</i>; i--) <i class="j-m">printf</i>(<i class="j-s">"%d "</i>, p[i]);</span><span class="jl">    <i class="j-m">free</i>(p);</span><span class="jl">    <i class="j-m">free</i>(a);</span><span class="jl">}</span></code></pre>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ol><li><code>malloc(n)</code> bayt verir: <code>malloc(n * sizeof *a)</code>.</li><li><code>i &lt;= n</code> bir fazla yazar.</li><li><code>malloc</code>'un <code>NULL</code> dönebileceğine bakılmamış.</li><li><code>realloc</code> bloğu taşıyabilir; <code>p</code> o zaman geri verilmiş yeri gösterir ve okunur. (<code>a = realloc(a, …)</code> da başarısızlıkta eski adresi yitirir: geçici değişken kullanın.)</li><li><code>free(p)</code> ile <code>free(a)</code>: aynı blok iki kez ya da çoktan geri verilmiş blok.</li></ol>
+<p>Hiçbiri kesin çökme değildir; küçük \(n\) ile “çalışıyor” görünür. <code>-fsanitize=address</code> ilk hatada satır numarasıyla durur.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Bilinmeyen sayıda tam sayıyı EOF'a kadar okuyup ortancasını (sıralayınca ortadakini) bulan programı yazın. Dizi dolunca neden ikiye katlıyorsunuz? 1000 sayı için kaç <code>realloc</code> yapılır (başlangıç 4)?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="c" data-title="Büyüyen dizi ve ortanca" data-stdin="9 2 7 4 5"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+int main(void) {
+    int size = 4, n = 0, x;
+    int *a = malloc(size * sizeof(int));
+    if (a == NULL) return 1;
+    while (scanf("%d", &amp;x) == 1) {
+        if (n == size) {
+            size *= 2;
+            int *b = realloc(a, size * sizeof(int));
+            if (b == NULL) { free(a); return 1; }
+            a = b;
+        }
+        int i = n++;
+        while (i &gt; 0 &amp;&amp; a[i - 1] &gt; x) { a[i] = a[i - 1]; i--; }
+        a[i] = x;
+    }
+    if (n &gt; 0) printf("%d numbers, median %d\n", n, a[n / 2]);
+    free(a);
+    return 0;
+}</pre></div>
+<p>4 → 8 → … → 1024: 8 kez. Sabit 4'er büyüseydi 249 kez olur ve toplam kopyalama \(n^2\) ile artardı. Program eklerken sıralar (\(O(n^2)\) kaydırma); çok sayıda veri için önce okuyup sonra <code>qsort</code> çağırın.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

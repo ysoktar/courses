@@ -1,4 +1,5 @@
 // The two mock exams. P: a program or a script and what it prints (a test runs it); Q: anything else. A plain string option is the same in both languages.
+import { OPEN } from "./mock-open.js";
 import { program } from "./drill-data.js";
 
 const both = (o) => o.map((s) => (Array.isArray(s) ? s : [s, s]));
@@ -52,3 +53,4 @@ export const EXAMS = {
     Q("threads", "İş parçacıkları hangisini paylaşmaz?", "What do threads not share?", [["heap", "the heap"], ["yerel değişkenler", "local variables"], ["global değişkenler", "global variables"], ["açık dosyalar", "open files"]], 1, "Her birinin kendi yığını vardır.", "Each has a stack of its own."),
   ] },
 };
+for (const name of Object.keys(EXAMS)) Object.assign(EXAMS[name], OPEN[name]);

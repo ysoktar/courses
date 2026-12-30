@@ -192,6 +192,24 @@ int main(void) { int a[] = {1, -2}; apply(a, 2, neg); printf("%d %d\n", a[0], a[
   for (int i = 0; i &lt; n; i++) a[i] = f(a[i]);
 }</pre></div>
 <div data-widget="drill" data-topic="pointers"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>Draw the memory: <code>int a[] = {10, 20, 30, 40}; int *p = a + 1; int **q = &amp;p;</code>. Find in order the values and side effects of <code>*p</code>, <code>*(p + 1)</code>, <code>*p++</code>, <code>*p</code>, <code>(*p)++</code>, <code>**q</code>, <code>p - a</code>, <code>*++*q</code>.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Expression</th><th>Value</th><th>Afterwards</th></tr></thead><tbody><tr><td><code>*p</code></td><td>20</td><td>unchanged</td></tr><tr><td><code>*(p + 1)</code></td><td>30</td><td>unchanged</td></tr><tr><td><code>*p++</code></td><td>20</td><td>p points to a[2]</td></tr><tr><td><code>*p</code></td><td>30</td><td>unchanged</td></tr><tr><td><code>(*p)++</code></td><td>30</td><td>a[2] becomes 31</td></tr><tr><td><code>**q</code></td><td>31</td><td>unchanged</td></tr><tr><td><code>p - a</code></td><td>2</td><td>a number of elements, not bytes</td></tr><tr><td><code>*++*q</code></td><td>40</td><td>p points to a[3]</td></tr></tbody></table></div>
+<p><code>*p++</code> is <code>*(p++)</code>: ++ binds more tightly but gives the old value. <code>*q</code> is <code>p</code> itself, and <code>++*q</code> moves it on.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>Find and repair what is wrong with three functions: (a) <code>void swap(int a, int b) { int t = a; a = b; b = t; }</code> (b) <code>int *make(void) { int x = 5; return &amp;x; }</code> (c) <code>void set(int *p) { p = malloc(sizeof *p); *p = 5; }</code>.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) The copies are swapped. <code>void swap(int *a, int *b) { int t = *a; *a = *b; *b = t; }</code> and <code>swap(&amp;x, &amp;y)</code>.</p>
+<p>(b) <code>x</code> dies with the function; the returned address belongs to someone else by then. Return the value, or use <code>malloc</code> and leave the freeing to the caller.</p>
+<p>(c) The same as (a), only that now the pointer is copied: the caller's stays as it was, and the memory is lost (a leak). <code>void set(int **p) { *p = malloc(sizeof **p); **p = 5; }</code>, or a function that returns the pointer.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

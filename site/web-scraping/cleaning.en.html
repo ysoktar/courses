@@ -135,6 +135,40 @@ class Price {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="cleaning"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a method that turns “1.249,90 TL”, “₺ 99”, “1,249.90 USD”, “Price on request” and “ 2.500 TL/ay ” into cents, a whole number (or “none”). Is the comma or the point the decimal sign: by which rule did you decide, and why is “1.250” ambiguous on its own?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Reading a price"><pre>import java.util.regex.*;
+public class Main {
+  static final Pattern NUMBER = Pattern.compile("\\d[\\d.,]*");
+  static Long cents(String s) {
+    Matcher m = NUMBER.matcher(s);
+    if (!m.find()) return null;
+    String t = m.group();
+    int cut = Math.max(t.lastIndexOf('.'), t.lastIndexOf(','));
+    boolean decimals = cut &gt;= 0 &amp;&amp; t.length() - cut - 1 == 2;
+    String digits = t.replaceAll("[.,]", "");
+    return Long.parseLong(decimals ? digits : digits + "00");
+  }
+  public static void main(String[] args) {
+    for (String s : new String[] {"1.249,90 TL", "₺ 99", "1,249.90 USD", "Fiyat sorunuz", " 2.500 TL/ay "})
+      System.out.println(cents(s));
+  }
+}</pre></div>
+<p>The rule: exactly two digits after the last separator means decimals, otherwise thousands. “1.250” is 1250 on a Turkish site but may be one and a quarter on an English one (1.250 kg): not the text but the <em>language of the site</em> decides. For a single known site do not guess, tell <code>DecimalFormat</code> its language.</p>
+<p>Do not use <code>double</code> for money: 0.1 + 0.2 is not exactly 0.3. Count in cents or use <code>BigDecimal</code>. And writing 0 for “none” ruins the average.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>A date field contains “5 March 2026”, “05.03.2026”, “yesterday 14:30”, “3 hours ago”, “03/05/26”. How do you read each, and what else do you need to know? Which do you reject? What do you store?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>“5 March 2026”: <code>DateTimeFormatter.ofPattern("d MMMM uuuu", Locale.ENGLISH)</code>; without a language it works or fails depending on the machine.</li><li>“05.03.2026”: day.month.year; confirm it by finding a first number above 12 on other pages.</li><li>“yesterday”, “3 hours ago”: you need the moment the page was <em>downloaded</em> and the time zone. Using “now” while parsing the raw page a week later is wrong.</li><li>“03/05/26”: 3 May or 5 March? If the language of the site is unknown, reject it or mark it with its raw text.</li></ul>
+<p>Store a moment with its time zone (<code>2026-03-05T14:30+03:00</code>), or just the day if only that is known; beside it the source text. Writing 00:00 for an unknown time means inventing information.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

@@ -185,6 +185,22 @@ class Queue3 {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="distributed"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>5 machines take jobs from a shared queue. One crashes after taking a job. (a) What happens if the queue deletes a job when it hands it out? (b) How does leasing repair it? (c) What if the lease is 60 s but a job sometimes takes 90 s? (d) Give a table design that makes writing a result twice harmless.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>(a) The job is lost and nobody knows; at the end a page is missing.</li><li>(b) The job is not deleted but marked “with machine 3 for 60 seconds”. It is deleted when finished; when the time is up it can be taken again.</li><li>(c) At second 60 somebody else takes it too: two machines do the same job. Make the lease longer than the longest job and let the working machine extend it. Even so the <em>chance</em> of doing it twice never becomes zero.</li><li>(d) A natural key: <code>PRIMARY KEY (product_id, seen)</code> with “insert or update”. The same result falls into the same row the second time. A write that only appends or adds to a counter does harm the second time.</li></ul>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>20 sites, together 1 200 000 pages per day; each site permits 1 request per second; a machine can process 40 pages per second. (a) Does it fit into a day? (b) How many machines are <em>needed</em>? (c) Do you share out addresses by <code>hash(address) % machines</code> or <code>hash(site) % machines</code>, and why? (d) What happens when a machine is added?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) At most 86 400 requests per site and day, 1 728 000 for 20 sites: with 60 000 pages for an average site it fits (16.7 hours). But if a single site needs more than 86 400, that site does not fit, however many machines there are. (b) At most 20 pages per second in all: one machine is enough.</p>
+<p>(c) <code>hash(site)</code>: one machine keeps the speed limit of a site, and the machines need not agree with each other. The price: a large site burdens one machine. (d) Going from <code>% 5</code> to <code>% 6</code> most sites change their machine, and what was “seen” is in the wrong place. You need a shared store or consistent hashing.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

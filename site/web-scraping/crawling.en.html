@@ -141,6 +141,42 @@ class Crawler {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="crawling"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>The links are A → B, C; B → D, A; C → D, E; D → A; E → F. Crawl from A with a queue and a set “seen”; write both at every step. (a) What changes if you mark an address as seen not when it is <em>added</em> but when it is <em>taken</em>? (b) Which page is not downloaded with a depth limit of 2?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Downloaded</th><th>Queue</th><th>Seen</th></tr></thead><tbody><tr><td>A</td><td>B C</td><td>A B C</td></tr><tr><td>B</td><td>C D</td><td>A B C D</td></tr><tr><td>C</td><td>D E</td><td>A B C D E</td></tr><tr><td>D</td><td>E</td><td>A B C D E</td></tr><tr><td>E</td><td>F</td><td>A B C D E F</td></tr><tr><td>F</td><td>–</td><td>A B C D E F</td></tr></tbody></table></div>
+<p>(a) D enters the queue from B and from C and is downloaded twice (unless you check again when taking). On a large site every address in the menu is written to the queue thousands of times. (b) The depths: A 0; B, C 1; D, E 2; F 3. F is not downloaded.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>These five addresses are one page: <code>HTTP://Shop.example/a</code>, <code>http://shop.example:80/a#reviews</code>, <code>http://shop.example/b/../a</code>, <code>http://shop.example/a?utm_source=x</code>, <code>http://shop.example/a?</code>. Write a method <code>clean</code> that reduces them all to the same text. Which cleaning is not safe?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="java" data-title="One address"><pre>import java.net.URI;
+import java.util.*;
+import java.util.stream.*;
+public class Main {
+  static String clean(String address) {
+    URI u = URI.create(address).normalize();
+    String scheme = u.getScheme().toLowerCase(Locale.ROOT);
+    int port = u.getPort();
+    boolean usual = port == -1 || port == 80 &amp;&amp; scheme.equals("http") || port == 443 &amp;&amp; scheme.equals("https");
+    String query = u.getRawQuery() == null ? "" : Arrays.stream(u.getRawQuery().split("&amp;"))
+        .filter(p -&gt; !p.isEmpty() &amp;&amp; !p.startsWith("utm_")).sorted().collect(Collectors.joining("&amp;"));
+    return scheme + "://" + u.getHost().toLowerCase(Locale.ROOT) + (usual ? "" : ":" + port)
+        + u.getRawPath() + (query.isEmpty() ? "" : "?" + query);
+  }
+  public static void main(String[] args) {
+    for (String s : List.of("HTTP://Shop.example/a", "http://shop.example:80/a#r", "http://shop.example/b/../a",
+        "http://shop.example/a?utm_source=x", "http://shop.example/a?", "http://shop.example/a?p=2&amp;c=1"))
+      System.out.println(clean(s));
+  }
+}</pre></div>
+<p>Not safe: turning the path into lower case (<code>/A</code> and <code>/a</code> may differ), removing a final <code>/</code>, dropping all parameters (<code>?p=2</code> is another page), dropping <code>www.</code>. Add these only after trying them on the site. Sorting the parameters changes the result on very few sites as well.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

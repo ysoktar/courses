@@ -1,5 +1,6 @@
 // The two mock exams. S: the number of elements a selector picks is checked by a test; P: a program and what it prints (a test runs it);
 // Q: anything else. A plain string option is the same in both languages.
+import { OPEN } from "./mock-open.js";
 import { program } from "../../shared/java/questions.js";
 
 const both = (o) => o.map((s) => (Array.isArray(s) ? s : [s, s]));
@@ -55,3 +56,4 @@ export const EXAMS = {
     Q("maintenance", "Kayıt sayısı her günkü gibi, ama fiyatların %80'i boş. En olası neden?", "The number of records is as usual, but 80 % of the prices are empty. The most likely reason?", [["Fiyatın seçicisi artık bir şey bulmuyor", "The selector for the price no longer finds anything"], ["Sayfalama koptu", "Pagination broke"], ["Veritabanı doldu", "The database is full"], ["Oturum bitti", "The session ended"]], 0, "Kartlar bulunuyor, içlerindeki tek alan bulunmuyor.", "The cards are found; one field inside them is not."),
   ] },
 };
+for (const name of Object.keys(EXAMS)) Object.assign(EXAMS[name], OPEN[name]);

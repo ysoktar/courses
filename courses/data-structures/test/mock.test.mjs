@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { EXAMS } from "../../../site/data-structures/js/mock-data.js";
 import { outcome } from "../../../site/shared/java/questions.js";
 import { NAV } from "../../../site/data-structures/js/nav.js";
+import { openTests } from "../../../test/mocks.mjs";
 
 const PAGES = new Map(NAV.flatMap((p) => p.items).map((p) => [p.id, p]));
 for (const [name, exam] of Object.entries(EXAMS)) {
@@ -22,3 +23,4 @@ for (const [name, exam] of Object.entries(EXAMS)) {
 test("programs of the exams print the answer marked as right", () => {
   for (const q of Object.values(EXAMS).flatMap((e) => e.questions)) if (q.runs) assert.ok(q.options[q.answer].includes(outcome(q.code)), `${q.code}\n${outcome(q.code)} ≠ ${q.options[q.answer]}`);
 });
+openTests({ EXAMS, NAV });

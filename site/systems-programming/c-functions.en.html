@@ -156,6 +156,25 @@ int main(void) { for (int i = 0; i &lt; 99; i++) nextId(); printf("%d\n", nextId
   return ++id;
 }</pre></div>
 <div data-widget="drill" data-topic="c-functions"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>What does it print? <code>static int s = 0; int g = 0; void f(void) { static int s = 10; int a = 0; s++; a++; g++; printf("%d %d %d\n", s, a, g); }</code> with <code>f(); f(); printf("%d\n", s);</code> in <code>main</code>. Make a table of the scope, lifetime and place in memory of every variable.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p><code>11 1 1</code>, <code>12 1 2</code>, <code>0</code>.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Scope</th><th>Lifetime</th><th>Place</th></tr></thead><tbody><tr><td>outer <code>s</code></td><td>this file</td><td>whole program</td><td>data segment</td></tr><tr><td><code>g</code></td><td>all files (with <code>extern</code>)</td><td>whole program</td><td>data segment</td></tr><tr><td><code>s</code> in <code>f</code></td><td>only <code>f</code></td><td>whole program</td><td>data segment</td></tr><tr><td><code>a</code></td><td>only <code>f</code></td><td>one call</td><td>stack</td></tr></tbody></table></div>
+<p>The two meanings of <code>static</code>: outside “visible in this file only”, inside “lives between calls”. The inner <code>s</code> hides the outer one, and its initialization happens once.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a function that rolls a die from 1 to 6. (a) What is the flaw of <code>rand() % 6 + 1</code>, and how large is it if <code>RAND_MAX</code> is 32767? (b) When is it bad and when good that every run gives the same rolls? (c) Why is it wrong to put <code>srand(time(NULL))</code> inside the function?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) 32768 values do not divide evenly by 6: \(32768 = 6 \cdot 5461 + 2\). 1 and 2 come 5462 times, the others 5461 times: a difference of about 0.02 percent. It hardly matters here but is bad for a large range (1–20000, say). Without the flaw:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">int</i> <i class="j-m">roll</i>(<i class="j-k">void</i>) {</span><span class="jl">    <i class="j-k">int</i> r, limit = RAND_MAX - RAND_MAX % <i class="j-n">6</i>;</span><span class="jl">    <i class="j-k">do</i> r = <i class="j-m">rand</i>(); <i class="j-k">while</i> (r &gt;= limit);</span><span class="jl">    <i class="j-k">return</i> r % <i class="j-n">6</i> + <i class="j-n">1</i>;</span><span class="jl">}</span></code></pre>
+<p>(b) Bad in a game; good when hunting a bug or repeating an experiment (<code>srand(1)</code>). (c) <code>time</code> changes once per second: all rolls within one second start from the same seed and come out <em>equal</em>. Call <code>srand</code> once, at the start of <code>main</code>.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

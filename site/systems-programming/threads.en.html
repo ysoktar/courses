@@ -235,6 +235,25 @@ void *deposit(void *arg) {
   return NULL;
 }</pre></div>
 <div data-widget="drill" data-topic="threads"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>Code that starts 4 threads: <code>for (i = 0; i &lt; 4; i++) pthread_create(&amp;t[i], NULL, work, &amp;i);</code> with <code>int id = *(int *) arg;</code> in <code>work</code>. Sometimes it prints 1, 2, 2, 4. Why? Give two repairs. What if <code>main</code> does <code>return 0</code> without <code>pthread_join</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>All receive the address of the <em>same</em> <code>i</code>. By the time they read it the loop has moved on; the value 4 shows that it had ended. This is a race: the result depends on timing.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">int</i> ids[<i class="j-n">4</i>];</span><span class="jl"><i class="j-k">for</i> (<i class="j-k">int</i> i = <i class="j-n">0</i>; i &lt; <i class="j-n">4</i>; i++) {</span><span class="jl">    ids[i] = i;</span><span class="jl">    <i class="j-m">pthread_create</i>(&amp;t[i], NULL, work, &amp;ids[i]);</span><span class="jl">}</span><span class="jl"><i class="j-c">/* or pass the number itself */</i></span><span class="jl"><i class="j-m">pthread_create</i>(&amp;t[i], NULL, work, (<i class="j-k">void</i> *)(intptr_t) i);     <i class="j-c">/* int id = (intptr_t) arg; */</i></span></code></pre>
+<p>Returning from <code>main</code> ends the whole process: the threads vanish in the middle of their work. The <code>join</code> is also needed to keep the array alive.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>100 pictures are to be processed on 8 cores: 8 processes or 8 threads? Compare shared memory, the cost of starting, the crash of one job, and the need for locks. Write the <code>pthread</code> loop that hands out work with a shared counter <code>next</code>.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Processes</th><th>Threads</th></tr></thead><tbody><tr><td>Memory</td><td>separate; results return by pipe or file</td><td>shared; results are written directly</td></tr><tr><td>Starting</td><td>dearer</td><td>cheap</td></tr><tr><td>One crashes</td><td>the others go on</td><td>all die</td></tr><tr><td>Locks</td><td>not needed</td><td>a must for shared data</td></tr></tbody></table></div>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">void</i> *<i class="j-m">worker</i>(<i class="j-k">void</i> *arg) {</span><span class="jl">    <i class="j-k">for</i> (;;) {</span><span class="jl">        <i class="j-m">pthread_mutex_lock</i>(&amp;m);</span><span class="jl">        <i class="j-k">int</i> k = next++;</span><span class="jl">        <i class="j-m">pthread_mutex_unlock</i>(&amp;m);</span><span class="jl">        <i class="j-k">if</i> (k &gt;= <i class="j-n">100</i>) <i class="j-k">return</i> NULL;</span><span class="jl">        <i class="j-m">process</i>(k);</span><span class="jl">    }</span><span class="jl">}</span></code></pre>
+<p>The lock protects the counter only; <code>process</code> must stay outside, or the pictures are handled one at a time. Handing out by counter beats splitting 12 or 13 each in advance: whoever gets a large picture does not hold up the rest. If damaged pictures can crash the program, choose processes.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

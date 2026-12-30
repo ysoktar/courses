@@ -146,6 +146,24 @@ Student *best(Student *a, int n) {
   return top;
 }</pre></div>
 <div data-widget="drill" data-topic="structures"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p><code>struct A { char c; double d; int i; char e; };</code>. (a) Write the start of every field, the padding and <code>sizeof</code> (<code>double</code> on 8-byte and <code>int</code> on 4-byte borders). (b) Make it smaller by reordering. (c) How many bytes are saved in an array of 1000? (d) Why is padding at the end needed?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">(a)  c 0 | padding 1-7 | d 8-15 | i 16-19 | e 20 | padding 21-23   sizeof = 24</span><span class="jl">(b)  d 0-7 | i 8-11 | c 12 | e 13 | padding 14-15                    sizeof = 16</span></code></pre>
+<p>(c) 8000 bytes, one third. (d) Elements of an array follow one another: unless the size is a multiple of 8, the <code>d</code> of the second one is not on its border. The easy rule: order the fields from large to small.</p>
+<p>This is why comparing two structures with <code>memcmp</code> is wrong: the contents of the padding bytes are undetermined.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>In a drawing program a shape is a circle (radius), a rectangle (width, height) or a triangle (three sides). Design one type <code>Shape</code> with <code>enum</code>, <code>union</code> and <code>struct</code> and write a function that gives its perimeter. Why does the <code>union</code> need the <code>enum</code> beside it? How do you avoid forgetting a new shape?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">enum</i> <i class="j-t">Kind</i> { CIRCLE, RECT, TRIANGLE };</span><span class="jl">struct <i class="j-t">Shape</i> {</span><span class="jl">    <i class="j-k">enum</i> <i class="j-t">Kind</i> kind;</span><span class="jl">    union {</span><span class="jl">        <i class="j-k">double</i> radius;</span><span class="jl">        struct { <i class="j-k">double</i> w, h; } rect;</span><span class="jl">        <i class="j-k">double</i> side[<i class="j-n">3</i>];</span><span class="jl">    } u;</span><span class="jl">};</span><span class="jl"><i class="j-k">double</i> <i class="j-m">perimeter</i>(const struct <i class="j-t">Shape</i> *s) {</span><span class="jl">    <i class="j-k">switch</i> (s-&gt;kind) {</span><span class="jl">        <i class="j-k">case</i> CIRCLE:   <i class="j-k">return</i> <i class="j-n">2</i> * <i class="j-n">3.14159265</i> * s-&gt;u.radius;</span><span class="jl">        <i class="j-k">case</i> RECT:     <i class="j-k">return</i> <i class="j-n">2</i> * (s-&gt;u.rect.w + s-&gt;u.rect.h);</span><span class="jl">        <i class="j-k">case</i> TRIANGLE: <i class="j-k">return</i> s-&gt;u.side[<i class="j-n">0</i>] + s-&gt;u.side[<i class="j-n">1</i>] + s-&gt;u.side[<i class="j-n">2</i>];</span><span class="jl">    }</span><span class="jl">    <i class="j-k">return</i> -<i class="j-n">1</i>;</span><span class="jl">}</span></code></pre>
+<p>The members of a <code>union</code> share the same bytes (24, the size of the largest), and it does not know itself which one it holds; <code>kind</code> says so. Leave out <code>default</code>: then <code>-Wall</code> warns about an <code>enum</code> value missing in the <code>switch</code>.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

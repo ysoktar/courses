@@ -141,6 +141,42 @@ class Crawler {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="crawling"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Çizim</p>
+<p>Bağlantılar: A → B, C; B → D, A; C → D, E; D → A; E → F. Kuyruk ve “görülen” kümesiyle A'dan gezin; her adımda ikisini yazın. (a) Adresi kuyruğa <em>eklerken</em> değil <em>çekerken</em> “görüldü” derseniz ne değişir? (b) Derinlik sınırı 2 ise hangi sayfa indirilmez?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>İndirilen</th><th>Kuyruk</th><th>Görülen</th></tr></thead><tbody><tr><td>A</td><td>B C</td><td>A B C</td></tr><tr><td>B</td><td>C D</td><td>A B C D</td></tr><tr><td>C</td><td>D E</td><td>A B C D E</td></tr><tr><td>D</td><td>E</td><td>A B C D E</td></tr><tr><td>E</td><td>F</td><td>A B C D E F</td></tr><tr><td>F</td><td>–</td><td>A B C D E F</td></tr></tbody></table></div>
+<p>(a) D hem B'den hem C'den kuyruğa girer ve iki kez indirilir (çekerken yeniden denetlemezseniz). Büyük sitede menüdeki her adres binlerce kez kuyruğa yazılır. (b) Derinlikler: A 0; B, C 1; D, E 2; F 3. F indirilmez.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Şu beş adres aynı sayfadır: <code>HTTP://Shop.example/a</code>, <code>http://shop.example:80/a#yorum</code>, <code>http://shop.example/b/../a</code>, <code>http://shop.example/a?utm_source=x</code>, <code>http://shop.example/a?</code>. Hepsini aynı metne indiren <code>clean</code> metodunu yazın. Hangi temizlik güvenli değildir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Tek adres"><pre>import java.net.URI;
+import java.util.*;
+import java.util.stream.*;
+public class Main {
+  static String clean(String address) {
+    URI u = URI.create(address).normalize();
+    String scheme = u.getScheme().toLowerCase(Locale.ROOT);
+    int port = u.getPort();
+    boolean usual = port == -1 || port == 80 &amp;&amp; scheme.equals("http") || port == 443 &amp;&amp; scheme.equals("https");
+    String query = u.getRawQuery() == null ? "" : Arrays.stream(u.getRawQuery().split("&amp;"))
+        .filter(p -&gt; !p.isEmpty() &amp;&amp; !p.startsWith("utm_")).sorted().collect(Collectors.joining("&amp;"));
+    return scheme + "://" + u.getHost().toLowerCase(Locale.ROOT) + (usual ? "" : ":" + port)
+        + u.getRawPath() + (query.isEmpty() ? "" : "?" + query);
+  }
+  public static void main(String[] args) {
+    for (String s : List.of("HTTP://Shop.example/a", "http://shop.example:80/a#r", "http://shop.example/b/../a",
+        "http://shop.example/a?utm_source=x", "http://shop.example/a?", "http://shop.example/a?p=2&amp;c=1"))
+      System.out.println(clean(s));
+  }
+}</pre></div>
+<p>Güvensiz olanlar: yolu küçük harfe çevirmek (<code>/A</code> ile <code>/a</code> ayrı sayfa olabilir), sondaki <code>/</code>'yi silmek, bütün parametreleri atmak (<code>?p=2</code> başka sayfadır), <code>www.</code>'yi atmak. Bunları ancak sitede deneyip gördükten sonra ekleyin. Parametreleri sıralamak da çok az sitede sonucu değiştirir.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

@@ -135,6 +135,40 @@ class Price {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="cleaning"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>“1.249,90 TL”, “₺ 99”, “1,249.90 USD”, “Fiyat sorunuz”, “ 2.500 TL/ay ” metinlerini kuruşa, yani tam sayıya (ya da “yok”a) çeviren metodu yazın. Virgül mü ondalık, nokta mı: hangi kuralla karar verdiniz ve “1.250” neden tek başına belirsizdir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="java" data-title="Fiyatı oku"><pre>import java.util.regex.*;
+public class Main {
+  static final Pattern NUMBER = Pattern.compile("\\d[\\d.,]*");
+  static Long cents(String s) {
+    Matcher m = NUMBER.matcher(s);
+    if (!m.find()) return null;
+    String t = m.group();
+    int cut = Math.max(t.lastIndexOf('.'), t.lastIndexOf(','));
+    boolean decimals = cut &gt;= 0 &amp;&amp; t.length() - cut - 1 == 2;
+    String digits = t.replaceAll("[.,]", "");
+    return Long.parseLong(decimals ? digits : digits + "00");
+  }
+  public static void main(String[] args) {
+    for (String s : new String[] {"1.249,90 TL", "₺ 99", "1,249.90 USD", "Fiyat sorunuz", " 2.500 TL/ay "})
+      System.out.println(cents(s));
+  }
+}</pre></div>
+<p>Kural: son ayırıcının ardında tam iki basamak varsa ondalıktır, yoksa binlik. “1.250” Türkçe sitede 1250, İngilizce sitede (1.250 kg gibi) bir tam çeyrek olabilir: buna metin değil <em>sitenin dili</em> karar verir. Bilinen tek site için kuralı tahmin etmeyin, <code>DecimalFormat</code>'a dilini verin.</p>
+<p>Para için <code>double</code> kullanılmaz: 0,1 + 0,2 tam 0,3 etmez. Kuruşla sayın ya da <code>BigDecimal</code> kullanın. “Yok” için 0 yazmak ise ortalamayı bozar.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Tarih alanında şunlar geliyor: “5 Mart 2026”, “05.03.2026”, “dün 14:30”, “3 saat önce”, “03/05/26”. Her birini nasıl okursunuz, hangi ek bilgi gerekir? Hangisini reddedersiniz? Veritabanına ne yazarsınız?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li>“5 Mart 2026”: <code>DateTimeFormatter.ofPattern("d MMMM uuuu", Locale.of("tr"))</code>; dil verilmezse makineye göre çalışır ya da çalışmaz.</li><li>“05.03.2026”: gün.ay.yıl; başka sayfalarda 13'ten büyük bir ilk sayı görerek doğrulayın.</li><li>“dün”, “3 saat önce”: sayfanın <em>indirildiği</em> an ve saat dilimi gerekir. Ham sayfayı bir hafta sonra çözümlerken “şimdi”yi kullanırsanız yanlış olur.</li><li>“03/05/26”: 3 Mayıs mı, 5 Mart mı? Sitenin dili bilinmiyorsa reddedin ya da ham metniyle işaretleyin.</li></ul>
+<p>Sakla: saat dilimli an (<code>2026-03-05T14:30+03:00</code>) ya da yalnız gün biliniyorsa gün; yanında kaynak metin. Bilinmeyen saati 00:00 yazmak bilgi uydurmaktır.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

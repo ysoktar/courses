@@ -170,6 +170,23 @@ class Fetcher {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="fetching"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Altı eksiği ya da yanlışı bulun ve neye yol açacağını yazın:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">static</i> <i class="j-t">String</i> <i class="j-m">page</i>(<i class="j-t">String</i> url) <i class="j-k">throws</i> <i class="j-t">Exception</i> {</span><span class="jl">    <i class="j-t">HttpClient</i> client = <i class="j-t">HttpClient</i>.<i class="j-m">newHttpClient</i>();</span><span class="jl">    <i class="j-t">HttpRequest</i> r = <i class="j-t">HttpRequest</i>.<i class="j-m">newBuilder</i>(URI.<i class="j-m">create</i>(url + <i class="j-s">"?q="</i> + query)).<i class="j-m">build</i>();</span><span class="jl">    <i class="j-k">var</i> response = client.<i class="j-m">send</i>(r, <i class="j-t">HttpResponse</i>.<i class="j-t">BodyHandlers</i>.<i class="j-m">ofByteArray</i>());</span><span class="jl">    <i class="j-k">return</i> <i class="j-k">new</i> <i class="j-t">String</i>(response.<i class="j-m">body</i>());</span><span class="jl">}</span></code></pre>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ol><li>İstemci her sayfada yeniden kuruluyor: bağlantılar yeniden kullanılamaz, her istek el sıkışmayla başlar.</li><li>Zaman aşımı yok: yanıt vermeyen tek sunucu programı sonsuza dek bekletir.</li><li><code>User-Agent</code> yok: site size ulaşamaz, bazıları Java'nın varsayılan adını reddeder.</li><li><code>query</code> kodlanmamış: boşlukta <code>URI.create</code> fırlatır, <code>&amp;</code> varsa ikinci bir parametre doğar.</li><li>Durum kodu denetlenmiyor: 404 sayfasının HTML'si veri sanılır. (Yönlendirme de izlenmiyor: 301'in boş gövdesi gelir.)</li><li>Karakter kodlaması makinenin varsayılanına bırakılmış: <code>Content-Type</code>'taki <code>charset</code>, yoksa <code>UTF_8</code> verilmeli.</li></ol>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>“Yağmur” yerine “YaÄŸmur” görüyorsunuz. (a) Baytlar düzeyinde ne oldu? (b) Hangi yönde bir yanlış “Ya�mur” gösterirdi? (c) Bozuk metin veritabanına yazıldıktan sonra kurtarılabilir mi, iki durumda ayrı ayrı?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) ğ, UTF-8'de iki bayttır: C4 9F. Okuyan her baytı ayrı bir harf sayan eski bir tabloyla (Windows-1252) çözdü: C4 → Ä, 9F → Ÿ. (b) Sayfa tek baytlıydı (ISO-8859-9'da ğ = F0), ama UTF-8 diye okundu: F0 tek başına geçersizdir, yerine � konur.</p>
+<p>(c) İlkinde bilgi duruyor: harfleri yeniden Windows-1252 baytlarına çevirip UTF-8 diye okuyun. İkincisinde özgün bayt yitmiştir; � hangi harf olduğunu söylemez. Yalnız sayfanın saklanmış ham baytları kurtarır: ham sayfayı metin değil <em>bayt</em> olarak saklayın.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

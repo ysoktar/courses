@@ -163,6 +163,44 @@ void freeRows(float **a, int rows) {
   free(a);
 }</pre></div>
 <div data-widget="drill" data-topic="memory"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>The function reads \(n\) numbers and prints them in reverse. Find five memory mistakes:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">void</i> <i class="j-m">reverse</i>(<i class="j-k">int</i> n) {</span><span class="jl">    <i class="j-k">int</i> *a = <i class="j-m">malloc</i>(n);</span><span class="jl">    <i class="j-k">for</i> (<i class="j-k">int</i> i = <i class="j-n">0</i>; i &lt;= n; i++) <i class="j-m">scanf</i>(<i class="j-s">"%d"</i>, &amp;a[i]);</span><span class="jl">    <i class="j-k">int</i> *p = a;</span><span class="jl">    a = <i class="j-m">realloc</i>(a, <i class="j-n">2</i> * n * <i class="j-m">sizeof</i>(<i class="j-k">int</i>));</span><span class="jl">    <i class="j-k">for</i> (<i class="j-k">int</i> i = n - <i class="j-n">1</i>; i &gt;= <i class="j-n">0</i>; i--) <i class="j-m">printf</i>(<i class="j-s">"%d "</i>, p[i]);</span><span class="jl">    <i class="j-m">free</i>(p);</span><span class="jl">    <i class="j-m">free</i>(a);</span><span class="jl">}</span></code></pre>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ol><li><code>malloc(n)</code> gives bytes: <code>malloc(n * sizeof *a)</code>.</li><li><code>i &lt;= n</code> writes one too many.</li><li>Nobody checks whether <code>malloc</code> returned <code>NULL</code>.</li><li><code>realloc</code> may move the block; <code>p</code> then points to freed memory and is read. (<code>a = realloc(a, …)</code> also loses the old address on failure: use a temporary variable.)</li><li><code>free(p)</code> and <code>free(a)</code>: the same block twice, or one that was already given back.</li></ol>
+<p>None of them is sure to crash; with a small \(n\) it seems to “work”. <code>-fsanitize=address</code> stops at the first mistake and names the line.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a program that reads an unknown number of integers up to EOF and finds the median (the middle one after sorting). Why do you double the array when it is full? How many calls of <code>realloc</code> are made for 1000 numbers, starting with 4?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="c" data-title="A growing array and the median" data-stdin="9 2 7 4 5"><pre>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+int main(void) {
+    int size = 4, n = 0, x;
+    int *a = malloc(size * sizeof(int));
+    if (a == NULL) return 1;
+    while (scanf("%d", &amp;x) == 1) {
+        if (n == size) {
+            size *= 2;
+            int *b = realloc(a, size * sizeof(int));
+            if (b == NULL) { free(a); return 1; }
+            a = b;
+        }
+        int i = n++;
+        while (i &gt; 0 &amp;&amp; a[i - 1] &gt; x) { a[i] = a[i - 1]; i--; }
+        a[i] = x;
+    }
+    if (n &gt; 0) printf("%d numbers, median %d\n", n, a[n / 2]);
+    free(a);
+    return 0;
+}</pre></div>
+<p>4 → 8 → … → 1024: 8 times. Growing by 4 each time would need 249 calls, and the copying would rise with \(n^2\). The program sorts while inserting (\(O(n^2)\) shifts); for much data read first and call <code>qsort</code> afterwards.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

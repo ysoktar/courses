@@ -235,6 +235,25 @@ void *deposit(void *arg) {
   return NULL;
 }</pre></div>
 <div data-widget="drill" data-topic="threads"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>4 iş parçacığı başlatan kod: <code>for (i = 0; i &lt; 4; i++) pthread_create(&amp;t[i], NULL, work, &amp;i);</code>, <code>work</code> içinde <code>int id = *(int *) arg;</code>. Bazen 1, 2, 2, 4 yazıyor. Neden? İki düzeltme verin. <code>main</code> <code>pthread_join</code>'suz <code>return 0</code> yaparsa?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Hepsi <em>aynı</em> <code>i</code>'nin adresini alır. Okudukları anda döngü ilerlemiştir; 4 değeri döngünün bittiğini gösterir. Bu bir yarıştır: sonuç zamanlamaya bağlıdır.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">int</i> ids[<i class="j-n">4</i>];</span><span class="jl"><i class="j-k">for</i> (<i class="j-k">int</i> i = <i class="j-n">0</i>; i &lt; <i class="j-n">4</i>; i++) {</span><span class="jl">    ids[i] = i;</span><span class="jl">    <i class="j-m">pthread_create</i>(&amp;t[i], NULL, work, &amp;ids[i]);</span><span class="jl">}</span><span class="jl"><i class="j-c">/* or pass the number itself */</i></span><span class="jl"><i class="j-m">pthread_create</i>(&amp;t[i], NULL, work, (<i class="j-k">void</i> *)(intptr_t) i);     <i class="j-c">/* int id = (intptr_t) arg; */</i></span></code></pre>
+<p><code>main</code>'den dönmek bütün süreci bitirir: iş parçacıkları işlerinin ortasında yok olur. Dizinin yaşaması için de <code>join</code> gerekir.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>8 çekirdekte 100 resim işlenecek: 8 süreç mi, 8 iş parçacığı mı? Bellek paylaşımı, başlatma bedeli, bir işin çökmesi ve kilit gereksinimi bakımından karşılaştırın. Ortak bir <code>next</code> sayacıyla iş dağıtan <code>pthread</code> döngüsünü yazın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Süreç</th><th>İş parçacığı</th></tr></thead><tbody><tr><td>Bellek</td><td>ayrı; sonuç boruyla ya da dosyayla döner</td><td>ortak; sonuç doğrudan yazılır</td></tr><tr><td>Başlatma</td><td>daha pahalı</td><td>ucuz</td></tr><tr><td>Biri çökerse</td><td>ötekiler sürer</td><td>hepsi ölür</td></tr><tr><td>Kilit</td><td>gerekmez</td><td>ortak veri için şart</td></tr></tbody></table></div>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">void</i> *<i class="j-m">worker</i>(<i class="j-k">void</i> *arg) {</span><span class="jl">    <i class="j-k">for</i> (;;) {</span><span class="jl">        <i class="j-m">pthread_mutex_lock</i>(&amp;m);</span><span class="jl">        <i class="j-k">int</i> k = next++;</span><span class="jl">        <i class="j-m">pthread_mutex_unlock</i>(&amp;m);</span><span class="jl">        <i class="j-k">if</i> (k &gt;= <i class="j-n">100</i>) <i class="j-k">return</i> NULL;</span><span class="jl">        <i class="j-m">process</i>(k);</span><span class="jl">    }</span><span class="jl">}</span></code></pre>
+<p>Kilit yalnız sayacı korur; <code>process</code> dışarıda kalmalıdır, yoksa resimler tek tek işlenir. Sayaçla dağıtmak, baştan 12–13'er bölmekten iyidir: büyük bir resme denk gelen ötekileri bekletmez. Bozuk resimler programı çökertebiliyorsa süreç seçin.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

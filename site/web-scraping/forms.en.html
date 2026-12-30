@@ -152,6 +152,23 @@ class Query {
   static String code(String s) { return URLEncoder.encode(s, StandardCharsets.UTF_8); }
 }</pre></div>
 <div data-widget="drill" data-topic="forms"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>The form: <code>&lt;form action="/search" method="post"&gt;&lt;input type="hidden" name="_token" value="x9"&gt;&lt;input name="q"&gt;&lt;select name="sort"&gt;&lt;option value="1"&gt;Cheap&lt;option value="2" selected&gt;New&lt;/select&gt;&lt;input type="checkbox" name="stock" value="1"&gt;&lt;input name="note" disabled value="z"&gt;&lt;button name="go" value="1"&gt;Search&lt;/button&gt;&lt;/form&gt;</code>. If a user types “tea &amp; milk” and presses the button, what exactly goes into the body? What if you forget the token?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">_token=x9&amp;q=tea+%26+milk&amp;sort=2&amp;go=1</span></code></pre>
+<p>An unchecked box and a <code>disabled</code> field do not go <em>at all</em> (not as empty values either); of the <code>select</code> its <code>value</code> goes and not the visible text; the pressed button goes too. A blank becomes <code>+</code> and &amp; becomes %26.</p>
+<p>Without the token most sites answer 403 or 419, or show the empty form again (with status 200!). The token is tied to the session: first GET the form, then send the token <em>and the cookie</em> together.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>(a) A search form uses GET and an order form POST: give three reasons. (b) If a search form uses POST, how do you ask for page 2 of the results? (c) Whom does a form token protect from whom, and is it “against” your scraper?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>(a) The result of a GET is in the address: it can be shared, saved, cached. A GET changes nothing: browsers and bots repeat it without fear. Addresses are written to logs and histories: a card number must not land there.</li><li>(b) You send the same body again with <code>page=2</code>, or the first response redirected you to an address that carries the result, and then it is a GET. Look into the network tab of the browser.</li><li>(c) The user from other sites: a malicious page must not be able to submit a form in your name with your login. Whoever really reads the form gets the token; it is no barrier against scrapers but an ordinary part of talking to the site.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

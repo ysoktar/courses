@@ -138,6 +138,23 @@ class Pages {
   }
 }</pre></div>
 <div data-widget="drill" data-topic="pagination"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p><code>int p = 1; while (true) { Document d = get(url + "?page=" + p++); for (Element k : d.select(".card")) save(k); }</code>. For numbers past the end the site may give (a) an empty list, (b) the last page again, (c) a 404. Write a loop that stops in all three cases and certainly never runs for ever.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">Set</i>&lt;<i class="j-t">String</i>&gt; seen = <i class="j-k">new</i> <i class="j-t">HashSet</i>&lt;&gt;();</span><span class="jl"><i class="j-k">for</i> (<i class="j-k">int</i> p = <i class="j-n">1</i>; p &lt;= MAX_PAGES; p++) {</span><span class="jl">    <i class="j-t">Document</i> d = <i class="j-m">get</i>(url + <i class="j-s">"?page="</i> + p);          <i class="j-c">// null for a 404</i></span><span class="jl">    <i class="j-k">if</i> (d == <i class="j-k">null</i>) <i class="j-k">break</i>;</span><span class="jl">    <i class="j-k">int</i> fresh = <i class="j-n">0</i>;</span><span class="jl">    <i class="j-k">for</i> (<i class="j-t">Element</i> card : d.<i class="j-m">select</i>(<i class="j-s">".card"</i>))</span><span class="jl">        <i class="j-k">if</i> (seen.<i class="j-m">add</i>(card.<i class="j-m">attr</i>(<i class="j-s">"data-id"</i>))) { <i class="j-m">save</i>(card); fresh++; }</span><span class="jl">    <i class="j-k">if</i> (fresh == <i class="j-n">0</i>) <i class="j-k">break</i>;</span><span class="jl">    <i class="j-m">pause</i>();</span><span class="jl">}</span></code></pre>
+<p>The question “is anything new on this page?” catches both the empty list and the repeated last page. <code>MAX_PAGES</code> is a safety belt: hitting it is no normal end and deserves a warning in the log. A 404 on page 1 is not the end but an error; treat it separately.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>10 listings per page, the newest on top. After you read page 1 and before you ask for page 2, 3 new listings appear. (a) What do you see on page 2? (b) What if 3 listings had been <em>deleted</em>? (c) Which is more dangerous? (d) Why does the form “<code>?before=number of a listing</code>” solve both?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) The list slides down by 3: the old numbers 8, 9, 10 come again, then 11–17. (b) It slides up by 3: page 2 starts with the old number 14; 11, 12, 13 are never seen.</p>
+<p>(c) The deletion: repeats are caught by the set <code>seen</code>, but nobody learns of a listing that was <em>not</em> seen. (d) It asks not for “from the 11th on” but for “older than this listing”; since an identity and not a position is asked for, changes above have no influence. Without this form, let the pages overlap or make a second pass.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

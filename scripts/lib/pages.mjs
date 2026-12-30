@@ -19,12 +19,15 @@ export function articleHtml(course, id, lang) {
 const KATEX_CSS = '<link rel="stylesheet" href="../shared/vendor/katex/katex.min.css">';
 const OWN_CSS = '<link rel="stylesheet" href="css/style.css">';
 /** Courses whose formulas are typeset here, so their readers get them without running KaTeX in the browser. */
-const TYPESET = { "machine-learning": { comma: true }, chemistry: { comma: true }, combinatorics: {}, finance: { comma: true }, "calculus-1": { comma: true }, "calculus-2": { comma: true }, "differential-equations": { comma: true }, java: { comma: true }, "data-structures": { comma: true }, "systems-programming": { comma: true }, cpp: { comma: true }, algorithms: { comma: true }, probability: { comma: true }, statistics: { comma: true }, "operations-research": { comma: true }, "operations-research-2": { comma: true }, "artificial-intelligence": { comma: true } };
+const TYPESET = { "web-scraping": { comma: true }, "machine-learning": { comma: true }, chemistry: { comma: true }, combinatorics: {}, finance: { comma: true }, "calculus-1": { comma: true }, "calculus-2": { comma: true }, "differential-equations": { comma: true }, java: { comma: true }, "data-structures": { comma: true }, "systems-programming": { comma: true }, cpp: { comma: true }, algorithms: { comma: true }, probability: { comma: true }, statistics: { comma: true }, "operations-research": { comma: true }, "operations-research-2": { comma: true }, "artificial-intelligence": { comma: true } };
 function typesetPage(html, where, { comma = false }) {
   const warn = console.warn;
   console.warn = () => {}; // "No character metrics for 'ç'": the browser draws it from the fallback font, which is fine
   try {
-    const [out, count] = typeset(html, katex, where, { comma: comma && html.includes('<html lang="tr">') }); // throws on a TeX error, so a broken formula fails the build
+    const kept = []; // code is shown as it stands: "\\(" in a Java string is no formula
+    const text = html.replace(/<(pre|code)\b[\s\S]*?<\/\1>/g, (code) => `\uE000${kept.push(code) - 1}\uE001`);
+    const [typed, count] = typeset(text, katex, where, { comma: comma && html.includes('<html lang="tr">') }); // throws on a TeX error, so a broken formula fails the build
+    const out = typed.replace(/\uE000(\d+)\uE001/g, (_, i) => kept[i]);
     // the practice widgets typeset their solutions in the browser, so their pages need the stylesheet too
     return count || html.includes('data-widget="qbank"') ? out.replace(OWN_CSS, `${KATEX_CSS}\n${OWN_CSS}`) : html;
   } finally {

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operators and conversions · Programming in C++</title>
+<meta name="description" content="Precedence, integer division, signed and unsigned, bit operators, static_cast.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="expressions">
+<main><div class="content">
+
+<h1>Operators and conversions</h1>
+<p class="lead">The result of an expression depends not only on the numbers but on their <strong>types</strong>: <code>7 / 2</code> is 3 and <code>7 / 2.0</code> is 3.5. When two types meet, the compiler converts one into the other. If you do not know the rules, this gives wrong results without a word.</p>
+<div class="callout goals"><ul>
+<li>read precedence and associativity</li>
+<li>find the type of a mixed expression</li>
+<li>recognise the trap of comparing signed and unsigned</li>
+<li>keep flags with the bit operators</li>
+</ul></div>
+<h2 id="arith">Arithmetic</h2>
+<div data-widget="cpp" data-title="Division, remainder, increment" data-predict="4"><pre>#include &lt;iostream&gt;
+
+int main() {
+  std::cout &lt;&lt; 17 / 5 &lt;&lt; " " &lt;&lt; 17 % 5 &lt;&lt; "\n";
+  std::cout &lt;&lt; -17 / 5 &lt;&lt; " " &lt;&lt; -17 % 5 &lt;&lt; "\n";
+  int i = 5, a = i++;
+  std::cout &lt;&lt; a &lt;&lt; " " &lt;&lt; i &lt;&lt; "\n";
+  int b = ++i;
+  std::cout &lt;&lt; b &lt;&lt; " " &lt;&lt; i &lt;&lt; "\n";
+}</pre><pre class="out">3 2
+-3 -2
+5 6
+7 7
+</pre></div>
+<ul><li>Integer division cuts off <strong>towards zero</strong>: −17 / 5 = −3. The remainder satisfies <code>a == (a / b) * b + a % b</code> and has the sign of the dividend.</li><li><code>i++</code> gives the old value and then increments; <code>++i</code> increments first. If you do not use the result, make <code>++i</code> your habit: with large objects it saves a copy.</li><li>Do not change and read a variable in one expression: lines like <code>i = i++ + 1</code> help nobody.</li></ul>
+<h2 id="order">Precedence</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>First → last</th><th>Operators</th></tr></thead><tbody><tr><td>1</td><td><code>a.b</code> <code>p-&gt;b</code> <code>a[i]</code> <code>f(x)</code> <code>i++</code></td></tr><tr><td>2</td><td><code>++i</code> <code>-a</code> <code>!a</code> <code>~a</code> <code>*p</code> <code>&amp;a</code></td></tr><tr><td>3</td><td><code>* / %</code></td></tr><tr><td>4</td><td><code>+ -</code></td></tr><tr><td>5</td><td><code>&lt;&lt; &gt;&gt;</code></td></tr><tr><td>6</td><td><code>&lt; &lt;= &gt; &gt;=</code> → <code>== !=</code></td></tr><tr><td>7</td><td><code>&amp;</code> → <code>^</code> → <code>|</code></td></tr><tr><td>8</td><td><code>&amp;&amp;</code> → <code>||</code></td></tr><tr><td>9</td><td><code>?:</code> <code>=</code> <code>+=</code> …</td></tr></tbody></table></div>
+<p>Learn two lines by heart and use parentheses for the rest: <code>&lt;&lt;</code> comes <strong>before</strong> comparisons, so <code>cout &lt;&lt; a == b</code> is wrong and you write <code>cout &lt;&lt; (a == b)</code>. And <code>&amp;</code> comes <strong>after</strong> <code>==</code>: <code>(x &amp; 1) == 0</code> needs its parentheses.</p>
+<h2 id="convert">When types mix</h2>
+<ol><li>If one is <code>double</code>, the other becomes <code>double</code>.</li><li><code>char</code>, <code>short</code> and <code>bool</code> are first promoted to <code>int</code> in every calculation.</li><li>If one is wider, the result is wide: <code>int + long long</code> → <code>long long</code>.</li><li>If they have the same size and one is unsigned, the signed one turns <strong>unsigned</strong>. Here lies the trap.</li></ol>
+<div data-widget="vary" data-title="Is −1 small or large?"><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v{10, 20, 30};
+  ⟪int¦std::size_t⟫ last = -1;
+  if (last &lt; ⟪v.size()¦std::ssize(v)⟫) std::cout &lt;&lt; "smaller\n";
+  else std::cout &lt;&lt; "not smaller\n";
+}</pre><script type="application/json">[{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:7:12: warning: comparison of integer expressions of different signedness: ‘int’ and ‘std::vector\u003cint>::size_type’ {aka ‘long unsigned int’} [-Wsign-compare]\n    7 |   if (last \u003c v.size()) std::cout \u003c\u003c \"smaller\\n\";\n      |       ~~~~~^~~~~~~~~~","out":"not smaller\n"},{"ok":1,"out":"not smaller\n"},{"ok":1,"out":"smaller\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:7:12: warning: comparison of integer expressions of different signedness: ‘std::size_t’ {aka ‘long unsigned int’} and ‘std::common_type_t\u003clong int, long int>’ {aka ‘long int’} [-Wsign-compare]\n    7 |   if (last \u003c std::ssize(v)) std::cout \u003c\u003c \"smaller\\n\";\n      |       ~~~~~^~~~~~~~~~~~~~~","out":"not smaller\n"}]</script></div>
+<p><code>v.size()</code> is unsigned. In <code>-1 &lt; v.size()</code> the −1 is converted to unsigned and becomes 18,446,744,073,709,551,615. With warnings on, the compiler tells you. <code>std::ssize(v)</code> (C++20) gives the size as a signed number. For the same reason <code>v.size() - 1</code> of an empty container is not minus one but a huge number.</p>
+<h2 id="cast">Writing the conversion</h2>
+<div data-widget="cpp" data-title="Where does the average go wrong?" data-predict="3"><pre>#include &lt;iostream&gt;
+
+int main() {
+  int total = 7, count = 2;
+  double a = total / count;                       // divided first
+  double b = static_cast&lt;double&gt;(total) / count;  // converted first
+  double c = static_cast&lt;double&gt;(total / count);  // too late
+  std::cout &lt;&lt; a &lt;&lt; "\n" &lt;&lt; b &lt;&lt; "\n" &lt;&lt; c &lt;&lt; "\n";
+}</pre><pre class="out">3
+3.5
+3
+</pre></div>
+<p><code>static_cast&lt;T&gt;(x)</code> says “I convert this on purpose” and is easy to find in the code. The old C form <code>(double)x</code> works too, but it also carries out dangerous conversions, such as removing <code>const</code>, without asking. Avoid it.</p>
+<h2 id="logic">Logic and short circuit</h2>
+<p><code>&amp;&amp;</code> does not look at its right side if the left is false, and <code>||</code> does not if the left is true. You can rely on it: <code>if (n != 0 &amp;&amp; total / n &gt; 5)</code> never divides by zero. <code>condition ? a : b</code> is an expression that chooses one of two values.</p>
+<h2 id="bits">Flags in bits</h2>
+<div data-widget="cpp" data-title="Three permissions in one number"><pre>#include &lt;bitset&gt;
+#include &lt;iostream&gt;
+
+int main() {
+  constexpr unsigned read = 1u &lt;&lt; 0, write = 1u &lt;&lt; 1, run = 1u &lt;&lt; 2;
+  unsigned rights = read | run;           // switch two on
+  std::cout &lt;&lt; std::bitset&lt;3&gt;(rights) &lt;&lt; "\n";
+  rights |= write;                        // switch one on
+  rights &amp;= ~run;                         // switch one off
+  std::cout &lt;&lt; std::bitset&lt;3&gt;(rights) &lt;&lt; "\n";
+  std::cout &lt;&lt; ((rights &amp; write) ? "may write" : "may not write") &lt;&lt; "\n";
+}</pre><pre class="out">101
+011
+may write
+</pre></div>
+<p><code>|</code> switches on, <code>&amp; ~</code> switches off, <code>&amp;</code> asks and <code>^</code> flips. <code>1u &lt;&lt; k</code> is the number whose only 1 is bit k (2ᵏ). Use unsigned types for work with bits. A tidier way to keep them by name is an <a href="hierarchies.en.html">enum class</a> or <code>std::bitset</code>.</p>
+<div class="quiz" data-answer="1">
+<p>What are the type and value of <code>x</code> after <code>char c = 'a'; auto x = c + 1;</code>?</p>
+<ol>
+<li><code>int</code>, 98</li>
+<li data-why="A <code>char</code> is promoted to <code>int</code> before the calculation; to go back you have to ask."><code>char</code>, <code>'b'</code></li>
+<li data-why="The code of <code>'a'</code> is 97."><code>int</code>, 1</li>
+<li data-why="The promotion is automatic.">does not compile</li>
+</ol>
+<div class="explain"><code>'a'</code> is 97; added to the <code>int</code> 1 it gives the <code>int</code> 98. If you want a letter, write <code>char x = c + 1;</code>.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>Both pieces are wrong. Name the mistake, show it with an input, and repair it.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">double</i> percent = part / total * <i class="j-n">100</i>;              <i class="j-c">// int part, total</i></span><span class="jl"><i class="j-k">for</i> (<i class="j-t">unsigned</i> i = v.<i class="j-m">size</i>() - <i class="j-n">1</i>; i &gt;= <i class="j-n">0</i>; --i) …    <i class="j-c">// from back to front</i></span></code></pre>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li><code>part = 1, total = 4</code>: <code>1 / 4</code> is an integer division and gives 0, so the result is 0. The conversion must come before the division: <code>100.0 * part / total</code>.</li><li>An <code>unsigned</code> is never negative: <code>i &gt;= 0</code> is always true, after 0 <code>i</code> becomes 4294967295 and <code>v[i]</code> is out of bounds; for an empty <code>v</code> in the very first round. Correct:</li></ul>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">for</i> (std::<i class="j-t">size_t</i> i = v.<i class="j-m">size</i>(); i-- &gt; <i class="j-n">0</i>;) …</span><span class="jl"><i class="j-k">for</i> (<i class="j-t">int</i> x : v | std::views::reverse) …           <i class="j-c">// C++20</i></span></code></pre>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>In an 8-bit field of permissions bit 0 means read, bit 1 write, bit 2 delete. (a) Write the value for read and delete. (b) Write three expressions that add write to <code>p</code>, remove delete, and ask “may it read?”. (c) Compute all of them for \(p = 5\).</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) \(101_2 = 5\). (b) <code>p | (1 &lt;&lt; 1)</code>, <code>p &amp; ~(1 &lt;&lt; 2)</code>, <code>(p &amp; 1) != 0</code>. (c) \(101 \to 111_2 = 7\); \(101 \to 001_2 = 1\); yes. The parentheses in the last one are needed: <code>!=</code> comes before <code>&amp;</code>, and <code>p &amp; 1 != 0</code> means <code>p &amp; (1 != 0)</code>.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

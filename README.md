@@ -11,6 +11,7 @@
 | Genel Kimya (KİM 101) | [`/chemistry/`](https://ysoktar.github.io/courses/chemistry/) | TR, EN |
 | Kombinatorik (BİL 133) | [`/combinatorics/`](https://ysoktar.github.io/courses/combinatorics/) | TR, EN |
 | Nesne Yönelimli Programlama (BİL 211) | [`/java/`](https://ysoktar.github.io/courses/java/) | TR, EN |
+| C++ | [`/cpp/`](https://ysoktar.github.io/courses/cpp/) | TR, EN |
 | Veri Yapıları (BİL 212) | [`/data-structures/`](https://ysoktar.github.io/courses/data-structures/) | TR, EN |
 | Sistem Programlama (BİL 214) | [`/systems-programming/`](https://ysoktar.github.io/courses/systems-programming/) | TR, EN |
 | Algoritma Analizi (BİL 331) | [`/algorithms/`](https://ysoktar.github.io/courses/algorithms/) | TR, EN |
@@ -79,6 +80,7 @@ The shared core, in `site/shared/js`:
 | `ui.js`, `stepper.js` | what its tools are built from: controls, stat tiles, line chart, step-by-step playback |
 | `practice.js`, `glossary.js` | its question generator, mock exams and terms in running text |
 | `../java/`, `css/java.css` | Java programs that run in the page: compiler, machine, editor, exercises ([more](courses/java/README.md#files)) |
+| `code/`, `css/native.css` | editor, colours and the connection to real compilers (Compiler Explorer) for C++ and other languages |
 
 Shared code never imports from a course (a test checks it). `scripts/lib/site.mjs` lists every address of the site; the dev
 server and the build both use it. The build stamps heading ids, typesets the formulas (machine learning and every lecture course), builds the search

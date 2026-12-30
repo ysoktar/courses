@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fonksiyonlar ve başvurular · C++ ile Programlama</title>
+<meta name="description" content="Değerle, &amp; ile ve const &amp; ile geçirmek; aşırı yükleme, varsayılan değer.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="functions">
+<main><div class="content">
+
+<h1>Fonksiyonlar ve başvurular</h1>
+<p class="lead">C++'ta bir fonksiyona verilen her şey, siz başka türlüsünü istemedikçe <strong>kopyalanır</strong>. Bir <code>int</code> için önemsizdir, bir milyon elemanlı bir <code>vector</code> için pahalıdır. Parametrenin yazılışına bakınca çağıranın nesnesinin değişip değişmeyeceğini görebilirsiniz.</p>
+<div class="callout goals"><ul>
+<li>Değerle, & ile ve const & ile geçirme arasında seçim yapmak</li>
+<li>Birden çok sonuç döndürmek</li>
+<li>Aşırı yüklenmiş fonksiyonlardan hangisinin seçileceğini bulmak</li>
+<li>Yerel değişkene başvuru döndürmenin neden yanlış olduğunu açıklamak</li>
+</ul></div>
+<h2 id="pass">Değer ve başvuru</h2>
+<div data-widget="cpp" data-title="Kutu mu, kutunun kopyası mı?" data-steps data-open="steps"><pre>#include &lt;iostream&gt;
+
+void copy(int x) {
+  x += 98;
+  std::cout &lt;&lt; "copy has " &lt;&lt; x &lt;&lt; "\n";
+}
+void change(int&amp; x) {
+  x += 98;
+}
+
+int main() {
+  int a = 1, b = 1;
+  copy(a);
+  change(b);
+  int&amp; other = a;     // a'nın ikinci adı
+  other += 5;
+  std::cout &lt;&lt; a &lt;&lt; " " &lt;&lt; b &lt;&lt; "\n";
+}</pre><pre class="out">copy has 99
+6 99
+</pre><pre class="key" hidden>b787e34ce40e</pre></div>
+<p><strong>Başvuru</strong> (<code>int&amp;</code>), var olan bir nesnenin ikinci adıdır. Tanımlanırken bağlanır, sonra başka bir şeye bağlanamaz ve boş olamaz. Resimde ok olarak görünür; <code>copy</code> içindeki <code>x</code> ise kendi kutusudur.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Parametre</th><th>Ne zaman?</th><th>Örnek</th></tr></thead><tbody><tr><td><code>T x</code></td><td>küçük türler; ya da kopyaya zaten gerek var</td><td><code>int</code>, <code>double</code>, <code>std::string_view</code></td></tr><tr><td><code>const T&amp; x</code></td><td>büyük nesneyi yalnız okumak</td><td><code>const std::vector&lt;int&gt;&amp;</code></td></tr><tr><td><code>T&amp; x</code></td><td>çağıranın nesnesini değiştirmek</td><td><code>void sort_all(std::vector&lt;int&gt;&amp; v)</code></td></tr><tr><td>dönüş değeri</td><td>yeni bir sonuç üretmek; ilk tercih</td><td><code>std::vector&lt;int&gt; sorted(…)</code></td></tr></tbody></table></div>
+<div data-widget="vary" data-title="Bu çağrı olur mu?"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+void show(⟪std::string&amp;¦const std::string&amp;¦std::string⟫ s) {
+  ⟪¦s += "!";⟫
+  std::cout &lt;&lt; s &lt;&lt; "\n";
+}
+int main() {
+  std::string name = "Ada";
+  show(⟪name¦"Grace"⟫);
+  std::cout &lt;&lt; name &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"Ada\nAda\n"},{"ok":1,"out":"Ada\nAda\n"},{"ok":1,"out":"Ada\nAda\n"},{"ok":1,"out":"Ada!\nAda!\n"},{"ok":0,"text":"main.cpp: In function ‘void show(const std::string&)’:\nmain.cpp:5:5: error: no match for ‘operator+=’ (operand types are ‘const std::string’ {aka ‘const std::__cxx11::basic_string\u003cchar>’} and ‘const char [2]’)\n    5 |   s += \"!\";\n      |   ~~^~~~~~\nbits/basic_string.h:1386:7: note: candidate: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>& std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::operator+=(_CharT) [with _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’ (near match)\n 1386 |       operator+=(_CharT __c)\n      |       ^~~~~~~~\nbits/basic_string.h:1386:7: note:   conversion of argument 1 would be ill-formed:\nmain.cpp:5:8: error: invalid conversion from ‘const char*’ to ‘char’ [-fpermissive]\n    5 |   s += \"!\";\n      |        ^~~\n      |        |\n      |        const char*\nbits/basic_string.h:1376:7: note: candidate: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>& std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::operator+=(const _CharT*) [with _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’ (near match)\n 1376 |       operator+=(const _CharT* __s)\n      |       ^~~~~~~~\nbits/basic_string.h:1376:7: note:   passing ‘const std::string*’ {aka ‘const std::__cxx11::basic_string\u003cchar>*’} as ‘this’ argument discards qualifiers\nbits/basic_string.h:1366:7: note: candidate: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>& std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::operator+=(const std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>&) [with _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’ (near match)\n 1366 |       operator+=(const basic_string& __str)\n      |       ^~~~~~~~\nbits/basic_string.h:1366:7: note:   passing ‘const std::string*’ {aka ‘const std::__cxx11::basic_string\u003cchar>*’} as ‘this’ argument discards qualifiers\nbits/basic_string.h:1400:7: note: candidate: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>& std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::operator+=(std::initializer_list\u003c_Tp>) [with _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’\n 1400 |       operator+=(initializer_list\u003c_CharT> __l)\n      |       ^~~~~~~~\nbits/basic_string.h:1400:43: note:   no known conversion for argument 1 from ‘const char [2]’ to ‘std::initializer_list\u003cchar>’\n 1400 |       operator+=(initializer_list\u003c_CharT> __l)\n… (+12)"},{"ok":1,"out":"Ada!\nAda\n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:10:8: error: cannot bind non-const lvalue reference of type ‘std::string&’ {aka ‘std::__cxx11::basic_string\u003cchar>&’} to an rvalue of type ‘std::string’ {aka ‘std::__cxx11::basic_string\u003cchar>’}\n   10 |   show(\"Grace\");\n      |        ^~~~~~~\nbits/basic_string.h:641:7: note:   after user-defined conversion: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::basic_string(const _CharT*, const _Alloc&) [with \u003ctemplate-parameter-2-1> = std::allocator\u003cchar>; _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’\n  641 |       basic_string(const _CharT* __s, const _Alloc& __a = _Alloc())\n      |       ^~~~~~~~~~~~\nmain.cpp:4:24: note:   initializing argument 1 of ‘void show(std::string&)’\n    4 | void show(std::string& s) {\n      |           ~~~~~~~~~~~~~^"},{"ok":1,"out":"Grace\nAda\n"},{"ok":1,"out":"Grace\nAda\n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:10:8: error: cannot bind non-const lvalue reference of type ‘std::string&’ {aka ‘std::__cxx11::basic_string\u003cchar>&’} to an rvalue of type ‘std::string’ {aka ‘std::__cxx11::basic_string\u003cchar>’}\n   10 |   show(\"Grace\");\n      |        ^~~~~~~\nbits/basic_string.h:641:7: note:   after user-defined conversion: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::basic_string(const _CharT*, const _Alloc&) [with \u003ctemplate-parameter-2-1> = std::allocator\u003cchar>; _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’\n  641 |       basic_string(const _CharT* __s, const _Alloc& __a = _Alloc())\n      |       ^~~~~~~~~~~~\nmain.cpp:4:24: note:   initializing argument 1 of ‘void show(std::string&)’\n    4 | void show(std::string& s) {\n      |           ~~~~~~~~~~~~~^"},{"ok":0,"text":"main.cpp: In function ‘void show(const std::string&)’:\nmain.cpp:5:5: error: no match for ‘operator+=’ (operand types are ‘const std::string’ {aka ‘const std::__cxx11::basic_string\u003cchar>’} and ‘const char [2]’)\n    5 |   s += \"!\";\n      |   ~~^~~~~~\nbits/basic_string.h:1386:7: note: candidate: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>& std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::operator+=(_CharT) [with _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’ (near match)\n 1386 |       operator+=(_CharT __c)\n      |       ^~~~~~~~\nbits/basic_string.h:1386:7: note:   conversion of argument 1 would be ill-formed:\nmain.cpp:5:8: error: invalid conversion from ‘const char*’ to ‘char’ [-fpermissive]\n    5 |   s += \"!\";\n      |        ^~~\n      |        |\n      |        const char*\nbits/basic_string.h:1376:7: note: candidate: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>& std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::operator+=(const _CharT*) [with _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’ (near match)\n 1376 |       operator+=(const _CharT* __s)\n      |       ^~~~~~~~\nbits/basic_string.h:1376:7: note:   passing ‘const std::string*’ {aka ‘const std::__cxx11::basic_string\u003cchar>*’} as ‘this’ argument discards qualifiers\nbits/basic_string.h:1366:7: note: candidate: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>& std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::operator+=(const std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>&) [with _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’ (near match)\n 1366 |       operator+=(const basic_string& __str)\n      |       ^~~~~~~~\nbits/basic_string.h:1366:7: note:   passing ‘const std::string*’ {aka ‘const std::__cxx11::basic_string\u003cchar>*’} as ‘this’ argument discards qualifiers\nbits/basic_string.h:1400:7: note: candidate: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>& std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::operator+=(std::initializer_list\u003c_Tp>) [with _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’\n 1400 |       operator+=(initializer_list\u003c_CharT> __l)\n      |       ^~~~~~~~\nbits/basic_string.h:1400:43: note:   no known conversion for argument 1 from ‘const char [2]’ to ‘std::initializer_list\u003cchar>’\n 1400 |       operator+=(initializer_list\u003c_CharT> __l)\n… (+12)"},{"ok":1,"out":"Grace!\nAda\n"}]</script></div>
+<p><code>"Grace"</code> metninden geçici bir <code>std::string</code> yapılır. Geçici bir nesne <code>&amp;</code>'ye bağlanamaz: içine yazılan her şey hemen kaybolurdu. <code>const &amp;</code> yalnız okuyacağına söz verdiği için geçiciyi de kabul eder.</p>
+<h2 id="return">Döndürmek</h2>
+<div data-widget="cpp" data-title="İki sonuç birden"><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+struct Range { int low, high; };
+
+Range range_of(const std::vector&lt;int&gt;&amp; v) {
+  Range r{v.front(), v.front()};
+  for (int x : v) {
+    if (x &lt; r.low) r.low = x;
+    if (x &gt; r.high) r.high = x;
+  }
+  return r;
+}
+int main() {
+  auto [low, high] = range_of({12, 5, 31, 8});
+  std::cout &lt;&lt; low &lt;&lt; " .. " &lt;&lt; high &lt;&lt; "\n";
+}</pre><pre class="out">5 .. 31
+</pre></div>
+<p>Küçük bir <code>struct</code>, <code>std::pair</code>'den daha okunurdur: alanların adı vardır. Büyük bir nesneyi değerle döndürmekten çekinmeyin; derleyici çoğu zaman hiç kopya çıkarmaz (<a href="moving.html#elision">neden, 15. konuda</a>).</p>
+<div class="callout warning" data-label="Yerele başvuru döndürmeyin">
+<p>Fonksiyon bitince yerel değişkenleri de biter. <code>int&amp; f() { int x = 5; return x; }</code> artık var olmayan bir kutunun adını verir. Derleyici uyarır, yine de derler. Başvuru döndürmek, ancak nesne çağrıdan sonra da yaşıyorsa doğrudur: parametre olarak gelen bir nesne ya da sınıfın bir üyesi gibi.</p>
+</div>
+<h2 id="overload">Aşırı yükleme ve varsayılan değer</h2>
+<div data-widget="cpp" data-title="Hangisi çağrılır?" data-predict="5"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+void print(int x) { std::cout &lt;&lt; "int " &lt;&lt; x &lt;&lt; "\n"; }
+void print(double x) { std::cout &lt;&lt; "double " &lt;&lt; x &lt;&lt; "\n"; }
+void print(const std::string&amp; s) { std::cout &lt;&lt; "string " &lt;&lt; s &lt;&lt; "\n"; }
+void line(int n = 3, char c = '-') { std::cout &lt;&lt; std::string(n, c) &lt;&lt; "\n"; }
+
+int main() {
+  print(5);
+  print(2.5);
+  print('A');          // char → ?
+  print("hey");
+  line();
+  line(5, '=');
+}</pre><pre class="out">int 5
+double 2.5
+int 65
+string hey
+---
+=====
+</pre></div>
+<p>Aynı adı taşıyan fonksiyonları parametreleri ayırır; dönüş türü ayırmaz. Derleyici her argümanı en az dönüşümle karşılayan adayı seçer. Sıralama şöyledir: <strong>tam uyum</strong>, sonra <strong>yükselme</strong> (<code>char</code> → <code>int</code>), sonra <strong>dönüşüm</strong> (<code>int</code> → <code>double</code>), en son sizin yazdığınız dönüşümler. En iyi aday tek değilse çağrı <em>belirsizdir</em> ve derlenmez. Örneğin <code>print(5L)</code>: <code>long</code> hem <code>int</code>'e hem <code>double</code>'a aynı uzaklıktadır.</p>
+<p>Varsayılan değerler sağdan başlayarak verilir ve bildirimde bir kez yazılır.</p>
+<h2 id="stack">Çağrı yığını ve özyineleme</h2>
+<div data-widget="cpp" data-title="Kendini çağıran fonksiyon" data-steps><pre>#include &lt;iostream&gt;
+
+int power(int base, int n) {
+  if (n == 0) return 1;
+  int half = power(base, n / 2);
+  int square = half * half;
+  return n % 2 ? square * base : square;
+}
+int main() {
+  int r = power(3, 5);
+  std::cout &lt;&lt; r &lt;&lt; "\n";
+}</pre><pre class="out">243
+</pre><pre class="key" hidden>f6e30e040f30</pre></div>
+<p>Her çağrı yığında kendi çerçevesini alır; <code>n</code>'in dört ayrı kutusu vardır. Son çağrı bitince çerçeveler ters sırayla kalkar. Üs her adımda yarılandığı için <code>power(3, 1000)</code> bile yalnız 11 çağrı ister (sonuç <code>int</code>'e sığmaz, o ayrı).</p>
+<div class="quiz" data-answer="2">
+<p>Bir milyon kelimelik listede en uzun kelimeyi bulan fonksiyonun parametresi nasıl olmalı?</p>
+<ol>
+<li data-why="Her çağrıda bir milyon metin kopyalanır."><code>std::vector&lt;std::string&gt; words</code></li>
+<li><code>const std::vector&lt;std::string&gt;&amp; words</code></li>
+<li data-why="Çalışır, ama “değiştirebilirim” der ve const bir listeyi kabul etmez."><code>std::vector&lt;std::string&gt;&amp; words</code></li>
+<li data-why="Bu tek bir metin."><code>std::string words</code></li>
+</ol>
+<div class="explain">Yalnız okunacak büyük nesne: <code>const &amp;</code>.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Şu dört fonksiyonun imzasını yazın ve her parametrenin neden öyle alındığını söyleyin: (a) metindeki sesli harfleri sayan, (b) vektördeki değerleri iki katına çıkaran, (c) iki sayının bölümünü ve kalanını birlikte veren, (d) 10 MB'lık bir resmin ortalama parlaklığını bulan.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">int</i> <i class="j-m">vowels</i>(std::<i class="j-t">string_view</i> text);                   <i class="j-c">// a</i></span><span class="jl"><i class="j-t">void</i> <i class="j-m">double_all</i>(std::<i class="j-t">vector</i>&lt;<i class="j-t">int</i>&gt;&amp; v);                <i class="j-c">// b</i></span><span class="jl"><i class="j-k">struct</i> Division { <i class="j-t">int</i> quotient, remainder; };</span><span class="jl">Division <i class="j-m">divide</i>(<i class="j-t">int</i> a, <i class="j-t">int</i> b);                       <i class="j-c">// c</i></span><span class="jl"><i class="j-t">double</i> <i class="j-m">brightness</i>(<i class="j-k">const</i> Image&amp; picture);             <i class="j-c">// d</i></span></code></pre>
+<ul><li>(a) Yalnız okur; <code>string_view</code> hem <code>std::string</code>'i hem <code>"abc"</code>'yi kopyasız alır.</li><li>(b) Çağıranın vektörü değişecek: <code>&amp;</code>. İşi adından belli olmalı, çünkü çağrıda görünmez.</li><li>(c) Küçük değerler kopyayla; iki sonuç için adları olan bir <code>struct</code>, <code>int&amp;</code> çıktı parametresinden okunurdur.</li><li>(d) <code>const &amp;</code>: 10 MB kopyalanmaz, değiştirilmeyeceği de imzada yazar.</li></ul>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p><code>std::string&amp; greeting() { std::string s = "hello"; return s; }</code> derlenir ve bazen çalışıyor görünür. Neyi yanlış yapıyor? İki farklı düzeltme yazın ve hangisini seçeceğinizi söyleyin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p><code>s</code> fonksiyon bitince yıkılır; dönen başvuru ölü bir nesneyi gösterir ve okumak tanımsız davranıştır. <code>g++</code> bunu <code>-Wreturn-local-addr</code> ile uyarır.</p>
+<p>(1) Değerle döndürmek: <code>std::string greeting()</code>. Kopya da yapılmaz, sonuç doğrudan çağıranın değişkeninde kurulur. (2) <code>static const std::string s = "hello";</code> ile <code>const std::string&amp;</code> döndürmek. Birincisini seçin; ikincisi ancak nesne gerçekten bir kez kurulup hep yaşayacaksa anlamlıdır.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

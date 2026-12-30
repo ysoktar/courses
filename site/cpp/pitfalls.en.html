@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Undefined behaviour · Programming in C++</title>
+<meta name="description" content="Dangling references, out of bounds, double delete; catching them with sanitizers.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pitfalls">
+<main><div class="content">
+
+<h1>Undefined behaviour and hunting bugs</h1>
+<p class="lead">Java throws an exception when you leave an array. C++ promises nothing: the program may crash, print a wrong number, or work for years and break after an update. This is called <strong>undefined behaviour</strong>. Fortunately there are tools that catch it, and using them takes a single option.</p>
+<div class="callout goals"><ul>
+<li>recognise the most common kinds of undefined behaviour</li>
+<li>explain why the compiler takes advantage of it</li>
+<li>use the address and undefined sanitizers</li>
+<li>look for a bug systematically</li>
+</ul></div>
+<h2 id="zoo">The usual suspects</h2>
+<div data-widget="vary" data-title="What happens in each?" data-sub="Each was compiled with the sanitizers: -fsanitize=address,undefined" data-flags="-fsanitize=address,undefined -g -Wno-unused-variable"><pre>#include &lt;iostream&gt;
+#include &lt;limits&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v{1, 2, 3};
+  int big = std::numeric_limits&lt;int&gt;::max(), zero = 0;
+  int* p = nullptr;
+  int* gone = new int{4};
+  delete gone;
+  std::cout &lt;&lt; ⟪v[7]¦big + 1¦*p¦*gone¦5 / zero¦(1 &lt;&lt; (32 + zero))⟫ &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"","err":"ERROR: AddressSanitizer: heap-buffer-overflow on address 0x… at pc 0x… bp 0x… sp 0x…\nREAD of size 4 at 0x… thread T0\n    #0 0x… in main main.cpp:11\n0x… is located 16 bytes after 12-byte region [0x…,0x…)\nallocated by thread T0 here:\n    #7 0x… in main main.cpp:6","code":1},{"ok":1,"out":"-2147483648\n","err":"main.cpp:11:27: runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'"},{"ok":1,"out":"","err":"main.cpp:11:22: runtime error: load of null pointer of type 'int'\nAddressSanitizer:DEADLYSIGNAL\nERROR: AddressSanitizer: SEGV on unknown address 0x… (pc 0x… bp 0x… sp 0x… T0)\nThe signal is caused by a READ memory access.\nHint: address points to the zero page.\n    #0 0x… in main main.cpp:11\nAddressSanitizer can not provide additional info.","code":1},{"ok":1,"out":"","err":"ERROR: AddressSanitizer: heap-use-after-free on address 0x… at pc 0x… bp 0x… sp 0x…\nREAD of size 4 at 0x… thread T0\n    #0 0x… in main main.cpp:11\n0x… is located 0 bytes inside of 4-byte region [0x…,0x…)\nfreed by thread T0 here:\n    #1 0x… in main main.cpp:10\npreviously allocated by thread T0 here:\n    #1 0x… in main main.cpp:9","code":1},{"ok":1,"out":"","err":"main.cpp:11:18: runtime error: division by zero\nAddressSanitizer:DEADLYSIGNAL\nERROR: AddressSanitizer: FPE on unknown address 0x… (pc 0x… bp 0x… sp 0x… T0)\n    #0 0x… in main main.cpp:11\nAddressSanitizer can not provide additional info.","code":1},{"ok":1,"out":"1\n","err":"main.cpp:11:19: runtime error: shift exponent 32 is too large for 32-bit type 'int'"}]</script></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Mistake</th><th>How does it usually happen?</th><th>Prevention</th></tr></thead><tbody><tr><td>out of bounds</td><td>a loop that ends with <code>&lt;=</code></td><td><code>for (auto&amp; x : v)</code>, <code>at()</code></td></tr><tr><td>uninitialised variable</td><td><code>int n;</code></td><td><code>int n = 0;</code></td></tr><tr><td>dangling pointer or reference</td><td>returning a reference to a local; a growing <code>vector</code></td><td>return by value, keep an index</td></tr><tr><td>following <code>nullptr</code></td><td>not checking for “not found”</td><td><code>if (p)</code> first</td></tr><tr><td>signed overflow</td><td>a large sum or product</td><td><code>long long</code></td></tr><tr><td>deleting twice</td><td>a bare pointer with two owners</td><td><code>std::unique_ptr</code></td></tr><tr><td>data race</td><td>two threads, one variable</td><td><a href="threads.en.html"><code>std::mutex</code></a></td></tr></tbody></table></div>
+<h2 id="why">Why does the compiler not help?</h2>
+<div data-widget="vary" data-title="One program, two builds" data-sub="What you choose is how the function is compiled"><pre>#include &lt;iostream&gt;
+#include &lt;limits&gt;
+
+⟪__attribute__((optimize("O0")))¦__attribute__((optimize("O2")))⟫
+bool grows(int x) {
+  int next = x + 1;
+  return next &gt; x;
+}
+
+int main() {
+  std::cout &lt;&lt; std::boolalpha &lt;&lt; grows(std::numeric_limits&lt;int&gt;::max()) &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"false\n"},{"ok":1,"out":"true\n"}]</script></div>
+<p>The rule says “signed numbers do not overflow”. The compiler relies on it: without overflow <code>next &gt; x</code> is always true, so there is no need even to add. If your program breaks the rule, two builds give two answers. That is why “it works on my machine” proves nothing in C++. <code>g++</code> does not toss a coin; you expected something that nobody promised.</p>
+<h2 id="sanitizers">The sanitizers</h2>
+<div data-widget="cpp" data-title="No warning, but a bug" data-crashes data-flags="-fsanitize=address,undefined -g -Wno-unused-variable"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;string_view&gt;
+
+std::string_view first_word(const std::string&amp; s) {
+  std::string word = s.substr(0, s.find(' '));
+  std::string_view result = word;
+  return result;                       // word dies here
+}
+int main() {
+  std::string s = "international competition";
+  std::cout &lt;&lt; first_word(s) &lt;&lt; "\n";
+}</pre><pre class="out" data-code="1"></pre><pre class="err">ERROR: AddressSanitizer: stack-use-after-return on address 0x… at pc 0x… bp 0x… sp 0x…
+READ of size 13 at 0x… thread T0
+    #3 0x… in main main.cpp:12
+Address 0x… is located in stack of thread T0 at offset 80 in frame
+  This frame has 2 object(s):
+    [32, 48) 'result' (line 7)
+    [64, 96) 'word' (line 6) &lt;== Memory access at offset 80 is inside this variable</pre></div>
+<pre class="jcode" tabindex="0"><code><span class="jl">$ g++ -std=c++20 -Wall -Wextra -g -fsanitize=address,undefined main.cpp &amp;&amp; ./a.out</span></code></pre>
+<ul><li><strong>address</strong>: out of bounds, deleted memory, deleting twice, leaks.</li><li><strong>undefined</strong>: overflow, <code>nullptr</code>, division by zero, bad shifts.</li><li><strong>thread</strong>: data races; it cannot be combined with the others.</li></ul>
+<p>Read the report from the top: the first line says <em>what</em> happened, the line <code>#0</code> says <em>where</em>, and the parts “freed by” and “allocated by” say who took and returned the memory. The program becomes about half as fast; keep them on while developing and in tests, and switch them off for release.</p>
+<h2 id="assert">Writing assumptions with assert</h2>
+<div data-widget="cpp" data-title="Catch wrong use early" data-crashes><pre>#include &lt;cassert&gt;
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+double mean(const std::vector&lt;double&gt;&amp; v) {
+  assert(!v.empty() &amp;&amp; "mean of nothing");
+  double s = 0;
+  for (double x : v) s += x;
+  return s / v.size();
+}
+int main() {
+  std::cout &lt;&lt; mean({2, 4}) &lt;&lt; "\n";
+  std::cout &lt;&lt; mean({}) &lt;&lt; "\n";
+}</pre><pre class="out" data-code="134"></pre><pre class="err">a.out: main.cpp:6: double mean(const std::vector&lt;double&gt;&amp;): Assertion `!v.empty() &amp;&amp; "mean of nothing"' failed.
+</pre></div>
+<p><code>assert</code> says “this has to be true here, or else the program is wrong”. Compiled with <code>-DNDEBUG</code> it disappears altogether, so never put code that does real work inside, and do not check the user's input with it.</p>
+<h2 id="hunt">How to hunt a bug</h2>
+<ol><li><strong>Make it repeatable.</strong> Find the shortest input that shows the bug every time.</li><li><strong>Switch on warnings and sanitizers.</strong> Most memory bugs end here.</li><li><strong>Divide by two.</strong> Look at a value in the middle: if it is right, the bug comes after it, otherwise before.</li><li><strong>Write down an assumption, then look.</strong> “Here <code>n</code> should be 3.” Check it in a debugger (<code>gdb ./a.out</code>: <code>break 12</code>, <code>run</code>, <code>print n</code>, <code>next</code>) or with <code>std::cerr</code>.</li><li><strong>Do not call it finished until you can explain it</strong>, and turn the input into a <a href="design.en.html">test</a>.</li></ol>
+<div class="quiz" data-answer="2">
+<p>A program gives the right result with <code>-O0</code> and a wrong one with <code>-O2</code>. What is the most likely cause?</p>
+<ol>
+<li data-why="It happens, but very rarely.">A bug in the compiler</li>
+<li>Undefined behaviour in the program</li>
+<li data-why="Never for integers, and for floating point it follows the standard."><code>-O2</code> rounds calculations</li>
+<li data-why="That hides the symptom and leaves the cause.">One should not use <code>-O2</code></li>
+</ol>
+<div class="explain">Optimising does not change the result of a program that follows the rules. Try again with <code>-fsanitize=address,undefined</code>.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>Read the report: what happened and in which line, where was the memory allocated and where deleted? Write the shortest program that would produce it.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">ERROR: AddressSanitizer: heap-use-after-free on address 0x… </span><span class="jl">READ of size 4 at 0x… thread T0</span><span class="jl">    #0 in main main.cpp:9</span><span class="jl">freed by thread T0 here:</span><span class="jl">    #1 in main main.cpp:8</span><span class="jl">previously allocated by thread T0 here:</span><span class="jl">    #1 in main main.cpp:6</span></code></pre>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>In line 9 four bytes (probably an <code>int</code>) were read, but this memory had been deleted in line 8; it was allocated in line 6. The interesting line is 8: why was it deleted so early, or why is it still used?</p>
+<pre class="jcode numbered" tabindex="0"><code><span class="jl"><i class="j-a">#include &lt;iostream&gt;</i></span><span class="jl">​</span><span class="jl"><i class="j-t">int</i> <i class="j-m">main</i>() {</span><span class="jl">  <i class="j-c">// ...</i></span><span class="jl">​</span><span class="jl">  <i class="j-t">int</i>* p = <i class="j-k">new</i> <i class="j-t">int</i>{<i class="j-n">5</i>};</span><span class="jl">  <i class="j-t">int</i>* q = p;</span><span class="jl">  <i class="j-k">delete</i> p;</span><span class="jl">  std::cout &lt;&lt; *q &lt;&lt; <i class="j-s">"\n"</i>;</span><span class="jl">}</span></code></pre>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Somebody says: “Undefined behaviour just gives a random value.” Explain with an example why this is wrong.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The compiler transforms the code on the assumption that undefined behaviour never happens, and more than that one line is affected. Example: <code>int v = *p; if (!p) return; use(v);</code>. If <code>*p</code> is legal, <code>p</code> cannot be null, so the check is superfluous and may be removed. The protection you wrote vanishes from the program.</p>
+<p>The consequence: the failure may show before the undefined line or long after it, may change with the optimisation level, and may never appear in a test. So look for the cause and not the symptom, and switch the sanitizers on.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

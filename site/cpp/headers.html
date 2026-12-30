@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dosyalara bölmek · C++ ile Programlama</title>
+<meta name="description" content="Başlık ve kaynak dosyası, bağlayıcı hataları, ad alanları, static, modüller.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="headers">
+<main><div class="content">
+
+<h1>Birden çok dosya</h1>
+<p class="lead">Derleyici her <code>.cpp</code> dosyasını tek başına çevirir; ötekileri görmez. Bir fonksiyonu başka dosyada kullanabilmesi için biçimini bilmesi yeter. Bu bilgi <strong>başlık dosyasında</strong> durur, gövdeyi ise en sonda <strong>bağlayıcı</strong> bulur.</p>
+<div class="callout goals"><ul>
+<li>Bildirimi tanımdan ayırmak</li>
+<li>Programı .h ve .cpp dosyalarına bölmek</li>
+<li>undefined reference ve multiple definition hatalarını gidermek</li>
+<li>Ad alanı kullanmak</li>
+</ul></div>
+<h2 id="split">Üç dosyalı program</h2>
+<div data-widget="cpp" data-title="Alan hesabı"><pre>--- main.cpp
+#include &lt;iostream&gt;
+#include "area.h"
+
+int main() {
+  std::cout &lt;&lt; area::rectangle(3, 4) &lt;&lt; "\n";
+  std::cout &lt;&lt; area::circle(1) &lt;&lt; "\n";
+}
+--- area.h
+#pragma once
+namespace area {
+inline constexpr double pi = 3.14159265358979;
+double rectangle(double a, double b);   // bildirim: yalnız biçimi
+double circle(double r);
+}
+--- area.cpp
+#include "area.h"
+namespace area {
+double rectangle(double a, double b) { return a * b; }   // tanım
+double circle(double r) { return pi * r * r; }
+}</pre><pre class="out">12
+3.14159
+</pre></div>
+<pre class="jcode" tabindex="0"><code><span class="jl">$ g++ -std=c++20 -Wall main.cpp area.cpp -o area</span></code></pre>
+<figure class="draw">
+<svg viewBox="0 0 600 190" role="img" aria-label="Her .cpp ayrı derlenir"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"><rect x="20" y="15" width="110" height="36" rx="8"/><rect x="20" y="137" width="110" height="36" rx="8"/><rect x="290" y="15" width="90" height="36" rx="8"/><rect x="290" y="137" width="90" height="36" rx="8"/></g><rect x="20" y="76" width="110" height="36" rx="8" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="5 3"/><g fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.6"><rect x="480" y="76" width="100" height="36" rx="8"/></g><g fill="none" stroke="var(--text-2)" stroke-width="1.7"><path d="M130 33H284M130 155H284M380 33C430 33 430 88 474 92M380 155C430 155 430 100 474 96"/><path d="M75 76V57M75 112V131" stroke-dasharray="4 3"/></g><g fill="var(--text-2)"><path d="M284 28l8 5-8 5zM284 150l8 5-8 5zM472 87l9 6-9 5zM70 58l5-8 5 8zM70 130l5 8 5-8z"/></g><g font-family="var(--mono)" font-size="13" text-anchor="middle"><text x="75" y="38">main.cpp</text><text x="75" y="99">area.h</text><text x="75" y="160">area.cpp</text><text x="335" y="38">main.o</text><text x="335" y="160">area.o</text><text x="530" y="99">area</text></g><g font-size="12.500" fill="var(--text-2)" text-anchor="middle"><text x="208" y="25">derle</text><text x="208" y="147">derle</text><text x="118" y="68" text-anchor="start">#include</text><text x="118" y="128" text-anchor="start">#include</text><text x="420" y="99">bağla</text></g></svg>
+<figcaption>İki derleme birbirini görmez; ortak olan yalnız başlıktır.</figcaption>
+</figure>
+<ul><li><code>#include</code>, dosyanın metnini olduğu yere yapıştırır. <code>&lt;…&gt;</code> kütüphanede, <code>"…"</code> önce kendi dizininizde arar.</li><li><code>#pragma once</code>, aynı başlığın bir <code>.cpp</code>'ye iki kez girmesini önler. Eski kodda aynı işi <code>#ifndef AREA_H</code> … <code>#endif</code> görür.</li><li><code>area.cpp</code> kendi başlığını da ekler; böylece bildirim ile tanım uyuşmazsa derleyici fark eder.</li></ul>
+<h2 id="what">Hangi dosyaya ne?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Başlığa (.h)</th><th>Kaynağa (.cpp)</th></tr></thead><tbody><tr><td>fonksiyon bildirimleri</td><td>fonksiyon gövdeleri</td></tr><tr><td>sınıfların kendisi (üyeleriyle)</td><td>metotların uzun gövdeleri</td></tr><tr><td><a href="function-templates.html">şablonlar</a>, <code>inline</code> ve <code>constexpr</code> fonksiyonlar</td><td>yalnız burada kullanılan yardımcılar (adsız ad alanında)</td></tr></tbody></table></div>
+<p>Başlıkta <code>using namespace std;</code> yazmayın: o başlığı ekleyen herkesin adlarına karışırsınız.</p>
+<h2 id="link">Bağlayıcı hataları</h2>
+<div data-widget="cpp" data-title="Söz verilmiş, yazılmamış" data-fails><pre>--- main.cpp
+#include &lt;iostream&gt;
+#include "tax.h"
+
+int main() { std::cout &lt;&lt; with_tax(100) &lt;&lt; "\n"; }
+--- tax.h
+#pragma once
+double with_tax(double price);
+--- tax.cpp
+#include "tax.h"
+double with_tax(float price) { return price * 1.2; }</pre><pre class="said">ld: in function `main':
+main.cpp:(.text+0x15): undefined reference to `with_tax(double)'
+collect2: error: ld returned 1 exit status</pre></div>
+<p>İki dosya da tek başına doğru: <code>main.cpp</code> bildirime güvenir, <code>tax.cpp</code> ise <code>float</code> alan <strong>başka</strong> bir fonksiyon tanımlar. Uyuşmazlığı ancak bağlayıcı görür. <code>undefined reference</code> görünce şunlara bakın: tanım yazıldı mı, parametreleri aynı mı, o <code>.cpp</code> komutta var mı?</p>
+<div data-widget="vary" data-title="Tanım başlıkta olursa"><pre>--- main.cpp
+#include &lt;iostream&gt;
+#include "twice.h"
+int six();
+
+int main() { std::cout &lt;&lt; twice(5) + six() &lt;&lt; "\n"; }
+--- twice.h
+#pragma once
+⟪int¦inline int⟫ twice(int x) { return 2 * x; }
+--- other.cpp
+#include "twice.h"
+int six() { return twice(3); }</pre><script type="application/json">[{"ok":0,"text":"ld: in function `twice(int)':\nother.cpp:(.text+0x0): multiple definition of `twice(int)'; main.o:main.cpp:(.text+0x0): first defined here\ncollect2: error: ld returned 1 exit status"},{"ok":1,"out":"16\n"}]</script></div>
+<p>Başlık iki <code>.cpp</code>'ye girince <code>twice</code> iki kez tanımlanmış olur ve bağlayıcı <code>multiple definition</code> der. <code>#pragma once</code> bunu önlemez; o yalnız <em>tek bir</em> <code>.cpp</code>'nin içindeki tekrarla ilgilenir. <strong>Tek tanım kuralı</strong> şudur: her şeyin bütün programda bir tanımı olur. <code>inline</code>, “hepsi aynı, birini seç” demektir.</p>
+<h2 id="make">Büyüyen program</h2>
+<p>Her değişiklikte bütün dosyaları yeniden derlemek gerekmez. <code>g++ -c area.cpp</code> yalnız <code>area.o</code> üretir; değişmeyen <code>.o</code> dosyaları yeniden kullanılır. Hangisinin yeniden derleneceğine <code>make</code> ya da CMake gibi bir araç karar verir. Küçük bir proje için <code>CMakeLists.txt</code> şöyledir:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">cmake_minimum_required(VERSION 3.20)</span><span class="jl">project(area CXX)</span><span class="jl">set(CMAKE_CXX_STANDARD 20)</span><span class="jl">add_executable(area main.cpp area.cpp)</span><span class="jl">target_compile_options(area PRIVATE -Wall -Wextra)</span></code></pre>
+<p>Başlık değişirse onu ekleyen bütün <code>.cpp</code>'ler yeniden derlenir. Bu yüzden başlığa yalnız gerekeni koyun. C++20 bunun yerine geçecek <strong>modülleri</strong> de getirdi (<code>export module area;</code> … <code>import area;</code>): başlık metin olarak yapıştırılmaz, bir kez derlenir. Araçların desteği hâlâ olgunlaşıyor, o yüzden bu derste başlıkları kullanıyoruz.</p>
+<div class="quiz" data-answer="3">
+<p><code>main.cpp</code> derleniyor ama bağlarken <code>undefined reference to `area::circle(double)'</code> çıkıyor. Komut: <code>g++ main.cpp -o area</code>. Sorun nedir?</p>
+<ol>
+<li data-why="O zaman derleyici “was not declared” derdi."><code>#include "area.h"</code> eksik</li>
+<li data-why="Bu yalnız iki kez eklenince sorun olur."><code>#pragma once</code> eksik</li>
+<li><code>area.cpp</code> komutta yok</li>
+<li data-why="Bağlayıcının aradığı <code>circle</code>."><code>pi</code> const değil</li>
+</ol>
+<div class="explain">Bildirim bulundu, gövde bulunamadı: gövdenin olduğu dosyayı ekleyin.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>İki bağlayıcı hatası: (1) <code>undefined reference to 'area(double)'</code>, (2) <code>multiple definition of 'area(double)'</code>. Her biri için onu doğuran en küçük iki dosyayı ve düzeltmeyi yazın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">(1) main.cpp: double area(double); int main() { area(1); }</span><span class="jl">    area.cpp: double area(int r) { return 3.14 * r * r; }</span><span class="jl">(2) area.h:   double area(double r) { return 3.14 * r * r; }</span><span class="jl">    main.cpp, util.cpp: #include "area.h"</span></code></pre>
+<p>(1) Bildirilen <code>area(double)</code>'ın gövdesi yok; <code>area(int)</code> başka bir fonksiyondur. İmzaları eşitleyin. Başlığı <code>area.cpp</code>'de de <code>#include</code> etmek bu tür uyuşmazlığı erken gösterir. Aynı hata <code>area.cpp</code>'yi <code>g++</code> satırına yazmayı unutunca da çıkar. (2) Gövde iki dosyaya kopyalanmış. Başlıkta yalnız bildirimi bırakın ya da <code>inline</code> yazın. <code>#pragma once</code> bunu çözmez: o yalnız <em>bir</em> dosya içindeki tekrarı önler.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>600 satırlık tek bir <code>main.cpp</code> var: bir <code>Matrix</code> sınıfı, dosyadan okuma fonksiyonları, bir şablon ve <code>main</code>. Dosyalara nasıl bölersiniz? Her dosyada ne durur, hangisi hangisini alır?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">matrix.h     class Matrix { … };            (bildirimler)</span><span class="jl">matrix.cpp   #include "matrix.h"            gövdeler</span><span class="jl">input.h      #include "matrix.h"            Matrix read_matrix(std::istream&amp;);</span><span class="jl">input.cpp    #include "input.h", &lt;fstream&gt;  gövdeler</span><span class="jl">clamp.h      template &lt;typename T&gt; …        gövdesiyle</span><span class="jl">main.cpp     #include "input.h", "clamp.h"</span></code></pre>
+<p>Ölçü: birlikte değişen şeyler birlikte dursun. Başlık yalnız kendisinin gerek duyduğunu alır ve tek başına derlenebilir olmalıdır. Başlığa <code>using namespace std;</code> yazmayın: onu alan her dosyaya bulaşır. Kazanç: <code>matrix.cpp</code> değişince yalnız o derlenir.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

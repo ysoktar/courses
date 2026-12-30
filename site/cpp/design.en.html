@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design and testing · Programming in C++</title>
+<meta name="description" content="The SOLID principles, composition over inheritance, unit tests, readable code.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="design">
+<main><div class="content">
+
+<h1>Design and tests</h1>
+<p class="lead">Knowing the rules of the language is not enough to write a good program. In this topic we take a bad class that works and repair it step by step: we separate its responsibilities, hand its dependencies in from outside and show with tests that it is right.</p>
+<div class="callout goals"><ul>
+<li>see how many jobs a class has</li>
+<li>prefer composition to inheritance and say why</li>
+<li>hand a dependency in from outside</li>
+<li>write unit tests and choose the edge cases</li>
+</ul></div>
+<h2 id="bad">A class with too many jobs</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> Report {</span><span class="jl"><i class="j-k">public</i>:</span><span class="jl">  <i class="j-t">void</i> <i class="j-m">run</i>() {</span><span class="jl">    std::<i class="j-t">ifstream</i> <i class="j-m">in</i>(<i class="j-s">"sales.txt"</i>);                 <i class="j-c">// 1. it reads</i></span><span class="jl">    <i class="j-t">double</i> x, sum = <i class="j-n">0</i>; <i class="j-t">int</i> n = <i class="j-n">0</i>;</span><span class="jl">    <i class="j-k">while</i> (in &gt;&gt; x) { sum += x; ++n; }             <i class="j-c">// 2. it calculates</i></span><span class="jl">    std::time_t now = std::<i class="j-m">time</i>(<i class="j-k">nullptr</i>);          <i class="j-c">// 3. it looks at the clock</i></span><span class="jl">    std::cout &lt;&lt; std::<i class="j-m">ctime</i>(&amp;now) &lt;&lt; sum / n;      <i class="j-c">// 4. it prints</i></span><span class="jl">  }</span><span class="jl">};</span></code></pre>
+<p>Some questions: what happens with an empty file? How do we check that the mean is right? What if the data come from the network? We cannot answer any of them, because four jobs sit in one function and are glued to the outside world (file, clock, screen). If you say “and” while describing a class, think of splitting it.</p>
+<h2 id="better">The same, separated</h2>
+<div data-widget="cpp" data-title="The calculation knows nothing of the world"><pre>#include &lt;iostream&gt;
+#include &lt;optional&gt;
+#include &lt;sstream&gt;
+#include &lt;vector&gt;
+
+std::vector&lt;double&gt; read_numbers(std::istream&amp; in) {   // a file, a text…
+  std::vector&lt;double&gt; v;
+  for (double x; in &gt;&gt; x;) v.push_back(x);
+  return v;
+}
+std::optional&lt;double&gt; mean(const std::vector&lt;double&gt;&amp; v) {
+  if (v.empty()) return std::nullopt;             // the question is answered now
+  double sum = 0;
+  for (double x : v) sum += x;
+  return sum / v.size();
+}
+void print_report(std::ostream&amp; out, std::optional&lt;double&gt; m) {
+  if (m) out &lt;&lt; "mean " &lt;&lt; *m &lt;&lt; "\n";
+  else out &lt;&lt; "no sales\n";
+}
+int main() {
+  std::istringstream some("10 20 60"), none("");
+  print_report(std::cout, mean(read_numbers(some)));
+  print_report(std::cout, mean(read_numbers(none)));
+}</pre><pre class="out">mean 30
+no sales
+</pre></div>
+<p><code>mean</code> is now a function that works on numbers only: all its input is in the parameters and all its results are in the return value. Testing such a function takes one line. The outside world stays in a thin layer at the edge of the program.</p>
+<h2 id="compose">Composition, and parts handed in</h2>
+<div data-widget="cpp" data-title="A player whose behaviour can be replaced"><pre>#include &lt;functional&gt;
+#include &lt;iostream&gt;
+#include &lt;utility&gt;
+
+class Player {
+public:
+  using Strategy = std::function&lt;int(int stones)&gt;;
+  explicit Player(Strategy s) : choose_{std::move(s)} {}
+  int move(int stones) const { return choose_(stones); }
+private:
+  Strategy choose_;                              // has a, not is a
+};
+int main() {
+  Player careful{[](int) { return 1; }};
+  Player clever{[](int stones) { return stones % 4 == 0 ? 1 : stones % 4; }};
+  std::cout &lt;&lt; careful.move(10) &lt;&lt; " " &lt;&lt; clever.move(10) &lt;&lt; "\n";
+}</pre><pre class="out">1 2
+</pre></div>
+<p>We could have written a subclass for each strategy (<code>CarefulPlayer</code>, <code>CleverPlayer</code>). But when “fast or slow” is added, the classes multiply: 2 × 2, then 3 × 2 × 2. With composition the parts add up. Handing a dependency in through the constructor has a second gain in tests: instead of the real clock you can pass one that always says 12:00.</p>
+<h2 id="tests">Unit tests</h2>
+<div data-widget="cpp" data-title="Tests without a library" data-any data-crashes><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+int failed = 0;
+#define CHECK_EQ(got, want)                                                   \
+  do {                                                                        \
+    auto g = (got); decltype(g) w = (want);                                   \
+    if (g != w) { ++failed; std::cout &lt;&lt; "line " &lt;&lt; __LINE__ &lt;&lt; ": " #got      \
+                  " is " &lt;&lt; g &lt;&lt; ", not " &lt;&lt; w &lt;&lt; "\n"; }                     \
+  } while (false)
+
+std::string roman(int n) {
+  std::string s;
+  for (auto [v, r] : {std::pair{10, "X"}, {9, "IX"}, {5, "V"}, {1, "I"}})
+    while (n &gt;= v) { s += r; n -= v; }
+  return s;
+}
+int main() {
+  CHECK_EQ(roman(1), "I");
+  CHECK_EQ(roman(9), "IX");
+  CHECK_EQ(roman(27), "XXVII");
+  CHECK_EQ(roman(4), "IV");
+  std::cout &lt;&lt; failed &lt;&lt; " failed\n";
+  return failed &gt; 0;
+}</pre><pre class="out" data-code="1">line 22: roman(4) is IIII, not IV
+1 failed
+</pre></div>
+<p>The test for 4 found the bug: <code>{4, "IV"}</code> is missing from the list. Add it and run again. A real project uses a library such as GoogleTest or Catch2 instead of this macro, but the idea is the same. What should you test?</p>
+<ul><li><strong>Edges</strong>: empty, a single element, first, last, the largest value.</li><li><strong>Where the rule changes</strong>: 3 and 4, 8 and 9.</li><li><strong>Bad input</strong>: decide what should happen, then test it.</li><li><strong>Every bug you find</strong>: first write a test that fails, then repair. The bug cannot creep back unnoticed.</li></ul>
+<h2 id="checklist">Ten questions for your own code</h2>
+<ol><li>Does it compile without warnings and pass the sanitizers?</li><li>Is there any bare <code>new</code> or <code>delete</code>?</li><li>Is every variable initialised where it is defined?</li><li>Is everything that does not change <code>const</code>?</li><li>Do large objects travel by <code>const &amp;</code>?</li><li>Does every class have one job and a written invariant?</li><li>Does the name of a function say what it does?</li><li>Could a library algorithm replace this loop?</li><li>Is it clear what happens in case of an error?</li><li>Are there tests for the edge cases?</li></ol>
+<div class="quiz" data-answer="2">
+<p>The test of a class <code>Timer</code> sometimes passes and sometimes fails. Inside, it calls <code>std::chrono::steady_clock::now()</code>. What is the best repair?</p>
+<ol>
+<li data-why="That hides the problem.">Run the test three times and accept one pass</li>
+<li data-why="That leaves the code untested.">Delete the test</li>
+<li>Hand the clock in as a function through the constructor and use one with fixed values in the test</li>
+<li data-why="It gets slower, and the uncertainty remains.">Add a <code>sleep</code> to the test</li>
+</ol>
+<div class="explain">The trouble is a hidden dependency, the clock. Once it is handed in, the test sees the same input every time.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>List the problems of this class, then redesign it by writing class declarations only. Which part can you test without a database?</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> OrderManager {</span><span class="jl"><i class="j-k">public</i>:</span><span class="jl">  <i class="j-t">void</i> <i class="j-m">process</i>(<i class="j-t">int</i> id) {</span><span class="jl">    MySql <i class="j-m">db</i>(<i class="j-s">"prod-server"</i>);</span><span class="jl">    <i class="j-t">auto</i> rows = db.<i class="j-m">query</i>(<i class="j-s">"select * from items where order_id = "</i> + std::<i class="j-m">to_string</i>(id));</span><span class="jl">    <i class="j-t">double</i> t = <i class="j-n">0</i>;</span><span class="jl">    <i class="j-k">for</i> (<i class="j-t">auto</i>&amp; r : rows) t += r.price * (r.kind == <i class="j-n">2</i> ? <i class="j-n">1.2</i> : <i class="j-n">1.0</i>);</span><span class="jl">    <i class="j-m">SmtpClient</i>(<i class="j-s">"mail"</i>).<i class="j-m">send</i>(<i class="j-s">"Total: "</i> + std::<i class="j-m">to_string</i>(t));</span><span class="jl">  }</span><span class="jl">};</span></code></pre>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>Three jobs in one: reading, calculating, notifying.</li><li>It is tied to concrete servers; a test needs the real server and sends a real mail.</li><li><code>kind == 2</code> and 1.2 are numbers without meaning; a new kind changes this line.</li><li>The name “Manager” does not say what it does.</li></ul>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">struct</i> Item { <i class="j-t">double</i> price; <i class="j-t">double</i> tax; };</span><span class="jl"><i class="j-t">double</i> <i class="j-m">total</i>(<i class="j-k">const</i> std::<i class="j-t">vector</i>&lt;Item&gt;&amp; items);                  <i class="j-c">// pure calculation</i></span><span class="jl">​</span><span class="jl"><i class="j-k">class</i> OrderStore { <i class="j-k">public</i>: <i class="j-k">virtual</i> std::<i class="j-t">vector</i>&lt;Item&gt; <i class="j-m">items</i>(<i class="j-t">int</i> order) = <i class="j-n">0</i>; … };</span><span class="jl"><i class="j-k">class</i> Notifier   { <i class="j-k">public</i>: <i class="j-k">virtual</i> <i class="j-t">void</i> <i class="j-m">send</i>(<i class="j-k">const</i> std::<i class="j-t">string</i>&amp; text) = <i class="j-n">0</i>; … };</span><span class="jl">​</span><span class="jl"><i class="j-k">class</i> Billing {</span><span class="jl"><i class="j-k">public</i>:</span><span class="jl">  <i class="j-m">Billing</i>(OrderStore&amp; store, Notifier&amp; out);</span><span class="jl">  <i class="j-t">void</i> <i class="j-m">bill</i>(<i class="j-t">int</i> order);</span><span class="jl">};</span></code></pre>
+<p><code>total</code> can be tested with nothing at all, and <code>Billing</code> with two small fake classes that work in memory.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Write</p>
+<p><code>std::string shorten(const std::string&amp; s, std::size_t n)</code> cuts a text to at most n characters and ends it with three dots. List at least six tests you would write without seeing the code, and ask about two things the specification leaves open.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Input</th><th>Expected</th><th>Why this test?</th></tr></thead><tbody><tr><td><code>"hello", 10</code></td><td><code>"hello"</code></td><td>leave short texts alone</td></tr><tr><td><code>"hello", 5</code></td><td><code>"hello"</code></td><td>exactly the limit</td></tr><tr><td><code>"hello!", 5</code></td><td><code>"he..."</code></td><td>one too many</td></tr><tr><td><code>"", 5</code></td><td><code>""</code></td><td>empty</td></tr><tr><td><code>"hello", 3</code></td><td><code>"..."</code></td><td>only the dots fit</td></tr><tr><td><code>"hello", 0</code></td><td><code>""</code></td><td><code>n - 3</code> wraps around here</td></tr></tbody></table></div>
+<p>Questions: (1) do the dots count towards n? (2) what should happen for n &lt; 3? And for letters such as “ş” a third: is a “character” a byte or a letter? A <code>std::string</code> counts bytes, and “ş” takes two; it could be cut in half.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

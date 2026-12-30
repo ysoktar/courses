@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Çok biçimlilik · C++ ile Programlama</title>
+<meta name="description" content="virtual, override, soyut sınıf, sanal tablo, sanal yıkıcı, dynamic_cast.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="polymorphism">
+<main><div class="content">
+
+<h1>Çok biçimlilik</h1>
+<p class="lead">Bir çizim programı daireyi ve kareyi aynı listede tutar ve hepsine “kendini çiz” der. Hangi <code>draw</code>'un çalışacağı program çalışırken, nesnenin gerçek türüne göre seçilir. C++'ta bunu <code>virtual</code> sözcüğü sağlar ve siz istemedikçe bu olmaz.</p>
+<div class="callout goals"><ul>
+<li>virtual, override ve = 0 kullanmak</li>
+<li>Sanal tablonun nasıl çalıştığını çizmek</li>
+<li>Yıkıcının neden virtual olması gerektiğini göstermek</li>
+<li>Soyut sınıfla arayüz tanımlamak</li>
+</ul></div>
+<h2 id="virtual">Aynı çağrı, farklı davranış</h2>
+<div data-widget="cpp" data-title="Şekil listesi" data-steps><pre>#include &lt;iostream&gt;
+#include &lt;memory&gt;
+#include &lt;vector&gt;
+
+struct Shape {
+  virtual double area() const = 0;           // her şekil kendisi yazmalı
+  virtual ~Shape() = default;
+};
+struct Circle : Shape {
+  double r;
+  explicit Circle(double r) : r{r} {}
+  double area() const override { return 3.14159 * r * r; }
+};
+struct Square : Shape {
+  double side;
+  explicit Square(double s) : side{s} {}
+  double area() const override { return side * side; }
+};
+int main() {
+  std::vector&lt;std::unique_ptr&lt;Shape&gt;&gt; shapes;
+  shapes.push_back(std::make_unique&lt;Circle&gt;(1));
+  shapes.push_back(std::make_unique&lt;Square&gt;(3));
+  double total = 0;
+  for (const auto&amp; s : shapes) total += s-&gt;area();
+  std::cout &lt;&lt; total &lt;&lt; "\n";
+}</pre><pre class="out">12.1416
+</pre><pre class="key" hidden>87f463b0d79f</pre></div>
+<ul><li><code>= 0</code> bu fonksiyonu <strong>saf sanal</strong> yapar: tabanda gövdesi yoktur. Böyle bir sınıf <strong>soyuttur</strong>, nesnesi yapılamaz; Java'daki arayüzün karşılığı budur.</li><li><code>override</code> “tabandaki sanal fonksiyonu yeniden yazıyorum” demektir. Yanlış yazarsanız derleyici söyler.</li><li>Döngü, hangi şekillerin olduğunu bilmez. Yarın <code>Triangle</code> eklerseniz bu döngüye dokunmazsınız.</li></ul>
+<h2 id="override">override yazmazsanız</h2>
+<div data-widget="vary" data-title="Sessizce başka bir fonksiyon"><pre>#include &lt;iostream&gt;
+
+struct Base {
+  virtual void hello(int) const { std::cout &lt;&lt; "base\n"; }
+  virtual ~Base() = default;
+};
+struct Derived : Base {
+  void hello(⟪int¦double⟫) ⟪const¦⟫ ⟪¦override⟫ { std::cout &lt;&lt; "derived\n"; }
+};
+int main() {
+  Derived d;
+  const Base&amp; b = d;
+  b.hello(1);
+}</pre><script type="application/json">[{"ok":1,"out":"derived\n"},{"ok":1,"text":"main.cpp:4:16: warning: ‘virtual void Base::hello(int) const’ was hidden [-Woverloaded-virtual=]\n    4 |   virtual void hello(int) const { std::cout \u003c\u003c \"base\\n\"; }\n      |                ^~~~~\nmain.cpp:8:8: note:   by ‘void Derived::hello(double) const’\n    8 |   void hello(double) const  { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~","out":"base\n"},{"ok":1,"text":"main.cpp:4:16: warning: ‘virtual void Base::hello(int) const’ was hidden [-Woverloaded-virtual=]\n    4 |   virtual void hello(int) const { std::cout \u003c\u003c \"base\\n\"; }\n      |                ^~~~~\nmain.cpp:8:8: note:   by ‘void Derived::hello(int)’\n    8 |   void hello(int)   { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~","out":"base\n"},{"ok":1,"text":"main.cpp:4:16: warning: ‘virtual void Base::hello(int) const’ was hidden [-Woverloaded-virtual=]\n    4 |   virtual void hello(int) const { std::cout \u003c\u003c \"base\\n\"; }\n      |                ^~~~~\nmain.cpp:8:8: note:   by ‘void Derived::hello(double)’\n    8 |   void hello(double)   { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~","out":"base\n"},{"ok":1,"out":"derived\n"},{"ok":0,"text":"main.cpp:8:8: error: ‘void Derived::hello(double) const’ marked ‘override’, but does not override\n    8 |   void hello(double) const override { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~\nmain.cpp:4:16: warning: ‘virtual void Base::hello(int) const’ was hidden [-Woverloaded-virtual=]\n    4 |   virtual void hello(int) const { std::cout \u003c\u003c \"base\\n\"; }\n      |                ^~~~~\nmain.cpp:8:8: note:   by ‘void Derived::hello(double) const’\n    8 |   void hello(double) const override { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~"},{"ok":0,"text":"main.cpp:8:8: error: ‘void Derived::hello(int)’ marked ‘override’, but does not override\n    8 |   void hello(int)  override { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~\nmain.cpp:4:16: warning: ‘virtual void Base::hello(int) const’ was hidden [-Woverloaded-virtual=]\n    4 |   virtual void hello(int) const { std::cout \u003c\u003c \"base\\n\"; }\n      |                ^~~~~\nmain.cpp:8:8: note:   by ‘void Derived::hello(int)’\n    8 |   void hello(int)  override { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~"},{"ok":0,"text":"main.cpp:8:8: error: ‘void Derived::hello(double)’ marked ‘override’, but does not override\n    8 |   void hello(double)  override { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~\nmain.cpp:4:16: warning: ‘virtual void Base::hello(int) const’ was hidden [-Woverloaded-virtual=]\n    4 |   virtual void hello(int) const { std::cout \u003c\u003c \"base\\n\"; }\n      |                ^~~~~\nmain.cpp:8:8: note:   by ‘void Derived::hello(double)’\n    8 |   void hello(double)  override { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~"}]</script></div>
+<p>Parametre türü ya da <code>const</code> tutmazsa yazdığınız şey yeni bir fonksiyondur ve tabandaki çalışmaya devam eder. <code>override</code> bu sessiz hatayı derleme hatasına çevirir. Her yeniden tanımda yazın.</p>
+<h2 id="table">Perde arkası: sanal tablo</h2>
+<figure class="draw">
+<svg viewBox="0 0 600 210" role="img" aria-label="Nesneden sanal tabloya"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"><rect x="20" y="24" width="60" height="34"/><rect x="140" y="20" width="120" height="66"/><path d="M140 53H260"/><rect x="20" y="134" width="60" height="34"/><rect x="140" y="124" width="120" height="66"/><path d="M140 157H260"/></g><g fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.5"><rect x="330" y="20" width="110" height="58"/><path d="M330 49H440"/><rect x="330" y="124" width="110" height="58"/><path d="M330 153H440"/></g><g fill="none" stroke="var(--text-2)" stroke-width="1.7"><path d="M60 41H134M60 151H134M240 36H324M240 140H324M420 35H474M420 139H474"/></g><g fill="var(--text-2)"><path d="M133 36l8 5-8 5zM133 146l8 5-8 5zM323 31l8 5-8 5zM323 135l8 5-8 5zM473 30l8 5-8 5zM473 134l8 5-8 5z"/></g><g font-size="13" font-family="var(--mono)"><text x="30" y="46">s</text><text x="30" y="156">s</text><text x="150" y="41" fill="var(--muted)">vptr</text><text x="150" y="74">r = 1</text><text x="150" y="145" fill="var(--muted)">vptr</text><text x="150" y="178">side = 3</text><text x="340" y="39">area</text><text x="340" y="68">~Circle</text><text x="340" y="143">area</text><text x="340" y="172">~Square</text><text x="486" y="39">π r²</text><text x="486" y="143">side²</text></g><g font-size="12.500" fill="var(--text-2)"><text x="140" y="103">Circle nesnesi</text><text x="140" y="207">Square nesnesi</text><text x="330" y="95">Circle'ın tablosu</text><text x="330" y="199">Square'in tablosu</text></g></svg>
+<figcaption>Çağrı satırı aynı, izlenen oklar farklı: <code>s</code> → nesne → tablo → fonksiyon.</figcaption>
+</figure>
+<p>Sanal fonksiyonu olan her nesnenin içinde gizli bir işaretçi vardır (8 bayt). Sınıfının <strong>sanal tablosunu</strong> gösterir; tabloda o sınıfın fonksiyonlarının adresleri durur. <code>s-&gt;area()</code> çağrısı iki ok izler ve oradaki fonksiyonu çağırır. Bedeli küçüktür: birkaç nanosaniye ve derleyicinin gövdeyi yerine yazamaması. Milyonlarca küçük çağrıda bunu düşünün, geri kalan yerlerde düşünmeyin.</p>
+<h2 id="destructor">Sanal yıkıcı</h2>
+<div data-widget="vary" data-title="Taban işaretçisiyle silmek" data-flags="-fsanitize=address -g"><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+struct Base {
+  virtual void work() {}
+  ⟪~Base()¦virtual ~Base()⟫ { std::cout &lt;&lt; "~Base\n"; }
+};
+struct Derived : Base {
+  std::vector&lt;int&gt; data = std::vector&lt;int&gt;(1000);
+  ~Derived() { std::cout &lt;&lt; "~Derived\n"; }
+};
+int main() {
+  Base* p = new Derived;
+  delete p;
+}</pre><script type="application/json">[{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:14:3: warning: deleting object of polymorphic class type ‘Base’ which has non-virtual destructor might cause undefined behavior [-Wdelete-non-virtual-dtor]\n   14 |   delete p;\n      |   ^~~~~~~~","out":"","err":"ERROR: AddressSanitizer: new-delete-type-mismatch on 0x… in thread T0:\n  object passed to delete has wrong type:\n  size of the allocated type:   32 bytes;\n  size of the deallocated type: 8 bytes.\n    #1 0x… in main main.cpp:14\n0x… is located 0 bytes inside of 32-byte region [0x…,0x…)\nallocated by thread T0 here:\n    #1 0x… in main main.cpp:13","code":1},{"ok":1,"out":"~Derived\n~Base\n"}]</script></div>
+<div class="callout warning" data-label="Kural">
+<p>Bir sınıf taban olarak kullanılacaksa ve nesneleri taban işaretçisiyle silinebiliyorsa, yıkıcısı <code>virtual</code> olmalıdır. Yoksa davranış tanımsızdır: çoğunlukla yalnız taban yıkılır ve türemiş kısmın belleği sızar.</p>
+</div>
+<h2 id="interface">Arayüzle ayırmak</h2>
+<div data-widget="cpp" data-title="Nereye yazdığını bilmeyen kod"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+struct Log {
+  virtual void write(const std::string&amp; line) = 0;
+  virtual ~Log() = default;
+};
+struct Screen : Log {
+  void write(const std::string&amp; line) override {
+    std::cout &lt;&lt; "&gt; " &lt;&lt; line &lt;&lt; "\n";
+  }
+};
+struct Memory : Log {                       // testler için
+  std::vector&lt;std::string&gt; lines;
+  void write(const std::string&amp; line) override { lines.push_back(line); }
+};
+void transfer(int amount, Log&amp; log) {
+  log.write(amount &gt; 0 ? "sent " + std::to_string(amount) : "refused");
+}
+int main() {
+  Screen screen;
+  transfer(50, screen);
+  Memory memory;
+  transfer(-1, memory);
+  bool ok = memory.lines[0] == "refused";
+  std::cout &lt;&lt; (ok ? "test passed" : "test failed") &lt;&lt; "\n";
+}</pre><pre class="out">&gt; sent 50
+test passed
+</pre></div>
+<p><code>transfer</code> yalnız arayüzü bilir. Gerçekte ekrana, testte belleğe yazar ve hiçbir satırı değişmez. Bir kurucu ya da yıkıcı içinden sanal fonksiyon çağırmayın: o sırada türemiş kısım daha doğmamış ya da çoktan ölmüştür ve tabandaki sürüm çalışır.</p>
+<h2 id="cast">dynamic_cast</h2>
+<p><code>dynamic_cast&lt;Circle*&gt;(p)</code>, <code>p</code> gerçekten bir <code>Circle</code> gösteriyorsa adresini, göstermiyorsa <code>nullptr</code> verir. Bazen gerekir. Ama <code>if (daire) … else if (kare) …</code> zincirine dönüşüyorsa eksik olan şey bir sanal fonksiyondur. Türler baştan belli ve sayılıysa <a href="values.html"><code>std::variant</code></a> da iyi bir seçenektir.</p>
+<div class="quiz" data-answer="4">
+<p><code>Shape</code>'in <code>area</code>'sı <code>= 0</code>. <code>Triangle : Shape</code> sınıfında <code>double area() { … }</code> yazdınız (<code>const</code> yok, <code>override</code> yok). <code>Triangle t;</code> ne yapar?</p>
+<ol>
+<li data-why="İmza farklı: <code>const</code> eksik.">çalışır</li>
+<li data-why="Derleyici buna izin vermez.">çalışırken çöker</li>
+<li data-why="Tabandakinin gövdesi yok.">derlenir, tabandaki <code>area</code> çağrılır</li>
+<li>derlenmez: <code>Triangle</code> hâlâ soyut</li>
+</ol>
+<div class="explain"><code>const</code>'suz <code>area</code> yeni bir fonksiyondur; saf sanal olan hâlâ yazılmamıştır. <code>override</code> yazılsaydı ileti doğrudan yeri gösterirdi.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Çizim</p>
+<p><code>struct A { virtual void f(); virtual void g(); int x; };</code> ve <code>struct B : A { void g() override; virtual void h(); int y; };</code> için bir <code>A</code> ve bir <code>B</code> nesnesinin belleğini ve sanal tabloları çizin. <code>A* p = new B; p-&gt;g();</code> çağrısının adımlarını yazın. 64 bitte <code>sizeof(A)</code> kaçtır?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">A: [ vptr | x ]      ──&gt; A'nın tablosu:  f → A::f   g → A::g</span><span class="jl">B: [ vptr | x | y ]  ──&gt; B'nin tablosu:  f → A::f   g → B::g   h → B::h</span></code></pre>
+<ol><li><code>p</code>'nin gösterdiği nesneden <code>vptr</code> okunur: B'nin tablosu.</li><li>Tablonun ikinci satırı (<code>g</code>, sırası derlerken bellidir) okunur: <code>B::g</code>.</li><li>O adres, <code>this = p</code> ile çağrılır.</li></ol>
+<p><code>sizeof(A)</code> = 8 + 4 + 4 dolgu = 16. <code>p-&gt;h()</code> ise derlenmez: seçilecek satır <code>A</code>'nın tablosunda yoktur.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p><code>print(const Shape&amp; s)</code> içinde <code>if (dynamic_cast&lt;const Circle*&gt;(&amp;s)) … else if (…Square…)</code> zinciri var. Yeni bir şekil eklemenin bedelini söyleyin ve zinciri ortadan kaldıran sınıfları yazın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Türü sormayan print"><pre>#include &lt;iostream&gt;
+#include &lt;memory&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+struct Shape {
+  virtual std::string name() const = 0;
+  virtual double area() const = 0;
+  virtual ~Shape() = default;
+};
+struct Circle : Shape {
+  double r;
+  explicit Circle(double r) : r{r} {}
+  std::string name() const override { return "circle"; }
+  double area() const override { return 3.14159 * r * r; }
+};
+struct Square : Shape {
+  double a;
+  explicit Square(double a) : a{a} {}
+  std::string name() const override { return "square"; }
+  double area() const override { return a * a; }
+};
+void print(const Shape&amp; s) { std::cout &lt;&lt; s.name() &lt;&lt; " " &lt;&lt; s.area() &lt;&lt; "\n"; }
+
+int main() {
+  std::vector&lt;std::unique_ptr&lt;Shape&gt;&gt; v;
+  v.push_back(std::make_unique&lt;Circle&gt;(1));
+  v.push_back(std::make_unique&lt;Square&gt;(2));
+  for (const auto&amp; s : v) print(*s);
+}</pre><pre class="out">circle 3.14159
+square 4
+</pre></div>
+<p>Zincirde her yeni şekil için <code>print</code> ve ona benzeyen her fonksiyon değişir; birini unutursanız derleyici susar. Sanal fonksiyonla yeni şekil kendi dosyasında durur ve <code>name</code>'i yazmayı unutursanız sınıf soyut kalır, yani derleyici uyarır.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

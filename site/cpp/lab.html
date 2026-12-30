@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C++ atölyesi · C++ ile Programlama</title>
+<meta name="description" content="Kendi programınızı yazın; gerçek g++ derleyip çalıştırsın.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="lab">
+<main><div class="content">
+
+<h1>C++ atölyesi</h1>
+<p class="lead">Kendi programınızı yazın; gerçek <code>g++</code> derleyip çalıştırsın. Hata iletisinin altında ne anlama geldiği de yazar.</p>
+<div data-widget="cpp" data-title="Sizin programınız" data-stdin="4 7 1 9"><pre>#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v;
+  for (int x; std::cin &gt;&gt; x;) v.push_back(x);
+  std::sort(v.begin(), v.end());
+  for (int x : v) std::cout &lt;&lt; x &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">1 4 7 9 
+</pre></div>
+<h2 id="sanitizers">Denetleyiciler açık</h2>
+<p>Programınız bazen doğru, bazen yanlış çalışıyorsa buraya yapıştırın. Bellek hatasını satır numarasıyla söyler.</p>
+<div data-widget="cpp" data-title="Bir hatayla başlıyor: bulun" data-flags="-fsanitize=address,undefined -g" data-crashes><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v{3, 1, 4};
+  int sum = 0;
+  for (std::size_t i = 0; i &lt;= v.size(); ++i) sum += v[i];
+  std::cout &lt;&lt; sum &lt;&lt; "\n";
+}</pre><pre class="out" data-code="1"></pre><pre class="err">ERROR: AddressSanitizer: heap-buffer-overflow on address 0x… at pc 0x… bp 0x… sp 0x…
+READ of size 4 at 0x… thread T0
+    #0 0x… in main main.cpp:7
+0x… is located 0 bytes after 12-byte region [0x…,0x…)
+allocated by thread T0 here:
+    #7 0x… in main main.cpp:5</pre></div>
+<h2 id="files">İki dosyalı program</h2>
+<div data-widget="cpp" data-title="Başlık ve kaynak"><pre>#include &lt;iostream&gt;
+#include "clock.h"
+
+int main() {
+  Clock c{23, 50};
+  c.add(25);
+  std::cout &lt;&lt; c.text() &lt;&lt; "\n";
+}
+--- clock.h
+#pragma once
+#include &lt;string&gt;
+
+class Clock {
+public:
+  Clock(int hour, int minute);
+  void add(int minutes);
+  std::string text() const;
+private:
+  int minutes_;
+};
+--- clock.cpp
+#include "clock.h"
+
+Clock::Clock(int hour, int minute) : minutes_{hour * 60 + minute} {}
+void Clock::add(int minutes) { minutes_ = (minutes_ + minutes) % (24 * 60); }
+std::string Clock::text() const {
+  int h = minutes_ / 60, m = minutes_ % 60;
+  return (h &lt; 10 ? "0" : "") + std::to_string(h) + (m &lt; 10 ? ":0" : ":") +
+         std::to_string(m);
+}</pre><pre class="out">00:15
+</pre></div>
+<h2 id="new">C++23 ile</h2>
+<div data-widget="cpp" data-title="std::expected" data-std="c++23"><pre>#include &lt;expected&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+std::expected&lt;double, std::string&gt; divide(double a, double b) {
+  if (b == 0) return std::unexpected("division by zero");
+  return a / b;
+}
+int main() {
+  for (double b : {4.0, 0.0}) {
+    auto r = divide(10, b);
+    std::cout &lt;&lt; (r ? std::to_string(*r) : r.error()) &lt;&lt; "\n";
+  }
+}</pre><pre class="out">2.500000
+division by zero
+</pre></div>
+<h2 id="own">Kendi bilgisayarınızda</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Sistem</th><th>Kurulum</th></tr></thead><tbody><tr><td>Ubuntu, Debian</td><td><code>sudo apt install g++ gdb</code></td></tr><tr><td>Windows</td><td>WSL içinde Ubuntu gibi ya da <a href="https://www.msys2.org">MSYS2</a>: <code>pacman -S mingw-w64-ucrt-x86_64-gcc</code></td></tr><tr><td>macOS</td><td><code>xcode-select --install</code> (<code>g++</code> adı aslında Clang'dır)</td></tr></tbody></table></div>
+<p>Çevrimdışı çalışabilir, dosya okuyabilir ve <code>gdb</code> ile kendi programınızı satır satır izleyebilirsiniz: <code>gdb ./a.out</code>, sonra <code>break main</code>, <code>run</code>, <code>next</code>, <code>print v</code>.</p>
+
+</div></main>
+</body>
+</html>

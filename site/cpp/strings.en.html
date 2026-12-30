@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text and streams · Programming in C++</title>
+<meta name="description" content="std::string, string_view, getline, stringstream and formatting output.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="strings">
+<main><div class="content">
+
+<h1>Strings and streams</h1>
+<p class="lead"><code>std::string</code> looks after its own memory: it grows, it can be copied, joined with <code>+</code> and compared by content with <code>==</code>. There is no need to reserve space or to think of the zero byte at the end, as in C.</p>
+<div class="callout goals"><ul>
+<li>search, cut and replace with string</li>
+<li>convert between numbers and text</li>
+<li>format output with std::format and manipulators</li>
+<li>say when string_view is dangerous</li>
+</ul></div>
+<h2 id="string">std::string</h2>
+<div data-widget="cpp" data-title="Take a file name apart"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+int main() {
+  std::string path = "photos/summer.jpeg";
+  auto slash = path.find('/'), dot = path.rfind('.');
+  std::string folder = path.substr(0, slash);
+  std::string name = path.substr(slash + 1, dot - slash - 1);
+  std::cout &lt;&lt; folder &lt;&lt; " | " &lt;&lt; name &lt;&lt; " | " &lt;&lt; path.substr(dot + 1) &lt;&lt; "\n";
+
+  name[0] = 'S';
+  name += "_2026";
+  std::cout &lt;&lt; name &lt;&lt; " has " &lt;&lt; name.size() &lt;&lt; " characters\n";
+  std::cout &lt;&lt; std::boolalpha &lt;&lt; (path.find('#') == std::string::npos) &lt;&lt; "\n";
+}</pre><pre class="out">photos | summer | jpeg
+Summer_2026 has 11 characters
+true
+</pre></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Task</th><th>Written as</th><th>Note</th></tr></thead><tbody><tr><td>length, empty?</td><td><code>s.size()</code>, <code>s.empty()</code></td><td> </td></tr><tr><td>one character</td><td><code>s[i]</code>, <code>s.at(i)</code>, <code>s.back()</code></td><td><code>at</code> checks the bounds and throws</td></tr><tr><td>search</td><td><code>s.find("ab")</code></td><td><code>std::string::npos</code> if there is none</td></tr><tr><td>cut</td><td><code>s.substr(start, count)</code></td><td>the second number is a length, not an end</td></tr><tr><td>change</td><td><code>s.replace(…)</code>, <code>s.insert(…)</code>, <code>s.erase(…)</code></td><td>the string itself changes</td></tr><tr><td>begin, end</td><td><code>s.starts_with("ab")</code>, <code>s.ends_with(".h")</code></td><td>C++20</td></tr></tbody></table></div>
+<div class="callout warning" data-label="A char is not always a letter">
+<p>A <code>std::string</code> holds bytes. In UTF-8 <code>ş</code>, <code>ğ</code> and <code>é</code> are two bytes each: <code>std::string("şu").size()</code> gives 3. Passing text around and printing it is no problem; to count letters or touch single ones you need a Unicode library.</p>
+</div>
+<h2 id="literal">A quoted text is not a string</h2>
+<div data-widget="vary" data-title="Which ones can be joined?"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+using namespace std::string_literals;
+
+int main() {
+  std::string name = "Ada";
+  auto s = ⟪"Hello, " + name¦"Hello, " + "Ada"¦"Hello, "s + "Ada"¦"Hello, " + 'A'⟫;
+  std::cout &lt;&lt; s &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"Hello, Ada\n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:7:22: error: invalid operands of types ‘const char [8]’ and ‘const char [4]’ to binary ‘operator+’\n    7 |   auto s = \"Hello, \" + \"Ada\";\n      |            ~~~~~~~~~ ^ ~~~~~\n      |            |           |\n      |            |           const char [4]\n      |            const char [8]"},{"ok":1,"out":"Hello, Ada\n"},{"ok":1,"out":"\n"}]</script></div>
+<p><code>"Hello, "</code> is an array of characters (<code>const char[8]</code>). Two arrays cannot be added; at least one of them has to be a <code>std::string</code>. The fourth choice is the worst: it compiles, because 65 (<code>'A'</code>) is added to the address of the array, and the program reads a place that is not its own. The final <code>s</code> makes the text a <code>std::string</code> at once.</p>
+<h2 id="convert">Numbers ↔ text</h2>
+<div data-widget="cpp" data-title="Converting both ways"><pre>#include &lt;iostream&gt;
+#include &lt;sstream&gt;
+#include &lt;string&gt;
+
+int main() {
+  std::string text = std::to_string(42) + "0";
+  std::cout &lt;&lt; std::stoi(text) + 1 &lt;&lt; "\n";
+  std::cout &lt;&lt; std::stod("2.5e3") &lt;&lt; "\n";
+
+  std::istringstream line("pen 12 1.75");  // read from a text in memory
+  std::string item;
+  int count;
+  double price;
+  line &gt;&gt; item &gt;&gt; count &gt;&gt; price;
+  std::cout &lt;&lt; item &lt;&lt; " costs " &lt;&lt; count * price &lt;&lt; "\n";
+}</pre><pre class="out">421
+2500
+pen costs 21
+</pre></div>
+<p><code>std::stoi("12abc")</code> gives 12, while <code>std::stoi("abc")</code> throws an <a href="exceptions.en.html">exception</a>. The easiest way to split a line is a <code>std::istringstream</code>: get the line with <code>std::getline(std::cin, s)</code> and read from that text with <code>&gt;&gt;</code>.</p>
+<h2 id="format">Formatting</h2>
+<div data-widget="cpp" data-title="std::format"><pre>#include &lt;format&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+int main() {
+  std::string row = std::format("{:&lt;8}|{:&gt;6}|{:^7}|", "pen", 12, "ok");
+  std::cout &lt;&lt; row &lt;&lt; "\n";
+  std::cout &lt;&lt; std::format("{:.2f} {:08.3f} {:x} {:#b}\n", 3.1415, 3.1415, 255, 5);
+  std::cout &lt;&lt; std::format("{1} before {0}\n", "B", "A");
+}</pre><pre class="out">pen     |    12|  ok   |
+3.14 0003.142 ff 0b101
+A before B
+</pre></div>
+<ul><li>After the <code>:</code> come, in this order, the alignment (<code>&lt;</code> left, <code>&gt;</code> right, <code>^</code> centre), the minimum width, a <code>.</code> with the number of digits, and the kind (<code>f</code> decimal, <code>x</code> hexadecimal, <code>b</code> binary).</li><li>The number of placeholders and the types are checked <strong>at compile time</strong>: <code>std::format("{:d}", "abc")</code> does not compile.</li><li>Streams can do the same: <code>std::cout &lt;&lt; std::fixed &lt;&lt; std::setprecision(2) &lt;&lt; std::setw(8) &lt;&lt; x</code>. <code>setw</code> applies to the next value only, the others stay.</li><li>In C++23 <code>std::println("{} items", n);</code> prints directly.</li></ul>
+<h2 id="view">string_view</h2>
+<div data-widget="cpp" data-title="Looking without copying"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;string_view&gt;
+
+int count(std::string_view text, char c) {   // only an address and a length arrive
+  int n = 0;
+  for (char x : text) n += x == c;
+  return n;
+}
+int main() {
+  std::string s = "banana";
+  std::cout &lt;&lt; count(s, 'a') &lt;&lt; count("tree", 'e') &lt;&lt; "\n";
+  std::string_view middle = std::string_view(s).substr(1, 3);
+  std::cout &lt;&lt; middle &lt;&lt; "\n";
+}</pre><pre class="out">32
+ana
+</pre></div>
+<p>A <code>std::string_view</code> does not own a text, it only looks at one. That makes it ideal as a parameter of functions that read: both a <code>std::string</code> and a quoted text pass without a copy. Its danger has the same source. In <code>std::string_view v = std::string("a") + "b";</code> the temporary string is gone at the semicolon, and <code>v</code> looks at nothing. The rule: use it freely as a parameter, and <strong>think twice before you store one</strong>.</p>
+<div class="quiz" data-answer="3">
+<p>What does <code>std::string s = "abcdef"; std::cout &lt;&lt; s.substr(2, 3);</code> print?</p>
+<ol>
+<li data-why="It would, if 3 were the end."><code>c</code></li>
+<li data-why="Counting starts at 0: character number 2 is <code>c</code>."><code>bcd</code></li>
+<li data-why="Without the second number it would run to the end."><code>cdef</code></li>
+<li><code>cde</code></li>
+</ol>
+<div class="explain">Three characters, beginning at position 2.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>For a text made of lines “name=value”, write <code>std::string value(const std::string&amp; text, const std::string&amp; key)</code>. Decide what to return for a missing key and give your reason.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Reading a setting"><pre>#include &lt;iostream&gt;
+#include &lt;optional&gt;
+#include &lt;sstream&gt;
+#include &lt;string&gt;
+
+std::optional&lt;std::string&gt; value(const std::string&amp; text, const std::string&amp; key) {
+  std::istringstream in(text);
+  for (std::string line; std::getline(in, line);) {
+    auto eq = line.find('=');
+    if (eq != std::string::npos &amp;&amp; line.substr(0, eq) == key) return line.substr(eq + 1);
+  }
+  return std::nullopt;
+}
+int main() {
+  std::string text = "port=80\nhost=a=b\nempty=\n";
+  std::cout &lt;&lt; value(text, "host").value_or("?") &lt;&lt; " [" &lt;&lt; value(text, "empty").value_or("?")
+            &lt;&lt; "] " &lt;&lt; value(text, "por").value_or("?") &lt;&lt; "\n";
+}</pre><pre class="out">a=b [] ?
+</pre></div>
+<p>Returning an empty text would mix up “the value is empty” and “there is no such key”; a <code>std::optional</code> tells them apart. Things to watch: the value may contain <code>=</code> (only the first one separates), <code>por</code> is not <code>port</code>, and a line without <code>=</code> is skipped.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>A user types an age and then a name: <code>std::cin &gt;&gt; age; std::getline(std::cin, name);</code>. The name is always empty. Explain by writing down, character by character, what is left in the stream, and repair it.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Typed: <code>4 2 \n A d a \n</code>. <code>&gt;&gt;</code> reads 42 and stops at the first character that is no digit: the <code>\n</code> stays in the stream. <code>getline</code> reads up to the first <code>\n</code>; there is one right in front of it, so the line is empty.</p>
+<p>Repair: <code>std::getline(std::cin &gt;&gt; std::ws, name);</code> (<code>ws</code> skips white space). It is more robust to read everything line by line and take the number out of its line.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

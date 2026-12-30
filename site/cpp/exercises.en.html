@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coding exercises · Programming in C++</title>
+<meta name="description" content="From functions to classes, templates and containers, tested with the real g++.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="exercises">
+<main><div class="content">
+
+<h1>Coding exercises</h1>
+<p class="lead">Eighteen exercises, from easy to hard. Your code is compiled by the real <code>g++</code> with the address and undefined-behaviour sanitizers on: with a leak or an access out of bounds the tests do not count as passed. Find a mistake of your own at least once before you look at the solution.</p>
+<h2 id="fundamentals">Fundamentals (1–9)</h2>
+<div class="problem">
+<h3>1. Write a duration</h3>
+<p>Turn seconds into a text of the form <code>h:mm:ss</code>: 3725 → <code>1:02:05</code>.</p>
+<div data-widget="exercise" data-name="duration"><pre class="start">#include &lt;string&gt;
+
+std::string duration(int seconds) {
+  return "";
+}</pre><pre class="tests">=== 3725
+    std::cout &lt;&lt; duration(3725);
+=== 0
+    std::cout &lt;&lt; duration(0);
+=== 59, 60
+    std::cout &lt;&lt; duration(59) &lt;&lt; " " &lt;&lt; duration(60);
+=== 36000
+    std::cout &lt;&lt; duration(36000);</pre><pre class="solution">#include &lt;string&gt;
+
+std::string two(int n) { return (n &lt; 10 ? "0" : "") + std::to_string(n); }
+
+std::string duration(int seconds) {
+  int h = seconds / 3600, m = seconds % 3600 / 60, s = seconds % 60;
+  return std::to_string(h) + ":" + two(m) + ":" + two(s);
+}</pre><pre class="expected">1:02:050:00:000:00:59 0:01:0010:00:00</pre></div>
+</div>
+<div class="problem">
+<h3>2. The two largest</h3>
+<p>Return the two largest <em>different</em> values of the vector, larger first. If there is no second one return only one, and for an empty vector an empty one. Can you do it in one pass, without sorting?</p>
+<div data-widget="exercise" data-name="two-largest"><pre class="start">#include &lt;vector&gt;
+
+std::vector&lt;int&gt; two_largest(const std::vector&lt;int&gt;&amp; v) {
+  return {};
+}</pre><pre class="tests">=== 3 9 4 7
+    for (int x : two_largest({3, 9, 4, 7})) std::cout &lt;&lt; x &lt;&lt; " ";
+=== 5 5 5
+    for (int x : two_largest({5, 5, 5})) std::cout &lt;&lt; x &lt;&lt; " ";
+=== empty
+    std::cout &lt;&lt; two_largest({}).size();
+=== -1 -8 -3
+    for (int x : two_largest({-1, -8, -3})) std::cout &lt;&lt; x &lt;&lt; " ";
+=== 1 2 3 3
+    for (int x : two_largest({1, 2, 3, 3})) std::cout &lt;&lt; x &lt;&lt; " ";</pre><pre class="solution">#include &lt;vector&gt;
+
+std::vector&lt;int&gt; two_largest(const std::vector&lt;int&gt;&amp; v) {
+  std::vector&lt;int&gt; best;                       // at most two values, falling
+  for (int x : v) {
+    if (best.empty() || x &gt; best[0]) best.insert(best.begin(), x);
+    else if (x &lt; best[0] &amp;&amp; (best.size() == 1 || x &gt; best[1])) best.insert(best.begin() + 1, x);
+    if (best.size() &gt; 2) best.pop_back();
+  }
+  return best;
+}</pre><pre class="expected">9 7 5 0-1 -3 3 2 </pre></div>
+</div>
+<div class="problem">
+<h3>3. Words backwards</h3>
+<p>Reverse the order of the words in a sentence, with a single space between them.</p>
+<div data-widget="exercise" data-name="backwards"><pre class="start">#include &lt;sstream&gt;
+#include &lt;string&gt;
+
+std::string backwards(const std::string&amp; s) {
+  return s;
+}</pre><pre class="tests">=== red green blue
+    std::cout &lt;&lt; "[" &lt;&lt; backwards("red green blue") &lt;&lt; "]";
+=== extra spaces
+    std::cout &lt;&lt; "[" &lt;&lt; backwards("  one   two ") &lt;&lt; "]";
+=== empty
+    std::cout &lt;&lt; "[" &lt;&lt; backwards("") &lt;&lt; "]";</pre><pre class="solution">#include &lt;sstream&gt;
+#include &lt;string&gt;
+
+std::string backwards(const std::string&amp; s) {
+  std::istringstream in(s);
+  std::string word, out;
+  while (in &gt;&gt; word) out = out.empty() ? word : word + " " + out;
+  return out;
+}</pre><pre class="expected">[blue green red][two one][]</pre></div>
+</div>
+<div class="problem">
+<h3>4. Read an age</h3>
+<p>Return the integer in the text. Throw <code>std::invalid_argument</code> if the text is not a number from end to end, and <code>std::out_of_range</code> if the number is outside 0 to 150. Hint: the second parameter of <code>std::stoi</code> tells how many characters were read.</p>
+<div data-widget="exercise" data-name="age"><pre class="start">#include &lt;stdexcept&gt;
+#include &lt;string&gt;
+
+int parse_age(const std::string&amp; s) {
+  return std::stoi(s);
+}</pre><pre class="tests">=== "42"
+    std::cout &lt;&lt; parse_age("42");
+=== "0" "150"
+    std::cout &lt;&lt; parse_age("0") + parse_age("150");
+=== "12x"
+    try { parse_age("12x"); std::cout &lt;&lt; "no exception"; }
+    catch (const std::invalid_argument&amp;) { std::cout &lt;&lt; "invalid"; }
+=== "abc"
+    try { parse_age("abc"); std::cout &lt;&lt; "no exception"; }
+    catch (const std::invalid_argument&amp;) { std::cout &lt;&lt; "invalid"; }
+=== "200"
+    try { parse_age("200"); std::cout &lt;&lt; "no exception"; }
+    catch (const std::out_of_range&amp;) { std::cout &lt;&lt; "range"; }</pre><pre class="solution">#include &lt;stdexcept&gt;
+#include &lt;string&gt;
+
+int parse_age(const std::string&amp; s) {
+  std::size_t used = 0;
+  int n = std::stoi(s, &amp;used);                 // throws by itself if there is no number
+  if (used != s.size()) throw std::invalid_argument("not a number: " + s);
+  if (n &lt; 0 || n &gt; 150) throw std::out_of_range("not an age: " + s);
+  return n;
+}</pre><pre class="expected">42150invalidinvalidrange</pre></div>
+</div>
+<h2 id="classes">Classes and memory (10–17)</h2>
+<div class="problem">
+<h3>5. Fraction</h3>
+<p>Write a <code>Fraction</code> that is always reduced and has a positive denominator: <code>+</code>, <code>*</code>, <code>==</code> and <code>&lt;&lt;</code>. For a zero denominator the constructor throws <code>std::invalid_argument</code>. With denominator 1 only the numerator is written.</p>
+<div data-widget="exercise" data-name="fraction"><pre class="start">#include &lt;iostream&gt;
+#include &lt;numeric&gt;
+#include &lt;stdexcept&gt;
+
+class Fraction {
+public:
+  Fraction(int num, int den = 1) : num_{num}, den_{den} {}
+  // ...
+private:
+  int num_, den_;
+};</pre><pre class="tests">=== 1/2 + 1/3
+    std::cout &lt;&lt; Fraction(1, 2) + Fraction(1, 3);
+=== 2/4 == 1/2
+    std::cout &lt;&lt; (Fraction(2, 4) == Fraction(1, 2));
+=== 3/-6
+    std::cout &lt;&lt; Fraction(3, -6);
+=== 2/3 * 3
+    std::cout &lt;&lt; Fraction(2, 3) * 3;
+=== 1/0
+    Fraction f(1, 0);
+    std::cout &lt;&lt; "no exception";</pre><pre class="solution">#include &lt;iostream&gt;
+#include &lt;numeric&gt;
+#include &lt;stdexcept&gt;
+
+class Fraction {
+public:
+  Fraction(int num, int den = 1) : num_{num}, den_{den} {
+    if (den == 0) throw std::invalid_argument("zero denominator");
+    int g = std::gcd(num, den) * (den &lt; 0 ? -1 : 1);
+    num_ /= g;
+    den_ /= g;
+  }
+  friend Fraction operator+(Fraction a, Fraction b) {
+    return {a.num_ * b.den_ + b.num_ * a.den_, a.den_ * b.den_};
+  }
+  friend Fraction operator*(Fraction a, Fraction b) {
+    return {a.num_ * b.num_, a.den_ * b.den_};
+  }
+  bool operator==(const Fraction&amp;) const = default;
+  friend std::ostream&amp; operator&lt;&lt;(std::ostream&amp; o, Fraction f) {
+    o &lt;&lt; f.num_;
+    return f.den_ == 1 ? o : o &lt;&lt; "/" &lt;&lt; f.den_;
+  }
+private:
+  int num_, den_;
+};</pre><pre class="expected">5/61-1/22exception: zero denominator
+</pre></div>
+</div>
+<div class="problem">
+<h3>6. A linked stack without smart pointers</h3>
+<p>Let <code>push</code>, <code>pop</code> and <code>size</code> work on the given node. The destructor must delete every node, and copying should be forbidden. <code>pop</code> on an empty stack throws <code>std::out_of_range</code>.</p>
+<div data-widget="exercise" data-name="raw-stack"><pre class="start">#include &lt;stdexcept&gt;
+
+class Stack {
+  struct Node { int value; Node* next; };
+  Node* top_ = nullptr;
+  int size_ = 0;
+public:
+  void push(int x) {}
+  int pop() { return 0; }
+  int size() const { return size_; }
+};</pre><pre class="tests">=== last in, first out
+    Stack s;
+    for (int i = 1; i &lt;= 3; ++i) s.push(i);
+    std::cout &lt;&lt; s.pop() &lt;&lt; s.pop() &lt;&lt; " " &lt;&lt; s.size();
+=== pop when empty
+    Stack s;
+    try { s.pop(); std::cout &lt;&lt; "no exception"; }
+    catch (const std::out_of_range&amp;) { std::cout &lt;&lt; "empty"; }
+=== no leak
+    Stack s;
+    for (int i = 0; i &lt; 100; ++i) s.push(i);
+    std::cout &lt;&lt; s.size();
+=== cannot be copied
+    std::cout &lt;&lt; std::is_copy_constructible_v&lt;Stack&gt; &lt;&lt; std::is_copy_assignable_v&lt;Stack&gt;;</pre><pre class="solution">#include &lt;stdexcept&gt;
+
+class Stack {
+  struct Node { int value; Node* next; };
+  Node* top_ = nullptr;
+  int size_ = 0;
+public:
+  Stack() = default;
+  Stack(const Stack&amp;) = delete;
+  Stack&amp; operator=(const Stack&amp;) = delete;
+  ~Stack() {
+    while (top_) {
+      Node* n = top_;
+      top_ = top_-&gt;next;
+      delete n;
+    }
+  }
+  void push(int x) {
+    top_ = new Node{x, top_};
+    ++size_;
+  }
+  int pop() {
+    if (!top_) throw std::out_of_range("empty stack");
+    Node* n = top_;
+    int x = n-&gt;value;
+    top_ = n-&gt;next;
+    delete n;
+    --size_;
+    return x;
+  }
+  int size() const { return size_; }
+};</pre><pre class="expected">32 1empty10000</pre></div>
+</div>
+<div class="problem">
+<h3>7. A unique_ptr of your own</h3>
+<p>A small owner for an <code>int</code>: it deletes when it dies, cannot be copied, can be moved. In the move assignment do not forget to delete the old object, nor the case <code>a = std::move(a)</code>.</p>
+<div data-widget="exercise" data-name="owner"><pre class="start">#include &lt;utility&gt;
+
+class Owner {
+public:
+  explicit Owner(int* p = nullptr) : p_{p} {}
+  // ...
+  int&amp; operator*() const { return *p_; }
+  explicit operator bool() const { return p_ != nullptr; }
+private:
+  int* p_;
+};</pre><pre class="tests">=== build and read
+    Owner a(new int{7});
+    *a += 1;
+    std::cout &lt;&lt; *a;
+=== move
+    Owner a(new int{7});
+    Owner b = std::move(a);
+    std::cout &lt;&lt; bool(a) &lt;&lt; bool(b) &lt;&lt; *b;
+=== move onto another
+    Owner a(new int{1}), b(new int{2});
+    a = std::move(b);
+    std::cout &lt;&lt; *a &lt;&lt; bool(b);
+=== move onto itself
+    Owner a(new int{5});
+    Owner&amp; same = a;
+    a = std::move(same);
+    std::cout &lt;&lt; bool(a) &lt;&lt; *a;
+=== cannot be copied
+    std::cout &lt;&lt; std::is_copy_constructible_v&lt;Owner&gt;;</pre><pre class="solution">#include &lt;utility&gt;
+
+class Owner {
+public:
+  explicit Owner(int* p = nullptr) : p_{p} {}
+  ~Owner() { delete p_; }
+  Owner(const Owner&amp;) = delete;
+  Owner(Owner&amp;&amp; o) noexcept : p_{std::exchange(o.p_, nullptr)} {}
+  Owner&amp; operator=(Owner&amp;&amp; o) noexcept {
+    if (this != &amp;o) {
+      delete p_;
+      p_ = std::exchange(o.p_, nullptr);
+    }
+    return *this;
+  }
+  int&amp; operator*() const { return *p_; }
+  explicit operator bool() const { return p_ != nullptr; }
+private:
+  int* p_;
+};</pre><pre class="expected">801720150</pre></div>
+</div>
+<div class="problem">
+<h3>8. A binary search tree</h3>
+<p>The children are <code>std::unique_ptr</code>. <code>insert</code> returns <code>true</code> if a new value was added and <code>false</code> if it was there; <code>print</code> writes in rising order. Write no destructor.</p>
+<div data-widget="exercise" data-name="tree"><pre class="start">#include &lt;iostream&gt;
+#include &lt;memory&gt;
+
+class Tree {
+  struct Node {
+    int value;
+    std::unique_ptr&lt;Node&gt; left, right;
+  };
+  std::unique_ptr&lt;Node&gt; root_;
+public:
+  bool insert(int x) { return false; }
+  int height() const { return 0; }          // an empty tree is 0
+  void print() const {}
+};</pre><pre class="tests">=== print in order
+    Tree t;
+    for (int x : {5, 2, 8, 1, 9}) t.insert(x);
+    t.print();
+=== a repeat
+    Tree t;
+    std::cout &lt;&lt; t.insert(4) &lt;&lt; t.insert(4) &lt;&lt; t.insert(3);
+=== height
+    Tree t;
+    std::cout &lt;&lt; t.height();
+    for (int x : {5, 2, 8, 9, 10}) t.insert(x);
+    std::cout &lt;&lt; t.height();</pre><pre class="solution">#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;memory&gt;
+
+class Tree {
+  struct Node {
+    int value;
+    std::unique_ptr&lt;Node&gt; left, right;
+  };
+  std::unique_ptr&lt;Node&gt; root_;
+  static int height(const Node* n) {
+    return n ? 1 + std::max(height(n-&gt;left.get()), height(n-&gt;right.get())) : 0;
+  }
+  static void print(const Node* n) {
+    if (!n) return;
+    print(n-&gt;left.get());
+    std::cout &lt;&lt; n-&gt;value &lt;&lt; " ";
+    print(n-&gt;right.get());
+  }
+public:
+  bool insert(int x) {
+    auto* at = &amp;root_;                      // the address of the pointer to fill
+    while (*at) {
+      if ((*at)-&gt;value == x) return false;
+      at = x &lt; (*at)-&gt;value ? &amp;(*at)-&gt;left : &amp;(*at)-&gt;right;
+    }
+    *at = std::make_unique&lt;Node&gt;(x, nullptr, nullptr);
+    return true;
+  }
+  int height() const { return height(root_.get()); }
+  void print() const { print(root_.get()); }
+};</pre><pre class="expected">1 2 5 8 9 10104</pre></div>
+</div>
+<h2 id="design">Inheritance and design (18–21)</h2>
+<div class="problem">
+<h3>9. An invoice</h3>
+<p>Let <code>Item</code> be abstract. A <code>Book</code> has 0% tax, a <code>Gadget</code> 20%; for a <code>Rental</code> the price is days × daily rate and the tax 10%. <code>total</code> should find the sum with tax without knowing which kinds there are.</p>
+<div data-widget="exercise" data-name="invoice"><pre class="start">#include &lt;memory&gt;
+#include &lt;vector&gt;
+
+class Item {
+public:
+  virtual ~Item() = default;
+  // ...
+};
+class Book : public Item {
+public:
+  explicit Book(double price) {}
+};
+class Gadget : public Item {
+public:
+  explicit Gadget(double price) {}
+};
+class Rental : public Item {
+public:
+  Rental(int days, double rate) {}
+};
+double total(const std::vector&lt;std::unique_ptr&lt;Item&gt;&gt;&amp; items) { return 0; }</pre><pre class="tests">=== a book
+    std::vector&lt;std::unique_ptr&lt;Item&gt;&gt; v;
+    v.push_back(std::make_unique&lt;Book&gt;(40));
+    std::cout &lt;&lt; total(v);
+=== all three
+    std::vector&lt;std::unique_ptr&lt;Item&gt;&gt; v;
+    v.push_back(std::make_unique&lt;Book&gt;(40));
+    v.push_back(std::make_unique&lt;Gadget&gt;(100));
+    v.push_back(std::make_unique&lt;Rental&gt;(3, 50));
+    std::cout &lt;&lt; total(v);
+=== Item is abstract
+    std::cout &lt;&lt; std::is_abstract_v&lt;Item&gt;;</pre><pre class="solution">#include &lt;memory&gt;
+#include &lt;vector&gt;
+
+class Item {
+public:
+  virtual ~Item() = default;
+  double with_tax() const { return price() * (1 + tax()); }
+private:
+  virtual double price() const = 0;
+  virtual double tax() const = 0;
+};
+class Book : public Item {
+public:
+  explicit Book(double price) : price_{price} {}
+private:
+  double price() const override { return price_; }
+  double tax() const override { return 0; }
+  double price_;
+};
+class Gadget : public Item {
+public:
+  explicit Gadget(double price) : price_{price} {}
+private:
+  double price() const override { return price_; }
+  double tax() const override { return 0.20; }
+  double price_;
+};
+class Rental : public Item {
+public:
+  Rental(int days, double rate) : days_{days}, rate_{rate} {}
+private:
+  double price() const override { return days_ * rate_; }
+  double tax() const override { return 0.10; }
+  int days_;
+  double rate_;
+};
+double total(const std::vector&lt;std::unique_ptr&lt;Item&gt;&gt;&amp; items) {
+  double sum = 0;
+  for (const auto&amp; i : items) sum += i-&gt;with_tax();
+  return sum;
+}</pre><pre class="expected">403251</pre></div>
+</div>
+<div class="problem">
+<h3>10. Testing what time it is</h3>
+<p>A <code>Greeter</code> should not ask for the time directly but take a <code>Clock</code>. From 5 to 11 “good morning”, from 12 to 17 “good afternoon”, at other hours “good evening”.</p>
+<div data-widget="exercise" data-name="greeter"><pre class="start">#include &lt;string&gt;
+
+struct Clock {
+  virtual int hour() const = 0;
+  virtual ~Clock() = default;
+};
+class Greeter {
+public:
+  explicit Greeter(const Clock&amp; c) {}
+  std::string greet() const { return ""; }
+};</pre><pre class="tests">=== 5 11
+    struct Fake : Clock { int h; explicit Fake(int h) : h{h} {} int hour() const override { return h; } };
+    std::cout &lt;&lt; Greeter(Fake(5)).greet() &lt;&lt; ", " &lt;&lt; Greeter(Fake(11)).greet();
+=== 12 17
+    struct Fake : Clock { int h; explicit Fake(int h) : h{h} {} int hour() const override { return h; } };
+    std::cout &lt;&lt; Greeter(Fake(12)).greet() &lt;&lt; ", " &lt;&lt; Greeter(Fake(17)).greet();
+=== 18 0 4
+    struct Fake : Clock { int h; explicit Fake(int h) : h{h} {} int hour() const override { return h; } };
+    std::cout &lt;&lt; Greeter(Fake(18)).greet() &lt;&lt; ", " &lt;&lt; Greeter(Fake(0)).greet() &lt;&lt; ", " &lt;&lt; Greeter(Fake(4)).greet();</pre><pre class="solution">#include &lt;string&gt;
+
+struct Clock {
+  virtual int hour() const = 0;
+  virtual ~Clock() = default;
+};
+class Greeter {
+public:
+  explicit Greeter(const Clock&amp; c) : clock_{c} {}
+  std::string greet() const {
+    int h = clock_.hour();
+    if (h &gt;= 5 &amp;&amp; h &lt; 12) return "good morning";
+    if (h &gt;= 12 &amp;&amp; h &lt; 18) return "good afternoon";
+    return "good evening";
+  }
+private:
+  const Clock&amp; clock_;                      // the clock has to outlive the Greeter
+};</pre><pre class="expected">good morning, good morninggood afternoon, good afternoongood evening, good evening, good evening</pre></div>
+</div>
+<h2 id="templates">Templates (22–26)</h2>
+<div class="problem">
+<h3>11. A template that counts in any container</h3>
+<p>Write <code>count_where</code>, which counts the elements that satisfy a condition in any range; do not use <code>std::count_if</code>.</p>
+<div data-widget="exercise" data-name="count-where"><pre class="start">template &lt;typename R, typename F&gt;
+int count_where(const R&amp; range, F f) {
+  return -1;
+}</pre><pre class="tests">=== vector
+    std::cout &lt;&lt; count_where(std::vector{1, 2, 3, 4}, [](int x) { return x % 2 == 0; });
+=== string
+    std::cout &lt;&lt; count_where(std::string("banana"), [](char c) { return c == 'a'; });
+=== an array
+    double a[] = {0.5, 1.5, 2.5};
+    std::cout &lt;&lt; count_where(a, [](double x) { return x &gt; 1; });</pre><pre class="solution">#include &lt;string&gt;
+#include &lt;vector&gt;
+
+template &lt;typename R, typename F&gt;
+int count_where(const R&amp; range, F f) {
+  int n = 0;
+  for (const auto&amp; x : range)
+    if (f(x)) ++n;
+  return n;
+}</pre><pre class="expected">232</pre></div>
+</div>
+<div class="problem">
+<h3>12. A matrix template</h3>
+<p>Write the multiplication for a <code>Matrix&lt;R, C&gt;</code> whose sizes are part of its type. Multiplying 2×3 by 2×3 should <em>not compile</em>.</p>
+<div data-widget="exercise" data-name="matrix"><pre class="start">#include &lt;array&gt;
+#include &lt;cstddef&gt;
+
+template &lt;std::size_t R, std::size_t C&gt;
+struct Matrix {
+  std::array&lt;std::array&lt;int, C&gt;, R&gt; a{};
+  int&amp; operator()(std::size_t i, std::size_t j) { return a[i][j]; }
+  int operator()(std::size_t i, std::size_t j) const { return a[i][j]; }
+};
+// Matrix&lt;R, K&gt; * Matrix&lt;K, C&gt;</pre><pre class="tests">=== 2×2
+    Matrix&lt;2, 2&gt; m{{{{1, 2}, {3, 4}}}}, n = m * m;
+    std::cout &lt;&lt; n(0, 0) &lt;&lt; " " &lt;&lt; n(0, 1) &lt;&lt; " " &lt;&lt; n(1, 0) &lt;&lt; " " &lt;&lt; n(1, 1);
+=== 1×3 · 3×1
+    Matrix&lt;1, 3&gt; a{{{{1, 2, 3}}}};
+    Matrix&lt;3, 1&gt; b{{{{4}, {5}, {6}}}};
+    std::cout &lt;&lt; (a * b)(0, 0) &lt;&lt; " " &lt;&lt; (b * a)(2, 0);
+=== sizes that do not fit
+    auto fits = [](auto x) { return requires { x * x; }; };
+    std::cout &lt;&lt; fits(Matrix&lt;2, 3&gt;{}) &lt;&lt; fits(Matrix&lt;3, 3&gt;{});</pre><pre class="solution">#include &lt;array&gt;
+#include &lt;cstddef&gt;
+
+template &lt;std::size_t R, std::size_t C&gt;
+struct Matrix {
+  std::array&lt;std::array&lt;int, C&gt;, R&gt; a{};
+  int&amp; operator()(std::size_t i, std::size_t j) { return a[i][j]; }
+  int operator()(std::size_t i, std::size_t j) const { return a[i][j]; }
+};
+template &lt;std::size_t R, std::size_t K, std::size_t C&gt;
+Matrix&lt;R, C&gt; operator*(const Matrix&lt;R, K&gt;&amp; x, const Matrix&lt;K, C&gt;&amp; y) {
+  Matrix&lt;R, C&gt; z;
+  for (std::size_t i = 0; i &lt; R; ++i)
+    for (std::size_t j = 0; j &lt; C; ++j)
+      for (std::size_t k = 0; k &lt; K; ++k) z(i, j) += x(i, k) * y(k, j);
+  return z;
+}</pre><pre class="expected">7 10 15 2232 601</pre></div>
+</div>
+<div class="problem">
+<h3>13. Compose functions</h3>
+<p><code>compose(f, g)</code> should return a lambda that takes x to <code>f(g(x))</code>. Let <code>twice(f)</code> use it. Should you capture by copy or by reference?</p>
+<div data-widget="exercise" data-name="compose"><pre class="start">template &lt;typename F, typename G&gt;
+auto compose(F f, G g) {
+  return [](auto x) { return x; };
+}
+template &lt;typename F&gt;
+auto twice(F f) {
+  return f;
+}</pre><pre class="tests">=== first g, then f
+    auto h = compose([](int x) { return x + 1; }, [](int x) { return x * 10; });
+    std::cout &lt;&lt; h(3);
+=== the type changes
+    auto len = compose([](const std::string&amp; s) { return s.size(); }, [](int n) { return std::string(n, 'x'); });
+    std::cout &lt;&lt; len(5);
+=== twice
+    std::cout &lt;&lt; twice([](int x) { return x * x; })(3);</pre><pre class="solution">#include &lt;string&gt;
+
+template &lt;typename F, typename G&gt;
+auto compose(F f, G g) {
+  return [f, g](auto x) { return f(g(x)); };   // f and g are local: copy them
+}
+template &lt;typename F&gt;
+auto twice(F f) {
+  return compose(f, f);
+}</pre><pre class="expected">31581</pre></div>
+</div>
+<h2 id="library">The standard library (27–33)</h2>
+<div class="problem">
+<h3>14. Groups of anagrams</h3>
+<p>Group the words made of the same letters. Words within a group and the groups themselves are in alphabetical order.</p>
+<div data-widget="exercise" data-name="anagrams"><pre class="start">#include &lt;string&gt;
+#include &lt;vector&gt;
+
+std::vector&lt;std::vector&lt;std::string&gt;&gt; anagrams(std::vector&lt;std::string&gt; words) {
+  return {};
+}</pre><pre class="tests">=== six words
+    for (const auto&amp; g : anagrams({"tea", "listen", "eat", "silent", "ate", "dog"})) {
+      for (const auto&amp; w : g) std::cout &lt;&lt; w &lt;&lt; " ";
+      std::cout &lt;&lt; "| ";
+    }
+=== empty
+    std::cout &lt;&lt; anagrams({}).size();</pre><pre class="solution">#include &lt;algorithm&gt;
+#include &lt;map&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+std::vector&lt;std::vector&lt;std::string&gt;&gt; anagrams(std::vector&lt;std::string&gt; words) {
+  std::sort(words.begin(), words.end());
+  std::map&lt;std::string, std::vector&lt;std::string&gt;&gt; groups;   // key: the letters in order
+  for (const auto&amp; w : words) {
+    std::string key = w;
+    std::sort(key.begin(), key.end());
+    groups[key].push_back(w);
+  }
+  std::vector&lt;std::vector&lt;std::string&gt;&gt; out;
+  for (auto&amp; [key, g] : groups) out.push_back(std::move(g));
+  std::sort(out.begin(), out.end());
+  return out;
+}</pre><pre class="expected">ate eat tea | dog | listen silent | 0</pre></div>
+</div>
+<div class="problem">
+<h3>15. A moving average</h3>
+<p>The mean of every k elements in a row. Adding up each window from scratch takes \(O(nk)\); do it in \(O(n)\). For k = 0 or k &gt; n return an empty vector.</p>
+<div data-widget="exercise" data-name="moving-average"><pre class="start">#include &lt;vector&gt;
+
+std::vector&lt;double&gt; moving_average(const std::vector&lt;double&gt;&amp; v, std::size_t k) {
+  return {};
+}</pre><pre class="tests">=== k = 2
+    for (double x : moving_average({1, 2, 3, 6}, 2)) std::cout &lt;&lt; x &lt;&lt; " ";
+=== k = n
+    for (double x : moving_average({4, 8}, 2)) std::cout &lt;&lt; x &lt;&lt; " ";
+=== k = 0, k &gt; n
+    std::cout &lt;&lt; moving_average({1, 2}, 0).size() &lt;&lt; moving_average({1, 2}, 3).size();</pre><pre class="solution">#include &lt;vector&gt;
+
+std::vector&lt;double&gt; moving_average(const std::vector&lt;double&gt;&amp; v, std::size_t k) {
+  std::vector&lt;double&gt; out;
+  if (k == 0 || k &gt; v.size()) return out;
+  double sum = 0;
+  for (std::size_t i = 0; i &lt; v.size(); ++i) {
+    sum += v[i];
+    if (i &gt;= k) sum -= v[i - k];               // the one leaving the window
+    if (i + 1 &gt;= k) out.push_back(sum / k);
+  }
+  return out;
+}</pre><pre class="expected">1.5 2.5 4.5 6 00</pre></div>
+</div>
+<div class="problem">
+<h3>16. A calculator</h3>
+<p>Evaluate reverse Polish notation: <code>3 4 + 2 *</code> = 14. Return <code>std::nullopt</code> for a wrong input (too few numbers, too many, an unknown sign, division by zero).</p>
+<div data-widget="exercise" data-name="rpn"><pre class="start">#include &lt;optional&gt;
+#include &lt;string&gt;
+
+std::optional&lt;int&gt; rpn(const std::string&amp; s) {
+  return std::nullopt;
+}</pre><pre class="tests">=== 3 4 + 2 *
+    std::cout &lt;&lt; rpn("3 4 + 2 *").value_or(-1);
+=== 10 2 8 - /
+    std::cout &lt;&lt; rpn("10 2 8 - /").value_or(-99);
+=== wrong inputs
+    for (std::string s : {"1 +", "1 2", "", "4 0 /", "1 2 ?"}) std::cout &lt;&lt; rpn(s).has_value();</pre><pre class="solution">#include &lt;optional&gt;
+#include &lt;sstream&gt;
+#include &lt;stack&gt;
+#include &lt;string&gt;
+
+std::optional&lt;int&gt; rpn(const std::string&amp; s) {
+  std::istringstream in(s);
+  std::stack&lt;int&gt; st;
+  for (std::string w; in &gt;&gt; w;) {
+    if (std::isdigit(static_cast&lt;unsigned char&gt;(w[0]))) { st.push(std::stoi(w)); continue; }
+    if (w.size() != 1 || st.size() &lt; 2) return std::nullopt;
+    int b = st.top(); st.pop();                // the second number is on top
+    int a = st.top(); st.pop();
+    switch (w[0]) {
+      case '+': st.push(a + b); break;
+      case '-': st.push(a - b); break;
+      case '*': st.push(a * b); break;
+      case '/': if (b == 0) return std::nullopt; st.push(a / b); break;
+      default: return std::nullopt;
+    }
+  }
+  if (st.size() != 1) return std::nullopt;
+  return st.top();
+}</pre><pre class="expected">14-100000</pre></div>
+</div>
+<div class="problem">
+<h3>17. A shared queue</h3>
+<p>A queue that several threads can use safely: <code>pop</code> waits until there is an element.</p>
+<div data-widget="exercise" data-name="queue"><pre class="start">#include &lt;condition_variable&gt;
+#include &lt;mutex&gt;
+#include &lt;queue&gt;
+
+class Queue {
+public:
+  void push(int x) { q_.push(x); }
+  int pop() {
+    if (q_.empty()) return -1;
+    int x = q_.front();
+    q_.pop();
+    return x;
+  }
+private:
+  std::queue&lt;int&gt; q_;
+};</pre><pre class="tests">=== the order is kept
+    Queue q;
+    q.push(1);
+    q.push(2);
+    std::cout &lt;&lt; q.pop() &lt;&lt; q.pop();
+=== it waits
+    Queue q;
+    int got = 0;
+    {
+      std::jthread reader([&amp;] { got = q.pop(); });
+      std::this_thread::sleep_for(std::chrono::milliseconds(30));
+      q.push(7);
+    }
+    std::cout &lt;&lt; got;
+=== four producers, one consumer
+    Queue q;
+    long sum = 0;
+    {
+      std::vector&lt;std::jthread&gt; team;
+      for (int t = 0; t &lt; 4; ++t) team.emplace_back([&amp;q] { for (int i = 1; i &lt;= 250; ++i) q.push(i); });
+      for (int i = 0; i &lt; 1000; ++i) sum += q.pop();
+    }
+    std::cout &lt;&lt; sum;</pre><pre class="solution">#include &lt;chrono&gt;
+#include &lt;condition_variable&gt;
+#include &lt;mutex&gt;
+#include &lt;queue&gt;
+#include &lt;thread&gt;
+#include &lt;vector&gt;
+
+class Queue {
+public:
+  void push(int x) {
+    {
+      std::scoped_lock lock(m_);
+      q_.push(x);
+    }
+    ready_.notify_one();
+  }
+  int pop() {
+    std::unique_lock lock(m_);
+    ready_.wait(lock, [this] { return !q_.empty(); });
+    int x = q_.front();
+    q_.pop();
+    return x;
+  }
+private:
+  std::queue&lt;int&gt; q_;
+  std::mutex m_;
+  std::condition_variable ready_;
+};</pre><pre class="expected">127125500</pre></div>
+</div>
+<div class="problem">
+<h3>18. A parallel sum</h3>
+<p>Split the vector into n parts and add them up with <code>std::async</code>. Every element has to count exactly once, even if the length is not divisible by n.</p>
+<div data-widget="exercise" data-name="parallel-sum"><pre class="start">#include &lt;future&gt;
+#include &lt;vector&gt;
+
+long long parallel_sum(const std::vector&lt;int&gt;&amp; v, std::size_t n) {
+  return 0;
+}</pre><pre class="tests">=== 1000 / 4
+    std::cout &lt;&lt; parallel_sum(std::vector&lt;int&gt;(1000, 3), 4);
+=== 10 / 3
+    std::cout &lt;&lt; parallel_sum({1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, 3);
+=== 2 / 8
+    std::cout &lt;&lt; parallel_sum({5, 6}, 8);
+=== empty
+    std::cout &lt;&lt; parallel_sum({}, 2);</pre><pre class="solution">#include &lt;future&gt;
+#include &lt;numeric&gt;
+#include &lt;vector&gt;
+
+long long parallel_sum(const std::vector&lt;int&gt;&amp; v, std::size_t n) {
+  std::vector&lt;std::future&lt;long long&gt;&gt; parts;
+  for (std::size_t i = 0; i &lt; n; ++i) {
+    auto from = v.begin() + v.size() * i / n, to = v.begin() + v.size() * (i + 1) / n;
+    parts.push_back(std::async(std::launch::async,
+                               [from, to] { return std::accumulate(from, to, 0LL); }));
+  }
+  long long sum = 0;
+  for (auto&amp; p : parts) sum += p.get();
+  return sum;
+}</pre><pre class="expected">300055110</pre></div>
+</div>
+
+</div></main>
+</body>
+</html>

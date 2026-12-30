@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İşleçler ve dönüşümler · C++ ile Programlama</title>
+<meta name="description" content="Öncelik, tam sayı bölmesi, işaretli ve işaretsiz, bit işleçleri, static_cast.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="expressions">
+<main><div class="content">
+
+<h1>İşleçler ve dönüşümler</h1>
+<p class="lead">Bir ifadenin sonucu yalnız sayılara değil, <strong>türlere</strong> de bağlıdır: <code>7 / 2</code> 3'tür, <code>7 / 2.0</code> 3,5'tir. Derleyici iki farklı türü birleştirirken birini ötekine çevirir. Kuralları bilmezseniz bu, sessizce yanlış sonuç verir.</p>
+<div class="callout goals"><ul>
+<li>Öncelik ve birleşme sırasını okumak</li>
+<li>Karışık türlü bir ifadenin türünü bulmak</li>
+<li>İşaretli ile işaretsiz karşılaştırma tuzağını tanımak</li>
+<li>Bit işleçleriyle bayrak tutmak</li>
+</ul></div>
+<h2 id="arith">Aritmetik</h2>
+<div data-widget="cpp" data-title="Bölme, kalan, artırma" data-predict="4"><pre>#include &lt;iostream&gt;
+
+int main() {
+  std::cout &lt;&lt; 17 / 5 &lt;&lt; " " &lt;&lt; 17 % 5 &lt;&lt; "\n";
+  std::cout &lt;&lt; -17 / 5 &lt;&lt; " " &lt;&lt; -17 % 5 &lt;&lt; "\n";
+  int i = 5, a = i++;
+  std::cout &lt;&lt; a &lt;&lt; " " &lt;&lt; i &lt;&lt; "\n";
+  int b = ++i;
+  std::cout &lt;&lt; b &lt;&lt; " " &lt;&lt; i &lt;&lt; "\n";
+}</pre><pre class="out">3 2
+-3 -2
+5 6
+7 7
+</pre></div>
+<ul><li>Tam sayı bölmesi <strong>sıfıra doğru</strong> keser: −17 / 5 = −3. Kalan, <code>a == (a / b) * b + a % b</code> eşitliğini sağlar; işareti bölünenin işaretidir.</li><li><code>i++</code> eski değeri verir, sonra artırır; <code>++i</code> önce artırır. Sonucu kullanmayacaksanız <code>++i</code> yazmak alışkanlık olsun: büyük nesnelerde boşuna kopya çıkarmaz.</li><li>Aynı ifadede bir değişkeni hem değiştirip hem okumayın: <code>i = i++ + 1</code> gibi satırlar kimseye bir şey kazandırmaz.</li></ul>
+<h2 id="order">Öncelik</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Önce → sonra</th><th>İşleçler</th></tr></thead><tbody><tr><td>1</td><td><code>a.b</code> <code>p-&gt;b</code> <code>a[i]</code> <code>f(x)</code> <code>i++</code></td></tr><tr><td>2</td><td><code>++i</code> <code>-a</code> <code>!a</code> <code>~a</code> <code>*p</code> <code>&amp;a</code></td></tr><tr><td>3</td><td><code>* / %</code></td></tr><tr><td>4</td><td><code>+ -</code></td></tr><tr><td>5</td><td><code>&lt;&lt; &gt;&gt;</code></td></tr><tr><td>6</td><td><code>&lt; &lt;= &gt; &gt;=</code> → <code>== !=</code></td></tr><tr><td>7</td><td><code>&amp;</code> → <code>^</code> → <code>|</code></td></tr><tr><td>8</td><td><code>&amp;&amp;</code> → <code>||</code></td></tr><tr><td>9</td><td><code>?:</code> <code>=</code> <code>+=</code> …</td></tr></tbody></table></div>
+<p>İki satırı ezberleyin, ötekiler için parantez yazın: <code>&lt;&lt;</code> karşılaştırmadan <strong>önce</strong> gelir, yani <code>cout &lt;&lt; a == b</code> yanlıştır, <code>cout &lt;&lt; (a == b)</code> yazılır. <code>&amp;</code> ise <code>==</code>'den <strong>sonra</strong> gelir: <code>(x &amp; 1) == 0</code> parantez ister.</p>
+<h2 id="convert">Türler karışınca</h2>
+<ol><li>Biri <code>double</code> ise öteki de <code>double</code> olur.</li><li><code>char</code>, <code>short</code> ve <code>bool</code> her hesapta önce <code>int</code>'e yükselir.</li><li>Biri daha genişse sonuç geniş olur: <code>int + long long</code> → <code>long long</code>.</li><li>Aynı boyda biri işaretsizse, işaretli olan <strong>işaretsize</strong> döner. Tuzak burasıdır.</li></ol>
+<div data-widget="vary" data-title="−1 küçük mü, büyük mü?"><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v{10, 20, 30};
+  ⟪int¦std::size_t⟫ last = -1;
+  if (last &lt; ⟪v.size()¦std::ssize(v)⟫) std::cout &lt;&lt; "smaller\n";
+  else std::cout &lt;&lt; "not smaller\n";
+}</pre><script type="application/json">[{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:7:12: warning: comparison of integer expressions of different signedness: ‘int’ and ‘std::vector\u003cint>::size_type’ {aka ‘long unsigned int’} [-Wsign-compare]\n    7 |   if (last \u003c v.size()) std::cout \u003c\u003c \"smaller\\n\";\n      |       ~~~~~^~~~~~~~~~","out":"not smaller\n"},{"ok":1,"out":"not smaller\n"},{"ok":1,"out":"smaller\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:7:12: warning: comparison of integer expressions of different signedness: ‘std::size_t’ {aka ‘long unsigned int’} and ‘std::common_type_t\u003clong int, long int>’ {aka ‘long int’} [-Wsign-compare]\n    7 |   if (last \u003c std::ssize(v)) std::cout \u003c\u003c \"smaller\\n\";\n      |       ~~~~~^~~~~~~~~~~~~~~","out":"not smaller\n"}]</script></div>
+<p><code>v.size()</code> işaretsizdir. <code>-1 &lt; v.size()</code> karşılaştırmasında −1 işaretsize çevrilir ve 18 446 744 073 709 551 615 olur. Uyarı açıksa derleyici söyler. <code>std::ssize(v)</code> (C++20) boyutu işaretli verir. Aynı nedenle boş bir kapta <code>v.size() - 1</code> eksi bir değil, dev bir sayıdır.</p>
+<h2 id="cast">Dönüşümü açıkça yazmak</h2>
+<div data-widget="cpp" data-title="Ortalama nerede yanlış?" data-predict="3"><pre>#include &lt;iostream&gt;
+
+int main() {
+  int total = 7, count = 2;
+  double a = total / count;                       // önce bölündü
+  double b = static_cast&lt;double&gt;(total) / count;  // önce çevrildi
+  double c = static_cast&lt;double&gt;(total / count);  // geç kaldı
+  std::cout &lt;&lt; a &lt;&lt; "\n" &lt;&lt; b &lt;&lt; "\n" &lt;&lt; c &lt;&lt; "\n";
+}</pre><pre class="out">3
+3.5
+3
+</pre></div>
+<p><code>static_cast&lt;T&gt;(x)</code> “bu dönüşümü bilerek yapıyorum” demektir ve kodda kolayca bulunur. C'den kalan <code>(double)x</code> yazılışı da çalışır, ama <code>const</code>'u kaldırmak gibi tehlikeli dönüşümleri de sorgusuz yapar; kullanmayın.</p>
+<h2 id="logic">Mantık ve kısa devre</h2>
+<p><code>&amp;&amp;</code>, solu yanlışsa sağa hiç bakmaz; <code>||</code>, solu doğruysa bakmaz. Buna güvenebilirsiniz: <code>if (n != 0 &amp;&amp; total / n &gt; 5)</code> sıfıra bölmez. <code>koşul ? a : b</code> ise iki değerden birini seçen bir ifadedir.</p>
+<h2 id="bits">Bitlerle bayrak tutmak</h2>
+<div data-widget="cpp" data-title="Bir sayıda üç izin"><pre>#include &lt;bitset&gt;
+#include &lt;iostream&gt;
+
+int main() {
+  constexpr unsigned read = 1u &lt;&lt; 0, write = 1u &lt;&lt; 1, run = 1u &lt;&lt; 2;
+  unsigned rights = read | run;           // ikisini aç
+  std::cout &lt;&lt; std::bitset&lt;3&gt;(rights) &lt;&lt; "\n";
+  rights |= write;                        // birini aç
+  rights &amp;= ~run;                         // birini kapat
+  std::cout &lt;&lt; std::bitset&lt;3&gt;(rights) &lt;&lt; "\n";
+  std::cout &lt;&lt; ((rights &amp; write) ? "may write" : "may not write") &lt;&lt; "\n";
+}</pre><pre class="out">101
+011
+may write
+</pre></div>
+<p><code>|</code> açar, <code>&amp; ~</code> kapatır, <code>&amp;</code> sorar, <code>^</code> çevirir. <code>1u &lt;&lt; k</code>, yalnız k. biti 1 olan sayıdır (2ᵏ). Bit işlerinde işaretsiz tür kullanın. Bunları adlarıyla tutmanın düzenli yolu <a href="hierarchies.html">enum class</a> ya da <code>std::bitset</code>'tir.</p>
+<div class="quiz" data-answer="1">
+<p><code>char c = 'a'; auto x = c + 1;</code> sonunda <code>x</code>'in türü ve değeri nedir?</p>
+<ol>
+<li><code>int</code>, 98</li>
+<li data-why="<code>char</code> hesaptan önce <code>int</code>'e yükselir; geri dönmesi için siz istemelisiniz."><code>char</code>, <code>'b'</code></li>
+<li data-why="<code>'a'</code>nın kodu 97'dir."><code>int</code>, 1</li>
+<li data-why="Yükselme kendiliğinden olur.">derlenmez</li>
+</ol>
+<div class="explain"><code>'a'</code> 97'dir, <code>int</code> 1 ile toplanınca <code>int</code> 98 olur. Harf istiyorsanız <code>char x = c + 1;</code> yazın.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>İki kod da yanlış. Hatayı söyleyin, bir girdiyle gösterin ve düzeltin.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">double</i> percent = part / total * <i class="j-n">100</i>;              <i class="j-c">// int part, total</i></span><span class="jl"><i class="j-k">for</i> (<i class="j-t">unsigned</i> i = v.<i class="j-m">size</i>() - <i class="j-n">1</i>; i &gt;= <i class="j-n">0</i>; --i) …    <i class="j-c">// sondan başa</i></span></code></pre>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li><code>part = 1, total = 4</code>: <code>1 / 4</code> tam sayı bölmesidir ve 0 verir, sonuç 0. Dönüşüm bölmeden önce olmalı: <code>100.0 * part / total</code>.</li><li><code>unsigned</code> hiçbir zaman eksi olmaz: <code>i &gt;= 0</code> hep doğrudur, 0'dan sonra <code>i</code> 4294967295 olur ve <code>v[i]</code> sınır dışına çıkar. Boş <code>v</code>'de daha ilk turda. Doğrusu:</li></ul>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">for</i> (std::<i class="j-t">size_t</i> i = v.<i class="j-m">size</i>(); i-- &gt; <i class="j-n">0</i>;) …</span><span class="jl"><i class="j-k">for</i> (<i class="j-t">int</i> x : v | std::views::reverse) …           <i class="j-c">// C++20</i></span></code></pre>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>8 bitlik izin alanında bit 0 okuma, bit 1 yazma, bit 2 silme. (a) Okuma ve silme izni olan değeri yazın. (b) <code>p</code>'ye yazma ekleyen, silmeyi kaldıran ve “okuyabilir mi?” diye soran üç ifade yazın. (c) \(p = 5\) ile hepsini hesaplayın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) \(101_2 = 5\). (b) <code>p | (1 &lt;&lt; 1)</code>, <code>p &amp; ~(1 &lt;&lt; 2)</code>, <code>(p &amp; 1) != 0</code>. (c) \(101 \to 111_2 = 7\); \(101 \to 001_2 = 1\); evet. Son ifadedeki parantez şart: <code>!=</code>, <code>&amp;</code>'dan önce gelir ve <code>p &amp; 1 != 0</code>, <code>p &amp; (1 != 0)</code> demektir.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

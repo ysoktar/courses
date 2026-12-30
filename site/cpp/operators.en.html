@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Defining operators · Programming in C++</title>
+<meta name="description" content="+, ==, <=>, [] and << for your own types; friend and explicit.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="operators">
+<main><div class="content">
+
+<h1>Overloading operators</h1>
+<p class="lead">Your own types can work with <code>+</code>, <code>==</code> and <code>&lt;&lt;</code> too. These are just functions with special names: <code>a + b</code> is the call <code>operator+(a, b)</code>. There is one rule: an operator should do what the reader already expects.</p>
+<div class="callout goals"><ul>
+<li>write arithmetic, comparison and output operators</li>
+<li>decide between a member and a free function</li>
+<li>use <=> with = default</li>
+<li>write an object that is called like a function</li>
+</ul></div>
+<h2 id="fraction">A class of fractions</h2>
+<div data-widget="cpp" data-title="1/2 + 1/3"><pre>#include &lt;iostream&gt;
+#include &lt;numeric&gt;
+#include &lt;stdexcept&gt;
+
+class Fraction {
+public:
+  Fraction(int top, int bottom = 1) : top_{top}, bottom_{bottom} {
+    if (bottom_ == 0) throw std::invalid_argument("zero below the line");
+    if (bottom_ &lt; 0) { top_ = -top_; bottom_ = -bottom_; }
+    int g = std::gcd(top_, bottom_);
+    top_ /= g; bottom_ /= g;                       // rule: always in lowest terms
+  }
+  Fraction&amp; operator+=(const Fraction&amp; o) {
+    return *this = {top_ * o.bottom_ + o.top_ * bottom_, bottom_ * o.bottom_};
+  }
+  friend Fraction operator+(Fraction a, const Fraction&amp; b) { return a += b; }
+  friend bool operator==(const Fraction&amp;, const Fraction&amp;) = default;
+  friend std::ostream&amp; operator&lt;&lt;(std::ostream&amp; out, const Fraction&amp; f) {
+    return out &lt;&lt; f.top_ &lt;&lt; "/" &lt;&lt; f.bottom_;
+  }
+private:
+  int top_, bottom_;
+};
+
+int main() {
+  Fraction half{1, 2}, third{1, 3};
+  std::cout &lt;&lt; half + third &lt;&lt; "\n";
+  std::cout &lt;&lt; 1 + half &lt;&lt; "\n";                   // int → Fraction
+  std::cout &lt;&lt; std::boolalpha &lt;&lt; (Fraction{2, 4} == half) &lt;&lt; "\n";
+}</pre><pre class="out">5/6
+3/2
+true
+</pre></div>
+<ul><li>First write <code>+=</code>, then let <code>+</code> use it. Since <code>a</code> comes by value, the copy is ready.</li><li><code>==</code> compares the members one by one. That is right only because the fraction is always kept in lowest terms; here the invariant pays off.</li><li><code>&lt;&lt;</code> returns the stream so that the chain can go on.</li><li>The constructor is not <code>explicit</code>, because a whole number really is a fraction. That is why <code>1 + half</code> works.</li></ul>
+<h2 id="member">Member or not?</h2>
+<div data-widget="vary" data-title="When the number stands on the left"><pre>#include &lt;iostream&gt;
+
+struct Money {
+  int cents;
+  Money(int c) : cents{c} {}
+  ⟪Money operator+(Money o) const { return cents + o.cents; }¦friend Money operator+(Money a, Money b) { return a.cents + b.cents; }⟫
+};
+int main() {
+  Money m{250};
+  Money sum = ⟪m + 50¦50 + m⟫;
+  std::cout &lt;&lt; sum.cents &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"300\n"},{"ok":1,"out":"300\n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:10:18: error: no match for ‘operator+’ (operand types are ‘int’ and ‘Money’)\n   10 |   Money sum = 50 + m;\n      |               ~~ ^ ~\n      |               |    |\n      |               int  Money"},{"ok":1,"out":"300\n"}]</script></div>
+<p>Written as a member, the left operand has to be the object itself; in <code>50 + m</code> an <code>int</code> stands on the left, and an <code>int</code> has no methods. With a free function both sides can be converted.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Operator</th><th>Where?</th><th>Returns</th></tr></thead><tbody><tr><td><code>+ - * /</code></td><td>free (<code>friend</code> if needed)</td><td>a new value</td></tr><tr><td><code>+= -= ++x</code></td><td>member</td><td><code>*this</code> (<code>T&amp;</code>)</td></tr><tr><td><code>x++</code></td><td>member, <code>operator++(int)</code></td><td>the old value</td></tr><tr><td><code>== &lt;=&gt;</code></td><td>free or <code>= default</code></td><td><code>bool</code>, an ordering</td></tr><tr><td><code>&lt;&lt; &gt;&gt;</code></td><td>free: a stream stands on the left</td><td>the stream (<code>&amp;</code>)</td></tr><tr><td><code>= [ ] ( ) -&gt;</code></td><td>has to be a member</td><td>it depends</td></tr></tbody></table></div>
+<h2 id="compare">Comparing in one line</h2>
+<div data-widget="cpp" data-title="Version numbers"><pre>#include &lt;algorithm&gt;
+#include &lt;compare&gt;
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+struct Version {
+  int major, minor, patch;
+  auto operator&lt;=&gt;(const Version&amp;) const = default;
+};
+int main() {
+  std::vector&lt;Version&gt; v{{1, 10, 0}, {1, 9, 3}, {1, 9, 12}};
+  std::sort(v.begin(), v.end());
+  for (auto [a, b, c] : v) std::cout &lt;&lt; a &lt;&lt; "." &lt;&lt; b &lt;&lt; "." &lt;&lt; c &lt;&lt; "  ";
+  std::cout &lt;&lt; "\n" &lt;&lt; std::boolalpha &lt;&lt; (Version{2, 0, 0} &gt;= v.back()) &lt;&lt; "\n";
+}</pre><pre class="out">1.9.3  1.9.12  1.10.0  
+true
+</pre></div>
+<p><code>&lt;=&gt;</code> (the spaceship) compares two values once and says less, equal or greater. <code>= default</code> compares the members <strong>in the order in which they are written</strong> and supplies all six operators (<code>&lt; &lt;= &gt; &gt;= == !=</code>). If that is not the order you want, write it yourself: <code>return last &lt;=&gt; o.last;</code>.</p>
+<h2 id="call">[ ] and ( )</h2>
+<div data-widget="cpp" data-title="A table, and an object that is called"><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+class Grid {
+public:
+  Grid(int rows, int cols) : cols_{cols}, data_(rows * cols) {}
+  int&amp; operator()(int r, int c) { return data_[r * cols_ + c]; }
+  int operator()(int r, int c) const { return data_[r * cols_ + c]; }
+private:
+  int cols_;
+  std::vector&lt;int&gt; data_;
+};
+struct Above {              // a function that remembers its setting
+  int limit;
+  bool operator()(int x) const { return x &gt; limit; }
+};
+int main() {
+  Grid g(2, 3);
+  g(1, 2) = 7;
+  std::cout &lt;&lt; g(1, 2) &lt;&lt; g(0, 0) &lt;&lt; "\n";
+  Above over50{50};
+  std::cout &lt;&lt; over50(60) &lt;&lt; over50(40) &lt;&lt; "\n";
+}</pre><pre class="out">70
+10
+</pre></div>
+<p>The first version returns <code>int&amp;</code>, so it can be assigned to; the second is for <code>const</code> tables. Objects with <code>( )</code>, such as <code>Above</code>, are called <em>function objects</em>. <a href="lambdas.en.html">Lambdas</a> are the short way to write them.</p>
+<div class="quiz" data-answer="1">
+<p>With <code>struct Card { int suit; int rank; auto operator&lt;=&gt;(const Card&amp;) const = default; };</code>, what is <code>Card{1, 9} &lt; Card{2, 3}</code>?</p>
+<ol>
+<li><code>true</code></li>
+<li data-why="It would be, if <code>rank</code> were compared first."><code>false</code></li>
+<li data-why="<code>&amp;lt;=&amp;gt;</code> supplies all comparisons.">does not compile</li>
+<li data-why="The order is fixed: that of the members.">unspecified</li>
+</ol>
+<div class="explain">The first member is <code>suit</code>: 1 &lt; 2 settles it.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>For a <code>Duration</code> that stores seconds, write <code>+</code>, <code>+=</code>, <code>&lt;=&gt;</code> and <code>&lt;&lt;</code>. Which should be members, which free functions? Should <code>90 + d</code> work?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Duration"><pre>#include &lt;compare&gt;
+#include &lt;iostream&gt;
+
+class Duration {
+public:
+  explicit Duration(int seconds) : s_{seconds} {}
+  Duration&amp; operator+=(Duration o) { s_ += o.s_; return *this; }
+  auto operator&lt;=&gt;(const Duration&amp;) const = default;
+  friend Duration operator+(Duration a, Duration b) { return a += b; }
+  friend std::ostream&amp; operator&lt;&lt;(std::ostream&amp; o, Duration d) {
+    return o &lt;&lt; d.s_ / 60 &lt;&lt; "m" &lt;&lt; d.s_ % 60 &lt;&lt; "s";
+  }
+private:
+  int s_;
+};
+int main() {
+  Duration a{100}, b{50};
+  a += b;
+  std::cout &lt;&lt; a + b &lt;&lt; " " &lt;&lt; (b &lt; a) &lt;&lt; "\n";
+}</pre><pre class="out">3m20s 1
+</pre></div>
+<p><code>+=</code> changes its left side: a member. <code>+</code> treats both sides alike: free (<code>friend</code>), one line on top of <code>+=</code>. The left side of <code>&lt;&lt;</code> is an <code>ostream</code> and not our class: it has to be free.</p>
+<p><code>90 + d</code> does not compile because the constructor is <code>explicit</code>. That is good: 90 seconds or minutes? A reader cannot tell; making people write <code>Duration{90} + d</code> is the right decision.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>A friend defined <code>a * b</code> for a <code>Matrix</code> as element-wise multiplication, <code>p + song</code> for a <code>Playlist</code> as adding a song, and <code>log - "text"</code> for a <code>Logger</code> as writing. Judge all three.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The measure: does a reader guess the meaning correctly without looking at the documentation?</p>
+<ul><li><strong>Matrix:</strong> dangerous. In mathematics \(AB\) is the row by column product; the reader is misled and the mistake stays silent. For the element-wise product write <code>hadamard(a, b)</code>.</li><li><strong>Playlist:</strong> debatable. It resembles <code>+</code> of <code>std::string</code>; but does <code>+</code> give a new list or change <code>p</code>? <code>p.add(song)</code> removes the question.</li><li><strong>Logger:</strong> bad. <code>-</code> has nothing to do with it; use <code>log.write("text")</code> or the familiar <code>&lt;&lt;</code>.</li></ul>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaplar · C++ ile Programlama</title>
+<meta name="description" content="map, set, unordered_map, deque, list; hangisi ne zaman, maliyetleriyle.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="containers">
+<main><div class="content">
+
+<h1>Kaplar</h1>
+<p class="lead">Standart kütüphanede bir düzineden çok kap var, ama günlük işin çoğunu üçü görür: <code>vector</code>, <code>unordered_map</code> ve <code>map</code>. Ötekiler belirli bir işlemi hızlandırmak için vardır. Doğru soru “hangisi en iyi” değil, “en sık hangi işlemi yapıyorum” olmalıdır.</p>
+<div class="callout goals"><ul>
+<li>Bir iş için kap seçmek ve gerekçesini yazmak</li>
+<li>map ve unordered_map ile saymak</li>
+<li>[ ] ile find arasındaki farkı bilmek</li>
+<li>stack, queue ve priority_queue kullanmak</li>
+</ul></div>
+<h2 id="table">Hangi işlem ne kadar sürer?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kap</th><th>Yapısı</th><th>i. eleman</th><th>Değeri aramak</th><th>Eklemek</th><th>Sıralı mı?</th></tr></thead><tbody><tr><td><code>vector</code></td><td>tek blok</td><td>\(O(1)\)</td><td>\(O(n)\)</td><td>sona \(O(1)\), araya \(O(n)\)</td><td>siz sıralarsanız</td></tr><tr><td><code>deque</code></td><td>bloklar dizisi</td><td>\(O(1)\)</td><td>\(O(n)\)</td><td>iki uca \(O(1)\)</td><td>siz sıralarsanız</td></tr><tr><td><code>list</code></td><td>iki yönlü bağlı liste</td><td>\(O(n)\)</td><td>\(O(n)\)</td><td>bilinen yere \(O(1)\)</td><td>siz sıralarsanız</td></tr><tr><td><code>set</code>, <code>map</code></td><td>dengeli ağaç</td><td>✗</td><td>\(O(\log n)\)</td><td>\(O(\log n)\)</td><td>evet, hep</td></tr><tr><td><code>unordered_set</code>, <code>unordered_map</code></td><td>karma tablo</td><td>✗</td><td>ortalama \(O(1)\)</td><td>ortalama \(O(1)\)</td><td>hayır</td></tr></tbody></table></div>
+<p>Tablo her şeyi anlatmaz. <code>vector</code>'ün elemanları yan yana durduğu için işlemci sonrakini önceden okur; birkaç yüz elemana kadar düz arama çoğu zaman ağaçtan hızlıdır. <code>list</code> ise gerçekte çok seyrek gerekir.</p>
+<h2 id="map">Saymak: map</h2>
+<div data-widget="cpp" data-title="Kelime sayısı"><pre>#include &lt;iostream&gt;
+#include &lt;map&gt;
+#include &lt;sstream&gt;
+#include &lt;string&gt;
+
+int main() {
+  std::istringstream text("the cat and the dog and the bird");
+  std::map&lt;std::string, int&gt; count;
+  for (std::string w; text &gt;&gt; w;) ++count[w];       // yoksa 0 ile eklenir
+  for (const auto&amp; [word, n] : count) std::cout &lt;&lt; word &lt;&lt; ":" &lt;&lt; n &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">and:2 bird:1 cat:1 dog:1 the:3 
+</pre></div>
+<p><code>map</code> anahtara göre sıralı gezilir: <code>and bird cat …</code>. Sıra gerekmiyorsa <code>unordered_map</code> yazın; geri kalan kod aynıdır, yalnız gezme sırası rastgeledir.</p>
+<div data-widget="vary" data-title="Bakmak bile ekler"><pre>#include &lt;iostream&gt;
+#include &lt;map&gt;
+#include &lt;string&gt;
+
+int main() {
+  std::map&lt;std::string, int&gt; age{{"Ada", 36}};
+  if (⟪age["Bob"] &gt; 0¦age.contains("Bob")¦age.find("Bob") != age.end()¦age.at("Bob") &gt; 0⟫)
+    std::cout &lt;&lt; "found\n";
+  std::cout &lt;&lt; age.size() &lt;&lt; " entries\n";
+}</pre><script type="application/json">[{"ok":1,"out":"2 entries\n"},{"ok":1,"out":"1 entries\n"},{"ok":1,"out":"1 entries\n"},{"ok":1,"out":"","err":"terminate called after throwing an instance of 'std::out_of_range'\n  what():  map::at\n","code":134}]</script></div>
+<p><code>[ ]</code>, anahtar yoksa onu <strong>ekler</strong>. Saymak için bu harikadır, sormak için yanlıştır. Yalnız soracaksanız <code>contains</code>, değeri de kullanacaksanız <code>find</code>, bulunmaması hataysa <code>at</code> kullanın. <code>const</code> bir <code>map</code>'te <code>[ ]</code> bu yüzden derlenmez.</p>
+<h2 id="set">set ve kendi türünüz</h2>
+<div data-widget="cpp" data-title="Anahtar olabilmek için"><pre>#include &lt;iostream&gt;
+#include &lt;set&gt;
+#include &lt;unordered_set&gt;
+
+struct Cell {
+  int row, col;
+  auto operator&lt;=&gt;(const Cell&amp;) const = default;           // set için: sıra
+};
+struct CellHash {                                 // unordered_set için: karma
+  std::size_t operator()(const Cell&amp; c) const { return c.row * 31u + c.col; }
+};
+int main() {
+  std::set&lt;Cell&gt; a{{2, 1}, {1, 5}, {2, 1}};
+  std::unordered_set&lt;Cell, CellHash&gt; b(a.begin(), a.end());
+  auto [row, col] = *a.begin();
+  std::cout &lt;&lt; a.size() &lt;&lt; " cells, first " &lt;&lt; row &lt;&lt; "," &lt;&lt; col &lt;&lt; "\n";
+  std::cout &lt;&lt; b.contains({1, 5}) &lt;&lt; b.contains({5, 1}) &lt;&lt; "\n";
+}</pre><pre class="out">2 cells, first 1,5
+10
+</pre></div>
+<p>Sıralı kaplar <code>&lt;</code>, karma tablolar <code>==</code> ile bir karma fonksiyonu ister. Eşit sayılan iki değerin karması da eşit olmalıdır. Bir <code>set</code>'in elemanı sonradan değiştirilemez, çünkü yeri değerine bağlıdır: silip yeniden ekleyin.</p>
+<h2 id="adapters">stack, queue, priority_queue</h2>
+<div data-widget="cpp" data-title="Üç sıra, üç kural" data-predict="1"><pre>#include &lt;functional&gt;
+#include &lt;iostream&gt;
+#include &lt;queue&gt;
+#include &lt;stack&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::stack&lt;int&gt; s;
+  std::queue&lt;int&gt; q;
+  std::priority_queue&lt;int&gt; big;
+  std::priority_queue&lt;int, std::vector&lt;int&gt;, std::greater&lt;&gt;&gt; small;
+  for (int x : {4, 9, 2}) { s.push(x); q.push(x); big.push(x); small.push(x); }
+  std::cout &lt;&lt; s.top() &lt;&lt; q.front() &lt;&lt; big.top() &lt;&lt; small.top() &lt;&lt; "\n";
+}</pre><pre class="out">2492
+</pre></div>
+<p>Bunlar yeni kaplar değil, var olan bir kabın yalnız belirli uçlarını açan sarmalayıcılardır. <code>pop()</code> bir şey döndürmez: önce <code>top()</code> ya da <code>front()</code> ile okuyun, sonra <code>pop()</code>.</p>
+<div class="quiz" data-answer="3">
+<p>Bir sözlük programı: 200 000 kelime bir kez yüklenir, sonra milyonlarca kez “var mı?” diye sorulur. Alfabetik liste gerekmez. İlk seçim ne olmalı?</p>
+<ol>
+<li data-why="Her soru 200 000 karşılaştırmaya varabilir."><code>std::vector&lt;std::string&gt;</code></li>
+<li data-why="Aynı sayıda karşılaştırma, üstelik dağınık bellekte."><code>std::list&lt;std::string&gt;</code></li>
+<li><code>std::unordered_set&lt;std::string&gt;</code></li>
+<li data-why="Çalışır, ama ~18 karşılaştırma ve gereksiz bir değer."><code>std::map&lt;std::string, bool&gt;</code></li>
+</ol>
+<div class="explain">Yalnız üyelik soruluyor ve sıra gerekmiyor: karma küme, ortalama sabit süre.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Bir kütüphane programı: (a) ISBN ile kitap bulmak, (b) geciken iadeleri en eski tarihten başlayarak işlemek, (c) bir kitabı bekleyenleri geliş sırasıyla tutmak, (d) bir yazarın kitaplarını tekrarsız ve alfabetik listelemek. Kapları seçin, işlem maliyetlerini yazın. (a) ile (b) aynı kitapları tutuyorsa kopya olmaması için ne yaparsınız?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>İş</th><th>Kap</th><th>Maliyet</th></tr></thead><tbody><tr><td>a</td><td><code>unordered_map&lt;string, Book&gt;</code></td><td>bulmak ortalama \(O(1)\)</td></tr><tr><td>b</td><td><code>multimap&lt;Date, …&gt;</code></td><td>ekleme ve en eskiyi alma \(O(\log n)\); <code>priority_queue</code> de olur ama iade edilen kitabı ortadan çıkaramaz</td></tr><tr><td>c</td><td><code>queue&lt;Member&gt;</code></td><td>iki uçta \(O(1)\)</td></tr><tr><td>d</td><td><code>set&lt;string&gt;</code></td><td>ekleme \(O(\log n)\), gezme sıralı</td></tr></tbody></table></div>
+<p>(b)'de kitabın kendisini değil ISBN'sini tutun ve (a)'dan bakın. <code>unordered_map</code> büyürken elemanlarını yerinden oynatmaz, bu yüzden <code>Book*</code> da olur; ama kitap silinince o işaretçi sarkar, ISBN sarkmaz.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>1 000 000 tam sayı saklanacak. <code>vector&lt;int&gt;</code>, <code>list&lt;int&gt;</code> ve <code>set&lt;int&gt;</code> yaklaşık kaç bayt tutar? (64 bit; her düğüm için <code>malloc</code> 16'nın katına yuvarlar ve 8 bayt ekler; <code>set</code> düğümünde üç işaretçi ve bir renk vardır.)</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li><code>vector</code>: \(4 \cdot 10^6\) bayt = 4 MB (<code>reserve</code> edilmediyse kapasite en çok iki katı).</li><li><code>list</code>: iki işaretçi + <code>int</code> + dolgu = 24; \(24 + 8 = 32\) bayt, toplam 32 MB.</li><li><code>set</code>: renk 4 + dolgu 4 + üç işaretçi 24 + <code>int</code> 4 + dolgu 4 = 40; \(40 + 8 = 48\) bayt, toplam 48 MB.</li></ul>
+<p>Yani 8 ve 12 kat. Üstelik düğümler dağınıktır: işlemci 64 baytlık bir önbellek satırında <code>vector</code>'ün 16 elemanını birden alır, listenin en çok iki düğümünü.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

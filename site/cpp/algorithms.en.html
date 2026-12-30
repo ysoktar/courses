@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iterators and algorithms · Programming in C++</title>
+<meta name="description" content="begin and end, sort, find, accumulate, transform, erase; names instead of loops.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="algorithms">
+<main><div class="content">
+
+<h1>Algorithms and iterators</h1>
+<p class="lead">The standard library offers more than a hundred ready-made algorithms: to search, count, sort and partition. They do not take a container but the range between two <strong>iterators</strong>. That is how a single <code>std::find</code> works on a <code>vector</code>, a <code>list</code> and a plain array.</p>
+<div class="callout goals"><ul>
+<li>read an iterator range as [first, last)</li>
+<li>turn a hand-written loop into an algorithm</li>
+<li>compute with accumulate and transform</li>
+<li>do binary search in a sorted range</li>
+</ul></div>
+<h2 id="iterators">The half-open range</h2>
+<figure class="draw">
+<svg viewBox="0 0 560 130" role="img" aria-label="begin and end"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"><rect x="60" y="20" width="70" height="40"/><rect x="130" y="20" width="70" height="40"/><rect x="200" y="20" width="70" height="40"/><rect x="270" y="20" width="70" height="40"/><rect x="340" y="20" width="70" height="40"/></g><rect x="410" y="20" width="70" height="40" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="5 4"/><g stroke="var(--accent)" stroke-width="1.8"><path d="M95 98V70M445 98V70"/></g><g fill="var(--accent)"><path d="M90 71l5-9 5 9zM440 71l5-9 5 9z"/></g><g font-family="var(--mono)" font-size="14" text-anchor="middle"><text x="95" y="45">7</text><text x="165" y="45">3</text><text x="235" y="45">9</text><text x="305" y="45">3</text><text x="375" y="45">5</text><text x="95" y="116">begin()</text><text x="445" y="116">end()</text></g></svg>
+<figcaption>The range <code>[begin, end)</code> contains the beginning but not the end. The dashed box does not exist.</figcaption>
+</figure>
+<div data-widget="cpp" data-title="Find, erase, insert"><pre>#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v{7, 3, 9, 3, 5};
+  auto it = std::find(v.begin(), v.end(), 9);
+  if (it != v.end())                               // end means not found
+    std::cout &lt;&lt; "9 at " &lt;&lt; it - v.begin() &lt;&lt; "\n";
+  it = v.erase(it);                       // gives the place of the next one
+  v.insert(it, 100);
+  for (auto i = v.begin(); i != v.end(); ++i) std::cout &lt;&lt; *i &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">9 at 2
+7 3 100 3 5 
+</pre></div>
+<p><code>end()</code> does not point to the last element but <strong>one past the end</strong>, and must not be read with <code>*</code>. The beauty of a half-open range: its length is <code>last - first</code>, for an empty range the two are equal, and there is a ready value for “not found”.</p>
+<h2 id="replace">A name instead of a loop</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>What do I want?</th><th>Algorithm</th></tr></thead><tbody><tr><td>any, all, none?</td><td><code>any_of</code>, <code>all_of</code>, <code>none_of</code></td></tr><tr><td>the first that fits; how many?</td><td><code>find_if</code>; <code>count_if</code></td></tr><tr><td>where the largest is</td><td><code>max_element</code></td></tr><tr><td>transform each one</td><td><code>transform</code></td></tr><tr><td>add up or fold</td><td><code>accumulate</code> (<code>&lt;numeric&gt;</code>)</td></tr><tr><td>sort; the k smallest</td><td><code>sort</code>, <code>stable_sort</code>; <code>partial_sort</code>, <code>nth_element</code></td></tr><tr><td>remove duplicates</td><td><code>sort</code> + <code>unique</code> + <code>erase</code></td></tr><tr><td>search in sorted data</td><td><code>lower_bound</code>, <code>binary_search</code></td></tr><tr><td>move the fitting ones to the front</td><td><code>partition</code></td></tr></tbody></table></div>
+<div data-widget="cpp" data-title="The marks of a class"><pre>#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;iterator&gt;
+#include &lt;numeric&gt;
+#include &lt;vector&gt;
+
+int main() {
+  const std::vector&lt;int&gt; marks{70, 45, 90, 45, 85, 30};
+  auto passed = [](int m) { return m &gt;= 50; };
+  auto good = std::count_if(marks.begin(), marks.end(), passed);
+  auto best = std::max_element(marks.begin(), marks.end());
+  double sum = std::accumulate(marks.begin(), marks.end(), 0.0);
+  std::cout &lt;&lt; good &lt;&lt; " passed, best " &lt;&lt; *best
+            &lt;&lt; ", mean " &lt;&lt; sum / marks.size() &lt;&lt; "\n";
+  std::vector&lt;int&gt; raised;
+  std::transform(marks.begin(), marks.end(), std::back_inserter(raised),
+                 [](int m) { return std::min(100, m + 5); });
+  std::sort(raised.begin(), raised.end());
+  raised.erase(std::unique(raised.begin(), raised.end()), raised.end());
+  for (int m : raised) std::cout &lt;&lt; m &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">3 passed, best 90, mean 60.8333
+35 50 75 90 95 
+</pre></div>
+<ul><li><code>std::back_inserter</code> calls <code>push_back</code> on every write. With <code>raised.begin()</code> instead you would write outside the empty vector.</li><li><code>std::unique</code> removes only <strong>neighbouring</strong> duplicates and does not change the size; it returns the new end, and you erase the rest.</li><li>Algorithms do not know the container, so they cannot make it larger or smaller.</li></ul>
+<div data-widget="vary" data-title="The starting value of a sum"><pre>#include &lt;iostream&gt;
+#include &lt;numeric&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;double&gt; v{0.5, 0.5, 0.75};
+  std::cout &lt;&lt; std::accumulate(v.begin(), v.end(), ⟪0¦0.0¦1.0⟫⟪¦, [](double a, double b) { return a * b; }⟫) &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"0\n"},{"ok":1,"out":"1.75\n"},{"ok":1,"out":"2.75\n"},{"ok":1,"out":"0\n"},{"ok":1,"out":"0\n"},{"ok":1,"out":"0.1875\n"}]</script></div>
+<p>The type of the result is the type of the <strong>starting value</strong>. With <code>0</code> every sum is cut to an <code>int</code>: 0 + 0.5 → 0. The compiler does not report this mistake.</p>
+<h2 id="sorted">Searching in sorted data</h2>
+<div data-widget="cpp" data-title="Twenty comparisons are enough"><pre>#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v(1'000'000);
+  for (int i = 0; i &lt; 1'000'000; ++i) v[i] = 3 * i;
+  int asked = 0;
+  auto less = [&amp;asked](int a, int b) { ++asked; return a &lt; b; };
+  auto it = std::lower_bound(v.begin(), v.end(), 2'000'000, less);
+  std::cout &lt;&lt; "first not below: " &lt;&lt; *it &lt;&lt; " after " &lt;&lt; asked &lt;&lt; " questions\n";
+}</pre><pre class="out">first not below: 2000001 after 20 questions
+</pre></div>
+<p><code>lower_bound</code> gives the first place that is not below the wanted value: the value itself if it exists, otherwise the place where it belongs. If the range is not sorted the result means nothing, and nobody warns you. Your own comparison has to mean <strong>strictly less</strong>: writing <code>a &lt;= b</code> in <code>std::sort</code> is undefined behaviour.</p>
+<div class="quiz" data-answer="1">
+<p>After <code>std::vector&lt;int&gt; v{3, 1, 3, 3, 2}; auto e = std::unique(v.begin(), v.end());</code>, what is <code>e - v.begin()</code>?</p>
+<ol>
+<li>4</li>
+<li data-why="If it had been sorted first, 1, 2, 3 would remain.">3</li>
+<li data-why="One of the two neighbouring 3s is removed.">5</li>
+<li data-why="Even the number of different values is 3.">2</li>
+</ol>
+<div class="explain">Only the neighbouring duplicate goes: 3, 1, 3, 2.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Turn each loop into a single algorithm and name it: (a) are all positive, (b) the longest word, (c) remove the negative ones, (d) move the even numbers to the front, (e) merge two sorted vectors.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Five jobs, five names"><pre>#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;iterator&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v{3, -1, 4, 6, 5};
+  std::vector&lt;std::string&gt; w{"fig", "banana", "kiwi"};
+  std::cout &lt;&lt; std::ranges::all_of(v, [](int x) { return x &gt; 0; }) &lt;&lt; "\n";          // a
+  std::cout &lt;&lt; *std::ranges::max_element(w, {}, &amp;std::string::size) &lt;&lt; "\n";         // b
+  std::erase_if(v, [](int x) { return x &lt; 0; });                                     // c
+  std::ranges::stable_partition(v, [](int x) { return x % 2 == 0; });                // d
+  for (int x : v) std::cout &lt;&lt; x &lt;&lt; " ";
+  std::vector&lt;int&gt; a{1, 4, 9}, b{2, 4}, both;
+  std::ranges::merge(a, b, std::back_inserter(both));                                // e
+  std::cout &lt;&lt; "\n";
+  for (int x : both) std::cout &lt;&lt; x &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">0
+banana
+4 6 3 5 
+1 2 4 4 9 
+</pre></div>
+<p>In (b), for an empty list <code>max_element</code> returns <code>end()</code>, and <code>*</code> is undefined: check for emptiness first. In (d) <code>partition</code> is enough if the relative order does not matter.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>Finding the 10 largest values with (a) <code>sort</code>, (b) <code>partial_sort</code>, (c) <code>nth_element</code>, (d) a <code>priority_queue</code> of 10 elements. State the costs for \(n = 10^6\). If the data come from a file and do not fit into memory, which one remains?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Comparisons</th><th>Result</th></tr></thead><tbody><tr><td>a</td><td>\(n \log_2 n \approx 2 \cdot 10^7\)</td><td>everything sorted</td></tr><tr><td>b</td><td>at most \(n \log_2 10 \approx 3.3 \cdot 10^6\)</td><td>the 10 sorted</td></tr><tr><td>c</td><td>\(O(n)\), a few million</td><td>the 10, unsorted</td></tr><tr><td>d</td><td>at most \(n \log_2 10\); most elements are dismissed after one comparison</td><td>the 10</td></tr></tbody></table></div>
+<p>For a stream (d): it holds only 10 values at a time. It is built with <code>std::greater&lt;&gt;</code> so that the <em>smallest</em> sits on top; a new value replaces it if it is larger.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

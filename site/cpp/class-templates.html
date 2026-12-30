@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sınıf şablonları · C++ ile Programlama</title>
+<meta name="description" content="Kendi kabınız, tür olmayan parametre, varsayılanlar, kısmi özelleştirme.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="class-templates">
+<main><div class="content">
+
+<h1>Sınıf şablonları</h1>
+<p class="lead"><code>std::vector&lt;int&gt;</code> ile <code>std::vector&lt;std::string&gt;</code> tek bir sınıf şablonundan çıkan iki ayrı sınıftır. Bu konuda kendi kabımızı yazıyoruz: sabit boylu bir halka tampon. Kütüphanedekilerin nasıl çalıştığı da böylece görünür oluyor.</p>
+<div class="callout goals"><ul>
+<li>Tür ve sayı parametreli sınıf yazmak</li>
+<li>begin ve end vererek aralık tabanlı for'da kullanılmasını sağlamak</li>
+<li>Bir tür için uzmanlaşma yazmak</li>
+<li>Çıkarım kılavuzunu tanımak</li>
+</ul></div>
+<h2 id="ring">Son N değeri tutan kap</h2>
+<div data-widget="cpp" data-title="Halka tampon"><pre>#include &lt;array&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+template &lt;typename T, std::size_t N&gt;
+class Ring {
+public:
+  void push(T value) {
+    data_[next_] = std::move(value);
+    next_ = (next_ + 1) % N;               // sona gelince başa dön
+    if (count_ &lt; N) ++count_;
+  }
+  std::size_t size() const { return count_; }
+  const T&amp; operator[](std::size_t i) const {   // 0: en eski
+    return data_[(next_ + N - count_ + i) % N];
+  }
+private:
+  std::array&lt;T, N&gt; data_{};
+  std::size_t next_ = 0, count_ = 0;
+};
+int main() {
+  Ring&lt;int, 3&gt; last;
+  for (int x : {10, 20, 30, 40}) last.push(x);
+  for (std::size_t i = 0; i &lt; last.size(); ++i) std::cout &lt;&lt; last[i] &lt;&lt; " ";
+  Ring&lt;std::string, 2&gt; words;
+  words.push("only");
+  std::cout &lt;&lt; "\n" &lt;&lt; words[0] &lt;&lt; " " &lt;&lt; sizeof(last) &lt;&lt; " bytes\n";
+}</pre><pre class="out">20 30 40 
+only 32 bytes
+</pre></div>
+<ul><li><code>Ring&lt;int, 3&gt;</code> ile <code>Ring&lt;int, 4&gt;</code> farklı türlerdir; birini ötekine atayamazsınız.</li><li>Sınıfın içinde yalnız <code>Ring</code> yazmak yeter. Dışında yazılan metot <code>template &lt;typename T, std::size_t N&gt; void Ring&lt;T, N&gt;::push(T value) { … }</code> biçimini alır.</li><li>Yalnız <strong>çağrılan</strong> metotlar üretilir. Kullanılmayan bir metottaki hata bu yüzden gizli kalabilir.</li></ul>
+<h2 id="iterate">for (auto x : kap) nasıl çalışır?</h2>
+<div data-widget="cpp" data-title="begin ve end yeter"><pre>#include &lt;iostream&gt;
+
+template &lt;typename T&gt;
+class Countdown {
+public:
+  explicit Countdown(T from) : from_{from} {}
+  class Iterator {
+  public:
+    explicit Iterator(T v) : v_{v} {}
+    T operator*() const { return v_; }
+    Iterator&amp; operator++() { --v_; return *this; }
+    bool operator==(const Iterator&amp;) const = default;
+  private:
+    T v_;
+  };
+  Iterator begin() const { return Iterator{from_}; }
+  Iterator end() const { return Iterator{0}; }
+private:
+  T from_;
+};
+int main() {
+  for (int x : Countdown&lt;int&gt;(3)) std::cout &lt;&lt; x &lt;&lt; " ";
+  std::cout &lt;&lt; "go\n";
+}</pre><pre class="out">3 2 1 go
+</pre></div>
+<p>Aralık tabanlı <code>for</code>, <code>begin()</code> ile <code>end()</code>'i çağırır ve üç işlem ister: <code>!=</code>, <code>*</code> ve <code>++</code>. Bunları sağlayan her nesne kap gibi gezilir. Bu küçük nesneye <strong>yineleyici</strong> denir ve <a href="algorithms.html">algoritmaların</a> tamamı onun üstüne kuruludur.</p>
+<h2 id="ctad">Türü yazmamak</h2>
+<div data-widget="vary" data-title="Hangi tür çıkar?"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+template &lt;typename T&gt;
+struct Box {
+  T value;
+  Box(T v) : value{v} {}
+};
+⟪¦Box(const char*) -&gt; Box&lt;std::string&gt;;⟫
+
+int main() {
+  Box b{"hey"};
+  std::cout &lt;&lt; sizeof(b) &lt;&lt; " bytes, " &lt;&lt; b.value &lt;&lt; "\n";
+  std::cout &lt;&lt; b.value⟪¦.size()⟫ &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"8 bytes, hey\nhey\n"},{"ok":1,"out":"32 bytes, hey\nhey\n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:14:24: error: request for member ‘size’ in ‘b.Box\u003cconst char*>::value’, which is of non-class type ‘const char*’\n   14 |   std::cout \u003c\u003c b.value.size() \u003c\u003c \"\\n\";\n      |                        ^~~~"},{"ok":1,"out":"32 bytes, hey\n3\n"}]</script></div>
+<p><code>std::vector v{1, 2, 3};</code> yazınca türü kurucunun argümanlarından derleyici bulur. Metin verildiğinde <code>const char*</code> çıkar. İstediğiniz <code>std::string</code> ise bir <strong>çıkarım kılavuzu</strong> yazarsınız: “bu argümanla gelen, şu türü istesin”.</p>
+<h2 id="specialise">Uzmanlaşma</h2>
+<div data-widget="cpp" data-title="Bir tür için başka sınıf"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+template &lt;typename T&gt;
+struct Name { static std::string get() { return "something"; } };
+
+template &lt;&gt;                                            // tam: yalnız int için
+struct Name&lt;int&gt; { static std::string get() { return "int"; } };
+
+template &lt;typename T&gt;                                  // kısmi: her işaretçi için
+struct Name&lt;T*&gt; {
+  static std::string get() { return "pointer to " + Name&lt;T&gt;::get(); }
+};
+
+int main() {
+  std::cout &lt;&lt; Name&lt;int&gt;::get() &lt;&lt; "\n";
+  std::cout &lt;&lt; Name&lt;int**&gt;::get() &lt;&lt; "\n";
+  std::cout &lt;&lt; Name&lt;double&gt;::get() &lt;&lt; "\n";
+}</pre><pre class="out">int
+pointer to pointer to int
+something
+</pre></div>
+<p>Derleyici en özel olanı seçer. Fonksiyon şablonlarında kısmi uzmanlaşma yoktur; orada aşırı yükleme ya da <code>if constexpr</code> kullanılır. Kütüphanedeki tanınmış bir örnek <code>std::vector&lt;bool&gt;</code>'dur: her değeri bir bitte tutar, bu yüzden <code>v[0]</code> gerçek bir <code>bool&amp;</code> değildir. Şaşırmamak için <code>std::vector&lt;char&gt;</code> ya da <code>std::bitset</code> kullanabilirsiniz.</p>
+<div class="quiz" data-answer="3">
+<p><code>Ring&lt;int, 3&gt; a; Ring&lt;int, 5&gt; b; a = b;</code> neden derlenmez?</p>
+<ol>
+<li data-why="Derleyici verir; aynı türden iki <code>Ring</code> atanabilir."><code>Ring</code>'de atama yazılmadı</li>
+<li data-why="Neden bu değil: 3'ü 5'e atamak da derlenmez.">5 eleman 3'e sığmaz</li>
+<li>İki ayrı türdürler; <code>N</code> türün parçasıdır</li>
+<li data-why="İkisi de derlerken belli."><code>N</code> bilinmiyor</li>
+</ol>
+<div class="explain">Şablonun her doldurulmuş hâli kendi başına bir sınıftır.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Bellekte yalnız son sonucu tutan <code>Cached&lt;K, V, F&gt;</code> yazın: aynı anahtar art arda sorulursa fonksiyon ikinci kez çağrılmasın. Sınıfı <code>Cached c{f};</code> gibi türleri yazmadan kurmak isterseniz ne yapmalısınız?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Son sonucu hatırla"><pre>#include &lt;iostream&gt;
+#include &lt;optional&gt;
+
+template &lt;typename K, typename V, typename F&gt;
+class Cached {
+public:
+  explicit Cached(F f) : f_{f} {}
+  const V&amp; operator()(const K&amp; k) {
+    if (!key_ || *key_ != k) {
+      value_ = f_(k);
+      key_ = k;
+    }
+    return *value_;
+  }
+private:
+  F f_;
+  std::optional&lt;K&gt; key_;
+  std::optional&lt;V&gt; value_;
+};
+template &lt;typename K, typename F&gt;                  // V'yi f'nin sonucundan bul
+auto cached(F f) { return Cached&lt;K, decltype(f(K{})), F&gt;{f}; }
+
+int main() {
+  auto square = cached&lt;int&gt;([](int x) { std::cout &lt;&lt; "(work) "; return x * x; });
+  std::cout &lt;&lt; square(5) &lt;&lt; " ";
+  std::cout &lt;&lt; square(5) &lt;&lt; " ";
+  std::cout &lt;&lt; square(6) &lt;&lt; "\n";
+}</pre><pre class="out">(work) 25 25 (work) 36
+</pre></div>
+<p>Kurucu argümanlarından yalnız <code>F</code> çıkarılabilir; <code>K</code> ile <code>V</code> orada görünmez ve lambdanın kaç türle çağrılabileceği bilinmez. Bu yüzden anahtarı söyleyip değeri <code>decltype</code> ile bulan küçük bir yapıcı fonksiyon yazdık. <code>std::optional</code>, <code>K</code> ve <code>V</code>'nin argümansız kurucusu olmasını gereksiz kılar.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p><code>std::vector&lt;Dog&gt;</code>, <code>std::vector&lt;Animal&gt;</code> isteyen bir fonksiyona neden verilemez, <code>Dog</code> <code>Animal</code>'dan türediği hâlde? Verilebilseydi neyin bozulacağını bir örnekle gösterin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Şablonun iki doldurulmuş hâli birbirinden bağımsız iki sınıftır; parametreleri arasındaki kalıtım onlara geçmez. Başvuruyla verilebilseydi <code>void add(std::vector&lt;Animal&gt;&amp; v) { v.push_back(Cat{}); }</code> köpek listesine kedi koyardı. Ayrıca elemanların boyutları farklıdır, <code>v[1]</code> yanlış adrese giderdi.</p>
+<p>Yollar: <code>std::vector&lt;std::unique_ptr&lt;Animal&gt;&gt;</code> tutmak ya da fonksiyonu <code>template &lt;std::derived_from&lt;Animal&gt; T&gt;</code> ile her hayvan türü için yazmak.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

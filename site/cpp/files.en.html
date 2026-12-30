@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Files, time, randomness · Programming in C++</title>
+<meta name="description" content="fstream and stream states, filesystem, chrono, random, regex.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="files">
+<main><div class="content">
+
+<h1>Files, time and random numbers</h1>
+<p class="lead">This is where a program talks to the outside world. Files are streams: everything you know from <code>std::cout</code> and <code>std::cin</code> holds for them too. The library also has types for measuring time and rolling dice; in both cases the familiar C ways are full of traps.</p>
+<div class="callout goals"><ul>
+<li>read a file line by line and notice errors</li>
+<li>walk a directory with filesystem</li>
+<li>measure time with steady_clock</li>
+<li>generate random numbers properly</li>
+</ul></div>
+<h2 id="files">Write and read</h2>
+<div data-widget="cpp" data-title="A small data file"><pre>#include &lt;fstream&gt;
+#include &lt;iostream&gt;
+#include &lt;sstream&gt;
+#include &lt;string&gt;
+
+int main() {
+  {
+    std::ofstream out("marks.txt");
+    out &lt;&lt; "Ada 90\nBob\nCan 75\n";
+  }                                            // closed and written to disk
+  std::ifstream in("marks.txt");
+  if (!in) { std::cerr &lt;&lt; "cannot open\n"; return 1; }
+  int number = 0;
+  for (std::string line; std::getline(in, line);) {
+    ++number;
+    std::istringstream fields(line);
+    std::string name;
+    int mark;
+    if (fields &gt;&gt; name &gt;&gt; mark) std::cout &lt;&lt; name &lt;&lt; " got " &lt;&lt; mark &lt;&lt; "\n";
+    else std::cout &lt;&lt; "line " &lt;&lt; number &lt;&lt; " is broken: " &lt;&lt; line &lt;&lt; "\n";
+  }
+}</pre><pre class="out">Ada got 90
+line 2 is broken: Bob
+Can got 75
+</pre></div>
+<ul><li>Failing to open a file throws no exception; you ask with <code>if (!in)</code>.</li><li>The pattern <strong>get the line, then take it apart</strong> is robust: a broken line spoils only itself, and you can report its number.</li><li>Closing is the job of the destructor. If it should be written before the end of the program, make the scope shorter.</li><li>To append use <code>std::ofstream out("log.txt", std::ios::app)</code>, for bytes <code>std::ios::binary</code>.</li></ul>
+<div data-widget="vary" data-title="The condition of a reading loop"><pre>#include &lt;iostream&gt;
+#include &lt;sstream&gt;
+
+int main() {
+  std::istringstream in("10 20\n");
+  int x = 0, sum = 0;
+  while (⟪!in.eof()¦in &gt;&gt; x⟫) {
+    ⟪in &gt;&gt; x;¦⟫
+    sum += x;
+  }
+  std::cout &lt;&lt; sum &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"50\n"},{"ok":1,"out":"20\n"},{"ok":1,"out":"","code":143},{"ok":1,"out":"30\n"}]</script></div>
+<p><code>eof()</code> asks “did the last read hit the end?”, not “is there anything left?”. In the first form the read in the last round fails, <code>x</code> becomes 0 and the round runs all the same; if you were computing a mean, the count would be one too high. Put <strong>the reading itself</strong> into the condition and do not read again in the body.</p>
+<h2 id="fs">Directories: filesystem</h2>
+<div data-widget="cpp" data-title="Walk a directory"><pre>#include &lt;filesystem&gt;
+#include &lt;fstream&gt;
+#include &lt;iostream&gt;
+#include &lt;set&gt;
+
+namespace fs = std::filesystem;
+
+int main() {
+  fs::path dir = fs::path("demo") / "data";         // / joins paths
+  fs::create_directories(dir);
+  std::ofstream(dir / "a.txt") &lt;&lt; "hello";
+  std::ofstream(dir / "b.csv") &lt;&lt; "1,2,3\n";
+  std::set&lt;fs::path&gt; names;            // the walk has no fixed order
+  for (const auto&amp; e : fs::directory_iterator(dir)) names.insert(e.path());
+  for (const auto&amp; p : names)
+    std::cout &lt;&lt; p.filename().string() &lt;&lt; " " &lt;&lt; p.extension().string() &lt;&lt; " "
+              &lt;&lt; fs::file_size(p) &lt;&lt; "\n";
+  fs::remove_all("demo");
+  std::cout &lt;&lt; std::boolalpha &lt;&lt; fs::exists(dir) &lt;&lt; "\n";
+}</pre><pre class="out">a.txt .txt 5
+b.csv .csv 6
+false
+</pre></div>
+<h2 id="chrono">Time: chrono</h2>
+<div data-widget="cpp" data-title="A duration with its unit in the type"><pre>#include &lt;chrono&gt;
+#include &lt;iostream&gt;
+
+int main() {
+  using namespace std::chrono_literals;
+  auto film = 1h + 52min;
+  std::chrono::seconds length = film;    // a lossless conversion is automatic
+  std::cout &lt;&lt; length.count() &lt;&lt; " s\n";
+
+  auto start = std::chrono::steady_clock::now();
+  long long s = 0;
+  for (int i = 0; i &lt; 1'000'000; ++i) s += i;
+  auto took = std::chrono::steady_clock::now() - start;
+  std::cout &lt;&lt; s &lt;&lt; (took &lt; 1s ? " in under a second\n" : " slowly\n");
+
+  using namespace std::chrono;
+  year_month_day d{2028y / February / last};
+  std::cout &lt;&lt; "last day: " &lt;&lt; unsigned(d.day()) &lt;&lt; "\n";
+}</pre><pre class="out">6720 s
+499999500000 in under a second
+last day: 29
+</pre></div>
+<p>Since the unit is part of the type, you cannot mix up seconds and milliseconds. Use <code>steady_clock</code> to measure: it never goes back. <code>system_clock</code> is the clock on the wall and may be adjusted. A speed measurement given without the optimisation level (<code>-O2</code>) says nothing.</p>
+<h2 id="random">Random numbers</h2>
+<div data-widget="cpp" data-title="Dice"><pre>#include &lt;array&gt;
+#include &lt;iostream&gt;
+#include &lt;random&gt;
+
+int main() {
+  std::mt19937 engine{42};              // same seed, same sequence
+  std::uniform_int_distribution&lt;int&gt; die{1, 6};     // both ends included
+  std::array&lt;int, 7&gt; count{};
+  for (int i = 0; i &lt; 60'000; ++i) ++count[die(engine)];
+  bool fair = true;
+  for (int f = 1; f &lt;= 6; ++f) fair = fair &amp;&amp; count[f] &gt; 9'600 &amp;&amp; count[f] &lt; 10'400;
+  std::cout &lt;&lt; (fair ? "each face about 10000 times\n" : "suspicious\n");
+}</pre><pre class="out">each face about 10000 times
+</pre></div>
+<p>There are two parts: the <strong>engine</strong> produces bits, the <strong>distribution</strong> shapes them. Set up the engine once and use the same one in every call; making a new one each time may give the same number again. In tests use a fixed seed, in real use <code>std::mt19937 engine{std::random_device{}()}</code>. The old <code>rand() % 6</code> does not give equal chances and shares its seed with everybody. None of these is fit for passwords and keys.</p>
+<div class="quiz" data-answer="1">
+<p>A program writes a file with a <code>std::ofstream</code>, reads it right afterwards with a <code>std::ifstream</code> and finds it empty. What is the most likely cause?</p>
+<ol>
+<li>The writing stream is still open and the data wait in its buffer</li>
+<li data-why="It is created on opening."><code>ofstream</code> creates the file only when the program ends</li>
+<li data-why="On most systems they can.">Two streams cannot open one file</li>
+<li data-why="That is for appending.">It needs <code>std::ios::app</code></li>
+</ol>
+<div class="explain">Close the writer by ending its scope or with <code>close()</code>; to just empty the buffer use <code>out.flush()</code>.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>In a file with lines <code>name;amount</code> find the total for each name. Skip broken lines but report how many there were. How do you write the function so that it can be tested without a file?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="A reader tested without a file"><pre>#include &lt;iostream&gt;
+#include &lt;map&gt;
+#include &lt;sstream&gt;
+#include &lt;string&gt;
+
+struct Report { std::map&lt;std::string, double&gt; total; int broken = 0; };
+
+Report read(std::istream&amp; in) {                   // an ifstream is an istream too
+  Report r;
+  for (std::string line; std::getline(in, line);) {
+    std::istringstream fields(line);
+    std::string name;
+    double amount;
+    if (std::getline(fields, name, ';') &amp;&amp; !name.empty() &amp;&amp; fields &gt;&gt; amount)
+      r.total[name] += amount;
+    else
+      ++r.broken;
+  }
+  return r;
+}
+int main() {
+  std::istringstream text("ada;10\nbob;x\nada;2.5\n;4\ncan;1\n");
+  Report r = read(text);
+  for (const auto&amp; [name, t] : r.total) std::cout &lt;&lt; name &lt;&lt; " " &lt;&lt; t &lt;&lt; "\n";
+  std::cout &lt;&lt; r.broken &lt;&lt; " broken\n";
+}</pre><pre class="out">ada 12.5
+can 1
+2 broken
+</pre></div>
+<p>With the parameter <code>std::istream&amp;</code> you can pass a file, a text or the keyboard. Opening the file and saying “cannot open” is the job of <code>main</code>. Skipping broken lines silently would be bad: the number is returned so that the caller can decide.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>What is wrong with (a) making numbers from 0 to 99 with <code>rand() % 100</code>, and (b) building <code>std::mt19937 e{std::random_device{}()};</code> in every call? (c) What do you write down so that somebody else can repeat the result of a simulation?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>(a) If <code>RAND_MAX + 1</code> is not divisible by 100, small numbers come a little more often (0 to 67 when \(32768 = 327 \cdot 100 + 68\)). The state is shared by the whole program, and the quality depends on the system.</li><li>(b) The state of an <code>mt19937</code> takes about 2.5 KB; setting it up in every call is slow and asks the operating system for randomness in vain. Build the engine once and pass it by reference.</li><li>(c) The seed, the name of the engine and the library. The sequence of <code>mt19937</code> is standardised, but how <code>uniform_int_distribution</code> uses it is not: another compiler may give other numbers.</li></ul>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

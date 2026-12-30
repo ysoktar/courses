@@ -21,7 +21,7 @@ export function questionTests({ course, DRILLS, TOOLS, NAV, look, draws = 120 })
     for (let k = 0; k < draws; k++) {
       const q = d.make(r), key = q.q + (q.code ?? ""); if (!shown.has(key)) look?.(q, `${d.page} ${d.name} ${k}`, k); shown.add(key); seen.add(key + (q.options ?? ""));
       assert.ok(q.steps.length > 0 && q.steps.every(Boolean));
-      assert.doesNotMatch([q.q, ...q.steps, ...(q.options ?? [])].join().replace(/null (\d|false)|[(,] ?null|null dışında|null|new Object/g, ""), /NaN|undefined|Infinity|\[object/, q.q);
+      assert.doesNotMatch([q.q, ...q.steps, ...(q.options ?? [])].join().replace(/null (\d|false)|[(,] ?null|null dışında|null|new Object|undefined (?:reference|behaviour)/g, ""), /NaN|undefined|Infinity|\[object/, q.q);
       if (q.options) {
         places.add(q.answer);
         assert.ok(q.options[q.answer] && [2, 4].includes(q.options.length), `${q.q}\n${q.code}\n${q.options.join(" | ")}`);

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hatalar ve istisnalar · C++ ile Programlama</title>
+<meta name="description" content="throw, try, catch; yığının çözülmesi, istisna türleri, noexcept.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="exceptions">
+<main><div class="content">
+
+<h1>Hata ve istisna</h1>
+<p class="lead">Hatayı fark eden yer ile ne yapılacağını bilen yer çoğu zaman aynı değildir. İstisna, hatayı aradaki fonksiyonlara uğramadan ikincisine taşır. Yukarı çıkarken geçtiği kapsamlardaki nesneleri de düzgünce yok eder.</p>
+<div class="callout goals"><ul>
+<li>throw ve catch ile hatayı doğru yere taşımak</li>
+<li>Yığının çözülmesini adım adım izlemek</li>
+<li>İstisna, optional ve assert arasında seçim yapmak</li>
+<li>İstisna güvenliğinin düzeylerini söylemek</li>
+</ul></div>
+<h2 id="throw">Fırlat ve yakala</h2>
+<div data-widget="cpp" data-title="Hatayı bilen, karar veren"><pre>#include &lt;iostream&gt;
+#include &lt;stdexcept&gt;
+#include &lt;string&gt;
+
+int to_age(const std::string&amp; text) {
+  int n = std::stoi(text);                  // sayı değilse kendisi fırlatır
+  if (n &lt; 0 || n &gt; 150) throw std::out_of_range("no such age: " + text);
+  return n;
+}
+int main() {
+  for (std::string s : {"42", "200", "abc"}) {
+    try {
+      std::cout &lt;&lt; to_age(s) &lt;&lt; "\n";
+    } catch (const std::out_of_range&amp; e) {
+      std::cout &lt;&lt; "out of range (" &lt;&lt; e.what() &lt;&lt; ")\n";
+    } catch (const std::exception&amp; e) {     // geri kalan her şey
+      std::cout &lt;&lt; "not a number (" &lt;&lt; e.what() &lt;&lt; ")\n";
+    }
+  }
+}</pre><pre class="out">42
+out of range (no such age: 200)
+not a number (stoi)
+</pre></div>
+<ul><li><code>throw</code> fonksiyonu o anda bitirir. Uygun ilk <code>catch</code>'e kadar bütün çağrılar biter.</li><li>Yakalarken hep <code>const &amp;</code> yazın. Değerle yakalarsanız türemiş istisnanın bir kısmı <a href="inheritance.html#slicing">kesilir</a>.</li><li><code>catch</code>'ler yukarıdan aşağı denenir: özel olan önce, genel olan (<code>std::exception</code>) sonra yazılır.</li><li><code>&lt;stdexcept&gt;</code>'teki türler çoğu iş için yeter: <code>invalid_argument</code>, <code>out_of_range</code>, <code>runtime_error</code>.</li></ul>
+<h2 id="unwind">Yığının çözülmesi</h2>
+<div data-widget="cpp" data-title="Kapıyı kim kapatır?" data-steps data-predict="6"><pre>#include &lt;iostream&gt;
+#include &lt;stdexcept&gt;
+
+struct Door {
+  const char* name;
+  Door(const char* n) : name(n) { std::cout &lt;&lt; "open " &lt;&lt; name &lt;&lt; "\n"; }
+  ~Door() { std::cout &lt;&lt; "close " &lt;&lt; name &lt;&lt; "\n"; }
+};
+void inner() {
+  Door d("inner");
+  throw std::runtime_error("fire");
+}
+void outer() {
+  Door d("outer");
+  inner();
+  std::cout &lt;&lt; "never printed\n";
+}
+int main() {
+  try {
+    outer();
+  } catch (const std::exception&amp; e) {
+    std::cout &lt;&lt; "caught " &lt;&lt; e.what() &lt;&lt; "\n";
+  }
+}</pre><pre class="out">open outer
+open inner
+close inner
+close outer
+caught fire
+</pre><pre class="key" hidden>76a7f7305b83</pre></div>
+<p><code>~Door()</code> <a href="lifetime.html">yıkıcıdır</a>; nesnenin ömrü bitince kendiliğinden çalışır. İstisna yukarı çıkarken önce iç kapı, sonra dış kapı kapanır, ancak ondan sonra <code>catch</code> çalışır. Bu yüzden C++'ta <code>finally</code> yoktur: temizliği yıkıcılar yapar.</p>
+<h2 id="uncaught">Kimse yakalamazsa</h2>
+<div data-widget="cpp" data-title="Yakalanmayan istisna" data-crashes><pre>#include &lt;iostream&gt;
+#include &lt;stdexcept&gt;
+
+double root(double x) {
+  if (x &lt; 0) throw std::invalid_argument("negative number");
+  double r = x;
+  for (int i = 0; i &lt; 30; ++i) r = (r + x / r) / 2;
+  return r;
+}
+int main() {
+  std::cout &lt;&lt; root(2) &lt;&lt; "\n";
+  std::cout &lt;&lt; root(-2) &lt;&lt; "\n";
+}</pre><pre class="out" data-code="134"></pre><pre class="err">terminate called after throwing an instance of 'std::invalid_argument'
+  what():  negative number
+</pre></div>
+<p>Program <code>std::terminate</code> ile biter ve 134 koduyla çıkar. Aynı şey, <code>noexcept</code> yazılı bir fonksiyondan istisna çıkarsa da olur. <code>noexcept</code> “bu fonksiyon istisna fırlatmaz” sözüdür. Yıkıcılar böyledir; <a href="moving.html">taşıma</a> işlemlerine de yazılmalıdır.</p>
+<h2 id="choose">Hangi durumda ne?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Durum</th><th>Araç</th><th>Örnek</th></tr></thead><tbody><tr><td>Fonksiyon sözünü tutamıyor</td><td>istisna</td><td>dosya açılmadı, bağlantı koptu</td></tr><tr><td>“Yok” da olağan bir yanıt</td><td><a href="values.html"><code>std::optional</code></a></td><td>listede aranan ad bulunamadı</td></tr><tr><td>Programcının hatası</td><td><code>assert</code></td><td>boş olmaması gereken liste boş geldi</td></tr><tr><td>Derlerken bilinebilir</td><td><a href="compile-time.html"><code>static_assert</code></a></td><td>tür 4 bayt olmalı</td></tr></tbody></table></div>
+<p>İstisna, beklenen yolun dışına çıkıldığında kullanılır. Sık olan bir durumu (<code>find</code>'ın bulamaması gibi) istisnayla anlatmak hem yavaştır hem de okunması zordur.</p>
+<h2 id="safety">İstisna güvenliği</h2>
+<p>Bir fonksiyon yarıda istisnayla biterse nesne ne hâlde kalır? Üç yanıt vardır:</p>
+<ol><li><strong>Hiç fırlatmaz</strong> (<code>noexcept</code>): takas, taşıma, yıkıcı.</li><li><strong>Güçlü güvence</strong>: ya iş tamamlanır ya da hiçbir şey değişmemiş gibi kalır. <code>push_back</code> böyledir.</li><li><strong>Temel güvence</strong>: nesne geçerlidir ve bir şey sızmaz, ama içeriği değişmiş olabilir.</li></ol>
+<p>Güçlü güvencenin yolu hep aynıdır: <strong>önce fırlatabilecek işi bir kopyada yapın, sonra fırlatmayan bir adımla yerine koyun.</strong></p>
+<div data-widget="cpp" data-title="Ya hepsi ya hiçbiri"><pre>#include &lt;iostream&gt;
+#include &lt;stdexcept&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+void add_all(std::vector&lt;int&gt;&amp; v, const std::vector&lt;std::string&gt;&amp; texts) {
+  std::vector&lt;int&gt; next = v;                          // kopyada çalış
+  for (const auto&amp; t : texts) next.push_back(std::stoi(t));
+  v.swap(next);          // noexcept: buradan sonra hata yok
+}
+int main() {
+  std::vector&lt;int&gt; v{1, 2};
+  try {
+    add_all(v, {"3", "x", "5"});
+  } catch (const std::invalid_argument&amp;) {
+    std::cout &lt;&lt; "rejected, ";
+  }
+  std::cout &lt;&lt; v.size() &lt;&lt; " elements\n";
+  add_all(v, {"3", "4", "5"});
+  std::cout &lt;&lt; v.size() &lt;&lt; " elements\n";
+}</pre><pre class="out">rejected, 2 elements
+5 elements
+</pre></div>
+<div class="quiz" data-answer="1">
+<p>İki <code>catch</code> bloğu şu sırada: önce <code>catch (const std::exception&amp;)</code>, sonra <code>catch (const std::out_of_range&amp;)</code>. <code>out_of_range</code> fırlatılırsa hangisi çalışır?</p>
+<ol>
+<li>birincisi</li>
+<li data-why="En iyi uyan değil, ilk uyan seçilir. Derleyici bunun için uyarır.">ikincisi, çünkü tam uyar</li>
+<li data-why="En çok bir <code>catch</code> çalışır.">ikisi de</li>
+<li data-why="<code>out_of_range</code> da bir <code>std::exception</code>'dır.">hiçbiri; program biter</li>
+</ol>
+<div class="explain"><code>out_of_range</code>, <code>std::exception</code>'dan türer; ilk blok ona uyar ve ikinciye hiç sıra gelmez.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Çizim</p>
+<p>Zaman çizgisini çizin: <code>main</code> → <code>load</code> → <code>parse</code> çağrılıyor, <code>parse</code> istisna fırlatıyor, <code>catch</code> <code>main</code>'de. <code>load</code>'da bir <code>std::ifstream</code> ve bir <code>std::vector</code>, <code>parse</code>'ta bir <code>std::string</code> var. Hangi nesne ne zaman yıkılır, hangi satırlar atlanır?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">main   try { load(); ───┐ · · · · · · · · · · · · · · · ┌─&gt; catch (…) { … }</span><span class="jl">load       file, rows   │  parse(); ──┐       ~rows ~file┘</span><span class="jl">parse                                 │ text … throw ~text┘</span></code></pre>
+<p>Sıra: <code>text</code>, sonra <code>load</code>'un yerelleri doğuşun tersine: <code>rows</code>, <code>file</code> (dosya burada kapanır), en son <code>catch</code>'in gövdesi. <code>throw</code>'dan sonraki satırlar, <code>load</code>'da <code>parse()</code>'tan sonrası ve <code>try</code> bloğunun geri kalanı çalışmaz. Kapatma kodu <code>file.close()</code> diye elle yazılmış olsaydı o da atlanırdı; RAII'nin değeri budur.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Dört durum: (a) kullanıcı sayı yerine harf yazdı, (b) ayar dosyası yok, (c) fonksiyona programcı hatasıyla eksi bir indis geldi, (d) listede aranan kişi yok. Her biri için istisna, <code>std::optional</code>, yeniden sorma ya da <code>assert</code>'ten hangisini seçersiniz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li>(a) Yeniden sormak. Beklenen bir olaydır ve çözümü hemen oradadır.</li><li>(b) İstisna. Dosyayı açan fonksiyon ne yapılacağını bilemez, birkaç kat yukarıdaki kod bilebilir. Dosya olmayabiliyorsa varsayılan ayarlar da bir çözümdür.</li><li>(c) <code>assert</code>. Kod yanlıştır, çalışırken onarılamaz; geliştirirken gürültüyle durmalıdır.</li><li>(d) <code>std::optional</code>. Olağan bir yanıttır, hata değildir.</li></ul>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

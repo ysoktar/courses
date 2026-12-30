@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yineleyiciler ve algoritmalar · C++ ile Programlama</title>
+<meta name="description" content="begin ile end, sort, find, accumulate, transform, erase; döngü yerine ad.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="algorithms">
+<main><div class="content">
+
+<h1>Algoritmalar ve yineleyiciler</h1>
+<p class="lead">Standart kütüphane yüzden fazla hazır algoritma sunar: aramak, saymak, sıralamak, bölmek. Hepsi bir kabı değil, iki <strong>yineleyici</strong> arasındaki aralığı alır. Bu sayede tek bir <code>std::find</code>; <code>vector</code>'de, <code>list</code>'te ve düz dizide çalışır.</p>
+<div class="callout goals"><ul>
+<li>Yineleyici aralığını [ilk, son) olarak okumak</li>
+<li>El yapımı bir döngüyü algoritmaya çevirmek</li>
+<li>accumulate ve transform ile hesap yapmak</li>
+<li>Sıralı aralıkta ikili arama yapmak</li>
+</ul></div>
+<h2 id="iterators">Yarı açık aralık</h2>
+<figure class="draw">
+<svg viewBox="0 0 560 130" role="img" aria-label="begin ve end"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"><rect x="60" y="20" width="70" height="40"/><rect x="130" y="20" width="70" height="40"/><rect x="200" y="20" width="70" height="40"/><rect x="270" y="20" width="70" height="40"/><rect x="340" y="20" width="70" height="40"/></g><rect x="410" y="20" width="70" height="40" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="5 4"/><g stroke="var(--accent)" stroke-width="1.8"><path d="M95 98V70M445 98V70"/></g><g fill="var(--accent)"><path d="M90 71l5-9 5 9zM440 71l5-9 5 9z"/></g><g font-family="var(--mono)" font-size="14" text-anchor="middle"><text x="95" y="45">7</text><text x="165" y="45">3</text><text x="235" y="45">9</text><text x="305" y="45">3</text><text x="375" y="45">5</text><text x="95" y="116">begin()</text><text x="445" y="116">end()</text></g></svg>
+<figcaption>Aralık <code>[begin, end)</code>: baştaki içinde, sondaki değil. Kesik çizgili kutu yoktur.</figcaption>
+</figure>
+<div data-widget="cpp" data-title="Bul, sil, araya ekle"><pre>#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v{7, 3, 9, 3, 5};
+  auto it = std::find(v.begin(), v.end(), 9);
+  if (it != v.end())                               // bulunamazsa end döner
+    std::cout &lt;&lt; "9 at " &lt;&lt; it - v.begin() &lt;&lt; "\n";
+  it = v.erase(it);                       // sonrakinin yerini verir
+  v.insert(it, 100);
+  for (auto i = v.begin(); i != v.end(); ++i) std::cout &lt;&lt; *i &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">9 at 2
+7 3 100 3 5 
+</pre></div>
+<p><code>end()</code> son elemanı değil, <strong>sonun bir ötesini</strong> gösterir ve <code>*</code> ile okunamaz. Yarı açık aralığın güzelliği: uzunluk <code>son - ilk</code>'tir, boş aralıkta ikisi eşittir ve “bulunamadı” demek için hazır bir değer vardır.</p>
+<h2 id="replace">Döngü yerine ad</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Ne istiyorum?</th><th>Algoritma</th></tr></thead><tbody><tr><td>var mı, hepsi mi, hiçbiri mi?</td><td><code>any_of</code>, <code>all_of</code>, <code>none_of</code></td></tr><tr><td>ilk uygun eleman; kaç tane?</td><td><code>find_if</code>; <code>count_if</code></td></tr><tr><td>en büyüğün yeri</td><td><code>max_element</code></td></tr><tr><td>her birini dönüştür</td><td><code>transform</code></td></tr><tr><td>topla ya da katla</td><td><code>accumulate</code> (<code>&lt;numeric&gt;</code>)</td></tr><tr><td>sırala; en küçük k tanesi</td><td><code>sort</code>, <code>stable_sort</code>; <code>partial_sort</code>, <code>nth_element</code></td></tr><tr><td>tekrarları at</td><td><code>sort</code> + <code>unique</code> + <code>erase</code></td></tr><tr><td>sıralıda ara</td><td><code>lower_bound</code>, <code>binary_search</code></td></tr><tr><td>uygunları öne al</td><td><code>partition</code></td></tr></tbody></table></div>
+<div data-widget="cpp" data-title="Bir sınıfın notları"><pre>#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;iterator&gt;
+#include &lt;numeric&gt;
+#include &lt;vector&gt;
+
+int main() {
+  const std::vector&lt;int&gt; marks{70, 45, 90, 45, 85, 30};
+  auto passed = [](int m) { return m &gt;= 50; };
+  auto good = std::count_if(marks.begin(), marks.end(), passed);
+  auto best = std::max_element(marks.begin(), marks.end());
+  double sum = std::accumulate(marks.begin(), marks.end(), 0.0);
+  std::cout &lt;&lt; good &lt;&lt; " passed, best " &lt;&lt; *best
+            &lt;&lt; ", mean " &lt;&lt; sum / marks.size() &lt;&lt; "\n";
+  std::vector&lt;int&gt; raised;
+  std::transform(marks.begin(), marks.end(), std::back_inserter(raised),
+                 [](int m) { return std::min(100, m + 5); });
+  std::sort(raised.begin(), raised.end());
+  raised.erase(std::unique(raised.begin(), raised.end()), raised.end());
+  for (int m : raised) std::cout &lt;&lt; m &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">3 passed, best 90, mean 60.8333
+35 50 75 90 95 
+</pre></div>
+<ul><li><code>std::back_inserter</code> her yazışta <code>push_back</code> çağırır. Yerine <code>raised.begin()</code> yazsaydınız boş vektörün dışına yazardınız.</li><li><code>std::unique</code> yalnız <strong>yan yana</strong> tekrarları atar ve boyutu değiştirmez; yeni sonu döndürür, geri kalanı siz silersiniz.</li><li>Algoritmalar kabı bilmez, bu yüzden büyütemez ya da küçültemez.</li></ul>
+<div data-widget="vary" data-title="Toplamın başlangıç değeri"><pre>#include &lt;iostream&gt;
+#include &lt;numeric&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;double&gt; v{0.5, 0.5, 0.75};
+  std::cout &lt;&lt; std::accumulate(v.begin(), v.end(), ⟪0¦0.0¦1.0⟫⟪¦, [](double a, double b) { return a * b; }⟫) &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"0\n"},{"ok":1,"out":"1.75\n"},{"ok":1,"out":"2.75\n"},{"ok":1,"out":"0\n"},{"ok":1,"out":"0\n"},{"ok":1,"out":"0.1875\n"}]</script></div>
+<p>Sonucun türü <strong>başlangıç değerinin</strong> türüdür. <code>0</code> ile her toplam <code>int</code>'e kesilir: 0 + 0,5 → 0. Bu hatayı derleyici bildirmez.</p>
+<h2 id="sorted">Sıralı aralıkta arama</h2>
+<div data-widget="cpp" data-title="20 karşılaştırma yeter"><pre>#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v(1'000'000);
+  for (int i = 0; i &lt; 1'000'000; ++i) v[i] = 3 * i;
+  int asked = 0;
+  auto less = [&amp;asked](int a, int b) { ++asked; return a &lt; b; };
+  auto it = std::lower_bound(v.begin(), v.end(), 2'000'000, less);
+  std::cout &lt;&lt; "first not below: " &lt;&lt; *it &lt;&lt; " after " &lt;&lt; asked &lt;&lt; " questions\n";
+}</pre><pre class="out">first not below: 2000001 after 20 questions
+</pre></div>
+<p><code>lower_bound</code>, aranandan küçük olmayan ilk yeri verir: değer varsa kendisi, yoksa eklenmesi gereken yer. Aralık sıralı değilse sonuç anlamsızdır ve kimse uyarmaz. Kendi karşılaştırmanız <strong>kesin küçük</strong> demelidir: <code>a &lt;= b</code> yazmak <code>std::sort</code>'ta tanımsız davranıştır.</p>
+<div class="quiz" data-answer="1">
+<p><code>std::vector&lt;int&gt; v{3, 1, 3, 3, 2}; auto e = std::unique(v.begin(), v.end());</code> sonunda <code>e - v.begin()</code> kaçtır?</p>
+<ol>
+<li>4</li>
+<li data-why="Önce sıralansaydı 1, 2, 3 kalırdı.">3</li>
+<li data-why="Yan yana duran iki 3'ten biri atılır.">5</li>
+<li data-why="Farklı değer sayısı bile 3.">2</li>
+</ol>
+<div class="explain">Yalnız komşu tekrar gider: 3, 1, 3, 2.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Döngüleri tek bir algoritmaya çevirin ve adını söyleyin: (a) hepsi pozitif mi, (b) en uzun kelime, (c) negatifleri sil, (d) çift sayıları başa al, (e) iki sıralı vektörü birleştir.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Beş iş, beş ad"><pre>#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;iterator&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v{3, -1, 4, 6, 5};
+  std::vector&lt;std::string&gt; w{"fig", "banana", "kiwi"};
+  std::cout &lt;&lt; std::ranges::all_of(v, [](int x) { return x &gt; 0; }) &lt;&lt; "\n";          // a
+  std::cout &lt;&lt; *std::ranges::max_element(w, {}, &amp;std::string::size) &lt;&lt; "\n";         // b
+  std::erase_if(v, [](int x) { return x &lt; 0; });                                     // c
+  std::ranges::stable_partition(v, [](int x) { return x % 2 == 0; });                // d
+  for (int x : v) std::cout &lt;&lt; x &lt;&lt; " ";
+  std::vector&lt;int&gt; a{1, 4, 9}, b{2, 4}, both;
+  std::ranges::merge(a, b, std::back_inserter(both));                                // e
+  std::cout &lt;&lt; "\n";
+  for (int x : both) std::cout &lt;&lt; x &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">0
+banana
+4 6 3 5 
+1 2 4 4 9 
+</pre></div>
+<p>(b)'de boş bir listede <code>max_element</code> <code>end()</code> döndürür ve <code>*</code> tanımsızdır: önce boşluğu denetleyin. (d)'de göreli sıra önemli değilse <code>partition</code> yeter.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>En büyük 10 değeri bulmak: (a) <code>sort</code>, (b) <code>partial_sort</code>, (c) <code>nth_element</code>, (d) 10 elemanlık <code>priority_queue</code>. \(n = 10^6\) için maliyetleri yazın. Veri bir dosyadan akıyor ve belleğe sığmıyorsa hangisi kalır?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Karşılaştırma</th><th>Sonuç</th></tr></thead><tbody><tr><td>a</td><td>\(n \log_2 n \approx 2 \cdot 10^7\)</td><td>hepsi sıralı</td></tr><tr><td>b</td><td>en çok \(n \log_2 10 \approx 3,3 \cdot 10^6\)</td><td>10'u sıralı</td></tr><tr><td>c</td><td>\(O(n)\), birkaç milyon</td><td>10'u, sırasız</td></tr><tr><td>d</td><td>en çok \(n \log_2 10\), çoğu eleman tek karşılaştırmayla elenir</td><td>10'u</td></tr></tbody></table></div>
+<p>Akan veride (d): bir anda yalnız 10 değer tutar. Tepede en <em>küçüğü</em> dursun diye <code>std::greater&lt;&gt;</code> ile kurulur; yeni değer tepeden büyükse onun yerine geçer.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

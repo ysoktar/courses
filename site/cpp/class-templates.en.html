@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class templates · Programming in C++</title>
+<meta name="description" content="A container of your own, non-type parameters, defaults, partial specialisation.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="class-templates">
+<main><div class="content">
+
+<h1>Class templates</h1>
+<p class="lead"><code>std::vector&lt;int&gt;</code> and <code>std::vector&lt;std::string&gt;</code> are two different classes made from one class template. In this topic we write a container of our own, a ring buffer of fixed size, and thereby see how those in the library work.</p>
+<div class="callout goals"><ul>
+<li>write a class with type and number parameters</li>
+<li>supply begin and end so that it works in a range-based for</li>
+<li>write a specialisation for one type</li>
+<li>recognise a deduction guide</li>
+</ul></div>
+<h2 id="ring">A container for the last N values</h2>
+<div data-widget="cpp" data-title="A ring buffer"><pre>#include &lt;array&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+template &lt;typename T, std::size_t N&gt;
+class Ring {
+public:
+  void push(T value) {
+    data_[next_] = std::move(value);
+    next_ = (next_ + 1) % N;               // back to the start at the end
+    if (count_ &lt; N) ++count_;
+  }
+  std::size_t size() const { return count_; }
+  const T&amp; operator[](std::size_t i) const {   // 0: the oldest
+    return data_[(next_ + N - count_ + i) % N];
+  }
+private:
+  std::array&lt;T, N&gt; data_{};
+  std::size_t next_ = 0, count_ = 0;
+};
+int main() {
+  Ring&lt;int, 3&gt; last;
+  for (int x : {10, 20, 30, 40}) last.push(x);
+  for (std::size_t i = 0; i &lt; last.size(); ++i) std::cout &lt;&lt; last[i] &lt;&lt; " ";
+  Ring&lt;std::string, 2&gt; words;
+  words.push("only");
+  std::cout &lt;&lt; "\n" &lt;&lt; words[0] &lt;&lt; " " &lt;&lt; sizeof(last) &lt;&lt; " bytes\n";
+}</pre><pre class="out">20 30 40 
+only 32 bytes
+</pre></div>
+<ul><li><code>Ring&lt;int, 3&gt;</code> and <code>Ring&lt;int, 4&gt;</code> are different types; you cannot assign one to the other.</li><li>Inside the class it is enough to write <code>Ring</code>. A method written outside takes the form <code>template &lt;typename T, std::size_t N&gt; void Ring&lt;T, N&gt;::push(T value) { … }</code>.</li><li>Only methods that are <strong>called</strong> are generated. A mistake in an unused method can therefore stay hidden.</li></ul>
+<h2 id="iterate">How does for (auto x : container) work?</h2>
+<div data-widget="cpp" data-title="begin and end are enough"><pre>#include &lt;iostream&gt;
+
+template &lt;typename T&gt;
+class Countdown {
+public:
+  explicit Countdown(T from) : from_{from} {}
+  class Iterator {
+  public:
+    explicit Iterator(T v) : v_{v} {}
+    T operator*() const { return v_; }
+    Iterator&amp; operator++() { --v_; return *this; }
+    bool operator==(const Iterator&amp;) const = default;
+  private:
+    T v_;
+  };
+  Iterator begin() const { return Iterator{from_}; }
+  Iterator end() const { return Iterator{0}; }
+private:
+  T from_;
+};
+int main() {
+  for (int x : Countdown&lt;int&gt;(3)) std::cout &lt;&lt; x &lt;&lt; " ";
+  std::cout &lt;&lt; "go\n";
+}</pre><pre class="out">3 2 1 go
+</pre></div>
+<p>The range-based <code>for</code> calls <code>begin()</code> and <code>end()</code> and needs three operations: <code>!=</code>, <code>*</code> and <code>++</code>. Any object that offers them can be walked like a container. The small object is called an <strong>iterator</strong>, and all the <a href="algorithms.en.html">algorithms</a> are built on it.</p>
+<h2 id="ctad">Leaving out the type</h2>
+<div data-widget="vary" data-title="Which type comes out?"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+template &lt;typename T&gt;
+struct Box {
+  T value;
+  Box(T v) : value{v} {}
+};
+⟪¦Box(const char*) -&gt; Box&lt;std::string&gt;;⟫
+
+int main() {
+  Box b{"hey"};
+  std::cout &lt;&lt; sizeof(b) &lt;&lt; " bytes, " &lt;&lt; b.value &lt;&lt; "\n";
+  std::cout &lt;&lt; b.value⟪¦.size()⟫ &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"8 bytes, hey\nhey\n"},{"ok":1,"out":"32 bytes, hey\nhey\n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:14:24: error: request for member ‘size’ in ‘b.Box\u003cconst char*>::value’, which is of non-class type ‘const char*’\n   14 |   std::cout \u003c\u003c b.value.size() \u003c\u003c \"\\n\";\n      |                        ^~~~"},{"ok":1,"out":"32 bytes, hey\n3\n"}]</script></div>
+<p>In <code>std::vector v{1, 2, 3};</code> the compiler finds the type from the arguments of the constructor. For a quoted text it finds <code>const char*</code>. If what you want is a <code>std::string</code>, you write a <strong>deduction guide</strong>: “whoever comes with this argument wants that type”.</p>
+<h2 id="specialise">Specialisation</h2>
+<div data-widget="cpp" data-title="Another class for one type"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+template &lt;typename T&gt;
+struct Name { static std::string get() { return "something"; } };
+
+template &lt;&gt;                                            // full: only for int
+struct Name&lt;int&gt; { static std::string get() { return "int"; } };
+
+template &lt;typename T&gt;                                  // partial: for every pointer
+struct Name&lt;T*&gt; {
+  static std::string get() { return "pointer to " + Name&lt;T&gt;::get(); }
+};
+
+int main() {
+  std::cout &lt;&lt; Name&lt;int&gt;::get() &lt;&lt; "\n";
+  std::cout &lt;&lt; Name&lt;int**&gt;::get() &lt;&lt; "\n";
+  std::cout &lt;&lt; Name&lt;double&gt;::get() &lt;&lt; "\n";
+}</pre><pre class="out">int
+pointer to pointer to int
+something
+</pre></div>
+<p>The compiler picks the most special one. Function templates have no partial specialisation; there you use overloading or <code>if constexpr</code>. A well-known example in the library is <code>std::vector&lt;bool&gt;</code>: it keeps each value in one bit, so <code>v[0]</code> is not a real <code>bool&amp;</code>. To avoid surprises you can use <code>std::vector&lt;char&gt;</code> or <code>std::bitset</code>.</p>
+<div class="quiz" data-answer="3">
+<p>Why does <code>Ring&lt;int, 3&gt; a; Ring&lt;int, 5&gt; b; a = b;</code> not compile?</p>
+<ol>
+<li data-why="The compiler supplies one; two <code>Ring</code>s of the same type can be assigned."><code>Ring</code> has no assignment</li>
+<li data-why="Not the reason: assigning the 3 to the 5 does not compile either.">5 elements do not fit into 3</li>
+<li>They are two different types; <code>N</code> is part of the type</li>
+<li data-why="Both are known at compile time."><code>N</code> is unknown</li>
+</ol>
+<div class="explain">Every filled-in form of a template is a class of its own.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a <code>Cached&lt;K, V, F&gt;</code> that remembers only the last result: if the same key is asked twice in a row, the function is not called again. What must you do to build it without naming the types, as in <code>Cached c{f};</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Remember the last result"><pre>#include &lt;iostream&gt;
+#include &lt;optional&gt;
+
+template &lt;typename K, typename V, typename F&gt;
+class Cached {
+public:
+  explicit Cached(F f) : f_{f} {}
+  const V&amp; operator()(const K&amp; k) {
+    if (!key_ || *key_ != k) {
+      value_ = f_(k);
+      key_ = k;
+    }
+    return *value_;
+  }
+private:
+  F f_;
+  std::optional&lt;K&gt; key_;
+  std::optional&lt;V&gt; value_;
+};
+template &lt;typename K, typename F&gt;                  // find V from the result of f
+auto cached(F f) { return Cached&lt;K, decltype(f(K{})), F&gt;{f}; }
+
+int main() {
+  auto square = cached&lt;int&gt;([](int x) { std::cout &lt;&lt; "(work) "; return x * x; });
+  std::cout &lt;&lt; square(5) &lt;&lt; " ";
+  std::cout &lt;&lt; square(5) &lt;&lt; " ";
+  std::cout &lt;&lt; square(6) &lt;&lt; "\n";
+}</pre><pre class="out">(work) 25 25 (work) 36
+</pre></div>
+<p>Only <code>F</code> can be deduced from the constructor's argument; <code>K</code> and <code>V</code> do not appear there, and it is unknown with which types the lambda could be called. So we wrote a small maker function that names the key and finds the value with <code>decltype</code>. Thanks to <code>std::optional</code>, <code>V</code> needs no constructor without arguments.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Why can a <code>std::vector&lt;Dog&gt;</code> not be passed to a function that wants a <code>std::vector&lt;Animal&gt;</code>, although <code>Dog</code> derives from <code>Animal</code>? Show with an example what would break if it could.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Two filled-in forms of a template are two independent classes; the inheritance between their parameters does not carry over. If it could be passed by reference, <code>void add(std::vector&lt;Animal&gt;&amp; v) { v.push_back(Cat{}); }</code> would put a cat into the list of dogs. Besides, the elements differ in size, so <code>v[1]</code> would go to the wrong address.</p>
+<p>The ways out: keep a <code>std::vector&lt;std::unique_ptr&lt;Animal&gt;&gt;</code>, or write the function with <code>template &lt;std::derived_from&lt;Animal&gt; T&gt;</code> for every kind of animal.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

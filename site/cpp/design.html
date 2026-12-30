@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasarım ve test · C++ ile Programlama</title>
+<meta name="description" content="SOLID ilkeleri, kalıtım yerine bileşim, birim testi, okunur kod.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="design">
+<main><div class="content">
+
+<h1>Tasarım ve test</h1>
+<p class="lead">Dilin kurallarını bilmek, iyi bir program yazmaya yetmez. Bu konuda kötü ama çalışan bir sınıfı adım adım düzeltiyoruz: sorumluluklarını ayırıyoruz, bağımlılıklarını dışarıdan veriyoruz ve doğruluğunu testlerle gösteriyoruz.</p>
+<div class="callout goals"><ul>
+<li>Bir sınıfın kaç işi olduğunu görmek</li>
+<li>Bileşimi kalıtıma yeğlemek ve nedenini söylemek</li>
+<li>Bağımlılığı dışarıdan vermek</li>
+<li>Birim testi yazmak ve sınır durumlarını seçmek</li>
+</ul></div>
+<h2 id="bad">Çok iş yapan sınıf</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> Report {</span><span class="jl"><i class="j-k">public</i>:</span><span class="jl">  <i class="j-t">void</i> <i class="j-m">run</i>() {</span><span class="jl">    std::<i class="j-t">ifstream</i> <i class="j-m">in</i>(<i class="j-s">"sales.txt"</i>);                 <i class="j-c">// 1. okur</i></span><span class="jl">    <i class="j-t">double</i> x, sum = <i class="j-n">0</i>; <i class="j-t">int</i> n = <i class="j-n">0</i>;</span><span class="jl">    <i class="j-k">while</i> (in &gt;&gt; x) { sum += x; ++n; }             <i class="j-c">// 2. hesaplar</i></span><span class="jl">    std::time_t now = std::<i class="j-m">time</i>(<i class="j-k">nullptr</i>);          <i class="j-c">// 3. saate bakar</i></span><span class="jl">    std::cout &lt;&lt; std::<i class="j-m">ctime</i>(&amp;now) &lt;&lt; sum / n;      <i class="j-c">// 4. yazar</i></span><span class="jl">  }</span><span class="jl">};</span></code></pre>
+<p>Sorular: boş dosyada ne olur? Ortalamanın doğru olduğunu nasıl sınarız? Veri ağdan gelirse? Üçüne de yanıt veremiyoruz, çünkü dört iş tek fonksiyonda ve dış dünyaya (dosya, saat, ekran) gömülü. Bir sınıfı anlatırken “ve” diyorsanız bölmeyi düşünün.</p>
+<h2 id="better">Ayrılmış hâli</h2>
+<div data-widget="cpp" data-title="Hesap dünyadan habersiz"><pre>#include &lt;iostream&gt;
+#include &lt;optional&gt;
+#include &lt;sstream&gt;
+#include &lt;vector&gt;
+
+std::vector&lt;double&gt; read_numbers(std::istream&amp; in) {   // dosya, metin…
+  std::vector&lt;double&gt; v;
+  for (double x; in &gt;&gt; x;) v.push_back(x);
+  return v;
+}
+std::optional&lt;double&gt; mean(const std::vector&lt;double&gt;&amp; v) {
+  if (v.empty()) return std::nullopt;             // soru artık yanıtlı
+  double sum = 0;
+  for (double x : v) sum += x;
+  return sum / v.size();
+}
+void print_report(std::ostream&amp; out, std::optional&lt;double&gt; m) {
+  if (m) out &lt;&lt; "mean " &lt;&lt; *m &lt;&lt; "\n";
+  else out &lt;&lt; "no sales\n";
+}
+int main() {
+  std::istringstream some("10 20 60"), none("");
+  print_report(std::cout, mean(read_numbers(some)));
+  print_report(std::cout, mean(read_numbers(none)));
+}</pre><pre class="out">mean 30
+no sales
+</pre></div>
+<p><code>mean</code> artık yalnız sayılarla çalışan bir fonksiyondur: her girdisi parametresinde, her sonucu dönüşündedir. Böyle fonksiyonların testi bir satırdır. Dış dünya, programın kenarında ince bir katmanda kalır.</p>
+<h2 id="compose">Bileşim ve dışarıdan verilen parça</h2>
+<div data-widget="cpp" data-title="Davranışı değiştirilebilen oyuncu"><pre>#include &lt;functional&gt;
+#include &lt;iostream&gt;
+#include &lt;utility&gt;
+
+class Player {
+public:
+  using Strategy = std::function&lt;int(int stones)&gt;;
+  explicit Player(Strategy s) : choose_{std::move(s)} {}
+  int move(int stones) const { return choose_(stones); }
+private:
+  Strategy choose_;                              // vardır, -dır değil
+};
+int main() {
+  Player careful{[](int) { return 1; }};
+  Player clever{[](int stones) { return stones % 4 == 0 ? 1 : stones % 4; }};
+  std::cout &lt;&lt; careful.move(10) &lt;&lt; " " &lt;&lt; clever.move(10) &lt;&lt; "\n";
+}</pre><pre class="out">1 2
+</pre></div>
+<p>Her strateji için bir alt sınıf (<code>CarefulPlayer</code>, <code>CleverPlayer</code>) da yazılabilirdi. Ama sonra “hızlı ya da yavaş” ayrımı da gelirse sınıflar çarpılır: 2 × 2, sonra 3 × 2 × 2. Bileşimde parçalar toplanır. Bağımlılığı kurucudan vermenin ikinci kazancı testtir: gerçek saatin yerine hep 12:00 diyen bir saat verebilirsiniz.</p>
+<h2 id="tests">Birim testi</h2>
+<div data-widget="cpp" data-title="Bir kütüphane olmadan test" data-any data-crashes><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+int failed = 0;
+#define CHECK_EQ(got, want)                                                   \
+  do {                                                                        \
+    auto g = (got); decltype(g) w = (want);                                   \
+    if (g != w) { ++failed; std::cout &lt;&lt; "line " &lt;&lt; __LINE__ &lt;&lt; ": " #got      \
+                  " is " &lt;&lt; g &lt;&lt; ", not " &lt;&lt; w &lt;&lt; "\n"; }                     \
+  } while (false)
+
+std::string roman(int n) {
+  std::string s;
+  for (auto [v, r] : {std::pair{10, "X"}, {9, "IX"}, {5, "V"}, {1, "I"}})
+    while (n &gt;= v) { s += r; n -= v; }
+  return s;
+}
+int main() {
+  CHECK_EQ(roman(1), "I");
+  CHECK_EQ(roman(9), "IX");
+  CHECK_EQ(roman(27), "XXVII");
+  CHECK_EQ(roman(4), "IV");
+  std::cout &lt;&lt; failed &lt;&lt; " failed\n";
+  return failed &gt; 0;
+}</pre><pre class="out" data-code="1">line 22: roman(4) is IIII, not IV
+1 failed
+</pre></div>
+<p>Test 4'te hatayı buldu: listede <code>{4, "IV"}</code> yok. Ekleyip yeniden çalıştırın. Gerçek projede bu makro yerine GoogleTest ya da Catch2 gibi bir kütüphane kullanılır, düşünce aynıdır. Neyi sınamalı?</p>
+<ul><li><strong>Sınırlar</strong>: boş, tek eleman, ilk, son, en büyük değer.</li><li><strong>Kuralın değiştiği yer</strong>: 3 ile 4, 8 ile 9.</li><li><strong>Yanlış girdi</strong>: ne olması gerektiğini siz kararlaştırın, sonra sınayın.</li><li><strong>Bulduğunuz her hata</strong>: önce kalan bir test yazın, sonra düzeltin. Hata bir daha gizlice dönemez.</li></ul>
+<h2 id="checklist">Kendi kodunuz için on soru</h2>
+<ol><li>Uyarısız derleniyor mu, denetleyicilerden geçiyor mu?</li><li>Çıplak <code>new</code> ya da <code>delete</code> var mı?</li><li>Her değişken tanımlandığı yerde başlatılmış mı?</li><li>Değişmeyen her şey <code>const</code> mı?</li><li>Büyük nesneler <code>const &amp;</code> ile mi geçiyor?</li><li>Her sınıfın bir işi ve yazılı bir değişmezi var mı?</li><li>Fonksiyonun adı yaptığını söylüyor mu?</li><li>Bir kütüphane algoritması bu döngünün yerini alır mı?</li><li>Hata durumunda ne olacağı belli mi?</li><li>Sınır durumları için test var mı?</li></ol>
+<div class="quiz" data-answer="2">
+<p>Bir <code>Timer</code> sınıfının testi bazen geçiyor, bazen kalıyor. İçinde <code>std::chrono::steady_clock::now()</code> çağrılıyor. En iyi düzeltme hangisi?</p>
+<ol>
+<li data-why="Hatayı gizler.">Testi üç kez çalıştırıp biri geçerse kabul etmek</li>
+<li data-why="Sınanmamış kod kalır.">Testi silmek</li>
+<li>Saati kurucudan bir fonksiyon olarak vermek; testte sabit değer döndüren saat kullanmak</li>
+<li data-why="Yavaşlatır, belirsizlik kalır.">Teste <code>sleep</code> eklemek</li>
+</ol>
+<div class="explain">Sorun gizli bağımlılıktır: saat. Dışarıdan verilince test her seferinde aynı girdiyi görür.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bu sınıfın sorunlarını sayın, sonra yalnız sınıf bildirimlerini yazarak yeniden tasarlayın. Hangi parçayı veritabanı olmadan test edebilirsiniz?</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> OrderManager {</span><span class="jl"><i class="j-k">public</i>:</span><span class="jl">  <i class="j-t">void</i> <i class="j-m">process</i>(<i class="j-t">int</i> id) {</span><span class="jl">    MySql <i class="j-m">db</i>(<i class="j-s">"prod-server"</i>);</span><span class="jl">    <i class="j-t">auto</i> rows = db.<i class="j-m">query</i>(<i class="j-s">"select * from items where order_id = "</i> + std::<i class="j-m">to_string</i>(id));</span><span class="jl">    <i class="j-t">double</i> t = <i class="j-n">0</i>;</span><span class="jl">    <i class="j-k">for</i> (<i class="j-t">auto</i>&amp; r : rows) t += r.price * (r.kind == <i class="j-n">2</i> ? <i class="j-n">1.2</i> : <i class="j-n">1.0</i>);</span><span class="jl">    <i class="j-m">SmtpClient</i>(<i class="j-s">"mail"</i>).<i class="j-m">send</i>(<i class="j-s">"Total: "</i> + std::<i class="j-m">to_string</i>(t));</span><span class="jl">  }</span><span class="jl">};</span></code></pre>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li>Üç iş bir arada: okumak, hesaplamak, bildirmek.</li><li>Somut sunuculara bağlı; test etmek için gerçek sunucu gerekir ve gerçek e-posta gider.</li><li><code>kind == 2</code> ve 1.2 anlamsız sayılar; yeni bir tür bu satırı değiştirir.</li><li>“Manager” adı ne yaptığını söylemiyor.</li></ul>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">struct</i> Item { <i class="j-t">double</i> price; <i class="j-t">double</i> tax; };</span><span class="jl"><i class="j-t">double</i> <i class="j-m">total</i>(<i class="j-k">const</i> std::<i class="j-t">vector</i>&lt;Item&gt;&amp; items);                  <i class="j-c">// saf hesap</i></span><span class="jl">​</span><span class="jl"><i class="j-k">class</i> OrderStore { <i class="j-k">public</i>: <i class="j-k">virtual</i> std::<i class="j-t">vector</i>&lt;Item&gt; <i class="j-m">items</i>(<i class="j-t">int</i> order) = <i class="j-n">0</i>; … };</span><span class="jl"><i class="j-k">class</i> Notifier   { <i class="j-k">public</i>: <i class="j-k">virtual</i> <i class="j-t">void</i> <i class="j-m">send</i>(<i class="j-k">const</i> std::<i class="j-t">string</i>&amp; text) = <i class="j-n">0</i>; … };</span><span class="jl">​</span><span class="jl"><i class="j-k">class</i> Billing {</span><span class="jl"><i class="j-k">public</i>:</span><span class="jl">  <i class="j-m">Billing</i>(OrderStore&amp; store, Notifier&amp; out);</span><span class="jl">  <i class="j-t">void</i> <i class="j-m">bill</i>(<i class="j-t">int</i> order);</span><span class="jl">};</span></code></pre>
+<p><code>total</code> hiçbir şeye gerek duymadan, <code>Billing</code> ise bellekte çalışan iki küçük sahte sınıfla test edilir.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Yazma</p>
+<p><code>std::string shorten(const std::string&amp; s, std::size_t n)</code>, metni en çok n karaktere kısaltıp sonuna “…” yerine üç nokta koyuyor. Kodu görmeden yazacağınız en az altı testi listeleyin ve belirtimde eksik olan iki şeyi sorun.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Girdi</th><th>Beklenen</th><th>Neden bu test?</th></tr></thead><tbody><tr><td><code>"hello", 10</code></td><td><code>"hello"</code></td><td>kısaysa dokunma</td></tr><tr><td><code>"hello", 5</code></td><td><code>"hello"</code></td><td>tam sınır</td></tr><tr><td><code>"hello!", 5</code></td><td><code>"he..."</code></td><td>bir fazla</td></tr><tr><td><code>"", 5</code></td><td><code>""</code></td><td>boş</td></tr><tr><td><code>"hello", 3</code></td><td><code>"..."</code></td><td>yalnız noktalar sığar</td></tr><tr><td><code>"hello", 0</code></td><td><code>""</code></td><td><code>n - 3</code> burada işaretsiz taşar</td></tr></tbody></table></div>
+<p>Sorular: (1) üç nokta n'ye dahil mi? (2) n &lt; 3 ise ne olmalı? Türkçe harfler için bir üçüncüsü: “karakter” bayt mı, harf mi? <code>std::string</code> bayt sayar ve “ş” iki bayttır; ortadan kesilebilir.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

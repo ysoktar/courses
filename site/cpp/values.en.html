@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>optional, variant, tuple · Programming in C++</title>
+<meta name="description" content="A value that may be missing, one of several types, several results, expected.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="values">
+<main><div class="content">
+
+<h1>Values that may be missing or vary in type</h1>
+<p class="lead">Returning −1 for “not found” blows up on the day when −1 is a real answer. <code>std::optional</code>, <code>std::variant</code> and <code>std::expected</code> of C++23 write such situations into the type; if you forget one, the compiler or a small check reminds you.</p>
+<div class="callout goals"><ul>
+<li>return an optional and open it safely</li>
+<li>handle every case with variant and visit</li>
+<li>carry an error as a value with expected</li>
+<li>choose between these three, exceptions and inheritance</li>
+</ul></div>
+<h2 id="optional">optional</h2>
+<div data-widget="cpp" data-title="Maybe a number"><pre>#include &lt;charconv&gt;
+#include &lt;iostream&gt;
+#include &lt;optional&gt;
+#include &lt;string_view&gt;
+
+std::optional&lt;int&gt; parse(std::string_view s) {
+  int n = 0;
+  auto [end, error] = std::from_chars(s.data(), s.data() + s.size(), n);
+  if (error != std::errc{} || end != s.data() + s.size()) return std::nullopt;
+  return n;
+}
+int main() {
+  if (auto n = parse("42")) std::cout &lt;&lt; "twice: " &lt;&lt; *n * 2 &lt;&lt; "\n";
+  std::cout &lt;&lt; parse("4x").value_or(-1) &lt;&lt; "\n";
+}</pre><pre class="out">twice: 84
+-1
+</pre></div>
+<div data-widget="vary" data-title="Opening an empty optional" data-flags="-D_GLIBCXX_ASSERTIONS"><pre>#include &lt;iostream&gt;
+#include &lt;optional&gt;
+
+int main() {
+  std::optional&lt;int&gt; x = ⟪std::nullopt¦5⟫;
+  std::cout &lt;&lt; ⟪*x¦x.value()¦x.value_or(0)⟫ &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"","err":"/usr/include/c++/13/optional:479: constexpr _Tp& std::_Optional_base_impl\u003c_Tp, _Dp>::_M_get() [with _Tp = int; _Dp = std::_Optional_base\u003cint, true, true>]: Assertion 'this->_M_is_engaged()' failed.\n","code":134},{"ok":1,"out":"5\n"},{"ok":1,"out":"","err":"terminate called after throwing an instance of 'std::bad_optional_access'\n  what():  bad optional access\n","code":134},{"ok":1,"out":"5\n"},{"ok":1,"out":"0\n"},{"ok":1,"out":"5\n"}]</script></div>
+<p><code>*x</code> does not check; reading an empty one is undefined behaviour (here the program stops because the checks of the library are on). <code>value()</code> throws an exception, <code>value_or(d)</code> gives a substitute. <code>transform</code> (C++23) applies a function if there is a value and otherwise leaves it empty, which saves writing an <code>if</code> at every step of a chain.</p>
+<h2 id="variant">variant</h2>
+<div data-widget="cpp" data-title="One of three shapes"><pre>#include &lt;iostream&gt;
+#include &lt;variant&gt;
+#include &lt;vector&gt;
+
+struct Circle { double r; };
+struct Rect { double w, h; };
+struct Line {};
+using Shape = std::variant&lt;Circle, Rect, Line&gt;;
+
+template &lt;typename... Fs&gt;
+struct Cases : Fs... { using Fs::operator()...; };  // gathers lambdas
+
+double area(const Shape&amp; s) {
+  return std::visit(Cases{[](const Circle&amp; c) { return 3.14159 * c.r * c.r; },
+                          [](const Rect&amp; r) { return r.w * r.h; },
+                          [](const Line&amp;) { return 0.0; }}, s);
+}
+int main() {
+  std::vector&lt;Shape&gt; v{Circle{1}, Rect{2, 5}, Line{}};
+  for (const auto&amp; s : v) std::cout &lt;&lt; s.index() &lt;&lt; ":" &lt;&lt; area(s) &lt;&lt; " ";
+  std::cout &lt;&lt; "\n" &lt;&lt; std::boolalpha &lt;&lt; std::holds_alternative&lt;Rect&gt;(v[1]) &lt;&lt; "\n";
+}</pre><pre class="out">0:3.14159 1:10 2:0 
+true
+</pre></div>
+<p><code>visit</code> picks the right lambda by the type of what is inside. Delete one and run it: it does not compile, because every case has to be handled. Compare this with <a href="polymorphism.en.html">virtual functions</a>: there adding a new <em>type</em> is easy and a new <em>operation</em> is hard; with <code>variant</code> it is the other way round.</p>
+<h2 id="expected">expected: a value or the reason</h2>
+<div data-widget="cpp" data-title="An error is a result too" data-std="c++23"><pre>#include &lt;expected&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+enum class Problem { empty, too_long, bad_char };
+
+std::expected&lt;std::string, Problem&gt; check_name(const std::string&amp; s) {
+  if (s.empty()) return std::unexpected(Problem::empty);
+  if (s.size() &gt; 8) return std::unexpected(Problem::too_long);
+  for (char c : s)
+    if (c &lt; 'a' || c &gt; 'z') return std::unexpected(Problem::bad_char);
+  return s;
+}
+int main() {
+  for (std::string s : {"ada", "", "charlemagne", "r2d2"})
+    if (auto r = check_name(s)) std::cout &lt;&lt; "ok " &lt;&lt; *r &lt;&lt; "\n";
+    else std::cout &lt;&lt; "problem " &lt;&lt; static_cast&lt;int&gt;(r.error()) &lt;&lt; "\n";
+}</pre><pre class="out">ok ada
+problem 0
+problem 1
+problem 2
+</pre></div>
+<p>An <code>optional</code> only says “none”, an <code>expected</code> also carries the reason. The caller sees the error in the signature and cannot get at the value without facing it.</p>
+<h2 id="choose">Which one?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Situation</th><th>Tool</th></tr></thead><tbody><tr><td>there may be no value, and that is ordinary</td><td><code>std::optional&lt;T&gt;</code></td></tr><tr><td>it may fail, and the caller needs the reason</td><td><code>std::expected&lt;T, E&gt;</code></td></tr><tr><td>a rare error, dealt with several calls up</td><td>exception</td></tr><tr><td>one of a few known types</td><td><code>std::variant&lt;A, B, C&gt;</code></td></tr><tr><td>types will be added later</td><td>base class + <code>virtual</code></td></tr><tr><td>returning two or three values together</td><td>a small <code>struct</code></td></tr><tr><td>a single value of really unknown type</td><td><code>std::any</code> (very rarely)</td></tr></tbody></table></div>
+<div class="quiz" data-answer="4">
+<p><code>int find_index(…)</code> returned −1 when nothing was found; its return type became <code>std::optional&lt;std::size_t&gt;</code>. What is the real gain?</p>
+<ol>
+<li data-why="There is no measurable difference.">It is faster</li>
+<li data-why="The opposite: 16 bytes instead of 4.">It uses less memory</li>
+<li data-why="<code>value()</code> can.">It cannot throw</li>
+<li>“None” shows in the signature and cannot be used as an index by accident</li>
+</ol>
+<div class="explain"><code>v[find_index(…)]</code> used to compile and went to element −1; now it does not compile.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a JSON-like value: an integer, a text, or a list of such values. Define the type with <code>std::variant</code> and write the printing function with <code>std::visit</code>.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="A nested value"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;variant&gt;
+#include &lt;vector&gt;
+
+struct Value {
+  std::variant&lt;int, std::string, std::vector&lt;Value&gt;&gt; v;
+};
+struct Print {
+  void operator()(int n) const { std::cout &lt;&lt; n; }
+  void operator()(const std::string&amp; s) const { std::cout &lt;&lt; '"' &lt;&lt; s &lt;&lt; '"'; }
+  void operator()(const std::vector&lt;Value&gt;&amp; list) const {
+    std::cout &lt;&lt; "[";
+    for (std::size_t i = 0; i &lt; list.size(); ++i) {
+      if (i) std::cout &lt;&lt; ", ";
+      std::visit(*this, list[i].v);                 // recursion
+    }
+    std::cout &lt;&lt; "]";
+  }
+};
+int main() {
+  Value v{std::vector&lt;Value&gt;{{1}, {std::string("two")}, {std::vector&lt;Value&gt;{{3}, {4}}}}};
+  std::visit(Print{}, v.v);
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">[1, "two", [3, 4]]
+</pre></div>
+<p>The <code>struct Value</code> is needed: a type written with <code>using</code> cannot contain itself. The circle closes because <code>std::vector</code> accepts an incomplete type as its element. If you add <code>bool</code> tomorrow, it will not compile until <code>Print</code> is updated; that is its most valuable property.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>Four signatures for <code>find_user(id)</code>: <code>User*</code>, <code>std::optional&lt;User&gt;</code>, <code>std::expected&lt;User, DbError&gt;</code>, <code>User</code> (throws if missing). Say what each tells the caller and what happens when it is misused.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Returns</th><th>What it says</th><th>Misuse</th></tr></thead><tbody><tr><td><code>User*</code></td><td>points to a user kept elsewhere, may be missing; you do not own it</td><td><code>-&gt;</code> without a check: undefined behaviour; it dangles if the source is removed</td></tr><tr><td><code>optional</code></td><td>a copy of your own, or none</td><td><code>*</code> does not check, <code>value()</code> throws</td></tr><tr><td><code>expected</code></td><td>none <em>and</em> why: is the connection lost or is there no record?</td><td>ignoring the error becomes a visible decision</td></tr><tr><td><code>User</code></td><td>it always exists; missing is abnormal</td><td>if not caught, the program ends; the signature does not show it</td></tr></tbody></table></div>
+<p>If a missing person is ordinary and a copy is cheap: <code>optional</code>. If a database error has to be told apart from “not there”: <code>expected</code>.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

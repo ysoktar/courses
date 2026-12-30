@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Functions and references · Programming in C++</title>
+<meta name="description" content="Passing by value, by &amp; and by const &amp;; overloading, default arguments.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="functions">
+<main><div class="content">
+
+<h1>Functions and references</h1>
+<p class="lead">In C++ everything handed to a function is <strong>copied</strong> unless you ask for something else. For an <code>int</code> that does not matter; for a <code>vector</code> with a million elements it is expensive. The way a parameter is written tells you whether the caller's object can change.</p>
+<div class="callout goals"><ul>
+<li>choose between passing by value, by & and by const &</li>
+<li>return several results</li>
+<li>find which overloaded function is chosen</li>
+<li>explain why returning a reference to a local variable is wrong</li>
+</ul></div>
+<h2 id="pass">Value and reference</h2>
+<div data-widget="cpp" data-title="The box or a copy of it?" data-steps data-open="steps"><pre>#include &lt;iostream&gt;
+
+void copy(int x) {
+  x += 98;
+  std::cout &lt;&lt; "copy has " &lt;&lt; x &lt;&lt; "\n";
+}
+void change(int&amp; x) {
+  x += 98;
+}
+
+int main() {
+  int a = 1, b = 1;
+  copy(a);
+  change(b);
+  int&amp; other = a;     // a second name for a
+  other += 5;
+  std::cout &lt;&lt; a &lt;&lt; " " &lt;&lt; b &lt;&lt; "\n";
+}</pre><pre class="out">copy has 99
+6 99
+</pre><pre class="key" hidden>b787e34ce40e</pre></div>
+<p>A <strong>reference</strong> (<code>int&amp;</code>) is a second name for an existing object. It is bound when it is defined, can never be bound to anything else and cannot be empty. In the picture it appears as an arrow, while the <code>x</code> in <code>copy</code> is a box of its own.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Parameter</th><th>When?</th><th>Example</th></tr></thead><tbody><tr><td><code>T x</code></td><td>small types, or you need a copy anyway</td><td><code>int</code>, <code>double</code>, <code>std::string_view</code></td></tr><tr><td><code>const T&amp; x</code></td><td>only reading a large object</td><td><code>const std::vector&lt;int&gt;&amp;</code></td></tr><tr><td><code>T&amp; x</code></td><td>changing the caller's object</td><td><code>void sort_all(std::vector&lt;int&gt;&amp; v)</code></td></tr><tr><td>return value</td><td>making a new result; the first choice</td><td><code>std::vector&lt;int&gt; sorted(…)</code></td></tr></tbody></table></div>
+<div data-widget="vary" data-title="Is this call allowed?"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+void show(⟪std::string&amp;¦const std::string&amp;¦std::string⟫ s) {
+  ⟪¦s += "!";⟫
+  std::cout &lt;&lt; s &lt;&lt; "\n";
+}
+int main() {
+  std::string name = "Ada";
+  show(⟪name¦"Grace"⟫);
+  std::cout &lt;&lt; name &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"Ada\nAda\n"},{"ok":1,"out":"Ada\nAda\n"},{"ok":1,"out":"Ada\nAda\n"},{"ok":1,"out":"Ada!\nAda!\n"},{"ok":0,"text":"main.cpp: In function ‘void show(const std::string&)’:\nmain.cpp:5:5: error: no match for ‘operator+=’ (operand types are ‘const std::string’ {aka ‘const std::__cxx11::basic_string\u003cchar>’} and ‘const char [2]’)\n    5 |   s += \"!\";\n      |   ~~^~~~~~\nbits/basic_string.h:1386:7: note: candidate: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>& std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::operator+=(_CharT) [with _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’ (near match)\n 1386 |       operator+=(_CharT __c)\n      |       ^~~~~~~~\nbits/basic_string.h:1386:7: note:   conversion of argument 1 would be ill-formed:\nmain.cpp:5:8: error: invalid conversion from ‘const char*’ to ‘char’ [-fpermissive]\n    5 |   s += \"!\";\n      |        ^~~\n      |        |\n      |        const char*\nbits/basic_string.h:1376:7: note: candidate: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>& std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::operator+=(const _CharT*) [with _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’ (near match)\n 1376 |       operator+=(const _CharT* __s)\n      |       ^~~~~~~~\nbits/basic_string.h:1376:7: note:   passing ‘const std::string*’ {aka ‘const std::__cxx11::basic_string\u003cchar>*’} as ‘this’ argument discards qualifiers\nbits/basic_string.h:1366:7: note: candidate: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>& std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::operator+=(const std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>&) [with _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’ (near match)\n 1366 |       operator+=(const basic_string& __str)\n      |       ^~~~~~~~\nbits/basic_string.h:1366:7: note:   passing ‘const std::string*’ {aka ‘const std::__cxx11::basic_string\u003cchar>*’} as ‘this’ argument discards qualifiers\nbits/basic_string.h:1400:7: note: candidate: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>& std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::operator+=(std::initializer_list\u003c_Tp>) [with _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’\n 1400 |       operator+=(initializer_list\u003c_CharT> __l)\n      |       ^~~~~~~~\nbits/basic_string.h:1400:43: note:   no known conversion for argument 1 from ‘const char [2]’ to ‘std::initializer_list\u003cchar>’\n 1400 |       operator+=(initializer_list\u003c_CharT> __l)\n… (+12)"},{"ok":1,"out":"Ada!\nAda\n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:10:8: error: cannot bind non-const lvalue reference of type ‘std::string&’ {aka ‘std::__cxx11::basic_string\u003cchar>&’} to an rvalue of type ‘std::string’ {aka ‘std::__cxx11::basic_string\u003cchar>’}\n   10 |   show(\"Grace\");\n      |        ^~~~~~~\nbits/basic_string.h:641:7: note:   after user-defined conversion: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::basic_string(const _CharT*, const _Alloc&) [with \u003ctemplate-parameter-2-1> = std::allocator\u003cchar>; _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’\n  641 |       basic_string(const _CharT* __s, const _Alloc& __a = _Alloc())\n      |       ^~~~~~~~~~~~\nmain.cpp:4:24: note:   initializing argument 1 of ‘void show(std::string&)’\n    4 | void show(std::string& s) {\n      |           ~~~~~~~~~~~~~^"},{"ok":1,"out":"Grace\nAda\n"},{"ok":1,"out":"Grace\nAda\n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:10:8: error: cannot bind non-const lvalue reference of type ‘std::string&’ {aka ‘std::__cxx11::basic_string\u003cchar>&’} to an rvalue of type ‘std::string’ {aka ‘std::__cxx11::basic_string\u003cchar>’}\n   10 |   show(\"Grace\");\n      |        ^~~~~~~\nbits/basic_string.h:641:7: note:   after user-defined conversion: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::basic_string(const _CharT*, const _Alloc&) [with \u003ctemplate-parameter-2-1> = std::allocator\u003cchar>; _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’\n  641 |       basic_string(const _CharT* __s, const _Alloc& __a = _Alloc())\n      |       ^~~~~~~~~~~~\nmain.cpp:4:24: note:   initializing argument 1 of ‘void show(std::string&)’\n    4 | void show(std::string& s) {\n      |           ~~~~~~~~~~~~~^"},{"ok":0,"text":"main.cpp: In function ‘void show(const std::string&)’:\nmain.cpp:5:5: error: no match for ‘operator+=’ (operand types are ‘const std::string’ {aka ‘const std::__cxx11::basic_string\u003cchar>’} and ‘const char [2]’)\n    5 |   s += \"!\";\n      |   ~~^~~~~~\nbits/basic_string.h:1386:7: note: candidate: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>& std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::operator+=(_CharT) [with _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’ (near match)\n 1386 |       operator+=(_CharT __c)\n      |       ^~~~~~~~\nbits/basic_string.h:1386:7: note:   conversion of argument 1 would be ill-formed:\nmain.cpp:5:8: error: invalid conversion from ‘const char*’ to ‘char’ [-fpermissive]\n    5 |   s += \"!\";\n      |        ^~~\n      |        |\n      |        const char*\nbits/basic_string.h:1376:7: note: candidate: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>& std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::operator+=(const _CharT*) [with _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’ (near match)\n 1376 |       operator+=(const _CharT* __s)\n      |       ^~~~~~~~\nbits/basic_string.h:1376:7: note:   passing ‘const std::string*’ {aka ‘const std::__cxx11::basic_string\u003cchar>*’} as ‘this’ argument discards qualifiers\nbits/basic_string.h:1366:7: note: candidate: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>& std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::operator+=(const std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>&) [with _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’ (near match)\n 1366 |       operator+=(const basic_string& __str)\n      |       ^~~~~~~~\nbits/basic_string.h:1366:7: note:   passing ‘const std::string*’ {aka ‘const std::__cxx11::basic_string\u003cchar>*’} as ‘this’ argument discards qualifiers\nbits/basic_string.h:1400:7: note: candidate: ‘constexpr std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>& std::__cxx11::basic_string\u003c_CharT, _Traits, _Alloc>::operator+=(std::initializer_list\u003c_Tp>) [with _CharT = char; _Traits = std::char_traits\u003cchar>; _Alloc = std::allocator\u003cchar>]’\n 1400 |       operator+=(initializer_list\u003c_CharT> __l)\n      |       ^~~~~~~~\nbits/basic_string.h:1400:43: note:   no known conversion for argument 1 from ‘const char [2]’ to ‘std::initializer_list\u003cchar>’\n 1400 |       operator+=(initializer_list\u003c_CharT> __l)\n… (+12)"},{"ok":1,"out":"Grace!\nAda\n"}]</script></div>
+<p>A temporary <code>std::string</code> is made from the text <code>"Grace"</code>. A temporary cannot be bound to <code>&amp;</code>: whatever is written into it would vanish at once. <code>const &amp;</code> promises only to read, so it accepts temporaries too.</p>
+<h2 id="return">Returning</h2>
+<div data-widget="cpp" data-title="Two results at once"><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+struct Range { int low, high; };
+
+Range range_of(const std::vector&lt;int&gt;&amp; v) {
+  Range r{v.front(), v.front()};
+  for (int x : v) {
+    if (x &lt; r.low) r.low = x;
+    if (x &gt; r.high) r.high = x;
+  }
+  return r;
+}
+int main() {
+  auto [low, high] = range_of({12, 5, 31, 8});
+  std::cout &lt;&lt; low &lt;&lt; " .. " &lt;&lt; high &lt;&lt; "\n";
+}</pre><pre class="out">5 .. 31
+</pre></div>
+<p>A small <code>struct</code> reads better than a <code>std::pair</code>: its fields have names. Do not hesitate to return a large object by value; most of the time the compiler makes no copy at all (<a href="moving.en.html#elision">topic 15 says why</a>).</p>
+<div class="callout warning" data-label="Never return a reference to a local">
+<p>When a function ends, so do its local variables. <code>int&amp; f() { int x = 5; return x; }</code> hands out the name of a box that no longer exists. The compiler warns but compiles it. Returning a reference is right only if the object lives on after the call: one that came in as a parameter, or a member of the class.</p>
+</div>
+<h2 id="overload">Overloading and default arguments</h2>
+<div data-widget="cpp" data-title="Which one is called?" data-predict="5"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+void print(int x) { std::cout &lt;&lt; "int " &lt;&lt; x &lt;&lt; "\n"; }
+void print(double x) { std::cout &lt;&lt; "double " &lt;&lt; x &lt;&lt; "\n"; }
+void print(const std::string&amp; s) { std::cout &lt;&lt; "string " &lt;&lt; s &lt;&lt; "\n"; }
+void line(int n = 3, char c = '-') { std::cout &lt;&lt; std::string(n, c) &lt;&lt; "\n"; }
+
+int main() {
+  print(5);
+  print(2.5);
+  print('A');          // char → ?
+  print("hey");
+  line();
+  line(5, '=');
+}</pre><pre class="out">int 5
+double 2.5
+int 65
+string hey
+---
+=====
+</pre></div>
+<p>Functions with the same name are told apart by their parameters, not by their return type. The compiler picks the candidate that needs the least conversion. The order is: <strong>exact match</strong>, then <strong>promotion</strong> (<code>char</code> → <code>int</code>), then <strong>conversion</strong> (<code>int</code> → <code>double</code>), and last the conversions you wrote yourself. If there is no single best one, the call is <em>ambiguous</em> and does not compile. An example is <code>print(5L)</code>: a <code>long</code> is equally far from <code>int</code> and <code>double</code>.</p>
+<p>Default arguments are given from the right and written once, in the declaration.</p>
+<h2 id="stack">The call stack and recursion</h2>
+<div data-widget="cpp" data-title="A function that calls itself" data-steps><pre>#include &lt;iostream&gt;
+
+int power(int base, int n) {
+  if (n == 0) return 1;
+  int half = power(base, n / 2);
+  int square = half * half;
+  return n % 2 ? square * base : square;
+}
+int main() {
+  int r = power(3, 5);
+  std::cout &lt;&lt; r &lt;&lt; "\n";
+}</pre><pre class="out">243
+</pre><pre class="key" hidden>f6e30e040f30</pre></div>
+<p>Each call gets a frame of its own on the stack; there are four separate boxes called <code>n</code>. When the last call ends, the frames disappear in reverse order. Since the exponent is halved each time, even <code>power(3, 1000)</code> needs only 11 calls (that the result does not fit into an <code>int</code> is another matter).</p>
+<div class="quiz" data-answer="2">
+<p>How should the parameter look in a function that finds the longest word in a list of a million?</p>
+<ol>
+<li data-why="A million strings are copied on every call."><code>std::vector&lt;std::string&gt; words</code></li>
+<li><code>const std::vector&lt;std::string&gt;&amp; words</code></li>
+<li data-why="It works, but it says “I may change it” and refuses a const list."><code>std::vector&lt;std::string&gt;&amp; words</code></li>
+<li data-why="That is a single string."><code>std::string words</code></li>
+</ol>
+<div class="explain">A large object that is only read: <code>const &amp;</code>.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>Write the signatures of these four functions and say why each parameter is taken that way: (a) counts the vowels in a text, (b) doubles the values in a vector, (c) gives the quotient and the remainder of two numbers together, (d) finds the mean brightness of a 10 MB picture.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">int</i> <i class="j-m">vowels</i>(std::<i class="j-t">string_view</i> text);                   <i class="j-c">// a</i></span><span class="jl"><i class="j-t">void</i> <i class="j-m">double_all</i>(std::<i class="j-t">vector</i>&lt;<i class="j-t">int</i>&gt;&amp; v);                <i class="j-c">// b</i></span><span class="jl"><i class="j-k">struct</i> Division { <i class="j-t">int</i> quotient, remainder; };</span><span class="jl">Division <i class="j-m">divide</i>(<i class="j-t">int</i> a, <i class="j-t">int</i> b);                       <i class="j-c">// c</i></span><span class="jl"><i class="j-t">double</i> <i class="j-m">brightness</i>(<i class="j-k">const</i> Image&amp; picture);             <i class="j-c">// d</i></span></code></pre>
+<ul><li>(a) It only reads; a <code>string_view</code> takes both a <code>std::string</code> and <code>"abc"</code> without a copy.</li><li>(b) The caller's vector will change: <code>&amp;</code>. The name should say so, since the call does not show it.</li><li>(c) Small values by copy; for two results a <code>struct</code> with names reads better than an <code>int&amp;</code> output parameter.</li><li>(d) <code>const &amp;</code>: no 10 MB are copied, and the signature promises that nothing changes.</li></ul>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p><code>std::string&amp; greeting() { std::string s = "hello"; return s; }</code> compiles and sometimes seems to work. What does it do wrong? Write two different repairs and say which you choose.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p><code>s</code> is destroyed when the function ends; the returned reference points to a dead object, and reading it is undefined behaviour. <code>g++</code> warns with <code>-Wreturn-local-addr</code>.</p>
+<p>(1) Return by value: <code>std::string greeting()</code>. No copy is made either; the result is built directly in the caller's variable. (2) Return <code>const std::string&amp;</code> to a <code>static const std::string s = "hello";</code>. Choose the first; the second makes sense only if the object is really built once and lives on.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

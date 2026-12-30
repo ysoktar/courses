@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threads · Programming in C++</title>
+<meta name="description" content="jthread, data races, mutex, deadlock, condition variables.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="threads">
+<main><div class="content">
+
+<h1>Threads</h1>
+<p class="lead">Your processor has several cores, but a program uses only one unless you ask for more. <code>std::jthread</code> starts a second flow of work. Starting it is not the hard part, <strong>sharing</strong> is: if two threads touch one variable without coordination, the result is undefined.</p>
+<div class="callout goals"><ul>
+<li>start a thread and wait for its end</li>
+<li>see a data race and cure it with a mutex</li>
+<li>explain and prevent a deadlock</li>
+<li>wait with a condition_variable</li>
+</ul></div>
+<h2 id="start">Splitting the work</h2>
+<div data-widget="cpp" data-title="Four parts, four sums"><pre>#include &lt;array&gt;
+#include &lt;iostream&gt;
+#include &lt;numeric&gt;
+#include &lt;thread&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v(1'000'000, 1);
+  std::array&lt;long long, 4&gt; part{};
+  {
+    std::vector&lt;std::jthread&gt; team;
+    for (std::size_t t = 0; t &lt; 4; ++t)
+      team.emplace_back([&amp;v, &amp;part, t] {
+        auto from = v.begin() + t * 250'000;
+        part[t] = std::accumulate(from, from + 250'000, 0LL);  // its own place
+      });
+  }                                     // the destructor of jthread waits
+  std::cout &lt;&lt; part[0] + part[1] + part[2] + part[3] &lt;&lt; "\n";
+}</pre><pre class="out">1000000
+</pre></div>
+<p>The best coordination is to need none: each thread only <em>reads</em> the shared data and <em>writes</em> to a place of its own. With the older <code>std::thread</code> you have to call <code>join()</code> yourself, or the destructor ends the program; <code>std::jthread</code> (C++20) does it for you.</p>
+<h2 id="race">The data race</h2>
+<div data-widget="cpp" data-title="The sanitizer catches the race" data-any data-crashes data-flags="-fsanitize=thread -g"><pre>#include &lt;iostream&gt;
+#include &lt;thread&gt;
+
+int main() {
+  int count = 0;
+  {
+    std::jthread a([&amp;] { for (int i = 0; i &lt; 1000; ++i) ++count; });
+    std::jthread b([&amp;] { for (int i = 0; i &lt; 1000; ++i) ++count; });
+  }
+  std::cout &lt;&lt; (count &lt;= 2000 ? "at most 2000\n" : "more?\n");
+}</pre><pre class="out" data-code="66">at most 2000
+</pre><pre class="err">WARNING: ThreadSanitizer: data race
+  Read of size 4 at 0x… by thread T2:
+  Previous write of size 4 at 0x… by thread T1:
+  Location is stack of main thread.</pre></div>
+<p><code>++count</code> takes three steps: read, add, write. If both threads read 41 and both write 42, one increment is lost. Trying the program ten times and getting the right result proves nothing, while <code>-fsanitize=thread</code> reports the race even if nothing was lost.</p>
+<figure class="draw">
+<svg viewBox="0 0 560 170" role="img" aria-label="The lost increment"><g font-size="13"><text x="20" y="44" font-weight="600">a</text><text x="20" y="94" font-weight="600">b</text><text x="20" y="146" font-weight="600">count</text></g><g fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.5"><rect x="80" y="22" width="90" height="34" rx="7"/><rect x="250" y="22" width="90" height="34" rx="7"/></g><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"><rect x="165" y="72" width="90" height="34" rx="7"/><rect x="345" y="72" width="90" height="34" rx="7"/></g><g font-size="13" text-anchor="middle"><text x="125" y="44">read: 41</text><text x="295" y="44">write: 42</text><text x="210" y="94">read: 41</text><text x="390" y="94">write: 42</text></g><path d="M80 128H520" stroke="var(--axis)" stroke-width="1.5"/><path d="M518 123l9 5-9 5z" fill="var(--axis)"/><g font-family="var(--mono)" font-size="14" text-anchor="middle"><text x="125" y="150">41</text><text x="295" y="150">42</text><text x="390" y="150" fill="var(--critical)">42</text></g></svg>
+<figcaption>Two increments were made, the counter went up by one.</figcaption>
+</figure>
+<h2 id="mutex">mutex</h2>
+<div data-widget="cpp" data-title="A safe with one key"><pre>#include &lt;iostream&gt;
+#include &lt;mutex&gt;
+#include &lt;thread&gt;
+
+class Account {
+public:
+  void add(int x) {
+    std::scoped_lock lock(m_);          // released at the end of the scope
+    balance_ += x;
+  }
+  int balance() const {
+    std::scoped_lock lock(m_);
+    return balance_;
+  }
+private:
+  mutable std::mutex m_;                // so that const methods can lock it
+  int balance_ = 0;
+};
+int main() {
+  Account a;
+  {
+    std::jthread x([&amp;] { for (int i = 0; i &lt; 10'000; ++i) a.add(1); });
+    std::jthread y([&amp;] { for (int i = 0; i &lt; 10'000; ++i) a.add(1); });
+  }
+  std::cout &lt;&lt; a.balance() &lt;&lt; "\n";
+}</pre><pre class="out">20000
+</pre></div>
+<ul><li><strong>Every</strong> access has to take the lock; if only the writers do, reading still races.</li><li>Do little under the lock: no reading of files, no long calculations.</li><li>Do not call <code>lock()</code> and <code>unlock()</code> by hand. An exception in between leaves the lock closed for ever; RAII does not.</li></ul>
+<h2 id="deadlock">Deadlock</h2>
+<p>If a thread sending money from A to B locks A first, and another sending from B to A locks B first, each may hold one lock and wait for the other for ever. There are two cures: lock <strong>always in the same order</strong> throughout the code, or take both in one step:</p>
+<div data-widget="cpp" data-title="Taking two locks at once"><pre>#include &lt;iostream&gt;
+#include &lt;mutex&gt;
+#include &lt;thread&gt;
+
+struct Box { std::mutex m; int coins; };
+
+void move(Box&amp; from, Box&amp; to, int n) {
+  std::scoped_lock both(from.m, to.m);     // the library sorts out the order
+  from.coins -= n;
+  to.coins += n;
+}
+int main() {
+  Box a{{}, 1000}, b{{}, 1000};
+  {
+    std::jthread x([&amp;] { for (int i = 0; i &lt; 5000; ++i) move(a, b, 1); });
+    std::jthread y([&amp;] { for (int i = 0; i &lt; 5000; ++i) move(b, a, 1); });
+  }
+  std::cout &lt;&lt; a.coins &lt;&lt; " " &lt;&lt; b.coins &lt;&lt; "\n";
+}</pre><pre class="out">1000 1000
+</pre></div>
+<h2 id="wait">Waiting: condition_variable</h2>
+<div data-widget="cpp" data-title="Producer and consumer"><pre>#include &lt;condition_variable&gt;
+#include &lt;iostream&gt;
+#include &lt;mutex&gt;
+#include &lt;queue&gt;
+#include &lt;thread&gt;
+
+int main() {
+  std::mutex m;
+  std::condition_variable ready;
+  std::queue&lt;int&gt; jobs;
+  std::jthread consumer([&amp;] {
+    for (int sum = 0;;) {
+      std::unique_lock lock(m);
+      ready.wait(lock, [&amp;] { return !jobs.empty(); }); // unlocked while asleep
+      int job = jobs.front();
+      jobs.pop();
+      if (job == 0) { std::cout &lt;&lt; "sum " &lt;&lt; sum &lt;&lt; "\n"; return; }
+      sum += job;
+    }
+  });
+  for (int job : {5, 6, 7, 0}) {
+    { std::scoped_lock lock(m); jobs.push(job); }
+    ready.notify_one();
+  }
+}</pre><pre class="out">sum 18
+</pre></div>
+<p>Always pass the condition to <code>wait</code>. A thread may wake for no reason, or the notification may have come before it started to wait; the condition is asked again at every awakening, and neither case is a problem. Waiting in an empty loop (<code>while (jobs.empty()) {}</code>) burns a core and is a data race as well.</p>
+<div class="quiz" data-answer="2">
+<p>Why does <code>std::scoped_lock(m); balance += x;</code> not protect anything? (The lock variable has no name.)</p>
+<ol>
+<li data-why="It does."><code>scoped_lock</code> does not take a single mutex</li>
+<li data-why="It should not be."><code>m</code> is not const</li>
+<li>An object without a name dies at the end of that line, or this even declares a new variable called <code>m</code></li>
+<li data-why="The destructor does it, and here too early."><code>unlock</code> was forgotten</li>
+</ol>
+<div class="explain">The life of the lock has to cover the code to be protected: <code>std::scoped_lock lock(m);</code>.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>This account class has two mistakes: one is a data race, the other is subtler. Find and repair them.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> Account {</span><span class="jl">  std::<i class="j-t">mutex</i> m_;</span><span class="jl">  <i class="j-t">int</i> balance_ = <i class="j-n">100</i>;</span><span class="jl"><i class="j-k">public</i>:</span><span class="jl">  <i class="j-t">int</i> <i class="j-m">balance</i>() { <i class="j-k">return</i> balance_; }</span><span class="jl">  <i class="j-t">void</i> <i class="j-m">take</i>(<i class="j-t">int</i> x) { std::scoped_lock <i class="j-m">l</i>(m_); balance_ -= x; }</span><span class="jl">};</span><span class="jl"><i class="j-t">void</i> <i class="j-m">buy</i>(Account&amp; a) { <i class="j-k">if</i> (a.<i class="j-m">balance</i>() &gt;= <i class="j-n">80</i>) a.<i class="j-m">take</i>(<i class="j-n">80</i>); }     <i class="j-c">// two threads</i></span></code></pre>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ol><li><code>balance()</code> reads without the lock while <code>take</code> may be writing: a data race.</li><li>Even with a lock, <code>buy</code> is wrong: both see 100, both take, and the balance is −60. Somebody can slip in between <em>ask</em> and <em>do</em>. The decision and the action belong under the same lock:</li></ol>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">bool</i> <i class="j-m">try_take</i>(<i class="j-t">int</i> x) {</span><span class="jl">  std::scoped_lock <i class="j-m">l</i>(m_);</span><span class="jl">  <i class="j-k">if</i> (balance_ &lt; x) <i class="j-k">return</i> <i class="j-k">false</i>;</span><span class="jl">  balance_ -= x;</span><span class="jl">  <i class="j-k">return</i> <i class="j-k">true</i>;</span><span class="jl">}</span></code></pre>
+<p>The lesson: locking every method on its own does not make a class safe; the interface has to offer indivisible operations.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>Three philosophers, three forks; each takes the left one first and then the right one. Draw the moment of deadlock: who holds what and who waits for what? Show why it can never happen again if you change the order of locking.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">P1 holds 1, waits for 2      P1 → P2</span><span class="jl">P2 holds 2, waits for 3      P2 → P3</span><span class="jl">P3 holds 3, waits for 1      P3 → P1     the circle is closed</span></code></pre>
+<p>The rule: everybody takes the fork with the <em>smaller number</em> first. P3 now asks for 1 first. If there were a circle, someone holding the fork with the largest number in it would be waiting for a smaller one; but by the rule they took the smaller one before. A contradiction: no circle can form.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

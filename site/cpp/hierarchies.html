@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Çoklu kalıtım ve enum class · C++ ile Programlama</title>
+<meta name="description" content="Arayüzler, elmas sorunu, private kalıtım, kapsamlı numaralandırma.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="hierarchies">
+<main><div class="content">
+
+<h1>Çoklu kalıtım, enum ve sınıf düzeni</h1>
+<p class="lead">Bir sınıf birden çok tabandan türeyebilir. Arayüzler için bu sorunsuz ve sık kullanılan bir şeydir; veri taşıyan iki taban ise soruları birlikte getirir. Bu konuda ayrıca, bir hiyerarşi yerine çoğu zaman yeten daha basit araçlara bakıyoruz: <code>enum class</code> ve <code>final</code>.</p>
+<div class="callout goals"><ul>
+<li>Birden çok arayüzü gerçekleştirmek</li>
+<li>Elmas sorununu ve virtual kalıtımı açıklamak</li>
+<li>enum class ile durumları adlandırmak</li>
+<li>= default, = delete ve final kullanmak</li>
+</ul></div>
+<h2 id="interfaces">İki arayüz, bir sınıf</h2>
+<div data-widget="cpp" data-title="Hem yazılır hem oynatılır"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+struct Printable {
+  virtual std::string text() const = 0;
+  virtual ~Printable() = default;
+};
+struct Playable {
+  virtual int seconds() const = 0;
+  virtual ~Playable() = default;
+};
+class Song final : public Printable, public Playable {
+public:
+  Song(std::string title, int seconds) : title_{title}, seconds_{seconds} {}
+  std::string text() const override { return title_; }
+  int seconds() const override { return seconds_; }
+private:
+  std::string title_;
+  int seconds_;
+};
+void show(const Printable&amp; p) { std::cout &lt;&lt; p.text() &lt;&lt; "\n"; }
+void play(const Playable&amp; p) { std::cout &lt;&lt; p.seconds() / 60 &lt;&lt; " min\n"; }
+
+int main() {
+  Song s{"Blue", 245};
+  show(s);
+  play(s);
+}</pre><pre class="out">Blue
+4 min
+</pre></div>
+<p><code>final</code>, bu sınıftan türetilemez demektir; tek bir sanal fonksiyona da yazılabilir. Hem okuyana “burada bitti” der hem de derleyicinin sanal çağrıyı doğrudan çağrıya çevirmesini sağlar.</p>
+<h2 id="diamond">Elmas</h2>
+<div data-widget="vary" data-title="Kaç motor var?"><pre>#include &lt;iostream&gt;
+
+struct Engine { int hours = 0; };
+struct Car : ⟪Engine¦virtual Engine⟫ { void drive() { hours += 2; } };
+struct Boat : ⟪Engine¦virtual Engine⟫ { void sail() { hours += 5; } };
+struct Amphibian : Car, Boat {};
+
+int main() {
+  Amphibian a;
+  a.drive();
+  a.sail();
+  std::cout &lt;&lt; ⟪a.hours¦a.Car::hours¦a.Boat::hours⟫ &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:12:18: error: request for member ‘hours’ is ambiguous\n   12 |   std::cout \u003c\u003c a.hours \u003c\u003c \"\\n\";\n      |                  ^~~~~\nmain.cpp:3:21: note: candidates are: ‘int Engine::hours’\n    3 | struct Engine { int hours = 0; };\n      |                     ^~~~~\nmain.cpp:3:21: note:                 ‘int Engine::hours’"},{"ok":0,"text":"main.cpp:6:8: warning: virtual base ‘Engine’ inaccessible in ‘Amphibian’ due to ambiguity [-Winaccessible-base]\n    6 | struct Amphibian : Car, Boat {};\n      |        ^~~~~~~~~\nmain.cpp: In function ‘int main()’:\nmain.cpp:12:18: error: request for member ‘hours’ is ambiguous\n   12 |   std::cout \u003c\u003c a.hours \u003c\u003c \"\\n\";\n      |                  ^~~~~\nmain.cpp:3:21: note: candidates are: ‘int Engine::hours’\n    3 | struct Engine { int hours = 0; };\n      |                     ^~~~~\nmain.cpp:3:21: note:                 ‘int Engine::hours’"},{"ok":0,"text":"main.cpp:6:8: warning: virtual base ‘Engine’ inaccessible in ‘Amphibian’ due to ambiguity [-Winaccessible-base]\n    6 | struct Amphibian : Car, Boat {};\n      |        ^~~~~~~~~\nmain.cpp: In function ‘int main()’:\nmain.cpp:12:18: error: request for member ‘hours’ is ambiguous\n   12 |   std::cout \u003c\u003c a.hours \u003c\u003c \"\\n\";\n      |                  ^~~~~\nmain.cpp:3:21: note: candidates are: ‘int Engine::hours’\n    3 | struct Engine { int hours = 0; };\n      |                     ^~~~~\nmain.cpp:3:21: note:                 ‘int Engine::hours’"},{"ok":1,"out":"7\n"},{"ok":1,"out":"2\n"},{"ok":1,"text":"main.cpp:6:8: warning: virtual base ‘Engine’ inaccessible in ‘Amphibian’ due to ambiguity [-Winaccessible-base]\n    6 | struct Amphibian : Car, Boat {};\n      |        ^~~~~~~~~","out":"2\n"},{"ok":1,"text":"main.cpp:6:8: warning: virtual base ‘Engine’ inaccessible in ‘Amphibian’ due to ambiguity [-Winaccessible-base]\n    6 | struct Amphibian : Car, Boat {};\n      |        ^~~~~~~~~","out":"2\n"},{"ok":1,"out":"7\n"},{"ok":1,"out":"5\n"},{"ok":1,"text":"main.cpp:6:8: warning: virtual base ‘Engine’ inaccessible in ‘Amphibian’ due to ambiguity [-Winaccessible-base]\n    6 | struct Amphibian : Car, Boat {};\n      |        ^~~~~~~~~","out":"5\n"},{"ok":1,"text":"main.cpp:6:8: warning: virtual base ‘Engine’ inaccessible in ‘Amphibian’ due to ambiguity [-Winaccessible-base]\n    6 | struct Amphibian : Car, Boat {};\n      |        ^~~~~~~~~","out":"5\n"},{"ok":1,"out":"7\n"}]</script></div>
+<figure class="draw">
+<svg viewBox="0 0 600 180" role="img" aria-label="İki Engine ile tek Engine"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"><rect x="24" y="14" width="88" height="32" rx="7"/><rect x="152" y="14" width="88" height="32" rx="7"/><rect x="24" y="74" width="88" height="32" rx="7"/><rect x="152" y="74" width="88" height="32" rx="7"/><rect x="80" y="134" width="104" height="32" rx="7"/><rect x="354" y="74" width="88" height="32" rx="7"/><rect x="482" y="74" width="88" height="32" rx="7"/><rect x="410" y="134" width="104" height="32" rx="7"/></g><rect x="418" y="14" width="88" height="32" rx="7" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.6"/><g stroke="var(--text-2)" stroke-width="1.6"><path d="M68 74V46M196 74V46M118 134L84 106M146 134L180 106M414 74L444 46M510 74L480 46M448 134L414 106M476 134L510 106"/></g><g font-family="var(--mono)" font-size="13" text-anchor="middle"><text x="68" y="35">Engine</text><text x="196" y="35">Engine</text><text x="68" y="95">Car</text><text x="196" y="95">Boat</text><text x="132" y="155">Amphibian</text><text x="462" y="35">Engine</text><text x="398" y="95">Car</text><text x="526" y="95">Boat</text><text x="462" y="155">Amphibian</text></g><g font-size="12.500" fill="var(--text-2)" text-anchor="middle"><text x="252" y="155">olağan</text><text x="560" y="155">virtual</text></g></svg>
+<figcaption>Solda her yolun kendi motoru var, sağda ortak bir motor.</figcaption>
+</figure>
+<p><code>virtual</code> olmadan <code>Amphibian</code>'ın içinde <strong>iki</strong> <code>Engine</code> vardır ve <code>a.hours</code> hangisi olduğunu bilmediği için derlenmez. <code>virtual</code> kalıtımla ikisi aynı tabanı paylaşır. Onun da bir bedeli var: ortak tabanı en alttaki sınıf kurar ve erişim bir adım uzar. İki yolun <em>birini</em> <code>virtual</code> yapmak yetmez, yukarıda deneyin. Çoğu zaman daha iyi çözüm, motoru bir üye yapmaktır.</p>
+<h2 id="enum">enum class</h2>
+<div data-widget="cpp" data-title="Trafik ışığı"><pre>#include &lt;iostream&gt;
+#include &lt;string_view&gt;
+
+enum class Light { red, green, yellow };
+
+constexpr Light next(Light l) {
+  using enum Light;                    // C++20
+  switch (l) {
+    case red:    return green;
+    case green:  return yellow;
+    case yellow: return red;
+  }
+  return red;
+}
+constexpr std::string_view name(Light l) {
+  constexpr std::string_view names[] = {"red", "green", "yellow"};
+  return names[static_cast&lt;int&gt;(l)];
+}
+int main() {
+  Light l = Light::red;
+  for (int i = 0; i &lt; 4; ++i, l = next(l)) std::cout &lt;&lt; name(l) &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">red green yellow red 
+</pre></div>
+<ul><li>Adlar <code>Light::red</code> diye yazılır, başka bir <code>red</code> ile çakışmaz.</li><li>Kendiliğinden <code>int</code>'e dönmez: <code>if (l == 2)</code> derlenmez. Eski <code>enum</code> (sınıfsız) dönerdi.</li><li><code>switch</code>'te bir değeri unutursanız <code>-Wall</code> uyarır. <code>default:</code> yazmamanın kazancı budur: yeni bir renk eklendiğinde derleyici eksik yerleri sayar.</li></ul>
+<h2 id="special">Özel fonksiyonları yönetmek</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Siz yazarsanız</th><th>Derleyici artık vermez</th></tr></thead><tbody><tr><td>herhangi bir kurucu</td><td>argümansız kurucu</td></tr><tr><td>yıkıcı ya da kopya işlemi</td><td>taşıma işlemleri (sessizce kopyalar)</td></tr><tr><td>taşıma işlemi</td><td>kopya işlemleri (kopyalamak derlenmez)</td></tr></tbody></table></div>
+<p>Çok biçimli bir taban için alışılmış yazılış şudur; kopyalamayı kapatmak dilimlenmeyi de derleme hatasına çevirir:</p>
+<div data-widget="cpp" data-title="Dilimlenemeyen taban" data-fails><pre>#include &lt;iostream&gt;
+
+class Widget {
+public:
+  Widget() = default;
+  Widget(const Widget&amp;) = delete;
+  Widget&amp; operator=(const Widget&amp;) = delete;
+  virtual ~Widget() = default;
+  virtual void draw() const = 0;
+};
+class Button : public Widget {
+public:
+  void draw() const override { std::cout &lt;&lt; "[ OK ]\n"; }
+};
+int main() {
+  Button a;
+  a.draw();
+  Button b = a;
+}</pre><pre class="said">main.cpp: In function ‘int main()’:
+main.cpp:18:14: error: use of deleted function ‘Button::Button(const Button&amp;)’
+   18 |   Button b = a;
+      |              ^
+main.cpp:11:7: note: ‘Button::Button(const Button&amp;)’ is implicitly deleted because the default definition would be ill-formed:
+   11 | class Button : public Widget {
+      |       ^~~~~~
+main.cpp:11:7: error: use of deleted function ‘Widget::Widget(const Widget&amp;)’
+main.cpp:6:3: note: declared here
+    6 |   Widget(const Widget&amp;) = delete;
+      |   ^~~~~~</pre></div>
+<div class="quiz" data-answer="1">
+<p><code>enum class Day { mon = 1, tue, wed };</code> için hangisi derlenir?</p>
+<ol>
+<li><code>int n = static_cast&lt;int&gt;(Day::wed);</code></li>
+<li data-why="<code>enum class</code> kendiliğinden dönmez."><code>int n = Day::wed;</code></li>
+<li data-why="Bu yön için de <code>static_cast&amp;lt;Day&amp;gt;(2)</code> gerekir."><code>Day d = 2;</code></li>
+<li data-why="Adın önünde <code>Day::</code> olmalı ya da <code>using enum Day;</code>."><code>Day d = tue;</code></li>
+</ol>
+<div class="explain">Sonuç 3'tür: <code>mon</code> 1, sonrakiler birer artar.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Bir trafik ışığının durumlarını <code>int</code> yerine <code>enum class</code> ile yazmanın üç yararını, her biri için artık derlenmeyen bir satırla gösterin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">enum</i> <i class="j-k">class</i> Light { red, green, yellow };</span><span class="jl">Light a = <i class="j-n">7</i>;                  <i class="j-c">// 1: anlamsız değer giremez</i></span><span class="jl"><i class="j-k">if</i> (a == Colour::red) …       <i class="j-c">// 2: başka enum'la karışmaz</i></span><span class="jl"><i class="j-t">int</i> red = <i class="j-n">0</i>;                  <i class="j-c">// 3: ad çakışmaz; Light::red ayrı durur</i></span><span class="jl">a = a + <i class="j-n">1</i>;                    <i class="j-c">// aritmetik de yok</i></span></code></pre>
+<p>(3. satır derlenir; eski <code>enum</code>'da çakışırdı.) Ayrıca <code>switch</code>'te bir durumu unutursanız <code>-Wall</code> uyarır. Bedeli: sayı gerektiğinde <code>static_cast&lt;int&gt;(a)</code> yazmak ve sıradaki duruma geçişi bir fonksiyonla açıkça söylemek.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p><code>Copier : Printer, Scanner</code> ve ikisi de <code>Device</code>'tan türüyor. <code>copier.serial()</code> neden “ambiguous” hatası verir? <code>virtual</code> kalıtımla neyin değiştiğini ve <code>Device</code>'ın kurucusunu artık kimin çağırdığını açıklayın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Nesnenin içinde iki <code>Device</code> vardır; iki seri numarasından hangisinin sorulduğu belli değildir (<code>copier.Printer::serial()</code> seçebilir). <code>class Printer : public virtual Device</code> ve aynısı <code>Scanner</code>'da yazılırsa tek bir ortak <code>Device</code> kalır.</p>
+<p>O tek parçayı kimin kuracağı konusunda iki aday olurdu; dil bunu <strong>en türemiş</strong> sınıfa verir: <code>Copier</code> kendi listesinde <code>Device{…}</code> yazar, <code>Printer</code> ile <code>Scanner</code>'ın yazdıkları göz ardı edilir. Çoğu tasarımda daha yalın yol, <code>Device</code>'ı verisiz bir arayüz yapmaktır.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

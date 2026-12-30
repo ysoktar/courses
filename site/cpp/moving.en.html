@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moving · Programming in C++</title>
+<meta name="description" content="Rvalues, std::move, move constructors, elided copies, the rules of five and zero.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="moving">
+<main><div class="content">
+
+<h1>Moving</h1>
+<p class="lead">Copying a vector of a million elements means a million copies. If the source is no longer needed, it is enough to take over its block: three pointers change. That is <strong>moving</strong>. From whom it may take, the compiler tells not from the <em>type</em> of a value but from its <em>category</em>.</p>
+<div class="callout goals"><ul>
+<li>tell an lvalue from an rvalue</li>
+<li>write a move constructor and a move assignment</li>
+<li>say what std::move does not do</li>
+<li>know when copy elision happens</li>
+</ul></div>
+<h2 id="idea">Taking over</h2>
+<div data-widget="cpp" data-title="Copy and move side by side" data-steps data-open="steps"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;utility&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; a{1, 2, 3, 4};
+  std::vector&lt;int&gt; b = a;              // a new block, four copies
+  std::vector&lt;int&gt; c = std::move(a);   // the same block, a new owner
+  std::cout &lt;&lt; a.size() &lt;&lt; " " &lt;&lt; b.size() &lt;&lt; " " &lt;&lt; c.size() &lt;&lt; "\n";
+}</pre><pre class="out">0 4 4
+</pre><pre class="key" hidden>cd08a28fbc3e</pre></div>
+<p><code>std::move</code> moves nothing. It is just a conversion that says “you may take what is inside this object”; what moves is the constructor of <code>c</code>. An object that was moved from does not die: it is valid, but you cannot rely on its contents. You may assign a new value to it or wait for its end.</p>
+<h2 id="category">Lvalues and rvalues</h2>
+<div data-widget="cpp" data-title="Which version is called?" data-predict="4"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;utility&gt;
+
+void take(const std::string&amp;) { std::cout &lt;&lt; "copy it\n"; }
+void take(std::string&amp;&amp;) { std::cout &lt;&lt; "take it\n"; }
+
+int main() {
+  std::string s = "text";
+  take(s);
+  take(s + "!");
+  take(std::move(s));
+  std::string&amp;&amp; r = "other";
+  take(r);                    // r has a name
+}</pre><pre class="out">copy it
+take it
+take it
+copy it
+</pre></div>
+<ul><li><strong>Lvalue</strong>: something with a name or an address that may be used again (<code>s</code>, <code>v[0]</code>, <code>*p</code>).</li><li><strong>Rvalue</strong>: something about to vanish (<code>s + "!"</code>, the value returned by <code>f()</code>), or declared so with <code>std::move</code>.</li><li><code>T&amp;&amp;</code> binds only to rvalues; that is why it is safe to take what is inside.</li><li>The last line surprises: the type of <code>r</code> is <code>std::string&amp;&amp;</code>, but <strong>since it has a name</strong> it is itself an lvalue. To give its contents away you have to write <code>std::move(r)</code> again.</li></ul>
+<h2 id="write">In a class of your own</h2>
+<div data-widget="cpp" data-title="The rule of five" data-steps><pre>#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;utility&gt;
+
+class Buffer {
+public:
+  explicit Buffer(int n) : size_{n}, data_{new int[n]{}} {}
+  Buffer(const Buffer&amp; o) : size_{o.size_}, data_{new int[o.size_]} {
+    std::copy(o.data_, o.data_ + size_, data_);
+  }
+  Buffer(Buffer&amp;&amp; o) noexcept
+      : size_{std::exchange(o.size_, 0)}, data_{std::exchange(o.data_, nullptr)} {}
+  Buffer&amp; operator=(Buffer o) noexcept {   // both copies and moves come here
+    std::swap(size_, o.size_);
+    std::swap(data_, o.data_);
+    return *this;
+  }
+  ~Buffer() { delete[] data_; }            // deleting nullptr does no harm
+  int size() const { return size_; }
+private:
+  int size_;
+  int* data_;
+};
+int main() {
+  Buffer a(4);
+  Buffer b = std::move(a);
+  std::cout &lt;&lt; a.size() &lt;&lt; " " &lt;&lt; b.size() &lt;&lt; "\n";
+  a = Buffer(2);
+  std::cout &lt;&lt; a.size() &lt;&lt; " " &lt;&lt; b.size() &lt;&lt; "\n";
+}</pre><pre class="out">0 4
+2 4
+</pre><pre class="key" hidden>1138d45f29b8</pre></div>
+<p>The move constructor does two things: it <strong>takes</strong> the resource and <strong>empties</strong> the old object. <code>std::exchange(x, y)</code> writes this in one step: it gives the old value and puts <code>y</code> in its place. If you forget to empty it, two objects delete the same block. Writing <code>noexcept</code> on the move matters: only then does a growing <code>std::vector</code> move its elements; otherwise it copies them to be safe.</p>
+<div data-widget="vary" data-title="While a vector grows"><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+struct Item {
+  Item() = default;
+  Item(const Item&amp;) { std::cout &lt;&lt; "copy "; }
+  Item(Item&amp;&amp;) ⟪noexcept¦⟫ { std::cout &lt;&lt; "move "; }
+};
+int main() {
+  std::vector&lt;Item&gt; v(2);
+  v.emplace_back();
+  std::cout &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"move move \n"},{"ok":1,"out":"copy copy \n"}]</script></div>
+<h2 id="elision">Copy elision</h2>
+<div data-widget="cpp" data-title="No copy, no move" data-warns><pre>#include &lt;iostream&gt;
+#include &lt;utility&gt;
+
+struct Big {
+  Big() { std::cout &lt;&lt; "made\n"; }
+  ~Big() {}
+  Big(const Big&amp;) { std::cout &lt;&lt; "copied\n"; }
+  Big(Big&amp;&amp;) noexcept { std::cout &lt;&lt; "moved\n"; }
+};
+Big direct() { return Big{}; }          // guaranteed since C++17
+Big named() { Big b; return b; }        // allowed: compilers do it
+Big worse() { Big b; return std::move(b); }
+
+int main() {
+  Big a = direct();
+  Big b = named();
+  std::cout &lt;&lt; "--\n";
+  Big c = worse();
+}</pre><pre class="out">made
+made
+--
+made
+moved
+</pre><pre class="said">main.cpp: In function ‘Big worse()’:
+main.cpp:12:38: warning: moving a local object in a return statement prevents copy elision [-Wpessimizing-move]
+   12 | Big worse() { Big b; return std::move(b); }
+      |                             ~~~~~~~~~^~~
+main.cpp:12:38: note: remove ‘std::move’ call</pre></div>
+<p>An object returned by value is built straight in the caller's place. Writing <code>return std::move(b);</code> is no improvement: it prevents the elision and adds a move. Just write <code>return b;</code>. Even without elision, a local object in a <code>return</code> already counts as an rvalue.</p>
+<h2 id="use">Everyday use</h2>
+<ul><li>Take a <strong>parameter you are going to store</strong> by value and move it: <code>Player(std::string name) : name_{std::move(name)} {}</code>. If the caller gave a temporary, no copy is made at all.</li><li>Move at the last use: <code>list.push_back(std::move(line));</code></li><li>A <code>const</code> object cannot be moved: nothing may be taken out of it, so it is silently copied.</li><li>If your class follows the rule of zero, moving comes for free. If you write a destructor by hand, it does not.</li></ul>
+<div class="quiz" data-answer="3">
+<p>What does <code>std::string a = "x"; std::move(a); std::cout &lt;&lt; a;</code> print?</p>
+<ol>
+<li data-why="There is nobody to empty it.">nothing; <code>a</code> is empty</li>
+<li data-why="There is only a warning that the result is unused.">does not compile</li>
+<li><code>x</code></li>
+<li data-why="<code>a</code> was not touched.">undefined behaviour</li>
+</ol>
+<div class="explain"><code>std::move</code> is only a conversion. No constructor or assignment received the result, so nothing was moved.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A <code>std::vector&lt;std::string&gt;</code> has 1000 elements of 200 characters each. How many bytes of text are copied and how many times is heap memory requested by (a) copying the vector, (b) moving it? (c) What happens during growth in <code>push_back</code> for a type whose move constructor is not <code>noexcept</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) \(1000 \cdot 200 = 200\,000\) bytes (201 000 with the final zeros) and \(1 + 1000 = 1001\) requests. (b) 0 bytes of text, 0 requests: three pointers (24 bytes) change hands. (c) Since the vector could not return to its old state if an exception came halfway, it chooses to <em>copy</em>. The result is right but slow; that is why move operations are marked <code>noexcept</code>.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Judge three lines: (a) <code>return std::move(result);</code> (b) <code>names.push_back(std::move(name));</code> (c) <code>const std::string s = f(); g(std::move(s));</code>. Which one helps, which is useless, which does harm?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>(a) Harmful. When a local variable is returned, the compiler can build it right in the caller's place; <code>std::move</code> prevents this and adds a move. Write <code>return result;</code>.</li><li>(b) Useful: if <code>name</code> is no longer needed, the text goes into the vector without a copy. Do not read <code>name</code> afterwards.</li><li>(c) Useless: nothing can be taken out of a <code>const</code> object; a <code>const std::string&amp;&amp;</code> binds to the copy constructor. Do not make things <code>const</code> that you want to move.</li></ul>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

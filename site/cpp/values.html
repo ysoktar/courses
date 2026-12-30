@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>optional, variant, tuple · C++ ile Programlama</title>
+<meta name="description" content="Olmayabilen değer, birkaç türden biri, birden çok sonuç, expected.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="values">
+<main><div class="content">
+
+<h1>Olmayabilen ve türü değişen değerler</h1>
+<p class="lead">“Bulunamadı” için −1 döndürmek, bir gün −1'in gerçek bir yanıt olmasıyla patlar. <code>std::optional</code>, <code>std::variant</code> ve C++23'ün <code>std::expected</code>'ı bu durumları türün içine yazar; unutursanız derleyici ya da küçük bir denetim hatırlatır.</p>
+<div class="callout goals"><ul>
+<li>optional döndürmek ve güvenle açmak</li>
+<li>variant ve visit ile bütün durumları işlemek</li>
+<li>expected ile hatayı değer olarak taşımak</li>
+<li>Bu üçü ile istisna ve kalıtım arasında seçim yapmak</li>
+</ul></div>
+<h2 id="optional">optional</h2>
+<div data-widget="cpp" data-title="Belki bir sayı"><pre>#include &lt;charconv&gt;
+#include &lt;iostream&gt;
+#include &lt;optional&gt;
+#include &lt;string_view&gt;
+
+std::optional&lt;int&gt; parse(std::string_view s) {
+  int n = 0;
+  auto [end, error] = std::from_chars(s.data(), s.data() + s.size(), n);
+  if (error != std::errc{} || end != s.data() + s.size()) return std::nullopt;
+  return n;
+}
+int main() {
+  if (auto n = parse("42")) std::cout &lt;&lt; "twice: " &lt;&lt; *n * 2 &lt;&lt; "\n";
+  std::cout &lt;&lt; parse("4x").value_or(-1) &lt;&lt; "\n";
+}</pre><pre class="out">twice: 84
+-1
+</pre></div>
+<div data-widget="vary" data-title="Boş bir optional açılırsa" data-flags="-D_GLIBCXX_ASSERTIONS"><pre>#include &lt;iostream&gt;
+#include &lt;optional&gt;
+
+int main() {
+  std::optional&lt;int&gt; x = ⟪std::nullopt¦5⟫;
+  std::cout &lt;&lt; ⟪*x¦x.value()¦x.value_or(0)⟫ &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"","err":"/usr/include/c++/13/optional:479: constexpr _Tp& std::_Optional_base_impl\u003c_Tp, _Dp>::_M_get() [with _Tp = int; _Dp = std::_Optional_base\u003cint, true, true>]: Assertion 'this->_M_is_engaged()' failed.\n","code":134},{"ok":1,"out":"5\n"},{"ok":1,"out":"","err":"terminate called after throwing an instance of 'std::bad_optional_access'\n  what():  bad optional access\n","code":134},{"ok":1,"out":"5\n"},{"ok":1,"out":"0\n"},{"ok":1,"out":"5\n"}]</script></div>
+<p><code>*x</code> denetlemez; boşken okumak tanımsız davranıştır (burada kütüphanenin denetimleri açık olduğu için program durur). <code>value()</code> istisna fırlatır, <code>value_or(d)</code> yedek değer verir. <code>transform</code> (C++23) içi doluysa fonksiyonu uygular, boşsa boş bırakır; bir zincir boyunca tek tek <code>if</code> yazmaktan kurtarır.</p>
+<h2 id="variant">variant</h2>
+<div data-widget="cpp" data-title="Üç şekilden biri"><pre>#include &lt;iostream&gt;
+#include &lt;variant&gt;
+#include &lt;vector&gt;
+
+struct Circle { double r; };
+struct Rect { double w, h; };
+struct Line {};
+using Shape = std::variant&lt;Circle, Rect, Line&gt;;
+
+template &lt;typename... Fs&gt;
+struct Cases : Fs... { using Fs::operator()...; };  // lambdaları topla
+
+double area(const Shape&amp; s) {
+  return std::visit(Cases{[](const Circle&amp; c) { return 3.14159 * c.r * c.r; },
+                          [](const Rect&amp; r) { return r.w * r.h; },
+                          [](const Line&amp;) { return 0.0; }}, s);
+}
+int main() {
+  std::vector&lt;Shape&gt; v{Circle{1}, Rect{2, 5}, Line{}};
+  for (const auto&amp; s : v) std::cout &lt;&lt; s.index() &lt;&lt; ":" &lt;&lt; area(s) &lt;&lt; " ";
+  std::cout &lt;&lt; "\n" &lt;&lt; std::boolalpha &lt;&lt; std::holds_alternative&lt;Rect&gt;(v[1]) &lt;&lt; "\n";
+}</pre><pre class="out">0:3.14159 1:10 2:0 
+true
+</pre></div>
+<p><code>visit</code> içindekinin türüne göre doğru lambdayı seçer. Birini silip çalıştırın: derlenmez, çünkü bütün durumlar işlenmelidir. <a href="polymorphism.html">Sanal fonksiyonlarla</a> karşılaştırın: orada yeni bir <em>tür</em> eklemek kolay, yeni bir <em>işlem</em> eklemek zordur; <code>variant</code>'ta tam tersi.</p>
+<h2 id="expected">expected: değer ya da neden</h2>
+<div data-widget="cpp" data-title="Hata da bir sonuçtur" data-std="c++23"><pre>#include &lt;expected&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+enum class Problem { empty, too_long, bad_char };
+
+std::expected&lt;std::string, Problem&gt; check_name(const std::string&amp; s) {
+  if (s.empty()) return std::unexpected(Problem::empty);
+  if (s.size() &gt; 8) return std::unexpected(Problem::too_long);
+  for (char c : s)
+    if (c &lt; 'a' || c &gt; 'z') return std::unexpected(Problem::bad_char);
+  return s;
+}
+int main() {
+  for (std::string s : {"ada", "", "charlemagne", "r2d2"})
+    if (auto r = check_name(s)) std::cout &lt;&lt; "ok " &lt;&lt; *r &lt;&lt; "\n";
+    else std::cout &lt;&lt; "problem " &lt;&lt; static_cast&lt;int&gt;(r.error()) &lt;&lt; "\n";
+}</pre><pre class="out">ok ada
+problem 0
+problem 1
+problem 2
+</pre></div>
+<p><code>optional</code> yalnız “yok” der, <code>expected</code> nedenini de taşır. Çağıran hatayı imzada görür ve ona bakmadan değere ulaşamaz.</p>
+<h2 id="choose">Hangisi?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Durum</th><th>Araç</th></tr></thead><tbody><tr><td>değer olmayabilir ve bu olağandır</td><td><code>std::optional&lt;T&gt;</code></td></tr><tr><td>başarısız olabilir, çağıran nedenini bilmeli</td><td><code>std::expected&lt;T, E&gt;</code></td></tr><tr><td>seyrek, birkaç kat yukarıda ele alınacak hata</td><td>istisna</td></tr><tr><td>sayılı birkaç türden biri</td><td><code>std::variant&lt;A, B, C&gt;</code></td></tr><tr><td>türler sonradan eklenecek</td><td>taban sınıf + <code>virtual</code></td></tr><tr><td>iki üç değeri birlikte döndürmek</td><td>küçük bir <code>struct</code></td></tr><tr><td>türü gerçekten bilinmeyen tek değer</td><td><code>std::any</code> (çok seyrek)</td></tr></tbody></table></div>
+<div class="quiz" data-answer="4">
+<p><code>int find_index(…)</code> bulamayınca −1 döndürüyordu; dönüş türü <code>std::optional&lt;std::size_t&gt;</code> yapıldı. Asıl kazanç nedir?</p>
+<ol>
+<li data-why="Ölçülecek bir fark yoktur.">Daha hızlıdır</li>
+<li data-why="Tersine: 4 yerine 16 bayt.">Daha az bellek kullanır</li>
+<li data-why="<code>value()</code> fırlatabilir.">İstisna fırlatamaz</li>
+<li>“Yok” durumu imzada görünür ve yanlışlıkla indis olarak kullanılamaz</li>
+</ol>
+<div class="explain"><code>v[find_index(…)]</code> eskiden derlenir ve −1. elemana giderdi; artık derlenmez.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>JSON benzeri bir değer yazın: tam sayı, metin ya da bu değerlerin listesi. <code>std::variant</code> ile türü tanımlayın ve yazdıran fonksiyonu <code>std::visit</code> ile kurun.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="İç içe değer"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;variant&gt;
+#include &lt;vector&gt;
+
+struct Value {
+  std::variant&lt;int, std::string, std::vector&lt;Value&gt;&gt; v;
+};
+struct Print {
+  void operator()(int n) const { std::cout &lt;&lt; n; }
+  void operator()(const std::string&amp; s) const { std::cout &lt;&lt; '"' &lt;&lt; s &lt;&lt; '"'; }
+  void operator()(const std::vector&lt;Value&gt;&amp; list) const {
+    std::cout &lt;&lt; "[";
+    for (std::size_t i = 0; i &lt; list.size(); ++i) {
+      if (i) std::cout &lt;&lt; ", ";
+      std::visit(*this, list[i].v);                 // özyineleme
+    }
+    std::cout &lt;&lt; "]";
+  }
+};
+int main() {
+  Value v{std::vector&lt;Value&gt;{{1}, {std::string("two")}, {std::vector&lt;Value&gt;{{3}, {4}}}}};
+  std::visit(Print{}, v.v);
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">[1, "two", [3, 4]]
+</pre></div>
+<p><code>struct Value</code> gereklidir: <code>using</code> ile yazılan bir tür kendi içinde geçemez. <code>std::vector</code> eksik bir türü eleman olarak kabul ettiği için döngü kurulabilir. Yarın <code>bool</code> eklerseniz <code>Print</code>'i güncellemeden derlenmez; en değerli yanı budur.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>Bir <code>find_user(id)</code> için dört imza: <code>User*</code>, <code>std::optional&lt;User&gt;</code>, <code>std::expected&lt;User, DbError&gt;</code>, <code>User</code> (yoksa istisna). Her birinin çağırana ne söylediğini ve kötü kullanıldığında ne olacağını yazın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Dönüş</th><th>Söylediği</th><th>Kötü kullanım</th></tr></thead><tbody><tr><td><code>User*</code></td><td>bir yerde duran kullanıcıyı gösterir, olmayabilir; sahip değilsiniz</td><td>denetimsiz <code>-&gt;</code>: tanımsız davranış; kaynak silinirse sarkar</td></tr><tr><td><code>optional</code></td><td>kendi kopyanız, ya da yok</td><td><code>*</code> denetlemez, <code>value()</code> fırlatır</td></tr><tr><td><code>expected</code></td><td>yok <em>ve</em> neden: bağlantı mı koptu, kayıt mı yok?</td><td>hatayı yok saymak görünür bir karar olur</td></tr><tr><td><code>User</code></td><td>hep vardır, yoksa olağan dışıdır</td><td>yakalanmazsa program biter; imzada görünmez</td></tr></tbody></table></div>
+<p>Aranan kişinin olmaması sıradansa ve kopya ucuzsa <code>optional</code>. Veritabanı hatası ile “yok” ayrılmalıysa <code>expected</code>.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

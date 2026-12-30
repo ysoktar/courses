@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multiple inheritance and enum class · Programming in C++</title>
+<meta name="description" content="Interfaces, the diamond problem, private inheritance, scoped enumerations.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="hierarchies">
+<main><div class="content">
+
+<h1>Multiple inheritance, enum and class design</h1>
+<p class="lead">A class may derive from several bases. For interfaces this is common and causes no trouble; two bases that carry data bring questions with them. This topic also looks at simpler tools that often do instead of a hierarchy: <code>enum class</code> and <code>final</code>.</p>
+<div class="callout goals"><ul>
+<li>implement several interfaces</li>
+<li>explain the diamond problem and virtual inheritance</li>
+<li>name states with enum class</li>
+<li>use = default, = delete and final</li>
+</ul></div>
+<h2 id="interfaces">Two interfaces, one class</h2>
+<div data-widget="cpp" data-title="Both printable and playable"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+struct Printable {
+  virtual std::string text() const = 0;
+  virtual ~Printable() = default;
+};
+struct Playable {
+  virtual int seconds() const = 0;
+  virtual ~Playable() = default;
+};
+class Song final : public Printable, public Playable {
+public:
+  Song(std::string title, int seconds) : title_{title}, seconds_{seconds} {}
+  std::string text() const override { return title_; }
+  int seconds() const override { return seconds_; }
+private:
+  std::string title_;
+  int seconds_;
+};
+void show(const Printable&amp; p) { std::cout &lt;&lt; p.text() &lt;&lt; "\n"; }
+void play(const Playable&amp; p) { std::cout &lt;&lt; p.seconds() / 60 &lt;&lt; " min\n"; }
+
+int main() {
+  Song s{"Blue", 245};
+  show(s);
+  play(s);
+}</pre><pre class="out">Blue
+4 min
+</pre></div>
+<p><code>final</code> means that nothing can be derived from this class; it can also be written on a single virtual function. It tells the reader “this is the end” and lets the compiler turn a virtual call into a direct one.</p>
+<h2 id="diamond">The diamond</h2>
+<div data-widget="vary" data-title="How many engines are there?"><pre>#include &lt;iostream&gt;
+
+struct Engine { int hours = 0; };
+struct Car : ⟪Engine¦virtual Engine⟫ { void drive() { hours += 2; } };
+struct Boat : ⟪Engine¦virtual Engine⟫ { void sail() { hours += 5; } };
+struct Amphibian : Car, Boat {};
+
+int main() {
+  Amphibian a;
+  a.drive();
+  a.sail();
+  std::cout &lt;&lt; ⟪a.hours¦a.Car::hours¦a.Boat::hours⟫ &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:12:18: error: request for member ‘hours’ is ambiguous\n   12 |   std::cout \u003c\u003c a.hours \u003c\u003c \"\\n\";\n      |                  ^~~~~\nmain.cpp:3:21: note: candidates are: ‘int Engine::hours’\n    3 | struct Engine { int hours = 0; };\n      |                     ^~~~~\nmain.cpp:3:21: note:                 ‘int Engine::hours’"},{"ok":0,"text":"main.cpp:6:8: warning: virtual base ‘Engine’ inaccessible in ‘Amphibian’ due to ambiguity [-Winaccessible-base]\n    6 | struct Amphibian : Car, Boat {};\n      |        ^~~~~~~~~\nmain.cpp: In function ‘int main()’:\nmain.cpp:12:18: error: request for member ‘hours’ is ambiguous\n   12 |   std::cout \u003c\u003c a.hours \u003c\u003c \"\\n\";\n      |                  ^~~~~\nmain.cpp:3:21: note: candidates are: ‘int Engine::hours’\n    3 | struct Engine { int hours = 0; };\n      |                     ^~~~~\nmain.cpp:3:21: note:                 ‘int Engine::hours’"},{"ok":0,"text":"main.cpp:6:8: warning: virtual base ‘Engine’ inaccessible in ‘Amphibian’ due to ambiguity [-Winaccessible-base]\n    6 | struct Amphibian : Car, Boat {};\n      |        ^~~~~~~~~\nmain.cpp: In function ‘int main()’:\nmain.cpp:12:18: error: request for member ‘hours’ is ambiguous\n   12 |   std::cout \u003c\u003c a.hours \u003c\u003c \"\\n\";\n      |                  ^~~~~\nmain.cpp:3:21: note: candidates are: ‘int Engine::hours’\n    3 | struct Engine { int hours = 0; };\n      |                     ^~~~~\nmain.cpp:3:21: note:                 ‘int Engine::hours’"},{"ok":1,"out":"7\n"},{"ok":1,"out":"2\n"},{"ok":1,"text":"main.cpp:6:8: warning: virtual base ‘Engine’ inaccessible in ‘Amphibian’ due to ambiguity [-Winaccessible-base]\n    6 | struct Amphibian : Car, Boat {};\n      |        ^~~~~~~~~","out":"2\n"},{"ok":1,"text":"main.cpp:6:8: warning: virtual base ‘Engine’ inaccessible in ‘Amphibian’ due to ambiguity [-Winaccessible-base]\n    6 | struct Amphibian : Car, Boat {};\n      |        ^~~~~~~~~","out":"2\n"},{"ok":1,"out":"7\n"},{"ok":1,"out":"5\n"},{"ok":1,"text":"main.cpp:6:8: warning: virtual base ‘Engine’ inaccessible in ‘Amphibian’ due to ambiguity [-Winaccessible-base]\n    6 | struct Amphibian : Car, Boat {};\n      |        ^~~~~~~~~","out":"5\n"},{"ok":1,"text":"main.cpp:6:8: warning: virtual base ‘Engine’ inaccessible in ‘Amphibian’ due to ambiguity [-Winaccessible-base]\n    6 | struct Amphibian : Car, Boat {};\n      |        ^~~~~~~~~","out":"5\n"},{"ok":1,"out":"7\n"}]</script></div>
+<figure class="draw">
+<svg viewBox="0 0 600 180" role="img" aria-label="Two Engines or one"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"><rect x="24" y="14" width="88" height="32" rx="7"/><rect x="152" y="14" width="88" height="32" rx="7"/><rect x="24" y="74" width="88" height="32" rx="7"/><rect x="152" y="74" width="88" height="32" rx="7"/><rect x="80" y="134" width="104" height="32" rx="7"/><rect x="354" y="74" width="88" height="32" rx="7"/><rect x="482" y="74" width="88" height="32" rx="7"/><rect x="410" y="134" width="104" height="32" rx="7"/></g><rect x="418" y="14" width="88" height="32" rx="7" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.6"/><g stroke="var(--text-2)" stroke-width="1.6"><path d="M68 74V46M196 74V46M118 134L84 106M146 134L180 106M414 74L444 46M510 74L480 46M448 134L414 106M476 134L510 106"/></g><g font-family="var(--mono)" font-size="13" text-anchor="middle"><text x="68" y="35">Engine</text><text x="196" y="35">Engine</text><text x="68" y="95">Car</text><text x="196" y="95">Boat</text><text x="132" y="155">Amphibian</text><text x="462" y="35">Engine</text><text x="398" y="95">Car</text><text x="526" y="95">Boat</text><text x="462" y="155">Amphibian</text></g><g font-size="12.500" fill="var(--text-2)" text-anchor="middle"><text x="252" y="155">ordinary</text><text x="560" y="155">virtual</text></g></svg>
+<figcaption>On the left each path has an engine of its own, on the right they share one.</figcaption>
+</figure>
+<p>Without <code>virtual</code> an <code>Amphibian</code> contains <strong>two</strong> <code>Engine</code>s, and <code>a.hours</code> does not compile because it does not say which. With <code>virtual</code> inheritance the two share one base. That has a price: the lowest class has to construct the shared base, and access takes one step more. Making only <em>one</em> of the two paths <code>virtual</code> is not enough; try it above. Most of the time the better solution is to make the engine a member.</p>
+<h2 id="enum">enum class</h2>
+<div data-widget="cpp" data-title="A traffic light"><pre>#include &lt;iostream&gt;
+#include &lt;string_view&gt;
+
+enum class Light { red, green, yellow };
+
+constexpr Light next(Light l) {
+  using enum Light;                    // C++20
+  switch (l) {
+    case red:    return green;
+    case green:  return yellow;
+    case yellow: return red;
+  }
+  return red;
+}
+constexpr std::string_view name(Light l) {
+  constexpr std::string_view names[] = {"red", "green", "yellow"};
+  return names[static_cast&lt;int&gt;(l)];
+}
+int main() {
+  Light l = Light::red;
+  for (int i = 0; i &lt; 4; ++i, l = next(l)) std::cout &lt;&lt; name(l) &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">red green yellow red 
+</pre></div>
+<ul><li>The names are written <code>Light::red</code> and do not clash with another <code>red</code>.</li><li>There is no silent conversion to <code>int</code>: <code>if (l == 2)</code> does not compile. The old <code>enum</code> (without class) did convert.</li><li>If you forget a value in the <code>switch</code>, <code>-Wall</code> warns. That is the gain of leaving out <code>default:</code>: when a colour is added, the compiler lists the places that need it.</li></ul>
+<h2 id="special">Managing the special functions</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>If you write</th><th>The compiler no longer supplies</th></tr></thead><tbody><tr><td>any constructor</td><td>the constructor without arguments</td></tr><tr><td>a destructor or a copy operation</td><td>the move operations (it copies silently)</td></tr><tr><td>a move operation</td><td>the copy operations (copying does not compile)</td></tr></tbody></table></div>
+<p>For a polymorphic base the usual form is this; forbidding the copy also turns slicing into a compile error:</p>
+<div data-widget="cpp" data-title="A base that cannot be sliced" data-fails><pre>#include &lt;iostream&gt;
+
+class Widget {
+public:
+  Widget() = default;
+  Widget(const Widget&amp;) = delete;
+  Widget&amp; operator=(const Widget&amp;) = delete;
+  virtual ~Widget() = default;
+  virtual void draw() const = 0;
+};
+class Button : public Widget {
+public:
+  void draw() const override { std::cout &lt;&lt; "[ OK ]\n"; }
+};
+int main() {
+  Button a;
+  a.draw();
+  Button b = a;
+}</pre><pre class="said">main.cpp: In function ‘int main()’:
+main.cpp:18:14: error: use of deleted function ‘Button::Button(const Button&amp;)’
+   18 |   Button b = a;
+      |              ^
+main.cpp:11:7: note: ‘Button::Button(const Button&amp;)’ is implicitly deleted because the default definition would be ill-formed:
+   11 | class Button : public Widget {
+      |       ^~~~~~
+main.cpp:11:7: error: use of deleted function ‘Widget::Widget(const Widget&amp;)’
+main.cpp:6:3: note: declared here
+    6 |   Widget(const Widget&amp;) = delete;
+      |   ^~~~~~</pre></div>
+<div class="quiz" data-answer="1">
+<p>For <code>enum class Day { mon = 1, tue, wed };</code>, which one compiles?</p>
+<ol>
+<li><code>int n = static_cast&lt;int&gt;(Day::wed);</code></li>
+<li data-why="An <code>enum class</code> does not convert by itself."><code>int n = Day::wed;</code></li>
+<li data-why="This direction needs <code>static_cast&amp;lt;Day&amp;gt;(2)</code> too."><code>Day d = 2;</code></li>
+<li data-why="The name needs <code>Day::</code>, or <code>using enum Day;</code>."><code>Day d = tue;</code></li>
+</ol>
+<div class="explain">The result is 3: <code>mon</code> is 1 and the others go up by one.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>Show three advantages of writing the states of a traffic light as an <code>enum class</code> and not as an <code>int</code>, each with a line that no longer compiles.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">enum</i> <i class="j-k">class</i> Light { red, green, yellow };</span><span class="jl">Light a = <i class="j-n">7</i>;                  <i class="j-c">// 1: no meaningless value gets in</i></span><span class="jl"><i class="j-k">if</i> (a == Colour::red) …       <i class="j-c">// 2: no mixing with another enum</i></span><span class="jl"><i class="j-t">int</i> red = <i class="j-n">0</i>;                  <i class="j-c">// 3: no clash; Light::red stays apart</i></span><span class="jl">a = a + <i class="j-n">1</i>;                    <i class="j-c">// no arithmetic either</i></span></code></pre>
+<p>(Line 3 does compile; with an old <code>enum</code> it would clash.) Besides, <code>-Wall</code> warns if a <code>switch</code> misses a case. The price: when you need the number you write <code>static_cast&lt;int&gt;(a)</code>, and the step to the next state has to be spelled out in a function.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p><code>Copier : Printer, Scanner</code>, and both derive from <code>Device</code>. Why does <code>copier.serial()</code> give an “ambiguous” error? Explain what changes with <code>virtual</code> inheritance and who calls the constructor of <code>Device</code> now.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The object contains two <code>Device</code>s, and it is not clear which serial number is meant (<code>copier.Printer::serial()</code> could choose). With <code>class Printer : public virtual Device</code> and the same in <code>Scanner</code>, one common <code>Device</code> remains.</p>
+<p>Two classes could then claim to build that one part; the language gives it to the <strong>most derived</strong> class: <code>Copier</code> writes <code>Device{…}</code> in its own list, and what <code>Printer</code> and <code>Scanner</code> write is ignored. In most designs it is simpler to make <code>Device</code> an interface without data.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copying · Programming in C++</title>
+<meta name="description" content="Copy constructor and assignment, shallow and deep copies, the rule of three.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="copying">
+<main><div class="content">
+
+<h1>Copying</h1>
+<p class="lead">In Java, <code>b = a</code> makes two names for one object. In C++ it makes <strong>a second object</strong>. The class says how this is done; if it does not, the compiler copies the members one by one. If one of them is a bare pointer, that copy is a trap.</p>
+<div class="callout goals"><ul>
+<li>tell the copy constructor from copy assignment</li>
+<li>show why a shallow copy crashes</li>
+<li>write a deep copy and think of self-assignment</li>
+<li>apply the rule of three and the rule of zero</li>
+</ul></div>
+<h2 id="when">When is a copy made?</h2>
+<div data-widget="cpp" data-title="Constructor or assignment?" data-steps data-predict="5"><pre>#include &lt;iostream&gt;
+
+struct Trace {
+  int id;
+  Trace(int n) : id{n} { std::cout &lt;&lt; "new " &lt;&lt; id &lt;&lt; "\n"; }
+  Trace(const Trace&amp; o) : id{o.id + 10} { std::cout &lt;&lt; "copy " &lt;&lt; o.id &lt;&lt; "\n"; }
+  Trace&amp; operator=(const Trace&amp; o) {
+    std::cout &lt;&lt; "assign " &lt;&lt; o.id &lt;&lt; " to " &lt;&lt; id &lt;&lt; "\n";
+    id = o.id;
+    return *this;
+  }
+};
+void take(Trace t) { std::cout &lt;&lt; "took " &lt;&lt; t.id &lt;&lt; "\n"; }
+
+int main() {
+  Trace a{1};
+  Trace b = a;     // a new object: copy constructor
+  b = a;           // an existing object: assignment
+  take(a);         // the parameter is a new object
+}</pre><pre class="out">new 1
+copy 1
+assign 1 to 11
+copy 1
+took 11
+</pre><pre class="key" hidden>deb1fd890e0d</pre></div>
+<p>What decides is not the <code>=</code> sign but <strong>whether the object on the left already existed</strong>. If it is just being born, the copy constructor runs; if it is alive already, copy assignment does. (In a real class the copy should of course have the same <code>id</code>; we add 10 here to make the difference visible.)</p>
+<h2 id="shallow">The shallow copy</h2>
+<div data-widget="cpp" data-title="Two owners, one block" data-steps data-open="steps" data-crashes data-flags="-fsanitize=address -g"><pre>#include &lt;iostream&gt;
+
+class Buffer {
+public:
+  Buffer(int n) : size_{n}, data_{new int[n]{}} {}
+  ~Buffer() { delete[] data_; }
+  int&amp; at(int i) { return data_[i]; }
+private:
+  int size_;
+  int* data_;
+};
+int main() {
+  Buffer a(3);
+  {
+    Buffer b = a;             // only the address was copied
+    b.at(0) = 9;
+    std::cout &lt;&lt; a.at(0) &lt;&lt; "\n";
+  }                           // b deletes the block
+}                             // a deletes the same block again</pre><pre class="out" data-code="1"></pre><pre class="err">ERROR: AddressSanitizer: attempting double-free on 0x… in thread T0:
+    #1 0x… in Buffer::~Buffer() main.cpp:6
+    #2 0x… in main main.cpp:19
+0x… is located 0 bytes inside of 12-byte region [0x…,0x…)
+freed by thread T0 here:
+    #1 0x… in Buffer::~Buffer() main.cpp:6
+    #2 0x… in main main.cpp:18
+previously allocated by thread T0 here:
+    #1 0x… in Buffer::Buffer(int) main.cpp:5
+    #2 0x… in main main.cpp:13</pre><pre class="key" hidden>1f8d98aa9c49</pre></div>
+<p>In the steps you can see that <code>a</code> and <code>b</code> point to the same block. When <code>b</code> ends, the block goes and the arrow of <code>a</code> is left <em>dangling</em>. The copy the compiler wrote is not wrong; it just does not know that the pointer is an <strong>owner</strong>.</p>
+<h2 id="deep">The deep copy</h2>
+<div data-widget="cpp" data-title="A copy with a block of its own" data-steps><pre>#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;utility&gt;
+
+class Buffer {
+public:
+  explicit Buffer(int n) : size_{n}, data_{new int[n]{}} {}
+  Buffer(const Buffer&amp; o) : size_{o.size_}, data_{new int[o.size_]} {
+    std::copy(o.data_, o.data_ + size_, data_);
+  }
+  Buffer&amp; operator=(Buffer o) {      // by value: the copy was made here
+    std::swap(size_, o.size_);
+    std::swap(data_, o.data_);
+    return *this;
+  }                                  // o takes the old block away
+  ~Buffer() { delete[] data_; }
+  int&amp; at(int i) { return data_[i]; }
+private:
+  int size_;
+  int* data_;
+};
+int main() {
+  Buffer a(3), c(1);
+  Buffer b = a;
+  b.at(0) = 9;
+  c = b;
+  std::cout &lt;&lt; a.at(0) &lt;&lt; b.at(0) &lt;&lt; c.at(0) &lt;&lt; "\n";
+}</pre><pre class="out">099
+</pre><pre class="key" hidden>1e3f79063a89</pre></div>
+<p>This way of writing the assignment is called <strong>copy and swap</strong>. The parameter comes by value, so the copy is already made; the swap cannot throw; the old block leaves with <code>o</code>. Even <code>a = a</code> works. A hand-written version that first deletes the old block and then copies would read a deleted block on self-assignment.</p>
+<h2 id="rules">The rule of three and the rule of zero</h2>
+<div class="callout key" data-label="Rule of three">
+<p>If you need to write <strong>one</strong> of destructor, copy constructor and copy assignment, you most probably need to write <strong>all three</strong>.</p>
+</div>
+<p>Better still is the <strong>rule of zero</strong>: leave the resource to a class that already manages it correctly. If <code>data_</code> were a <code>std::vector&lt;int&gt;</code>, none of the three functions above would be needed, and the copy made by the compiler would be right.</p>
+<div data-widget="vary" data-title="Which one is copied correctly?" data-flags="-fsanitize=address -g"><pre>#include &lt;iostream&gt;
+#include &lt;memory&gt;
+#include &lt;vector&gt;
+
+struct Box {
+  ⟪std::vector&lt;int&gt; v = std::vector&lt;int&gt;(1);¦std::unique_ptr&lt;int[]&gt; v{new int[1]{}};¦int* v = new int[1]{}; ~Box() { delete[] v; }⟫
+};
+int main() {
+  Box a;
+  Box b = a;
+  b.v[0] = 5;
+  std::cout &lt;&lt; a.v[0] &lt;&lt; " " &lt;&lt; b.v[0] &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"0 5\n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:10:11: error: use of deleted function ‘Box::Box(const Box&)’\n   10 |   Box b = a;\n      |           ^\nmain.cpp:5:8: note: ‘Box::Box(const Box&)’ is implicitly deleted because the default definition would be ill-formed:\n    5 | struct Box {\n      |        ^~~\nmain.cpp:5:8: error: use of deleted function ‘std::unique_ptr\u003c_Tp [], _Dp>::unique_ptr(const std::unique_ptr\u003c_Tp [], _Dp>&) [with _Tp = int; _Dp = std::default_delete\u003cint []>]’\nbits/unique_ptr.h:796:7: note: declared here\n  796 |       unique_ptr(const unique_ptr&) = delete;\n      |       ^~~~~~~~~~"},{"ok":1,"out":"","err":"ERROR: AddressSanitizer: attempting double-free on 0x… in thread T0:\n    #1 0x… in Box::~Box() main.cpp:6\n    #2 0x… in main main.cpp:13\n0x… is located 0 bytes inside of 4-byte region [0x…,0x…)\nfreed by thread T0 here:\n    #1 0x… in Box::~Box() main.cpp:6\n    #2 0x… in main main.cpp:13\npreviously allocated by thread T0 here:\n    #1 0x… in Box::Box() main.cpp:5\n    #2 0x… in main main.cpp:9","code":1}]</script></div>
+<p>If copying makes no sense, forbid it: <code>Box(const Box&amp;) = delete;</code>. There is no copy of a thread or of an open file. That is why a <code>std::unique_ptr</code> cannot be copied either, and a class that has one as a member automatically cannot be copied.</p>
+<div class="quiz" data-answer="1">
+<p>A <code>class Team</code> contains <code>std::string name_; std::vector&lt;Player&gt; players_;</code>. Which special functions should you write?</p>
+<ol>
+<li>none</li>
+<li data-why="The members run their own destructors. An empty destructor of yours would even switch off moving.">only the destructor</li>
+<li data-why="A copy member by member is just what is wanted here.">copy constructor and assignment</li>
+<li data-why="Only if it owned a bare resource.">all three</li>
+</ol>
+<div class="explain">The rule of zero: <code>string</code> and <code>vector</code> copy and delete themselves correctly.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>Draw the memory after <code>Names b = a;</code> for <code>struct Names { char** list; int n; };</code>. Then draw the deep copy. How many times is <code>new</code> needed (\(n = 3\))?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">shallow   a.list ──&gt; [ •|•|• ] ──&gt; "Ada" "Bob" "Can"</span><span class="jl">           b.list ──┘</span><span class="jl">​</span><span class="jl">deep         a.list ──&gt; [ •|•|• ] ──&gt; "Ada" "Bob" "Can"</span><span class="jl">           b.list ──&gt; [ •|•|• ] ──&gt; "Ada" "Bob" "Can"</span></code></pre>
+<p>The deep copy takes 4 calls of <code>new</code>: one array of pointers and three texts. Copying the outer array alone is not enough; the inner texts stay shared and two destructors delete them twice. Rather than writing this correctly, use a <code>std::vector&lt;std::string&gt;</code>: it makes the same copy by itself.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>This copy assignment has three mistakes. Which calls bring them to light? Repair it.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">void</i> <i class="j-k">operator</i>=(<i class="j-k">const</i> Buffer&amp; o) {</span><span class="jl">  <i class="j-k">delete</i>[] data_;</span><span class="jl">  size_ = o.size_;</span><span class="jl">  data_ = <i class="j-k">new</i> <i class="j-t">int</i>[size_];</span><span class="jl">  std::<i class="j-m">copy</i>(o.data_, o.data_ + size_, data_);</span><span class="jl">}</span></code></pre>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ol><li><code>a = a;</code> deletes its own data first and then reads from the deleted place.</li><li>If <code>new</code> throws, <code>data_</code> points to deleted memory; the object is broken, and the destructor deletes a second time.</li><li>It returns <code>void</code>, so <code>a = b = c;</code> does not compile.</li></ol>
+<pre class="jcode" tabindex="0"><code><span class="jl">Buffer&amp; <i class="j-k">operator</i>=(Buffer o) {          <i class="j-c">// the copy is taken here, in the parameter</i></span><span class="jl">  std::<i class="j-m">swap</i>(size_, o.size_);</span><span class="jl">  std::<i class="j-m">swap</i>(data_, o.data_);</span><span class="jl">  <i class="j-k">return</i> *<i class="j-k">this</i>;</span><span class="jl">}                                      <i class="j-c">// the old data go with o</i></span></code></pre>
+<p>If the copy fails, <code>*this</code> has not been touched; assigning to itself costs just one extra copy.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

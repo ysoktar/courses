@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concepts · Programming in C++</title>
+<meta name="description" content="Stating what a template expects with requires and concept; readable errors.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="concepts">
+<main><div class="content">
+
+<h1>Concepts</h1>
+<p class="lead">A template hides in its body what it asks of a type, and with a wrong type the error comes from deep inside. A <strong>concept</strong> (C++20) moves the demand into the signature: “T must be comparable with less than”. The error now appears in your own line and says so in a sentence.</p>
+<div class="callout goals"><ul>
+<li>use the standard concepts</li>
+<li>write your own concept with requires</li>
+<li>overload by concept</li>
+<li>compare the messages with and without a concept</li>
+</ul></div>
+<h2 id="message">One mistake, two messages</h2>
+<div data-widget="vary" data-title="Calling with a wrong type"><pre>#include &lt;concepts&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+template &lt;⟪typename¦std::integral⟫ T&gt;
+T gcd(T a, T b) {
+  while (b != 0) {
+    T r = a % b;
+    a = b;
+    b = r;
+  }
+  return a;
+}
+int main() {
+  std::cout &lt;&lt; gcd(⟪12, 18¦1.5, 0.5¦std::string("a"), std::string("b")⟫) &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"6\n"},{"ok":1,"out":"6\n"},{"ok":0,"text":"main.cpp: In instantiation of ‘T gcd(T, T) [with T = double]’:\nmain.cpp:15:19:   required from here\nmain.cpp:8:13: error: invalid operands of types ‘double’ and ‘double’ to binary ‘operator%’\n    8 |     T r = a % b;\n      |           ~~^~~"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:15:19: error: no matching function for call to ‘gcd(double, double)’\n   15 |   std::cout \u003c\u003c gcd(1.5, 0.5) \u003c\u003c \"\\n\";\n      |                ~~~^~~~~~~~~~\nmain.cpp:6:3: note: candidate: ‘template\u003cclass T>  requires  integral\u003cT> T gcd(T, T)’\n    6 | T gcd(T a, T b) {\n      |   ^~~\nmain.cpp:6:3: note:   template argument deduction/substitution failed:\nmain.cpp:6:3: note: constraints not satisfied\nIn file included from main.cpp:1:\nconcepts: In substitution of ‘template\u003cclass T>  requires  integral\u003cT> T gcd(T, T) [with T = double]’:\nmain.cpp:15:19:   required from here\nconcepts:100:13:   required for the satisfaction of ‘integral\u003cT>’ [with T = double]\nconcepts:100:24: note: the expression ‘is_integral_v\u003c_Tp> [with _Tp = double]’ evaluated to ‘false’\n  100 |     concept integral = is_integral_v\u003c_Tp>;\n      |                        ^~~~~~~~~~~~~~~~~~"},{"ok":0,"text":"main.cpp: In instantiation of ‘T gcd(T, T) [with T = std::__cxx11::basic_string\u003cchar>]’:\nmain.cpp:15:19:   required from here\nmain.cpp:7:12: error: no match for ‘operator!=’ (operand types are ‘std::__cxx11::basic_string\u003cchar>’ and ‘int’)\n    7 |   while (b != 0) {\n      |          ~~^~~~\nbits/new_allocator.h:215:9: note: candidate: ‘template\u003cclass _Up> constexpr bool std::operator==(const __new_allocator\u003cchar>&, const __new_allocator\u003c_Tp>&)’ (reversed)\n  215 |         operator==(const __new_allocator&, const __new_allocator\u003c_Up>&)\n      |         ^~~~~~~~\nbits/new_allocator.h:215:9: note:   template argument deduction/substitution failed:\nmain.cpp:7:12: note:   ‘std::__cxx11::basic_string\u003cchar>’ is not derived from ‘const std::__new_allocator\u003c_Tp>’\n    7 |   while (b != 0) {\n      |          ~~^~~~\nbits/allocator.h:237:5: note: candidate: ‘template\u003cclass _T1, class _T2> constexpr bool std::operator==(const allocator\u003c_CharT>&, const allocator\u003c_T2>&)’ (reversed)\n  237 |     operator==(const allocator\u003c_T1>&, const allocator\u003c_T2>&)\n      |     ^~~~~~~~\nbits/allocator.h:237:5: note:   template argument deduction/substitution failed:\nmain.cpp:7:12: note:   mismatched types ‘const std::allocator\u003c_CharT>’ and ‘int’\n    7 |   while (b != 0) {\n      |          ~~^~~~\nbits/stl_iterator.h:534:5: note: candidate: ‘template\u003cclass _IteratorL, class _IteratorR> constexpr bool std::operator==(const reverse_iterator\u003c_IteratorL>&, const reverse_iterator\u003c_IteratorR>&) requires requires{{std::operator==::__x->base() == std::operator==::__y->base()} -> decltype(auto) [requires std::convertible_to\u003c\u003cplaceholder>, bool>];}’ (reversed)\n  534 |     operator==(const reverse_iterator\u003c_IteratorL>& __x,\n      |     ^~~~~~~~\nbits/stl_iterator.h:534:5: note:   template argument deduction/substitution failed:\nmain.cpp:7:12: note:   mismatched types ‘const std::reverse_iterator\u003c_IteratorL>’ and ‘int’\n    7 |   while (b != 0) {\n      |          ~~^~~~\n… (+111)"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:15:19: error: no matching function for call to ‘gcd(std::string, std::string)’\n   15 |   std::cout \u003c\u003c gcd(std::string(\"a\"), std::string(\"b\")) \u003c\u003c \"\\n\";\n      |                ~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\nmain.cpp:6:3: note: candidate: ‘template\u003cclass T>  requires  integral\u003cT> T gcd(T, T)’\n    6 | T gcd(T a, T b) {\n      |   ^~~\nmain.cpp:6:3: note:   template argument deduction/substitution failed:\nmain.cpp:6:3: note: constraints not satisfied\nIn file included from main.cpp:1:\nconcepts: In substitution of ‘template\u003cclass T>  requires  integral\u003cT> T gcd(T, T) [with T = std::__cxx11::basic_string\u003cchar>]’:\nmain.cpp:15:19:   required from here\nconcepts:100:13:   required for the satisfaction of ‘integral\u003cT>’ [with T = std::__cxx11::basic_string\u003cchar, std::char_traits\u003cchar>, std::allocator\u003cchar> >]\nconcepts:100:24: note: the expression ‘is_integral_v\u003c_Tp> [with _Tp = std::__cxx11::basic_string\u003cchar, std::char_traits\u003cchar>, std::allocator\u003cchar> >]’ evaluated to ‘false’\n  100 |     concept integral = is_integral_v\u003c_Tp>;\n      |                        ^~~~~~~~~~~~~~~~~~"}]</script></div>
+<p><code>std::integral</code> means “an integer type”. Without the concept the compiler enters the body, gets stuck at <code>%</code> and may list a pile of candidates from the library. With it, it stops at the door: <em>constraints not satisfied</em>.</p>
+<h2 id="write">Three ways to write it</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">template</i> &lt;std::integral T&gt; T <i class="j-m">half</i>(T x) { <i class="j-k">return</i> x / <i class="j-n">2</i>; }</span><span class="jl">​</span><span class="jl"><i class="j-k">template</i> &lt;<i class="j-k">typename</i> T&gt; <i class="j-k">requires</i> std::integral&lt;T&gt;</span><span class="jl">T <i class="j-m">half</i>(T x) { <i class="j-k">return</i> x / <i class="j-n">2</i>; }</span><span class="jl">​</span><span class="jl"><i class="j-t">auto</i> <i class="j-m">half</i>(std::integral <i class="j-t">auto</i> x) { <i class="j-k">return</i> x / <i class="j-n">2</i>; }</span></code></pre>
+<p>All three mean the same. Use the third for short functions and the one with <code>requires</code> when there are several conditions: <code>requires std::integral&lt;T&gt; &amp;&amp; (sizeof(T) &gt;= 4)</code>.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Concept</th><th>What does it ask for?</th></tr></thead><tbody><tr><td><code>std::integral</code>, <code>std::floating_point</code></td><td>an integer, a floating-point number</td></tr><tr><td><code>std::same_as&lt;U&gt;</code>, <code>std::convertible_to&lt;U&gt;</code></td><td>exactly U; convertible to U</td></tr><tr><td><code>std::equality_comparable</code>, <code>std::totally_ordered</code></td><td><code>==</code>; <code>&lt; &lt;= &gt; &gt;=</code></td></tr><tr><td><code>std::copyable</code>, <code>std::movable</code></td><td>can be copied, can be moved</td></tr><tr><td><code>std::invocable&lt;int&gt;</code>, <code>std::predicate&lt;int&gt;</code></td><td>can be called with an <code>int</code>; also returns <code>bool</code></td></tr><tr><td><code>std::ranges::range</code></td><td>has <code>begin</code> and <code>end</code></td></tr></tbody></table></div>
+<h2 id="own">A concept of your own</h2>
+<div data-widget="cpp" data-title="Anything that has an area"><pre>#include &lt;concepts&gt;
+#include &lt;iostream&gt;
+
+template &lt;typename T&gt;
+concept Shape = requires(const T&amp; s) {
+  { s.area() } -&gt; std::convertible_to&lt;double&gt;;    // this expression has to be valid
+  s.name();
+};
+struct Square {
+  double side;
+  double area() const { return side * side; }
+  const char* name() const { return "square"; }
+};
+struct Disc {
+  double r;
+  float area() const { return 3.14159f * r * r; }
+  const char* name() const { return "disc"; }
+};
+void print(const Shape auto&amp; s) {
+  std::cout &lt;&lt; s.name() &lt;&lt; " " &lt;&lt; s.area() &lt;&lt; "\n";
+}
+
+int main() {
+  print(Square{3});
+  print(Disc{1});
+  std::cout &lt;&lt; std::boolalpha &lt;&lt; Shape&lt;Square&gt; &lt;&lt; " " &lt;&lt; Shape&lt;int&gt; &lt;&lt; "\n";
+}</pre><pre class="out">square 9
+disc 3.14159
+true false
+</pre></div>
+<p>The lines inside <code>requires(…) { … }</code> are not run; the compiler only asks “could this be written?”. Note that <code>Square</code> and <code>Disc</code> derive from no base. Compare this with <a href="polymorphism.en.html">virtual functions</a>:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Template + concept</th><th>Base class + virtual</th></tr></thead><tbody><tr><td>When is it chosen?</td><td>at compile time</td><td>at run time</td></tr><tr><td>What must a type know?</td><td>nothing, the operations are enough</td><td>it has to derive from the base</td></tr><tr><td>Different types in one list</td><td>no</td><td>yes</td></tr><tr><td>Cost of a call</td><td>none</td><td>one indirect step</td></tr></tbody></table></div>
+<h2 id="overload">The most special one wins</h2>
+<div data-widget="cpp" data-title="A method to fit the container" data-predict="2"><pre>#include &lt;iostream&gt;
+#include &lt;iterator&gt;
+#include &lt;list&gt;
+#include &lt;ranges&gt;
+#include &lt;vector&gt;
+
+template &lt;std::ranges::forward_range R&gt;
+void where(const R&amp;) { std::cout &lt;&lt; "walk to the middle\n"; }
+
+template &lt;std::ranges::random_access_range R&gt;
+void where(const R&amp;) { std::cout &lt;&lt; "jump to the middle\n"; }
+
+int main() {
+  where(std::list{1, 2, 3});
+  where(std::vector{1, 2, 3});
+}</pre><pre class="out">walk to the middle
+jump to the middle
+</pre></div>
+<p>A <code>vector</code> meets both concepts. <code>random_access_range</code> adds conditions to <code>forward_range</code>, so it is more special and gets chosen. The same concept lets the library say “no” when you call <code>std::ranges::sort</code> with a <code>std::list</code>.</p>
+<div class="quiz" data-answer="4">
+<p>Both <code>void f(std::floating_point auto x)</code> and <code>void f(auto x)</code> are defined. Which one does <code>f(2)</code> call?</p>
+<ol>
+<li data-why="The special one is a candidate only if its condition holds, and 2 is an <code>int</code>.">the first, it is more special</li>
+<li data-why="In a template there is no conversion; the type is deduced as <code>int</code>.">the first, 2 becomes 2.0</li>
+<li data-why="There is only one candidate.">ambiguous</li>
+<li>the second</li>
+</ol>
+<div class="explain"><code>int</code> is not a floating-point type, so the first function drops out. <code>f(2.0)</code> would call the first.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a concept <code>Addable</code> for types “that can be added to themselves and start from an empty value”, and a template <code>sum</code> that uses it. Does <code>std::string</code> satisfy it? Is that good?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Addable"><pre>#include &lt;concepts&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+template &lt;typename T&gt;
+concept Addable = std::default_initializable&lt;T&gt; &amp;&amp; requires(T a, const T&amp; b) {
+  { a += b } -&gt; std::same_as&lt;T&amp;&gt;;
+};
+template &lt;Addable T&gt;
+T sum(const std::vector&lt;T&gt;&amp; v) {
+  T s{};
+  for (const T&amp; x : v) s += x;
+  return s;
+}
+int main() {
+  std::cout &lt;&lt; sum(std::vector{1.5, 2.5}) &lt;&lt; " " &lt;&lt; sum&lt;std::string&gt;({"ab", "cd"}) &lt;&lt; "\n";
+  std::cout &lt;&lt; Addable&lt;int&gt; &lt;&lt; Addable&lt;const int&gt; &lt;&lt; Addable&lt;std::vector&lt;int&gt;&gt; &lt;&lt; "\n";
+}</pre><pre class="out">4 abcd
+100
+</pre></div>
+<p><code>std::string</code> satisfies it, and <code>sum</code> joins the texts. This shows that a concept checks the syntax and cannot check the meaning. If you want numbers only, narrow it: <code>std::integral&lt;T&gt; || std::floating_point&lt;T&gt;</code>.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>Write the demand “anything that can be drawn” in two ways: an abstract class <code>Drawable</code> and a concept <code>Drawable</code>. A game keeps different objects of a scene in one list; a graphics library draws millions of points. Which way where?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">struct</i> Drawable { <i class="j-k">virtual</i> <i class="j-t">void</i> <i class="j-m">draw</i>(Canvas&amp;) <i class="j-k">const</i> = <i class="j-n">0</i>; <i class="j-k">virtual</i> ~<i class="j-m">Drawable</i>() = <i class="j-k">default</i>; };</span><span class="jl">​</span><span class="jl"><i class="j-k">template</i> &lt;<i class="j-k">typename</i> T&gt;</span><span class="jl"><i class="j-k">concept</i> DrawableLike = <i class="j-k">requires</i>(<i class="j-k">const</i> T&amp; t, Canvas&amp; c) { t.<i class="j-m">draw</i>(c); };</span></code></pre>
+<ul><li><strong>The scene:</strong> the abstract class. The list has to hold different types together, and what comes is known only at run time: <code>vector&lt;unique_ptr&lt;Drawable&gt;&gt;</code>.</li><li><strong>The points:</strong> the concept. The type is known at compile time, an indirect call and a hidden 8-byte pointer per point are a waste, and the call can be pasted in place.</li></ul>
+<p>A further strength of the concept: it accepts foreign types that have a <code>draw</code> but do not derive from your class. The price is separate code for each type and bodies that stand in the header.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

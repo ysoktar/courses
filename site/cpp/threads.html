@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İş parçacıkları · C++ ile Programlama</title>
+<meta name="description" content="jthread, veri yarışı, mutex, kilitlenme, koşul değişkeni.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="threads">
+<main><div class="content">
+
+<h1>İş parçacıkları</h1>
+<p class="lead">İşlemcinizde birden çok çekirdek var, ama program siz istemedikçe yalnız birini kullanır. <code>std::jthread</code> ikinci bir akış başlatır. Zorluk başlatmakta değil, <strong>paylaşmaktadır</strong>: iki iş parçacığı aynı değişkene eşgüdümsüz dokunursa sonuç belirsizdir.</p>
+<div class="callout goals"><ul>
+<li>İş parçacığı başlatmak ve bitmesini beklemek</li>
+<li>Veri yarışını görmek ve mutex ile gidermek</li>
+<li>Kilitlenmeyi açıklamak ve önlemek</li>
+<li>condition_variable ile beklemek</li>
+</ul></div>
+<h2 id="start">İşi bölmek</h2>
+<div data-widget="cpp" data-title="Dört parça, dört toplam"><pre>#include &lt;array&gt;
+#include &lt;iostream&gt;
+#include &lt;numeric&gt;
+#include &lt;thread&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v(1'000'000, 1);
+  std::array&lt;long long, 4&gt; part{};
+  {
+    std::vector&lt;std::jthread&gt; team;
+    for (std::size_t t = 0; t &lt; 4; ++t)
+      team.emplace_back([&amp;v, &amp;part, t] {
+        auto from = v.begin() + t * 250'000;
+        part[t] = std::accumulate(from, from + 250'000, 0LL);  // kendi yerine
+      });
+  }                                     // jthread'in yıkıcısı bekler
+  std::cout &lt;&lt; part[0] + part[1] + part[2] + part[3] &lt;&lt; "\n";
+}</pre><pre class="out">1000000
+</pre></div>
+<p>En iyi eşgüdüm, eşgüdüme gerek bırakmamaktır: her iş parçacığı ortak veriyi yalnız <em>okur</em> ve kendi yerine <em>yazar</em>. Eski <code>std::thread</code>'de <code>join()</code>'i kendiniz çağırmazsanız yıkıcı programı sonlandırır; <code>std::jthread</code> (C++20) bunu sizin için yapar.</p>
+<h2 id="race">Veri yarışı</h2>
+<div data-widget="cpp" data-title="Denetleyici yarışı yakalar" data-any data-crashes data-flags="-fsanitize=thread -g"><pre>#include &lt;iostream&gt;
+#include &lt;thread&gt;
+
+int main() {
+  int count = 0;
+  {
+    std::jthread a([&amp;] { for (int i = 0; i &lt; 1000; ++i) ++count; });
+    std::jthread b([&amp;] { for (int i = 0; i &lt; 1000; ++i) ++count; });
+  }
+  std::cout &lt;&lt; (count &lt;= 2000 ? "at most 2000\n" : "more?\n");
+}</pre><pre class="out" data-code="66">at most 2000
+</pre><pre class="err">WARNING: ThreadSanitizer: data race
+  Read of size 4 at 0x… by thread T2:
+  Previous write of size 4 at 0x… by thread T1:
+  Location is stack of main thread.</pre></div>
+<p><code>++count</code> üç adımdır: oku, artır, yaz. İki iş parçacığı da 41 okuyup ikisi de 42 yazarsa bir artış kaybolur. Programı on kez deneyip doğru sonuç almak hiçbir şey göstermez; <code>-fsanitize=thread</code> ise yarışı kayıp olmasa da bildirir.</p>
+<figure class="draw">
+<svg viewBox="0 0 560 170" role="img" aria-label="Kaybolan artış"><g font-size="13"><text x="20" y="44" font-weight="600">a</text><text x="20" y="94" font-weight="600">b</text><text x="20" y="146" font-weight="600">count</text></g><g fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.5"><rect x="80" y="22" width="90" height="34" rx="7"/><rect x="250" y="22" width="90" height="34" rx="7"/></g><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"><rect x="165" y="72" width="90" height="34" rx="7"/><rect x="345" y="72" width="90" height="34" rx="7"/></g><g font-size="13" text-anchor="middle"><text x="125" y="44">oku: 41</text><text x="295" y="44">yaz: 42</text><text x="210" y="94">oku: 41</text><text x="390" y="94">yaz: 42</text></g><path d="M80 128H520" stroke="var(--axis)" stroke-width="1.5"/><path d="M518 123l9 5-9 5z" fill="var(--axis)"/><g font-family="var(--mono)" font-size="14" text-anchor="middle"><text x="125" y="150">41</text><text x="295" y="150">42</text><text x="390" y="150" fill="var(--critical)">42</text></g></svg>
+<figcaption>İki artış yapıldı, sayaç bir arttı.</figcaption>
+</figure>
+<h2 id="mutex">mutex</h2>
+<div data-widget="cpp" data-title="Tek anahtarlı kasa"><pre>#include &lt;iostream&gt;
+#include &lt;mutex&gt;
+#include &lt;thread&gt;
+
+class Account {
+public:
+  void add(int x) {
+    std::scoped_lock lock(m_);          // kapsam bitince bırakılır
+    balance_ += x;
+  }
+  int balance() const {
+    std::scoped_lock lock(m_);
+    return balance_;
+  }
+private:
+  mutable std::mutex m_;                // const metotta da kilitlenebilsin
+  int balance_ = 0;
+};
+int main() {
+  Account a;
+  {
+    std::jthread x([&amp;] { for (int i = 0; i &lt; 10'000; ++i) a.add(1); });
+    std::jthread y([&amp;] { for (int i = 0; i &lt; 10'000; ++i) a.add(1); });
+  }
+  std::cout &lt;&lt; a.balance() &lt;&lt; "\n";
+}</pre><pre class="out">20000
+</pre></div>
+<ul><li>Kilidi <strong>her</strong> erişim almalı; yalnız yazanlar alırsa okuma yine yarışır.</li><li>Kilit altında az iş yapın: dosya okumayın, uzun hesap yapmayın.</li><li><code>lock()</code> ve <code>unlock()</code>'u elle çağırmayın. Aradaki bir istisna kilidi sonsuza dek kapalı bırakır; RAII bırakmaz.</li></ul>
+<h2 id="deadlock">Kilitlenme</h2>
+<p>A'dan B'ye havale yapan iş parçacığı önce A'yı, B'den A'ya yapan ise önce B'yi kilitlerse, ikisi de birer kilit tutup ötekini sonsuza dek bekleyebilir. İki çare vardır: bütün kodda <strong>hep aynı sırayla</strong> kilitlemek ya da ikisini tek adımda almak:</p>
+<div data-widget="cpp" data-title="İki kilidi birden almak"><pre>#include &lt;iostream&gt;
+#include &lt;mutex&gt;
+#include &lt;thread&gt;
+
+struct Box { std::mutex m; int coins; };
+
+void move(Box&amp; from, Box&amp; to, int n) {
+  std::scoped_lock both(from.m, to.m);     // sırayı kütüphane ayarlar
+  from.coins -= n;
+  to.coins += n;
+}
+int main() {
+  Box a{{}, 1000}, b{{}, 1000};
+  {
+    std::jthread x([&amp;] { for (int i = 0; i &lt; 5000; ++i) move(a, b, 1); });
+    std::jthread y([&amp;] { for (int i = 0; i &lt; 5000; ++i) move(b, a, 1); });
+  }
+  std::cout &lt;&lt; a.coins &lt;&lt; " " &lt;&lt; b.coins &lt;&lt; "\n";
+}</pre><pre class="out">1000 1000
+</pre></div>
+<h2 id="wait">Beklemek: condition_variable</h2>
+<div data-widget="cpp" data-title="Üretici ve tüketici"><pre>#include &lt;condition_variable&gt;
+#include &lt;iostream&gt;
+#include &lt;mutex&gt;
+#include &lt;queue&gt;
+#include &lt;thread&gt;
+
+int main() {
+  std::mutex m;
+  std::condition_variable ready;
+  std::queue&lt;int&gt; jobs;
+  std::jthread consumer([&amp;] {
+    for (int sum = 0;;) {
+      std::unique_lock lock(m);
+      ready.wait(lock, [&amp;] { return !jobs.empty(); }); // uyurken kilit açık
+      int job = jobs.front();
+      jobs.pop();
+      if (job == 0) { std::cout &lt;&lt; "sum " &lt;&lt; sum &lt;&lt; "\n"; return; }
+      sum += job;
+    }
+  });
+  for (int job : {5, 6, 7, 0}) {
+    { std::scoped_lock lock(m); jobs.push(job); }
+    ready.notify_one();
+  }
+}</pre><pre class="out">sum 18
+</pre></div>
+<p><code>wait</code>'e koşulu hep verin. İş parçacığı nedensiz uyanabilir ya da bildirim o beklemeye başlamadan önce gelmiş olabilir; koşul her uyanışta yeniden sorulur ve iki durum da sorun olmaktan çıkar. Boş bir döngüyle beklemek (<code>while (jobs.empty()) {}</code>) hem çekirdeği yakar hem de veri yarışıdır.</p>
+<div class="quiz" data-answer="2">
+<p><code>std::scoped_lock(m); balance += x;</code> neden korumaz? (Kilit değişkeninin adı yok.)</p>
+<ol>
+<li data-why="Alır."><code>scoped_lock</code> tek mutex almaz</li>
+<li data-why="Olmamalı zaten."><code>m</code> const değil</li>
+<li>Adsız nesne aynı satırın sonunda ölür ya da <code>m</code> adında yeni bir değişken olur</li>
+<li data-why="Yıkıcı bunu yapar; burada fazla erken yapar."><code>unlock</code> unutuldu</li>
+</ol>
+<div class="explain">Kilidin ömrü korunacak kodu kapsamalıdır: <code>std::scoped_lock lock(m);</code>.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bu hesap sınıfında iki hata var: biri veri yarışı, öteki daha ince. Bulun ve düzeltin.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> Account {</span><span class="jl">  std::<i class="j-t">mutex</i> m_;</span><span class="jl">  <i class="j-t">int</i> balance_ = <i class="j-n">100</i>;</span><span class="jl"><i class="j-k">public</i>:</span><span class="jl">  <i class="j-t">int</i> <i class="j-m">balance</i>() { <i class="j-k">return</i> balance_; }</span><span class="jl">  <i class="j-t">void</i> <i class="j-m">take</i>(<i class="j-t">int</i> x) { std::scoped_lock <i class="j-m">l</i>(m_); balance_ -= x; }</span><span class="jl">};</span><span class="jl"><i class="j-t">void</i> <i class="j-m">buy</i>(Account&amp; a) { <i class="j-k">if</i> (a.<i class="j-m">balance</i>() &gt;= <i class="j-n">80</i>) a.<i class="j-m">take</i>(<i class="j-n">80</i>); }     <i class="j-c">// iki iş parçacığı</i></span></code></pre>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ol><li><code>balance()</code> kilit almadan okuyor, <code>take</code> aynı anda yazıyor: veri yarışı.</li><li>Kilit eklense bile <code>buy</code> yanlıştır: ikisi de 100 görür, ikisi de çeker, bakiye −60 olur. <em>Sor</em> ile <em>yap</em> arasında başkası girebilir. Karar ile işlem aynı kilidin altında olmalı:</li></ol>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">bool</i> <i class="j-m">try_take</i>(<i class="j-t">int</i> x) {</span><span class="jl">  std::scoped_lock <i class="j-m">l</i>(m_);</span><span class="jl">  <i class="j-k">if</i> (balance_ &lt; x) <i class="j-k">return</i> <i class="j-k">false</i>;</span><span class="jl">  balance_ -= x;</span><span class="jl">  <i class="j-k">return</i> <i class="j-k">true</i>;</span><span class="jl">}</span></code></pre>
+<p>Ders: her metodu tek tek kilitlemek sınıfı güvenli yapmaz; arayüz bölünemez işlemler sunmalıdır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Çizim</p>
+<p>Üç filozof, üç çatal; her biri önce solundakini, sonra sağındakini alıyor. Kim neyi tutuyor, kim neyi bekliyor: kilitlenme anını çizin. Kilit sırasını değiştirerek neden bir daha oluşamayacağını gösterin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">P1 tutar 1, bekler 2      P1 → P2</span><span class="jl">P2 tutar 2, bekler 3      P2 → P3</span><span class="jl">P3 tutar 3, bekler 1      P3 → P1     çember kapandı</span></code></pre>
+<p>Kural: herkes <em>küçük numaralı</em> çatalı önce alsın. P3 artık önce 1'i ister. Bir çember olsaydı, elinde en büyük numaralı çatal olan biri daha küçüğünü bekliyor olurdu; oysa kurala göre küçüğü zaten önce almıştı. Çelişki: çember kurulamaz.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

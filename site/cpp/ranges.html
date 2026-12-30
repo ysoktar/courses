@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aralıklar ve görünümler · C++ ile Programlama</title>
+<meta name="description" content="std::ranges, | ile zincirleme, tembel hesap, izdüşüm.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="ranges">
+<main><div class="content">
+
+<h1>Aralıklar ve görünümler</h1>
+<p class="lead">C++20'nin aralıkları iki sıkıntıyı giderir: her çağrıda <code>v.begin(), v.end()</code> yazmak ve ara sonuçları kaplarda tutmak. Artık “çift olanları al, karelerini hesapla, ilk üçünü ver” cümlesi soldan sağa yazılır ve istenmeyen eleman hiç hesaplanmaz.</p>
+<div class="callout goals"><ul>
+<li>std::ranges algoritmalarını izdüşümle kullanmak</li>
+<li>filter, transform ve take ile boru hattı kurmak</li>
+<li>Tembel hesabın sırasını izlemek</li>
+<li>Görünümün ömür kuralını söylemek</li>
+</ul></div>
+<h2 id="algorithms">Kabı olduğu gibi vermek</h2>
+<div data-widget="cpp" data-title="İzdüşüm: neye göre?"><pre>#include &lt;algorithm&gt;
+#include &lt;functional&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+struct City { std::string name; int people; };
+
+int main() {
+  std::vector&lt;City&gt; c{{"Izmir", 4400}, {"Bursa", 3200}, {"Ankara", 5800}};
+  // nüfusa göre, azalan
+  std::ranges::sort(c, std::greater{}, &amp;City::people);
+  for (const auto&amp; x : c) std::cout &lt;&lt; x.name &lt;&lt; " ";
+  auto it = std::ranges::find(c, "Bursa", &amp;City::name);
+  std::cout &lt;&lt; "\nBursa: " &lt;&lt; it-&gt;people &lt;&lt; "\n";
+}</pre><pre class="out">Ankara Izmir Bursa 
+Bursa: 3200
+</pre></div>
+<p>Üçüncü argüman <strong>izdüşümdür</strong>: karşılaştırmadan önce her elemana uygulanır. <code>&amp;City::people</code> “people üyesini al” demektir. Aynı iş için eskiden iki parametreli bir lambda yazılırdı.</p>
+<h2 id="views">Boru hattı</h2>
+<div data-widget="cpp" data-title="Çift, karesi, ilk üç"><pre>#include &lt;iostream&gt;
+#include &lt;ranges&gt;
+#include &lt;vector&gt;
+
+int main() {
+  namespace rv = std::views;
+  std::vector&lt;int&gt; v{5, 2, 8, 3, 6, 4, 10};
+  auto result = v | rv::filter([](int x) { return x % 2 == 0; })
+                  | rv::transform([](int x) { return x * x; })
+                  | rv::take(3);
+  for (int x : result) std::cout &lt;&lt; x &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+  auto fits = [](int n) { return n % 7 == 3; };
+  for (int x : rv::iota(1) | rv::filter(fits) | rv::take(4))
+    std::cout &lt;&lt; x &lt;&lt; " ";      // sonsuz kaynaktan dört sayı
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">4 64 36 
+3 10 17 24 
+</pre></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Görünüm</th><th>Verdiği</th></tr></thead><tbody><tr><td><code>iota(a, b)</code></td><td>a, a+1, …, b−1 (b yoksa sonsuz)</td></tr><tr><td><code>filter(f)</code>, <code>transform(f)</code></td><td>f'yi sağlayanlar; f'nin sonuçları</td></tr><tr><td><code>take(n)</code>, <code>drop(n)</code></td><td>ilk n; ilk n dışındakiler</td></tr><tr><td><code>take_while(f)</code>, <code>drop_while(f)</code></td><td>koşul bozulana kadar; bozulduktan sonrası</td></tr><tr><td><code>reverse</code>, <code>keys</code>, <code>values</code></td><td>tersten; <code>map</code>'in anahtarları, değerleri</td></tr><tr><td><code>split(' ')</code>, <code>join</code></td><td>parçalara böl; iç içe aralığı düzleştir</td></tr><tr><td><code>enumerate</code>, <code>zip</code> (C++23)</td><td>sıra numarasıyla; ikişer ikişer</td></tr></tbody></table></div>
+<h2 id="lazy">Tembel: istenince hesaplanır</h2>
+<div data-widget="cpp" data-title="Kim ne zaman çalışır?" data-predict="2"><pre>#include &lt;iostream&gt;
+#include &lt;ranges&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v{1, 2, 3, 4, 5, 6};
+  auto even = [](int x) { std::cout &lt;&lt; "f" &lt;&lt; x &lt;&lt; " "; return x % 2 == 0; };
+  auto ten = [](int x) { std::cout &lt;&lt; "t" &lt;&lt; x &lt;&lt; " "; return x * 10; };
+  namespace rv = std::views;
+  auto pipe = v | rv::filter(even) | rv::transform(ten) | rv::take(1);
+  std::cout &lt;&lt; "built\n";
+  for (int x : pipe) std::cout &lt;&lt; "-&gt; " &lt;&lt; x &lt;&lt; "\n";
+}</pre><pre class="out">built
+f1 f2 t2 -&gt; 20
+f3 f4 </pre></div>
+<p>Boru hattını kurmak hiçbir şey hesaplamaz. Döngü bir eleman isteyince istek geriye doğru gider: <code>take</code> <code>transform</code>'dan, o <code>filter</code>'dan ister. 1 elenir, 2 geçer ve dönüştürülür. Son satırdaki <code>f3 f4</code> şaşırtıcı olabilir: <code>++</code> önce alttaki aralığı ilerletir, bitip bitmediğine sonra bakılır; bu yüzden filtre bir sonraki çift sayıyı da bulur. Ama 4 dönüştürülmez, 5 ile 6'ya hiç bakılmaz ve araya bir kap girmez.</p>
+<p>Bunun bir sonucu daha var: görünümü iki kez gezerseniz iki kez hesaplanır. Sonucu saklamak istiyorsanız bir kaba dökün. C++23'te bu <code>| std::ranges::to&lt;std::vector&gt;()</code>'dır, C++20'de bir döngü ya da <code>std::vector&lt;int&gt; r(b.begin(), b.end())</code>.</p>
+<h2 id="life">Görünüm sahip değildir</h2>
+<div data-widget="vary" data-title="Kaynak ölürse" data-flags="-fsanitize=address -g"><pre>#include &lt;iostream&gt;
+#include &lt;ranges&gt;
+#include &lt;vector&gt;
+
+auto big_ones(⟪std::vector&lt;int&gt;¦const std::vector&lt;int&gt;&amp;⟫ v) {
+  return v | std::views::filter([](int x) { return x &gt; 2; });
+}
+int main() {
+  std::vector&lt;int&gt; data{1, 2, 3, 4};
+  for (int x : big_ones(data)) std::cout &lt;&lt; x &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"","err":"ERROR: AddressSanitizer: stack-use-after-scope on address 0x… at pc 0x… bp 0x… sp 0x…\nREAD of size 8 at 0x… thread T0\n    #6 0x… in main main.cpp:10\nAddress 0x… is located in stack of thread T0 at offset 232 in frame\n    #0 0x… in main main.cpp:8\n  This frame has 7 object(s):\n    [48, 49) '\u003cunknown>'\n    [64, 80) '\u003cunknown>'\n    [96, 112) '__for_begin' (line 10)\n    [128, 144) '__for_end' (line 10)\n    [160, 184) 'data' (line 9)\n    [224, 248) '\u003cunknown>' \u003c== Memory access at offset 232 is inside this variable\n    [288, 304) '\u003cunknown>'","code":1},{"ok":1,"out":"3 4 \n"}]</script></div>
+<p>Görünüm, <code>std::string_view</code> gibi yalnız bakar. Birinci seçenekte baktığı vektör, fonksiyon bitince ölen parametredir. Kural aynı: kaynak, görünümden uzun yaşamalı. Fonksiyondan bir sonuç döndürüyorsanız çoğu zaman bir kap döndürmek daha doğrudur.</p>
+<div class="quiz" data-answer="2">
+<p><code>v = {1, 2, 3, 4, 5}</code> için <code>v </p>
+<ol>
+<li data-why="<code>drop(1)</code> baştaki 1'i atar.">2 6 10</li>
+<li>6 10</li>
+<li data-why="Bunlar çift olanların iki katı.">4 8</li>
+<li data-why="<code>drop</code> süzmeden önce, bir eleman atar.">10</li>
+</ol>
+<div class="explain">2 3 4 5 → 3 5 → 6 10. Sıra önemlidir: <code>filter</code> önce gelseydi <code>drop(1)</code> yine 1'i atardı ama başka verilerde sonuç değişir.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Bir metindeki 3 harften uzun kelimelerin baş harflerini büyük yazarak birleştiren kodu görünümlerle yazın: <code>"north atlantic to sea org"</code> → <code>"NA"</code>.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Kısaltma"><pre>#include &lt;cctype&gt;
+#include &lt;iostream&gt;
+#include &lt;ranges&gt;
+#include &lt;string&gt;
+#include &lt;string_view&gt;
+
+std::string acronym(std::string_view text) {
+  std::string out;
+  for (auto word : text | std::views::split(' ')) {
+    if (std::ranges::distance(word) &lt;= 3) continue;
+    out += static_cast&lt;char&gt;(std::toupper(static_cast&lt;unsigned char&gt;(*word.begin())));
+  }
+  return out;
+}
+int main() {
+  std::cout &lt;&lt; acronym("north atlantic to sea org") &lt;&lt; "\n";
+}</pre><pre class="out">NA
+</pre></div>
+<p>Her <code>word</code> yeni bir metin değil, <code>text</code>'in içine bakan bir parçadır; hiçbir şey kopyalanmaz. Koşulu <code>filter</code> ile de yazabilirsiniz, ama döngü gövdesi bir cümlede okunuyorsa zinciri uzatmak kazanç değildir.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p><code>auto big = v | filter(f);</code> yazıldıktan sonra <code>v.push_back(9)</code> yapılıyor ve <code>big</code> geziliyor. Ne olur? <code>v</code> yerine bir fonksiyonun döndürdüğü geçici vektör olsaydı? <code>big</code>'i iki kez gezmek pahalı bir <code>f</code> için ne anlama gelir?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li>Görünüm kurulurken hiçbir şey hesaplanmaz; gezme sırasında <code>v</code>'nin <em>o anki</em> elemanlarına bakılır. 9 koşulu sağlıyorsa görünür. Ama <code>big</code> daha önce gezildiyse <code>filter</code> ilk uyanın yerini hatırlar ve <code>push_back</code> belleği taşıdıysa bu yer sarkar: gezdikten sonra kabı değiştirmeyin.</li><li>Geçici vektör görünümün içine taşınır (<code>owning_view</code>), yani bu durum güvenlidir. Tehlike, geçiciye <em>başvuru</em> döndüren zincirlerdedir.</li><li><code>f</code> her gezişte her eleman için yeniden çağrılır. İki kez gerekiyorsa sonucu bir vektöre alın.</li></ul>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

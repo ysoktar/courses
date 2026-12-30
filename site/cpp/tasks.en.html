@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>async, atomic, coroutines · Programming in C++</title>
+<meta name="description" content="future and promise, atomic operations, generators with co_yield.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="tasks">
+<main><div class="content">
+
+<h1>Tasks, atomics and coroutines</h1>
+<p class="lead">Most of the time you do not want a thread but a <strong>result</strong> computed in the background. <code>std::async</code> and <code>std::future</code> give you that. For a single counter <code>std::atomic</code> is lighter than a lock. Last come the coroutines of C++20: functions that can stop in the middle and go on later.</p>
+<div class="callout goals"><ul>
+<li>ask for a result with async and collect it with get</li>
+<li>say where an exception from the background appears</li>
+<li>know what atomic is enough for and what not</li>
+<li>read a generator step by step</li>
+</ul></div>
+<h2 id="async">async and future</h2>
+<div data-widget="cpp" data-title="Two questions, one wait"><pre>#include &lt;future&gt;
+#include &lt;iostream&gt;
+#include &lt;stdexcept&gt;
+
+int primes_below(int n) {
+  if (n &lt; 0) throw std::invalid_argument("negative limit");
+  int count = 0;
+  for (int k = 2; k &lt; n; ++k) {
+    bool prime = true;
+    for (int d = 2; d * d &lt;= k &amp;&amp; prime; ++d) prime = k % d != 0;
+    count += prime;
+  }
+  return count;
+}
+int main() {
+  auto a = std::async(std::launch::async, primes_below, 20'000);
+  auto b = std::async(std::launch::async, primes_below, -5);
+  std::cout &lt;&lt; "meanwhile...\n";
+  std::cout &lt;&lt; a.get() &lt;&lt; "\n";                 // waits if it is not ready
+  try {
+    b.get();                                    // the exception comes out here
+  } catch (const std::exception&amp; e) {
+    std::cout &lt;&lt; e.what() &lt;&lt; "\n";
+  }
+}</pre><pre class="out">meanwhile...
+2262
+negative limit
+</pre></div>
+<ul><li>A <code>future</code> is a receipt for a result that comes later; <code>get()</code> is called once.</li><li>An exception thrown in the background is thrown again by <code>get()</code>. In a plain <code>std::thread</code> the same exception would end the program.</li><li>Without <code>std::launch::async</code> the work may not start until <code>get()</code> is called.</li><li>If you do not keep the result in a variable, the temporary <code>future</code> waits at the end of the line and nothing runs in parallel.</li></ul>
+<h2 id="atomic">atomic</h2>
+<div data-widget="vary" data-title="A counter: which is safe?" data-flags="-fsanitize=thread -g"><pre>#include &lt;atomic&gt;
+#include &lt;iostream&gt;
+#include &lt;thread&gt;
+
+int main() {
+  ⟪int¦std::atomic&lt;int&gt;⟫ n = 0;
+  {
+    std::jthread a([&amp;] { for (int i = 0; i &lt; 500; ++i) ⟪++n;¦n = n + 1;⟫ });
+    std::jthread b([&amp;] { for (int i = 0; i &lt; 500; ++i) ⟪++n;¦n = n + 1;⟫ });
+  }
+  std::cout &lt;&lt; (n &lt;= 1000) &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"1\n","err":"WARNING: ThreadSanitizer: data race\n  Read of size 4 at 0x… by thread T2:\n  Previous write of size 4 at 0x… by thread T1:\n  Location is stack of main thread.","code":66},{"ok":1,"out":"1\n"},{"ok":1,"out":"1\n","err":"WARNING: ThreadSanitizer: data race\n  Read of size 4 at 0x… by thread T2:\n  Previous write of size 4 at 0x… by thread T1:\n  Location is stack of main thread.","code":66},{"ok":1,"out":"1\n"},{"ok":1,"out":"1\n","err":"WARNING: ThreadSanitizer: data race\n  Read of size 4 at 0x… by thread T2:\n  Previous write of size 4 at 0x… by thread T1:\n  Location is stack of main thread.","code":66},{"ok":1,"out":"1\n"},{"ok":1,"out":"1\n","err":"WARNING: ThreadSanitizer: data race\n  Read of size 4 at 0x… by thread T2:\n  Previous write of size 4 at 0x… by thread T1:\n  Location is stack of main thread.","code":66},{"ok":1,"out":"1\n"}]</script></div>
+<p>For a <code>std::atomic&lt;int&gt;</code>, <code>++n</code> is one indivisible operation. Careful: <code>n = n + 1</code> is a read and a write; there is no undefined behaviour, but an increment can still be lost, and the sanitizer cannot see it. An atomic is enough for <strong>a single variable</strong>. If two variables have to stay consistent with each other, you need a mutex.</p>
+<h2 id="stop">Asking it to stop</h2>
+<div data-widget="cpp" data-title="Stopping politely"><pre>#include &lt;atomic&gt;
+#include &lt;iostream&gt;
+#include &lt;stop_token&gt;
+#include &lt;thread&gt;
+
+int main() {
+  std::atomic&lt;long&gt; rounds = 0;
+  {
+    std::jthread worker([&amp;](std::stop_token stop) {
+      while (!stop.stop_requested()) ++rounds;
+      std::cout &lt;&lt; "stopping\n";
+    });
+    while (rounds &lt; 1000) std::this_thread::yield();
+  }                                   // the destructor asks it to stop, then waits
+  std::cout &lt;&lt; (rounds &gt;= 1000 ? "done\n" : "?\n");
+}</pre><pre class="out">stopping
+done
+</pre></div>
+<h2 id="how-many">How much faster?</h2>
+<p>If a fraction p of the work can be split, the speed-up on n cores is at most \(\dfrac{1}{(1-p) + p/n}\) (Amdahl). A job that is 90% parallel becomes \(1/(0.1 + 0.9/8) \approx 4.7\) times faster on 8 cores and only 10 times faster on any number of cores. For very small tasks the cost of starting a thread (tens of microseconds) eats up the gain. For many algorithms there is a ready way: <code>std::sort(std::execution::par, v.begin(), v.end());</code>.</p>
+<h2 id="coroutine">A coroutine: a function that stops and goes on</h2>
+<div data-widget="cpp" data-title="A generator of our own" data-predict="5"><pre>#include &lt;coroutine&gt;
+#include &lt;iostream&gt;
+#include &lt;utility&gt;
+
+class Generator {
+public:
+  struct promise_type {
+    int value;
+    Generator get_return_object() { return Generator{Handle::from_promise(*this)}; }
+    std::suspend_always initial_suspend() { return {}; }   // stop at the start
+    std::suspend_always final_suspend() noexcept { return {}; }
+    std::suspend_always yield_value(int v) { value = v; return {}; }
+    void return_void() {}
+    void unhandled_exception() { throw; }
+  };
+  using Handle = std::coroutine_handle&lt;promise_type&gt;;
+  explicit Generator(Handle h) : h_{h} {}
+  Generator(Generator&amp;&amp; o) noexcept : h_{std::exchange(o.h_, {})} {}
+  ~Generator() { if (h_) h_.destroy(); }
+  bool next() { h_.resume(); return !h_.done(); }
+  int value() const { return h_.promise().value; }
+private:
+  Handle h_;
+};
+Generator squares(int n) {
+  for (int i = 1; i &lt;= n; ++i) {
+    std::cout &lt;&lt; "[" &lt;&lt; i &lt;&lt; "] ";
+    co_yield i * i;                       // hand out the value and stop here
+  }
+}
+int main() {
+  auto g = squares(100);
+  std::cout &lt;&lt; "nothing yet\n";
+  while (g.next() &amp;&amp; g.value() &lt; 20) std::cout &lt;&lt; g.value() &lt;&lt; "\n";
+  std::cout &lt;&lt; "enough\n";
+}</pre><pre class="out">nothing yet
+[1] 1
+[2] 4
+[3] 9
+[4] 16
+[5] enough
+</pre></div>
+<p>A function with <code>co_yield</code> does not run when it is called; it returns an object. Each <code>next()</code> continues it up to the next <code>co_yield</code>, and local variables (<code>i</code>) are kept in between. Do not learn the skeleton with <code>promise_type</code> by heart: C++23 brings a ready one (<code>std::generator&lt;int&gt;</code>), and then only <code>squares</code> remains. Network libraries use the same scheme with <code>co_await</code>: the function stops until data arrive, and meanwhile the thread does other work.</p>
+<div class="quiz" data-answer="3">
+<p>A statistics class has <code>std::atomic&lt;int&gt; count</code> and <code>std::atomic&lt;int&gt; sum</code>; the mean is <code>sum / count</code>. Threads increase both. What is wrong?</p>
+<ol>
+<li data-why="Every access is atomic.">There is a data race, the behaviour is undefined</li>
+<li data-why="Someone reading between the two updates sees an inconsistent pair.">Nothing</li>
+<li>A reader may see <code>sum</code> already increased but not <code>count</code>, and get a wrong mean</li>
+<li data-why="Its value is read and divided.">an <code>atomic</code> cannot be divided</li>
+</ol>
+<div class="explain">Two values that have to change together need a <code>mutex</code>.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Of the 12 seconds a program takes, 9 can be split. (a) The best time and the speed-up on 4 cores, (b) the limit for any number of cores, (c) if starting a task costs 50 µs, into how many tasks at most may the 9 seconds of work be split to keep the cost of starting below 1% of it (one core does the starting)?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) \(3 + 9/4 = 5.25\) s; speed-up \(12/5.25 \approx 2.29\). (b) \(12/3 = 4\) times. (c) \(k \cdot 50 \cdot 10^{-6} \le 0.01 \cdot 9 = 0.09\) → \(k \le 1800\).</p>
+<p>For 4 cores 4 tasks are enough; 16 to 64 balance the load if the pieces differ in length. A million tasks would spend 50 seconds on starting alone.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>Which one in each case: <code>std::async</code>, <code>std::jthread</code>, <code>std::atomic</code>, <code>std::mutex</code> or a coroutine? (a) counting the lines of five files at the same time, (b) writing a log entry every second while the program runs, (c) counting handled requests, (d) keeping two lists consistent with each other, (e) producing a very long sequence on demand.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Choice</th><th>Why</th></tr></thead><tbody><tr><td>a</td><td><code>std::async</code></td><td>five results are wanted; an exception arrives with <code>get</code> too</td></tr><tr><td>b</td><td><code>std::jthread</code></td><td>no result, a long-lived job; stops with a <code>stop_token</code></td></tr><tr><td>c</td><td><code>std::atomic&lt;long&gt;</code></td><td>one variable, one operation</td></tr><tr><td>d</td><td><code>std::mutex</code></td><td>two variables have to change together</td></tr><tr><td>e</td><td>a coroutine</td><td>what is needed is pausing, not running in parallel; no locks</td></tr></tbody></table></div>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -50,6 +50,22 @@ rolls 13.333</pre>
 <div class="explain">One for every pair (depot, shop): \(5 \cdot 8\). Right for route capacities, wrong for supplies.</div>
 </div>
 <div data-widget="drill" data-topic="pyomo-indexed"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write the diet model with indices: foods \(F\), nutrients \(N\), price \(c_f\), content \(a_{nf}\), minimum \(b_n\). Then add “no food may be more than half of the total weight”. Which lines change when a new food is added?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">m = pyo.<i class="j-t">ConcreteModel</i>()</span><span class="jl">m.<i class="j-t">F</i> = pyo.<i class="j-t">Set</i>(initialize=price.<i class="j-m">keys</i>())</span><span class="jl">m.<i class="j-t">N</i> = pyo.<i class="j-t">Set</i>(initialize=need.<i class="j-m">keys</i>())</span><span class="jl">m.x = pyo.<i class="j-t">Var</i>(m.<i class="j-t">F</i>, domain=pyo.<i class="j-t">NonNegativeReals</i>)</span><span class="jl">m.cost = pyo.<i class="j-t">Objective</i>(expr=<i class="j-m">sum</i>(price[f] * m.x[f] <i class="j-k">for</i> f in m.<i class="j-t">F</i>))</span><span class="jl">​</span><span class="jl">def <i class="j-m">enough</i>(m, n):</span><span class="jl">    <i class="j-k">return</i> <i class="j-m">sum</i>(content[n, f] * m.x[f] <i class="j-k">for</i> f in m.<i class="j-t">F</i>) &gt;= need[n]</span><span class="jl">m.enough = pyo.<i class="j-t">Constraint</i>(m.<i class="j-t">N</i>, rule=enough)</span><span class="jl">​</span><span class="jl">def <i class="j-m">half</i>(m, f):</span><span class="jl">    <i class="j-k">return</i> m.x[f] &lt;= <i class="j-n">0.5</i> * <i class="j-m">sum</i>(m.x[g] <i class="j-k">for</i> g in m.<i class="j-t">F</i>)</span><span class="jl">m.half = pyo.<i class="j-t">Constraint</i>(m.<i class="j-t">F</i>, rule=half)</span></code></pre>
+<p>Only the data: the dictionaries <code>price</code> and <code>content</code>. The lines of the model stay; that is the point of indices. The inner sum must use <code>g</code>: with <code>f</code> the outer index would be hidden and the constraint would say something else.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p><code>def flow(m, t): return m.s[t-1] + m.x[t] == d[t] + m.s[t]</code> with \(T = \{1, 2, 3\}\). (a) The message is <code>KeyError: 0</code>: why, and two repairs? (b) What if a rule forgets its <code>return</code>? (c) Why can a conditional constraint not be written with <code>if m.x[t] &gt; 0:</code>? (d) How do you check that the model is the one you want?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>(a) For \(t = 1\) it asks for <code>s[0]</code>, which is not in the set. Either <code>(m.s[t-1] if t &gt; 1 else s0)</code>, or define \(s\) on \(\{0, …, 3\}\) and <code>m.s[0].fix(s0)</code>.</li><li>(b) It returns <code>None</code>, which Pyomo reports as an error. To skip on purpose: <code>pyo.Constraint.Skip</code>.</li><li>(c) The rule runs while the model is <em>built</em>, when <code>x</code> has no value yet. A condition on a value is written into the model with a 0–1 variable.</li><li>(d) Read every constraint with <code>m.pprint()</code> on small data and compare with a solution known by hand.</li></ul>
+</div></details>
+</div>
 
 </div></main>
 </body>

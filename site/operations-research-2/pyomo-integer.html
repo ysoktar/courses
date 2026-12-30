@@ -56,6 +56,22 @@
 <div class="explain">Boşluk \(10/200 = 0,05\).</div>
 </div>
 <div data-widget="drill" data-topic="pyomo-integer"></div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Sabit maliyetli makine modelini (kira \(f\), birim \(c\), kapasite \(k\), talep \(D\)) Pyomo'da yazın; veriyi <code>makine,kira,birim,kapasite</code> sütunlu bir CSV'den okuyun; çözücüye 60 saniye ve yüzde 1 boşluk sınırı verin; durumu ve boşluğu yazdırın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">import</i> csv</span><span class="jl"><i class="j-k">import</i> pyomo.environ as pyo</span><span class="jl">​</span><span class="jl">with <i class="j-m">open</i>(<i class="j-s">"machines.csv"</i>, newline=<i class="j-s">""</i>, encoding=<i class="j-s">"utf-8"</i>) as f:</span><span class="jl">    rows = {r[<i class="j-s">"machine"</i>]: r <i class="j-k">for</i> r in csv.<i class="j-t">DictReader</i>(f)}</span><span class="jl">rent = {i: <i class="j-k">float</i>(r[<i class="j-s">"rent"</i>]) <i class="j-k">for</i> i, r in rows.<i class="j-m">items</i>()}</span><span class="jl">unit = {i: <i class="j-k">float</i>(r[<i class="j-s">"unit"</i>]) <i class="j-k">for</i> i, r in rows.<i class="j-m">items</i>()}</span><span class="jl">cap = {i: <i class="j-k">float</i>(r[<i class="j-s">"capacity"</i>]) <i class="j-k">for</i> i, r in rows.<i class="j-m">items</i>()}</span><span class="jl"><i class="j-t">D</i> = <i class="j-n">200</i></span><span class="jl">​</span><span class="jl">m = pyo.<i class="j-t">ConcreteModel</i>()</span><span class="jl">m.<i class="j-t">I</i> = pyo.<i class="j-t">Set</i>(initialize=<i class="j-m">list</i>(rows))</span><span class="jl">m.x = pyo.<i class="j-t">Var</i>(m.<i class="j-t">I</i>, domain=pyo.<i class="j-t">NonNegativeReals</i>)</span><span class="jl">m.y = pyo.<i class="j-t">Var</i>(m.<i class="j-t">I</i>, domain=pyo.<i class="j-t">Binary</i>)</span><span class="jl">m.cost = pyo.<i class="j-t">Objective</i>(expr=<i class="j-m">sum</i>(rent[i] * m.y[i] + unit[i] * m.x[i] <i class="j-k">for</i> i in m.<i class="j-t">I</i>))</span><span class="jl">m.demand = pyo.<i class="j-t">Constraint</i>(expr=<i class="j-m">sum</i>(m.x[i] <i class="j-k">for</i> i in m.<i class="j-t">I</i>) &gt;= <i class="j-t">D</i>)</span><span class="jl">m.link = pyo.<i class="j-t">Constraint</i>(m.<i class="j-t">I</i>, rule=lambda m, i: m.x[i] &lt;= cap[i] * m.y[i])</span><span class="jl">​</span><span class="jl">solver = pyo.<i class="j-t">SolverFactory</i>(<i class="j-s">"appsi_highs"</i>)</span><span class="jl">solver.config.time_limit = <i class="j-n">60</i></span><span class="jl">solver.config.mip_gap = <i class="j-n">0.01</i></span><span class="jl">r = solver.<i class="j-m">solve</i>(m)</span><span class="jl">lo, up = r.problem.lower_bound, r.problem.upper_bound</span><span class="jl"><i class="j-m">print</i>(r.solver.termination_condition, up, f<i class="j-s">"{(up - lo) / up:.2%}"</i>)</span></code></pre>
+<p><code>float(…)</code> unutulursa sayılar metindir ve hata çok sonra, model kurulurken çıkar. \(y\) değerlerini okurken <code>round</code> kullanın: çözücü 0,9999999 verebilir; <code>== 1</code> sınaması yanlış çıkar. Seçenek adları çözücüye göre değişir.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>Çözücü günlüğü (en küçükleme): “0 s: üst yok, alt 812; 5 s: üst 1040, alt 846; 60 s: üst 902, alt 884; 600 s: üst 900, alt 889,2; süre doldu”. (a) Her satırda boşluk? (b) 900 en iyi olabilir mi? (c) Daha iyi bir plan en çok ne kazandırabilir? (d) 60. saniyede dursaydınız ne yitirirdiniz? (e) Maliyetler tam sayıysa?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) yok; \(194/1040 = 18,7\%\); \(18/902 = 2,0\%\); \(10,8/900 = 1,2\%\). (b) Olabilir; yalnız kanıtlanmadı. (c) En çok 10,8. (d) 2 birim ve kanıtın bir bölümü: son 9 dakikanın çoğu sınırı yükseltmeye gitti. (e) En iyi en az 890'dır: en çok 10 kazanılır.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

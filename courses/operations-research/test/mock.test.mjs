@@ -6,6 +6,7 @@ import { corners } from "../../../site/shared/js/lp/region.js";
 import { dual, lines, parse } from "../../../site/shared/js/lp/model.js";
 import { sensitivity, solve } from "../../../site/shared/js/lp/simplex.js";
 import { F } from "../../../site/shared/js/stats/num.js";
+import { openTests } from "../../../test/mocks.mjs";
 
 const PAGES = new Map(NAV.flatMap((p) => p.items).map((p) => [p.id, p]));
 for (const [name, exam] of Object.entries(EXAMS)) {
@@ -36,3 +37,4 @@ test("mock: the models behind the questions give the marked answers", () => {
   assert.equal(right(pick("the column of s₁ is (2; −1)")), `${F(20).minus(3)} … ${F(20).plus(4)}`);
   assert.equal(corners(model(pick("(2; 0) is optimal"))).length, 1);
 });
+openTests({ EXAMS, NAV });

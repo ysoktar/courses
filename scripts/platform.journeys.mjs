@@ -27,30 +27,37 @@ export default {
     const page = await open("en/index.html");
     await page.keyboard.press("/");
     await page.keyboard.type("normalization");
-    await page.locator("dialog a", { hasText: /normal/i }).first().waitFor();
-    const urls = await page.locator("dialog a").evaluateAll((all) => all.map((a) => a.href));
+    await page.locator(".search-item", { hasText: /normal/i }).first().waitFor();
+    const urls = await page.locator(".search-item").evaluateAll((all) => all.map((a) => a.href));
     assert.ok(urls.some((u) => u.includes("/database-systems/en/")), urls.join("\n"));
     await page.keyboard.press("Enter");
     await page.waitForURL(/(database-systems|machine-learning|graph-theory|parallel-computing)\//);
   },
-  async "the search opens where its box is and stays there while typing"(open) {
-    for (const size of [{ width: 1440, height: 850 }, { width: 390, height: 800 }]) {
-      const page = await open("index.html"); await page.setViewportSize(size);
-      const box = await page.locator(".hub-search").boundingBox(), dialog = page.locator(".search-dialog");
-      await page.locator(".hub-search").click();
-      for (const text of ["", "graf"]) {
-        await page.keyboard.type(text);
-        if (text) await page.locator(".search-item").first().waitFor();
-        const now = await dialog.boundingBox();
-        for (const side of ["x", "y", "width"]) assert.ok(Math.abs(now[side] - box[side]) <= 1, `${side}: ${box[side]} → ${now[side]} at ${size.width} px`);
-      }
+  async "the search is an ordinary box: it stays in place, the page behind it stays usable"(open) {
+    for (const size of [{ width: 1440, height: 850 }, { width: 390, height: 800 }]) for (const path of ["index.html", "graph-theory/index.html"]) {
+      const page = await open(path); await page.setViewportSize(size);
+      const box = page.locator(".search-box"), panel = page.locator(".search-panel");
+      await box.click();
+      assert.ok(await panel.isHidden(), "nothing opens before something is typed");
+      const before = await box.boundingBox();
+      await page.keyboard.type("gra");
+      await page.locator(".search-item").first().waitFor();
+      const now = await box.boundingBox(), list = await panel.boundingBox();
+      for (const side of ["x", "y", "width"]) assert.ok(Math.abs(now[side] - before[side]) <= 1, `${side}: ${before[side]} → ${now[side]} at ${size.width} px`);
+      assert.ok(now.width > 180 && list.y >= now.y + now.height && list.y - now.y - now.height < 12 && list.x >= 0 && list.x + list.width <= size.width, `the list hangs under the box: ${path} at ${size.width} px`);
+      assert.equal(await page.locator("dialog[open]").count(), 0);
+      await page.keyboard.press("Escape");
+      assert.ok(await panel.isHidden());
+      await box.click(); await page.locator(".search-item").first().waitFor();
+      await page.mouse.click(5, size.height - 5);
+      assert.ok(await panel.isHidden(), "a click on the page closes the list");
     }
   },
   async "search inside a course ignores Turkish letters and starts with that course"(open) {
     const page = await open("machine-learning/index.html");
     await page.keyboard.press("/");
     await page.keyboard.type("cok katmanli");
-    const first = page.locator("dialog a[href*=html]").first();
+    const first = page.locator(".search-item[href*=html]").first();
     await first.waitFor();
     assert.match(await first.evaluate((a) => a.href), /machine-learning/);
   },
@@ -96,7 +103,7 @@ export default {
         await page.locator(".sidebar a[aria-current]").first().waitFor({ state: "attached" });
         await page.keyboard.press("/");
         await page.keyboard.type(id === "machine-learning" ? "perceptron" : "barrier");
-        await page.locator("dialog a[href*=html]").first().click();
+        await page.locator(".search-item[href*=html]").first().click();
         await page.waitForURL((u) => !u.href.endsWith("index.html"));
         await page.locator(".sidebar a[aria-current]").first().waitFor({ state: "attached" });
         await page.waitForFunction(() => !document.querySelector("[data-widget], [data-learning]:not(.learning-widget)"));

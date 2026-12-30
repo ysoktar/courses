@@ -1,4 +1,5 @@
 // The two mock exams: twenty questions each, fifty minutes, no calculator. The final leans on topics 20–41.
+import { OPEN } from "./mock-open.js";
 const both = (o) => o.map((s) => (Array.isArray(s) ? s : [s, s])), M = (s) => `\\(${s}\\)`;
 /** options: formulas (typeset) or [Turkish, English] */
 const Q = (page, q, q_en, options, answer, why, why_en) => ({ page, q, q_en, options: both(options.map((o) => (Array.isArray(o) ? o : M(o)))), answer, why, why_en });
@@ -49,3 +50,4 @@ export const EXAMS = {
     Q("improper", "Hangisi yakınsar?", "Which one converges?", ["\\int_1^\\infty \\frac{dx}{\\sqrt x}", "\\int_0^1 \\frac{dx}{x^2}", "\\int_1^\\infty \\frac{dx}{x^2+x}", "\\int_2^\\infty \\frac{dx}{x\\ln x}"], 2, "1/(x² + x) < 1/x². Sonuncusunun ters türevi ln(ln x), sınırsız büyür.", "1/(x² + x) < 1/x². The antiderivative of the last is ln(ln x), which grows without bound."),
   ] },
 };
+for (const name of Object.keys(EXAMS)) Object.assign(EXAMS[name], OPEN[name]);

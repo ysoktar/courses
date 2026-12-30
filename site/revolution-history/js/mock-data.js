@@ -1,4 +1,5 @@
 // The two mock exams: twenty questions each, thirty minutes. The final covers the whole course, with the weight on topics 16–29.
+import { OPEN } from "./mock-open.js";
 const both = (o) => o.map((s) => (Array.isArray(s) ? s : [s, s]));
 const Q = (page, q, q_en, options, answer, why, why_en) => ({ page, q, q_en, options: both(options), answer, why, why_en });
 
@@ -48,3 +49,4 @@ export const EXAMS = {
     Q("road-to-may", "18 Nisan 1960'ta kurulan Tahkikat Komisyonu hangi ilkeyi zedeledi?", "Which principle did the Committee of Inquiry of 18 April 1960 damage?", [["Tek dereceli seçim", "Direct elections"], ["Kabotaj hakkı", "The right of cabotage"], ["Kuvvetler ayrılığı", "The separation of powers"], ["Mütekabiliyet", "Reciprocity"]], 2, "Milletvekillerine mahkeme yetkisi verilmişti.", "Deputies were given the powers of a court."),
   ] },
 };
+for (const name of Object.keys(EXAMS)) Object.assign(EXAMS[name], OPEN[name]);

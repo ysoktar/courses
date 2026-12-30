@@ -113,3 +113,11 @@ test("forwarded addresses lead to pages and sections that exist", () => {
     if (hash) assert.ok(ids(file).has(hash), `${from} → ${file}#${hash}`);
   }
 });
+
+test("a course that shows code blocks loads their styles", () => {
+  // without them every line of a block runs on in one line
+  for (const course of COURSES) {
+    const shows = [...html].some(([f, text]) => f.startsWith(`${course.id}/`) && text.includes('class="jcode'));
+    if (shows) assert.match(readFileSync(join(SITE, course.id, "css/style.css"), "utf8"), /shared\/css\/java\.css/, course.id);
+  }
+});

@@ -8,6 +8,7 @@ import * as C from "../../../site/artificial-intelligence/js/lib/csp.js";
 import * as L from "../../../site/artificial-intelligence/js/lib/logic.js";
 import * as M from "../../../site/artificial-intelligence/js/lib/learn.js";
 import * as P from "../../../site/artificial-intelligence/js/lib/chance.js";
+import { openTests } from "../../../test/mocks.mjs";
 
 const PAGES = new Map(NAV.flatMap((p) => p.items).map((p) => [p.id, p]));
 for (const [name, exam] of Object.entries(EXAMS)) {
@@ -42,3 +43,4 @@ test("mock exams: the answers on logic, probability and learning come from the m
   assert.equal(answer("The new weights"), `(${M.perceptron([[1, 1, 1]], { w: [0, 1, -2] }).steps[0].next.join("; ")})`.replace("-", "−"));
   assert.equal(answer("The centres after one round"), M.kmeans([[2, 0], [3, 0], [9, 0], [10, 0]], [[2, 0], [3, 0]])[1].centres.map(([x]) => String(Math.round(x * 100) / 100)).join(" and "));
 });
+openTests({ EXAMS, NAV });

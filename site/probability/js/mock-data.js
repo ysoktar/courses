@@ -1,4 +1,5 @@
 // The two mock exams. A plain string option is the same in both languages apart from its decimal mark.
+import { OPEN } from "./mock-open.js";
 const n = (s) => (Array.isArray(s) ? s : [s.replace(/(?<=\d)\.(?=\d)/g, ","), s]);
 const Q = (page, q, q_en, options, answer, why, why_en = why) => ({ page, q, q_en, options: options.map(n), answer, why, why_en });
 export const EXAMS = {
@@ -49,3 +50,4 @@ export const EXAMS = {
     Q("likelihood-ratio", "H₀: X ~ Exp(2), H₁: X ~ Exp(1). Olabilirlik oranı testinin ret bölgesi?", "H₀: X ~ Exp(2), H₁: X ~ Exp(1). The rejection region of the likelihood ratio test?", ["x < γ", [ "|x − 1/2| > γ", "|x − 1/2| > γ" ], "x > γ", ["veriye bakmadan söylenemez", "it cannot be said without data"]], 2, "L = e^(−x)/(2e^(−2x)) = ½eˣ artandır.", "L = e^(−x)/(2e^(−2x)) = ½eˣ increases."),
   ] },
 };
+for (const name of Object.keys(EXAMS)) Object.assign(EXAMS[name], OPEN[name]);

@@ -1,0 +1,81 @@
+// The open questions of the mock exams; every step of a solution is one point.
+export const OPEN = {
+  midterm: { minutes: 100, open: [
+    { page: "counting", q: "10 kişi rastgele iki adlı 5'er kişilik takıma ayrılıyor; Ece ile Mert arkadaş. (a) Aynı takımda olma olasılıklarını sayarak bulun. (b) Aynı sonucu “Ece yerleşti, Mert'e kalan yerler” diyerek elde edin.", q_en: "10 people are split at random into two named teams of 5; Ece and Mert are friends. (a) Find the probability that they are in the same team by counting. (b) Get the same result by saying “Ece is placed, which seats are left for Mert”.",
+      steps: [
+        ["(a) Bütün bölünmeler $\\binom{10}{5} = 252$.", "(a) All splits: $\\binom{10}{5} = 252$."],
+        ["İkisi 1. takımda: $\\binom83 = 56$; 2. takımda da 56; toplam 112.", "Both in team 1: $\\binom83 = 56$; in team 2 also 56; 112 in all."],
+        ["$112/252 = \\frac49$.", "$112/252 = \\frac49$."],
+        ["(b) Mert'e kalan 9 yerin 4'ü Ece'nin takımında: $\\frac49$.", "(b) Of the 9 seats left for Mert, 4 are in Ece's team: $\\frac49$."],
+      ] },
+    { page: "bayes", q: "E-postaların %40'ı istenmeyen. “Ücretsiz” sözcüğü istenmeyenlerin %30'unda, ötekilerin %2'sinde geçiyor. (a) Sözcüğü içeren bir iletinin istenmeyen olma olasılığı? (b) İçermeyenin? (c) Yalnız bu sözcüğe bakan bir filtre toplam iletilerin yüzde kaçında yanılır?", q_en: "40% of e-mails are spam. The word “free” appears in 30% of spam and 2% of the rest. (a) What is the probability that a message with the word is spam? (b) And one without it? (c) In what share of all messages is a filter wrong that looks only at this word?",
+      steps: [
+        ["$P(\\text{sözcük}) = 0.4 \\cdot 0.3 + 0.6 \\cdot 0.02 = 0.132$.", "$P(\\text{word}) = 0.4 \\cdot 0.3 + 0.6 \\cdot 0.02 = 0.132$."],
+        ["(a) $0.12/0.132 = 0.909$.", "(a) $0.12/0.132 = 0.909$."],
+        ["(b) $0.4 \\cdot 0.7/0.868 = 0.28/0.868 = 0.323$.", "(b) $0.4 \\cdot 0.7/0.868 = 0.28/0.868 = 0.323$."],
+        ["(c) Yanlış alarm $0.012$ + kaçırma $0.28$ = $0.292$; hatanın neredeyse tamamı kaçırmadır.", "(c) False alarms $0.012$ + misses $0.28$ = $0.292$; almost all of the error is misses."],
+      ] },
+    { page: "random-variables", q: "Bir kutuda 3 iyi, 2 bozuk pil var. Bozuk bir pil bulunana dek tek tek, geri koymadan deneniyor. $X$: denenen pil sayısı. PMF'yi, CDF grafiğini, $E[X]$ ve $\\operatorname{Var}(X)$'i bulun. Neden geometrik değildir?", q_en: "A box has 3 good and 2 dead batteries. They are tested one by one without replacement until a dead one is found. $X$ is the number tested. Find the PMF, the graph of the CDF, $E[X]$ and $\\operatorname{Var}(X)$. Why is it not geometric?",
+      steps: [
+        ["$p(1) = \\frac25$, $p(2) = \\frac35 \\cdot \\frac24 = \\frac{3}{10}$.", "$p(1) = \\frac25$, $p(2) = \\frac35 \\cdot \\frac24 = \\frac{3}{10}$."],
+        ["$p(3) = \\frac35 \\cdot \\frac24 \\cdot \\frac23 = \\frac15$, $p(4) = \\frac{1}{10}$; toplam 1.", "$p(3) = \\frac35 \\cdot \\frac24 \\cdot \\frac23 = \\frac15$, $p(4) = \\frac{1}{10}$; sum 1."],
+        ["CDF basamakları: $0.4$; $0.7$; $0.9$; $1$ (sağdan sürekli).", "Steps of the CDF: $0.4$; $0.7$; $0.9$; $1$ (continuous from the right)."],
+        ["$E[X] = 0.4 + 0.6 + 0.6 + 0.4 = 2$; $E[X^2] = 0.4 + 1.2 + 1.8 + 1.6 = 5$; $\\operatorname{Var}(X) = 1$.", "$E[X] = 0.4 + 0.6 + 0.6 + 0.4 = 2$; $E[X^2] = 0.4 + 1.2 + 1.8 + 1.6 = 5$; $\\operatorname{Var}(X) = 1$."],
+        ["Geri koyulmadığı için başarı olasılığı her denemede değişir; üstelik $X$ en çok 4'tür.", "Without replacement the success probability changes every time; besides, $X$ is at most 4."],
+      ] },
+    { page: "poisson", q: "Bir kitapta sayfa başına ortalama 0,2 yazım hatası var. (a) 10 sayfalık bölümde en az 2 hata olma olasılığı? (b) Beş bölümün tam ikisinde en az 2 hata olma olasılığı? Kullandığınız iki dağılımı ve gerekçesini yazın.", q_en: "A book has 0.2 misprints per page on average. (a) What is the probability of at least 2 misprints in a 10-page chapter? (b) Of exactly two of five chapters having at least 2? Name both distributions you use and why.",
+      steps: [
+        ["(a) Poisson, $\\lambda = 0.2 \\cdot 10 = 2$: çok sayıda küçük şans, ortalama belli.", "(a) Poisson, $\\lambda = 0.2 \\cdot 10 = 2$: many small chances, the mean is known."],
+        ["$1 - e^{-2}(1 + 2) = 0.594$.", "$1 - e^{-2}(1 + 2) = 0.594$."],
+        ["(b) Binom, $n = 5$, $p = 0.594$: bölümler ayrık aralıklar olduğu için bağımsız, $p$ aynı.", "(b) Binomial, $n = 5$, $p = 0.594$: chapters are disjoint intervals, so independent, with the same $p$."],
+        ["$\\binom52 \\cdot 0.594^2 \\cdot 0.406^3 = 0.236$.", "$\\binom52 \\cdot 0.594^2 \\cdot 0.406^3 = 0.236$."],
+      ] },
+    { page: "joint-discrete", q: "İki zar atılıyor. $X$: gelen 6'ların sayısı, $Y$: gelen 1'lerin sayısı. (a) Birleşik tabloyu kurun. (b) Bağımsızlar mı? (c) $E[Y \\mid X = 1]$ ve $E[Y]$'yi bulup farkı yorumlayın.", q_en: "Two dice are rolled. $X$ is the number of sixes, $Y$ of ones. (a) Build the joint table. (b) Are they independent? (c) Find $E[Y \\mid X = 1]$ and $E[Y]$ and interpret the difference.",
+      steps: [
+        ["(a) 36'da: $p(0,0) = 16$, $p(1,0) = p(0,1) = 8$, $p(1,1) = 2$, $p(2,0) = p(0,2) = 1$; ötekiler 0.", "(a) Out of 36: $p(0,0) = 16$, $p(1,0) = p(0,1) = 8$, $p(1,1) = 2$, $p(2,0) = p(0,2) = 1$; the others 0."],
+        ["(b) $p(2,2) = 0$ ama marjinallerin çarpımı $\\left(\\frac{1}{36}\\right)^2 \\gt 0$: bağımlı.", "(b) $p(2,2) = 0$ but the product of the marginals is $\\left(\\frac{1}{36}\\right)^2 \\gt 0$: dependent."],
+        ["(c) $E[Y] = 2 \\cdot \\frac16 = \\frac13$.", "(c) $E[Y] = 2 \\cdot \\frac16 = \\frac13$."],
+        ["$X = 1$ satırının toplamı 10; $E[Y \\mid X = 1] = \\frac{2}{10} = 0.2$.", "The row $X = 1$ sums to 10; $E[Y \\mid X = 1] = \\frac{2}{10} = 0.2$."],
+        ["Zarlardan biri 6 ise 1 gelebilecek tek zar kalır; ortalama düşer.", "If one die shows 6, only one die is left that can show 1; the mean falls."],
+      ] },
+  ] },
+  final: { minutes: 120, open: [
+    { page: "joint-densities", q: "$f(x, y) = c(x + 2y)$, $0 \\le x \\le 1$, $0 \\le y \\le 1$. (a) $c$. (b) $f_X$ ve $E[X]$. (c) $f_{Y \\mid X}(y \\mid x)$ ve $P(Y \\gt \\frac12 \\mid X = 0)$. (d) Bağımsızlar mı?", q_en: "$f(x, y) = c(x + 2y)$, $0 \\le x \\le 1$, $0 \\le y \\le 1$. (a) $c$. (b) $f_X$ and $E[X]$. (c) $f_{Y \\mid X}(y \\mid x)$ and $P(Y \\gt \\frac12 \\mid X = 0)$. (d) Are they independent?",
+      steps: [
+        ["(a) $c(\\frac12 + 1) = 1$, $c = \\frac23$.", "(a) $c(\\frac12 + 1) = 1$, $c = \\frac23$."],
+        ["(b) $f_X(x) = \\frac23(x + 1)$, $0 \\le x \\le 1$; $E[X] = \\frac23(\\frac13 + \\frac12) = \\frac59$.", "(b) $f_X(x) = \\frac23(x + 1)$, $0 \\le x \\le 1$; $E[X] = \\frac23(\\frac13 + \\frac12) = \\frac59$."],
+        ["(c) $\\frac{x + 2y}{x + 1}$, $0 \\le y \\le 1$.", "(c) $\\frac{x + 2y}{x + 1}$, $0 \\le y \\le 1$."],
+        ["$x = 0$: $2y$; $\\int_{1/2}^1 2y\\,dy = \\frac34$.", "$x = 0$: $2y$; $\\int_{1/2}^1 2y\\,dy = \\frac34$."],
+        ["(d) Hayır: koşullu yoğunluk $x$'e bağlı.", "(d) No: the conditional density depends on $x$."],
+      ] },
+    { page: "derived", q: "$X \\sim U(0, 2)$. $Y = X^2 + 1$'in yoğunluğunu CDF yoluyla, desteğiyle birlikte bulun. $E[Y]$'yi iki yoldan hesaplayın.", q_en: "$X \\sim U(0, 2)$. Find the density of $Y = X^2 + 1$ through the CDF, with its support. Compute $E[Y]$ in two ways.",
+      steps: [
+        ["Destek $1 \\le y \\le 5$.", "Support $1 \\le y \\le 5$."],
+        ["$F_Y(y) = P(X \\le \\sqrt{y - 1}) = \\frac{\\sqrt{y - 1}}{2}$.", "$F_Y(y) = P(X \\le \\sqrt{y - 1}) = \\frac{\\sqrt{y - 1}}{2}$."],
+        ["$f_Y(y) = \\frac{1}{4\\sqrt{y - 1}}$.", "$f_Y(y) = \\frac{1}{4\\sqrt{y - 1}}$."],
+        ["$E[X^2] + 1 = \\frac43 + 1 = \\frac73$.", "$E[X^2] + 1 = \\frac43 + 1 = \\frac73$."],
+        ["$\\int_1^5 \\frac{y}{4\\sqrt{y - 1}}\\,dy$, $u = \\sqrt{y-1}$ ile $\\int_0^2 \\frac{u^2 + 1}{2}\\,du = \\frac73$.", "$\\int_1^5 \\frac{y}{4\\sqrt{y - 1}}\\,dy$ with $u = \\sqrt{y-1}$ becomes $\\int_0^2 \\frac{u^2 + 1}{2}\\,du = \\frac73$."],
+      ] },
+    { page: "central-limit", q: "Bir uçakta 100 yolcunun bagajı ortalama 18 kg, standart sapma 6 kg. (a) Toplamın 1900 kg'ı aşma olasılığını bulun. (b) Aynı olasılık için yalnız Chebyshev'in verdiği sınırı yazın. (c) Yolcuların çoğu aynı kafileden olsa (a) neden güvenilmez olur? ($\\Phi(1.67) = 0.9525$)", q_en: "The luggage of 100 passengers averages 18 kg with standard deviation 6 kg. (a) Find the probability that the total exceeds 1900 kg. (b) Write the bound that Chebyshev alone gives. (c) Why is (a) unreliable if most passengers belong to one group? ($\\Phi(1.67) = 0.9525$)",
+      steps: [
+        ["(a) Toplam yaklaşık $N(1800, 60^2)$.", "(a) The total is roughly $N(1800, 60^2)$."],
+        ["$z = 100/60 = 1.67$; $0.0475$.", "$z = 100/60 = 1.67$; $0.0475$."],
+        ["(b) $\\frac{60^2}{100^2} = 0.36$ (iki kuyruk için, tek kuyruk da bunu aşamaz).", "(b) $\\frac{60^2}{100^2} = 0.36$ (for both tails, so one tail cannot exceed it either)."],
+        ["(c) Bağımsızlık bozulur (örneğin hepsi kayak takımı taşır); pozitif kovaryanslar varyansı büyütür ve gerçek olasılık daha yüksek olabilir.", "(c) Independence fails (all may carry skis, say); positive covariances enlarge the variance and the real probability may be higher."],
+      ] },
+    { page: "maximum-likelihood", q: "$f(x; \\theta) = \\frac{1}{\\theta^2}x\\,e^{-x/\\theta}$, $x \\gt 0$. (a) $\\hat\\theta$'yı türetin. (b) $E[X] = 2\\theta$ olduğuna göre yansız mı? (c) Veri 3, 5, 10 için değeri.", q_en: "$f(x; \\theta) = \\frac{1}{\\theta^2}x\\,e^{-x/\\theta}$, $x \\gt 0$. (a) Derive $\\hat\\theta$. (b) Given $E[X] = 2\\theta$, is it unbiased? (c) Its value for the data 3, 5, 10.",
+      steps: [
+        ["(a) $\\ln L = -2n\\ln\\theta + \\sum\\ln x_i - \\frac1\\theta\\sum x_i$.", "(a) $\\ln L = -2n\\ln\\theta + \\sum\\ln x_i - \\frac1\\theta\\sum x_i$."],
+        ["$-\\frac{2n}{\\theta} + \\frac{\\sum x_i}{\\theta^2} = 0 \\Rightarrow \\hat\\theta = \\frac{\\bar x}{2}$; türev artıdan eksiye geçer, tepe.", "$-\\frac{2n}{\\theta} + \\frac{\\sum x_i}{\\theta^2} = 0 \\Rightarrow \\hat\\theta = \\frac{\\bar x}{2}$; the derivative goes from plus to minus, a peak."],
+        ["(b) $E[\\bar X/2] = \\theta$: yansız.", "(b) $E[\\bar X/2] = \\theta$: unbiased."],
+        ["(c) $\\bar x = 6$, $\\hat\\theta = 3$.", "(c) $\\bar x = 6$, $\\hat\\theta = 3$."],
+      ] },
+    { page: "hypothesis-tests", q: "Bir kahveci “bardak en az 250 ml” diyor. 16 bardakta $\\bar x = 246$, $s = 7$ ml. (a) Az doldurulduğunu göstermek için hipotezleri kurup $\\alpha = 0.05$'te test edin ($t_{0.05,15} = 1.753$). (b) Aynı veriyle %95 iki yanlı güven aralığını kurun ($t_{0.025,15} = 2.131$). (c) Ret kararını, istatistik bilmeyen kahveciye bir cümleyle anlatın.", q_en: "A café says “at least 250 ml per cup”. In 16 cups $\\bar x = 246$, $s = 7$ ml. (a) Set up the hypotheses to show underfilling and test at $\\alpha = 0.05$ ($t_{0.05,15} = 1.753$). (b) Build the two-sided 95% confidence interval from the same data ($t_{0.025,15} = 2.131$). (c) Explain the rejection in one sentence to the owner, who knows no statistics.",
+      steps: [
+        ["(a) $H_0: \\mu = 250$, $H_1: \\mu \\lt 250$.", "(a) $H_0: \\mu = 250$, $H_1: \\mu \\lt 250$."],
+        ["$t = \\frac{-4}{7/4} = -2.29$; $-1.753$'ten küçük: ret.", "$t = \\frac{-4}{7/4} = -2.29$; below $-1.753$: reject."],
+        ["(b) $246 \\pm 2.131 \\cdot 1.75 = 246 \\pm 3.73$: $[242.3;\\ 249.7]$.", "(b) $246 \\pm 2.131 \\cdot 1.75 = 246 \\pm 3.73$: $[242.3;\\ 249.7]$."],
+        ["(c) “Bardaklarınız gerçekten 250 olsaydı 16 bardakta bu kadar düşük bir ortalama yirmide birden daha seyrek çıkardı.”", "(c) “If your cups really held 250, an average this low in 16 cups would come up less than once in twenty times.”"],
+      ] },
+  ] },
+};

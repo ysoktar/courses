@@ -6,6 +6,7 @@ import * as D from "../../../site/shared/js/stats/dist.js";
 import { Phi } from "../../../site/shared/js/stats/num.js";
 import * as S from "../../../site/statistics/js/lib/describe.js";
 import * as I from "../../../site/statistics/js/lib/infer.js";
+import { openTests } from "../../../test/mocks.mjs";
 
 const PAGES = new Map(NAV.flatMap((p) => p.items).map((p) => [p.id, p]));
 for (const [name, exam] of Object.entries(EXAMS)) {
@@ -35,3 +36,4 @@ test("mock: the answers marked as right agree with a computation", () => {
   near("9 pairs", I.test("paired", { dbar: 2, sd: 3, n: 9 }).stat); near("n = 21", I.test("variance", { s: Math.sqrt(12), n: 21 }, { null0: 8 }).stat);
   near("x̄ = 4", 31); near("SST = 80", -Math.sqrt(0.75)); near("ln y = 2", Math.exp(2));
 });
+openTests({ EXAMS, NAV });

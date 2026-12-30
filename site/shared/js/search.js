@@ -1,7 +1,7 @@
 // Search over pages, sections with their text, and glossary terms: this course, or every course at once. Opens from the
 // header button, with "/" or Ctrl/⌘ K. The index of a course (shared/search/<course>-<lang>.js, written by
 // scripts/lib/search-index.mjs) is a classic script loaded on first use, so it also works in the copy opened from file://.
-import { h, $$, loadScript } from "./dom.js";
+import { h, $, $$, loadScript } from "./dom.js";
 import { t, LANG } from "./i18n.js";
 import { ICONS } from "./icons.js";
 import { store } from "./store.js";
@@ -154,11 +154,30 @@ function createDialog(site) {
   return { dialog, input };
 }
 
-let box = null;
-export function openSearch(site) {
-  box ??= createDialog(site);
+let box = null, opener = null;
+const GAP = 12, ROOM = 280;
+
+/** Puts the dialog exactly over the box or button that opens it, so the search does not jump to another place. It moves up
+ *  only as far as the results need room, for example above the keyboard of a phone. */
+function place() {
+  if (!box?.dialog.open) return;
+  const from = opener.getBoundingClientRect(), wide = document.documentElement.clientWidth - 2 * GAP;
+  const height = globalThis.visualViewport?.height ?? innerHeight, width = from.width > 300 ? from.width : Math.min(560, wide);
+  const top = Math.max(8, Math.min(from.top, height - ROOM));
+  Object.assign(box.dialog.style, { left: `${Math.max(GAP, Math.min(from.left, GAP + wide - width))}px`, top: `${top}px`, width: `${width}px`, maxHeight: `${Math.min(680, height - top - GAP)}px` });
+}
+
+/** `from`: the box or button that was clicked; the keyboard shortcuts use the home page's box or the header button. */
+export function openSearch(site, from = $(".hub-search") ?? $(".search-btn")) {
+  opener = from;
+  if (!box) {
+    box = createDialog(site);
+    addEventListener("resize", place);
+    globalThis.visualViewport?.addEventListener("resize", place);
+  }
   document.body.classList.remove("nav-open");
   if (!box.dialog.open) box.dialog.showModal();
+  place();
   box.input.select();
 }
 
@@ -170,6 +189,6 @@ export function searchButton(site) {
     const asked = e.ctrlKey || e.metaKey ? e.key.toLowerCase() === "k" : e.key === "/" && !typing;
     if (asked) { e.preventDefault(); openSearch(site); }
   });
-  return h("button", { type: "button", class: "icon-btn search-btn", "aria-label": t("Sitede ara", "Search the site"), "aria-haspopup": "dialog", title: t("Sitede ara (/ veya Ctrl+K)", "Search the site (/ or Ctrl+K)"), onclick: () => openSearch(site),
+  return h("button", { type: "button", class: "icon-btn search-btn", "aria-label": t("Sitede ara", "Search the site"), "aria-haspopup": "dialog", title: t("Sitede ara (/ veya Ctrl+K)", "Search the site (/ or Ctrl+K)"), onclick: (e) => openSearch(site, e.currentTarget),
     html: `${ICONS.search}<span class="label">${t("Ara", "Search")}</span><kbd class="label" aria-hidden="true">/</kbd>` });
 }

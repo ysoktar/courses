@@ -1,4 +1,5 @@
 // The two mock exams. A plain string option is the same in both languages apart from its decimal mark.
+import { OPEN } from "./mock-open.js";
 const n = (s) => (Array.isArray(s) ? s : [s.replace(/(?<=\d)\.(?=\d)/g, ","), s]);
 const Q = (page, q, q_en, options, answer, why, why_en = why) => ({ page, q, q_en, options: options.map(n), answer, why, why_en });
 export const EXAMS = {
@@ -47,3 +48,4 @@ export const EXAMS = {
     Q("correlation", "r = 0. Hangisi kesindir?", "r = 0. Which is certain?", [["x ile y bağımsız", "x and y are independent"], ["ilişki yok", "there is no link"], ["doğrusal ilişki yok", "there is no linear link"], ["n küçük", "n is small"]], 2, "y = x² gibi kusursuz bir eğri ilişki de r = 0 verebilir.", "A perfect curved link such as y = x² can give r = 0."),
   ] },
 };
+for (const name of Object.keys(EXAMS)) Object.assign(EXAMS[name], OPEN[name]);

@@ -1,0 +1,80 @@
+// The open questions of the mock exams; every step of a solution is one point.
+export const OPEN = {
+  midterm: { minutes: 100, open: [
+    { page: "center", q: "40 aracın radarda ölçülen hızı (km/sa): 40–50: 6; 50–60: 14; 60–70: 12; 70–80: 6; 80–90: 2. (a) Ortalama ve medyanı bulun. (b) $s$'yi hesaplayın. (c) Histogramı çizip çarpıklığı söyleyin. (d) Sınır 70 ise araçların yüzde kaçı aşıyor?", q_en: "Speeds of 40 cars on radar (km/h): 40–50: 6; 50–60: 14; 60–70: 12; 70–80: 6; 80–90: 2. (a) Find mean and median. (b) Compute $s$. (c) Draw the histogram and name the skew. (d) With a limit of 70, what percentage exceeds it?",
+      steps: [
+        ["(a) $\\bar x = (270 + 770 + 780 + 450 + 170)/40 = 61$.", "(a) $\\bar x = (270 + 770 + 780 + 450 + 170)/40 = 61$."],
+        ["$M = 50 + \\frac{10}{14}(20 - 6) = 60$.", "$M = 50 + \\frac{10}{14}(20 - 6) = 60$."],
+        ["(b) $\\sum f(x - 61)^2 = 1536 + 504 + 192 + 1176 + 1152 = 4560$; $s = \\sqrt{4560/39} = 10.8$.", "(b) $\\sum f(x - 61)^2 = 1536 + 504 + 192 + 1176 + 1152 = 4560$; $s = \\sqrt{4560/39} = 10.8$."],
+        ["(c) Bitişik, eşit genişlikte beş dikdörtgen; sağa doğru uzanan kuyruk, hafif sağa çarpık (medyan &lt; ortalama).", "(c) Five touching rectangles of equal width; a tail to the right, slightly skewed right (median &lt; mean)."],
+        ["(d) $8/40 = \\%20$.", "(d) $8/40 = 20\\%$."],
+      ] },
+    { page: "data", q: "Bir üniversite, öğrencilerin uyku süresini öğrenmek için sabah 8 dersine girenlere sormuş. (a) Ana kütleyi, örneklemi, parametreyi ve istatistiği yazın. (b) Sonuç ne yöne kayar, neden? (c) 200 kişilik daha iyi bir seçim yolu önerin.", q_en: "A university asked students attending the 8 a.m. lectures how long they sleep. (a) Write the population, the sample, the parameter and the statistic. (b) In which direction is the result shifted, and why? (c) Suggest a better way to choose 200 people.",
+      steps: [
+        ["(a) Ana kütle: bütün öğrenciler; örneklem: o derslerdeki yanıtlayanlar; $\\mu$: ortalama uyku; $\\bar x$: örneklemdekilerin ortalaması.", "(a) Population: all students; sample: those who answered in these lectures; $\\mu$: mean sleep; $\\bar x$: mean of the sample."],
+        ["(b) Büyük olasılıkla aşağı: erken dersi olanlar o gün erken kalkar.", "(b) Probably downwards: those with an early lecture got up early that day."],
+        ["Derse gelmeyip uyuyanlar hiç sorulmaz; bu da aynı yöne iter.", "Those who stayed in bed are not asked at all, which pushes the same way."],
+        ["(c) Kayıt listesinden rastgele 200 kişi (ya da sınıf düzeyine göre tabakalı), yanıt vermeyenlere yeniden ulaşmak.", "(c) 200 people at random from the register (or stratified by year), following up those who do not answer."],
+      ] },
+    { page: "likelihood", q: "$f(x; \\theta) = \\frac{x}{\\theta^2}e^{-x^2/(2\\theta^2)}$, $x \\gt 0$. (a) En çok olabilirlikle $\\hat\\theta^2$'yi türetin. (b) Veri 1, 2, 2, 3 için $\\hat\\theta$. (c) $E[X^2] = 2\\theta^2$ ise $\\hat\\theta^2$ yansız mı?", q_en: "$f(x; \\theta) = \\frac{x}{\\theta^2}e^{-x^2/(2\\theta^2)}$, $x \\gt 0$. (a) Derive $\\hat\\theta^2$ by maximum likelihood. (b) $\\hat\\theta$ for the data 1, 2, 2, 3. (c) If $E[X^2] = 2\\theta^2$, is $\\hat\\theta^2$ unbiased?",
+      steps: [
+        ["(a) $\\ln L = \\sum\\ln x_i - 2n\\ln\\theta - \\frac{\\sum x_i^2}{2\\theta^2}$.", "(a) $\\ln L = \\sum\\ln x_i - 2n\\ln\\theta - \\frac{\\sum x_i^2}{2\\theta^2}$."],
+        ["$-\\frac{2n}{\\theta} + \\frac{\\sum x_i^2}{\\theta^3} = 0 \\Rightarrow \\hat\\theta^2 = \\frac{\\sum x_i^2}{2n}$.", "$-\\frac{2n}{\\theta} + \\frac{\\sum x_i^2}{\\theta^3} = 0 \\Rightarrow \\hat\\theta^2 = \\frac{\\sum x_i^2}{2n}$."],
+        ["Türev artıdan eksiye geçer: tepe.", "The derivative goes from plus to minus: a peak."],
+        ["(b) $\\sum x_i^2 = 18$; $\\hat\\theta^2 = 2.25$, $\\hat\\theta = 1.5$.", "(b) $\\sum x_i^2 = 18$; $\\hat\\theta^2 = 2.25$, $\\hat\\theta = 1.5$."],
+        ["(c) $E[\\hat\\theta^2] = \\frac{n \\cdot 2\\theta^2}{2n} = \\theta^2$: yansız.", "(c) $E[\\hat\\theta^2] = \\frac{n \\cdot 2\\theta^2}{2n} = \\theta^2$: unbiased."],
+      ] },
+    { page: "unbiased", q: "$X_1, \\dots, X_n \\sim U(0, \\theta)$, $M = \\max X_i$. (a) $M$'nin yoğunluğunu bulun. (b) $E[M]$'yi hesaplayıp yansız bir tahmin edici kurun. (c) Bu tahmin edicinin tutarlı olduğunu gösterin ($\\operatorname{Var}(M) = \\frac{n\\theta^2}{(n+1)^2(n+2)}$).", q_en: "$X_1, \\dots, X_n \\sim U(0, \\theta)$, $M = \\max X_i$. (a) Find the density of $M$. (b) Compute $E[M]$ and build an unbiased estimator. (c) Show that this estimator is consistent ($\\operatorname{Var}(M) = \\frac{n\\theta^2}{(n+1)^2(n+2)}$).",
+      steps: [
+        ["(a) $F_M(m) = (m/\\theta)^n$, $f_M(m) = \\frac{n\\,m^{n-1}}{\\theta^n}$, $0 \\lt m \\lt \\theta$.", "(a) $F_M(m) = (m/\\theta)^n$, $f_M(m) = \\frac{n\\,m^{n-1}}{\\theta^n}$, $0 \\lt m \\lt \\theta$."],
+        ["(b) $E[M] = \\frac{n}{n+1}\\theta$; $T = \\frac{n+1}{n}M$.", "(b) $E[M] = \\frac{n}{n+1}\\theta$; $T = \\frac{n+1}{n}M$."],
+        ["(c) $E[T] = \\theta$; $\\operatorname{Var}(T) = \\frac{(n+1)^2}{n^2} \\cdot \\frac{n\\theta^2}{(n+1)^2(n+2)} = \\frac{\\theta^2}{n(n+2)}$.", "(c) $E[T] = \\theta$; $\\operatorname{Var}(T) = \\frac{(n+1)^2}{n^2} \\cdot \\frac{n\\theta^2}{(n+1)^2(n+2)} = \\frac{\\theta^2}{n(n+2)}$."],
+        ["Varyans 0'a gider, yanlılık yok: tutarlı.", "The variance goes to 0 and there is no bias: consistent."],
+      ] },
+    { page: "efficiency", q: "$X_i \\sim \\text{Poisson}(\\lambda)$. (a) Fisher bilgisini türetin. (b) $\\bar X$'in etkin olduğunu gösterin. (c) $T = \\frac{X_1 + X_2}{2}$'nin göreli etkinliği $n = 20$ için nedir ve ne anlama gelir?", q_en: "$X_i \\sim \\text{Poisson}(\\lambda)$. (a) Derive the Fisher information. (b) Show that $\\bar X$ is efficient. (c) What is the relative efficiency of $T = \\frac{X_1 + X_2}{2}$ for $n = 20$, and what does it mean?",
+      steps: [
+        ["(a) $\\ln f = -\\lambda + x\\ln\\lambda - \\ln x!$; ikinci türev $-\\frac{x}{\\lambda^2}$; $I = \\frac{E[X]}{\\lambda^2} = \\frac1\\lambda$.", "(a) $\\ln f = -\\lambda + x\\ln\\lambda - \\ln x!$; second derivative $-\\frac{x}{\\lambda^2}$; $I = \\frac{E[X]}{\\lambda^2} = \\frac1\\lambda$."],
+        ["(b) Sınır $\\frac{\\lambda}{n}$; $\\operatorname{Var}(\\bar X) = \\frac\\lambda n$ ve $\\bar X$ yansız: eşit.", "(b) The bound is $\\frac{\\lambda}{n}$; $\\operatorname{Var}(\\bar X) = \\frac\\lambda n$ and $\\bar X$ is unbiased: equal."],
+        ["(c) $\\frac{\\lambda/20}{\\lambda/2} = 0.1$.", "(c) $\\frac{\\lambda/20}{\\lambda/2} = 0.1$."],
+        ["Verinin %90'ı kullanılmadan atılıyor; aynı duyarlık için on kat gözlem gerekirdi.", "90% of the data are thrown away unused; the same precision would need ten times as many observations."],
+      ] },
+  ] },
+  final: { minutes: 120, open: [
+    { page: "interval-mean", q: "9 örnekte bir alaşımın sertliği: $\\bar x = 48.2$, $s = 1.5$. (a) Ortalama için %95 aralık ($t_{0.025, 8} = 2.306$). (b) $\\sigma^2$ için %95 aralık ($\\chi^2_{0.025, 8} = 17.53$, $\\chi^2_{0.975, 8} = 2.180$). (c) Hangi varsayımı yaptınız, hangisi ona daha duyarlıdır?", q_en: "The hardness of an alloy in 9 samples: $\\bar x = 48.2$, $s = 1.5$. (a) 95% interval for the mean ($t_{0.025, 8} = 2.306$). (b) 95% interval for $\\sigma^2$ ($\\chi^2_{0.025, 8} = 17.53$, $\\chi^2_{0.975, 8} = 2.180$). (c) Which assumption did you make, and which of the two is more sensitive to it?",
+      steps: [
+        ["(a) $48.2 \\pm 2.306 \\cdot 0.5 = 48.2 \\pm 1.15$: $47.05 \\lt \\mu \\lt 49.35$.", "(a) $48.2 \\pm 2.306 \\cdot 0.5 = 48.2 \\pm 1.15$: $47.05 \\lt \\mu \\lt 49.35$."],
+        ["(b) $8 \\cdot 2.25 = 18$; $\\frac{18}{17.53} = 1.03$, $\\frac{18}{2.180} = 8.26$.", "(b) $8 \\cdot 2.25 = 18$; $\\frac{18}{17.53} = 1.03$, $\\frac{18}{2.180} = 8.26$."],
+        ["(c) Normal ana kütle; ölçümler bağımsız.", "(c) A normal population; independent measurements."],
+        ["Varyans aralığı çok daha duyarlıdır; ortalamada $n$ büyüdükçe normallik önemini yitirir.", "The interval for the variance is far more sensitive; for the mean, normality matters less as $n$ grows."],
+      ] },
+    { page: "test-proportion", q: "Bir e-posta kampanyasında A başlığını alan 500 kişiden 60'ı, B başlığını alan 600 kişiden 96'sı tıkladı. (a) $\\alpha = 0.05$ ile fark var mı? (b) Fark için %95 aralık. (c) Yöneticiye iki cümlelik öneri.", q_en: "In an e-mail campaign 60 of 500 people clicked with subject A and 96 of 600 with subject B. (a) Is there a difference at $\\alpha = 0.05$? (b) 95% interval for the difference. (c) Two sentences of advice to the manager.",
+      steps: [
+        ["(a) $p_A = 0.12$, $p_B = 0.16$, ortak $p = 156/1100 = 0.1418$.", "(a) $p_A = 0.12$, $p_B = 0.16$, pooled $p = 156/1100 = 0.1418$."],
+        ["$z = \\frac{-0.04}{\\sqrt{0.1418 \\cdot 0.8582\\left(\\frac1{500} + \\frac1{600}\\right)}} = -1.89$; $|z| \\lt 1.96$: reddedilemez.", "$z = \\frac{-0.04}{\\sqrt{0.1418 \\cdot 0.8582\\left(\\frac1{500} + \\frac1{600}\\right)}} = -1.89$; $|z| \\lt 1.96$: not rejected."],
+        ["(b) Ortak oran kullanılmaz: $\\sqrt{\\frac{0.12 \\cdot 0.88}{500} + \\frac{0.16 \\cdot 0.84}{600}} = 0.0209$; $p_B - p_A$: $0.04 \\pm 0.041$.", "(b) No pooling: $\\sqrt{\\frac{0.12 \\cdot 0.88}{500} + \\frac{0.16 \\cdot 0.84}{600}} = 0.0209$; $p_B - p_A$: $0.04 \\pm 0.041$."],
+        ["(c) “B daha iyi görünüyor, ama fark şansla da açıklanabilir. B'nin bir maliyeti yoksa onu kullanıp denemeyi daha çok kişiyle sürdürün.”", "(c) “B looks better, but chance could also explain the difference. If B costs nothing extra, use it and go on testing with more people.”"],
+      ] },
+    { page: "test-paired", q: "Yedi kişinin bir ilaçtan önceki ve sonraki tansiyonu arasındaki farklar (önce − sonra): 8, 3, −1, 6, 5, 9, 5. (a) Uygun testi seçip $\\alpha = 0.05$ ile yapın ($t_{0.05, 6} = 1.943$). (b) Tip II hatanın burada ne demek olduğunu yazın. (c) Etkiyi ilaca bağlamak için deneyde ne eksik?", q_en: "Differences in the blood pressure of seven people before and after a drug (before − after): 8, 3, −1, 6, 5, 9, 5. (a) Choose the right test and do it at $\\alpha = 0.05$ ($t_{0.05, 6} = 1.943$). (b) Say what a type II error means here. (c) What is missing in the experiment for attributing the effect to the drug?",
+      steps: [
+        ["(a) Aynı kişiler: eşleştirilmiş $t$; $H_0: \\mu_D = 0$, $H_1: \\mu_D \\gt 0$.", "(a) The same people: paired $t$; $H_0: \\mu_D = 0$, $H_1: \\mu_D \\gt 0$."],
+        ["$\\bar d = 5$, kareler toplamı 66, $s_d = 3.317$.", "$\\bar d = 5$, sum of squares 66, $s_d = 3.317$."],
+        ["$t = \\frac{5}{3.317/\\sqrt 7} = 3.99 \\gt 1.943$: ret; tansiyon düşmüş.", "$t = \\frac{5}{3.317/\\sqrt 7} = 3.99 \\gt 1.943$: reject; blood pressure fell."],
+        ["(b) İlaç gerçekten düşürürken bunu gösterememek; yararlı bir ilaçtan vazgeçmek.", "(b) The drug really lowers it but the test does not show it; a useful drug is given up."],
+        ["(c) Etkisiz hap alan, rastgele seçilmiş bir karşılaştırma grubu.", "(c) A comparison group chosen at random that gets an inactive pill."],
+      ] },
+    { page: "regression", q: "$n = 8$, $\\sum x = 40$, $\\sum y = 96$, $\\sum xy = 552$, $\\sum x^2 = 242$, $\\sum y^2 = 1322$. (a) Doğruyu bulun. (b) $R^2$'yi bulup yorumlayın. (c) $\\beta_1 = 0$'ı sınayın ($t_{0.025, 6} = 2.447$). (d) $x = 6$ için öngörün.", q_en: "$n = 8$, $\\sum x = 40$, $\\sum y = 96$, $\\sum xy = 552$, $\\sum x^2 = 242$, $\\sum y^2 = 1322$. (a) Find the line. (b) Find and interpret $R^2$. (c) Test $\\beta_1 = 0$ ($t_{0.025, 6} = 2.447$). (d) Predict for $x = 6$.",
+      steps: [
+        ["(a) $S_{xy} = 552 - 480 = 72$, $S_{xx} = 242 - 200 = 42$; $b_1 = 1.714$, $b_0 = 12 - 1.714 \\cdot 5 = 3.43$.", "(a) $S_{xy} = 552 - 480 = 72$, $S_{xx} = 242 - 200 = 42$; $b_1 = 1.714$, $b_0 = 12 - 1.714 \\cdot 5 = 3.43$."],
+        ["(b) $S_{yy} = 1322 - 1152 = 170$; RKT $= 72^2/42 = 123.4$; $R^2 = 0.726$: $y$'deki değişimin %73'ü.", "(b) $S_{yy} = 1322 - 1152 = 170$; regression sum of squares $= 72^2/42 = 123.4$; $R^2 = 0.726$: 73% of the variation in $y$."],
+        ["(c) $s^2 = 46.57/6 = 7.76$; $\\operatorname{se} = \\sqrt{7.76/42} = 0.430$; $t = 3.99 \\gt 2.447$: ret.", "(c) $s^2 = 46.57/6 = 7.76$; $\\operatorname{se} = \\sqrt{7.76/42} = 0.430$; $t = 3.99 \\gt 2.447$: reject."],
+        ["(d) $\\hat y = 13.7$.", "(d) $\\hat y = 13.7$."],
+      ] },
+    { page: "test-two-means", q: "İki fabrikanın aynı parçadaki ömür ölçümleri: 1: $n = 8$, $\\bar x = 520$, $s = 40$; 2: $n = 25$, $\\bar x = 480$, $s = 15$. (a) Birleştirilmiş varyans kullanmak neden sakıncalı? (b) Welch istatistiğini hesaplayın ve $\\nu = 7$ ile karar verin ($t_{0.025, 7} = 2.365$). (c) Birleştirilmiş istatistiği de hesaplayıp farkı açıklayın.", q_en: "Life measurements of the same part from two factories: 1: $n = 8$, $\\bar x = 520$, $s = 40$; 2: $n = 25$, $\\bar x = 480$, $s = 15$. (a) Why is pooling the variances harmful? (b) Compute Welch's statistic and decide with $\\nu = 7$ ($t_{0.025, 7} = 2.365$). (c) Compute the pooled statistic too and explain the difference.",
+      steps: [
+        ["(a) Varyans oranı $\\frac{1600}{225} = 7.1$ ve örneklem büyüklükleri çok farklı.", "(a) The ratio of variances is $\\frac{1600}{225} = 7.1$ and the sample sizes are very different."],
+        ["(b) $\\sqrt{\\frac{1600}{8} + \\frac{225}{25}} = 14.46$; $t = 40/14.46 = 2.77 \\gt 2.365$: ret.", "(b) $\\sqrt{\\frac{1600}{8} + \\frac{225}{25}} = 14.46$; $t = 40/14.46 = 2.77 \\gt 2.365$: reject."],
+        ["(c) $s_p^2 = \\frac{7 \\cdot 1600 + 24 \\cdot 225}{31} = 535.5$; $t = \\frac{40}{23.14\\sqrt{\\frac18 + \\frac1{25}}} = 4.26$.", "(c) $s_p^2 = \\frac{7 \\cdot 1600 + 24 \\cdot 225}{31} = 535.5$; $t = \\frac{40}{23.14\\sqrt{\\frac18 + \\frac1{25}}} = 4.26$."],
+        ["Birleştirme, oynak küçük grubun belirsizliğini kalabalık grubunkinde eritip kanıtı abartır.", "Pooling melts the uncertainty of the small, variable group into that of the large one and exaggerates the evidence."],
+      ] },
+  ] },
+};

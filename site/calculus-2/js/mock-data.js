@@ -1,4 +1,5 @@
 // The two mock exams: twenty questions each, no calculator. The final leans on topics 24–37.
+import { OPEN } from "./mock-open.js";
 const both = (o) => o.map((s) => (Array.isArray(s) ? s : [s, s])), M = (s) => `\\(${s}\\)`;
 /** options: formulas (typeset) or [Turkish, English] */
 const Q = (page, q, q_en, options, answer, why, why_en) => ({ page, q, q_en, options: both(options.map((o) => (Array.isArray(o) ? o : M(o)))), answer, why, why_en });
@@ -51,3 +52,4 @@ export const EXAMS = {
     Q("spherical", "\\(z=\\sqrt{x^2+y^2}\\) konisi küresel koordinatta?", "The cone \\(z=\\sqrt{x^2+y^2}\\) in spherical coordinates?", ["\\rho = \\frac{\\pi}{4}", "\\theta = \\frac{\\pi}{4}", "\\varphi = \\frac{\\pi}{4}", "\\varphi = \\frac{\\pi}{2}"], 2, "ρ cos φ = ρ sin φ.", "ρ cos φ = ρ sin φ."),
   ] },
 };
+for (const name of Object.keys(EXAMS)) Object.assign(EXAMS[name], OPEN[name]);

@@ -44,7 +44,7 @@ function courseRow(course) {
 }
 
 document.body.prepend(h("a", { class: "skip-link", href: "#content" }, t("İçeriğe geç", "Skip to content")), header());
-$("#hub-search").replaceWith(h("button", { type: "button", class: "hub-search", onclick: () => openSearch(null), html: ICONS.search }, h("span", {}, t("Konu, terim ya da soru arayın", "Search topics, terms or questions")), h("kbd", { "aria-hidden": "true" }, "/")));
+$("#hub-search").replaceWith(h("button", { type: "button", class: "hub-search", onclick: (e) => openSearch(null, e.currentTarget), html: ICONS.search }, h("span", {}, t("Konu, terim ya da soru arayın", "Search topics, terms or questions")), h("kbd", { "aria-hidden": "true" }, "/")));
 continueList();
 $("#hub-courses").append(...COURSES.map(courseRow));
 $("main").append(h("footer", { class: "site-footer" },

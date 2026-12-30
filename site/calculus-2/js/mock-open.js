@@ -1,0 +1,81 @@
+// The open questions of the mock exams; every step of a solution is one point.
+export const OPEN = {
+  midterm: { minutes: 100, open: [
+    { page: "shells", q: "\\(y=4x-x^2\\) ile x ekseni arasındaki bölge veriliyor. Hacimleri bulun: (a) x ekseni, (b) y ekseni çevresinde döndürülünce. Her birinde hangi yöntemi neden seçtiğinizi yazın.", q_en: "The region lies between \\(y=4x-x^2\\) and the x axis. Find the volumes when it turns about (a) the x axis, (b) the y axis. Say which method you choose in each case and why.",
+      steps: [
+        ["Bölge çizilir, sınırlar 0 ve 4 bulunur.", "The region is sketched and the limits 0 and 4 are found."],
+        ["(a) Disk: \\(\\pi\\int_0^4(4x-x^2)^2dx\\).", "(a) Discs: \\(\\pi\\int_0^4(4x-x^2)^2dx\\)."],
+        ["\\(\\pi\\left(\\frac{1024}3-512+\\frac{1024}5\\right)=\\frac{512\\pi}{15}\\).", "\\(\\pi\\left(\\frac{1024}3-512+\\frac{1024}5\\right)=\\frac{512\\pi}{15}\\)."],
+        ["(b) Kabuk; çünkü halka için eğriyi x için çözmek gerekirdi: \\(2\\pi\\int_0^4x(4x-x^2)\\,dx\\).", "(b) Shells, because washers would need the curve solved for x: \\(2\\pi\\int_0^4x(4x-x^2)\\,dx\\)."],
+        ["\\(2\\pi\\left(\\frac{256}3-64\\right)=\\frac{128\\pi}3\\).", "\\(2\\pi\\left(\\frac{256}3-64\\right)=\\frac{128\\pi}3\\)."],
+      ] },
+    { page: "series-strategy", q: "Yakınsak mı, ıraksak mı? Testin adını ve koşullarını yazın: (a) \\(\\sum\\frac{n^2}{\\sqrt{n^6+4}}\\), (b) \\(\\sum\\frac{(-1)^n}{\\sqrt n+1}\\) (mutlak mı, şartlı mı?), (c) \\(\\sum\\frac{n!\\,2^n}{n^n}\\).", q_en: "Convergent or divergent? Name the test and its conditions: (a) \\(\\sum\\frac{n^2}{\\sqrt{n^6+4}}\\), (b) \\(\\sum\\frac{(-1)^n}{\\sqrt n+1}\\) (absolutely or conditionally?), (c) \\(\\sum\\frac{n!\\,2^n}{n^n}\\).",
+      steps: [
+        ["(a) Limit karşılaştırma, \\(b_n=\\frac1n\\), terimler pozitif, oranın limiti 1.", "(a) Limit comparison with \\(b_n=\\frac1n\\), positive terms, the ratio tends to 1."],
+        ["Harmonik seri ıraksar, öyleyse (a) ıraksar.", "The harmonic series diverges, so (a) diverges."],
+        ["(b) Mutlak: \\(\\frac1{\\sqrt n+1}\\), \\(\\frac1{\\sqrt n}\\) ile karşılaştırılınca ıraksar.", "(b) Absolute: \\(\\frac1{\\sqrt n+1}\\) diverges by comparison with \\(\\frac1{\\sqrt n}\\)."],
+        ["Alterne test: pozitif, azalan, sıfıra gider; yakınsar. Sonuç: şartlı yakınsak.", "Alternating test: positive, decreasing, tending to zero; it converges. Result: conditionally convergent."],
+        ["(c) Oran: \\(2\\left(\\frac n{n+1}\\right)^n\\to\\frac2e\\lt1\\), yakınsar.", "(c) Ratio: \\(2\\left(\\frac n{n+1}\\right)^n\\to\\frac2e\\lt1\\), convergent."],
+      ] },
+    { page: "power-series", q: "\\(\\displaystyle\\sum_{n=1}^{\\infty}\\frac{(2x-1)^n}{n\\,3^n}\\) serisinin yakınsaklık yarıçapını ve aralığını bulun; uçları inceleyin.", q_en: "Find the radius and the interval of convergence of \\(\\displaystyle\\sum_{n=1}^{\\infty}\\frac{(2x-1)^n}{n\\,3^n}\\); examine the end points.",
+      steps: [
+        ["Oran testi: \\(\\frac{\\lvert2x-1\\rvert}3\\lt1\\).", "Ratio test: \\(\\frac{\\lvert2x-1\\rvert}3\\lt1\\)."],
+        ["\\(\\left\\lvert x-\\frac12\\right\\rvert\\lt\\frac32\\): merkez ½, R = 3/2; 3 değil.", "\\(\\left\\lvert x-\\frac12\\right\\rvert\\lt\\frac32\\): centre ½, R = 3/2, not 3."],
+        ["x = 2: \\(\\sum\\frac1n\\) ıraksar.", "x = 2: \\(\\sum\\frac1n\\) diverges."],
+        ["x = −1: \\(\\sum\\frac{(-1)^n}n\\) yakınsar. Aralık \\(-1\\le x\\lt2\\).", "x = −1: \\(\\sum\\frac{(-1)^n}n\\) converges. The interval is \\(-1\\le x\\lt2\\)."],
+      ] },
+    { page: "taylor-uses", q: "(a) \\(\\cos(x^2)\\)'nin Maclaurin serisinin sıfırdan farklı ilk üç terimini yazın. (b) \\(\\int_0^1\\cos(x^2)\\,dx\\)'i hatası 0,001'den küçük olacak biçimde hesaplayın.", q_en: "(a) Write the first three non-zero terms of the Maclaurin series of \\(\\cos(x^2)\\). (b) Compute \\(\\int_0^1\\cos(x^2)\\,dx\\) with an error below 0.001.",
+      steps: [
+        ["(a) \\(1-\\frac{x^4}2+\\frac{x^8}{24}-\\dots\\); \\(\\cos u\\)'da u = x² konur.", "(a) \\(1-\\frac{x^4}2+\\frac{x^8}{24}-\\dots\\), from u = x² in \\(\\cos u\\)."],
+        ["(b) Terim terim integral: \\(1-\\frac1{10}+\\frac1{216}-\\frac1{9360}+\\dots\\).", "(b) Term by term: \\(1-\\frac1{10}+\\frac1{216}-\\frac1{9360}+\\dots\\)."],
+        ["Alterne ve azalan; ilk atılan terim \\(\\frac1{9360}\\lt0.001\\) olduğundan üç terim yeter.", "Alternating and decreasing; the first omitted term \\(\\frac1{9360}\\lt0.001\\), so three terms are enough."],
+        ["Yaklaşık 0,9046.", "About 0.9046."],
+      ] },
+    { page: "polar-area", q: "\\(r=3\\sin\\theta\\) çemberinin içinde, \\(r=1+\\sin\\theta\\) kardioidinin dışında kalan bölgeyi çizin ve alanını bulun.", q_en: "Sketch the region inside the circle \\(r=3\\sin\\theta\\) and outside the cardioid \\(r=1+\\sin\\theta\\), and find its area.",
+      steps: [
+        ["Çizimde bölge y eksenine göre simetrik bir hilaldir.", "In the sketch the region is a crescent, symmetric about the y axis."],
+        ["Kesişme \\(\\sin\\theta=\\frac12\\): \\(\\theta=\\frac\\pi6,\\,\\frac{5\\pi}6\\).", "Intersection \\(\\sin\\theta=\\frac12\\): \\(\\theta=\\frac\\pi6,\\,\\frac{5\\pi}6\\)."],
+        ["\\(A=\\int_{\\pi/6}^{\\pi/2}\\left[9\\sin^2\\theta-(1+\\sin\\theta)^2\\right]d\\theta\\) (simetriyle iki kat, ½ ile sadeleşir).", "\\(A=\\int_{\\pi/6}^{\\pi/2}\\left[9\\sin^2\\theta-(1+\\sin\\theta)^2\\right]d\\theta\\) (twice by symmetry, which cancels the ½)."],
+        ["\\(\\int(3-4\\cos2\\theta-2\\sin\\theta)\\,d\\theta=\\left[3\\theta-2\\sin2\\theta+2\\cos\\theta\\right]_{\\pi/6}^{\\pi/2}=\\pi\\).", "\\(\\int(3-4\\cos2\\theta-2\\sin\\theta)\\,d\\theta=\\left[3\\theta-2\\sin2\\theta+2\\cos\\theta\\right]_{\\pi/6}^{\\pi/2}=\\pi\\)."],
+      ] },
+  ] },
+  final: { minutes: 110, open: [
+    { page: "gradient", q: "\\(f(x,y)=x^2y-2y^2\\), P(2, 1). (a) P'den (5, −3) noktasına doğru yönlü türevi bulun. (b) En hızlı artışın yönü ve hızı nedir? (c) P'den geçen seviye eğrisinin teğet doğrusunu yazın.", q_en: "\\(f(x,y)=x^2y-2y^2\\), P(2, 1). (a) Find the directional derivative from P towards the point (5, −3). (b) What are the direction and the rate of fastest increase? (c) Write the tangent line to the level curve through P.",
+      steps: [
+        ["\\(\\nabla f=\\langle2xy,\\,x^2-4y\\rangle\\), P'de \\(\\langle4,\\,0\\rangle\\).", "\\(\\nabla f=\\langle2xy,\\,x^2-4y\\rangle\\), at P \\(\\langle4,\\,0\\rangle\\)."],
+        ["(a) Fark vektörü \\(\\langle3,-4\\rangle\\), birim vektör \\(\\left\\langle\\frac35,-\\frac45\\right\\rangle\\).", "(a) The difference vector is \\(\\langle3,-4\\rangle\\), the unit vector \\(\\left\\langle\\frac35,-\\frac45\\right\\rangle\\)."],
+        ["Yönlü türev \\(\\frac{12}5\\).", "The directional derivative is \\(\\frac{12}5\\)."],
+        ["(b) Yön \\(\\langle1,\\,0\\rangle\\), hız 4.", "(b) Direction \\(\\langle1,\\,0\\rangle\\), rate 4."],
+        ["(c) Gradyana dik: \\(4(x-2)=0\\), yani x = 2 düşey doğrusu.", "(c) Perpendicular to the gradient: \\(4(x-2)=0\\), the vertical line x = 2."],
+      ] },
+    { page: "extrema-2d", q: "\\(f(x,y)=2x^3+3y^2-6xy\\) fonksiyonunun kritik noktalarını bulun, ikinci türev testiyle sınıflandırın.", q_en: "Find the critical points of \\(f(x,y)=2x^3+3y^2-6xy\\) and classify them with the second derivative test.",
+      steps: [
+        ["\\(f_x=6x^2-6y=0\\), \\(f_y=6y-6x=0\\).", "\\(f_x=6x^2-6y=0\\), \\(f_y=6y-6x=0\\)."],
+        ["y = x, \\(x^2=x\\): (0, 0) ve (1, 1). x = 0 çözümü kaybolmamış olmalı.", "y = x, \\(x^2=x\\): (0, 0) and (1, 1). The solution x = 0 must not be lost."],
+        ["\\(D=12x\\cdot6-36=72x-36\\).", "\\(D=12x\\cdot6-36=72x-36\\)."],
+        ["(0, 0): D = −36, eyer.", "(0, 0): D = −36, saddle."],
+        ["(1, 1): D = 36, \\(f_{xx}=12\\gt0\\), yerel minimum, f = −1.", "(1, 1): D = 36, \\(f_{xx}=12\\gt0\\), local minimum, f = −1."],
+      ] },
+    { page: "lagrange", q: "Yüzey alanı 54 cm² olan kapalı bir kare prizmanın (taban x × x, yükseklik h) hacmini en büyük yapan boyutları Lagrange çarpanlarıyla bulun.", q_en: "A closed box with a square base (x × x, height h) has surface area 54 cm². Find the dimensions with the largest volume using Lagrange multipliers.",
+      steps: [
+        ["\\(f=x^2h\\), \\(g=2x^2+4xh=54\\).", "\\(f=x^2h\\), \\(g=2x^2+4xh=54\\)."],
+        ["\\(2xh=\\lambda(4x+4h)\\), \\(x^2=\\lambda\\cdot4x\\).", "\\(2xh=\\lambda(4x+4h)\\), \\(x^2=\\lambda\\cdot4x\\)."],
+        ["İkinciden \\(\\lambda=\\frac x4\\) (x ≠ 0); birinciye konunca \\(2h=x+h\\), h = x.", "The second gives \\(\\lambda=\\frac x4\\) (x ≠ 0); in the first, \\(2h=x+h\\), so h = x."],
+        ["\\(6x^2=54\\): x = h = 3 cm, hacim 27 cm³.", "\\(6x^2=54\\): x = h = 3 cm, volume 27 cm³."],
+      ] },
+    { page: "regions", q: "\\(\\displaystyle\\int_0^1\\!\\int_{\\sqrt y}^{1}\\sqrt{x^3+1}\\,dx\\,dy\\) integralinin bölgesini çizin, sırayı değiştirip hesaplayın.", q_en: "Sketch the region of \\(\\displaystyle\\int_0^1\\!\\int_{\\sqrt y}^{1}\\sqrt{x^3+1}\\,dx\\,dy\\), change the order and evaluate.",
+      steps: [
+        ["Bölge: \\(y=x^2\\)'nin altında, x ekseninin üstünde, x = 1'in solunda.", "Region: below \\(y=x^2\\), above the x axis, left of x = 1."],
+        ["\\(\\int_0^1\\!\\int_0^{x^2}\\sqrt{x^3+1}\\,dy\\,dx\\).", "\\(\\int_0^1\\!\\int_0^{x^2}\\sqrt{x^3+1}\\,dy\\,dx\\)."],
+        ["\\(=\\int_0^1x^2\\sqrt{x^3+1}\\,dx\\).", "\\(=\\int_0^1x^2\\sqrt{x^3+1}\\,dx\\)."],
+        ["\\(\\frac29\\left(2\\sqrt2-1\\right)\\).", "\\(\\frac29\\left(2\\sqrt2-1\\right)\\)."],
+      ] },
+    { page: "cylindrical", q: "\\(z=\\sqrt{x^2+y^2}\\) konisi ile \\(z=6-x^2-y^2\\) paraboloidi arasında kalan cismi çizin ve hacmini bulun.", q_en: "Sketch the solid between the cone \\(z=\\sqrt{x^2+y^2}\\) and the paraboloid \\(z=6-x^2-y^2\\), and find its volume.",
+      steps: [
+        ["Kesişme \\(r=6-r^2\\): \\((r+3)(r-2)=0\\), r = 2.", "Intersection \\(r=6-r^2\\): \\((r+3)(r-2)=0\\), r = 2."],
+        ["Altta koni, üstte paraboloit; gölge \\(r\\le2\\) dairesi.", "The cone is below, the paraboloid above; the shadow is the disc \\(r\\le2\\)."],
+        ["\\(\\int_0^{2\\pi}\\!\\int_0^2\\!\\int_r^{6-r^2}r\\,dz\\,dr\\,d\\theta\\); hacim elemanındaki r yazılmış olmalı.", "\\(\\int_0^{2\\pi}\\!\\int_0^2\\!\\int_r^{6-r^2}r\\,dz\\,dr\\,d\\theta\\); the r of the volume element must be there."],
+        ["\\(2\\pi\\left(12-4-\\frac83\\right)=\\frac{32\\pi}3\\).", "\\(2\\pi\\left(12-4-\\frac83\\right)=\\frac{32\\pi}3\\)."],
+      ] },
+  ] },
+};

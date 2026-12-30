@@ -33,6 +33,19 @@ export default {
     await page.keyboard.press("Enter");
     await page.waitForURL(/(database-systems|machine-learning|graph-theory|parallel-computing)\//);
   },
+  async "the search opens where its box is and stays there while typing"(open) {
+    for (const size of [{ width: 1440, height: 850 }, { width: 390, height: 800 }]) {
+      const page = await open("index.html"); await page.setViewportSize(size);
+      const box = await page.locator(".hub-search").boundingBox(), dialog = page.locator(".search-dialog");
+      await page.locator(".hub-search").click();
+      for (const text of ["", "graf"]) {
+        await page.keyboard.type(text);
+        if (text) await page.locator(".search-item").first().waitFor();
+        const now = await dialog.boundingBox();
+        for (const side of ["x", "y", "width"]) assert.ok(Math.abs(now[side] - box[side]) <= 1, `${side}: ${box[side]} → ${now[side]} at ${size.width} px`);
+      }
+    }
+  },
   async "search inside a course ignores Turkish letters and starts with that course"(open) {
     const page = await open("machine-learning/index.html");
     await page.keyboard.press("/");

@@ -723,5 +723,88 @@ Q(x0) : ∧e2 3
 ⊥ : ∃e 1,3-8
 ]
 ¬∀x(P(x)→¬Q(x)) : ¬i 2-9`, [2, "¬i kutusu, içinde ∃e kutusu; ikisi de ⊥ ile biter.", "A ¬i box with an ∃e box inside; both end in ⊥."]),
+  // the solutions of the written questions
+  P("ask-both", "natural-deduction", `(p→q)∧(p→r) ⊢ p→q∧r
+(p→q)∧(p→r) : premise
+[
+p : assumption
+p→q : ∧e1 1
+q : →e 2,3
+p→r : ∧e2 1
+r : →e 2,5
+q∧r : ∧i 4,6
+]
+p→q∧r : →i 2-7`),
+  P("ask-two-ways", "negation", `p→q, r→s, p∨r ⊢ q∨s
+p→q : premise
+r→s : premise
+p∨r : premise
+[
+p : assumption
+q : →e 4,1
+q∨s : ∨i1 5
+]
+[
+r : assumption
+s : →e 7,2
+q∨s : ∨i2 8
+]
+q∨s : ∨e 3,4-6,7-9`),
+  P("ask-not-imp", "negation", `¬(p→q) ⊢ p∧¬q
+¬(p→q) : premise
+[
+¬p : assumption
+[
+p : assumption
+⊥ : ¬e 3,2
+q : ⊥e 4
+]
+p→q : →i 3-5
+⊥ : ¬e 6,1
+]
+p : RAA 2-7
+[
+q : assumption
+[
+p : assumption
+q : copy 9
+]
+p→q : →i 10-11
+⊥ : ¬e 12,1
+]
+¬q : ¬i 9-13
+p∧¬q : ∧i 8,14`),
+  P("ask-none", "quantifier-proofs", `∀x(P(x)→Q(x)), ∀x ¬Q(x) ⊢ ¬∃x P(x)
+∀x(P(x)→Q(x)) : premise
+∀x ¬Q(x) : premise
+[
+∃x P(x) : assumption
+[ x0
+P(x0) : assumption
+P(x0)→Q(x0) : ∀e 1
+Q(x0) : →e 4,5
+¬Q(x0) : ∀e 2
+⊥ : ¬e 6,7
+]
+⊥ : ∃e 3,4-8
+]
+¬∃x P(x) : ¬i 3-9`),
+  P("ask-split", "quantifier-proofs", `∃x(P(x)∨Q(x)) ⊢ ∃x P(x)∨∃x Q(x)
+∃x(P(x)∨Q(x)) : premise
+[ x0
+P(x0)∨Q(x0) : assumption
+[
+P(x0) : assumption
+∃x P(x) : ∃i 3
+∃x P(x)∨∃x Q(x) : ∨i1 4
+]
+[
+Q(x0) : assumption
+∃x Q(x) : ∃i 6
+∃x P(x)∨∃x Q(x) : ∨i2 7
+]
+∃x P(x)∨∃x Q(x) : ∨e 2,3-5,6-8
+]
+∃x P(x)∨∃x Q(x) : ∃e 1,2-9`),
 ];
 export const proofOf = (id) => PROOFS.find((p) => p.id === id);

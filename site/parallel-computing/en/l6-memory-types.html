@@ -925,6 +925,29 @@ float data[256];                             // host-side buffer
 cudaMemcpyToSymbol(constData, data, sizeof(data));   // copy before the kernel launch
 </pre>
 
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>The 32 threads of a warp read from shared memory with 32 banks: (a) <code>s[6*tid]</code>, (b) <code>s[tid*tid]</code>, (c) <code>t[tid][3]</code> in an array <code>float t[32][40]</code>. How many rounds does each take?</p>
+<div class="hint">
+<p>(a) gcd(6, 32) = 2 → 2 rounds. (b) tid² mod 32: odd tids give 1, 9, 17, 25, each for four threads (1, 15, 17, 31 → 1). Even ones give 0, 4 and 16: tid = 2, 6, 10, … (8 threads) → 4. Bank 4 has 8 different addresses → 8 rounds. (c) The stride is 40, gcd(40, 32) = 8 → 8 rounds. Widening the rows to 41 is enough: 41 is odd, and no conflict is left.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A 1000 × 600 float image is allocated with <code>cudaMallocPitch</code>, with the pitch rounded up to a multiple of 512. (a) What are the pitch, the unused bytes per row and the wasted share? (b) The byte offset of element (y = 2, x = 5)? (c) What happens with <code>p[y * pitch + x]</code> (p is a <code>float*</code>), and what is correct?</p>
+<div class="hint">
+<p>(a) A row has 4000 bytes → pitch 4096; 96 bytes, 2.3%. (b) 2·4096 + 5·4 = 8212. (c) The pitch is in bytes, but arithmetic on a <code>float*</code> multiplies by 4: for y = 2 it lands at byte 32,788, in row 8; from y = 150 on it leaves the array. Correct: <code>((float*)((char*)p + y * pitch))[x]</code>.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>A kernel needs a table of 64 floats. Three uses: (a) <code>T[k]</code> with the loop counter k, the same in all threads; (b) <code>T[data[i] % 64]</code>, random in every thread; (c) <code>T[threadIdx.x % 64]</code>. Constant or shared memory? Decide by the number of requests per warp.</p>
+<div class="hint">
+<p>(a) Constant: 32 threads, one address → 1 request, and no space or loading per block. (b) Constant memory needs as many requests as there are different addresses; 32 random picks from 64 values hit on average 64·(1 − (63/64)³²) ≈ 25 addresses → 25 requests. In shared memory the 64 values lie two to a bank, so at most 2 rounds: shared, at the price of loading the table once. (c) Shared: 32 different banks, 1 round; constant would need 32 requests.</p>
+</div>
+</div>
+
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="2">
   <p>In 32-bank shared memory a warp reads <code>s[2*threadIdx.x]</code> (<code>float s[64]</code>). What is the degree of the bank conflict?</p>

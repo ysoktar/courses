@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sparse matrix–vector products · Parallel Computing</title>
+<meta name="description" content="Sparse matrix–vector products: the CSR, ELL, COO and HYB formats; kernels with a thread per row and a warp per row; padding, divergence and coalescing.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+<script type="module" src="../js/pattern-widgets.js"></script>
+</head>
+<body data-page="sparse">
+<main><div class="content">
+
+<h1>Sparse matrix–vector products</h1>
+<p class="lead">In physics simulations, web graphs and recommender systems most matrix entries are zero. Storing the zeros of a matrix with a million rows but only 10 entries per row takes 4 TB, storing the entries takes 80 MB. Once the zeros are gone one question remains: in which order should the entries lie so that the threads of a GPU are kept busy?</p>
+<div class="callout goals">
+<ul>
+<li>Convert a small matrix to the CSR, ELL and COO formats.</li>
+<li>Compare the kernels "a thread per row" and "a warp per row" by access pattern and divergence.</li>
+<li>Choose a format from the row lengths and defend the choice with numbers.</li>
+</ul>
+</div>
+
+<h2>Three formats</h2>
+<table class="simple"><thead><tr><th>Format</th><th>Arrays</th><th>Idea</th></tr></thead><tbody>
+<tr><td>CSR</td><td><code>rowPtr</code> (rows + 1), <code>col</code>, <code>val</code> (nnz)</td><td>Rows end to end. Row r lies between <code>rowPtr[r]</code> and <code>rowPtr[r+1] − 1</code>.</td></tr>
+<tr><td>ELL</td><td><code>col</code>, <code>val</code> (rows × width)</td><td>Every row gets as many slots as the longest one; short rows are padded. Stored column by column.</td></tr>
+<tr><td>COO</td><td><code>row</code>, <code>col</code>, <code>val</code> (nnz)</td><td>Every entry carries its own row and column.</td></tr>
+</tbody></table>
+<div data-pattern="sparse"></div>
+<p>nnz is the number of non-zeros. <code>rowPtr</code> is nothing but the exclusive scan of the row lengths: it tells where every row starts (<a href="scan.html">A.1</a>).</p>
+
+<h2>CSR with one thread per row</h2>
+<pre class="code" data-run="spmv.cu" data-title="Thread r sums row r">
+dim3 block(BLOCK);
+dim3 perRow((rows + BLOCK - 1) / BLOCK);
+csrScalar&lt;&lt;&lt;perRow, block&gt;&gt;&gt;(d_ptr, d_col, d_val, d_x, d_y, rows);
+
+__global__ void csrScalar(const int* rowPtr, const int* col, const float* val, const float* x, float* y, int rows) {
+    int r = blockIdx.x * blockDim.x + threadIdx.x;
+    if (r &lt; rows) {
+        float sum = 0;
+        for (int k = rowPtr[r]; k &lt; rowPtr[r + 1]; k++) {
+            sum += val[k] * x[col[k]];
+        }
+        y[r] = sum;
+    }
+}
+</pre>
+<p>Short and correct, but with two flaws:</p>
+<ul>
+<li><strong>Poor coalescing:</strong> 32 threads that run together read <code>val[rowPtr[r]]</code>. With rows of 20 entries these addresses are 80 bytes apart: 32 threads ask for 32 separate segments and use one eighth of each.</li>
+<li><strong>Divergence:</strong> the loop runs as often as the row is long. A warp waits for its longest row. If 31 rows have 2 entries and one has 200, the warp makes 200 rounds.</li>
+</ul>
+
+<h2>CSR with one warp per row</h2>
+<pre class="code" data-run="spmv.cu" data-title="The 32 lanes share one row and add up with shuffles at the end">
+dim3 block(BLOCK);
+dim3 perWarp((rows + BLOCK / 32 - 1) / (BLOCK / 32));   // 8 rows per block
+csrVector&lt;&lt;&lt;perWarp, block&gt;&gt;&gt;(d_ptr, d_col, d_val, d_x, d_y, rows);
+
+__global__ void csrVector(const int* rowPtr, const int* col, const float* val, const float* x, float* y, int rows) {
+    int lane = threadIdx.x % 32;
+    int r = blockIdx.x * (blockDim.x / 32) + threadIdx.x / 32;   // row = warp number in the grid
+    if (r &lt; rows) {
+        float sum = 0;
+        for (int k = rowPtr[r] + lane; k &lt; rowPtr[r + 1]; k += 32) {
+            sum += val[k] * x[col[k]];
+        }
+        for (int d = 16; d &gt; 0; d /= 2) {
+            sum += __shfl_down_sync(FULL, sum, d);
+        }
+        if (lane == 0) {
+            y[r] = sum;
+        }
+    }
+}
+</pre>
+<p>Now neighbouring lanes read neighbouring entries: coalesced. Long rows are divided by 32. The price is paid for short rows: with 5 entries 27 of the 32 lanes are idle. That is why libraries also use in-between solutions with 2, 4, 8 or 16 lanes per row.</p>
+
+<h2>ELL: buying regularity with padding</h2>
+<p>In ELL the k-th entries of all rows stand side by side: <code>val[k·rows + r]</code>. One thread per row is used, and 32 threads read consecutive addresses. Coalesced and simple at once.</p>
+<pre class="code" data-run="spmv.cu" data-title="The ELL kernel">
+dim3 block(BLOCK);
+dim3 perRow((rows + BLOCK - 1) / BLOCK);
+ell&lt;&lt;&lt;perRow, block&gt;&gt;&gt;(d_ecol, d_eval, d_x, d_y, rows, width);
+
+__global__ void ell(const int* col, const float* val, const float* x, float* y, int rows, int width) {
+    int r = blockIdx.x * blockDim.x + threadIdx.x;
+    if (r &lt; rows) {
+        float sum = 0;
+        for (int k = 0; k &lt; width; k++) {
+            int c = col[k * rows + r];
+            if (c &gt;= 0) {                      // −1: padding
+                sum += val[k * rows + r] * x[c];
+            }
+        }
+        y[r] = sum;
+    }
+}
+</pre>
+<div class="callout gotcha" data-label="One long row spoils everything">
+<p>Take a million rows with 5 entries, except one with 10 000. ELL reserves 10 billion slots: 80 GB. The <strong>HYB</strong> format solves this: the first few entries of every row go to ELL, the rest to COO. For matrices that come from a grid (a stencil) all rows have the same length and ELL is perfect.</p>
+</div>
+
+<h2>The vector x and the real limit</h2>
+<p>Whatever the format, the reads of <code>x[col[k]]</code> are scattered: the column numbers decide. Every entry costs at least 8 bytes (4 val + 4 col) and gives only 2 operations. The intensity is at most 2/8 = 0.25 operations per byte. So SpMV is nearly always limited by memory bandwidth: at most 100 GFLOP/s on a GPU with 400 GB/s, even if the card can do 10 000 GFLOP/s.</p>
+
+<h2>Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Matrix (4 × 5): row 0: <code>0 3 0 0 1</code>, row 1: <code>0 0 0 0 0</code>, row 2: <code>2 0 0 7 4</code>, row 3: <code>0 0 5 0 0</code>. Write the CSR and the ELL arrays (use <code>×</code> for padding). How many slots does ELL waste?</p>
+<div class="hint">
+<p>CSR: <code>rowPtr = 0 2 2 5 6</code>, <code>col = 1 4 0 3 4 2</code>, <code>val = 3 1 2 7 4 5</code>. For the empty row <code>rowPtr[1] = rowPtr[2]</code>, and the loop does not run at all.</p>
+<p>ELL (width 3, column by column): <code>col = 1 × 0 2 | 4 × 3 × | × × 4 ×</code>, <code>val = 3 × 2 5 | 1 × 7 × | × × 4 ×</code>. 6 of the 12 slots are used, so 6 are wasted (50%).</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Of the 32 rows of a warp 24 have 4 entries and 8 have 12. (a) With a thread per row, how many rounds does the warp make and what share of the thread slots is busy? (b) How many rounds do the same 32 rows take in the warp-per-row kernel, and what share is busy? (c) Comment.</p>
+<div class="hint">
+<p>Entries: 24·4 + 8·12 = 192. (a) 12 rounds × 32 = 384 slots, 192/384 = 50%. (b) Every row is shorter than 32: 1 round per row, 32 warp rounds in all = 1024 slots, 192/1024 = 19%, plus 5 shuffles per row.</p>
+<p>(c) For short rows the warp-per-row kernel does not suffer from divergence but from idle lanes. It may still win when memory is the limit, because its reads coalesce. The in-between solution with 8 lanes per row would fit best here: 1 round for a row of 4, 2 rounds for a row of 12.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>Choose a format for three matrices and give reasons: (a) a 2D Laplace grid, 1 million rows, 5 entries per row; (b) a social network: most people have 10–50 links, a few have 1 million; (c) a matrix in which every row has 400–600 entries.</p>
+<div class="hint">
+<p>(a) ELL: equal rows, padding only at the boundary. Better still, the diagonals have fixed distances, so a stencil kernel needs no column numbers at all. (b) HYB, or COO with a segmented reduction: a few giant rows make ELL too large for memory and leave the thread-per-row kernel waiting for a single thread. (c) CSR with a warp per row: a row takes 13–19 rounds, most lanes are busy and the reads coalesce. ELL with around 20% padding would be acceptable too.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>This ELL loop gives correct results but is slower than CSR. The arrays are stored row by row: <code>val[r·width + k]</code>. Show the reason with the addresses of the first round of a warp and repair it (width = 16).</p>
+<pre class="code snippet">
+for (int k = 0; k &lt; width; k++)
+    sum += val[r * width + k] * x[col[r * width + k]];
+</pre>
+<div class="hint">
+<p>For k = 0 thread r reads byte <code>4·16·r</code> = 64r: 32 threads fall into 32 separate 32-byte segments, 1024 bytes are moved and 128 used (12.5%). Stored column by column (<code>val[k·rows + r]</code>) the same round reads the addresses 4r: 4 segments, 100%. The choice between AoS and SoA hides the same trap; on a CPU row by row is the good order, because one thread reads a row from end to end.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A matrix with 50 million entries, float values, int columns. Assume x comes from the cache and ignore <code>rowPtr</code> and y. The GPU has 800 GB/s. (a) What is the lower bound for one SpMV in ms? (b) To how many GFLOP/s does this correspond? (c) How many SpMVs equal moving the matrix over PCIe (25 GB/s), and what does this say about iterative solvers?</p>
+<div class="hint">
+<p>(a) 50·10⁶ × 8 bytes = 400 MB; 400 MB / 800 GB/s = 0.5 ms. (b) 10⁸ operations / 0.5 ms = 200 GFLOP/s. (c) 400 MB / 25 GB/s = 16 ms = 32 SpMVs. Going to the GPU for a single product is pointless. An iterative solver moves the matrix once and multiplies hundreds of times, so the copy hardly matters.</p>
+</div>
+</div>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="1">
+  <p>If <code>rowPtr = 0 3 3 7 8</code>, which statement is true?</p>
+  <ol>
+    <li data-why="Right: the lengths are 3, 0, 4, 1.">Row 1 is empty and the longest row has 4 entries</li>
+    <li data-why="The array is one longer than the number of rows: 4 rows.">The matrix has 5 rows</li>
+    <li data-why="The number of entries is the last value: 8.">The matrix has 21 non-zeros</li>
+    <li data-why="Row 3 is the single entry at place 7.">The entries of row 3 are at places 3 and 7</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="4">
+  <p>Why is ELL stored "column by column"?</p>
+  <ol>
+    <li data-why="The padding depends on the longest row, not on the order.">It reduces the padding</li>
+    <li data-why="They are still needed.">It makes the column numbers unnecessary</li>
+    <li data-why="They remain scattered.">It makes the accesses to x consecutive</li>
+    <li data-why="Right: in round k thread r reads k·rows + r.">The 32 threads of a round read consecutive addresses</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

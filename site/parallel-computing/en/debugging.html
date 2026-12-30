@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debugging and profiling · Parallel Computing</title>
+<meta name="description" content="Debugging and profiling CUDA code: testing with revealing sizes, compute-sanitizer (memcheck, racecheck, initcheck, synccheck), Nsight Systems and Nsight Compute.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+</head>
+<body data-page="debugging">
+<main><div class="content">
+
+<h1>Debugging and profiling</h1>
+<p class="lead">A parallel bug may behave differently in every run: right five times, wrong the sixth. Finding it by random changes is hard. This page has sizes that bring bugs out, tools that name them, and profilers that show where the time goes.</p>
+<div class="callout goals">
+<ul>
+<li>Say with which block and grid sizes to test a kernel, in which order, and what each size catches.</li>
+<li>Choose the right sanitizer tool from the symptom.</li>
+<li>Explain which questions Nsight Systems and Nsight Compute answer.</li>
+</ul>
+</div>
+
+<h2>First a trustworthy reference</h2>
+<p>Before writing the kernel, write a simple CPU function that does the same job, and always compare with it. It may be slow; it only has to be correct and readable. With small whole numbers as input no float rounding interferes, and any difference is a real bug (<a href="monte-carlo.html">A.6</a>).</p>
+
+<h2>Sizes that bring bugs out</h2>
+<table class="simple"><thead><tr><th>Size (block of 64 threads)</th><th>What does it test?</th></tr></thead><tbody>
+<tr><td>1 block, 1 warp (32 elements)</td><td>the basic logic; shuffles inside a warp</td></tr>
+<tr><td>1 block, 2 warps (64)</td><td>a missing <code>__syncthreads()</code>: warps advance at different speeds</td></tr>
+<tr><td>less than a block (50)</td><td>a missing check <code>i &lt; n</code></td></tr>
+<tr><td>2 blocks (128)</td><td>the <code>blockIdx</code> formula; assumptions about other blocks</td></tr>
+<tr><td>200</td><td>a size that does not divide: <code>ceil</code> for the number of blocks</td></tr>
+<tr><td>very large (10⁸)</td><td>int overflow, lack of memory, real speed</td></tr>
+</tbody></table>
+<p>If one warp is right and two are wrong, a barrier is missing. If it breaks with two blocks, the kernel assumes an order between blocks that does not exist. The size at which it breaks tells the kind of bug.</p>
+
+<h2>Three classic bugs</h2>
+<pre class="code" data-run="bugs.cu" data-title="A shared memory race and its repair">
+dim3 grid(blocks);
+dim3 block(BLOCK);
+reverseBroken&lt;&lt;&lt;grid, block&gt;&gt;&gt;(in, out);
+reverseFixed&lt;&lt;&lt;grid, block&gt;&gt;&gt;(in, out);
+
+__global__ void reverseBroken(const int* in, int* out) {
+    __shared__ int s[BLOCK];
+    int t = threadIdx.x;
+    int start = blockIdx.x * blockDim.x;
+    s[t] = in[start + t];
+    out[start + t] = s[blockDim.x - 1 - t];    // has the thread opposite written yet?
+}
+__global__ void reverseFixed(const int* in, int* out) {
+    __shared__ int s[BLOCK];
+    int t = threadIdx.x;
+    int start = blockIdx.x * blockDim.x;
+    s[t] = in[start + t];
+    __syncthreads();                           // everyone has written before anyone reads
+    out[start + t] = s[blockDim.x - 1 - t];
+}
+</pre>
+<p>The same file has two more: reading <code>in[i + 1]</code> at the last element (out of bounds), and using a counter from <code>cudaMalloc</code> without setting it to zero with <code>cudaMemset</code>. <code>cudaMalloc</code> does not clear memory; it may hold the remains of an earlier program.</p>
+
+<h2>compute-sanitizer names the bug</h2>
+<p>It ships with the CUDA Toolkit. Compile with <code>-g -lineinfo</code> and run the program under the tool; it reports file and line. The program becomes much slower, so use small sizes.</p>
+<table class="simple"><thead><tr><th>Command</th><th>Catches</th><th>Symptom</th></tr></thead><tbody>
+<tr><td><code>compute-sanitizer --tool memcheck ./prog</code></td><td>out-of-bounds and misaligned accesses</td><td>a crash, or another array gets corrupted</td></tr>
+<tr><td><code>--tool racecheck</code></td><td>shared memory races (write–write, read–write)</td><td>a different result in every run</td></tr>
+<tr><td><code>--tool initcheck</code></td><td>reads of device memory nobody has written</td><td>the first run is right, later ones are wrong</td></tr>
+<tr><td><code>--tool synccheck</code></td><td>a <code>__syncthreads()</code> that not all threads reach</td><td>the program hangs or misbehaves</td></tr>
+</tbody></table>
+<div class="callout gotcha" data-label="What racecheck does not see">
+<p>racecheck looks at <strong>shared</strong> memory. It does not report the race of <code>hist[b]++</code> in global memory. Look yourself for places where several threads write to global memory: there must be an atomic or a separate index for each thread. And no tool can tell you that the algorithm is wrong.</p>
+</div>
+<p>Small helpers: <code>if (blockIdx.x == 0 &amp;&amp; threadIdx.x == 3) printf(…)</code> inside a kernel follows a single thread. The environment variable <code>CUDA_LAUNCH_BLOCKING=1</code> makes every launch wait, so an error shows up right after the kernel that caused it. If this makes the problem disappear, look for a missing synchronisation.</p>
+
+<h2>Correct but slow: profiling</h2>
+<p>Measure, do not guess. There are two tools, and their order matters:</p>
+<ol>
+<li><strong>Nsight Systems</strong> (<code>nsys profile ./prog</code>): the timeline of the whole program. Copies, kernels, CPU work and the gaps between them. Its question: <strong>where does the time go?</strong></li>
+<li><strong>Nsight Compute</strong> (<code>ncu ./prog</code>): the details of a single kernel. Memory traffic, occupancy, active threads per warp. Its question: <strong>why is this kernel slow?</strong> Since the number of hardware counters is limited, it replays the kernel several times.</li>
+</ol>
+<p><code>nvprof</code> and <code>nvvp</code>, which older texts mention, were removed in CUDA 13; these two replace them.</p>
+<table class="simple"><thead><tr><th>Seen on the timeline</th><th>Likely cause</th></tr></thead><tbody>
+<tr><td>gaps between kernels</td><td>the host holds things up: needless synchronisation or CPU work</td></tr>
+<tr><td>a copy in every iteration</td><td>the data could have stayed on the GPU</td></tr>
+<tr><td>thousands of tiny kernels</td><td>launching costs more than the work; merge them</td></tr>
+<tr><td>copies and kernels never overlap</td><td>a single stream, or memory that is not pinned</td></tr>
+</tbody></table>
+
+<h2>Work these out</h2>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>A reduction kernel is being tested (block of 128). Results: n = 32 right, n = 128 sometimes wrong, n = 100 always wrong, n = 256 sometimes wrong. There are at least two separate bugs. What could they be, and with which tool do you prove it?</p>
+<div class="hint">
+<p><strong>"Sometimes wrong" and not visible with one warp:</strong> a missing <code>__syncthreads()</code> between warps. Proof: <code>racecheck</code>. <strong>n = 100 always wrong:</strong> the block is not full and the last 28 threads lack the check <code>i &lt; n</code>; garbage behind the array is added. Proof: <code>memcheck</code> (it reports an out-of-bounds read if exactly 100 elements were allocated), or <code>initcheck</code> if there was spare room.</p>
+<p>That n = 32 is right is suspicious too: 32 < 128, so the boundary bug should show; the garbage happened to be 0. Filling the array with −999 on purpose after allocating removes this kind of luck.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>This kernel hangs or gives nonsense for n = 1000 and a block of 256. Name the bug and the tool that finds it, and repair it.</p>
+<pre class="code snippet">
+int i = blockIdx.x * blockDim.x + threadIdx.x;
+if (i &lt; n) {
+    s[threadIdx.x] = in[i];
+    __syncthreads();
+    out[i] = s[threadIdx.x] + s[(threadIdx.x + 1) % blockDim.x];
+}
+</pre>
+<div class="hint">
+<p>In the last block the 24 threads with i ≥ 1000 (3·256 + 232 … 255) never reach <code>__syncthreads()</code>: undefined behaviour. <code>synccheck</code> finds it. Move the barrier out of the condition. This block also reads <code>s[232]</code>, which nobody filled; it needs a value too:</p>
+<pre class="code snippet">
+s[threadIdx.x] = (i &lt; n) ? in[i] : 0;
+__syncthreads();
+if (i &lt; n)
+    out[i] = s[threadIdx.x] + s[(threadIdx.x + 1) % blockDim.x];
+</pre>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>The <code>nsys</code> timeline shows a repeating pattern: 4 ms copy (in), 1 ms kernel, 4 ms copy (out), 3 ms gap. It repeats 200 times, and the kernel updates the same array each time. In the gap the host only checks <code>if (result &lt; eps)</code>, but scans the whole array to do so. Propose a new arrangement and estimate the time.</p>
+<div class="hint">
+<p>Now 200 × 12 = 2400 ms, with the kernel at only 8%. The array can stay on the GPU: one copy in, one copy out. The scan on the host becomes a max reduction on the GPU (say about 0.2 ms), and only one number returns. New time: 4 + 200 × (1 + 0.2) + 4 = 248 ms, about 10 times faster. Checking every 10th iteration cuts the reduction and the waiting to a tenth: ≈ 212 ms.</p>
+<p>Note that the kernel itself did not get any faster. Had we started with <code>ncu</code>, we would have worked for a gain of at most 8%.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a CPU function that checks the result of a histogram kernel. It should not just say "wrong" but also print the first differing bin and the total count. Why is the total useful as well?</p>
+<div class="hint">
+<pre class="code snippet">
+bool check(const unsigned char* data, int n, const unsigned* hist, int bins) {
+    std::vector&lt;unsigned&gt; want(bins, 0);
+    for (int i = 0; i &lt; n; i++) want[data[i] % bins]++;
+    unsigned long long sum = 0;
+    for (int b = 0; b &lt; bins; b++) sum += hist[b];
+    if (sum != (unsigned long long)n) printf("total %llu, expected %d\n", sum, n);
+    for (int b = 0; b &lt; bins; b++)
+        if (hist[b] != want[b]) {
+            printf("bin %d: %u, expected %u\n", b, hist[b], want[b]);
+            return false;
+        }
+    return true;
+}
+</pre>
+<p>The total separates the kinds of bugs. If it is smaller than n, increments were lost (a race). If it is larger, elements were counted twice or the histogram was not cleared. If the total is right but bins are wrong, the bin number is computed wrongly.</p>
+</div>
+</div>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="4">
+  <p>A program gives a different result in every run. The kernel only does <code>total[k]++</code> on a <strong>global</strong> array. <code>racecheck</code> reports nothing. What do you conclude?</p>
+  <ol>
+    <li data-why="There is a place the tool does not look at.">There is no race; suspect the hardware</li>
+    <li data-why="memcheck looks for out-of-bounds accesses."><code>memcheck</code> will find the race</li>
+    <li data-why="A barrier does not order simultaneous increments, let alone those of other blocks.">Add a <code>__syncthreads()</code></li>
+    <li data-why="Right.">racecheck looks at shared memory; make the global increment an <code>atomicAdd</code></li>
+  </ol>
+</div>
+<div class="quiz" data-answer="1">
+  <p>A program is slow and you do not know why. Which tool do you run first?</p>
+  <ol>
+    <li data-why="Right: first where, then why.">Nsight Systems: it shows whether the time goes into kernels, copies or gaps</li>
+    <li data-why="Detail helps only if you look at the right kernel.">Nsight Compute: it gives the most detail</li>
+    <li data-why="That is a tool for correctness, not speed.">compute-sanitizer</li>
+    <li data-why="The compiler does not remove copies or gaps.">None; compile with <code>-O3</code></li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

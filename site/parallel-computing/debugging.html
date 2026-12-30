@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hata ayıklama ve profil çıkarma · Paralel Hesaplama</title>
+<meta name="description" content="CUDA kodunda hata ayıklama ve profil çıkarma: grid boylarıyla sınama, compute-sanitizer (memcheck, racecheck, initcheck, synccheck), Nsight Systems ve Nsight Compute.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="debugging">
+<main><div class="content">
+
+<h1>Hata ayıklama ve profil çıkarma</h1>
+<p class="lead">Paralel bir hata her çalıştırmada başka davranabilir: beş kez doğru, altıncıda yanlış. Rastgele değişiklik yaparak onu bulmak zordur. Bu sayfada hatayı ortaya çıkaran boylar, hatayı adıyla söyleyen araçlar ve yavaşlığın yerini gösteren profil araçları var.</p>
+<div class="callout goals">
+<ul>
+<li>Bir kernel'i sırayla hangi blok ve grid boylarıyla sınayacağını ve her boyun neyi yakaladığını söylemek.</li>
+<li>Belirtiden yola çıkıp doğru sanitizer aracını seçmek.</li>
+<li>Nsight Systems ile Nsight Compute'un farklı sorulara cevap verdiğini açıklamak.</li>
+</ul>
+</div>
+
+<h2>Önce doğru referans</h2>
+<p>Kernel'i yazmadan önce aynı işi yapan basit bir CPU işlevi yazın ve sonuçları her zaman onunla karşılaştırın. İşlev yavaş olabilir; doğru ve okunur olması yeter. Girdiyi küçük tam sayılardan seçerseniz float yuvarlaması işe karışmaz ve fark, gerçek hata demektir (<a href="monte-carlo.html">A.6</a>).</p>
+
+<h2>Hatayı ortaya çıkaran boylar</h2>
+<table class="simple"><thead><tr><th>Boy (blok 64 thread)</th><th>Ne sınanıyor?</th></tr></thead><tbody>
+<tr><td>1 blok, 1 warp (32 eleman)</td><td>temel mantık; warp içi shuffle'lar</td></tr>
+<tr><td>1 blok, 2 warp (64)</td><td>eksik <code>__syncthreads()</code>: warp'lar farklı hızda ilerler</td></tr>
+<tr><td>bloktan az (50)</td><td>eksik <code>i &lt; n</code> denetimi</td></tr>
+<tr><td>2 blok (128)</td><td><code>blockIdx</code> formülü; bloklar arası varsayımlar</td></tr>
+<tr><td>200</td><td>bölünmeyen boy: <code>ceil</code> ile blok sayısı</td></tr>
+<tr><td>çok büyük (10⁸)</td><td>int taşması, bellek yetmemesi, gerçek hız</td></tr>
+</tbody></table>
+<p>Bir warp'ta doğru, iki warp'ta yanlışsa bariyer eksiktir. İki blokta bozuluyorsa kernel bloklar arasında olmayan bir sırayı varsayıyordur. Hangi boyda bozulduğu, hatanın türünü söyler.</p>
+
+<h2>Üç klasik hata</h2>
+<pre class="code" data-run="bugs.cu" data-title="Shared memory yarışı ve düzeltilmişi">
+dim3 grid(blocks);
+dim3 block(BLOCK);
+reverseBroken&lt;&lt;&lt;grid, block&gt;&gt;&gt;(in, out);
+reverseFixed&lt;&lt;&lt;grid, block&gt;&gt;&gt;(in, out);
+
+__global__ void reverseBroken(const int* in, int* out) {
+    __shared__ int s[BLOCK];
+    int t = threadIdx.x;
+    int start = blockIdx.x * blockDim.x;
+    s[t] = in[start + t];
+    out[start + t] = s[blockDim.x - 1 - t];    // karşımdaki yazmış mı?
+}
+__global__ void reverseFixed(const int* in, int* out) {
+    __shared__ int s[BLOCK];
+    int t = threadIdx.x;
+    int start = blockIdx.x * blockDim.x;
+    s[t] = in[start + t];
+    __syncthreads();                           // herkes yazmadan kimse okumaz
+    out[start + t] = s[blockDim.x - 1 - t];
+}
+</pre>
+<p>Aynı dosyada iki hata daha var: dizinin son elemanında <code>in[i + 1]</code> okumak (sınır dışı) ve <code>cudaMalloc</code> ile ayrılan sayacı <code>cudaMemset</code> ile sıfırlamadan kullanmak. <code>cudaMalloc</code> belleği temizlemez; eski bir programın artıkları durabilir.</p>
+
+<h2>compute-sanitizer: hatayı adıyla söyler</h2>
+<p>CUDA Toolkit ile gelir. Programı <code>-g -lineinfo</code> ile derleyip aracın altında çalıştırırsınız; dosya ve satır numarası verir. Program çok yavaşlar, bu yüzden küçük boylarla kullanın.</p>
+<table class="simple"><thead><tr><th>Komut</th><th>Yakaladığı</th><th>Belirti</th></tr></thead><tbody>
+<tr><td><code>compute-sanitizer --tool memcheck ./prog</code></td><td>sınır dışı ve hizasız erişim</td><td>çökme veya başka bir dizinin bozulması</td></tr>
+<tr><td><code>--tool racecheck</code></td><td>shared memory yarışları (yazma–yazma, okuma–yazma)</td><td>sonuç her çalıştırmada farklı</td></tr>
+<tr><td><code>--tool initcheck</code></td><td>yazılmamış device belleğini okuma</td><td>ilk çalıştırma doğru, sonrakiler yanlış</td></tr>
+<tr><td><code>--tool synccheck</code></td><td>bütün thread'lerin ulaşmadığı <code>__syncthreads()</code></td><td>program takılır veya bozulur</td></tr>
+</tbody></table>
+<div class="callout gotcha" data-label="racecheck'in görmediği">
+<p>racecheck <strong>shared</strong> memory'ye bakar. Global bellekteki <code>hist[b]++</code> yarışını bildirmez. Global belleğe birden çok thread'in yazdığı yerleri kendiniz arayın: orada ya atomik ya da bölüşülmüş indeks olmalı. Ayrıca hiçbir araç, algoritmanın yanlış olduğunu söyleyemez.</p>
+</div>
+<p>Küçük yardımcılar: kernel içinde <code>if (blockIdx.x == 0 &amp;&amp; threadIdx.x == 3) printf(…)</code> tek bir thread'i izler. Ortam değişkeni <code>CUDA_LAUNCH_BLOCKING=1</code> bütün başlatmaları bekletir; hata, onu yapan kernel'in hemen ardından görünür. Sorun bununla kayboluyorsa eksik bir senkronizasyon arayın.</p>
+
+<h2>Yavaş ama doğru: profil</h2>
+<p>Tahmin etmeyin, ölçün. İki araç var ve sıraları önemlidir:</p>
+<ol>
+<li><strong>Nsight Systems</strong> (<code>nsys profile ./prog</code>): bütün programın zaman çizgisi. Kopyalar, kernel'ler, CPU işi, aradaki boşluklar. Sorusu: <strong>zaman nerede geçiyor?</strong></li>
+<li><strong>Nsight Compute</strong> (<code>ncu ./prog</code>): tek bir kernel'in ayrıntısı. Bellek trafiği, doluluk (occupancy), warp başına etkin thread. Sorusu: <strong>bu kernel neden yavaş?</strong> Sayaç sayısı sınırlı olduğu için kernel'i birkaç kez yeniden oynatır.</li>
+</ol>
+<p>Eski kaynaklarda geçen <code>nvprof</code> ve <code>nvvp</code> CUDA 13 ile kaldırıldı; yerlerine bu ikisi geçti.</p>
+<table class="simple"><thead><tr><th>Zaman çizgisinde görünen</th><th>Olası neden</th></tr></thead><tbody>
+<tr><td>kernel'ler arasında boşluk</td><td>host bekletiyor: gereksiz senkronizasyon veya CPU işi</td></tr>
+<tr><td>her yinelemede kopya</td><td>veri GPU'da kalabilirdi</td></tr>
+<tr><td>binlerce kısacık kernel</td><td>başlatma maliyeti işin kendisinden büyük; birleştirin</td></tr>
+<tr><td>kopya ile kernel hiç üst üste gelmiyor</td><td>tek stream veya pinned olmayan bellek</td></tr>
+</tbody></table>
+
+<h2>Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>Bir reduction kernel'i sınanıyor (blok 128). Sonuçlar: n = 32 doğru, n = 128 bazen yanlış, n = 100 hep yanlış, n = 256 bazen yanlış. En az iki ayrı hata var. Neler olabilir, hangi araçla kanıtlarsınız?</p>
+<div class="hint">
+<p><strong>"Bazen yanlış" ve tek warp'ta görünmüyor:</strong> warp'lar arasında eksik <code>__syncthreads()</code>. Kanıt: <code>racecheck</code>. <strong>n = 100 hep yanlış:</strong> blok dolmuyor ve son 28 thread'in <code>i &lt; n</code> denetimi yok; dizinin sonrasındaki çöp toplanıyor. Kanıt: <code>memcheck</code> (dizi tam 100 elemanlık ayrıldıysa sınır dışı okuma der) veya fazladan yer ayrıldıysa <code>initcheck</code>.</p>
+<p>n = 32'nin doğru çıkması da kuşkuludur: 32 < 128 olduğu hâlde sınır hatası görünmüyorsa, okunan çöp rastlantıyla 0'dır. Bellek ayırdıktan sonra diziyi bilerek −999 ile doldurmak bu rastlantıyı ortadan kaldırır.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Aşağıdaki kernel n = 1000, blok 256 ile takılıyor veya saçma sonuç veriyor. Hatayı ve onu bulan aracı söyleyin, düzeltin.</p>
+<pre class="code snippet">
+int i = blockIdx.x * blockDim.x + threadIdx.x;
+if (i &lt; n) {
+    s[threadIdx.x] = in[i];
+    __syncthreads();
+    out[i] = s[threadIdx.x] + s[(threadIdx.x + 1) % blockDim.x];
+}
+</pre>
+<div class="hint">
+<p>Son blokta i ≥ 1000 olan 24 thread (3·256 + 232 … 255) <code>__syncthreads()</code>'e ulaşmıyor: tanımsız davranış. <code>synccheck</code> bulur. Bariyer koşulun dışına alınır. Ayrıca bu blokta doldurulmamış <code>s[232]</code> okunur; ona da bir değer verilmelidir:</p>
+<pre class="code snippet">
+s[threadIdx.x] = (i &lt; n) ? in[i] : 0;
+__syncthreads();
+if (i &lt; n)
+    out[i] = s[threadIdx.x] + s[(threadIdx.x + 1) % blockDim.x];
+</pre>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p><code>nsys</code> çizgisinde tekrarlanan desen: 4 ms kopya (gidiş), 1 ms kernel, 4 ms kopya (dönüş), 3 ms boşluk. Desen 200 kez yineleniyor ve kernel her seferinde aynı diziyi güncelliyor. Boşlukta host yalnız <code>if (sonuç &lt; eps)</code> denetimi yapıyor ama bunun için bütün diziyi tarıyor. Yeni bir düzen önerip süreyi tahmin edin.</p>
+<div class="hint">
+<p>Şimdi 200 × 12 = 2400 ms, kernel yalnız %8. Dizi GPU'da kalabilir: gidiş bir kez, dönüş bir kez. Host'taki tarama GPU'da bir max reduction olur (≈ 0,2 ms diyelim) ve host'a yalnız tek sayı gelir. Yeni süre: 4 + 200 × (1 + 0,2) + 4 = 248 ms, yaklaşık 10 kat. Denetimi 10 yinelemede bir yapmak reduction'ı ve beklemeyi de onda birine indirir: ≈ 212 ms.</p>
+<p>Dikkat: kernel'in kendisini hiç hızlandırmadık. Önce <code>ncu</code> ile kernel'e dalsaydık en çok %8'lik bir kazanç için çalışacaktık.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Bir histogram kernel'inin sonucunu denetleyen bir CPU işlevi yazın. Yalnız "yanlış" demesin; ilk farklı kutuyu ve toplam sayıyı da yazsın. Toplam neden ayrıca işe yarar?</p>
+<div class="hint">
+<pre class="code snippet">
+bool check(const unsigned char* data, int n, const unsigned* hist, int bins) {
+    std::vector&lt;unsigned&gt; want(bins, 0);
+    for (int i = 0; i &lt; n; i++) want[data[i] % bins]++;
+    unsigned long long sum = 0;
+    for (int b = 0; b &lt; bins; b++) sum += hist[b];
+    if (sum != (unsigned long long)n) printf("total %llu, expected %d\n", sum, n);
+    for (int b = 0; b &lt; bins; b++)
+        if (hist[b] != want[b]) {
+            printf("bin %d: %u, expected %u\n", b, hist[b], want[b]);
+            return false;
+        }
+    return true;
+}
+</pre>
+<p>Toplam hatanın türünü ayırır. Toplam n'den küçükse artışlar kaybolmuştur (yarış). Büyükse elemanlar iki kez sayılmış veya histogram sıfırlanmamıştır. Toplam doğru, kutular yanlışsa kutu numarası yanlış hesaplanmıştır.</p>
+</div>
+</div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="4">
+  <p>Program her çalıştırmada farklı sonuç veriyor. Kernel yalnız <strong>global</strong> bir diziye <code>total[k]++</code> yazıyor. <code>racecheck</code> temiz. Ne yaparsınız?</p>
+  <ol>
+    <li data-why="Aracın bakmadığı bir yer var.">Yarış yoktur, donanımdan kuşkulanırım</li>
+    <li data-why="memcheck sınır dışı erişime bakar."><code>memcheck</code> yarışı bulur</li>
+    <li data-why="Bariyer, bloklar arasındaki ve aynı andaki artışları sıraya koymaz."><code>__syncthreads()</code> eklerim</li>
+    <li data-why="Doğru.">racecheck shared memory'ye bakar; global artışı <code>atomicAdd</code> yaparım</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="1">
+  <p>Program yavaş ve nedenini bilmiyorsunuz. İlk hangi aracı çalıştırırsınız?</p>
+  <ol>
+    <li data-why="Doğru: önce nerede, sonra neden.">Nsight Systems: zamanın kernel'de mi, kopyada mı, boşlukta mı geçtiğini gösterir</li>
+    <li data-why="Ayrıntı, doğru kernel'e bakıyorsanız işe yarar.">Nsight Compute: en ayrıntılısı odur</li>
+    <li data-why="O, hız değil doğruluk aracıdır.">compute-sanitizer</li>
+    <li data-why="Kopya veya boşluk sorununu derleyici çözmez.">Hiçbiri; <code>-O3</code> ile derlerim</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

@@ -155,6 +155,23 @@ __global__ void tour(const float* in, float* out, int n, int k)
 </div>
 <p>Mimari listesi (2023 itibarıyla ~20 tür): Tesla (1.0, 1.1), Fermi (2.0, 2.1), Kepler (3.0, 3.5, 3.7), Maxwell (5.0, 5.2, 5.3), Pascal (6.0, 6.1, 6.2), Volta (7.0, 7.2), Turing (7.5), Ampere (8.0, 8.6, 8.7), Lovelace (8.9). Bellek davranışları cihaza bağlı: her zaman kullandığınız cihazın özelliklerini bilin.</p>
 
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Bir kernel her pikseli 7 × 7'lik bir ağırlık tablosuyla çarpıp topluyor. Şu veriler için bellek türü seçip gerekçe yazın: (a) görüntünün kendisi, (b) 49 ağırlık, (c) bloğun paylaştığı görüntü parçası, (d) biriken toplam, (e) <code>float recent[k]</code> (k çalışma sırasında belli olan, thread'e özel tampon).</p>
+<div class="hint">
+<p>(a) Global: büyük, host'tan gelir. (b) Constant: salt okunur ve döngünün k. adımında warp'ın bütün thread'leri aynı ağırlığı okur (yayın). (c) Shared: komşu thread'ler aynı pikselleri defalarca okur. (d) Register: thread'e özel, küçük. (e) Derleyici onu local memory'ye koyar; adı "local" ama DRAM'dedir, yavaştır. Küçük ve sabit boylu yapıp döngüyü açmak register'da kalmasını sağlar.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Bir SM: 65 536 register (32 bit), 128 KB shared memory, en çok 2048 thread ve 32 blok. Kernel: 256 thread'lik blok, thread başına 40 register, blok başına 20 KB shared. (a) Her sınır kaç blok verir? (b) SM'de kaç thread bulunur, doluluk yüzde kaç? (c) Doluluğu artırmak için hangi sayıyı değiştirirsiniz?</p>
+<div class="hint">
+<p>(a) Register: 65 536/(256·40) = 6,4 → 6. Shared: 128/20 = 6,4 → 6. Thread: 2048/256 = 8. Blok: 32. (b) En küçük 6 → 1536 thread, %75. (c) İki sınır birden 6 veriyor; yalnız birini gevşetmek yetmez. 8 blok için hem register ≤ 32 hem shared ≤ 16 KB olmalı.</p>
+<p>%75 doluluk kötü olmak zorunda değil: amaç bekleyişi doldurmaya yetecek warp'tır. Ölçmeden küçültmeye uğraşmayın.</p>
+</div>
+</div>
+
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="1">
   <p>Bir kernel'de <code>int i = blockIdx.x * blockDim.x + threadIdx.x;</code> ile tanımlanan <code>i</code> normalde nerede durur?</p>

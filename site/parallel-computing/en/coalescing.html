@@ -287,6 +287,22 @@ stride graph:  useful fraction = 128 B / (32 · segments)
 <p><strong>Exercise.</strong> <code>offsetCopy</code> on a <code>double</code> array on a GPU with 32 B segments: (a) which offsets are fast? (b) How many segments does a shifted warp move, and how much more traffic is that? (c) At which stride does the <code>strideCopy</code> graph reach its floor, and what is the floor?</p>
 <div class="hint"><p>(a) 32/8 = 4 ⇒ offsets 0, 4, 8, … (b) the warp wants 32 · 8 = 256 B: 8 segments aligned, 9 shifted ⇒ 12.5% more. (c) s ≥ 4 ⇒ a separate segment per thread: 32 segments = 1024 B moved, 256 B used ⇒ 25% floor.</p></div>
 
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>The threads of a warp read <code>a[tid + 3]</code> (float, a aligned to 32 bytes). (a) How many segments arrive and how many bytes are useful? (b) If the kernel scans the whole array with <code>a[i + 3]</code>, is the waste really that large? (c) Find segments and efficiency for <code>a[4*tid]</code>, <code>char c[tid]</code> and <code>double d[tid]</code>.</p>
+<div class="hint">
+<p>(a) From byte 12 to byte 140: segments 0–4, 5 segments = 160 bytes, 128 useful: 80%. (b) No: the neighbouring warp may find the shared segment in L2, so DRAM traffic hardly grows. (c) <code>a[4*tid]</code>: spread over 512 bytes, 16 segments, 128/512 = 25%. char: 32 bytes, 1 segment, 100%. double: 256 bytes, 8 segments, 100%.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>A colour image is stored as <code>r g b r g b …</code> (float). The kernel reads only the <code>r</code> channel: <code>img[3*i]</code>. Find the efficiency. What do you do if you may change the layout? And if you may not, but need all three channels, is there still a problem?</p>
+<div class="hint">
+<p>The warp spreads over 3·31 + 1 = 94 floats: 376 bytes → 12 segments = 384 bytes, 128 useful: 33%. If you may change the layout, use SoA: <code>r[N], g[N], b[N]</code>; reading a channel takes 4 segments, 100%. If all three channels are needed, the same 12 segments are used completely (384 bytes wanted, 384 delivered): no problem. The layout alone does not decide the efficiency, but the layout together with <strong>which fields are read</strong>.</p>
+</div>
+</div>
+
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="2">
   <p>A warp reads <code>a[threadIdx.x + 1]</code> from a 128 B-aligned <code>float</code> array. How many 128 B segments are touched?</p>

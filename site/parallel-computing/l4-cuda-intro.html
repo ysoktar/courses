@@ -117,6 +117,30 @@ __global__ void uniform(float* a) {
   </tbody>
 </table>
 
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Bir warp şu kodu çalıştırıyor: <code>if (x &gt; 0) A; else B; C;</code>. A 20, B 30, C 10 çevrim. (a) 32 thread'in hepsinde x > 0 ise, (b) 31'inde x > 0, birinde değilse, (c) yarı yarıya ise warp kaç çevrim harcar? Her durumda lane'lerin yüzde kaçı işe yarar?</p>
+<div class="hint">
+<p>(a) 20 + 10 = 30, %100. (b) 20 + 30 + 10 = 60; yararlı lane-çevrim 31·20 + 1·30 + 32·10 = 970, toplam 32·60 = 1920: %51. (c) Yine 60; yararlı 16·20 + 16·30 + 320 = 1120: %58.</p>
+<p>Tek bir thread'in sapması süreyi iki katına çıkarıyor: süre, kaç thread'in değil <strong>kaç ayrı yolun</strong> seçildiğine bağlıdır.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Şu işleri "GPU'ya uygun", "yalnız bir bölümü uygun", "uygun değil" diye ayırın ve nedenini yazın: (a) 4K videoda her pikselin parlaklığını değiştirmek; (b) bir bağlı listede 1000. düğümü bulmak; (c) 1 milyon hastanın her biri için aynı risk formülü; (d) ZIP açmak; (e) bir web sunucusunun istek beklemesi.</p>
+<div class="hint">
+<p>(a) Uygun: aynı işlem, bağımsız pikseller; ama piksel başına iş az olduğundan veri zaten GPU'daysa değer. (b) Uygun değil: her adım öncekinin sonucunu bekler. (c) Uygun: tam veri paralelliği. (d) Bir bölümü: tek akışta her sembol öncekine bağlıdır, fakat bağımsız sıkıştırılmış bloklar paralel açılabilir. (e) Uygun değil: süre hesapla değil beklemekle geçiyor.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Bir SM'de 4 warp var; her warp 1 çevrim hesap yapıp 100 çevrim bellek bekliyor ve bunu yineliyor. (a) SM'nin hesap birimleri zamanın yüzde kaçında çalışır? (b) %100'e yaklaşmak için kaç warp gerekir? (c) CPU aynı sorunu nasıl çözer, neden GPU öyle yapmaz?</p>
+<div class="hint">
+<p>(a) 4/101 ≈ %4. (b) Yaklaşık 101 warp; her çevrimde hazır bir warp bulunur. Gerçekte bir SM'de en çok 32–64 warp tutulur, bu yüzden bellek başına daha çok hesap da gerekir. (c) CPU beklemeyi büyük önbellek ve tahminle <strong>kısaltır</strong>; bu, yonga alanının çoğunu yer. GPU alanı ALU'lara verir ve beklemeyi başka warp'larla <strong>doldurur</strong>. Bedeli: yeterince çok bağımsız thread bulmak programcının işidir.</p>
+</div>
+</div>
+
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="3">
   <p>Bir warp'ın yarısı <code>if</code>, yarısı <code>else</code> koluna giriyor. Süre ne olur?</p>

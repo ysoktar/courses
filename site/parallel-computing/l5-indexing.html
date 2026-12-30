@@ -245,6 +245,43 @@ W = 1000, bx = 16: (1000 + 15) / 16 = 63 blok (62,5 → 63);  1000 / 16 = 62 ols
 <figcaption>Warp 0 bellek beklerken SM boş durmaz, hazır olan warp 1'i çalıştırır; warp'lar arası geçiş bedavadır (her warp'ın register'ları SM'de hazır durur). Alttaki şerit hiç boşalmıyorsa gecikme gizlenmiştir. Bunun için SM'de yeterince warp olmalı; occupancy'nin önemi bu.</figcaption>
 </figure>
 
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>1920 × 1080 bir görüntü 32 × 16'lık bloklarla işleniyor. (a) Grid boyutları? (b) Kaç thread başlar, kaçının pikseli yoktur? (c) (1000, 500) pikselini (sütun, satır) hangi blok ve hangi thread işler?</p>
+<div class="hint">
+<p>(a) x: 1920/32 = 60; y: (1080 + 15)/16 = 68. (b) 60·68·512 = 2 088 960 thread, 2 073 600 piksel; 15 360 thread boşta (son 8 satır). (c) blockIdx = (1000/32, 500/16) = (31, 31); threadIdx = (1000 − 992, 500 − 496) = (8, 4).</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Bir diziyi ters çeviren kernel yazın: <code>out[n − 1 − i] = in[i]</code>. Bariyer gerekir mi? Aynı işi <strong>yerinde</strong> (tek dizi) yapmak için ne değişmeli?</p>
+<div class="hint">
+<pre class="code snippet">
+__global__ void reverse(const int* in, int* out, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) out[n - 1 - i] = in[i];
+}
+__global__ void reverseInPlace(int* a, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n / 2) {                 // çiftin yalnız sol elemanı çalışır
+        int t = a[i];
+        a[i] = a[n - 1 - i];
+        a[n - 1 - i] = t;
+    }
+}
+</pre>
+<p>İlkinde bariyer gerekmez: kimse başkasının yazdığını okumaz. Yerinde sürümde n thread'in hepsi çalışsa her çifti iki thread birden değiştirir ve yarış olurdu. Yarısı çalışınca her thread kendi çiftinin iki elemanına tek başına sahiptir; yine bariyer gerekmez. Bariyer eklemek değil, <strong>sahipliği</strong> ayırmak çözdü.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>Aşağıdaki üç <code>__syncthreads()</code> kullanımından hangileri doğrudur? (a) <code>if (threadIdx.x &lt; 128) __syncthreads();</code> (b) <code>if (n &gt; 1000) __syncthreads();</code> (n kernel parametresi) (c) <code>for (d = blockDim.x/2; d &gt; 0; d /= 2) { …; __syncthreads(); }</code></p>
+<div class="hint">
+<p>(a) Yanlış: koşul thread'e göre değişir, 128 ve sonrası bariyere gelmez; tanımsız davranış. (b) Doğru: n herkes için aynıdır, ya hepsi gelir ya hiçbiri. (c) Doğru: d bütün thread'lerde aynı değerleri alır, herkes aynı sayıda tur atar. Döngü sınırı thread'in verisine bağlı olsaydı yanlış olurdu.</p>
+</div>
+</div>
+
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="3">
   <p><code>&lt;&lt;&lt;(3,3),(8,32)&gt;&gt;&gt;</code> başlatmasında blok (2,1)'deki <code>threadIdx = (5,10)</code> thread'inin sütunu (x) ve satırı (y) nedir?</p>

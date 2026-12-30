@@ -250,6 +250,31 @@
 </ol>
 <p>Aynı akıl yürütme matris çarpımında da var: bir çıktı elemanı = bir görev, gruplama = blok/karo, iletişimi azaltma = shared memory ile tiling (L5).</p>
 
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>N parçacıklı bir benzetimde her parçacığın üzerindeki kuvvet, öteki bütün parçacıklardan hesaplanıyor (N = 100 000, 64 işlemci, dağıtık bellek). PCAM'ın dört adımını yazın ve bir işlemcinin adım başına kaç konum aldığını bulun.</p>
+<div class="hint">
+<p><strong>Partitioning:</strong> görev (i, j) çifti veya "i'nin toplam kuvveti"; ikincisi N görev verir ve toplama yarışını önler. <strong>Communication:</strong> her görev bütün konumları okur: herkes herkesle. <strong>Agglomeration:</strong> parçacıkları 64 gruba ayır, yaklaşık 1563'er; bir gruptaki görevler alınan konumları paylaşır. <strong>Mapping:</strong> her işlemciye bir grup; iş eşit (herkes N kuvvet teriminin aynı sayısını hesaplar).</p>
+<p>İşlemci her adımda 100 000 − 1563 ≈ 98 400 konum alır. Hesap işlemci başına N²/64 ≈ 1,6·10⁸ terim olduğundan iletişim yine de küçük kalır: iş N², veri N ile büyür.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>1024 × 1024 görüntüye 3 × 3 filtre uygulanıyor, 16 işlemci var. (a) 16 yatay şerit ve (b) 4 × 4 = 16 kare karo için, ortadaki bir işlemcinin dışarıdan aldığı piksel sayısını bulun. (c) Hangisi daha az veri taşır, şerit yine de ne zaman iyi olabilir?</p>
+<div class="hint">
+<p>(a) Şerit 64 × 1024: üstten ve altten birer satır, 2 · 1024 = 2048 piksel. (b) Karo 256 × 256: çevresi 258² − 256² = 1028 piksel (dört kenar + dört köşe).</p>
+<p>(c) Kare yarı veriyi taşır. Ama şeritte 2 komşu ve 2 mesaj, karede 8 komşu ve 8 mesaj var; yan kenarlar bellekte ardışık da değildir. Mesaj gecikmesi büyük, görüntü küçükse şerit kazanır.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bir ekip 8 çekirdekli makinede 1 milyon elemanlık diziyi topluyor: her eleman için bir görev (thread) açıp ortak toplama kilitle ekliyor. Program seri sürümden 200 kat yavaş. Hangi PCAM adımı atlanmış? Düzeltilmiş tasarımda kaç görev ve kaç kilit işlemi olur?</p>
+<div class="hint">
+<p>Agglomeration atlanmış: bir toplama 1 ns bile sürmezken thread açmak ve kilit almak binlerce kat pahalı. 8 (veya yük dengesi için 80) parça yapın; her görev 125 000 elemanı <strong>yerel</strong> değişkende toplasın, sonda bir kez kilitle eklesin: 8 görev, 8 kilit işlemi. 1 milyon kilit yerine 8.</p>
+</div>
+</div>
+
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="3">
   <p>PCAM'ın hangi adımında küçük görevler, iletişimi azaltmak için daha büyük görevlerde toplanır?</p>

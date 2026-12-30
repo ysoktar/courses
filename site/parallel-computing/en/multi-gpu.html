@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Several GPUs, a new application · Parallel Computing</title>
+<meta name="description" content="Several GPUs: dividing the work, cudaSetDevice and streams, halo exchange and scaling, NVLink, MPI and NCCL; a route for porting a new application to the GPU.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+</head>
+<body data-page="multi-gpu">
+<main><div class="content">
+
+<h1>Several GPUs, a new application</h1>
+<p class="lead">When the memory or the speed of one GPU is not enough, the work is divided among several. The ideas are familiar: partitioning and communication as in PCAM, only now the "processor" is a whole GPU. The second half of the page puts the course together: when a new problem lands on your desk, where do you start?</p>
+<div class="callout goals">
+<ul>
+<li>Divide an array evenly among GPUs and run them all at once.</li>
+<li>Compute up to how many GPUs a computation with halo exchange scales.</li>
+<li>Write a plan for partitioning, memory and testing for a new application.</li>
+</ul>
+</div>
+
+<h2>Several GPUs in one machine</h2>
+<p>After <code>cudaSetDevice(g)</code> the calls to <code>cudaMalloc</code>, streams and kernels go to GPU number g. Every GPU has its own memory. For them to run at the same time nothing in the first loop may wait:</p>
+<pre class="code" data-run="multi_gpu.cu" data-title="The loop that hands out the work: one stream per GPU, no call that waits">
+for (int g = 0; g &lt; gpus; g++) {
+    int m = start[g + 1] - start[g];
+    cudaSetDevice(g);                                 // the calls below go to GPU g
+    cudaMalloc((void**)&amp;d[g], m * sizeof(float));
+    cudaStreamCreate(&amp;stream[g]);
+    cudaMemcpyAsync(d[g], h + start[g], m * sizeof(float), cudaMemcpyHostToDevice, stream[g]);
+    dim3 grid((m + BLOCK - 1) / BLOCK);
+    dim3 block(BLOCK);
+    squareKernel&lt;&lt;&lt;grid, block, 0, stream[g]&gt;&gt;&gt;(d[g], m);
+    cudaMemcpyAsync(h + start[g], d[g], m * sizeof(float), cudaMemcpyDeviceToHost, stream[g]);
+}
+for (int g = 0; g &lt; gpus; g++) {
+    cudaSetDevice(g);
+    cudaStreamSynchronize(stream[g]);
+    cudaStreamDestroy(stream[g]);
+    cudaFree(d[g]);
+}
+</pre>
+<p>The boundaries of the parts are <code>start[g] = n·g / gpus</code>, so the parts differ by at most one element. Writing <code>n / gpus</code> and forgetting the remainder is a common mistake. The product uses 64 bits to avoid overflow.</p>
+
+<h2>Work with neighbours: halo exchange</h2>
+<p>In a stencil every GPU needs the edge row of its neighbour. The edges are exchanged in every step. The way to hide the waiting is to split the work in two:</p>
+<ol>
+<li>Compute only the edge rows first.</li>
+<li>Copy the edges to the neighbour in one stream while another stream computes the interior.</li>
+<li>When both are done, go on to the next step.</li>
+</ol>
+<div class="formula-box">time per step ≈ edges + larger of ( interior ,  halo copy )</div>
+<p>With more GPUs the interior shrinks but the halo does not. Once the copy takes longer than the interior, another GPU does not help. That is why <strong>strong scaling</strong> (same problem, more GPUs) stops. In <strong>weak scaling</strong> the problem grows with the number of GPUs and the ratio stays the same: exactly the difference between Amdahl and Gustafson (<a href="l1-performance.html">1.2</a>).</p>
+
+<h2>The roads: PCIe, NVLink, network</h2>
+<table class="simple"><thead><tr><th>Setting</th><th>Link</th><th>Programming</th></tr></thead><tbody>
+<tr><td>one machine, 2–4 cards</td><td>PCIe, tens of GB/s per card</td><td><code>cudaSetDevice</code>, <code>cudaMemcpy</code> from GPU to GPU</td></tr>
+<tr><td>a server with 8 GPUs</td><td>NVLink, hundreds of GB/s up to 1.8 TB/s per GPU</td><td>NCCL: collective operations such as all-reduce</td></tr>
+<tr><td>a cluster</td><td>network, tens of GB/s per link</td><td>MPI: one process per GPU, passing messages</td></tr>
+</tbody></table>
+<p>CUDA-aware versions of MPI accept device pointers directly, and the data travels without a stop in host memory. The rule is the same everywhere: <strong>keep the data where the work is.</strong> Managed memory moves a page from GPU to GPU by itself, but you pay for the time of every move.</p>
+
+<h2>Starting a new application</h2>
+<ol>
+<li><strong>Where is the parallelism?</strong> Find the loop that does the same thing thousands of times. What will a thread own: an output element, an input element, a particle? Owning an output element avoids write races from the start.</li>
+<li><strong>Is it worth it?</strong> Estimate copies, operations and memory: <a href="cost-model.html">B.1</a>.</li>
+<li><strong>What belongs in a block?</strong> Put threads that use the same data in the same block. The data they share must fit into shared memory.</li>
+<li><strong>Data layout:</strong> what a warp reads at the same time should lie side by side. A structure of arrays (SoA) instead of an array of structures (AoS) usually achieves this.</li>
+<li><strong>Is there divergence?</strong> Sort the work by kind into lists and write a separate kernel for each list.</li>
+<li><strong>Is there a ready-made part?</strong> Reduce, scan, sort, FFT, matrices: <a href="libraries.html">B.3</a>.</li>
+<li><strong>First correct, then fast:</strong> a simple kernel and a CPU reference; then profile; improve the largest part; measure again: <a href="debugging.html">B.2</a>.</li>
+</ol>
+
+<h2>Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A 5-point stencil on an 8192 × 8192 float grid. One GPU does a step in 2 ms. The grid is cut into strips along y; every GPU sends one row to each neighbour and receives one; copying a row takes 10 µs of latency plus bytes/20 GB/s, and the copies of a GPU run one after another. The interior overlaps with the copies, the edge computation is ignored. (a) How long do the copies of a GPU in the middle take? (b) Time per step and speedup for 2, 4, 8, 16, 32 GPUs? (c) Where does it stop?</p>
+<div class="hint">
+<p>(a) A row has 32 KiB: 10 + 1.6 = 11.6 µs; four copies ≈ 47 µs (23 µs at the ends). (b) The interior takes 2000/p µs: 1000, 500, 250, 125, 62.5 µs. All are above 47 µs, so the copy stays hidden and the speedup is 2, 4, 8, 16, 32.</p>
+<p>(c) 2000/p = 47 ⇒ p ≈ 43. Beyond that a step never drops below 47 µs: the speedup stops at about 43. 86% of this is latency, not bandwidth. Remedy: send a halo of two rows and do two steps per exchange.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>A program for two GPUs takes as long as with one. What is the reason? Repair it.</p>
+<pre class="code snippet">
+for (int g = 0; g &lt; 2; g++) {
+    cudaSetDevice(g);
+    cudaMemcpy(d[g], h + g * m, m * sizeof(float), cudaMemcpyHostToDevice);
+    work&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d[g], m);
+    cudaMemcpy(h + g * m, d[g], m * sizeof(float), cudaMemcpyDeviceToHost);
+}
+</pre>
+<div class="hint">
+<p>The copy back with <code>cudaMemcpy</code> blocks the host: GPU 1 starts only after GPU 0 has finished. The jobs run one after another, not side by side. Put both copies into a stream of their GPU with <code>cudaMemcpyAsync</code>, allocate <code>h</code> as pinned memory and move the waiting to a second loop.</p>
+<p>Moving only the copy back to the second loop already lets the kernels overlap, but the copies in still run one after another.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>Particle data: position (x, y, z), velocity (vx, vy, vz), mass; all floats. One kernel reads only the position. How many bytes are moved for the reads of one warp with AoS (a 28-byte structure) and with SoA? Does the answer change for a kernel that reads all seven fields?</p>
+<div class="hint">
+<p>Needed: 32 × 12 = 384 bytes. AoS: 32 structures cover a contiguous area of 32 × 28 = 896 bytes, and all of its 28 segments are touched: 896 bytes, 43% useful. SoA: three arrays × 128 bytes = 12 segments, 384 bytes, 100%. If all seven fields are read, both move 896 bytes: no difference (with AoS the fields arrive in several reads, but the segments are reused from the cache).</p>
+<p>A middle way: keep together what is used together. Two arrays, <code>float4 (x, y, z, mass)</code> and <code>float4 (vx, vy, vz, unused)</code>, are common in N-body codes; a float4 is read with one instruction and is aligned to 16 bytes.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>Count how often each of 100 keywords occurs in a text archive (2 GB). There is one GPU; the words have 4–12 letters. Follow the list "Starting a new application" and write a plan: what does a thread own, what do the threads of a block share, how does the text arrive, how are the counts collected, what limits the time?</p>
+<div class="hint">
+<p><strong>Parallelism:</strong> every starting position is independent. Let a thread own one text position and try the 100 words there. <strong>A quick filter:</strong> pack the first 4 letters into a 32-bit number and compare it with the first 4 letters of the words; most positions are ruled out this way. The longer check of the rare matches causes divergence, but seldom.</p>
+<p><strong>Shared in the block:</strong> the block loads its piece of text (its positions + 11 letters of overlap) into shared memory, because neighbouring threads read almost the same letters. The words are small and the same for all: constant memory. <strong>Counts:</strong> a shared array of 100 counters per block, added with a global <code>atomicAdd</code> at the end.</p>
+<p><strong>Data and limit:</strong> 2 GB / 25 GB/s = 80 ms of copying. The work is 2·10⁹ positions × 100 comparisons = 2·10¹¹ operations; at 5·10¹² integer operations/s that is 40 ms or more. As the two are close, stream the text in pieces of 64 MB with two or three overlapping streams; let the pieces overlap by 11 letters so that no word is lost at a boundary. In all ≈ 80–100 ms, and the real limit is usually reading from disk.</p>
+</div>
+</div>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="2">
+  <p>When the same problem is divided among more and more GPUs, why does the speedup finally stop?</p>
+  <ol>
+    <li data-why="The cost of this call is negligible.">Because <code>cudaSetDevice</code> gets slower</li>
+    <li data-why="Right.">The interior of each part shrinks while the halo copy stays the same</li>
+    <li data-why="It stores only its strip and the halo.">Because every GPU has to store the whole grid</li>
+    <li data-why="The number of threads follows the size of the part.">Because kernels may use fewer threads with many GPUs</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="4">
+  <p>Which design avoids write races from the start?</p>
+  <ol>
+    <li data-why="Many threads write to the same output; atomics are needed.">Every thread takes an input element and adds to all outputs it affects</li>
+    <li data-why="This prevents the race but makes the work serial.">All threads share one lock</li>
+    <li data-why="A barrier does not separate simultaneous writes."><code>__syncthreads()</code> before every write</li>
+    <li data-why="Right: reads may coincide, writes never do.">Every thread owns an output element and reads and adds what it needs</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

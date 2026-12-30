@@ -155,6 +155,23 @@ __global__ void tour(const float* in, float* out, int n, int k)
 </div>
 <p>Architecture list (~20 types as of 2023): Tesla (1.0, 1.1), Fermi (2.0, 2.1), Kepler (3.0, 3.5, 3.7), Maxwell (5.0, 5.2, 5.3), Pascal (6.0, 6.1, 6.2), Volta (7.0, 7.2), Turing (7.5), Ampere (8.0, 8.6, 8.7), Lovelace (8.9). Memory behaviour is device-dependent: always know the characteristics of the device you are using.</p>
 
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>A kernel multiplies the surroundings of every pixel by a 7 × 7 table of weights and adds up. Choose a memory for each item, with reasons: (a) the image, (b) the 49 weights, (c) the part of the image a block shares, (d) the running sum, (e) a private buffer of a thread that is indexed with values known only at run time.</p>
+<div class="hint">
+<p>(a) Global: large and comes from the host. (b) Constant: read-only, and in step k of the loop all threads of a warp read the same weight (broadcast). (c) Shared: neighbouring threads read the same pixels again and again. (d) Register: private and small. (e) The compiler puts it in local memory, which despite its name lies in DRAM and is slow. Making it small with a fixed size and unrolling the loop keeps it in registers.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>An SM has 65,536 registers (32 bit), 128 KB of shared memory, at most 2048 threads and 32 blocks. The kernel: blocks of 256 threads, 40 registers per thread, 20 KB of shared memory per block. (a) How many blocks does each limit allow? (b) How many threads are resident, and what is the occupancy? (c) Which number do you change to raise it?</p>
+<div class="hint">
+<p>(a) Registers: 65,536/(256·40) = 6.4 → 6. Shared: 128/20 = 6.4 → 6. Threads: 2048/256 = 8. Blocks: 32. (b) The smallest is 6 → 1536 threads, 75%. (c) Two limits give 6 at once, so relaxing one is not enough. For 8 blocks both are needed: registers ≤ 32 and shared ≤ 16 KB.</p>
+<p>75% is not necessarily bad: what matters is having enough warps to fill the waits. Measure before you spend effort on shrinking.</p>
+</div>
+</div>
+
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="1">
   <p>Where does <code>i</code>, declared in a kernel as <code>int i = blockIdx.x * blockDim.x + threadIdx.x;</code>, normally live?</p>

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stencils and the Laplace equation · Parallel Computing</title>
+<meta name="description" content="Stencil computations: the 2D Laplace equation, the Jacobi and red-black Gauss–Seidel kernels, boundary points, block shape and halo traffic, PCR for tridiagonal systems.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+</head>
+<body data-page="stencil">
+<main><div class="content">
+
+<h1>Stencils and the Laplace equation</h1>
+<p class="lead">Heat, fluids, waves, image blurring: in all of them the new value of a point comes from its neighbours. This pattern is called a stencil. It suits a GPU very well, because every point is independent and the neighbours are close in memory. Two things are hard: the order of the updates and the edges of the blocks.</p>
+<div class="callout goals">
+<ul>
+<li>Derive the five-point stencil from the difference form of the derivatives.</li>
+<li>Explain why Jacobi needs two arrays and red-black needs two launches.</li>
+<li>Count the 32-byte segments a block shape reads and compare shapes.</li>
+</ul>
+</div>
+
+<h2>From the equation to the kernel</h2>
+<p>In a plate whose edges are kept at fixed temperatures, the steady temperature satisfies the Laplace equation. Divide the plate into a grid with spacing h and write the second derivatives as differences:</p>
+<div class="formula-box">(u[y][x−1] − 2u[y][x] + u[y][x+1]) / h²  +  (u[y−1][x] − 2u[y][x] + u[y+1][x]) / h²  =  0
+
+⇒  u[y][x] = (u[y][x−1] + u[y][x+1] + u[y−1][x] + u[y+1][x]) / 4</div>
+<p>So in balance every point is the average of its four neighbours. The <strong>Jacobi method</strong> uses this as a recipe: replace all points by the average of their old neighbours and repeat until little changes.</p>
+<pre class="code" data-run="stencil.cu" data-title="Jacobi: read the old grid u, write the new grid v">
+dim3 block(32, 4);                                   // wide in x: one warp per row
+dim3 grid((nx + 31) / 32, (ny + 3) / 4);
+for (int k = 0; k &lt; steps; k++) {
+    jacobi&lt;&lt;&lt;grid, block&gt;&gt;&gt;(u, v, nx, ny);
+    float* t = u;                                    // swap the pointers, not the data
+    u = v;
+    v = t;
+}
+
+__global__ void jacobi(const float* __restrict__ u, float* __restrict__ v, int nx, int ny) {
+    int x = blockIdx.x * blockDim.x + threadIdx.x;
+    int y = blockIdx.y * blockDim.y + threadIdx.y;
+    if (x &gt;= nx || y &gt;= ny) {
+        return;                                      // the grid is rounded up: this thread has no point
+    }
+    int i = y * nx + x;
+    if (x == 0 || x == nx - 1 || y == 0 || y == ny - 1) {
+        v[i] = u[i];                                 // boundary: copy
+    } else {
+        v[i] = 0.25f * (u[i - 1] + u[i + 1] + u[i - nx] + u[i + nx]);
+    }
+}
+</pre>
+<ul>
+<li><strong>Why two arrays?</strong> Writing in place would let a thread read its neighbour sometimes before and sometimes after the update. The result would depend on the order of the threads.</li>
+<li><strong><code>0.25f</code>, not <code>0.25</code>:</strong> <code>0.25</code> is a double, so the multiplication runs in double precision, many times slower on consumer GPUs.</li>
+<li><strong><code>__restrict__</code></strong> tells the compiler that u and v do not overlap, so it may reorder the reads.</li>
+</ul>
+
+<h2>Boundaries and divergence</h2>
+<p>Here the boundary condition is just a copy, so the <code>if</code> is cheap. If the boundary needed an expensive computation, every warp with a single boundary point would wait for it with 31 lanes idle. In that case split the work into two kernels: one for the interior, one for the boundary points only.</p>
+
+<h2>How much does a block read?</h2>
+<p>Besides its own points a block reads one layer of neighbours (the halo). Global memory arrives in 32-byte segments, 8 floats each. The upper and lower halo are made of full segments and nothing is wasted. At the sides a whole segment is read for a single float per row.</p>
+<div class="formula-box">segments = (by + 2)·(bx/8)  +  2·by        (bx a multiple of 8, block aligned)
+bytes per point = 32·segments / (bx·by)      the ideal: 4 bytes</div>
+<table class="simple"><thead><tr><th>Block bx × by</th><th>Threads</th><th>Segments</th><th>Bytes read per point</th></tr></thead><tbody>
+<tr><td>8 × 32</td><td>256</td><td>34 + 64 = 98</td><td>12.25</td></tr>
+<tr><td>16 × 16</td><td>256</td><td>36 + 32 = 68</td><td>8.5</td></tr>
+<tr><td>32 × 8</td><td>256</td><td>40 + 16 = 56</td><td>7.0</td></tr>
+<tr><td>64 × 4</td><td>256</td><td>48 + 8 = 56</td><td>7.0</td></tr>
+<tr><td>256 × 1</td><td>256</td><td>96 + 2 = 98</td><td>12.25</td></tr>
+</tbody></table>
+<p>With the same 256 threads the traffic nearly doubles from best to worst. Rectangles that are wide in x and a few rows high in y are best: the aspect ratio should be near 8, because a segment holds 8 floats. A square block feels natural but is not the optimum. The L2 cache serves part of what neighbouring blocks read in common, so the measured difference is smaller than in the table.</p>
+
+<h2>Red-black: one array, faster convergence</h2>
+<p>In serial code, updating the points in place one after another (Gauss–Seidel) needs about half as many iterations as Jacobi, because every point sees the freshest value of its neighbour. But every point waits for the previous one: not parallel. The way out is a chessboard. If x + y is even at a point, it is odd at all four neighbours. Update the even points first and the odd ones next, and every colour is independent within itself.</p>
+<pre class="code" data-run="stencil.cu" data-title="Red-black Gauss–Seidel: one launch per colour">
+dim3 block(32, 4);
+dim3 halfGrid((nx / 2 + 31) / 32, (ny + 3) / 4);     // half as many points per row
+redBlack&lt;&lt;&lt;halfGrid, block&gt;&gt;&gt;(u, nx, ny, 0);
+redBlack&lt;&lt;&lt;halfGrid, block&gt;&gt;&gt;(u, nx, ny, 1);         // a second launch: the first colour is finished
+
+__global__ void redBlack(float* u, int nx, int ny, int colour) {
+    int y = blockIdx.y * blockDim.y + threadIdx.y;
+    int x = 2 * (blockIdx.x * blockDim.x + threadIdx.x) + ((y + colour) &amp; 1);
+    if (x &gt; 0 &amp;&amp; x &lt; nx - 1 &amp;&amp; y &gt; 0 &amp;&amp; y &lt; ny - 1) {
+        int i = y * nx + x;
+        u[i] = 0.25f * (u[i - 1] + u[i + 1] + u[i - nx] + u[i + nx]);
+    }
+}
+</pre>
+<p>The price is paid in memory: one colour occupies every other place of a row, so half of each segment holds points that this pass does not write. On irregular meshes two colours are not enough; finding sets of non-neighbours becomes a <strong>graph colouring</strong> problem.</p>
+
+<h2>Tridiagonal systems: PCR</h2>
+<p>In one dimension the same differences give a chain of equations <code>a·x[i−1] + b·x[i] + c·x[i+1] = r</code>. The serial solution (Thomas) walks the chain forwards and then backwards, every step waiting for the previous one. <strong>Parallel cyclic reduction (PCR)</strong> instead eliminates the neighbours from every equation:</p>
+<ol>
+<li>Add suitable multiples of the equations i − 1 and i + 1 to equation i. x[i−1] and x[i+1] disappear and x[i−2] and x[i+2] take their place.</li>
+<li>Repeat with distances 2, 4, 8… After log₂N steps every equation has a single unknown.</li>
+</ol>
+<p>Its structure resembles a scan: the distance doubles, the work is O(N log N), and each step needs two barriers. It suits many small systems that fit into one block each.</p>
+
+<h2>Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A 4 × 4 grid, the top edge is 8, the other edges are 0 (the upper corners are 8). The interior starts at 0. (a) Do two Jacobi steps. (b) Do one red-black iteration (x + y even first). Coordinates start at 0; interior points have x, y ∈ {1, 2}.</p>
+<div class="hint">
+<p>(a) Step 1: row y = 1 gives (8 + 0 + 0 + 0)/4 = 2 and 2; row y = 2 gives 0 and 0. Step 2: y = 1: (8 + 2)/4 = 2.5 and 2.5; y = 2: 2/4 = 0.5 and 0.5.</p>
+<p>(b) Even points (1,1) and (2,2): (1,1) = 2, (2,2) = 0. Odd points (2,1) = (8 + 2 + 0 + 0)/4 = 2.5; (1,2) = (2 + 0 + 0 + 0)/4 = 0.5. Because it uses fresh values, a single iteration brought half of the points to where two Jacobi steps put them.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>For blocks of 128 threads find the segments and the bytes read per point of the shapes 16 × 8, 32 × 4 and 128 × 1. Which one is best?</p>
+<div class="hint">
+<p>16 × 8: 10·2 + 16 = 36 segments → 1152/128 = 9 bytes. 32 × 4: 6·4 + 8 = 32 → 8 bytes. 128 × 1: 3·16 + 2 = 50 → 12.5 bytes. The best is 32 × 4, with an aspect ratio of exactly 8. It also places one whole warp on each row.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>To save memory a student calls the kernel as <code>jacobi&lt;&lt;&lt;grid, block&gt;&gt;&gt;(u, u, nx, ny)</code>. Does the program crash? What happens? Why does <code>__restrict__</code> make it worse?</p>
+<div class="hint">
+<p>It neither crashes nor reports an error. Every thread reads whatever its neighbours hold in memory at that moment, some old, some new. The result may differ a little from run to run. The iteration may still approach the same balance (this is called chaotic relaxation), but step-by-step comparison and debugging become impossible.</p>
+<p>With <code>__restrict__</code> you promised the compiler that u and v do not overlap. If the promise is false the behaviour is undefined: the compiler may keep a value in a register and never read it again.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>A 9-point stencil also uses the diagonal neighbours. Why are two colours not enough? How many are needed and which formula assigns them?</p>
+<div class="hint">
+<p>For (x, y) and (x + 1, y + 1) the sums x + y differ by 2, so both have the same colour, yet now they are neighbours. The four points of any 2 × 2 square are all neighbours of each other, so at least four colours are needed: <code>colour = (x % 2) + 2·(y % 2)</code>. The nearest points of the same colour are 2 apart and are not neighbours. One iteration takes four launches.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>To decide when to stop, you need the largest change. How do you add this to <code>jacobi</code>? How do you reduce the cost of copying a number to the host in every step?</p>
+<div class="hint">
+<p>Every thread computes <code>diff = fabsf(v[i] − u[i])</code>; a max reduction inside the block with shared memory or shuffles follows, and one <code>atomicMax</code> per block joins it to the global value:</p>
+<pre class="code snippet">
+for (int d = 16; d &gt; 0; d /= 2)
+    diff = fmaxf(diff, __shfl_down_sync(0xffffffff, diff, d));   // max within the warp
+if (threadIdx.x % 32 == 0) s[threadIdx.y] = diff;                // block 32 x 4: row = warp
+__syncthreads();
+// thread 0: max of the 4 values, then one global atomic
+</pre>
+<p><code>atomicMax</code> has no float version, but the bits of positive floats can be compared like integers (<code>__float_as_int</code>); or write the block values to an array and reduce them with a second kernel. Threads without a point must reach these calls too: continue with <code>diff = 0</code> instead of an early <code>return</code>.</p>
+<p>Run the check every 50 steps, say, instead of every step: reading back makes the host wait and breaks the queue of kernels. Up to 50 extra steps are cheaper than 50 waits.</p>
+</div>
+</div>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="3">
+  <p>Why is a block for a stencil made wide in the x direction?</p>
+  <ol>
+    <li data-why="The limit is 1024 threads in all and does not depend on the direction.">Because <code>blockDim.x</code> may be larger</li>
+    <li data-why="The stencil is the same in both directions.">Because heat spreads faster along x</li>
+    <li data-why="Right.">At the sides a 32-byte segment is read for a single float; fewer rows mean less of this waste</li>
+    <li data-why="This kernel does not use shared memory.">Because shared memory fills row by row</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="2">
+  <p>Why does red-black use two separate kernel launches for the two colours?</p>
+  <ol>
+    <li data-why="A kernel can write to any number of arrays.">Because a kernel can write to only one array</li>
+    <li data-why="Right: __syncthreads() does not reach beyond the block.">The second colour must be sure that its neighbours in other blocks are finished, and only a kernel boundary guarantees that</li>
+    <li data-why="Coalescing does not depend on the number of launches.">Because coalescing improves with two launches</li>
+    <li data-why="The colour test can be written without divergence in a single kernel too.">To avoid divergence</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

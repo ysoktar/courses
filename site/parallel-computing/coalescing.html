@@ -287,6 +287,22 @@ stride grafiği:  yararlı oran = 128 B / (32 · segment sayısı)
 <p><strong>Alıştırma.</strong> 32 B segmentli bir GPU'da <code>double</code> dizi ile <code>offsetCopy</code>: (a) hızlı offset'ler hangileri? (b) Kayık bir warp kaç segment taşır, trafik yüzde kaç artar? (c) <code>strideCopy</code> grafiği hangi stride'da tabana iner, taban yüzde kaç?</p>
 <div class="hint"><p>(a) 32/8 = 4 ⇒ offset 0, 4, 8, … (b) warp 32 · 8 = 256 B ister: hizalıyken 8 segment, kayıkken 9 ⇒ %12,5 fazla. (c) s ≥ 4 ⇒ her thread ayrı segment: 32 segment = 1024 B taşınır, 256 B kullanılır ⇒ %25 taban.</p></div>
 
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Bir warp'ın thread'leri <code>a[tid + 3]</code> okuyor (float, a 32 bayta hizalı). (a) Kaç segment gelir, kaç bayt yararlı? (b) Kernel bütün diziyi <code>a[i + 3]</code> ile tararsa israf gerçekten bu kadar mı? (c) <code>a[4*tid]</code>, <code>char c[tid]</code> ve <code>double d[tid]</code> için segment ve verimi bulun.</p>
+<div class="hint">
+<p>(a) 12. bayttan 140. bayta: segment 0–4, 5 segment = 160 bayt, 128 yararlı: %80. (b) Hayır: komşu warp, paylaşılan segmenti L2'den bulabilir; DRAM trafiği neredeyse artmaz. (c) <code>a[4*tid]</code>: 512 bayta yayılır, 16 segment, 128/512 = %25. char: 32 bayt, 1 segment, %100. double: 256 bayt, 8 segment, %100.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Renkli görüntü <code>r g b r g b …</code> düzeninde (float). Kernel yalnız <code>r</code> kanalını okuyor: <code>img[3*i]</code>. Verimi bulun. Girdi düzenini değiştirme izniniz varsa ne yaparsınız; yoksa ve üç kanal da gerekiyorsa sorun kalır mı?</p>
+<div class="hint">
+<p>Warp 3·31 + 1 = 94 float'a yayılır: 376 bayt → 12 segment = 384 bayt, 128 yararlı: %33. Düzen değiştirilebilirse SoA: <code>r[N], g[N], b[N]</code>; her kanal okuması 4 segment, %100. Üç kanal da gerekiyorsa aynı 12 segmentin hepsi kullanılır (384 bayt istenir, 384 gelir): sorun kalmaz. Verimi düzen tek başına değil, düzen ile <strong>okunan alanlar</strong> birlikte belirler.</p>
+</div>
+</div>
+
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="2">
   <p>Bir warp, 128 B hizalı bir <code>float</code> dizisinden <code>a[threadIdx.x + 1]</code> okuyor. Kaç tane 128 B'lık segmente dokunulur?</p>

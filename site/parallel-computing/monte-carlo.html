@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monte Carlo ve kayan nokta hatası · Paralel Hesaplama</title>
+<meta name="description" content="Monte Carlo yöntemi GPU'da: thread başına bağımsız rastgele sayılar, sayaç tabanlı üreteç, standart hata; float toplamada sıra, yutulma ve tekrarlanabilirlik.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="monte-carlo">
+<main><div class="content">
+
+<h1>Monte Carlo ve kayan nokta hatası</h1>
+<p class="lead">Monte Carlo, bir sayıyı rastgele denemelerin ortalamasıyla bulur. Denemeler birbirini beklemez, bu yüzden GPU için neredeyse kusursuz bir iştir. Yine de iki yerde yanlış yapmak kolaydır: bütün thread'lere aynı rastgele sayıları vermek ve milyarlarca küçük float'ı tek bir float'ta toplamak.</p>
+<div class="callout goals">
+<ul>
+<li>Bir Monte Carlo kernel'ini bağımsız akışlar ve blok içi toplama ile yazmak.</li>
+<li>İstenen hata için gereken deneme sayısını bulmak.</li>
+<li>Float toplamının neden sıraya bağlı olduğunu örnekle göstermek ve çareleri saymak.</li>
+</ul>
+</div>
+
+<h2>π örneği</h2>
+<p>Birim kareye rastgele nokta atalım. Noktanın çeyrek dairenin içine (x² + y² < 1) düşme olasılığı π/4'tür. İçeri düşenlerin oranının 4 katı π'yi verir.</p>
+<pre class="code" data-run="montecarlo.cu" data-title="Her thread perThread nokta atar; toplama bloktan geçer">
+dim3 grid(64);                                       // 64 x 256 = 16384 thread
+dim3 block(BLOCK);
+countInside&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d, perThread);
+
+__global__ void countInside(unsigned long long* total, int perThread) {
+    __shared__ unsigned blockHits;
+    if (threadIdx.x == 0) {
+        blockHits = 0;
+    }
+    __syncthreads();
+    unsigned long long me = blockIdx.x * blockDim.x + threadIdx.x;   // kendi akışım
+    unsigned hits = 0;                                               // sayı tutulur, float değil: kesin
+    for (int k = 0; k &lt; perThread; k++) {
+        float x = uniform01(randomBits(me, 2ull * k));
+        float y = uniform01(randomBits(me, 2ull * k + 1));
+        hits += (x * x + y * y &lt; 1.0f);
+    }
+    atomicAdd(&amp;blockHits, hits);                     // thread başına bir shared atomik
+    __syncthreads();
+    if (threadIdx.x == 0) {
+        atomicAdd(total, (unsigned long long)blockHits); // blok başına bir global atomik
+    }
+}
+</pre>
+<p>Döngüde <code>if</code> yerine <code>hits += (…)</code> yazıldı: karşılaştırma 0 veya 1 verir, dal yoktur, warp diverge etmez.</p>
+
+<h2>Rastgele sayıyı kim üretir?</h2>
+<p>Bilgisayarın "rastgele" sayıları bir formülden çıkar. Seri üreteç bir durum (state) tutar, her çağrıda onu günceller. Binlerce thread'in ortak bir durumu güncellemesi hem yarış hem darboğaz olur. İki yol vardır:</p>
+<ul>
+<li><strong>Thread başına ayrı durum:</strong> her thread kendi durumunu bellekten okur, kullanır, geri yazar. Başlangıç durumları öyle seçilir ki akışlar çakışmasın.</li>
+<li><strong>Sayaç tabanlı üreteç:</strong> sayı, (tohum, thread numarası, sayaç) üçlüsünün iyi karıştırılmış hâlidir. Saklanacak durum yoktur; k. sayı doğrudan hesaplanır. Philox bu türdendir ve cuRAND'da hazırdır.</li>
+</ul>
+<pre class="code" data-run="montecarlo.cu" data-title="Sayaç tabanlı küçük bir üreteç">
+__device__ unsigned randomBits(unsigned long long stream, unsigned long long counter) {
+    unsigned long long z = (stream &lt;&lt; 32) + counter;
+    z = (z + 0x9E3779B97F4A7C15ull);
+    z = (z ^ (z &gt;&gt; 30)) * 0xBF58476D1CE4E5B9ull;
+    z = (z ^ (z &gt;&gt; 27)) * 0x94D049BB133111EBull;
+    return (unsigned)((z ^ (z &gt;&gt; 31)) &gt;&gt; 32);
+}
+</pre>
+<div class="callout gotcha" data-label="Aynı tohum, aynı sonuç">
+<p>Bütün thread'ler aynı tohumla başlarsa hepsi aynı noktaları atar. 16 384 thread'in 256'şar denemesi 4 milyon değil 256 denemedir. Program çalışır, sonuç makul görünür, hata ise beklenenin 128 katıdır.</p>
+</div>
+<p>Ders projesi dışında kendi üretecinizi yazmayın: cuRAND'ın Philox veya MRG32k3a üreteçleri istatistik testlerinden geçmiştir. Kernel içinden <code>curand_init(seed, stream, offset, &amp;state)</code> ve <code>curand_uniform(&amp;state)</code> ile kullanılır; <code>stream</code> olarak thread numarası verilir.</p>
+
+<h2>Kaç deneme gerekir?</h2>
+<p>Bir denemenin standart sapması σ ise n denemenin ortalaması σ/√n kadar oynar (standart hata). Hatayı 10 kat küçültmek 100 kat deneme ister. Programın çıktısı bunu gösterir:</p>
+<table class="simple"><thead><tr><th>n</th><th>π tahmini</th><th>Hata</th><th>Standart hata</th></tr></thead><tbody>
+<tr><td>16 384</td><td>3,15674</td><td>+0,01515</td><td>0,01275</td></tr>
+<tr><td>262 144</td><td>3,14342</td><td>+0,00182</td><td>0,00320</td></tr>
+<tr><td>4 194 304</td><td>3,14232</td><td>+0,00073</td><td>0,00080</td></tr>
+</tbody></table>
+<p>Her satırda deneme 16 katına çıkıyor, standart hata 4'te birine iniyor. Bir de şu görülür: sonucu standart hatasız vermek eksiktir. "3,1423 ± 0,0008" bir ölçümdür, "3,14232" değildir.</p>
+
+<h2>Float toplamı sıraya bağlıdır</h2>
+<p>Yukarıda isabet <strong>sayıldı</strong>, float toplanmadı. Çoğu benzetimde ise float toplanır. float'ın 24 bitlik anlamlı kısmı yaklaşık 7 basamaktır. Büyük bir toplama küçük bir sayı eklenince küçüğün alt basamakları, hatta tamamı kaybolur (yutulma).</p>
+<pre class="code" data-run="float_sum.cpp" data-title="33 554 432 tane 1'in seri toplamı ve ağaç toplamı">
+float serial = 0;
+for (float x : a) {
+    serial += x;                             // 2^24'te durur: 16777216 + 1 yine 16777216'dır
+}
+printf("serial float sum : %.0f\n", serial);
+printf("tree float sum   : %.0f\n", treeSum(a, 0, n));
+</pre>
+<p>Çıktı: seri 16 777 216, ağaç 33 554 432. Ağaç reduction'da benzer büyüklükler toplandığı için paralel sonuç seri sonuçtan <strong>daha doğrudur</strong>. Yani "CPU ile aynı çıkmadı" tek başına hata kanıtı değildir.</p>
+<ul>
+<li>Toplama birleşmeli olmadığı için <code>atomicAdd</code>'li float toplamı, blokların sırasına göre her çalıştırmada son basamaklarda değişebilir.</li>
+<li>Tekrarlanabilirlik gerekiyorsa sabit bir ağaç kullanın: blok sonuçlarını bir diziye yazıp aynı sırayla toplayın.</li>
+<li>Karşılaştırmayı <code>==</code> ile değil, göreli bir eşikle yapın: <code>|a − b| ≤ 10⁻⁵·|b|</code> gibi.</li>
+<li>Hesabı float yapıp yalnız toplamı double'da tutmak çoğu zaman yeter ve ucuzdur.</li>
+</ul>
+
+<h2>Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>π programında p = π/4. (a) 4·(tek denemenin sonucu) için σ'yı bulun. (b) Standart hatanın 0,0001 olması için kaç deneme gerekir? (c) GPU saniyede 2 milyar deneme yapıyorsa ne kadar sürer? Bir basamak daha için?</p>
+<div class="hint">
+<p>(a) σ = 4·√(p(1 − p)) = 4·√(0,7854·0,2146) ≈ 1,642. (b) n = (1,642/0,0001)² ≈ 2,7·10⁸. (c) 0,13 s. Bir basamak daha 100 kat deneme ister: 13 s; sonraki 22 dakika. Monte Carlo kaba sonucu hızlı, kesin sonucu çok yavaş verir.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Şu kernel'in sonucu, thread sayısını artırınca hiç iyileşmiyor. Neden? Tek satırla düzeltin.</p>
+<pre class="code snippet">
+for (int k = 0; k &lt; perThread; k++) {
+    float x = uniform01(randomBits(blockIdx.x, 2ull * k));
+    float y = uniform01(randomBits(blockIdx.x, 2ull * k + 1));
+    hits += (x * x + y * y &lt; 1.0f);
+}
+</pre>
+<div class="hint">
+<p>Akış numarası olarak <code>blockIdx.x</code> verilmiş: bir bloğun 256 thread'i de aynı noktaları atar. Bağımsız deneme sayısı 256 kat az, standart hata 16 kat büyüktür. Blok boyunu artırmak yalnız kopya üretir; blok sayısını artırmak ise işe yarar. Düzeltme: akış numarası bütün grid'de tek olmalı, <code>me = blockIdx.x * blockDim.x + threadIdx.x</code>, ve <code>randomBits(me, …)</code> kullanılmalı.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Üç basamaklı ondalık bir makine düşünün: her toplamadan sonra sonuç üç anlamlı basamağa yuvarlanıyor. <code>500 + 0,4 + 0,4 + 0,4 + 0,4</code> toplamını (a) soldan sağa, (b) önce küçükleri toplayarak bulun. Gerçek sonuç kaç?</p>
+<div class="hint">
+<p>(a) 500 + 0,4 = 500,4 → 500; her adımda yine 500. Sonuç 500. (b) 0,4 + 0,4 = 0,8; 0,8 + 0,8 = 1,6; 500 + 1,6 = 501,6 → 502. Gerçek değer 501,6. Küçükleri önce birleştirmek, ağaç reduction'ın kendiliğinden yaptığı şeydir.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>1 milyon yol, 100 zaman adımı simüle ediyorsunuz; her adım bir rastgele sayı istiyor ve sayılar önceden üretilip global belleğe konmuş. (a) m. yolun n. adımının sayısı hangi indekste durmalı, neden? (b) Sayıların kapladığı yer ve kernel'in okuması ne kadar? (c) Sayıları kernel içinde üretmek ne kazandırır?</p>
+<div class="hint">
+<p>(a) <code>z[n·M + m]</code> (M yol sayısı). Bütün thread'ler aynı adımı birlikte işler, böylece komşu thread'ler komşu adresleri okur. <code>z[m·100 + n]</code> yazılsaydı adresler 400 bayt aralıklı olur, segmentin sekizde yedisi boşa giderdi.</p>
+<p>(b) 10⁸ × 4 bayt = 400 MB yer ve 400 MB okuma. (c) Sayaç tabanlı üreteçte bu yer ve trafik sıfıra iner, yerine sayı başına onlarca tam sayı işlemi gelir. Hesap ucuz, bellek pahalı olduğundan çoğunlukla kazançtır.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Bir ekip GPU sürümünün toplamını CPU sürümüyle <code>==</code> ile karşılaştırıyor ve test ara sıra başarısız oluyor. İki sürüm de doğru olabilir mi? Testi nasıl yazardınız? Gerçek bir yarış hatasını bu gürültüden nasıl ayırırsınız?</p>
+<div class="hint">
+<p>Evet: toplama sırası farklıysa son basamaklar farklı olur; <code>atomicAdd</code> sırası çalıştırmadan çalıştırmaya değiştiği için de "ara sıra" görülür. Test göreli eşikle yazılır. Eşik veri boyuyla ve ağaç derinliğiyle uyumlu seçilir (n büyüdükçe seri float toplamın kendisi güvenilmez olur; karşılaştırma için CPU'da double kullanın).</p>
+<p>Ayırmak için girdiyi küçük tam sayılardan seçin (hepsi float'ta kesin, toplam 2²⁴'ün altında): artık her sıra aynı sonucu verir, bir fark çıkarsa bu gerçek hatadır.</p>
+</div>
+</div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="2">
+  <p>Standart hatayı 5'te birine indirmek için deneme sayısı kaç katına çıkmalı?</p>
+  <ol>
+    <li data-why="Hata n ile değil √n ile azalır.">5</li>
+    <li data-why="Doğru: √25 = 5.">25</li>
+    <li data-why="Ters yönde: karekök hatada, kare denemededir.">√5 ≈ 2,24</li>
+    <li data-why="2⁵ ile ilgisi yok.">32</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="3">
+  <p>Aynı float dizisinin GPU toplamı her çalıştırmada son basamakta değişiyor. En olası neden?</p>
+  <ol>
+    <li data-why="IEEE 754'e uygundur; aynı sırayla aynı sonucu verir.">GPU'nun toplama birimi hatalıdır</li>
+    <li data-why="Bu, son basamağı değil bütün sonucu bozar.">Bellek başlatılmamıştır</li>
+    <li data-why="Doğru: float toplama birleşmeli değildir.">Blok sonuçları <code>atomicAdd</code> ile her seferinde başka sırayla ekleniyordur</li>
+    <li data-why="Hızın sonuçla ilgisi yoktur.">Kernel çok hızlı çalışıyordur</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

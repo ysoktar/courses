@@ -61,6 +61,40 @@ cudaError_t runErr = cudaDeviceSynchronize();     // errors during execution
   <p>In a program without error checks, even a crashed kernel looks "successful" and the results are garbage; the error is only reported at the next <code>cudaMemcpy</code>, on an unrelated line. What the exam wants: <code>cudaGetLastError()</code> after the launch, then <code>cudaDeviceSynchronize()</code>, checking the return value of both.</p>
 </div>
 
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Every thread of a 32-thread warp holds an <code>int</code>. Write the piece that finds the maximum of the warp with <code>__shfl_down_sync</code>. Does starting at 16 and halving give the same result as starting at 1 and doubling?</p>
+<div class="hint">
+<pre class="code snippet">
+for (int d = 16; d &gt; 0; d /= 2)
+    v = max(v, __shfl_down_sync(0xffffffff, v, d));
+// lane 0: the maximum of the 32 values
+</pre>
+<p>In lane 0 both are right: every round doubles the set that lane 0 covers ({0, 16}, {0, 8, 16, 24}, … or {0, 1}, {0..3}, …). Lanes whose source lies outside the warp get their own value back; that is harmless for <code>max</code>, while with <code>+</code> the higher lanes end up wrong, though lane 0 is still correct.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>This piece counts the positive numbers of a block, but proves both slow and wrong: <code>if (x[i] &gt; 0) { count[0]++; }</code> (count is in global memory). Find both problems and write a version that is correct and fast.</p>
+<div class="hint">
+<p>Wrong: <code>++</code> is read–add–write and increments get lost. Just writing <code>atomicAdd(count, 1)</code> is correct but slow: all threads queue at one address. One atomic per warp is enough:</p>
+<pre class="code snippet">
+unsigned mask = __ballot_sync(0xffffffff, i &lt; n &amp;&amp; x[i] &gt; 0);
+if (threadIdx.x % 32 == 0)
+    atomicAdd(count, __popc(mask));
+</pre>
+<p>There are 32 times fewer global atomics. The test <code>i &lt; n</code> sits inside the vote because all lanes must reach <code>__ballot_sync</code>. (The order around <code>&amp;&amp;</code> matters, so that nobody reads outside the array.)</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Why is <code>__syncthreads()</code> no help for passing data from block to block? You split a job into two phases, and phase 2 reads what all blocks produced in phase 1. What are your options and their costs?</p>
+<div class="hint">
+<p>The barrier holds only the threads of its own block; it is not even certain that another block has started. Options: (1) launch two kernels: at the kernel boundary all blocks have finished and global writes are visible. Cost: a few µs per launch, and the contents of shared memory are lost. (2) A grid-wide barrier with cooperative groups: shared memory survives, but all blocks must fit on the GPU at once. (3) Order the phases from the host with streams and events: within one stream they are ordered anyway.</p>
+</div>
+</div>
+
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="1">
   <p>A kernel is launched with 2048 threads per block. When and how is the error caught?</p>

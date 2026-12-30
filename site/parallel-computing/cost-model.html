@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPU'ya değer mi? Maliyet modeli · Paralel Hesaplama</title>
+<meta name="description" content="GPU'ya değer mi: host–device kopya maliyeti, başabaş noktası, etkin bant genişliği, hesap ve bellek sınırı, doğru zaman ölçümü, gerçek hızlanma ve Amdahl.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+<script type="module" src="js/pattern-widgets.js"></script>
+</head>
+<body data-page="cost-model">
+<main><div class="content">
+
+<h1>GPU'ya değer mi? Maliyet modeli</h1>
+<p class="lead">Bir döngüyü CUDA'ya çevirmek günler alabilir. Önce bir kâğıt parçasıyla yarım saat harcamak bu günleri kurtarabilir: ne kadar veri taşınacak, her sayı için kaç işlem yapılacak, süreyi ne belirleyecek? Bu sayfa o hesabı öğretir.</p>
+<div class="callout goals">
+<ul>
+<li>Kopya, kernel ve CPU sürelerini tahmin edip başabaş noktasını bulmak.</li>
+<li>Ölçülen süreden etkin bant genişliğini hesaplayıp kernel'in bellekle mi hesapla mı sınırlı olduğuna karar vermek.</li>
+<li>Yanıltıcı bir hızlanma iddiasındaki hatayı bulmak.</li>
+</ul>
+</div>
+
+<h2>Kopya bedava değil</h2>
+<p>GPU'nun kendi belleği yüzlerce GB/s verir. Host ile arasındaki PCIe yolu ise pratikte 12 GB/s (sürüm 3), 25 GB/s (sürüm 4) veya 50 GB/s (sürüm 5) dolayındadır: 10–100 kat dar. Bu yüzden toplam süre üç parçadan oluşur:</p>
+<div class="formula-box">T_GPU  =  gidiş baytı / PCIe  +  kernel süresi  +  dönüş baytı / PCIe
+kernel süresi ≈ en büyüğü ( taşınan bayt / GPU bellek bant genişliği ,  işlem / GPU hesap hızı )</div>
+<div data-pattern="cost"></div>
+<p><strong>Örnek.</strong> 100 milyon float gidiyor, sonuç geri geliyor (PCIe 4). Kopya 800 MB / 25 GB/s = 32 ms. CPU bütün çekirdekleriyle 200 GFLOP/s yapıyorsa eleman başına k işlem 100·10⁶·k / (200·10⁹) = 0,5·k ms sürer. GPU'nun kernel süresi sıfır olsa bile kazanmak için k > 64 gerekir. <code>a[i] = 2·a[i]</code> gibi bir işi GPU'ya göndermek, tek başına yapılıyorsa zarardır.</p>
+
+<h2>Kopyayı küçülten dört durum</h2>
+<ul>
+<li><strong>Veri kalıyor:</strong> matris bir kez taşınır, yüzlerce yineleme GPU'da döner (çözücüler, stencil, sinir ağı eğitimi). Kopya, yineleme sayısına bölünür.</li>
+<li><strong>İş veriden hızlı büyüyor:</strong> N × N matris çarpımında veri N², iş 2N³'tür. N büyüdükçe kopya önemsizleşir.</li>
+<li><strong>Sonuç küçük:</strong> reduction veya arama tek sayı döndürür; dönüş kopyası yok sayılır.</li>
+<li><strong>Veri orada doğuyor:</strong> Monte Carlo'da girdi yoktur, rastgele sayılar GPU'da üretilir.</li>
+</ul>
+<p>Kopya kaçınılmazsa stream'lerle hesabın arkasına gizlenir: <a href="l8-streams.html">8.3</a>.</p>
+
+<h2>Kernel'i ne sınırlıyor?</h2>
+<p>İki sayıyı karşılaştırın: bir bayta düşen işlem sayısı ve kartın dengesi. Kart 10 000 GFLOP/s ve 400 GB/s ise dengesi 25 işlem/bayt, yani float başına 100 işlemdir. Bir float okuyup 100'den az işlem yapan kernel belleği bekler. Çoğu kernel böyledir; o zaman çarpma sayısını azaltmak bir şey kazandırmaz, okumaları azaltmak kazandırır.</p>
+<p><strong>Etkin bant genişliği</strong> bunu ölçümle söyler:</p>
+<div class="formula-box">BW = (okunan bayt + yazılan bayt) / süre</div>
+<table class="simple"><thead><tr><th>Ölçüm</th><th>Yorum</th><th>Sonraki adım</th></tr></thead><tbody>
+<tr><td>BW, kartın tepe değerinin %70–90'ı</td><td>bellek sınırı, erişim düzgün</td><td>daha az oku: shared memory, küçük tür, kernel birleştirme</td></tr>
+<tr><td>BW düşük, işlem de az</td><td>kötü erişim deseni veya az thread</td><td>coalescing, doluluk (occupancy), divergence</td></tr>
+<tr><td>BW düşük, işlem çok</td><td>hesap sınırı</td><td>ucuz işlem, float, tablolar</td></tr>
+</tbody></table>
+
+<h2>Doğru ölçmek</h2>
+<pre class="code" data-run="break_even.cu" data-title="Üç sürenin ayrı ölçülmesi">
+double t0 = now();
+cudaMemcpy(d, h, bytes, cudaMemcpyHostToDevice);
+double t1 = now();
+workKernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d, n, rounds);
+cudaDeviceSynchronize();                         // bu olmadan yalnız başlatma ölçülür
+double t2 = now();
+cudaMemcpy(h, d, bytes, cudaMemcpyDeviceToHost);
+double t3 = now();
+</pre>
+<ul>
+<li>Kernel başlatmak host'u bekletmez. Bariyer unutulursa kernel birkaç mikrosaniye, ardından gelen kopya ise çok uzun görünür.</li>
+<li>İlk CUDA çağrısı bağlamı (context) kurar, bu yüzlerce ms sürebilir. Ölçümden önce bir ısınma turu çalıştırın.</li>
+<li>Küçük kernel'leri birçok kez çalıştırıp ortalamasını alın. Her başlatmanın kendisi de birkaç mikrosaniye tutar: 10 µs'lik işi 1000 küçük kernel'e bölmek onu yavaşlatır.</li>
+</ul>
+
+<h2>Dürüst hızlanma</h2>
+<p>"GPU 100 kat hızlı" cümlesini okurken dört soru sorun: Kopyalar dâhil mi? CPU kodu bütün çekirdekleri ve vektör komutlarını kullanıyor mu? İki taraf aynı duyarlıkta (float/double) mı? Yalnız kernel mi, bütün program mı ölçüldü? Son soruyu Amdahl yanıtlar: süresinin %80'i taşınan bir program, kernel sonsuz hızlı olsa bile en çok 5 kat hızlanır.</p>
+
+<h2>Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>N × N float matris çarpımı (C = A·B). PCIe 25 GB/s, GPU 5000 GFLOP/s, CPU 250 GFLOP/s; kernel hesap sınırında. (a) T_GPU(N) ve T_CPU(N) formüllerini yazın. (b) N = 100 ve N = 5000 için hesaplayın. (c) Başabaş N'yi bulun.</p>
+<div class="hint">
+<p>(a) Üç matris taşınır: 12N² bayt. T_GPU = 12N²/(25·10⁹) + 2N³/(5·10¹²); T_CPU = 2N³/(25·10¹⁰).</p>
+<p>(b) N = 100: GPU 4,8 µs + 0,4 µs = 5,2 µs; CPU 8 µs. Kâğıtta kazanç var, ama birkaç µs'lik başlatma ve kopya gecikmesi bunu siler. N = 5000: GPU 12 ms + 50 ms = 62 ms; CPU 1000 ms: 16 kat.</p>
+<p>(c) 12/(25·10⁹) = N·(8·10⁻¹² − 0,4·10⁻¹²) ⇒ 4,8·10⁻¹⁰ = N·7,6·10⁻¹² ⇒ N ≈ 63. Gecikmeler sayılırsa gerçek sınır birkaç yüzdür. N büyüdükçe hızlanma 5000/250 = 20'ye yaklaşır.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>Bir kernel 1024 × 1024 × 256'lık float ızgarada her adımda her noktayı bir kez okuyup bir kez yazıyor (komşular cache'ten geliyor) ve adım başına 7,2 ms sürüyor. Kartın tepe bant genişliği 450 GB/s. Etkin bant genişliğini bulun ve yorumlayın.</p>
+<div class="hint">
+<p>2²⁸ nokta × 8 bayt = 2,15 GB; 2,15 GB / 7,2 ms ≈ 298 GB/s, tepenin %66'sı. Kernel bellekle sınırlı ve fena değil. Aritmetiği iyileştirmek boşunadır. Denenecekler: blok biçimi (halo israfı), birkaç zaman adımını tek kernel'de birleştirmek.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bir raporda şöyle yazıyor: "Kernel'imiz 40 µs, CPU sürümü 12 ms sürüyor: 300 kat hızlandık." Ölçüm kodu aşağıda; n = 50 milyon float. Sonucun olanaksız olduğunu bir hesapla gösterin ve kodu düzeltin.</p>
+<pre class="code snippet">
+double t0 = now();
+workKernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d, n, 1);
+double t1 = now();
+printf("kernel: %f ms\n", t1 - t0);
+</pre>
+<div class="hint">
+<p>Kernel 200 MB okuyup 200 MB yazar: 400 MB / 40 µs = 10 000 GB/s. Hiçbir kartın belleği buna yaklaşmaz. Ölçülen yalnız başlatma süresidir. <code>t1</code>'den önce <code>cudaDeviceSynchronize()</code> gerekir; ayrıca ısınma turu yapılmalı.</p>
+<p>400 GB/s'lik bir kartta gerçekçi alt sınır 1 ms'dir. Kopyalar da sayılırsa (400 MB / 25 GB/s = 16 ms) GPU bu iş için CPU'dan yavaştır.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Bir kernel'in kontrol yolunda <code>if (x[i] &gt; eşik)</code> var; pahalı dal thread başına p olasılıkla, birbirinden bağımsız giriliyor. Bir warp'ın pahalı dala <strong>hiç</strong> girmeme olasılığı nedir? p = %1 ve p = %10 için hesaplayın. Yorumlayın: "elemanların yalnız %10'u pahalı" demek sizi kurtarır mı?</p>
+<div class="hint">
+<p>(1 − p)³². p = 0,01: 0,725; p = 0,10: 0,034. %1'de warp'ların %27'si, %10'da %97'si pahalı dalı yürütür. Yani %10, süre bakımından neredeyse "hepsi" demektir. Çare: pahalı elemanları compaction ile ayrı bir listeye almak ve ikinci bir kernel'le işlemek (<a href="compaction.html">A.2</a>).</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Bir video programı kare başına şunları yapıyor (ms, CPU): okuma 2, gürültü giderme 30, renk düzeltme 6, sıkıştırma 10. Gürültü giderme GPU'da 2 ms, renk düzeltme 0,5 ms sürer; kare kopyası her yön için 1 ms. (a) Yalnız gürültü gidermeyi taşıyın. (b) İkisini de, kareyi arada geri getirmeden taşıyın. Kare başına süre ve hızlanma? (c) Bundan sonra neyle uğraşırsınız?</p>
+<div class="hint">
+<p>Başta 48 ms. (a) 2 + (1 + 2 + 1) + 6 + 10 = 22 ms: 2,2 kat. (b) 2 + (1 + 2 + 0,5 + 1) + 10 = 16,5 ms: 2,9 kat. Renk düzeltmenin tek başına kopyaya değip değmediği tartışılırdı; gürültü gidermeden sonra kare zaten GPU'dadır.</p>
+<p>(c) Kalan sürenin %60'ı sıkıştırma: kernel'leri hızlandırmak artık en çok 4,5 ms kazandırır. Ya sıkıştırma da taşınır (GPU'larda ayrı video kodlayıcı birimi vardır) ya da sıkıştırma ile sonraki karenin GPU işi örtüştürülür (pipeline): kare aralığı en uzun aşamaya, 10 ms'ye iner.</p>
+</div>
+</div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="2">
+  <p>Kart 8000 GFLOP/s ve 500 GB/s. Bir kernel, okuduğu her float için 20 işlem yapıyor. Onu ne sınırlar?</p>
+  <ol>
+    <li data-why="Denge float başına 64 işlemdir; 20 bunun altındadır.">Hesap hızı</li>
+    <li data-why="Doğru: 125 milyar float/s × 20 = 2500 GFLOP/s, tepenin üçte birinden az.">Bellek bant genişliği</li>
+    <li data-why="PCIe yalnız kopyaları etkiler, kernel'in içini değil.">PCIe</li>
+    <li data-why="Verilen sayılardan böyle bir sonuç çıkmaz.">Blok sayısı</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="3">
+  <p>Hangi iş, veriyi bir kez GPU'ya taşımaya en kolay değer?</p>
+  <ol>
+    <li data-why="Eleman başına tek işlem için üç kopya.">İki vektörü bir kez toplamak</li>
+    <li data-why="Hiç hesap yok, yalnız taşıma var.">Bir diziyi bir kez ters çevirmek</li>
+    <li data-why="Doğru: kopya 500'e bölünür.">Aynı matrisle 500 yineleme yapan bir çözücü</li>
+    <li data-why="Bu iş disk ve CPU işidir.">Dosyadan satır satır okumak</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

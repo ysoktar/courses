@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPU'da sıralama · Paralel Hesaplama</title>
+<meta name="description" content="GPU'da sıralama: sayarak sıralama, bir bitlik LSD radix sort ve scan, blok histogramlarıyla çok bitli radix, bitonic ağ, merge sort; maliyetleri.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+<script type="module" src="js/pattern-widgets.js"></script>
+</head>
+<body data-page="sorting">
+<main><div class="content">
+
+<h1>GPU'da sıralama</h1>
+<p class="lead">Seri sıralamada her karşılaştırmanın sonucu bir sonraki adımı belirler. GPU ise ne yapılacağı baştan belli, her elemanın yerini bağımsız bulabildiği işleri sever. Radix sort bu yüzden GPU'nun standart sıralamasıdır: karşılaştırma yapmaz, yerleri scan ile hesaplar.</p>
+<div class="callout goals">
+<ul>
+<li>Bir bitlik radix geçişinde her anahtarın yeni yerini formülle bulmak.</li>
+<li>LSD radix sort'un neden kararlı (stable) geçişlere ihtiyaç duyduğunu göstermek.</li>
+<li>Radix, bitonic ve merge sort'u geçiş sayısı ve bellek trafiğiyle karşılaştırmak.</li>
+</ul>
+</div>
+
+<h2>Sıralamak yer bulmaktır</h2>
+<p>Bir anahtarın sıralı dizideki yeri, ondan önce gelmesi gereken anahtarların sayısıdır. Bunu her thread kendi başına sayabilir (<strong>sayarak sıralama</strong>): benden küçükler, artı solumda duran eşitler. n thread, her biri n anahtara bakar: O(n²) iş. Küçük diziler dışında kullanılmaz ama fikir önemlidir: <strong>yer = sayma, sayma = scan.</strong></p>
+
+<h2>Bir bitlik radix geçişi</h2>
+<p>Anahtarların yalnız bir bitine bakalım. Biti 0 olanlar öne, 1 olanlar arkaya gidecek ve her grup kendi içindeki sırayı koruyacak. <code>önce1(t)</code>, solumdaki 1 bitlerinin sayısı olsun: bitlerin exclusive scan'i.</p>
+<div class="formula-box">bit = 0 ise   yer = t − önce1(t)                (solumdaki 0'ların sayısı)
+bit = 1 ise   yer = (bütün 0'ların sayısı) + önce1(t)</div>
+<p>En düşük bitten başlayıp her bit için bu geçişi yinelersek dizi sıralanır (LSD: least significant digit first).</p>
+<div data-pattern="radix"></div>
+<div class="callout key" data-label="Neden kararlı olmalı?">
+<p>Son geçiş en yüksek bite bakar. Bu biti eşit olan anahtarların kendi aralarındaki doğru sırası, önceki geçişlerin eseridir. Geçiş eşitlerin sırasını bozsaydı o iş boşa giderdi. Örnek: <code>01</code> ve <code>00</code> 0. bitle <code>00 01</code> olur; 1. bitleri eşittir, ancak sıra korunursa sonuç doğru kalır.</p>
+</div>
+<pre class="code" data-run="sorting.cu" data-title="Bir bloğun radix sort'u (yer hesabı onesBefore içindeki scan ile)">
+dim3 oneGrid(1);
+dim3 block(BLOCK);
+radixSortBlock&lt;&lt;&lt;oneGrid, block&gt;&gt;&gt;(d, 16);          // anahtarlar 2^16'dan küçük: 16 geçiş
+
+__global__ void radixSortBlock(unsigned* data, int bits) {
+    __shared__ unsigned key[BLOCK];
+    __shared__ int s[BLOCK];
+    int t = threadIdx.x;
+    key[t] = data[t];
+    __syncthreads();
+    for (int b = 0; b &lt; bits; b++) {
+        unsigned k = key[t];
+        int bit = (k &gt;&gt; b) &amp; 1;
+        int ones;
+        int before = onesBefore(bit, s, &amp;ones);
+        int zeros = BLOCK - ones;
+        int pos = bit ? zeros + before : t - before;
+        __syncthreads();                            // herkes anahtarını okudu
+        key[pos] = k;
+        __syncthreads();
+    }
+    data[t] = key[t];
+}
+</pre>
+
+<h2>Büyük dizi: birkaç bit birden</h2>
+<p>32 bitlik anahtarda bir bitlik geçişle dizi bellekten 32 kez geçer. Bellek trafiği süreyi belirlediği için gerçek kodlar geçiş başına 4–8 bit işler. 4 bitte 16 kutu ve 8 geçiş vardır:</p>
+<ol>
+<li>Her blok kendi parçasındaki 16 rakamın histogramını çıkarır.</li>
+<li>Histogramlar rakam rakam dizilir (önce bütün blokların 0 sayıları, sonra 1 sayıları…) ve exclusive scan alınır. Sonuç, her bloğun her rakamı yazmaya başlayacağı yerdir.</li>
+<li>Her blok anahtarlarını bu yerlere dağıtır. Dağıtmadan önce kendi içinde sıralarsa komşu thread'ler komşu adreslere yazar ve yazmalar coalesced olur.</li>
+</ol>
+<table class="simple"><thead><tr><th>Blok</th><th>rakam 0</th><th>rakam 1</th><th>rakam 2</th></tr></thead><tbody>
+<tr><td>A'nın sayıları</td><td>3</td><td>1</td><td>4</td></tr>
+<tr><td>B'nin sayıları</td><td>2</td><td>5</td><td>1</td></tr>
+<tr><td>A'nın başlangıçları</td><td>0</td><td>5</td><td>11</td></tr>
+<tr><td>B'nin başlangıçları</td><td>3</td><td>6</td><td>15</td></tr>
+</tbody></table>
+<p>Tabloda sütun sütun gidilir: 0, 3, (3 + 2 =) 5, 6, 11, 15. Toplam 16 anahtar.</p>
+
+<h2>Bitonic sort: sabit bir ağ</h2>
+<p>Bir sıralama ağında hangi iki elemanın karşılaştırılacağı veriye bağlı değildir. Bitonic sort n = 2^k eleman için k(k + 1)/2 adım yapar ve her adımda n/2 bağımsız çift karşılaştırır. Bir önce artan sonra azalan (bitonic) dizide, yarı uzaklıktaki çiftleri karşılaştırmak küçükleri bir yarıya, büyükleri öteki yarıya toplar; sonra her yarı aynı yolla işlenir.</p>
+<figure class="memmap" role="img" aria-label="8 elemanlı bitonic ağ">
+<div class="oc-scroll"><svg viewBox="0 0 640 250" width="100%" style="min-width:520px;font-family:var(--font)">
+<style>.bn-l{stroke:var(--border-strong)}.bn-u{stroke:var(--s1);stroke-width:2.5}.bn-d{stroke:var(--s8);stroke-width:2.5}.bn-t{fill:var(--text-2);font-size:12px}.bn-n{fill:var(--text);font-size:13px}</style>
+<line class="bn-l" x1="30" x2="620" y1="28" y2="28"/><text class="bn-n" x="12" y="32">0</text>
+<line class="bn-l" x1="30" x2="620" y1="54" y2="54"/><text class="bn-n" x="12" y="58">1</text>
+<line class="bn-l" x1="30" x2="620" y1="80" y2="80"/><text class="bn-n" x="12" y="84">2</text>
+<line class="bn-l" x1="30" x2="620" y1="106" y2="106"/><text class="bn-n" x="12" y="110">3</text>
+<line class="bn-l" x1="30" x2="620" y1="132" y2="132"/><text class="bn-n" x="12" y="136">4</text>
+<line class="bn-l" x1="30" x2="620" y1="158" y2="158"/><text class="bn-n" x="12" y="162">5</text>
+<line class="bn-l" x1="30" x2="620" y1="184" y2="184"/><text class="bn-n" x="12" y="188">6</text>
+<line class="bn-l" x1="30" x2="620" y1="210" y2="210"/><text class="bn-n" x="12" y="214">7</text>
+<line class="bn-u" x1="60" x2="60" y1="28" y2="54"/><circle cx="60" cy="28" r="3.5" fill="var(--s1)"/><circle cx="60" cy="54" r="3.5" fill="var(--s1)"/>
+<line class="bn-d" x1="60" x2="60" y1="80" y2="106"/><circle cx="60" cy="80" r="3.5" fill="var(--s8)"/><circle cx="60" cy="106" r="3.5" fill="var(--s8)"/>
+<line class="bn-u" x1="60" x2="60" y1="132" y2="158"/><circle cx="60" cy="132" r="3.5" fill="var(--s1)"/><circle cx="60" cy="158" r="3.5" fill="var(--s1)"/>
+<line class="bn-d" x1="60" x2="60" y1="184" y2="210"/><circle cx="60" cy="184" r="3.5" fill="var(--s8)"/><circle cx="60" cy="210" r="3.5" fill="var(--s8)"/>
+<text class="bn-t" x="60.0" y="240" text-anchor="middle">dist 1</text>
+<line class="bn-u" x1="138" x2="138" y1="28" y2="80"/><circle cx="138" cy="28" r="3.5" fill="var(--s1)"/><circle cx="138" cy="80" r="3.5" fill="var(--s1)"/>
+<line class="bn-u" x1="154" x2="154" y1="54" y2="106"/><circle cx="154" cy="54" r="3.5" fill="var(--s1)"/><circle cx="154" cy="106" r="3.5" fill="var(--s1)"/>
+<line class="bn-d" x1="138" x2="138" y1="132" y2="184"/><circle cx="138" cy="132" r="3.5" fill="var(--s8)"/><circle cx="138" cy="184" r="3.5" fill="var(--s8)"/>
+<line class="bn-d" x1="154" x2="154" y1="158" y2="210"/><circle cx="154" cy="158" r="3.5" fill="var(--s8)"/><circle cx="154" cy="210" r="3.5" fill="var(--s8)"/>
+<text class="bn-t" x="146.0" y="240" text-anchor="middle">dist 2</text>
+<line class="bn-u" x1="232" x2="232" y1="28" y2="54"/><circle cx="232" cy="28" r="3.5" fill="var(--s1)"/><circle cx="232" cy="54" r="3.5" fill="var(--s1)"/>
+<line class="bn-u" x1="232" x2="232" y1="80" y2="106"/><circle cx="232" cy="80" r="3.5" fill="var(--s1)"/><circle cx="232" cy="106" r="3.5" fill="var(--s1)"/>
+<line class="bn-d" x1="232" x2="232" y1="132" y2="158"/><circle cx="232" cy="132" r="3.5" fill="var(--s8)"/><circle cx="232" cy="158" r="3.5" fill="var(--s8)"/>
+<line class="bn-d" x1="232" x2="232" y1="184" y2="210"/><circle cx="232" cy="184" r="3.5" fill="var(--s8)"/><circle cx="232" cy="210" r="3.5" fill="var(--s8)"/>
+<text class="bn-t" x="232.0" y="240" text-anchor="middle">dist 1</text>
+<line class="bn-u" x1="310" x2="310" y1="28" y2="132"/><circle cx="310" cy="28" r="3.5" fill="var(--s1)"/><circle cx="310" cy="132" r="3.5" fill="var(--s1)"/>
+<line class="bn-u" x1="326" x2="326" y1="54" y2="158"/><circle cx="326" cy="54" r="3.5" fill="var(--s1)"/><circle cx="326" cy="158" r="3.5" fill="var(--s1)"/>
+<line class="bn-u" x1="342" x2="342" y1="80" y2="184"/><circle cx="342" cy="80" r="3.5" fill="var(--s1)"/><circle cx="342" cy="184" r="3.5" fill="var(--s1)"/>
+<line class="bn-u" x1="358" x2="358" y1="106" y2="210"/><circle cx="358" cy="106" r="3.5" fill="var(--s1)"/><circle cx="358" cy="210" r="3.5" fill="var(--s1)"/>
+<text class="bn-t" x="334.0" y="240" text-anchor="middle">dist 4</text>
+<line class="bn-u" x1="436" x2="436" y1="28" y2="80"/><circle cx="436" cy="28" r="3.5" fill="var(--s1)"/><circle cx="436" cy="80" r="3.5" fill="var(--s1)"/>
+<line class="bn-u" x1="452" x2="452" y1="54" y2="106"/><circle cx="452" cy="54" r="3.5" fill="var(--s1)"/><circle cx="452" cy="106" r="3.5" fill="var(--s1)"/>
+<line class="bn-u" x1="436" x2="436" y1="132" y2="184"/><circle cx="436" cy="132" r="3.5" fill="var(--s1)"/><circle cx="436" cy="184" r="3.5" fill="var(--s1)"/>
+<line class="bn-u" x1="452" x2="452" y1="158" y2="210"/><circle cx="452" cy="158" r="3.5" fill="var(--s1)"/><circle cx="452" cy="210" r="3.5" fill="var(--s1)"/>
+<text class="bn-t" x="444.0" y="240" text-anchor="middle">dist 2</text>
+<line class="bn-u" x1="530" x2="530" y1="28" y2="54"/><circle cx="530" cy="28" r="3.5" fill="var(--s1)"/><circle cx="530" cy="54" r="3.5" fill="var(--s1)"/>
+<line class="bn-u" x1="530" x2="530" y1="80" y2="106"/><circle cx="530" cy="80" r="3.5" fill="var(--s1)"/><circle cx="530" cy="106" r="3.5" fill="var(--s1)"/>
+<line class="bn-u" x1="530" x2="530" y1="132" y2="158"/><circle cx="530" cy="132" r="3.5" fill="var(--s1)"/><circle cx="530" cy="158" r="3.5" fill="var(--s1)"/>
+<line class="bn-u" x1="530" x2="530" y1="184" y2="210"/><circle cx="530" cy="184" r="3.5" fill="var(--s1)"/><circle cx="530" cy="210" r="3.5" fill="var(--s1)"/>
+<text class="bn-t" x="530.0" y="240" text-anchor="middle">dist 1</text>
+</svg></div>
+<p class="fig-how">Yatay çizgiler elemanlar, dikey çizgiler karşılaştırmalar. Mavi: küçük üste. Kırmızı: küçük alta. 8 eleman için 3·4/2 = 6 adım.</p>
+</figure>
+<pre class="code" data-run="sorting.cu" data-title="Ağın bir adımı ve adımları başlatan host döngüsü">
+dim3 grid((n + BLOCK - 1) / BLOCK);
+dim3 block(BLOCK);
+for (int seq = 2; seq &lt;= n; seq *= 2) {
+    for (int dist = seq / 2; dist &gt; 0; dist /= 2) {
+        bitonicStep&lt;&lt;&lt;grid, block&gt;&gt;&gt;(a, n, seq, dist);
+    }
+}
+
+__global__ void bitonicStep(unsigned* a, int n, int seq, int dist) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    int j = i ^ dist;                                   // eşim
+    if (i &lt; j &amp;&amp; j &lt; n) {                               // çiftin işini küçük indeks yapar
+        bool up = (i &amp; seq) == 0;                       // bu parçanın yönü
+        unsigned x = a[i];
+        unsigned y = a[j];
+        if ((x &gt; y) == up) {
+            a[i] = y;
+            a[j] = x;
+        }
+    }
+}
+</pre>
+<p>Her adım ayrı bir kernel başlatmasıdır, çünkü çiftler bloklar arasında olabilir ve bloklar arası bariyer yoktur. <code>dist</code> blok boyunun altına inince kalan adımlar tek kernel'de, shared memory'de yapılabilir; gerçek kodların asıl hızlanması buradan gelir.</p>
+
+<h2>Hangisi ne zaman?</h2>
+<table class="simple"><thead><tr><th>Yöntem</th><th>İş</th><th>Güçlü yanı</th><th>Zayıf yanı</th></tr></thead><tbody>
+<tr><td>radix</td><td>O(n · anahtar biti)</td><td>kısa, sabit uzunlukta anahtarda en hızlı</td><td>yalnız bitlerle ifade edilebilen sıralarda</td></tr>
+<tr><td>merge</td><td>O(n log n)</td><td>her karşılaştırma işlevi, kararlı</td><td>son birleştirmelerde işi bölmek zahmetli</td></tr>
+<tr><td>bitonic</td><td>O(n log²n)</td><td>basit, veriden bağımsız, küçük dizide iyi</td><td>büyük dizide fazla iş; kararsız</td></tr>
+</tbody></table>
+<p><code>float</code> da radix ile sıralanır: IEEE 754 bitleri, işaret biti ve negatiflerin bitleri uygun biçimde çevrildikten sonra tam sayı gibi sıralanabilir. Kütüphaneler bunu kendileri yapar.</p>
+
+<h2>Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Anahtarlar <code>5 2 7 4 1 6</code> (3 bit). Bit 0 geçişi için bitleri, <code>önce1</code> değerlerini, yerleri ve yeni diziyi yazın. Sonra bit 1 ve bit 2 geçişlerinin sonucunu yazın.</p>
+<div class="hint">
+<p>Bitler <code>1 0 1 0 1 0</code>, <code>önce1 = 0 1 1 2 2 3</code>, sıfır sayısı 3. Yerler: 3+0=3, 1−1=0, 3+1=4, 3−2=1, 3+2=5, 5−3=2. Yeni dizi <code>2 4 6 5 7 1</code>.</p>
+<p>Bit 1 (2 = 010, 4 = 100, 6 = 110, 5 = 101, 7 = 111, 1 = 001): biti 0 olanlar 4 5 1, sonra 2 6 7 → <code>4 5 1 2 6 7</code>. Bit 2: biti 0 olanlar 1 2, sonra 4 5 6 7 → <code>1 2 4 5 6 7</code>.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>LSD radix sort'un geçişleri en düşük bitten başlar. En yüksek bitten başlayıp aynı kernel'i (bütün dizide tek bölme) kullansaydık ne olurdu? <code>2 1 3 0</code> ile gösterin.</p>
+<div class="hint">
+<p>Önce bit 1: <code>1 0 2 3</code>. Sonra bit 0 bütün diziyi yeniden böler: çiftler <code>0 2</code>, tekler <code>1 3</code> → <code>0 2 1 3</code>. Sıralı değil: son geçiş daha az önemli bite baktığı hâlde diziyi baştan böldü ve yüksek bitin düzenini bozdu.</p>
+<p>Yüksek bitten başlamak (MSD) ancak sonraki geçişler her grubun <strong>içinde</strong> ayrı ayrı yapılırsa doğru olur. O zaman da gruplar farklı büyüklükte olur ve iş thread'lere eşit bölünmez.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>100 milyon adet 32 bitlik anahtar, bellek bant genişliği 400 GB/s. Bir radix geçişi diziyi iki kez okuyup (histogram ve dağıtma) bir kez yazıyor. (a) 1 bit, (b) 4 bit, (c) 8 bit geçişler için yalnız bellek trafiğinin en az süresini bulun. (d) Neden 16 bit seçilmez?</p>
+<div class="hint">
+<p>Dizi 400 MB, geçiş başına 1,2 GB trafik = 3 ms. (a) 32 geçiş: 96 ms. (b) 8 geçiş: 24 ms. (c) 4 geçiş: 12 ms.</p>
+<p>(d) 16 bitte blok başına 65 536 kutu olur: 256 KB'lik histogram shared memory'ye zor sığar, blok başına anahtardan çok kutu düşer, taranacak histogram verinin kendisinden büyük olur. Dağıtmada da komşu thread'ler çok farklı adreslere yazar, coalescing kaybolur.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Bitonic sort 2²⁰ eleman için kaç adım ve kaç karşılaştırma yapar? 1024 thread'lik bloklar kullanılır ve <code>dist &lt; 1024</code> olan ardışık adımlar tek kernel'de birleştirilirse kaç kernel başlatılır?</p>
+<div class="hint">
+<p>Adım: 20·21/2 = 210. Karşılaştırma: 210 · 2¹⁹ ≈ 110 milyon.</p>
+<p><code>seq = 2 … 1024</code> (ilk 10 aşama) bütünüyle blok içindedir: tek kernel. Sonraki her aşama k = 11 … 20 için <code>dist</code> ≥ 1024 olan k − 10 adım ayrı kernel'dir, kalan 10 adım tek kernel'de birleşir: 1 + 2 + … + 10 = 55 ayrı adım + 10 birleşik. Toplam 1 + 55 + 10 = 66 başlatma; 210 yerine.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Parçacıkları, bulundukları ızgara hücresine göre yan yana dizmek istiyorsunuz (komşu aramasını hızlandırmak için). Parçacığın konumu, hızı ve kütlesi ayrı dizilerde. Neyi anahtar, neyi değer yaparsınız? Sıralamadan sonra ne yapılır?</p>
+<div class="hint">
+<p>Anahtar: hücre numarası <code>cz·ny·nx + cy·nx + cx</code>. Değer: parçacığın eski indeksi, yani 4 bayt. Bütün alanları her geçişte taşımak yerine yalnız (anahtar, indeks) çifti sıralanır.</p>
+<p>Sonra (1) indekslerle her alan bir kez toplanır: <code>newX[i] = x[index[i]]</code>; (2) solundaki farklı olan elemanlar hücre başlangıcıdır, <code>cellStart[key[i]] = i</code> yazılır. Hücre sayısı 2²⁰ ise anahtar 20 bittir ve radix sort'a yalnız bu 20 bit sıralatılır.</p>
+</div>
+</div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="2">
+  <p>Bir radix geçişinde 8 anahtarın bitleri <code>1 0 0 1 1 0 1 0</code>. Thread 4'ün (biti 1) yeni yeri hangisi?</p>
+  <ol>
+    <li data-why="Bu, önündeki 1'lerin sayısı; sıfırların sayısı eklenmedi.">2</li>
+    <li data-why="Doğru: 4 sıfır + önündeki 2 bir.">6</li>
+    <li data-why="Yerinde kalması rastlantı olurdu.">4</li>
+    <li data-why="7, son 1 olan thread 6'nın yeridir.">7</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="3">
+  <p>Bitonic sort'un GPU'ya uyan özelliği hangisi?</p>
+  <ol>
+    <li data-why="O(n log²n) ile en çok karşılaştıranlardan biridir.">En az karşılaştırmayı yapar</li>
+    <li data-why="Kararlı değildir.">Eşit anahtarların sırasını korur</li>
+    <li data-why="Doğru: her thread eşini i ^ dist ile bulur.">Hangi çiftlerin karşılaştırılacağı veriye bağlı değildir</li>
+    <li data-why="Her adımda bütün diziye erişir.">Global belleğe hiç erişmez</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

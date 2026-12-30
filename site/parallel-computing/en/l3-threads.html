@@ -211,6 +211,60 @@ release() {
   </tbody>
 </table>
 
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>Two threads each do <code>counter++</code> twice; <code>counter</code> starts at 0 and there is no lock. Every <code>++</code> consists of read, add, write. Find all values that can appear at the end, and write down the order that gives the smallest.</p>
+<div class="hint">
+<p>2, 3 and 4. 4: no overlap. 3: one increment is lost. 2: for example both read 0 and both write 1; both read 1 and both write 2.</p>
+<p>Can it be 1? The thread that writes last is doing its second increment; the value it read came after its own first write and is at least 1, so it writes at least 2. (With 3 or more increments each, the minimum is still 2.) In C++ this is a data race and formally undefined behaviour; the count describes what the hardware shows.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>In the code below every access is under a lock, yet the balance can become negative. Is this a data race or a race condition? Repair it.</p>
+<pre class="code snippet">
+int read()        { std::lock_guard&lt;std::mutex&gt; g(m); return balance; }
+void take(int x)  { std::lock_guard&lt;std::mutex&gt; g(m); balance -= x; }
+
+if (read() &gt;= 80)
+    take(80);        // two threads, balance 100
+</pre>
+<div class="hint">
+<p>There is no data race: every access to <code>balance</code> is locked. There is a race condition: both threads read 100, both take 80, and the balance is −60. The lock is released between "check" and "take". Both belong in one critical section:</p>
+<pre class="code snippet">
+bool tryTake(int x) {
+    std::lock_guard&lt;std::mutex&gt; g(m);
+    if (balance &lt; x) return false;
+    balance -= x;
+    return true;
+}
+</pre>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>A pool holds 3 database connections and 20 threads want to use them. (a) Why is a single mutex unsuitable and a semaphore suitable? (b) Write the use. (c) What happens if a thread throws an exception while working?</p>
+<div class="hint">
+<p>(a) A mutex admits one thread at a time: 2 of the 3 connections stay idle. A counting semaphore starts at 3 and admits up to 3 threads.</p>
+<pre class="code snippet">
+std::counting_semaphore&lt;3&gt; freeSlots(3);
+std::mutex m;                       // protects the list itself
+std::vector&lt;Connection*&gt; pool;
+
+void useOne() {
+    freeSlots.acquire();            // wait if none is free
+    Connection* c;
+    { std::lock_guard&lt;std::mutex&gt; g(m); c = pool.back(); pool.pop_back(); }
+    c-&gt;query();
+    { std::lock_guard&lt;std::mutex&gt; g(m); pool.push_back(c); }
+    freeSlots.release();
+}
+</pre>
+<p>(c) If <code>query</code> throws, the connection is not returned and <code>release</code> is never called: after three errors everyone waits forever. Move both into the destructor of an object (RAII).</p>
+</div>
+</div>
+
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="3">
   <p>What do two threads of the same process share?</p>

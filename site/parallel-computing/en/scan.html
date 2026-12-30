@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prefix sum (scan) · Parallel Computing</title>
+<meta name="description" content="Prefix sum (scan): inclusive and exclusive, the block scan in shared memory, the scan with warp shuffles, the three-step global scan of a whole array.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+<script type="module" src="../js/pattern-widgets.js"></script>
+</head>
+<body data-page="scan">
+<main><div class="content">
+
+<h1>Prefix sum (scan)</h1>
+<p class="lead">A reduction turns an array into one number. A scan also gives all the partial sums on the way. In serial code it is just a loop. In parallel code many algorithms stand on it, because it tells every thread "how much comes before me?"</p>
+<div class="callout goals">
+<ul>
+<li>Compute an inclusive and an exclusive scan by hand and turn one into the other.</li>
+<li>Explain why the block scan needs two barriers per step.</li>
+<li>Build the scan of a whole array in three steps and count the work.</li>
+</ul>
+</div>
+
+<h2>Definition</h2>
+<p>Take the input <code>2 1 4 3 0 5 1 2</code>.</p>
+<table class="simple"><thead><tr><th>Kind</th><th>What does element i hold?</th><th>Result</th></tr></thead><tbody>
+<tr><td>inclusive</td><td>a[0] + … + a[i], itself included</td><td><code>2 3 7 10 10 15 16 18</code></td></tr>
+<tr><td>exclusive</td><td>a[0] + … + a[i − 1], itself excluded</td><td><code>0 2 3 7 10 10 15 16</code></td></tr>
+</tbody></table>
+<ul>
+<li>The exclusive result is the inclusive result shifted right by one, with the identity (0 for a sum) in front.</li>
+<li>The value that falls off the end (18) is the sum of the whole array. So a scan also delivers the result of the reduction.</li>
+<li>Any <strong>associative</strong> operation works in place of the sum: max, min, product. Commutativity is not needed, because the elements never change their order.</li>
+</ul>
+<div class="callout key" data-label="Why does nobody mention it in serial code?">
+<p>In a serial loop "the sum of everything before me" is simply the variable you carry along. In parallel code all threads start at once and know nothing about the ones before them. A scan distributes this missing information in log₂N steps.</p>
+</div>
+
+<h2>The block scan: shared memory</h2>
+<p>Every thread owns one element. In step 1 it adds the element one place to its left, in step 2 two places, in step 3 four places. The distance d doubles in every step. After the step with distance d every thread holds the sum of at most 2d elements, its own included.</p>
+<div data-pattern="scan"></div>
+<pre class="code" data-run="scan.cu" data-title="Inclusive scan in shared memory (a block of 256 threads)">
+// host
+dim3 oneGrid(1);
+dim3 block(BLOCK);
+blockScanShared&lt;&lt;&lt;oneGrid, block&gt;&gt;&gt;(d_in, d_out);
+
+__global__ void blockScanShared(const int* in, int* out) {
+    __shared__ int s[BLOCK];
+    int t = threadIdx.x;
+    int i = blockIdx.x * blockDim.x + t;
+    s[t] = in[i];
+    __syncthreads();
+    for (int d = 1; d &lt; blockDim.x; d *= 2) {
+        int left = (t &gt;= d) ? s[t - d] : 0;   // the neighbour's OLD value
+        __syncthreads();                      // everyone has read
+        s[t] += left;
+        __syncthreads();                      // everyone has written
+    }
+    out[i] = s[t];
+}
+</pre>
+<p>There are two barriers in the loop because there are two separate dangers:</p>
+<ul>
+<li><strong>Without the first barrier:</strong> thread 5 updates its element, thread 6 reads it afterwards and adds the new value instead of the old one. An element is counted twice.</li>
+<li><strong>Without the second barrier:</strong> thread 6 moves on to the next step and reads a neighbour that has not been updated yet. An element is missing.</li>
+</ul>
+<p>In the reduction one barrier per step was enough, because an element read in a step is not written in the same step. Here every element is both read and written.</p>
+
+<h2>The amount of work: fast but wasteful</h2>
+<div class="formula-box">steps      = log₂N
+additions  = (N − 1) + (N − 2) + (N − 4) + … + N/2 = N·log₂N − (N − 1)
+
+N = 256: 8 steps, 256·8 − 255 = 1793 additions; the serial loop needs 255</div>
+<p>That is seven times as many additions. Inside a block this does no harm: the threads are there anyway, and adding is better than idling. Scanning a whole array this way is expensive, though: about 20 times the work for N = 1 million. That is why large arrays use this method only inside small pieces.</p>
+
+<h2>With warp shuffles</h2>
+<p>Inside one warp the scan needs neither shared memory nor barriers. <code>__shfl_up_sync(mask, v, d)</code> gives lane i the value of lane i − d.</p>
+<pre class="code" data-run="scan.cu" data-title="Inclusive scan of 32 lanes">
+__device__ int warpScan(int v) {
+    int lane = threadIdx.x % 32;
+    for (int d = 1; d &lt; 32; d *= 2) {
+        int left = __shfl_up_sync(FULL, v, d);
+        if (lane &gt;= d) {                      // lanes below d got their own value back: ignore it
+            v += left;
+        }
+    }
+    return v;
+}
+</pre>
+<div class="callout gotcha" data-label="An out-of-range lane does not get 0">
+<p>Without <code>if (lane &gt;= d)</code> lane 0 adds its own value to itself in every step and doubles. After 5 steps lane 0 holds 32 times its value.</p>
+</div>
+<p>A block of 256 threads needs three stages: (1) the eight warps scan internally and their last lanes write the warp totals to <code>warpSum</code>; (2) warp 0 scans these eight totals; (3) every warp adds the total of the warps before it. Shared memory holds 32 numbers instead of 256, and the number of barriers drops from 16 to 2.</p>
+
+<h2>The whole array: three steps</h2>
+<p>There is no barrier between blocks. The way out is to cut the work at kernel boundaries: in one stream the next kernel does not start before the previous one has finished.</p>
+<figure class="memmap" role="img" aria-label="The three-step global scan">
+<div class="oc-scroll"><svg viewBox="0 0 680 250" width="100%" style="min-width:560px;font-family:var(--font)">
+<style>.sc-b{fill:var(--surface-2);stroke:var(--border-strong)}.sc-t{fill:color-mix(in srgb,var(--s4) 30%,var(--surface));stroke:var(--s4)}.sc-d{fill:color-mix(in srgb,var(--s3) 26%,var(--surface));stroke:var(--s3)}.sc-x{fill:var(--text);font-size:13px}.sc-m{fill:var(--text-2);font-size:12px}</style>
+<text class="sc-m" x="0" y="26">input</text><text class="sc-m" x="0" y="82">1. scan per block</text><text class="sc-m" x="0" y="146">2. exclusive scan</text><text class="sc-m" x="0" y="162">of the totals</text><text class="sc-m" x="0" y="222">3. add</text>
+<g text-anchor="middle"><rect class="sc-b" x="130" y="8" width="160" height="28" rx="4"/><text class="sc-x" x="210" y="27">3  1  2  4</text><rect class="sc-b" x="310" y="8" width="160" height="28" rx="4"/><text class="sc-x" x="390" y="27">0  5  1  1</text><rect class="sc-b" x="490" y="8" width="160" height="28" rx="4"/><text class="sc-x" x="570" y="27">2  2  6  0</text>
+<rect class="sc-b" x="130" y="64" width="160" height="28" rx="4"/><text class="sc-x" x="210" y="83">3  4  6  10</text><rect class="sc-b" x="310" y="64" width="160" height="28" rx="4"/><text class="sc-x" x="390" y="83">0  5  6  7</text><rect class="sc-b" x="490" y="64" width="160" height="28" rx="4"/><text class="sc-x" x="570" y="83">2  4  10  10</text>
+<rect class="sc-t" x="170" y="132" width="80" height="34" rx="4"/><text class="sc-x" x="210" y="154">+0</text><rect class="sc-t" x="350" y="132" width="80" height="34" rx="4"/><text class="sc-x" x="390" y="154">+10</text><rect class="sc-t" x="530" y="132" width="80" height="34" rx="4"/><text class="sc-x" x="570" y="154">+17</text>
+<text class="sc-m" x="210" y="114">total 10</text><text class="sc-m" x="390" y="114">total 7</text><text class="sc-m" x="570" y="114">total 10</text>
+<rect class="sc-d" x="130" y="204" width="160" height="28" rx="4"/><text class="sc-x" x="210" y="223">3  4  6  10</text><rect class="sc-d" x="310" y="204" width="160" height="28" rx="4"/><text class="sc-x" x="390" y="223">10  15  16  17</text><rect class="sc-d" x="490" y="204" width="160" height="28" rx="4"/><text class="sc-x" x="570" y="223">19  21  27  27</text></g>
+</svg></div>
+<p class="fig-how">An example with three blocks. The second block adds the 10 that come before it, the third adds 10 + 7 = 17.</p>
+</figure>
+<ol>
+<li>Every block scans its own piece and writes its total to a separate array (<code>localScan</code>).</li>
+<li>Take the exclusive scan of the totals. If there are few of them the host can do it. If there are many, apply the same method to the totals again.</li>
+<li>Every block adds the total of the blocks before it to all of its elements (<code>addBefore</code>).</li>
+</ol>
+<pre class="code" data-run="scan.cu" data-title="The kernel of the third step and the two launches">
+dim3 grid(blocks);                        // blocks = ceil(n / 256)
+dim3 block(BLOCK);
+localScan&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d_in, d_out, d_total, n);
+addBefore&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d_out, d_total, n);
+
+__global__ void addBefore(int* out, const int* before, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) {
+        out[i] += before[blockIdx.x];
+    }
+}
+</pre>
+<p><strong>Counting the traffic.</strong> Step 1 reads n and writes n, step 3 reads n and writes n again: 4n accesses. Computing only the block totals first (n reads) and then scanning and adding in one kernel (n reads, n writes) finishes with 3n. The libraries (CUB, Thrust) bring it down to one pass and about 2n accesses.</p>
+
+<h2>Where is it used?</h2>
+<ul>
+<li><strong>Allocating places:</strong> if every thread produces a different number of results, the exclusive scan of the counts tells each one where to start writing. Compaction is the 0/1 case: <a href="compaction.html">A.2</a>.</li>
+<li><strong>Sorting:</strong> every pass of a radix sort is a scan: <a href="sorting.html">A.3</a>.</li>
+<li><strong>Segmented scan:</strong> the array carries boundary marks and no sum crosses a boundary. It delivers many sums of different lengths at once; the rows of a sparse matrix can be summed this way: <a href="sparse.html">A.5</a>.</li>
+</ul>
+
+<h2>Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Input <code>4 0 3 3 1 6 2 5</code>. (a) Write the inclusive and the exclusive scan. (b) Write the array <code>s</code> after the steps d = 1, 2, 4 of the shared memory kernel.</p>
+<div class="hint">
+<p>(a) Inclusive: <code>4 4 7 10 11 17 19 24</code>. Exclusive: <code>0 4 4 7 10 11 17 19</code>.</p>
+<p>(b) d = 1: <code>4 4 3 6 4 7 8 7</code>. d = 2: <code>4 4 7 10 7 13 12 14</code>. d = 4: <code>4 4 7 10 11 17 19 24</code>. In every step the <strong>old</strong> value on the left is added. For example thread 7 at d = 2: 7 + 7 = 14 (thread 5's 7 from step d = 1).</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>A friend shortened the loop like this. For the input <code>1 1 1 1</code> and 4 threads, show with an example how the mistake can spoil the result.</p>
+<pre class="code snippet">
+for (int d = 1; d &lt; blockDim.x; d *= 2) {
+    if (t &gt;= d) s[t] += s[t - d];
+    __syncthreads();
+}
+</pre>
+<div class="hint">
+<p>There is no barrier between reading and writing. The correct result is <code>1 2 3 4</code>. If in step d = 1 thread 1 runs first and makes <code>s[1] = 2</code>, thread 2 then reads the new 2 instead of the old 1 and gets <code>s[2] = 3</code> (it should be 2). Thread 3 then makes <code>s[3] = 4</code>.</p>
+<p>Step d = 2 gives <code>s[2] = 3 + 1 = 4</code>, <code>s[3] = 4 + 2 = 6</code>: <code>1 2 4 6</code>. The result depends on the order of execution, so the bug may not show up in every run. The repair: read the neighbour into a local variable, barrier, write, barrier.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>n = 1 048 576 elements, blocks of 256 threads. (a) How many block totals are there, and how many bytes are copied if the host scans them? (b) How many additions would the <code>N·log₂N</code> method need for the whole array? Compare with the three-step method.</p>
+<div class="hint">
+<p>(a) 1 048 576 / 256 = 4096 totals. There and back that is 2 × 4096 × 4 bytes = 32 KiB: nothing for PCIe.</p>
+<p>(b) 2²⁰ · 20 − (2²⁰ − 1) ≈ 19.9 million additions. The three-step method is still wasteful inside the blocks: 4096 blocks × 1793 ≈ 7.3 million, plus 1 million additions in step 3: ≈ 8.4 million, 2.4 times fewer. The real gain is elsewhere: each of the 20 steps would have to go through the whole global memory, whereas two passes are enough here.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Change the same kernel so that every element becomes the <strong>largest</strong> value seen so far (running maximum). Which lines change? The array may contain negative numbers.</p>
+<div class="hint">
+<p>Only the operation and its identity change:</p>
+<pre class="code snippet">
+int left = (t &gt;= d) ? s[t - d] : INT_MIN;   // the identity of max
+__syncthreads();
+s[t] = max(s[t], left);
+__syncthreads();
+</pre>
+<p>If the identity stays 0, negative numbers at the start wrongly turn into 0. Since max is associative, the rest of the algorithm stays the same. Counting an element twice does not change a maximum either, so the race that spoils the sum does no harm here. Do not drop the barriers anyway: when the step with distance d ends, the neighbour must be up to date.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>Each of 1000 students produces a different number (0–5) of course records. One thread handles one student. All records should stand in one dense array, in student order. Describe the kernels and the data between them.</p>
+<div class="hint">
+<ol>
+<li><strong>Count:</strong> kernel 1 writes to <code>count[i]</code> how many records student i will produce; it does not write the records yet.</li>
+<li><strong>Find places:</strong> <code>start = exclusive_scan(count)</code>. Its last element plus the last count is the total number of records; allocate the output with exactly this size.</li>
+<li><strong>Write:</strong> in kernel 2 student i writes its records starting at <code>out[start[i]]</code>. The places do not overlap, so no atomics are needed.</li>
+</ol>
+<p>The price is that the producing work runs twice, once for counting and once for writing. To avoid that you can reserve a fixed 5 places per student and compact afterwards.</p>
+</div>
+</div>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="3">
+  <p>In the shared memory block scan, what does the first <code>__syncthreads()</code> of the loop prevent?</p>
+  <ol>
+    <li data-why="The barrier works only inside a block.">Blocks finishing before one another</li>
+    <li data-why="The barrier before the loop takes care of that.">An incomplete load of the input into shared memory</li>
+    <li data-why="Right: writing starts only after everyone has the old value.">A thread changing its element before the neighbour has read the old value</li>
+    <li data-why="They have nothing to do with barriers but with the addresses a warp accesses at the same time.">Bank conflicts</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="2">
+  <p>The exclusive scan of an array is <code>0 3 3 8 9</code> and its last element is 4. What is the sum of the array?</p>
+  <ol>
+    <li data-why="The last value of an exclusive scan does not include the last element.">9</li>
+    <li data-why="Right: 9 + 4.">13</li>
+    <li data-why="The scan values are not added up; they are sums already.">23</li>
+    <li data-why="The last scan value and the last element are enough.">It cannot be found from this</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

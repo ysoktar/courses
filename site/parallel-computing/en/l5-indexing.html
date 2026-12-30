@@ -245,6 +245,43 @@ W = 1000, bx = 16: (1000 + 15) / 16 = 63 blocks (62.5 → 63);  with 1000 / 16 =
 <figcaption>While warp 0 waits for memory the SM does not idle; it runs warp 1, which is ready. Switching warps is free (every warp's registers stay on the SM). If the bottom lane never empties, the latency is hidden. That needs enough warps on the SM, which is why occupancy matters.</figcaption>
 </figure>
 
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A 1920 × 1080 image is processed with blocks of 32 × 16. (a) What are the grid dimensions? (b) How many threads start, and how many have no pixel? (c) Which block and which thread handle pixel (1000, 500) (column, row)?</p>
+<div class="hint">
+<p>(a) x: 1920/32 = 60; y: (1080 + 15)/16 = 68. (b) 60·68·512 = 2,088,960 threads and 2,073,600 pixels; 15,360 threads are idle (the last 8 rows). (c) blockIdx = (1000/32, 500/16) = (31, 31); threadIdx = (1000 − 992, 500 − 496) = (8, 4).</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a kernel that reverses an array: <code>out[n − 1 − i] = in[i]</code>. Is a barrier needed? What has to change to do it <strong>in place</strong> (one array)?</p>
+<div class="hint">
+<pre class="code snippet">
+__global__ void reverse(const int* in, int* out, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) out[n - 1 - i] = in[i];
+}
+__global__ void reverseInPlace(int* a, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n / 2) {                 // only the left element of each pair works
+        int t = a[i];
+        a[i] = a[n - 1 - i];
+        a[n - 1 - i] = t;
+    }
+}
+</pre>
+<p>The first needs no barrier: nobody reads what another thread writes. In place, if all n threads worked, two threads would swap each pair at once: a race. With half of them, every thread alone owns both elements of its pair, and again no barrier is needed. The solution was to separate <strong>ownership</strong>, not to add a barrier.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>Which of these three uses of <code>__syncthreads()</code> are correct? (a) <code>if (threadIdx.x &lt; 128) __syncthreads();</code> (b) <code>if (n &gt; 1000) __syncthreads();</code> (n is a kernel parameter) (c) <code>for (d = blockDim.x/2; d &gt; 0; d /= 2) { …; __syncthreads(); }</code></p>
+<div class="hint">
+<p>(a) Wrong: the condition depends on the thread; threads from 128 on never arrive; undefined behaviour. (b) Right: n is the same for everyone, so either all come or none. (c) Right: d takes the same values in all threads and everyone makes the same number of rounds. It would be wrong if the loop bound depended on the thread's data.</p>
+</div>
+</div>
+
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="3">
   <p>In the launch <code>&lt;&lt;&lt;(3,3),(8,32)&gt;&gt;&gt;</code>, what are the column (x) and row (y) of thread <code>threadIdx = (5,10)</code> in block (2,1)?</p>

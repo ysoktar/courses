@@ -421,6 +421,30 @@ __global__ void MatAdd(float* A, float* B, float* C) {
 <h2>Compute capability</h2>
 <p>Compute capability is a version number of the form <strong>major.minor</strong> (e.g. 8.6) that tells which CUDA features a GPU supports. The same major = the same core architecture (1 Tesla, 2 Fermi, 3 Kepler, 5 Maxwell, 6 Pascal, 7 Volta/Turing, 8 Ampere/Lovelace, 9 Hopper…); minor = incremental improvement, new features. Newer architecture, better CUDA capabilities.</p>
 
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A kernel is launched with <code>dim3 grid(4, 3); dim3 block(32, 8);</code>. (a) How many blocks, threads and warps are there? (b) For blockIdx = (2, 1), threadIdx = (5, 6) give the linear index in the block, the warp and the lane. (c) Which row, column and linear index does this thread have in a matrix with 128 columns?</p>
+<div class="hint">
+<p>(a) 12 blocks, 12·256 = 3072 threads, 96 warps. (b) 6·32 + 5 = 197; warp 197/32 = 6, lane 197 % 32 = 5. (c) Column 2·32 + 5 = 69, row 1·8 + 6 = 14, index 14·128 + 69 = 1861.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>In a kernel block k waits with <code>while (sum[k−1] == 0);</code> for the value that block k − 1 will write to global memory. The author tested it with 4 blocks and it worked; with 10,000 blocks it hangs. Why? Propose two solutions.</p>
+<div class="hint">
+<p>The order of blocks is not guaranteed, and they do not all fit on the SMs at once. 4 blocks are resident together. With 10,000, all resident blocks may be waiting for blocks that have not started, and those wait for a free place: deadlock. Besides, if <code>sum</code> is not <code>volatile</code> or atomic the compiler may read it once and loop forever, and a true value of 0 never ends the wait.</p>
+<p>Solution 1: split into two kernels; the first writes the block sums, the second reads them (a kernel boundary is the only guarantee). Solution 2: turn the dependency into a scan: <a href="scan.html">A.1</a>. (Libraries do it in one pass by numbering the blocks in order with an atomic counter, and rely on the progress guarantees of newer hardware.)</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>A weather program updates every cell of a 512 × 512 × 64 volume from its 6 neighbours. Choose block and grid. Can the principle "local interaction inside the block" be met completely? Where does the rest go?</p>
+<div class="hint">
+<p>For example <code>block(32, 4, 4)</code> = 512 threads, <code>grid(16, 128, 16)</code> = 32,768 blocks. 32 in x: one row belongs to one warp and the reads are consecutive. The interaction does not close completely: cells on the surface of a block have neighbours in the area of other blocks. These halo values are <strong>read from global memory</strong>, from the old grid, not requested from another block. Since new values go to a separate array, the order of the blocks does not matter.</p>
+</div>
+</div>
+
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="2">
   <p>In a block with <code>blockDim = (16, 8)</code>, which warp is thread <code>threadIdx = (5, 3)</code> in?</p>

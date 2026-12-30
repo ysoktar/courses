@@ -756,6 +756,30 @@ for (int i = 0; i < n; i++) {
 }
 </pre>
 
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>The 32 threads of a warp run <code>for (int k = 0; k &lt;= threadIdx.x % 4; k++) work();</code>. <code>work</code> takes 10 cycles. (a) How many cycles does the warp need? (b) What share of the lanes does useful work? (c) What if a block of 4 warps sorts its work so that threads with equal counts share a warp?</p>
+<div class="hint">
+<p>(a) The longest thread makes 4 rounds: 40 cycles. (b) The counts are 1, 2, 3, 4: on average 2.5/4 = 62.5%. (c) The warps take 10, 20, 30, 40 cycles: 100 in all instead of 4 · 40 = 160 unsorted. The same work in 37.5% less time, with every warp fully busy. Condition: rearranging the work must cost less than it saves.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write <code>if (x &lt; 0) y = 0; else if (x &gt; 255) y = 255; else y = x;</code> without branches. What does the predication that compilers apply to short branches change, and why is it no help for long ones?</p>
+<div class="hint">
+<p><code>y = min(max(x, 0), 255);</code> On a GPU <code>min</code> and <code>max</code> are single instructions; the whole warp runs the same two.</p>
+<p>With predication the instructions of both paths are issued to all threads, and those whose condition is false do not write their result: the jump and the cost of splitting and rejoining the warp disappear. But both paths are still executed. That is negligible for 3 instructions; with 300 the other path is walked through for nothing even when the whole warp agrees, and a real branch is better.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>In a ray tracer 15% of the rays hit glass (expensive, 400 cycles), the rest hit plain surfaces (40 cycles); the hits are scattered. (a) In a single kernel, what is the probability that a warp enters the expensive path, and what time do you expect? (b) What is the average time per 32 rays if you split them into two lists and run two kernels? (c) At which point does the cost of splitting eat up the gain?</p>
+<div class="hint">
+<p>(a) 1 − 0.85³² = 1 − 0.0055 = 0.994; nearly every warp enters the plain path as well. Expected ≈ 0.994·400 + 40 ≈ 438 cycles. (b) Per 32 rays 0.15·400 + 0.85·40 = 60 + 34 = 94 cycles. (c) The gain is 344 cycles: splitting pays as long as building the lists (two compactions) and the scattered reads cost less than that per 32 rays.</p>
+</div>
+</div>
+
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="1">
   <p>In a 256-thread block, how many warps diverge on <code>if (threadIdx.x % 64 &lt; 32)</code>?</p>

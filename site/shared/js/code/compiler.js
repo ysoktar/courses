@@ -7,6 +7,7 @@ const API = "https://godbolt.org/api/compiler/";
 export const COMPILERS = {
   cpp: { name: "g++ 16.2", short: "g++", id: "g162", lang: "c++", main: "main.cpp", command: (files, flags) => `g++ ${flags} ${units(files, ".cpp")} && ./a.out` },
   c: { name: "gcc 16.2", short: "gcc", id: "cg162", lang: "c", main: "main.c", command: (files, flags) => `gcc ${flags} ${units(files, ".c")} && ./a.out` },
+  cuda: { name: "nvcc 13.5", short: "nvcc", id: "nvcc135u1", lang: "cuda", main: "main.cu", command: (files, flags) => `nvcc ${flags} ${units(files, ".cu")}` },
   java: { name: "JDK 21", short: "Java", id: "java2102", lang: "java", main: "Main.java", command: (files, flags) => `javac ${flags} ${units(files, ".java")} && java ${files[0][0].replace(".java", "")}` },
 };
 const units = (files, end) => files.map(([n]) => n).filter((n) => n.endsWith(end)).join(" ");
@@ -49,21 +50,29 @@ const text = (lines, main) => (lines ?? []).map((l) => clean(l.text, main)).join
 /** The messages with a place: "main.cpp:3:5: error: …" → [{ file, line, kind, text }] */
 export const places = (s) => [...s.matchAll(/^([\w./-]+):(\d+)(?::(\d+))?: (?:fatal )?(error|warning|note): (.*)$/gm)].map((m) => ({ file: m[1], line: Number(m[2]), kind: m[4], text: m[5] }));
 
-/** files: [[name, text], …], the main file first → { ok, text (compiler), list, out, err, code, timedOut } */
-export async function compileAndRun(which, files, { flags = "", stdin = "", args = [] } = {}) {
-  const c = COMPILERS[which], java = which === "java", main = files[0][0], source = java ? launcher(mainClass(files[0][1]).full) : files[0][1], rest = java ? files : files.slice(1), more = rest.filter(([n]) => /\.(c|cc|cpp|java)$/.test(n)).map(([n]) => n);
-  const body = { source, lang: c.lang, files: rest.map(([filename, contents]) => ({ filename, contents })), allowStoreCodeDebug: false,
-    options: { userArguments: [flags, ...more].join(" ").trim(), executeParameters: { args, stdin }, compilerOptions: { executorRequest: true }, filters: { execute: true }, tools: [], libraries: [] } };
-  let r;
+/** One question to the service; every failure becomes a sentence for the page. */
+async function post(id, body) {
   try {
-    const answer = await fetch(`${API}${c.id}/compile`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(40000) });
+    const answer = await fetch(`${API}${id}/compile`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ allowStoreCodeDebug: false, ...body }), signal: AbortSignal.timeout(40000) });
     if (answer.status === 429) throw new Unreachable(t("Derleyici şu an çok istek alıyor. Bir dakika sonra yeniden deneyin.", "The compiler is getting too many requests right now. Try again in a minute."));
     if (!answer.ok) throw new Unreachable(t(`Derleyici yanıt vermedi (${answer.status}).`, `The compiler did not answer (${answer.status}).`));
-    r = await answer.json();
+    return await answer.json();
   } catch (e) {
     if (e instanceof Unreachable) throw e;
     throw new Unreachable(t("Derleyiciye ulaşılamadı. İnternet bağlantınızı denetleyin ya da programı kendi bilgisayarınızda derleyin.", "The compiler could not be reached. Check your connection, or compile the program on your own computer."));
   }
+}
+/** Only compiles, for programs that cannot run there (a GPU is missing) → { ok, text, devices: { name: code for that device } } */
+export async function compileOnly(which, [[main, source]], { flags = "" } = {}) {
+  const c = COMPILERS[which], r = await post(c.id, { source, lang: c.lang, options: { userArguments: flags, filters: { directives: true, commentOnly: true, labels: true }, tools: [], libraries: [] } });
+  return { ok: r.code === 0, text: [text(r.stdout, main), text(r.stderr, main)].filter(Boolean).join("\n"), devices: Object.fromEntries(Object.entries(r.devices ?? {}).map(([name, d]) => [name, text(d.asm, main)])) };
+}
+
+/** files: [[name, text], …], the main file first → { ok, text (compiler), list, out, err, code, timedOut } */
+export async function compileAndRun(which, files, { flags = "", stdin = "", args = [] } = {}) {
+  const c = COMPILERS[which], java = which === "java", main = files[0][0], source = java ? launcher(mainClass(files[0][1]).full) : files[0][1], rest = java ? files : files.slice(1), more = rest.filter(([n]) => /\.(c|cc|cpp|java)$/.test(n)).map(([n]) => n);
+  const r = await post(c.id, { source, lang: c.lang, files: rest.map(([filename, contents]) => ({ filename, contents })),
+    options: { userArguments: [flags, ...more].join(" ").trim(), executeParameters: { args, stdin }, compilerOptions: { executorRequest: true }, filters: { execute: true }, tools: [], libraries: [] } });
   const b = r.buildResult ?? {}, said = [text(b.stdout, main), text(b.stderr, main)].filter(Boolean).join("\n"), ok = (b.code ?? 0) === 0 && r.didExecute !== false;
   return { ok, text: said, list: places(said), out: text(r.stdout, main), err: ok ? (java ? frames : report)(text(r.stderr, main)) : "", code: r.code, timedOut: Boolean(r.timedOut), truncated: Boolean(r.truncated) };
 }

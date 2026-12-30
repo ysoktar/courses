@@ -13,7 +13,7 @@ const printed = (r) => h("pre", { class: "jout" }, r.out || (r.err ? null : h("s
 export function realButton(which, { program, out, begin = () => () => true, explain = () => null, checks = {} }) {
   const c = COMPILERS[which];
   const go = async (more = "", how = "") => {
-    const alive = begin(), p = program(), flags = [p.flags, more].filter(Boolean).join(" "), command = [c.command(p.files, flags), ...(p.args ?? []).map((a) => (/[^\w.\/-]/.test(a) ? `"${a}"` : a))].join(" ");
+    const alive = begin(), p = program(), flags = [p.flags, more].filter(Boolean).join(" "), command = [c.command(p.files, flags), ...(p.args ?? []).map((a) => (/[^\w./-]/.test(a) ? `"${a}"` : a))].join(" ");
     show(out, h("p", { class: "small muted", role: "status" }, t(`${c.name} derliyor ve çalıştırıyor…`, `${c.name} compiles and runs it…`)));
     let r;
     try { r = await compileAndRun(which, p.files, { ...p, flags }); } catch (e) {

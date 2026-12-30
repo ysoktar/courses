@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { slug, uniqueId } from "../site/shared/js/headings.js";
 import { COURSES, courseOf, languagesOf, pagePath } from "../site/shared/js/courses.js";
 import { entriesOf, find, fold } from "../site/shared/js/search.js";
-import { compileAndRun, mainClass } from "../site/shared/js/code/compiler.js";
+import { compileAndRun, compileOnly, mainClass } from "../site/shared/js/code/compiler.js";
 import { headingIds, headings, plainText, sections, stampIds } from "../scripts/lib/html.mjs";
 
 test("heading ids: Turkish letters become plain, repeats get a number", () => {
@@ -72,5 +72,9 @@ test("a program goes to the real compiler with its files and flags, and its answ
   reply = { code: 1, didExecute: false, stdout: [], stderr: [], buildResult: { code: 1, stderr: lines("\x1b[01m<source>:2:3:\x1b[m error: expected ';'") } };
   const cc = await compileAndRun("c", [["main.c", "int main"], ["b.h", ""], ["b.c", ""]], { flags: "-Wall" });
   assert.equal(cc.ok, false); assert.deepEqual(cc.list, [{ file: "main.c", line: 2, kind: "error", text: "expected ';'" }]);
+  reply = { code: 0, stdout: [], stderr: lines("<source>(3): warning #177-D: unused"), asm: lines("host"), devices: { PTX: { asm: lines(".visible .entry k()\n{\n}") } } };
+  const cu = await compileOnly("cuda", [["k.cu", "__global__ void k() {}"]], { flags: "-O2" });
+  assert.deepEqual([cu.ok, cu.text, cu.devices], [true, "k.cu(3): warning #177-D: unused", { PTX: ".visible .entry k()\n{\n}" }]);
+  assert.ok(sent.every((x) => x.allowStoreCodeDebug === false));
   assert.equal(sent[1].options.userArguments, "-Wall b.c"); assert.equal(sent[1].source, "int main");
 });

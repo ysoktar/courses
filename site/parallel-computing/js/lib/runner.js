@@ -2,9 +2,12 @@
 // ▶ Run (the full program code/transpose.cu with default flags), ✎ Edit (the full program in an editor, compiler
 // flags and program arguments), and ⤓ Download. Programs are compiled and run on the VIEWER'S computer by the local
 // runner (site/tools/runner.py, http://127.0.0.1:7457): C/C++ with g++/clang++ on the CPU, CUDA with nvcc on the GPU.
+// Without the runner, the second button hands the program to Compiler Explorer: g++ compiles and runs it there, nvcc only
+// compiles it, because that machine has no GPU.
 import { fromRoot } from "../../../shared/js/paths.js";
 import { h } from "./ui.js";
 import { t as tl } from "../../../shared/js/i18n.js";
+import { COMPILERS, compileAndRun, compileOnly } from "../../../shared/js/code/compiler.js";
 
 const RUNNER = "http://127.0.0.1:7457";
 const CODE_BASE = fromRoot("parallel-computing/code/");
@@ -62,6 +65,26 @@ function showResult(out, res, info) {
   if (!res.stdout && !res.stderr && res.ok) out.append(h("div", { class: "small muted" }, tl("(çıktı yok)", "(no output)")));
 }
 
+/** The PTX without the empty functions that nvcc puts before the kernels. */
+const kernels = (ptx) => ptx.replace(/^\.(?:visible |weak )?\s*\.func[^\n]*__cuda\w*\([\s\S]*?^}\n?/gm, "").trim();
+async function online(file, lang, code, flags, args) {
+  if (lang === "cpp") {
+    const r = await compileAndRun("cpp", [[file, code]], { flags, args: args.split(/\s+/).filter(Boolean) });
+    return { lang, stage: r.ok ? "run" : "compile", ok: r.ok && r.code === 0, cmd: COMPILERS.cpp.command([[file, code]], flags), stdout: r.out, stderr: [r.text, r.err].filter(Boolean).join("\n"), exit: r.ok ? r.code : null };
+  }
+  // the GPU of this computer is unknown there
+  const f = flags.replace(/\s*-arch=native/, ""), r = await compileOnly("cuda", [[file, code]], { flags: f });
+  return { lang, stage: "compile", ok: r.ok, cmd: COMPILERS.cuda.command([[file, code]], f), stderr: r.text, devices: r.devices };
+}
+function showOnline(out, res) {
+  showResult(out, res, null);
+  if (res.lang !== "cuda" || !res.ok) return;
+  out.querySelector(".run-status").textContent = tl("✓ derlendi", "✓ compiled");
+  for (const x of out.querySelectorAll(".run-head + .small")) x.remove(); // "no output": it was not run
+  out.append(h("p", { class: "small" }, tl("Gerçek nvcc bu programı hatasız derledi. Çalışması için NVIDIA GPU gerekir; derleyen makinede GPU yok. Çalıştırmak için ▶ düğmesini yerel çalıştırıcıyla ya da Google Colab'ın GPU'sunu kullanın.", "The real nvcc compiled this program without an error. Running it takes an NVIDIA GPU, and the machine that compiled it has none. To run it, use the ▶ button with the local runner, or a GPU on Google Colab.")));
+  for (const [name, code] of Object.entries(res.devices)) if (code.trim()) out.append(h("details", { class: "disclosure" }, h("summary", {}, name === "PTX" ? tl("Çekirdeklerin PTX kodu (ara dil)", "The PTX of the kernels (the intermediate language)") : tl(`GPU'nun makine kodu: ${name}`, `The machine code of the GPU: ${name}`)), h("div", { class: "disclosure-body" }, h("pre", { class: "run-stdout", tabindex: "0" }, name === "PTX" ? kernels(code) : code))));
+}
+
 export function attachRunner(pre) {
   const file = pre.dataset.run;
   const lang = langOf(file);
@@ -78,7 +101,9 @@ export function attachRunner(pre) {
     catch { copyBtn.textContent = tl("Kopyalanamadı", "Copy failed"); }
     setTimeout(() => { copyBtn.textContent = tl("⧉ Kopyala", "⧉ Copy"); }, 1500);
   });
-  const bar = h("div", { class: "run-bar" }, runBtn, editBtn, copyBtn, dl, tag, note);
+  const real = lang === "cuda" ? tl("Gerçek nvcc ile derle", "Compile with the real nvcc") : tl("Kurulumsuz çalıştır (g++)", "Run without installing (g++)");
+  const onlineBtn = h("button", { type: "button", class: "btn small", title: tl("Program Compiler Explorer'a (godbolt.org) gönderilir.", "The program is sent to Compiler Explorer (godbolt.org).") }, real);
+  const bar = h("div", { class: "run-bar" }, runBtn, onlineBtn, editBtn, copyBtn, dl, tag, note);
 
   // editor (built on first open)
   let editor = null, ta, flagsIn, argsIn;
@@ -135,6 +160,17 @@ export function attachRunner(pre) {
     }
   }
   runBtn.addEventListener("click", run);
+  onlineBtn.addEventListener("click", async () => {
+    onlineBtn.disabled = true;
+    out.hidden = false;
+    out.replaceChildren(h("div", { class: "small muted" }, tl("Compiler Explorer'a gönderildi, yanıt bekleniyor…", "Sent to Compiler Explorer, waiting for the answer…")));
+    try {
+      const open = editor && !editor.hidden;
+      showOnline(out, await online(file, lang, open ? ta.value : await getSource(file), open ? flagsIn.value : FALLBACK_FLAGS[lang], open ? argsIn.value : ""));
+    } catch (e) {
+      out.replaceChildren(h("p", { class: "small" }, e.message));
+    } finally { onlineBtn.disabled = false; }
+  });
   anchor.after(bar);
   bar.after(out);
 }

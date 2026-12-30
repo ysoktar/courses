@@ -56,6 +56,22 @@
 <div class="explain">The gap is \(10/200 = 0.05\).</div>
 </div>
 <div data-widget="drill" data-topic="pyomo-integer"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write the machine model with fixed charges (rent \(f\), unit cost \(c\), capacity \(k\), demand \(D\)) in Pyomo; read the data from a CSV with the columns <code>machine,rent,unit,capacity</code>; give the solver 60 seconds and a gap of 1 percent; print status and gap.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">import</i> csv</span><span class="jl"><i class="j-k">import</i> pyomo.environ as pyo</span><span class="jl">​</span><span class="jl">with <i class="j-m">open</i>(<i class="j-s">"machines.csv"</i>, newline=<i class="j-s">""</i>, encoding=<i class="j-s">"utf-8"</i>) as f:</span><span class="jl">    rows = {r[<i class="j-s">"machine"</i>]: r <i class="j-k">for</i> r in csv.<i class="j-t">DictReader</i>(f)}</span><span class="jl">rent = {i: <i class="j-k">float</i>(r[<i class="j-s">"rent"</i>]) <i class="j-k">for</i> i, r in rows.<i class="j-m">items</i>()}</span><span class="jl">unit = {i: <i class="j-k">float</i>(r[<i class="j-s">"unit"</i>]) <i class="j-k">for</i> i, r in rows.<i class="j-m">items</i>()}</span><span class="jl">cap = {i: <i class="j-k">float</i>(r[<i class="j-s">"capacity"</i>]) <i class="j-k">for</i> i, r in rows.<i class="j-m">items</i>()}</span><span class="jl"><i class="j-t">D</i> = <i class="j-n">200</i></span><span class="jl">​</span><span class="jl">m = pyo.<i class="j-t">ConcreteModel</i>()</span><span class="jl">m.<i class="j-t">I</i> = pyo.<i class="j-t">Set</i>(initialize=<i class="j-m">list</i>(rows))</span><span class="jl">m.x = pyo.<i class="j-t">Var</i>(m.<i class="j-t">I</i>, domain=pyo.<i class="j-t">NonNegativeReals</i>)</span><span class="jl">m.y = pyo.<i class="j-t">Var</i>(m.<i class="j-t">I</i>, domain=pyo.<i class="j-t">Binary</i>)</span><span class="jl">m.cost = pyo.<i class="j-t">Objective</i>(expr=<i class="j-m">sum</i>(rent[i] * m.y[i] + unit[i] * m.x[i] <i class="j-k">for</i> i in m.<i class="j-t">I</i>))</span><span class="jl">m.demand = pyo.<i class="j-t">Constraint</i>(expr=<i class="j-m">sum</i>(m.x[i] <i class="j-k">for</i> i in m.<i class="j-t">I</i>) &gt;= <i class="j-t">D</i>)</span><span class="jl">m.link = pyo.<i class="j-t">Constraint</i>(m.<i class="j-t">I</i>, rule=lambda m, i: m.x[i] &lt;= cap[i] * m.y[i])</span><span class="jl">​</span><span class="jl">solver = pyo.<i class="j-t">SolverFactory</i>(<i class="j-s">"appsi_highs"</i>)</span><span class="jl">solver.config.time_limit = <i class="j-n">60</i></span><span class="jl">solver.config.mip_gap = <i class="j-n">0.01</i></span><span class="jl">r = solver.<i class="j-m">solve</i>(m)</span><span class="jl">lo, up = r.problem.lower_bound, r.problem.upper_bound</span><span class="jl"><i class="j-m">print</i>(r.solver.termination_condition, up, f<i class="j-s">"{(up - lo) / up:.2%}"</i>)</span></code></pre>
+<p>Without <code>float(…)</code> the numbers are text, and the error comes much later, while the model is built. Use <code>round</code> when reading \(y\): a solver may return 0.9999999, and the test <code>== 1</code> fails. The names of the options depend on the solver.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>The log of a solver (minimizing): “0 s: no upper, lower 812; 5 s: upper 1040, lower 846; 60 s: upper 902, lower 884; 600 s: upper 900, lower 889.2; time limit”. (a) The gap in each line? (b) Can 900 be optimal? (c) What could a better plan save at most? (d) What would you have lost by stopping at 60 s? (e) What if all costs are whole numbers?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>(a) none; \(194/1040 = 18.7\%\); \(18/902 = 2.0\%\); \(10.8/900 = 1.2\%\). (b) Yes; it is only not proved. (c) At most 10.8. (d) 2 units and part of the proof: most of the last 9 minutes went into raising the bound. (e) The optimum is at least 890: at most 10 can be saved.</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

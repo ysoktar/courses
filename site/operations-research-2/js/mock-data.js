@@ -1,4 +1,5 @@
 // The two mock exams. A plain string option is the same in both languages apart from its decimal mark; a question may carry a model or a table.
+import { OPEN } from "./mock-open.js";
 const n = (s) => (Array.isArray(s) ? s : [s.replace(/(?<=\d)\.(?=\d)/g, ","), s]);
 const Q = (page, q, q_en, options, answer, why, why_en = why, code) => ({ page, q, q_en, code, options: options.map(n), answer, why, why_en });
 export const EXAMS = {
@@ -47,3 +48,4 @@ export const EXAMS = {
     Q("network-simplex", "Ağaç oklarında yᵢ − yⱼ = c. y_A = 0, A→B 4, C→B 1 ağaçta. y_C?", "On tree arcs yᵢ − yⱼ = c. y_A = 0, and A→B 4, C→B 1 are in the tree. y_C?", ["−3", "−5", "3", "5"], 0, "y_B = 0 − 4 = −4; y_C − y_B = 1 → y_C = −3."),
   ] },
 };
+for (const name of Object.keys(EXAMS)) Object.assign(EXAMS[name], OPEN[name]);

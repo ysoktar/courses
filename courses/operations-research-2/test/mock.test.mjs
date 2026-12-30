@@ -4,6 +4,7 @@ import { EXAMS } from "../../../site/operations-research-2/js/mock-data.js";
 import { NAV } from "../../../site/operations-research-2/js/nav.js";
 import { length, nearest, pack, schedule } from "../../../site/operations-research-2/js/lib/heuristics.js";
 import { hungarian } from "../../../site/operations-research-2/js/lib/transport.js";
+import { openTests } from "../../../test/mocks.mjs";
 
 const PAGES = new Map(NAV.flatMap((p) => p.items).map((p) => [p.id, p]));
 for (const [name, exam] of Object.entries(EXAMS)) {
@@ -32,3 +33,4 @@ test("mock: the tables behind the questions give the marked answers", () => {
   q = pick("Vogel"); const c = table(q), gap = (l) => { const s = [...l].sort((a, b) => a - b); return s[1] - s[0]; };
   const names = ["S1", "S2", "D1", "D2", "D3"], g = [...c.map(gap), ...c[0].map((_, j) => gap(c.map((r) => r[j])))]; assert.equal(right(q), names[g.indexOf(Math.max(...g))]);
 });
+openTests({ EXAMS, NAV });

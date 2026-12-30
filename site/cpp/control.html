@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karar ve döngü · C++ ile Programlama</title>
+<meta name="description" content="if, switch, for, while, aralık tabanlı for; kapsam ve break.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="control">
+<main><div class="content">
+
+<h1>Karar ve döngü</h1>
+<p class="lead">Java ya da C biliyorsanız <code>if</code>, <code>while</code> ve <code>for</code> tanıdık gelecek. C++'ın kattıkları: koşulun içinde değişken tanımlamak, bir kabın bütün elemanlarını tek satırda gezmek ve <code>&amp;</code> ile elemanın kendisine dokunmak.</p>
+<div class="callout goals"><ul>
+<li>if, switch ve döngüleri doğru seçmek</li>
+<li>Aralık tabanlı for'da kopya ile başvuruyu ayırmak</li>
+<li>Bir değişkenin kapsamını söylemek</li>
+<li>break, continue ve etiketsiz çıkış yollarını kullanmak</li>
+</ul></div>
+<h2 id="if">if ve başlatıcısı</h2>
+<div data-widget="cpp" data-title="Bulunduysa kullan"><pre>#include &lt;iostream&gt;
+#include &lt;map&gt;
+#include &lt;string&gt;
+
+int main() {
+  std::map&lt;std::string, int&gt; stock{{"pen", 12}, {"ink", 0}};
+  for (std::string name : {"pen", "ink", "cup"}) {
+    if (auto it = stock.find(name); it == stock.end())
+      std::cout &lt;&lt; name &lt;&lt; ": unknown\n";
+    else if (it-&gt;second &gt; 0)
+      std::cout &lt;&lt; name &lt;&lt; ": " &lt;&lt; it-&gt;second &lt;&lt; " left\n";
+    else
+      std::cout &lt;&lt; name &lt;&lt; ": sold out\n";
+  }                       // it burada artık yok
+}</pre><pre class="out">pen: 12 left
+ink: sold out
+cup: unknown
+</pre></div>
+<p><code>if (başlat; koşul)</code> biçimi, değişkeni yalnız gerektiği yerde yaşatır. Bir değişkenin <strong>kapsamı</strong>, tanımlandığı yerden içinde bulunduğu <code>&#125;</code>'ye kadardır. Kapsam ne kadar küçükse, okuyanın aklında tutacağı şey o kadar azdır.</p>
+<div data-widget="vary" data-title="Süslü parantez ve tek eşittir"><pre>#include &lt;iostream&gt;
+
+int main() {
+  int x = 0;
+  if (x ⟪==¦=⟫ 5) ⟪{ std::cout &lt;&lt; "five\n"; std::cout &lt;&lt; "found\n"; }¦std::cout &lt;&lt; "five\n"; std::cout &lt;&lt; "found\n";⟫
+  std::cout &lt;&lt; "x is " &lt;&lt; x &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"x is 0\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:5:9: warning: suggest parentheses around assignment used as truth value [-Wparentheses]\n    5 |   if (x = 5) { std::cout \u003c\u003c \"five\\n\"; std::cout \u003c\u003c \"found\\n\"; }\n      |       ~~^~~","out":"five\nfound\nx is 5\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:5:3: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]\n    5 |   if (x == 5) std::cout \u003c\u003c \"five\\n\"; std::cout \u003c\u003c \"found\\n\";\n      |   ^~\nmain.cpp:5:38: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’\n    5 |   if (x == 5) std::cout \u003c\u003c \"five\\n\"; std::cout \u003c\u003c \"found\\n\";\n      |                                      ^~~","out":"found\nx is 0\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:5:9: warning: suggest parentheses around assignment used as truth value [-Wparentheses]\n    5 |   if (x = 5) std::cout \u003c\u003c \"five\\n\"; std::cout \u003c\u003c \"found\\n\";\n      |       ~~^~~\nmain.cpp:5:3: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]\n    5 |   if (x = 5) std::cout \u003c\u003c \"five\\n\"; std::cout \u003c\u003c \"found\\n\";\n      |   ^~\nmain.cpp:5:37: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’\n    5 |   if (x = 5) std::cout \u003c\u003c \"five\\n\"; std::cout \u003c\u003c \"found\\n\";\n      |                                     ^~~","out":"five\nfound\nx is 5\n"}]</script></div>
+<p><code>x = 5</code> bir atamadır ve değeri 5'tir; sıfırdan farklı her sayı doğru sayılır. Parantezsiz <code>if</code> ise yalnız <strong>bir</strong> deyimi kapsar. İki hatayı da uyarılar yakalar.</p>
+<h2 id="switch">switch</h2>
+<div data-widget="vary" data-title="Unutulan break"><pre>#include &lt;iostream&gt;
+
+int main() {
+  char grade = ⟪'A'¦'B'¦'F'⟫;
+  switch (grade) {
+    case 'A': std::cout &lt;&lt; "excellent\n"; ⟪¦break;⟫
+    case 'B': std::cout &lt;&lt; "good\n"; break;
+    default:  std::cout &lt;&lt; "try again\n";
+  }
+}</pre><script type="application/json">[{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:28: warning: this statement may fall through [-Wimplicit-fallthrough=]\n    6 |     case 'A': std::cout \u003c\u003c \"excellent\\n\";\n      |                            ^~~~~~~~~~~~~\nmain.cpp:7:5: note: here\n    7 |     case 'B': std::cout \u003c\u003c \"good\\n\"; break;\n      |     ^~~~","out":"excellent\ngood\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:28: warning: this statement may fall through [-Wimplicit-fallthrough=]\n    6 |     case 'A': std::cout \u003c\u003c \"excellent\\n\";\n      |                            ^~~~~~~~~~~~~\nmain.cpp:7:5: note: here\n    7 |     case 'B': std::cout \u003c\u003c \"good\\n\"; break;\n      |     ^~~~","out":"good\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:28: warning: this statement may fall through [-Wimplicit-fallthrough=]\n    6 |     case 'A': std::cout \u003c\u003c \"excellent\\n\";\n      |                            ^~~~~~~~~~~~~\nmain.cpp:7:5: note: here\n    7 |     case 'B': std::cout \u003c\u003c \"good\\n\"; break;\n      |     ^~~~","out":"try again\n"},{"ok":1,"out":"excellent\n"},{"ok":1,"out":"good\n"},{"ok":1,"out":"try again\n"}]</script></div>
+<p><code>switch</code>, tam sayı, karakter ya da <code>enum</code> değerine göre dallanır; metinle çalışmaz. <code>break</code> yoksa bir sonraki <code>case</code>'e düşer. Bunu isteyerek yapıyorsanız <code>[[fallthrough]];</code> yazın. Böylece hem derleyici hem okuyan bilir. Art arda yazılan boş <code>case</code>'ler (<code>case 'a': case 'e':</code>) için gerekmez.</p>
+<h2 id="loops">Hangi döngü?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Durum</th><th>Döngü</th></tr></thead><tbody><tr><td>Bir kabın her elemanı</td><td><code>for (const auto&amp; x : v)</code></td></tr><tr><td>Sayaç ya da indis gerek</td><td><code>for (int i = 0; i &lt; n; ++i)</code></td></tr><tr><td>Kaç kez döneceği belli değil</td><td><code>while (std::cin &gt;&gt; x)</code></td></tr><tr><td>En az bir kez dönmeli</td><td><code>do { … } while (…);</code></td></tr></tbody></table></div>
+<div data-widget="cpp" data-title="Girdi bitene kadar" data-stdin="4 8 15|16 23 42"><pre>#include &lt;iostream&gt;
+
+int main() {
+  int x, count = 0, sum = 0;
+  while (std::cin &gt;&gt; x) {       // okuyabildiği sürece doğru
+    ++count;
+    sum += x;
+  }
+  std::cout &lt;&lt; count &lt;&lt; " numbers, sum " &lt;&lt; sum &lt;&lt; "\n";
+}</pre><pre class="out">6 numbers, sum 108
+</pre></div>
+<h2 id="range">Kopya mı, kendisi mi?</h2>
+<div data-widget="vary" data-title="Bütün fiyatlara zam"><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; prices{10, 20, 30};
+  for (⟪auto¦auto&amp;¦const auto&amp;⟫ p : prices) p *= 2;
+  for (int p : prices) std::cout &lt;&lt; p &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"10 20 30 \n"},{"ok":1,"out":"20 40 60 \n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:34: error: assignment of read-only reference ‘p’\n    6 |   for (const auto& p : prices) p *= 2;\n      |                                ~~^~~~"}]</script></div>
+<ul><li><code>auto p</code>: her turda elemanın <strong>kopyası</strong>. Değişiklik kopyada kalır.</li><li><code>auto&amp; p</code>: elemanın <strong>kendisi</strong>. Değiştirmek için bunu yazın.</li><li><code>const auto&amp; p</code>: kendisi, ama yalnız okumak için. Kopya çıkmaz; metin gibi büyük elemanlarda varsayılan seçiminiz bu olsun.</li></ul>
+<h2 id="leave">Döngüden çıkmak</h2>
+<p><code>break</code> en içteki döngüyü bitirir, <code>continue</code> bir sonraki tura geçer. İç içe iki döngüden birden çıkmak istiyorsanız aramayı bir fonksiyona koyup <code>return</code> kullanın: hem kısa hem de ne aradığının bir adı olur.</p>
+<div data-widget="cpp" data-title="Çarpımı verilen ilk ikili"><pre>#include &lt;iostream&gt;
+#include &lt;utility&gt;
+
+std::pair&lt;int, int&gt; factors(int n) {
+  for (int a = 2; a * a &lt;= n; ++a)
+    if (n % a == 0) return {a, n / a};   // iki döngü olsa da biterdi
+  return {1, n};
+}
+int main() {
+  for (int n : {91, 97}) {
+    auto [a, b] = factors(n);            // ikiliyi iki ada ayır
+    std::cout &lt;&lt; n &lt;&lt; " = " &lt;&lt; a &lt;&lt; " * " &lt;&lt; b &lt;&lt; "\n";
+  }
+}</pre><pre class="out">91 = 7 * 13
+97 = 1 * 97
+</pre></div>
+<div class="quiz" data-answer="4">
+<p><code>for (unsigned i = 5; i &gt;= 0; --i)</code> kaç kez döner?</p>
+<ol>
+<li data-why="0'da da döner; ama asıl sorun ondan sonra başlar.">5</li>
+<li data-why="<code>i</code> eksi olsaydı öyle olurdu.">6</li>
+<li data-why="İlk değer 5, koşul doğru.">hiç dönmez</li>
+<li>sonsuza dek</li>
+</ol>
+<div class="explain">İşaretsiz bir sayı hep 0 ya da daha büyüktür: 0'dan sonra 4 294 967 295 gelir. Geriye sayarken işaretli tür kullanın ya da <code>std::views::reverse</code>.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Bir sayının asal çarpanlarını küçükten büyüğe yazdıran döngüyü yazın (360 → 2 2 2 3 3 5). Döngünün neden \(\sqrt{n}\)'de durabileceğini açıklayın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Asal çarpanlar"><pre>#include &lt;iostream&gt;
+
+int main() {
+  int n = 360;
+  for (int d = 2; d * d &lt;= n; ++d)
+    while (n % d == 0) {
+      std::cout &lt;&lt; d &lt;&lt; " ";
+      n /= d;
+    }
+  if (n &gt; 1) std::cout &lt;&lt; n;
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">2 2 2 3 3 5
+</pre></div>
+<p>Kalan <code>n</code>'nin <code>d</code>'den küçük çarpanı yoktur, çünkü hepsi bölünüp atıldı. \(d^2 \gt n\) olunca <code>n</code> iki çarpana ayrılamaz: ikisi de en az <code>d</code> olmalıydı, çarpımları <code>n</code>'yi aşardı. Demek ki kalan ya 1'dir ya asaldır; son <code>if</code> bunun içindir.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>Aynı işi <code>if</code> / <code>else if</code> zinciriyle ve <code>switch</code> ile yazabildiğiniz bir durum ve <code>switch</code>'in işe yaramadığı bir durum verin. <code>switch</code>'te unutulan <code>break</code>'i derleyiciye nasıl buldurursunuz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Uyar: menüden gelen tek karaktere (<code>'a'</code>, <code>'q'</code>) göre iş seçmek; tek bir tam sayı ya da <code>enum</code> değeri, sabitlerle karşılaştırılıyor. Uymaz: aralıklar (<code>puan &gt;= 90</code>), metinler ve iki değişkene bağlı koşullar.</p>
+<p><code>-Wextra</code> içindeki <code>-Wimplicit-fallthrough</code> düşüşü bildirir. İsteyerek düşüyorsanız <code>[[fallthrough]];</code> yazın. <code>enum class</code> kullanıp <code>default</code> yazmazsanız derleyici eksik durumu da söyler.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

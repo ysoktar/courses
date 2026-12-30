@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sınıflar · C++ ile Programlama</title>
+<meta name="description" content="Üyeler, kurucular, private, const metotlar, static; değişmezi korumak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="classes">
+<main><div class="content">
+
+<h1>Sınıflar</h1>
+<p class="lead">Bir sınıf, birbirine ait veriyi ve o veriyi doğru tutan işlemleri birleştirir. Asıl kazanç şudur: <code>private</code> yapılan bir değer yalnız sınıfın içinden değişebilir. Yanlışsa aranacak yer artık bütün program değil, birkaç metottur.</p>
+<div class="callout goals"><ul>
+<li>Bir kuralı koruyan sınıf yazmak</li>
+<li>Kurucu ve üye başlatma listesi kullanmak</li>
+<li>const metodun ne söz verdiğini açıklamak</li>
+<li>static üye ve struct ile class farkını söylemek</li>
+</ul></div>
+<h2 id="struct">struct'tan class'a</h2>
+<div data-widget="cpp" data-title="Kuralını koruyan saat"><pre>#include &lt;format&gt;
+#include &lt;iostream&gt;
+
+class Clock {
+public:
+  Clock(int hour, int minute) : total_{0} { add(hour * 60 + minute); }
+
+  void add(int minutes) { total_ = ((total_ + minutes) % 1440 + 1440) % 1440; }
+  int hour() const { return total_ / 60; }
+  int minute() const { return total_ % 60; }
+
+private:
+  int total_;              // kural: 0 &lt;= total_ &lt; 1440
+};
+
+int main() {
+  Clock c{23, 50};
+  c.add(25);
+  std::cout &lt;&lt; std::format("{:02}:{:02}\n", c.hour(), c.minute());
+  c.add(-30);
+  std::cout &lt;&lt; std::format("{:02}:{:02}\n", c.hour(), c.minute());
+}</pre><pre class="out">00:15
+23:45
+</pre></div>
+<p>“Saat hep 00:00 ile 23:59 arasındadır” kuralına sınıfın <strong>değişmezi</strong> denir. Kurucu onu sağlar, <code>add</code> korur, başka kimse <code>total_</code>'a dokunamaz. Dışarısı saatin dakika olarak tutulduğunu bilmez; yarın saniye tutmaya karar verirseniz <code>main</code> değişmez.</p>
+<p><code>struct</code> ile <code>class</code> arasında tek fark vardır: <code>struct</code>'ta üyeler varsayılan olarak <code>public</code>'tir. Alışkanlık şudur: korunacak bir kural yoksa <code>struct</code> (<code>struct Point { int x, y; };</code>), varsa <code>class</code>.</p>
+<h2 id="ctor">Kurucular</h2>
+<div data-widget="cpp" data-title="Üyeler gövdeden önce başlar" data-steps><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+class Player {
+public:
+  Player(std::string name, int level) : name_{name}, level_{level} {
+    if (level_ &lt; 1) level_ = 1;
+  }
+  // işi öteki kurucuya bırakır
+  explicit Player(std::string name) : Player{name, 1} {}
+
+  void print() const {
+    std::cout &lt;&lt; name_ &lt;&lt; " " &lt;&lt; level_ &lt;&lt; " " &lt;&lt; lives_ &lt;&lt; "\n";
+  }
+
+private:
+  std::string name_;
+  int level_;
+  int lives_ = 3;          // kurucu başka bir şey demezse
+};
+
+int main() {
+  Player a{"Ada", 7}, b{"Bo"};
+  a.print();
+  b.print();
+}</pre><pre class="out">Ada 7 3
+Bo 1 3
+</pre><pre class="key" hidden>9584e3db1e69</pre></div>
+<ul><li>İki noktadan sonrası <strong>üye başlatma listesi</strong>dir. Üyeler gövde başlamadan orada doğar. <code>const</code> ve başvuru üyeler, varsayılan kurucusu olmayan üyeler <em>yalnız</em> orada başlatılabilir; gövdedeki <code>=</code> artık atamadır.</li><li>Sıra listenin değil, sınıftaki <strong>tanımların</strong> sırasıdır.</li><li>Bir kurucu yazdığınız anda, argümansız kurucu kendiliğinden verilmez. İstiyorsanız <code>Player() = default;</code> yazın.</li><li>Tek argümanlı kurucuya <code>explicit</code> yazın; yoksa bir metin beklenmedik yerde sessizce <code>Player</code>'a dönüşebilir.</li></ul>
+<h2 id="const">const metot</h2>
+<div data-widget="vary" data-title="Salt okunur nesnede hangi metot?"><pre>#include &lt;iostream&gt;
+
+class Counter {
+public:
+  void next() { ++n_; }
+  int value() ⟪¦const⟫ { return n_; }
+private:
+  int n_ = 0;
+};
+void show(⟪const Counter&amp;¦Counter⟫ c) { std::cout &lt;&lt; c.value() &lt;&lt; "\n"; }
+
+int main() {
+  Counter c;
+  c.next();
+  show(c);
+}</pre><script type="application/json">[{"ok":0,"text":"main.cpp: In function ‘void show(const Counter&)’:\nmain.cpp:10:51: error: passing ‘const Counter’ as ‘this’ argument discards qualifiers [-fpermissive]\n   10 | void show(const Counter& c) { std::cout \u003c\u003c c.value() \u003c\u003c \"\\n\"; }\n      |                                            ~~~~~~~^~\nmain.cpp:6:7: note:   in call to ‘int Counter::value()’\n    6 |   int value()  { return n_; }\n      |       ^~~~~"},{"ok":1,"out":"1\n"},{"ok":1,"out":"1\n"},{"ok":1,"out":"1\n"}]</script></div>
+<p><code>const</code> metot, nesneyi değiştirmeyeceğine söz verir. <code>const &amp;</code> ile gelen bir nesnede yalnız bu sözü verenler çağrılabilir. Bir metodu unutmak, onu kullanan her fonksiyonu <code>const</code>'suz kalmaya zorlar; o yüzden değiştirmeyen her metoda baştan yazın.</p>
+<h2 id="this">this ve zincir</h2>
+<div data-widget="cpp" data-title="Kendini döndüren metot"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+class Text {
+public:
+  Text&amp; add(const std::string&amp; s) { data_ += s; return *this; }
+  Text&amp; line() { data_ += "\n"; return *this; }
+  const std::string&amp; str() const { return data_; }
+private:
+  std::string data_;
+};
+int main() {
+  Text t;
+  t.add("one ").add("two").line().add("three").line();
+  std::cout &lt;&lt; t.str();
+}</pre><pre class="out">one two
+three
+</pre></div>
+<p><code>this</code>, metodun çalıştığı nesnenin adresidir; <code>*this</code> nesnenin kendisidir. <code>&amp;</code> ile döndürüldüğü için her çağrı aynı nesne üzerinde çalışır. Dönüş türündeki <code>&amp;</code> unutulursa her adım bir kopyaya yazar ve <code>t</code> yalnız ilk eki görür.</p>
+<h2 id="static">static üye</h2>
+<div data-widget="cpp" data-title="Bütün nesneler için tek sayaç" data-steps><pre>#include &lt;iostream&gt;
+
+class Ticket {
+public:
+  Ticket() : number_{++last_} {}
+  int number() const { return number_; }
+  static int sold() { return last_; }    // nesne gerekmez
+private:
+  int number_;
+  static inline int last_ = 0;           // hepsinin ortak malı
+};
+int main() {
+  Ticket a, b, c;
+  std::cout &lt;&lt; b.number() &lt;&lt; " of " &lt;&lt; Ticket::sold() &lt;&lt; "\n";
+}</pre><pre class="out">2 of 3
+</pre><pre class="key" hidden>d428dc6dd07e</pre></div>
+<div class="quiz" data-answer="4">
+<p><code>class Box { public: Box(int w) : w_{w} {} private: int w_; };</code> varken hangisi <strong>derlenmez</strong>?</p>
+<ol>
+<li data-why="Kurucu tam bunun için."><code>Box a{5};</code></li>
+<li data-why="Kurucu <code>explicit</code> olmadığı için 5 sessizce dönüşür."><code>Box b = 5;</code></li>
+<li data-why="Aynı şeyin uzun yazılışı."><code>Box c = Box(5);</code></li>
+<li><code>Box d;</code></li>
+</ol>
+<div class="explain">Kendi kurucunuz varsa argümansız kurucu verilmez. <code>explicit</code> yazılsaydı <code>Box b = 5;</code> de derlenmezdi.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p><code>Date</code> sınıfının değişmezi nedir? 31 Nisan'ın hiçbir yolla oluşamayacağı bir arayüz tasarlayın (gövdeler gerekmez) ve neden <code>setDay(int)</code> yazmadığınızı açıklayın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> Date {</span><span class="jl"><i class="j-k">public</i>:</span><span class="jl">  <i class="j-m">Date</i>(<i class="j-t">int</i> year, <i class="j-t">int</i> month, <i class="j-t">int</i> day);       <i class="j-c">// geçersizse istisna</i></span><span class="jl">  <i class="j-t">int</i> <i class="j-m">year</i>() <i class="j-k">const</i>;  <i class="j-t">int</i> <i class="j-m">month</i>() <i class="j-k">const</i>;  <i class="j-t">int</i> <i class="j-m">day</i>() <i class="j-k">const</i>;</span><span class="jl">  Date <i class="j-m">plus_days</i>(<i class="j-t">int</i> n) <i class="j-k">const</i>;              <i class="j-c">// yeni bir tarih verir</i></span><span class="jl">  <i class="j-k">static</i> <i class="j-t">bool</i> <i class="j-m">valid</i>(<i class="j-t">int</i> year, <i class="j-t">int</i> month, <i class="j-t">int</i> day);</span><span class="jl"><i class="j-k">private</i>:</span><span class="jl">  <i class="j-t">int</i> year_, month_, day_;</span><span class="jl">};</span></code></pre>
+<p>Değişmez: ay 1–12, gün o ayın gün sayısı içinde (artık yıl dahil). Tek giriş kurucudur; orada denetlenir. <code>setDay</code> tek alana bakarak karar veremez: 31 Mart'ı 30 Nisan yapmak için önce ayı değiştirirseniz ara durum 31 Nisan'dır. Bütün tarihi birden değiştirin (<code>d = Date{…}</code>) ya da yenisini üretin.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p><code>double Account::balance() { return balance_; }</code> yazılmış ve <code>void print(const Account&amp; a)</code> içinde <code>a.balance()</code> derlenmiyor. Neden? Düzeltmenin <code>print</code>'ten <code>const</code>'u silmek <em>olmadığını</em> savunun.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p><code>const</code> bir nesnede yalnız <code>const</code> metotlar çağrılabilir; <code>balance</code> nesneyi değiştirmeyeceğini söylememiş. Derleyici gövdeye bakmaz, imzaya bakar.</p>
+<p>Doğrusu <code>double balance() const</code>. <code>print</code>'teki <code>const</code>'u silerseniz: (1) “yazdırmak hesabı değiştirmez” sözü kaybolur, (2) <code>const</code> hesapları ve geçici nesneleri artık yazdıramazsınız, (3) sorun aynı başvuruyu alan her fonksiyonda yeniden çıkar. Eksik olan sözü, eksik olduğu yerde verin.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

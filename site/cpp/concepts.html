@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kavramlar · C++ ile Programlama</title>
+<meta name="description" content="requires ve concept ile şablonun beklentisini yazmak, okunur hatalar.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="concepts">
+<main><div class="content">
+
+<h1>Kavramlar</h1>
+<p class="lead">Bir şablon türünden ne istediğini gövdesinde gizler ve yanlış tür verildiğinde hata, kütüphanenin içinden çıkar. <strong>Kavram</strong> (C++20) isteği imzaya taşır: “T, küçüktür ile karşılaştırılabilmeli”. Hata artık sizin satırınızda, bir cümleyle söylenir.</p>
+<div class="callout goals"><ul>
+<li>Standart kavramları kullanmak</li>
+<li>requires ile kendi kavramını yazmak</li>
+<li>Kavramla aşırı yüklemek</li>
+<li>Hata iletisini kavramlı ve kavramsız karşılaştırmak</li>
+</ul></div>
+<h2 id="message">Aynı hata, iki ileti</h2>
+<div data-widget="vary" data-title="Yanlış türle çağırmak"><pre>#include &lt;concepts&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+template &lt;⟪typename¦std::integral⟫ T&gt;
+T gcd(T a, T b) {
+  while (b != 0) {
+    T r = a % b;
+    a = b;
+    b = r;
+  }
+  return a;
+}
+int main() {
+  std::cout &lt;&lt; gcd(⟪12, 18¦1.5, 0.5¦std::string("a"), std::string("b")⟫) &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"6\n"},{"ok":1,"out":"6\n"},{"ok":0,"text":"main.cpp: In instantiation of ‘T gcd(T, T) [with T = double]’:\nmain.cpp:15:19:   required from here\nmain.cpp:8:13: error: invalid operands of types ‘double’ and ‘double’ to binary ‘operator%’\n    8 |     T r = a % b;\n      |           ~~^~~"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:15:19: error: no matching function for call to ‘gcd(double, double)’\n   15 |   std::cout \u003c\u003c gcd(1.5, 0.5) \u003c\u003c \"\\n\";\n      |                ~~~^~~~~~~~~~\nmain.cpp:6:3: note: candidate: ‘template\u003cclass T>  requires  integral\u003cT> T gcd(T, T)’\n    6 | T gcd(T a, T b) {\n      |   ^~~\nmain.cpp:6:3: note:   template argument deduction/substitution failed:\nmain.cpp:6:3: note: constraints not satisfied\nIn file included from main.cpp:1:\nconcepts: In substitution of ‘template\u003cclass T>  requires  integral\u003cT> T gcd(T, T) [with T = double]’:\nmain.cpp:15:19:   required from here\nconcepts:100:13:   required for the satisfaction of ‘integral\u003cT>’ [with T = double]\nconcepts:100:24: note: the expression ‘is_integral_v\u003c_Tp> [with _Tp = double]’ evaluated to ‘false’\n  100 |     concept integral = is_integral_v\u003c_Tp>;\n      |                        ^~~~~~~~~~~~~~~~~~"},{"ok":0,"text":"main.cpp: In instantiation of ‘T gcd(T, T) [with T = std::__cxx11::basic_string\u003cchar>]’:\nmain.cpp:15:19:   required from here\nmain.cpp:7:12: error: no match for ‘operator!=’ (operand types are ‘std::__cxx11::basic_string\u003cchar>’ and ‘int’)\n    7 |   while (b != 0) {\n      |          ~~^~~~\nbits/new_allocator.h:215:9: note: candidate: ‘template\u003cclass _Up> constexpr bool std::operator==(const __new_allocator\u003cchar>&, const __new_allocator\u003c_Tp>&)’ (reversed)\n  215 |         operator==(const __new_allocator&, const __new_allocator\u003c_Up>&)\n      |         ^~~~~~~~\nbits/new_allocator.h:215:9: note:   template argument deduction/substitution failed:\nmain.cpp:7:12: note:   ‘std::__cxx11::basic_string\u003cchar>’ is not derived from ‘const std::__new_allocator\u003c_Tp>’\n    7 |   while (b != 0) {\n      |          ~~^~~~\nbits/allocator.h:237:5: note: candidate: ‘template\u003cclass _T1, class _T2> constexpr bool std::operator==(const allocator\u003c_CharT>&, const allocator\u003c_T2>&)’ (reversed)\n  237 |     operator==(const allocator\u003c_T1>&, const allocator\u003c_T2>&)\n      |     ^~~~~~~~\nbits/allocator.h:237:5: note:   template argument deduction/substitution failed:\nmain.cpp:7:12: note:   mismatched types ‘const std::allocator\u003c_CharT>’ and ‘int’\n    7 |   while (b != 0) {\n      |          ~~^~~~\nbits/stl_iterator.h:534:5: note: candidate: ‘template\u003cclass _IteratorL, class _IteratorR> constexpr bool std::operator==(const reverse_iterator\u003c_IteratorL>&, const reverse_iterator\u003c_IteratorR>&) requires requires{{std::operator==::__x->base() == std::operator==::__y->base()} -> decltype(auto) [requires std::convertible_to\u003c\u003cplaceholder>, bool>];}’ (reversed)\n  534 |     operator==(const reverse_iterator\u003c_IteratorL>& __x,\n      |     ^~~~~~~~\nbits/stl_iterator.h:534:5: note:   template argument deduction/substitution failed:\nmain.cpp:7:12: note:   mismatched types ‘const std::reverse_iterator\u003c_IteratorL>’ and ‘int’\n    7 |   while (b != 0) {\n      |          ~~^~~~\n… (+111)"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:15:19: error: no matching function for call to ‘gcd(std::string, std::string)’\n   15 |   std::cout \u003c\u003c gcd(std::string(\"a\"), std::string(\"b\")) \u003c\u003c \"\\n\";\n      |                ~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\nmain.cpp:6:3: note: candidate: ‘template\u003cclass T>  requires  integral\u003cT> T gcd(T, T)’\n    6 | T gcd(T a, T b) {\n      |   ^~~\nmain.cpp:6:3: note:   template argument deduction/substitution failed:\nmain.cpp:6:3: note: constraints not satisfied\nIn file included from main.cpp:1:\nconcepts: In substitution of ‘template\u003cclass T>  requires  integral\u003cT> T gcd(T, T) [with T = std::__cxx11::basic_string\u003cchar>]’:\nmain.cpp:15:19:   required from here\nconcepts:100:13:   required for the satisfaction of ‘integral\u003cT>’ [with T = std::__cxx11::basic_string\u003cchar, std::char_traits\u003cchar>, std::allocator\u003cchar> >]\nconcepts:100:24: note: the expression ‘is_integral_v\u003c_Tp> [with _Tp = std::__cxx11::basic_string\u003cchar, std::char_traits\u003cchar>, std::allocator\u003cchar> >]’ evaluated to ‘false’\n  100 |     concept integral = is_integral_v\u003c_Tp>;\n      |                        ^~~~~~~~~~~~~~~~~~"}]</script></div>
+<p><code>std::integral</code> “tam sayı türü” demektir. Kavram yokken derleyici gövdeye girer, <code>%</code> satırında takılır ve kütüphaneden bir yığın aday sayar. Kavram varken kapıda durur: <em>constraints not satisfied</em>.</p>
+<h2 id="write">Üç yazılış</h2>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">template</i> &lt;std::integral T&gt; T <i class="j-m">half</i>(T x) { <i class="j-k">return</i> x / <i class="j-n">2</i>; }</span><span class="jl">​</span><span class="jl"><i class="j-k">template</i> &lt;<i class="j-k">typename</i> T&gt; <i class="j-k">requires</i> std::integral&lt;T&gt;</span><span class="jl">T <i class="j-m">half</i>(T x) { <i class="j-k">return</i> x / <i class="j-n">2</i>; }</span><span class="jl">​</span><span class="jl"><i class="j-t">auto</i> <i class="j-m">half</i>(std::integral <i class="j-t">auto</i> x) { <i class="j-k">return</i> x / <i class="j-n">2</i>; }</span></code></pre>
+<p>Üçü aynı anlama gelir. Kısa fonksiyonda üçüncüyü, birden çok koşul varsa <code>requires</code>'lı olanı kullanın: <code>requires std::integral&lt;T&gt; &amp;&amp; (sizeof(T) &gt;= 4)</code>.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kavram</th><th>Ne ister?</th></tr></thead><tbody><tr><td><code>std::integral</code>, <code>std::floating_point</code></td><td>tam sayı, ondalıklı sayı</td></tr><tr><td><code>std::same_as&lt;U&gt;</code>, <code>std::convertible_to&lt;U&gt;</code></td><td>tam olarak U; U'ya dönebilen</td></tr><tr><td><code>std::equality_comparable</code>, <code>std::totally_ordered</code></td><td><code>==</code>; <code>&lt; &lt;= &gt; &gt;=</code></td></tr><tr><td><code>std::copyable</code>, <code>std::movable</code></td><td>kopyalanabilir, taşınabilir</td></tr><tr><td><code>std::invocable&lt;int&gt;</code>, <code>std::predicate&lt;int&gt;</code></td><td><code>int</code> ile çağrılabilir; <code>bool</code> da döndürür</td></tr><tr><td><code>std::ranges::range</code></td><td><code>begin</code> ve <code>end</code>'i var</td></tr></tbody></table></div>
+<h2 id="own">Kendi kavramınız</h2>
+<div data-widget="cpp" data-title="Alanı olan her şey"><pre>#include &lt;concepts&gt;
+#include &lt;iostream&gt;
+
+template &lt;typename T&gt;
+concept Shape = requires(const T&amp; s) {
+  { s.area() } -&gt; std::convertible_to&lt;double&gt;;    // bu ifade geçerli olmalı
+  s.name();
+};
+struct Square {
+  double side;
+  double area() const { return side * side; }
+  const char* name() const { return "square"; }
+};
+struct Disc {
+  double r;
+  float area() const { return 3.14159f * r * r; }
+  const char* name() const { return "disc"; }
+};
+void print(const Shape auto&amp; s) {
+  std::cout &lt;&lt; s.name() &lt;&lt; " " &lt;&lt; s.area() &lt;&lt; "\n";
+}
+
+int main() {
+  print(Square{3});
+  print(Disc{1});
+  std::cout &lt;&lt; std::boolalpha &lt;&lt; Shape&lt;Square&gt; &lt;&lt; " " &lt;&lt; Shape&lt;int&gt; &lt;&lt; "\n";
+}</pre><pre class="out">square 9
+disc 3.14159
+true false
+</pre></div>
+<p><code>requires(…) { … }</code> içindeki satırlar çalıştırılmaz; yalnız “bu yazılabilir mi?” diye bakılır. Dikkat edin: <code>Square</code> ile <code>Disc</code> hiçbir tabandan türemez. <a href="polymorphism.html">Sanal fonksiyonla</a> karşılaştırın:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Şablon + kavram</th><th>Taban sınıf + virtual</th></tr></thead><tbody><tr><td>Seçim ne zaman?</td><td>derlerken</td><td>çalışırken</td></tr><tr><td>Tür ne bilmeli?</td><td>hiçbir şey; işlemleri olsun yeter</td><td>tabandan türemeli</td></tr><tr><td>Farklı türler aynı listede</td><td>hayır</td><td>evet</td></tr><tr><td>Çağrı bedeli</td><td>yok</td><td>bir dolaylı adım</td></tr></tbody></table></div>
+<h2 id="overload">En özel olan kazanır</h2>
+<div data-widget="cpp" data-title="Kaba göre yöntem" data-predict="2"><pre>#include &lt;iostream&gt;
+#include &lt;iterator&gt;
+#include &lt;list&gt;
+#include &lt;ranges&gt;
+#include &lt;vector&gt;
+
+template &lt;std::ranges::forward_range R&gt;
+void where(const R&amp;) { std::cout &lt;&lt; "walk to the middle\n"; }
+
+template &lt;std::ranges::random_access_range R&gt;
+void where(const R&amp;) { std::cout &lt;&lt; "jump to the middle\n"; }
+
+int main() {
+  where(std::list{1, 2, 3});
+  where(std::vector{1, 2, 3});
+}</pre><pre class="out">walk to the middle
+jump to the middle
+</pre></div>
+<p><code>vector</code> iki kavramı da sağlar. <code>random_access_range</code>, <code>forward_range</code>'in üstüne koşul eklediği için daha özeldir ve seçilir. Kütüphane, <code>std::ranges::sort</code>'u <code>std::list</code> ile çağırdığınızda da aynı kavramla “hayır” der.</p>
+<div class="quiz" data-answer="4">
+<p><code>void f(std::floating_point auto x)</code> ve <code>void f(auto x)</code> birlikte tanımlı. <code>f(2)</code> hangisini çağırır?</p>
+<ol>
+<li data-why="Özel olan ancak koşulu sağlanıyorsa adaydır; 2 bir <code>int</code>.">birincisini; daha özeldir</li>
+<li data-why="Şablonda dönüşüm yapılmaz, tür <code>int</code> olarak çıkar.">birincisini; 2, 2.0'a döner</li>
+<li data-why="Tek aday var.">belirsizdir</li>
+<li>ikincisini</li>
+</ol>
+<div class="explain"><code>int</code> bir ondalıklı tür değildir, ilk fonksiyon elenir. <code>f(2.0)</code> birincisini çağırırdı.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>“Kendisiyle toplanabilen ve sıfırdan başlatılabilen” türler için <code>Addable</code> kavramını, onu kullanan bir <code>sum</code> şablonunu yazın. <code>std::string</code> kavramı sağlar mı? Sağlaması iyi mi?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Addable"><pre>#include &lt;concepts&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+template &lt;typename T&gt;
+concept Addable = std::default_initializable&lt;T&gt; &amp;&amp; requires(T a, const T&amp; b) {
+  { a += b } -&gt; std::same_as&lt;T&amp;&gt;;
+};
+template &lt;Addable T&gt;
+T sum(const std::vector&lt;T&gt;&amp; v) {
+  T s{};
+  for (const T&amp; x : v) s += x;
+  return s;
+}
+int main() {
+  std::cout &lt;&lt; sum(std::vector{1.5, 2.5}) &lt;&lt; " " &lt;&lt; sum&lt;std::string&gt;({"ab", "cd"}) &lt;&lt; "\n";
+  std::cout &lt;&lt; Addable&lt;int&gt; &lt;&lt; Addable&lt;const int&gt; &lt;&lt; Addable&lt;std::vector&lt;int&gt;&gt; &lt;&lt; "\n";
+}</pre><pre class="out">4 abcd
+100
+</pre></div>
+<p><code>std::string</code> sağlar ve <code>sum</code> metinleri birleştirir. Bu, kavramın söz dizimini denetlediğini, anlamı denetleyemediğini gösterir. Yalnız sayı istiyorsanız kavramı daraltın: <code>std::integral&lt;T&gt; || std::floating_point&lt;T&gt;</code>.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>“Çizilebilen her şey” isteğini iki yolla yazın: <code>Drawable</code> soyut sınıfı ve <code>Drawable</code> kavramı. Bir oyunun sahnesinde farklı nesneler tek listede tutulacak; bir grafik kütüphanesi ise milyonlarca noktayı çizecek. Hangi yol nerede?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">struct</i> Drawable { <i class="j-k">virtual</i> <i class="j-t">void</i> <i class="j-m">draw</i>(Canvas&amp;) <i class="j-k">const</i> = <i class="j-n">0</i>; <i class="j-k">virtual</i> ~<i class="j-m">Drawable</i>() = <i class="j-k">default</i>; };</span><span class="jl">​</span><span class="jl"><i class="j-k">template</i> &lt;<i class="j-k">typename</i> T&gt;</span><span class="jl"><i class="j-k">concept</i> DrawableLike = <i class="j-k">requires</i>(<i class="j-k">const</i> T&amp; t, Canvas&amp; c) { t.<i class="j-m">draw</i>(c); };</span></code></pre>
+<ul><li><strong>Sahne:</strong> soyut sınıf. Liste farklı türleri bir arada tutmalı ve ne geleceği çalışırken belli olur: <code>vector&lt;unique_ptr&lt;Drawable&gt;&gt;</code>.</li><li><strong>Noktalar:</strong> kavram. Tür derlerken bellidir, her nokta için dolaylı çağrı ve 8 baytlık gizli işaretçi gereksizdir, çağrı yerine yazılabilir.</li></ul>
+<p>Kavramın bir üstünlüğü daha var: <code>draw</code>'ı olan ama sizin sınıfınızdan türemeyen yabancı türleri de kabul eder. Bedeli, her tür için ayrı kod ve başlıkta duran gövdedir.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

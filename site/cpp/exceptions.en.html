@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Errors and exceptions · Programming in C++</title>
+<meta name="description" content="throw, try, catch; stack unwinding, exception types, noexcept.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="exceptions">
+<main><div class="content">
+
+<h1>Errors and exceptions</h1>
+<p class="lead">The place that notices an error and the place that knows what to do are often far apart. An exception carries the error to the second without troubling the functions in between. On its way up it also destroys, in good order, the objects of every scope it leaves.</p>
+<div class="callout goals"><ul>
+<li>carry an error to the right place with throw and catch</li>
+<li>follow stack unwinding step by step</li>
+<li>choose between an exception, optional and assert</li>
+<li>name the levels of exception safety</li>
+</ul></div>
+<h2 id="throw">Throw and catch</h2>
+<div data-widget="cpp" data-title="One notices, the other decides"><pre>#include &lt;iostream&gt;
+#include &lt;stdexcept&gt;
+#include &lt;string&gt;
+
+int to_age(const std::string&amp; text) {
+  int n = std::stoi(text);                  // throws by itself if it is no number
+  if (n &lt; 0 || n &gt; 150) throw std::out_of_range("no such age: " + text);
+  return n;
+}
+int main() {
+  for (std::string s : {"42", "200", "abc"}) {
+    try {
+      std::cout &lt;&lt; to_age(s) &lt;&lt; "\n";
+    } catch (const std::out_of_range&amp; e) {
+      std::cout &lt;&lt; "out of range (" &lt;&lt; e.what() &lt;&lt; ")\n";
+    } catch (const std::exception&amp; e) {     // everything else
+      std::cout &lt;&lt; "not a number (" &lt;&lt; e.what() &lt;&lt; ")\n";
+    }
+  }
+}</pre><pre class="out">42
+out of range (no such age: 200)
+not a number (stoi)
+</pre></div>
+<ul><li><code>throw</code> ends the function on the spot. All calls end, up to the first <code>catch</code> that fits.</li><li>Always catch by <code>const &amp;</code>. If you catch by value, part of a derived exception is <a href="inheritance.en.html#slicing">sliced off</a>.</li><li>The <code>catch</code> blocks are tried from top to bottom: the special one first, the general one (<code>std::exception</code>) after it.</li><li>The types in <code>&lt;stdexcept&gt;</code> are enough for most jobs: <code>invalid_argument</code>, <code>out_of_range</code>, <code>runtime_error</code>.</li></ul>
+<h2 id="unwind">Stack unwinding</h2>
+<div data-widget="cpp" data-title="Who closes the door?" data-steps data-predict="6"><pre>#include &lt;iostream&gt;
+#include &lt;stdexcept&gt;
+
+struct Door {
+  const char* name;
+  Door(const char* n) : name(n) { std::cout &lt;&lt; "open " &lt;&lt; name &lt;&lt; "\n"; }
+  ~Door() { std::cout &lt;&lt; "close " &lt;&lt; name &lt;&lt; "\n"; }
+};
+void inner() {
+  Door d("inner");
+  throw std::runtime_error("fire");
+}
+void outer() {
+  Door d("outer");
+  inner();
+  std::cout &lt;&lt; "never printed\n";
+}
+int main() {
+  try {
+    outer();
+  } catch (const std::exception&amp; e) {
+    std::cout &lt;&lt; "caught " &lt;&lt; e.what() &lt;&lt; "\n";
+  }
+}</pre><pre class="out">open outer
+open inner
+close inner
+close outer
+caught fire
+</pre><pre class="key" hidden>76a7f7305b83</pre></div>
+<p><code>~Door()</code> is a <a href="lifetime.en.html">destructor</a>; it runs by itself when the life of the object ends. As the exception travels up, first the inner and then the outer door is closed, and only then does the <code>catch</code> run. That is why C++ has no <code>finally</code>: destructors do the cleaning up.</p>
+<h2 id="uncaught">If nobody catches it</h2>
+<div data-widget="cpp" data-title="An uncaught exception" data-crashes><pre>#include &lt;iostream&gt;
+#include &lt;stdexcept&gt;
+
+double root(double x) {
+  if (x &lt; 0) throw std::invalid_argument("negative number");
+  double r = x;
+  for (int i = 0; i &lt; 30; ++i) r = (r + x / r) / 2;
+  return r;
+}
+int main() {
+  std::cout &lt;&lt; root(2) &lt;&lt; "\n";
+  std::cout &lt;&lt; root(-2) &lt;&lt; "\n";
+}</pre><pre class="out" data-code="134"></pre><pre class="err">terminate called after throwing an instance of 'std::invalid_argument'
+  what():  negative number
+</pre></div>
+<p>The program ends with <code>std::terminate</code> and exit code 134. The same happens if an exception leaves a function marked <code>noexcept</code>. <code>noexcept</code> is the promise “this function throws nothing”. Destructors give it already, and <a href="moving.en.html">move</a> operations should.</p>
+<h2 id="choose">What to use when?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Situation</th><th>Tool</th><th>Example</th></tr></thead><tbody><tr><td>The function cannot keep its promise</td><td>exception</td><td>a file does not open, a connection breaks</td></tr><tr><td>“Nothing” is an ordinary answer</td><td><a href="values.en.html"><code>std::optional</code></a></td><td>the name is not in the list</td></tr><tr><td>A mistake of the programmer</td><td><code>assert</code></td><td>a list that must not be empty is</td></tr><tr><td>It can be known at compile time</td><td><a href="compile-time.en.html"><code>static_assert</code></a></td><td>a type has to have 4 bytes</td></tr></tbody></table></div>
+<p>An exception is for leaving the expected path. Using one for something that happens all the time, such as not finding an item, is both slow and hard to read.</p>
+<h2 id="safety">Exception safety</h2>
+<p>If a function ends half-way with an exception, what state is the object left in? There are three answers:</p>
+<ol><li><strong>Never throws</strong> (<code>noexcept</code>): swap, move, destructor.</li><li><strong>The strong guarantee</strong>: either the job is done, or it is as if nothing had happened. <code>push_back</code> gives it.</li><li><strong>The basic guarantee</strong>: the object is valid and nothing leaks, but its contents may have changed.</li></ol>
+<p>The way to the strong guarantee is always the same: <strong>first do the work that may throw on a copy, then put it in place with a step that cannot throw.</strong></p>
+<div data-widget="cpp" data-title="All or nothing"><pre>#include &lt;iostream&gt;
+#include &lt;stdexcept&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+void add_all(std::vector&lt;int&gt;&amp; v, const std::vector&lt;std::string&gt;&amp; texts) {
+  std::vector&lt;int&gt; next = v;                          // work on a copy
+  for (const auto&amp; t : texts) next.push_back(std::stoi(t));
+  v.swap(next);          // noexcept: nothing can fail from here
+}
+int main() {
+  std::vector&lt;int&gt; v{1, 2};
+  try {
+    add_all(v, {"3", "x", "5"});
+  } catch (const std::invalid_argument&amp;) {
+    std::cout &lt;&lt; "rejected, ";
+  }
+  std::cout &lt;&lt; v.size() &lt;&lt; " elements\n";
+  add_all(v, {"3", "4", "5"});
+  std::cout &lt;&lt; v.size() &lt;&lt; " elements\n";
+}</pre><pre class="out">rejected, 2 elements
+5 elements
+</pre></div>
+<div class="quiz" data-answer="1">
+<p>Two <code>catch</code> blocks stand in this order: first <code>catch (const std::exception&amp;)</code>, then <code>catch (const std::out_of_range&amp;)</code>. Which one runs if an <code>out_of_range</code> is thrown?</p>
+<ol>
+<li>the first</li>
+<li data-why="Not the best but the first that fits is chosen. The compiler warns about it.">the second, because it fits exactly</li>
+<li data-why="At most one <code>catch</code> runs.">both</li>
+<li data-why="An <code>out_of_range</code> is a <code>std::exception</code> too.">neither; the program ends</li>
+</ol>
+<div class="explain"><code>out_of_range</code> derives from <code>std::exception</code>; the first block fits, and the second never gets its turn.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>Draw the timeline: <code>main</code> calls <code>load</code>, <code>load</code> calls <code>parse</code>, <code>parse</code> throws, and the <code>catch</code> is in <code>main</code>. <code>load</code> has a <code>std::ifstream</code> and then a <code>std::vector</code>, <code>parse</code> a <code>std::string</code>. Which object is destroyed when, and which lines are skipped?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">main   try { load(); ───┐ · · · · · · · · · · · · · · · ┌─&gt; catch (…) { … }</span><span class="jl">load       file, rows   │  parse(); ──┐       ~rows ~file┘</span><span class="jl">parse                                 │ text … throw ~text┘</span></code></pre>
+<p>The order: <code>text</code>, then the locals of <code>load</code> in reverse order of birth: <code>rows</code>, <code>file</code> (the file is closed here), and only then the body of the <code>catch</code>. The lines after <code>throw</code>, those after <code>parse()</code> in <code>load</code> and the rest of the <code>try</code> block do not run. If closing had been written by hand as <code>file.close()</code>, it would be skipped as well; that is the value of RAII.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>Four situations: (a) the user typed letters instead of a number, (b) the settings file is missing, (c) a function got a negative index through a programming mistake, (d) the person is not in the list. Which would you choose for each: an exception, <code>std::optional</code>, asking again, or <code>assert</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>(a) Ask again. It is expected, and the cure is right there.</li><li>(b) An exception. The function that opens the file cannot know what to do, the code a few levels up may. If the file is optional, default settings are a solution too.</li><li>(c) <code>assert</code>. The code is wrong and cannot be repaired while running; during development it should stop loudly.</li><li>(d) <code>std::optional</code>. This is an ordinary answer and no error.</li></ul>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vector ve array · C++ ile Programlama</title>
+<meta name="description" content="Büyüyen dizi, size ile capacity, geçersiz kalan başvurular, ilk algoritmalar.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="vectors">
+<main><div class="content">
+
+<h1>vector ile çalışmak</h1>
+<p class="lead">Birden çok değer tutacaksanız ilk aklınıza gelen <code>std::vector</code> olsun. Elemanlar bellekte yan yanadır, sayısı çalışırken değişebilir ve kapsam bitince belleği kendiliğinden geri verilir. Bunun bir bedeli vardır: büyürken taşınabilir ve o anda eski adresler geçersiz kalır.</p>
+<div class="callout goals"><ul>
+<li>vector'e eklemek, silmek ve elemanlara erişmek</li>
+<li>Büyüklük ile kapasiteyi ayırmak ve taşınma anını bulmak</li>
+<li>Geçersiz kalan başvuruyu tanımak</li>
+<li>İki boyutlu veriyi vector ile tutmak</li>
+</ul></div>
+<h2 id="basics">Temel işlemler</h2>
+<div data-widget="cpp" data-title="Notlar"><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; marks{70, 85, 40};
+  marks.push_back(95);
+  marks[2] = 55;
+  std::cout &lt;&lt; marks.size() &lt;&lt; " marks, first " &lt;&lt; marks.front()
+            &lt;&lt; ", last " &lt;&lt; marks.back() &lt;&lt; "\n";
+  marks.pop_back();
+  marks.insert(marks.begin() + 1, 60);
+  marks.erase(marks.begin());
+  for (int m : marks) std::cout &lt;&lt; m &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+  std::vector&lt;int&gt; zeros(4), sevens(4, 7);   // parantez: kaç tane, hangi değer
+  std::cout &lt;&lt; zeros.size() &lt;&lt; " " &lt;&lt; sevens[3] &lt;&lt; "\n";
+}</pre><pre class="out">4 marks, first 70, last 95
+60 85 55 
+4 7
+</pre></div>
+<div class="callout warning" data-label="Parantezin türü önemli">
+<p><code>std::vector&lt;int&gt; v(4, 7)</code> dört tane 7, <code>std::vector&lt;int&gt; v{4, 7}</code> ise 4 ve 7 elemanlarıdır.</p>
+</div>
+<h2 id="bounds">Sınırın dışı</h2>
+<div data-widget="cpp" data-title="[ ] denetlemez, at() denetler" data-crashes><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v{1, 2, 3};
+  for (std::size_t i = 0; i &lt;= v.size(); ++i)   // &lt;= bir fazla
+    std::cout &lt;&lt; v.at(i) &lt;&lt; "\n";
+}</pre><pre class="out" data-code="134"></pre><pre class="err">terminate called after throwing an instance of 'std::out_of_range'
+  what():  vector::_M_range_check: __n (which is 3) &gt;= this-&gt;size() (which is 3)
+</pre></div>
+<p><code>v[3]</code> yazılsaydı <a href="pitfalls.html">tanımsız davranış</a> olurdu: çoğunlukla rastgele bir sayı görünür ve hata günler sonra ortaya çıkar. <code>v.at(3)</code> hemen durur. Döngüyü elemanlar üzerinde kurarsanız (<code>for (int x : v)</code>) sınır hatası yapacak bir yer kalmaz.</p>
+<h2 id="grow">Nasıl büyür?</h2>
+<div data-widget="cpp" data-title="Büyüklük ve kapasite" data-steps data-open="steps"><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v;
+  for (int i = 1; i &lt;= 5; ++i) {
+    v.push_back(i * 10);
+    std::cout &lt;&lt; v.size() &lt;&lt; "/" &lt;&lt; v.capacity() &lt;&lt; " ";
+  }
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">1/1 2/2 3/4 4/4 5/8 
+</pre><pre class="key" hidden>abdc6e7d86f7</pre></div>
+<p><code>v</code> yığında küçük bir nesnedir; elemanlar heap'te bir bloktadır. Blok dolunca vector daha büyük bir blok ayırır (<code>g++</code>'ta iki katı), elemanları oraya taşır ve eskisini geri verir. Adımlarda eski bloğun üstünün çizildiğini göreceksiniz.</p>
+<p>İkiye katlamanın nedeni: n eleman eklerken toplam taşıma 1 + 2 + 4 + … &lt; 2n olur, yani ekleme ortalamada sabit süre alır. Kaç eleman geleceğini biliyorsanız <code>v.reserve(n)</code> yazın; hiç taşınma olmaz.</p>
+<h2 id="invalid">Geçersiz kalan başvuru</h2>
+<div data-widget="cpp" data-title="Eski bloğa bakmak" data-steps data-crashes data-flags="-fsanitize=address -g"><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v{10, 20};
+  int&amp; first = v[0];
+  v.push_back(30);              // blok taşındı
+  std::cout &lt;&lt; first &lt;&lt; "\n";   // silinmiş yere bakıyor
+}</pre><pre class="out" data-code="1"></pre><pre class="err">ERROR: AddressSanitizer: heap-use-after-free on address 0x… at pc 0x… bp 0x… sp 0x…
+READ of size 4 at 0x… thread T0
+    #0 0x… in main main.cpp:8
+0x… is located 0 bytes inside of 8-byte region [0x…,0x…)
+freed by thread T0 here:
+    #8 0x… in main main.cpp:7
+previously allocated by thread T0 here:
+    #7 0x… in main main.cpp:5</pre><pre class="key" hidden>bf3c9a50ab1c</pre></div>
+<p><code>first</code> eski bloğun içini gösteriyordu. Başvuru, işaretçi ve <a href="algorithms.html">yineleyici</a>ler, vector büyüyebileceği her işlemden sonra geçersiz sayılmalıdır. Çözüm basit: adresi değil <strong>indisi</strong> saklayın ya da başvuruyu eklemeden sonra alın. Bu programa eklenen denetleyici (<code>-fsanitize=address</code>) hatayı satırıyla söyler; o olmasa program 10 yazıp hiçbir şey yokmuş gibi bitebilirdi.</p>
+<h2 id="remove">Koşula göre silmek</h2>
+<div data-widget="vary" data-title="Çift sayıları sil"><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v{2, 4, 5, 6, 7};
+  ⟪for (int i = 0; i &lt; std::ssize(v); ++i) if (v[i] % 2 == 0) v.erase(v.begin() + i);¦std::erase_if(v, [](int x) { return x % 2 == 0; });⟫
+  for (int x : v) std::cout &lt;&lt; x &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"4 5 7 \n"},{"ok":1,"out":"5 7 \n"}]</script></div>
+<p>Silinen elemanın yerine sonraki kayar; döngü <code>i</code>'yi yine de artırdığı için o eleman atlanır ve 4 kalır. Üstelik her <code>erase</code> sonrakilerin hepsini kaydırır. <code>std::erase_if</code> (C++20) işi tek geçişte ve doğru yapar. İçindeki <code>[ ](int x) { … }</code> bir <a href="lambdas.html">lambda</a>dır.</p>
+<h2 id="two">İki boyut ve array</h2>
+<div data-widget="cpp" data-title="Satır satır tablo"><pre>#include &lt;array&gt;
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+int main() {
+  // 3 satır, 4 sütun
+  std::vector&lt;std::vector&lt;int&gt;&gt; grid(3, std::vector&lt;int&gt;(4, 0));
+  for (std::size_t r = 0; r &lt; grid.size(); ++r)
+    for (std::size_t c = 0; c &lt; grid[r].size(); ++c) grid[r][c] = r * 10 + c;
+  std::cout &lt;&lt; grid[2][3] &lt;&lt; "\n";
+
+  std::array&lt;int, 7&gt; week{};      // sayısı baştan belli
+  week[6] = 1;
+  std::cout &lt;&lt; week.size() &lt;&lt; " days, " &lt;&lt; sizeof(week) &lt;&lt; " bytes\n";
+}</pre><pre class="out">23
+7 days, 28 bytes
+</pre></div>
+<p>Eleman sayısı derlerken belliyse <code>std::array</code> kullanın: heap'e hiç gitmez. C'den kalan <code>int a[7]</code> dizisine göre üstünlüğü, boyutunu bilmesi ve kopyalanabilmesidir.</p>
+<div class="quiz" data-answer="2">
+<p>Boş bir vector'e, <code>reserve</code> olmadan ve kapasite hep ikiye katlanarak (1, 2, 4 …) 9 eleman eklendi. Kaç eleman taşındı?</p>
+<ol>
+<li data-why="Yalnız son taşınma 8'dir.">8</li>
+<li data-why="Bu, eklenen sayısı.">9</li>
+<li>15</li>
+<li data-why="Her eklemede hepsi taşınsaydı öyle olurdu.">36</li>
+</ol>
+<div class="explain">Kapasite 1, 2, 4 ve 8'de dolar: 1 + 2 + 4 + 8 = 15.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Boş bir <code>vector</code>'e bir milyon <code>push_back</code> yapılıyor. (a) Kapasite ikiye katlanıyorsa kaç eleman taşınır? (b) Her seferinde 1000 artıyorsa? (c) Buradan <code>push_back</code> için “ortalama \(O(1)\)” sözünü açıklayın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) \(1 + 2 + 4 + \dots + 2^{19} = 2^{20} - 1 = 1\,048\,575\). (b) Kapasite 1000, 2000, … iken taşınır: \(1000 \cdot (1 + 2 + \dots + 999) = 499\,500\,000\).</p>
+<p>(c) Katlamada toplam taşıma \(2n\)'den azdır; çağrı başına ortalama sabit kalır. Tek bir çağrı \(O(n)\) sürebilir ama böyle çağrılar \(n\) büyüdükçe seyrekleşir. Sabit artışta ortalama \(n/2000\)'dir, yani \(n\) ile büyür. Boyutu biliyorsanız <code>reserve</code> ile taşımayı sıfıra indirin.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Çift sayıları silmesi beklenen bu döngü <code>{2, 4, 5}</code>'te neyi bırakır? Adımları tabloyla izleyin, sonra iki doğru yazılış verin.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">for</i> (std::<i class="j-t">size_t</i> i = <i class="j-n">0</i>; i &lt; v.<i class="j-m">size</i>(); ++i)</span><span class="jl">  <i class="j-k">if</i> (v[i] % <i class="j-n">2</i> == <i class="j-n">0</i>) v.<i class="j-m">erase</i>(v.<i class="j-m">begin</i>() + i);</span></code></pre>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>i</th><th>v</th><th>ne olur?</th></tr></thead><tbody><tr><td>0</td><td>2 4 5</td><td>2 silinir → 4 5; i yine de artar</td></tr><tr><td>1</td><td>4 5</td><td>5 tek; <strong>4 hiç denetlenmedi</strong></td></tr></tbody></table></div>
+<p>Kalan: 4 5. Silince sonraki eleman aynı yere kayar; <code>i</code> yalnız silmediğinizde artmalı:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">for</i> (std::<i class="j-t">size_t</i> i = <i class="j-n">0</i>; i &lt; v.<i class="j-m">size</i>();)</span><span class="jl">  <i class="j-k">if</i> (v[i] % <i class="j-n">2</i> == <i class="j-n">0</i>) v.<i class="j-m">erase</i>(v.<i class="j-m">begin</i>() + i); <i class="j-k">else</i> ++i;      <i class="j-c">// O(n²)</i></span><span class="jl">​</span><span class="jl">std::<i class="j-m">erase_if</i>(v, [](<i class="j-t">int</i> x) { <i class="j-k">return</i> x % <i class="j-n">2</i> == <i class="j-n">0</i>; });         <i class="j-c">// O(n)</i></span></code></pre>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

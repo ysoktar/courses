@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>async, atomic, eş yordam · C++ ile Programlama</title>
+<meta name="description" content="future ve promise, atomik işlemler, co_yield ile üreteç.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="tasks">
+<main><div class="content">
+
+<h1>Görevler, atomikler ve eş yordamlar</h1>
+<p class="lead">Çoğu zaman bir iş parçacığı değil, arkada hesaplanan bir <strong>sonuç</strong> istersiniz. <code>std::async</code> ve <code>std::future</code> bunu verir. Tek bir sayaç için <code>std::atomic</code> kilitten hafiftir. En sonda C++20'nin eş yordamları var: ortasında durup sonra sürebilen fonksiyonlar.</p>
+<div class="callout goals"><ul>
+<li>async ile sonuç istemek ve get ile almak</li>
+<li>Arka plandaki istisnanın nereye çıktığını söylemek</li>
+<li>atomic'in neye yettiğini, neye yetmediğini bilmek</li>
+<li>Bir üreteci adım adım okumak</li>
+</ul></div>
+<h2 id="async">async ve future</h2>
+<div data-widget="cpp" data-title="İki soru, tek bekleyiş"><pre>#include &lt;future&gt;
+#include &lt;iostream&gt;
+#include &lt;stdexcept&gt;
+
+int primes_below(int n) {
+  if (n &lt; 0) throw std::invalid_argument("negative limit");
+  int count = 0;
+  for (int k = 2; k &lt; n; ++k) {
+    bool prime = true;
+    for (int d = 2; d * d &lt;= k &amp;&amp; prime; ++d) prime = k % d != 0;
+    count += prime;
+  }
+  return count;
+}
+int main() {
+  auto a = std::async(std::launch::async, primes_below, 20'000);
+  auto b = std::async(std::launch::async, primes_below, -5);
+  std::cout &lt;&lt; "meanwhile...\n";
+  std::cout &lt;&lt; a.get() &lt;&lt; "\n";                 // hazır değilse bekler
+  try {
+    b.get();                                    // istisna burada çıkar
+  } catch (const std::exception&amp; e) {
+    std::cout &lt;&lt; e.what() &lt;&lt; "\n";
+  }
+}</pre><pre class="out">meanwhile...
+2262
+negative limit
+</pre></div>
+<ul><li><code>future</code> “sonucu sonra verilecek” bir söz makbuzudur; <code>get()</code> bir kez çağrılır.</li><li>Arka planda fırlayan istisna <code>get()</code>'te yeniden fırlar. Düz bir <code>std::thread</code>'de aynı istisna programı sonlandırırdı.</li><li><code>std::launch::async</code> yazmazsanız iş, <code>get()</code> çağrılana kadar hiç başlamayabilir.</li><li>Sonucu bir değişkene almazsanız geçici <code>future</code> satırın sonunda bekler ve koşutluk kaybolur.</li></ul>
+<h2 id="atomic">atomic</h2>
+<div data-widget="vary" data-title="Sayaç: hangisi güvenli?" data-flags="-fsanitize=thread -g"><pre>#include &lt;atomic&gt;
+#include &lt;iostream&gt;
+#include &lt;thread&gt;
+
+int main() {
+  ⟪int¦std::atomic&lt;int&gt;⟫ n = 0;
+  {
+    std::jthread a([&amp;] { for (int i = 0; i &lt; 500; ++i) ⟪++n;¦n = n + 1;⟫ });
+    std::jthread b([&amp;] { for (int i = 0; i &lt; 500; ++i) ⟪++n;¦n = n + 1;⟫ });
+  }
+  std::cout &lt;&lt; (n &lt;= 1000) &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"1\n","err":"WARNING: ThreadSanitizer: data race\n  Read of size 4 at 0x… by thread T2:\n  Previous write of size 4 at 0x… by thread T1:\n  Location is stack of main thread.","code":66},{"ok":1,"out":"1\n"},{"ok":1,"out":"1\n","err":"WARNING: ThreadSanitizer: data race\n  Read of size 4 at 0x… by thread T2:\n  Previous write of size 4 at 0x… by thread T1:\n  Location is stack of main thread.","code":66},{"ok":1,"out":"1\n"},{"ok":1,"out":"1\n","err":"WARNING: ThreadSanitizer: data race\n  Read of size 4 at 0x… by thread T2:\n  Previous write of size 4 at 0x… by thread T1:\n  Location is stack of main thread.","code":66},{"ok":1,"out":"1\n"},{"ok":1,"out":"1\n","err":"WARNING: ThreadSanitizer: data race\n  Read of size 4 at 0x… by thread T2:\n  Previous write of size 4 at 0x… by thread T1:\n  Location is stack of main thread.","code":66},{"ok":1,"out":"1\n"}]</script></div>
+<p><code>std::atomic&lt;int&gt;</code>'te <code>++n</code> bölünemez tek bir işlemdir. Dikkat: <code>n = n + 1</code> ise bir okuma ve bir yazmadır; tanımsız davranış yoktur ama artış yine kaybolabilir ve denetleyici bunu göremez. Atomik, <strong>tek bir değişken</strong> için yeter. İki değişkenin birlikte tutarlı kalması gerekiyorsa mutex gerekir.</p>
+<h2 id="stop">Durmasını istemek</h2>
+<div data-widget="cpp" data-title="Nazikçe durdurmak"><pre>#include &lt;atomic&gt;
+#include &lt;iostream&gt;
+#include &lt;stop_token&gt;
+#include &lt;thread&gt;
+
+int main() {
+  std::atomic&lt;long&gt; rounds = 0;
+  {
+    std::jthread worker([&amp;](std::stop_token stop) {
+      while (!stop.stop_requested()) ++rounds;
+      std::cout &lt;&lt; "stopping\n";
+    });
+    while (rounds &lt; 1000) std::this_thread::yield();
+  }                                   // yıkıcı önce dur der, sonra bekler
+  std::cout &lt;&lt; (rounds &gt;= 1000 ? "done\n" : "?\n");
+}</pre><pre class="out">stopping
+done
+</pre></div>
+<h2 id="how-many">Ne kadar hızlanır?</h2>
+<p>İşin p kadarı bölünebiliyorsa n çekirdekle hızlanma en çok \(\dfrac{1}{(1-p) + p/n}\) olur (Amdahl). %90'ı bölünen bir iş 8 çekirdekte \(1/(0,1 + 0,9/8) \approx 4,7\) kat, sonsuz çekirdekte bile 10 kat hızlanır. Çok küçük görevlerde iş parçacığı başlatmanın bedeli (onlarca mikrosaniye) kazancı yutar. Birçok algoritma için hazır yol da var: <code>std::sort(std::execution::par, v.begin(), v.end());</code>.</p>
+<h2 id="coroutine">Eş yordam: duran ve süren fonksiyon</h2>
+<div data-widget="cpp" data-title="Kendi üretecimiz" data-predict="5"><pre>#include &lt;coroutine&gt;
+#include &lt;iostream&gt;
+#include &lt;utility&gt;
+
+class Generator {
+public:
+  struct promise_type {
+    int value;
+    Generator get_return_object() { return Generator{Handle::from_promise(*this)}; }
+    std::suspend_always initial_suspend() { return {}; }   // başlarken dur
+    std::suspend_always final_suspend() noexcept { return {}; }
+    std::suspend_always yield_value(int v) { value = v; return {}; }
+    void return_void() {}
+    void unhandled_exception() { throw; }
+  };
+  using Handle = std::coroutine_handle&lt;promise_type&gt;;
+  explicit Generator(Handle h) : h_{h} {}
+  Generator(Generator&amp;&amp; o) noexcept : h_{std::exchange(o.h_, {})} {}
+  ~Generator() { if (h_) h_.destroy(); }
+  bool next() { h_.resume(); return !h_.done(); }
+  int value() const { return h_.promise().value; }
+private:
+  Handle h_;
+};
+Generator squares(int n) {
+  for (int i = 1; i &lt;= n; ++i) {
+    std::cout &lt;&lt; "[" &lt;&lt; i &lt;&lt; "] ";
+    co_yield i * i;                       // değeri ver ve burada dur
+  }
+}
+int main() {
+  auto g = squares(100);
+  std::cout &lt;&lt; "nothing yet\n";
+  while (g.next() &amp;&amp; g.value() &lt; 20) std::cout &lt;&lt; g.value() &lt;&lt; "\n";
+  std::cout &lt;&lt; "enough\n";
+}</pre><pre class="out">nothing yet
+[1] 1
+[2] 4
+[3] 9
+[4] 16
+[5] enough
+</pre></div>
+<p><code>co_yield</code>'li fonksiyon çağrıldığında çalışmaz, bir nesne döndürür. Her <code>next()</code> onu bir sonraki <code>co_yield</code>'e kadar sürdürür; yerel değişkenler (<code>i</code>) arada korunur. <code>promise_type</code> iskeletini ezberlemeyin: C++23 hazırını getiriyor (<code>std::generator&lt;int&gt;</code>) ve o zaman yalnız <code>squares</code> kalır. Ağ kütüphaneleri aynı düzeni <code>co_await</code> ile kullanır: fonksiyon veri gelene kadar durur, iş parçacığı bu arada başka iş yapar.</p>
+<div class="quiz" data-answer="3">
+<p>Bir istatistik sınıfında <code>std::atomic&lt;int&gt; count</code> ve <code>std::atomic&lt;int&gt; sum</code> var; ortalama <code>sum / count</code>. İş parçacıkları ikisini de artırıyor. Sorun nedir?</p>
+<ol>
+<li data-why="Her erişim atomik.">Veri yarışı var, davranış tanımsız</li>
+<li data-why="İki artış arasında okuyan biri tutarsız bir çift görür.">Hiçbir sorun yok</li>
+<li>Okuyan, <code>sum</code> artmış ama <code>count</code> artmamışken yanlış ortalama görebilir</li>
+<li data-why="Değeri okunup bölünür."><code>atomic</code> bölünemez</li>
+</ol>
+<div class="explain">Birlikte değişmesi gereken iki değeri bir <code>mutex</code> korumalıdır.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Bir programın 12 saniyesinin 9'u bölünebiliyor. (a) 4 çekirdekte en iyi süre ve hızlanma, (b) sonsuz çekirdekte sınır, (c) her görevi başlatmak 50 µs ise 9 saniyelik işi en çok kaç göreve bölmek, başlatma bedelini %1'in altında tutar (tek çekirdek başlatıyor)?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) \(3 + 9/4 = 5,25\) s; hızlanma \(12/5,25 \approx 2,29\). (b) \(12/3 = 4\) kat. (c) \(k \cdot 50 \cdot 10^{-6} \le 0,01 \cdot 9 = 0,09\) → \(k \le 1800\).</p>
+<p>4 çekirdek için 4 görev yeter; 16–64 görev, parçaların süresi eşit değilse yükü dengeler. Milyon görev ise 50 saniyesini yalnız başlatmaya harcar.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>Her durumda <code>std::async</code>, <code>std::jthread</code>, <code>std::atomic</code>, <code>std::mutex</code> ve eş yordamdan hangisi? (a) beş dosyanın satır sayısını aynı anda bulmak, (b) program boyunca saniyede bir kayıt yazmak, (c) işlenen istekleri saymak, (d) iki listeyi birlikte tutarlı tutmak, (e) çok uzun bir diziyi istendikçe üretmek.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Seçim</th><th>Neden</th></tr></thead><tbody><tr><td>a</td><td><code>std::async</code></td><td>beş sonuç isteniyor; istisna da <code>get</code> ile gelir</td></tr><tr><td>b</td><td><code>std::jthread</code></td><td>sonuç yok, uzun ömürlü iş; <code>stop_token</code> ile durur</td></tr><tr><td>c</td><td><code>std::atomic&lt;long&gt;</code></td><td>tek değişken, tek işlem</td></tr><tr><td>d</td><td><code>std::mutex</code></td><td>iki değişken aynı anda değişmeli</td></tr><tr><td>e</td><td>eş yordam</td><td>koşutluk değil, duraklama gerekiyor; kilit gerekmez</td></tr></tbody></table></div>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

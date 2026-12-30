@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lambda ve fonksiyon nesneleri · C++ ile Programlama</title>
+<meta name="description" content="Yakalama listesi, operator(), std::function, sarkan yakalama.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="lambdas">
+<main><div class="content">
+
+<h1>Lambdalar</h1>
+<p class="lead">Listeyi “fiyata göre” sıralamak için sıralama fonksiyonuna küçük bir karar vermeniz gerekir: hangisi önce gelir? <strong>Lambda</strong>, bu kararı kullanıldığı yerde, ad vermeden yazmanın yoludur. Çevresindeki değişkenleri de yanına alabilir; nasıl alacağını köşeli parantez söyler.</p>
+<div class="callout goals"><ul>
+<li>Lambda yazıp algoritmaya vermek</li>
+<li>[=], [&amp;] ve tek tek yakalamayı ayırmak</li>
+<li>Ömür hatasını görmek</li>
+<li>std::function ile auto arasında seçim yapmak</li>
+</ul></div>
+<h2 id="parts">Parçaları</h2>
+<div data-widget="cpp" data-title="Fiyata göre sırala"><pre>#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+struct Item { std::string name; double price; };
+
+int main() {
+  std::vector&lt;Item&gt; items{{"pen", 12}, {"book", 90}, {"eraser", 5}};
+  std::sort(items.begin(), items.end(),
+            [](const Item&amp; a, const Item&amp; b) { return a.price &lt; b.price; });
+  for (const auto&amp; i : items) std::cout &lt;&lt; i.name &lt;&lt; " ";
+
+  double limit = 10;
+  auto n = std::count_if(items.begin(), items.end(),
+                         [limit](const Item&amp; i) { return i.price &gt; limit; });
+  std::cout &lt;&lt; "\n" &lt;&lt; n &lt;&lt; " cost more than " &lt;&lt; limit &lt;&lt; "\n";
+}</pre><pre class="out">eraser pen book 
+2 cost more than 10
+</pre></div>
+<pre class="jcode" tabindex="0"><code><span class="jl">[limit]        (const Item&amp; i)     -&gt; bool     { return i.price &gt; limit; }</span></code></pre>
+<p>Sırayla: <strong>yakalama</strong> (dışarıdan ne alınıyor), parametreler, dönüş türü (genellikle yazılmaz), gövde. Derleyici bundan <code>limit</code> adında bir üyesi ve <code>operator()</code>'ü olan küçük bir sınıf üretir; yani lambda, <a href="operators.html#call">fonksiyon nesnesinin</a> kısa yazılışıdır.</p>
+<h2 id="capture">Kopya mı, başvuru mu?</h2>
+<div data-widget="vary" data-title="x ne zaman okunur?"><pre>#include &lt;iostream&gt;
+
+int main() {
+  int x = 1;
+  auto f = ⟪[x]¦[&amp;x]¦[x = x * 10]⟫() { return x; };
+  x = 5;
+  std::cout &lt;&lt; f() &lt;&lt; " " &lt;&lt; x &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"1 5\n"},{"ok":1,"out":"5 5\n"},{"ok":1,"out":"10 5\n"}]</script></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Yazılış</th><th>Anlamı</th></tr></thead><tbody><tr><td><code>[ ]</code></td><td>hiçbir şey alma</td></tr><tr><td><code>[x]</code></td><td><code>x</code>'in kopyası, lambda yazıldığı anda</td></tr><tr><td><code>[&amp;x]</code></td><td><code>x</code>'in kendisi</td></tr><tr><td><code>[=]</code>, <code>[&amp;]</code></td><td>kullanılan her şey: kopyayla, başvuruyla</td></tr><tr><td><code>[p = std::move(p)]</code></td><td>yeni ad; taşıyarak almak için de</td></tr><tr><td><code>[this]</code></td><td>nesnenin üyeleri (nesne yaşadığı sürece)</td></tr></tbody></table></div>
+<h2 id="mutable">Kendi hafızası olan lambda</h2>
+<div data-widget="cpp" data-title="Sayaç üreten fonksiyon" data-predict="1"><pre>#include &lt;iostream&gt;
+
+auto counter(int start) {
+  return [n = start]() mutable { return n++; };
+}
+int main() {
+  auto a = counter(1), b = counter(100);
+  a();
+  a();
+  std::cout &lt;&lt; a() &lt;&lt; " " &lt;&lt; b() &lt;&lt; "\n";
+}</pre><pre class="out">3 100
+</pre></div>
+<p>Kopyayla alınanlar gövdede <code>const</code>'tur; değiştirmek için <code>mutable</code> yazılır. Değişen, dışarıdaki değişken değil lambdanın kendi kopyasıdır. Her lambda nesnesi kendi <code>n</code>'ini taşır.</p>
+<h2 id="life">Ömür tuzağı</h2>
+<div data-widget="vary" data-title="Fonksiyondan çıkan lambda" data-flags="-fsanitize=address -g"><pre>#include &lt;functional&gt;
+#include &lt;iostream&gt;
+
+std::function&lt;int(int)&gt; adder(int n) {
+  return ⟪[&amp;n]¦[n]⟫(int x) { return x + n; };
+}
+int main() {
+  auto add5 = adder(5);
+  std::cout &lt;&lt; add5(1) &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"","err":"ERROR: AddressSanitizer: stack-use-after-return on address 0x… at pc 0x… bp 0x… sp 0x…\nREAD of size 4 at 0x… thread T0\n    #0 0x… in operator() main.cpp:5\n    #1 0x… in __invoke_impl\u003cint, adder(int)::\u003clambda(int)>&, int> invoke.h:61\n    #2 0x… in __invoke_r\u003cint, adder(int)::\u003clambda(int)>&, int> invoke.h:114\n    #3 0x… in _M_invoke std_function.h:290\n    #4 0x… in std::function\u003cint (int)>::operator()(int) const std_function.h:591\n    #5 0x… in main main.cpp:9\nAddress 0x… is located in stack of thread T0 at offset 48 in frame\n    #0 0x… in adder(int) main.cpp:4\n  This frame has 2 object(s):\n    [48, 52) 'n' (line 4) \u003c== Memory access at offset 48 is inside this variable\n    [64, 72) '\u003cunknown>'","code":1},{"ok":1,"out":"6\n"}]</script></div>
+<p><code>[&amp;n]</code>, <code>adder</code> bitince ölen bir parametreyi gösterir. Kural: lambda hemen, aynı yerde kullanılıp bitecekse (<code>std::sort</code> gibi) <code>[&amp;]</code> uygundur. <strong>Saklanacak, döndürülecek ya da başka bir iş parçacığına verilecekse kopyayla alın.</strong></p>
+<h2 id="function">Lambda saklamak ve almak</h2>
+<div data-widget="cpp" data-title="Menü: adı olan işler"><pre>#include &lt;functional&gt;
+#include &lt;iostream&gt;
+#include &lt;map&gt;
+#include &lt;string&gt;
+
+template &lt;typename F&gt;
+void repeat(int n, F f) {              // her çağrılabilir şey
+  for (int i = 0; i &lt; n; ++i) f(i);
+}
+
+int main() {
+  std::map&lt;std::string, std::function&lt;double(double, double)&gt;&gt; ops{
+      {"+", [](double a, double b) { return a + b; }},
+      {"*", [](double a, double b) { return a * b; }}};
+  std::cout &lt;&lt; ops["*"](6, 7) &lt;&lt; "\n";
+  repeat(3, [](int i) { std::cout &lt;&lt; i * i &lt;&lt; " "; });
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">42
+0 1 4 
+</pre></div>
+<p>Her lambdanın türü kendine özgüdür ve adı yoktur. <strong>Tek bir değişkende</strong> <code>auto</code> yeter. <strong>Parametre</strong> olarak şablon kullanın: çağrı doğrudan yerine yazılır, bedeli yoktur. <strong>Farklı lambdaları aynı yerde saklayacaksanız</strong> <code>std::function</code> gerekir; her çağrıda dolaylı bir adım ve bazen heap'te yer ister.</p>
+<div class="quiz" data-answer="2">
+<p><code>int k = 2; auto f = [k](int x) { return k * x; }; k = 10; f(3)</code> kaçtır?</p>
+<ol>
+<li data-why="<code>[&amp;amp;k]</code> yazılsaydı.">30</li>
+<li>6</li>
+<li data-why="<code>k</code> yalnız okunuyor, <code>mutable</code> gerekmez.">derlenmez</li>
+<li data-why="Kopya kendi içinde güvendedir.">belirsiz</li>
+</ol>
+<div class="explain">Kopya, lambda yazıldığı anda alınır: <code>k</code> 2 idi.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>Üç yakalamayı karşılaştırın: sınıfın içinde <code>[this]</code>, <code>[=, *this]</code>, <code>[n = count_]</code>. Lambda bir olay listesine konuyor ve nesne ondan önce ölebiliyor. Her birinde ne olur?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li><code>[this]</code>: yalnız adres saklanır. Nesne ölünce <code>count_</code>'a erişim silinmiş belleği okur: tanımsız davranış.</li><li><code>[=, *this]</code>: nesnenin bütün kopyası alınır. Güvenli, ama büyük nesnede pahalı ve sonraki değişiklikleri görmez.</li><li><code>[n = count_]</code>: yalnız gereken değer. Güvenli ve ucuz; o anki değeri gösterir.</li></ul>
+<p>Güncel değer gerekiyorsa nesne <code>shared_ptr</code> ile yaşatılır ya da <code>weak_ptr</code> yakalanıp çağrıda <code>lock()</code> ile sorulur. C++20'de <code>[=]</code>'in gizlice <code>this</code> alması bu yüzden kullanımdan kaldırıldı.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Öğrencileri önce nota göre azalan, eşitse ada göre artan sıralayan lambdayı yazın. Sonra <code>&lt;=</code> kullanan bir arkadaşınızın lambdasının neden tehlikeli olduğunu açıklayın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="İki ölçütlü sıralama"><pre>#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;tuple&gt;
+#include &lt;vector&gt;
+
+struct Student { std::string name; int mark; };
+
+int main() {
+  std::vector&lt;Student&gt; v{{"Can", 80}, {"Ada", 95}, {"Bob", 80}};
+  std::sort(v.begin(), v.end(), [](const Student&amp; a, const Student&amp; b) {
+    return std::tie(b.mark, a.name) &lt; std::tie(a.mark, b.name);   // not ters yazıldı
+  });
+  for (const auto&amp; s : v) std::cout &lt;&lt; s.name &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">Ada Bob Can 
+</pre></div>
+<p><code>std::sort</code> kesin küçüklük ister: <code>f(a, a)</code> yanlış olmalı ve <code>f(a, b)</code> ile <code>f(b, a)</code> ikisi birden doğru olamaz. <code>&lt;=</code> eşit elemanlarda ikisine de “evet” der; algoritma duracağı yeri bulamayıp dizinin dışına yürüyebilir. Küçük testte görünmez, çok sayıda eşit değerde çöker.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

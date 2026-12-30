@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dosya, zaman, rastgelelik · C++ ile Programlama</title>
+<meta name="description" content="fstream ve akım durumu, filesystem, chrono, random, regex.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="files">
+<main><div class="content">
+
+<h1>Dosyalar, zaman ve rastgele sayılar</h1>
+<p class="lead">Programın dış dünyayla konuştuğu yer burasıdır. Dosyalar akımdır: <code>std::cout</code> ile <code>std::cin</code>'den bildiğiniz her şey onlarda da geçerlidir. Süre ölçmek ve zar atmak için de kütüphanenin türleri var; ikisinde de alışıldık C yolları tuzaklarla doludur.</p>
+<div class="callout goals"><ul>
+<li>Dosyadan satır satır okumak ve hatayı fark etmek</li>
+<li>filesystem ile dizin gezmek</li>
+<li>Süreyi steady_clock ile ölçmek</li>
+<li>Rastgele sayıyı doğru üretmek</li>
+</ul></div>
+<h2 id="files">Yaz ve oku</h2>
+<div data-widget="cpp" data-title="Küçük bir veri dosyası"><pre>#include &lt;fstream&gt;
+#include &lt;iostream&gt;
+#include &lt;sstream&gt;
+#include &lt;string&gt;
+
+int main() {
+  {
+    std::ofstream out("marks.txt");
+    out &lt;&lt; "Ada 90\nBob\nCan 75\n";
+  }                                            // kapandı ve diske yazıldı
+  std::ifstream in("marks.txt");
+  if (!in) { std::cerr &lt;&lt; "cannot open\n"; return 1; }
+  int number = 0;
+  for (std::string line; std::getline(in, line);) {
+    ++number;
+    std::istringstream fields(line);
+    std::string name;
+    int mark;
+    if (fields &gt;&gt; name &gt;&gt; mark) std::cout &lt;&lt; name &lt;&lt; " got " &lt;&lt; mark &lt;&lt; "\n";
+    else std::cout &lt;&lt; "line " &lt;&lt; number &lt;&lt; " is broken: " &lt;&lt; line &lt;&lt; "\n";
+  }
+}</pre><pre class="out">Ada got 90
+line 2 is broken: Bob
+Can got 75
+</pre></div>
+<ul><li>Dosyayı açmanın başarısız olması istisna fırlatmaz; <code>if (!in)</code> ile sorulur.</li><li><strong>Satırı al, sonra parçala</strong> düzeni sağlamdır: bozuk satır yalnız kendini bozar ve numarasını söyleyebilirsiniz.</li><li>Kapatmak yıkıcının işidir. Programın sonunu beklemeden yazılmasını istiyorsanız kapsamı kısaltın.</li><li>Eklemek için <code>std::ofstream out("log.txt", std::ios::app)</code>, baytlar için <code>std::ios::binary</code>.</li></ul>
+<div data-widget="vary" data-title="Okuma döngüsünün koşulu"><pre>#include &lt;iostream&gt;
+#include &lt;sstream&gt;
+
+int main() {
+  std::istringstream in("10 20\n");
+  int x = 0, sum = 0;
+  while (⟪!in.eof()¦in &gt;&gt; x⟫) {
+    ⟪in &gt;&gt; x;¦⟫
+    sum += x;
+  }
+  std::cout &lt;&lt; sum &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"50\n"},{"ok":1,"out":"20\n"},{"ok":1,"out":"","code":143},{"ok":1,"out":"30\n"}]</script></div>
+<p><code>eof()</code> “son okuma sona çarptı mı?” diye sorar, “okunacak bir şey kaldı mı?” diye değil. Birinci düzende son turda okuma başarısız olur, <code>x</code> 0'a döner ama tur yine çalışır; ortalama hesaplasaydınız sayı bir fazla çıkardı. Koşula <strong>okumanın kendisini</strong> yazın ve gövdede bir daha okumayın.</p>
+<h2 id="fs">Dizinler: filesystem</h2>
+<div data-widget="cpp" data-title="Bir dizini gez"><pre>#include &lt;filesystem&gt;
+#include &lt;fstream&gt;
+#include &lt;iostream&gt;
+#include &lt;set&gt;
+
+namespace fs = std::filesystem;
+
+int main() {
+  fs::path dir = fs::path("demo") / "data";         // / yolu birleştirir
+  fs::create_directories(dir);
+  std::ofstream(dir / "a.txt") &lt;&lt; "hello";
+  std::ofstream(dir / "b.csv") &lt;&lt; "1,2,3\n";
+  std::set&lt;fs::path&gt; names;            // gezme sırası belli değildir
+  for (const auto&amp; e : fs::directory_iterator(dir)) names.insert(e.path());
+  for (const auto&amp; p : names)
+    std::cout &lt;&lt; p.filename().string() &lt;&lt; " " &lt;&lt; p.extension().string() &lt;&lt; " "
+              &lt;&lt; fs::file_size(p) &lt;&lt; "\n";
+  fs::remove_all("demo");
+  std::cout &lt;&lt; std::boolalpha &lt;&lt; fs::exists(dir) &lt;&lt; "\n";
+}</pre><pre class="out">a.txt .txt 5
+b.csv .csv 6
+false
+</pre></div>
+<h2 id="chrono">Süre: chrono</h2>
+<div data-widget="cpp" data-title="Birimi türünde olan süre"><pre>#include &lt;chrono&gt;
+#include &lt;iostream&gt;
+
+int main() {
+  using namespace std::chrono_literals;
+  auto film = 1h + 52min;
+  std::chrono::seconds length = film;    // kayıpsız dönüşüm kendiliğinden
+  std::cout &lt;&lt; length.count() &lt;&lt; " s\n";
+
+  auto start = std::chrono::steady_clock::now();
+  long long s = 0;
+  for (int i = 0; i &lt; 1'000'000; ++i) s += i;
+  auto took = std::chrono::steady_clock::now() - start;
+  std::cout &lt;&lt; s &lt;&lt; (took &lt; 1s ? " in under a second\n" : " slowly\n");
+
+  using namespace std::chrono;
+  year_month_day d{2028y / February / last};
+  std::cout &lt;&lt; "last day: " &lt;&lt; unsigned(d.day()) &lt;&lt; "\n";
+}</pre><pre class="out">6720 s
+499999500000 in under a second
+last day: 29
+</pre></div>
+<p>Birim türün parçası olduğu için saniye ile milisaniyeyi karıştıramazsınız. Süre ölçmek için <code>steady_clock</code> kullanın: hiç geri gitmez. <code>system_clock</code> duvar saatidir ve ayarlanabilir. İyileştirme düzeyini (<code>-O2</code>) yazmadan verilen hız ölçümü bir şey söylemez.</p>
+<h2 id="random">Rastgele sayılar</h2>
+<div data-widget="cpp" data-title="Zar"><pre>#include &lt;array&gt;
+#include &lt;iostream&gt;
+#include &lt;random&gt;
+
+int main() {
+  std::mt19937 engine{42};              // tohum: aynı tohum, aynı dizi
+  std::uniform_int_distribution&lt;int&gt; die{1, 6};     // iki uç da içinde
+  std::array&lt;int, 7&gt; count{};
+  for (int i = 0; i &lt; 60'000; ++i) ++count[die(engine)];
+  bool fair = true;
+  for (int f = 1; f &lt;= 6; ++f) fair = fair &amp;&amp; count[f] &gt; 9'600 &amp;&amp; count[f] &lt; 10'400;
+  std::cout &lt;&lt; (fair ? "each face about 10000 times\n" : "suspicious\n");
+}</pre><pre class="out">each face about 10000 times
+</pre></div>
+<p>İki parça vardır: <strong>motor</strong> bit üretir, <strong>dağılım</strong> onları istediğiniz biçime sokar. Motoru bir kez kurun ve her çağrıda aynısını kullanın; her seferinde yeni motor kurmak aynı sayıyı verebilir. Testte sabit tohum, gerçek kullanımda <code>std::mt19937 engine{std::random_device{}()}</code> yazın. Eski <code>rand() % 6</code> eşit olasılık vermez ve tohumu herkesle paylaşır. Şifre ve anahtar için ise bunların hiçbiri uygun değildir.</p>
+<div class="quiz" data-answer="1">
+<p>Bir program dosyayı <code>std::ofstream</code> ile yazıp hemen ardından <code>std::ifstream</code> ile okuyor ve boş buluyor. En olası neden?</p>
+<ol>
+<li>Yazan akım hâlâ açık; veri tamponda bekliyor</li>
+<li data-why="Dosya açılırken oluşur."><code>ofstream</code> dosyayı yalnız program bitince oluşturur</li>
+<li data-why="Çoğu sistemde açar.">Dosyayı iki akım açamaz</li>
+<li data-why="O, sona eklemek içindir."><code>std::ios::app</code> gerekir</li>
+</ol>
+<div class="explain">Yazan akımı bir kapsamla ya da <code>close()</code> ile kapatın; yalnız boşaltmak için <code>out.flush()</code>.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p><code>name;amount</code> satırlı bir dosyada her adın toplamını bulun. Bozuk satırları atlayın ama kaç tane olduklarını bildirin. Fonksiyonunuzu dosya olmadan test edebilmek için nasıl yazarsınız?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Dosyası olmadan test edilen okuyucu"><pre>#include &lt;iostream&gt;
+#include &lt;map&gt;
+#include &lt;sstream&gt;
+#include &lt;string&gt;
+
+struct Report { std::map&lt;std::string, double&gt; total; int broken = 0; };
+
+Report read(std::istream&amp; in) {                   // ifstream de bir istream'dir
+  Report r;
+  for (std::string line; std::getline(in, line);) {
+    std::istringstream fields(line);
+    std::string name;
+    double amount;
+    if (std::getline(fields, name, ';') &amp;&amp; !name.empty() &amp;&amp; fields &gt;&gt; amount)
+      r.total[name] += amount;
+    else
+      ++r.broken;
+  }
+  return r;
+}
+int main() {
+  std::istringstream text("ada;10\nbob;x\nada;2.5\n;4\ncan;1\n");
+  Report r = read(text);
+  for (const auto&amp; [name, t] : r.total) std::cout &lt;&lt; name &lt;&lt; " " &lt;&lt; t &lt;&lt; "\n";
+  std::cout &lt;&lt; r.broken &lt;&lt; " broken\n";
+}</pre><pre class="out">ada 12.5
+can 1
+2 broken
+</pre></div>
+<p>Parametre <code>std::istream&amp;</code> olunca hem dosya hem metin hem klavye verilebilir. Dosyayı açmak ve “açılamadı” demek <code>main</code>'in işidir. Bozuk satırı sessizce atlamak kötüdür: sayısı dönüyor ki çağıran karar versin.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>(a) <code>rand() % 100</code> ile 0–99 arası sayı üretmenin ve (b) her çağrıda <code>std::mt19937 e{std::random_device{}()};</code> kurmanın sakıncaları nedir? (c) Bir simülasyonun sonucunu başkası yineleyebilsin diye ne yazarsınız?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li>(a) <code>RAND_MAX + 1</code> 100'e bölünmüyorsa küçük sayılar biraz daha sık gelir (\(32768 = 327 \cdot 100 + 68\) iken 0–67). Durum bütün programda ortaktır ve kalitesi sisteme bağlıdır.</li><li>(b) <code>mt19937</code>'nin durumu yaklaşık 2,5 KB'tır; onu her çağrıda kurmak yavaştır, işletim sisteminden de boşuna rastgelelik ister. Motoru bir kez kurup başvuruyla geçirin.</li><li>(c) Tohumu, motorun adını ve kütüphaneyi. <code>mt19937</code>'nin dizisi standarttır, ama <code>uniform_int_distribution</code>'ın motoru nasıl kullandığı değildir: başka bir derleyicide farklı sayılar çıkabilir.</li></ul>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

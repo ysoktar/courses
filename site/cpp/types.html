@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Türler ve değişkenler · C++ ile Programlama</title>
+<meta name="description" content="Tam ve ondalıklı sayılar, başlatma, auto, const, sınırlar ve yuvarlama.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="types">
+<main><div class="content">
+
+<h1>Türler ve değişkenler</h1>
+<p class="lead">Bir değişkenin türü iki şeyi belirler: bellekte kaç bayt kapladığını ve o baytların nasıl okunacağını. Türü bilmek, sınırlarını da bilmektir: <code>int</code> iki milyarın biraz üstünde biter, <code>double</code> ise 0,1'i tam olarak tutamaz.</p>
+<div class="callout goals"><ul>
+<li>Temel türleri, boyutlarını ve sınırlarını saymak</li>
+<li>Değişkeni { } ile başlatmak ve bunun neden daha güvenli olduğunu söylemek</li>
+<li>auto ve const kullanmak</li>
+<li>Ondalıklı sayıların neden tam çıkmadığını açıklamak</li>
+</ul></div>
+<h2 id="list">Temel türler</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Tür</th><th>Boyut*</th><th>Ne tutar?</th><th>Yazılışı</th></tr></thead><tbody><tr><td><code>int</code></td><td>4</td><td>−2 147 483 648 … 2 147 483 647</td><td><code>42</code>, <code>1'000'000</code>, <code>0xff</code></td></tr><tr><td><code>long long</code></td><td>8</td><td>yaklaşık ±9,2 · 10¹⁸</td><td><code>42LL</code></td></tr><tr><td><code>unsigned</code></td><td>4</td><td>0 … 4 294 967 295</td><td><code>42u</code></td></tr><tr><td><code>std::size_t</code></td><td>8</td><td>boyut ve sıra numaraları, eksi olamaz</td><td><code>42uz</code> (C++23)</td></tr><tr><td><code>double</code></td><td>8</td><td>ondalıklı sayı, 15–16 anlamlı basamak</td><td><code>3.14</code>, <code>6e23</code></td></tr><tr><td><code>float</code></td><td>4</td><td>ondalıklı sayı, 6–7 basamak</td><td><code>3.14f</code></td></tr><tr><td><code>bool</code></td><td>1</td><td>doğru ya da yanlış</td><td><code>true</code></td></tr><tr><td><code>char</code></td><td>1</td><td>bir bayt; çoğunlukla bir harfin kodu</td><td><code>'A'</code>, <code>'\n'</code></td></tr></tbody></table></div>
+<p class="small">* Bugünkü 64 bitlik bilgisayarlarda bayt olarak. Dil yalnız alt sınırları söyler. Boyut önemliyse <code>&lt;cstdint&gt;</code> içindeki <code>std::int32_t</code>, <code>std::uint8_t</code> gibi adları kullanın.</p>
+<div data-widget="cpp" data-title="Boyutlar ve sınırlar"><pre>#include &lt;iostream&gt;
+#include &lt;limits&gt;
+
+int main() {
+  std::cout &lt;&lt; "int:       " &lt;&lt; sizeof(int) &lt;&lt; " bytes, max "
+            &lt;&lt; std::numeric_limits&lt;int&gt;::max() &lt;&lt; "\n";
+  std::cout &lt;&lt; "long long: " &lt;&lt; sizeof(long long) &lt;&lt; " bytes, max "
+            &lt;&lt; std::numeric_limits&lt;long long&gt;::max() &lt;&lt; "\n";
+  std::cout &lt;&lt; "double:    " &lt;&lt; sizeof(double) &lt;&lt; " bytes, digits "
+            &lt;&lt; std::numeric_limits&lt;double&gt;::digits10 &lt;&lt; "\n";
+  std::cout &lt;&lt; "char 'A':  " &lt;&lt; 'A' &lt;&lt; " = " &lt;&lt; int{'A'} &lt;&lt; "\n";
+}</pre><pre class="out">int:       4 bytes, max 2147483647
+long long: 8 bytes, max 9223372036854775807
+double:    8 bytes, digits 15
+char 'A':  A = 65
+</pre></div>
+<h2 id="init">Başlatma</h2>
+<div data-widget="vary" data-title="Başlatmanın üç yazılışı"><pre>#include &lt;iostream&gt;
+
+int main() {
+  int n⟪{7.9}¦ = 7.9¦(7.9)¦{7}¦{}¦⟫;
+  std::cout &lt;&lt; n &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:4:9: error: narrowing conversion of ‘7.9000000000000004e+0’ from ‘double’ to ‘int’ [-Wnarrowing]\n    4 |   int n{7.9};\n      |         ^~~"},{"ok":1,"out":"7\n"},{"ok":1,"out":"7\n"},{"ok":1,"out":"7\n"},{"ok":1,"out":"0\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:5:21: warning: ‘n’ is used uninitialized [-Wuninitialized]\n    5 |   std::cout \u003c\u003c n \u003c\u003c \"\\n\";\n      |                     ^~~~\nmain.cpp:4:7: note: ‘n’ was declared here\n    4 |   int n;\n      |       ^","out":"32765\n"}]</script></div>
+<ul><li><code>int n{7.9};</code> derlenmez: süslü parantez, değer kaybettiren (<em>daraltan</em>) dönüşüme izin vermez.</li><li><code>int n = 7.9;</code> derlenir ve sessizce 7 olur.</li><li><code>int n{};</code> sıfırla başlatır.</li><li><code>int n;</code> hiçbir değer vermez. Yerel bir değişkenin içinde önceden kalan baytlar durur; okumak <a href="pitfalls.html">tanımsız davranıştır</a>. Değişkeni tanımladığınız yerde başlatın.</li></ul>
+<h2 id="auto">auto ve const</h2>
+<p><code>auto</code>, türü başlatan değerden çıkarır. Tür yine derleme anında kesindir; yalnız siz yazmazsınız. <code>const</code> ise “bu değer bir daha değişmeyecek” sözüdür ve derleyici bu sözü tutturur.</p>
+<div data-widget="cpp" data-title="auto neyi seçer?" data-predict="4"><pre>#include &lt;iostream&gt;
+
+int main() {
+  auto a = 7 / 2;        // int / int
+  auto b = 7 / 2.0;      // int / double
+  auto c = 'x';          // char
+  const auto d = a + 1;  // const int
+  std::cout &lt;&lt; a &lt;&lt; "\n" &lt;&lt; b &lt;&lt; "\n" &lt;&lt; c &lt;&lt; "\n" &lt;&lt; d &lt;&lt; "\n";
+}</pre><pre class="out">3
+3.5
+x
+4
+</pre></div>
+<p>Ne zaman <code>auto</code>? Tür sağ tarafta zaten görünüyorsa ya da uzun ve önemsizse. Okuyanın türü bilmesi gerekiyorsa adıyla yazın. <code>const</code> için kural daha kısa: değişmeyecek her şeye yazın. Okuyan, o değeri bir kez öğrenip unutabilir.</p>
+<h2 id="overflow">Tam sayının sınırı</h2>
+<div data-widget="number" data-value="300" data-type="std::uint8_t"></div>
+<p>İşaretsiz türler sona gelince başa döner; bu tanımlıdır: <code>std::uint8_t</code> için 255 + 1 = 0. İşaretli türlerde (<code>int</code>) taşma <strong>tanımsız davranıştır</strong>: derleyici “bu hiç olmaz” diye varsayar ve program beklenmedik biçimde davranabilir. Toplam iki milyarı aşabilecekse <code>long long</code> kullanın.</p>
+<h2 id="float">Ondalıklı sayılar yaklaşıktır</h2>
+<div data-widget="floating" data-value="0.1"></div>
+<div data-widget="cpp" data-title="0.1 + 0.2"><pre>#include &lt;cmath&gt;
+#include &lt;iomanip&gt;
+#include &lt;iostream&gt;
+
+int main() {
+  double sum = 0.1 + 0.2;
+  std::cout &lt;&lt; sum &lt;&lt; "\n" &lt;&lt; std::setprecision(17) &lt;&lt; sum &lt;&lt; "\n";
+  std::cout &lt;&lt; std::boolalpha &lt;&lt; (sum == 0.3) &lt;&lt; "\n"
+            &lt;&lt; (std::abs(sum - 0.3) &lt; 1e-9) &lt;&lt; "\n";
+}</pre><pre class="out">0.3
+0.30000000000000004
+false
+true
+</pre></div>
+<p><code>double</code> sayıyı ikili kesir olarak tutar. 1/3 nasıl onluk sistemde bitmiyorsa, 1/10 da ikilikte bitmez; bellekteki sayı 0,1'e çok yakın başka bir sayıdır. Bu yüzden ondalıklı sayıları <code>==</code> ile karşılaştırmayın, farkın küçük olup olmadığına bakın. Para gibi tam olması gereken şeyleri kuruş olarak tam sayıda tutun.</p>
+<div class="quiz" data-answer="2">
+<p>Dünyadaki insan sayısını (yaklaşık 8,2 milyar) hangi türde tutarsınız?</p>
+<ol>
+<li data-why="2,1 milyarda biter."><code>int</code></li>
+<li><code>long long</code></li>
+<li data-why="Yalnız 6–7 basamağı tutar: bir kişi eklediğinizde sayı değişmez."><code>float</code></li>
+<li data-why="4,3 milyarda biter."><code>unsigned</code></li>
+</ol>
+<div class="explain">Sayma işi tam sayı ister; sınırı 4,3 milyarın üstünde olan ilk tam sayı türü <code>long long</code>'dur.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>32 bitlik <code>int</code> ile milisaniye sayan bir program kaç gün sonra taşar? <code>unsigned</code> kaç gün dayanır? Hangi türü seçersiniz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Bir gün \(86\,400\,000\) ms. <code>int</code>: \((2^{31} - 1)/86\,400\,000 \approx 24,9\) gün; <code>unsigned</code>: iki katı, \(\approx 49,7\) gün.</p>
+<p>İki sonuç da bir sunucu için azdır. <code>std::int64_t</code> yaklaşık 292 milyon yıl yeter; süreler için daha da iyisi, birimi türünde taşıyan <a href="files.html#chrono"><code>std::chrono</code></a>. <code>int</code>'in taşması ayrıca tanımsız davranıştır, <code>unsigned</code>'ınki sessizce 0'a dönmektir.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p><code>0.1 + 0.2 == 0.3</code> yanlış çıkar, <code>0.5 + 0.25 == 0.75</code> doğru. Neden? Para tutarlarını hangi türde saklarsınız?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p><code>double</code> sayıyı \(m \cdot 2^e\) biçiminde tutar. 0.5, 0.25 ve 0.75 ikinin kuvvetlerinin toplamıdır, tam saklanır. 0.1, 0.2 ve 0.3 ikilik tabanda sonsuz basamaklıdır; her biri ayrı yuvarlanır ve hatalar denk gelmez.</p>
+<p>Para için kuruş sayan bir tam sayı (<code>long long</code>) kullanın. Ondalıklı sonuçları karşılaştırırken eşitlik yerine <code>std::abs(a - b) &lt; 1e-9</code> gibi bir pay bırakın.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polymorphism · Programming in C++</title>
+<meta name="description" content="virtual, override, abstract classes, the virtual table, virtual destructors, dynamic_cast.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="polymorphism">
+<main><div class="content">
+
+<h1>Polymorphism</h1>
+<p class="lead">A drawing program keeps circles and squares in one list and tells each “draw yourself”. Which <code>draw</code> runs is chosen while the program runs, by the real type of the object. In C++ the word <code>virtual</code> brings this about, and only if you ask for it.</p>
+<div class="callout goals"><ul>
+<li>use virtual, override and = 0</li>
+<li>draw how the virtual table works</li>
+<li>show why the destructor has to be virtual</li>
+<li>define an interface with an abstract class</li>
+</ul></div>
+<h2 id="virtual">One call, different behaviour</h2>
+<div data-widget="cpp" data-title="A list of shapes" data-steps><pre>#include &lt;iostream&gt;
+#include &lt;memory&gt;
+#include &lt;vector&gt;
+
+struct Shape {
+  virtual double area() const = 0;           // each shape has to write its own
+  virtual ~Shape() = default;
+};
+struct Circle : Shape {
+  double r;
+  explicit Circle(double r) : r{r} {}
+  double area() const override { return 3.14159 * r * r; }
+};
+struct Square : Shape {
+  double side;
+  explicit Square(double s) : side{s} {}
+  double area() const override { return side * side; }
+};
+int main() {
+  std::vector&lt;std::unique_ptr&lt;Shape&gt;&gt; shapes;
+  shapes.push_back(std::make_unique&lt;Circle&gt;(1));
+  shapes.push_back(std::make_unique&lt;Square&gt;(3));
+  double total = 0;
+  for (const auto&amp; s : shapes) total += s-&gt;area();
+  std::cout &lt;&lt; total &lt;&lt; "\n";
+}</pre><pre class="out">12.1416
+</pre><pre class="key" hidden>87f463b0d79f</pre></div>
+<ul><li><code>= 0</code> makes the function <strong>pure virtual</strong>: it has no body in the base. Such a class is <strong>abstract</strong> and no object of it can be made; it corresponds to an interface in Java.</li><li><code>override</code> says “I am rewriting a virtual function of the base”. If you get it wrong, the compiler tells you.</li><li>The loop does not know which shapes there are. If you add a <code>Triangle</code> tomorrow, you do not touch this loop.</li></ul>
+<h2 id="override">Without override</h2>
+<div data-widget="vary" data-title="Silently another function"><pre>#include &lt;iostream&gt;
+
+struct Base {
+  virtual void hello(int) const { std::cout &lt;&lt; "base\n"; }
+  virtual ~Base() = default;
+};
+struct Derived : Base {
+  void hello(⟪int¦double⟫) ⟪const¦⟫ ⟪¦override⟫ { std::cout &lt;&lt; "derived\n"; }
+};
+int main() {
+  Derived d;
+  const Base&amp; b = d;
+  b.hello(1);
+}</pre><script type="application/json">[{"ok":1,"out":"derived\n"},{"ok":1,"text":"main.cpp:4:16: warning: ‘virtual void Base::hello(int) const’ was hidden [-Woverloaded-virtual=]\n    4 |   virtual void hello(int) const { std::cout \u003c\u003c \"base\\n\"; }\n      |                ^~~~~\nmain.cpp:8:8: note:   by ‘void Derived::hello(double) const’\n    8 |   void hello(double) const  { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~","out":"base\n"},{"ok":1,"text":"main.cpp:4:16: warning: ‘virtual void Base::hello(int) const’ was hidden [-Woverloaded-virtual=]\n    4 |   virtual void hello(int) const { std::cout \u003c\u003c \"base\\n\"; }\n      |                ^~~~~\nmain.cpp:8:8: note:   by ‘void Derived::hello(int)’\n    8 |   void hello(int)   { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~","out":"base\n"},{"ok":1,"text":"main.cpp:4:16: warning: ‘virtual void Base::hello(int) const’ was hidden [-Woverloaded-virtual=]\n    4 |   virtual void hello(int) const { std::cout \u003c\u003c \"base\\n\"; }\n      |                ^~~~~\nmain.cpp:8:8: note:   by ‘void Derived::hello(double)’\n    8 |   void hello(double)   { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~","out":"base\n"},{"ok":1,"out":"derived\n"},{"ok":0,"text":"main.cpp:8:8: error: ‘void Derived::hello(double) const’ marked ‘override’, but does not override\n    8 |   void hello(double) const override { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~\nmain.cpp:4:16: warning: ‘virtual void Base::hello(int) const’ was hidden [-Woverloaded-virtual=]\n    4 |   virtual void hello(int) const { std::cout \u003c\u003c \"base\\n\"; }\n      |                ^~~~~\nmain.cpp:8:8: note:   by ‘void Derived::hello(double) const’\n    8 |   void hello(double) const override { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~"},{"ok":0,"text":"main.cpp:8:8: error: ‘void Derived::hello(int)’ marked ‘override’, but does not override\n    8 |   void hello(int)  override { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~\nmain.cpp:4:16: warning: ‘virtual void Base::hello(int) const’ was hidden [-Woverloaded-virtual=]\n    4 |   virtual void hello(int) const { std::cout \u003c\u003c \"base\\n\"; }\n      |                ^~~~~\nmain.cpp:8:8: note:   by ‘void Derived::hello(int)’\n    8 |   void hello(int)  override { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~"},{"ok":0,"text":"main.cpp:8:8: error: ‘void Derived::hello(double)’ marked ‘override’, but does not override\n    8 |   void hello(double)  override { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~\nmain.cpp:4:16: warning: ‘virtual void Base::hello(int) const’ was hidden [-Woverloaded-virtual=]\n    4 |   virtual void hello(int) const { std::cout \u003c\u003c \"base\\n\"; }\n      |                ^~~~~\nmain.cpp:8:8: note:   by ‘void Derived::hello(double)’\n    8 |   void hello(double)  override { std::cout \u003c\u003c \"derived\\n\"; }\n      |        ^~~~~"}]</script></div>
+<p>If the parameter type or the <code>const</code> does not match, what you wrote is a new function and the one in the base keeps running. <code>override</code> turns this silent mistake into a compile error. Write it every time.</p>
+<h2 id="table">Behind the scenes: the virtual table</h2>
+<figure class="draw">
+<svg viewBox="0 0 600 210" role="img" aria-label="From the object to the virtual table"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"><rect x="20" y="24" width="60" height="34"/><rect x="140" y="20" width="120" height="66"/><path d="M140 53H260"/><rect x="20" y="134" width="60" height="34"/><rect x="140" y="124" width="120" height="66"/><path d="M140 157H260"/></g><g fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.5"><rect x="330" y="20" width="110" height="58"/><path d="M330 49H440"/><rect x="330" y="124" width="110" height="58"/><path d="M330 153H440"/></g><g fill="none" stroke="var(--text-2)" stroke-width="1.7"><path d="M60 41H134M60 151H134M240 36H324M240 140H324M420 35H474M420 139H474"/></g><g fill="var(--text-2)"><path d="M133 36l8 5-8 5zM133 146l8 5-8 5zM323 31l8 5-8 5zM323 135l8 5-8 5zM473 30l8 5-8 5zM473 134l8 5-8 5z"/></g><g font-size="13" font-family="var(--mono)"><text x="30" y="46">s</text><text x="30" y="156">s</text><text x="150" y="41" fill="var(--muted)">vptr</text><text x="150" y="74">r = 1</text><text x="150" y="145" fill="var(--muted)">vptr</text><text x="150" y="178">side = 3</text><text x="340" y="39">area</text><text x="340" y="68">~Circle</text><text x="340" y="143">area</text><text x="340" y="172">~Square</text><text x="486" y="39">π r²</text><text x="486" y="143">side²</text></g><g font-size="12.500" fill="var(--text-2)"><text x="140" y="103">a Circle</text><text x="140" y="207">a Square</text><text x="330" y="95">table of Circle</text><text x="330" y="199">table of Square</text></g></svg>
+<figcaption>The line with the call is the same, the arrows differ: <code>s</code> → object → table → function.</figcaption>
+</figure>
+<p>Every object with virtual functions contains a hidden pointer (8 bytes). It points to the <strong>virtual table</strong> of its class, which holds the addresses of that class's functions. The call <code>s-&gt;area()</code> follows two arrows and calls the function found there. The price is small: a few nanoseconds, and the compiler usually cannot paste the body in place. Think of it in millions of tiny calls, and forget it everywhere else.</p>
+<h2 id="destructor">The virtual destructor</h2>
+<div data-widget="vary" data-title="Deleting through a base pointer" data-flags="-fsanitize=address -g"><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+struct Base {
+  virtual void work() {}
+  ⟪~Base()¦virtual ~Base()⟫ { std::cout &lt;&lt; "~Base\n"; }
+};
+struct Derived : Base {
+  std::vector&lt;int&gt; data = std::vector&lt;int&gt;(1000);
+  ~Derived() { std::cout &lt;&lt; "~Derived\n"; }
+};
+int main() {
+  Base* p = new Derived;
+  delete p;
+}</pre><script type="application/json">[{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:14:3: warning: deleting object of polymorphic class type ‘Base’ which has non-virtual destructor might cause undefined behavior [-Wdelete-non-virtual-dtor]\n   14 |   delete p;\n      |   ^~~~~~~~","out":"","err":"ERROR: AddressSanitizer: new-delete-type-mismatch on 0x… in thread T0:\n  object passed to delete has wrong type:\n  size of the allocated type:   32 bytes;\n  size of the deallocated type: 8 bytes.\n    #1 0x… in main main.cpp:14\n0x… is located 0 bytes inside of 32-byte region [0x…,0x…)\nallocated by thread T0 here:\n    #1 0x… in main main.cpp:13","code":1},{"ok":1,"out":"~Derived\n~Base\n"}]</script></div>
+<div class="callout warning" data-label="The rule">
+<p>If a class is to be a base and its objects may be deleted through a base pointer, its destructor has to be <code>virtual</code>. Otherwise the behaviour is undefined: usually only the base is destroyed and the memory of the derived part leaks.</p>
+</div>
+<h2 id="interface">Decoupling with an interface</h2>
+<div data-widget="cpp" data-title="Code that does not know where it writes"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+struct Log {
+  virtual void write(const std::string&amp; line) = 0;
+  virtual ~Log() = default;
+};
+struct Screen : Log {
+  void write(const std::string&amp; line) override {
+    std::cout &lt;&lt; "&gt; " &lt;&lt; line &lt;&lt; "\n";
+  }
+};
+struct Memory : Log {                       // for tests
+  std::vector&lt;std::string&gt; lines;
+  void write(const std::string&amp; line) override { lines.push_back(line); }
+};
+void transfer(int amount, Log&amp; log) {
+  log.write(amount &gt; 0 ? "sent " + std::to_string(amount) : "refused");
+}
+int main() {
+  Screen screen;
+  transfer(50, screen);
+  Memory memory;
+  transfer(-1, memory);
+  bool ok = memory.lines[0] == "refused";
+  std::cout &lt;&lt; (ok ? "test passed" : "test failed") &lt;&lt; "\n";
+}</pre><pre class="out">&gt; sent 50
+test passed
+</pre></div>
+<p><code>transfer</code> knows only the interface. In real life it writes to the screen, in a test to memory, and not one of its lines changes. Do not call virtual functions from a constructor or destructor: at that time the derived part is not born yet or already dead, and the version of the base runs.</p>
+<h2 id="cast">dynamic_cast</h2>
+<p><code>dynamic_cast&lt;Circle*&gt;(p)</code> gives the address if <code>p</code> really points to a <code>Circle</code>, and <code>nullptr</code> if not. Sometimes you need it. But when it grows into a chain <code>if (circle) … else if (square) …</code>, what is missing is a virtual function. If the types are few and known in advance, <a href="values.en.html"><code>std::variant</code></a> is a good choice too.</p>
+<div class="quiz" data-answer="4">
+<p>In <code>Shape</code>, <code>area</code> is <code>= 0</code>. In <code>Triangle : Shape</code> you wrote <code>double area() { … }</code> (no <code>const</code>, no <code>override</code>). What does <code>Triangle t;</code> do?</p>
+<ol>
+<li data-why="The signature differs: <code>const</code> is missing.">it works</li>
+<li data-why="The compiler does not let it get that far.">it crashes at run time</li>
+<li data-why="The one in the base has no body.">it compiles and the <code>area</code> of the base is called</li>
+<li>it does not compile: <code>Triangle</code> is still abstract</li>
+</ol>
+<div class="explain">The <code>area</code> without <code>const</code> is a new function; the pure virtual one is still missing. With <code>override</code> the message would point straight at the place.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>For <code>struct A { virtual void f(); virtual void g(); int x; };</code> and <code>struct B : A { void g() override; virtual void h(); int y; };</code> draw the memory of an <code>A</code> and a <code>B</code> object and the virtual tables. Write the steps of the call <code>A* p = new B; p-&gt;g();</code>. What is <code>sizeof(A)</code> on 64 bits?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">A: [ vptr | x ]      ──&gt; table of A:  f → A::f   g → A::g</span><span class="jl">B: [ vptr | x | y ]  ──&gt; table of B:  f → A::f   g → B::g   h → B::h</span></code></pre>
+<ol><li><code>vptr</code> is read from the object <code>p</code> points to: the table of B.</li><li>The second row (<code>g</code>, whose number is known at compile time) is read: <code>B::g</code>.</li><li>That address is called with <code>this = p</code>.</li></ol>
+<p><code>sizeof(A)</code> = 8 + 4 + 4 of padding = 16. <code>p-&gt;h()</code> does not compile: there is no such row in the table of <code>A</code>.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Inside <code>print(const Shape&amp; s)</code> there is a chain <code>if (dynamic_cast&lt;const Circle*&gt;(&amp;s)) … else if (…Square…)</code>. Say what it costs to add a shape, and write classes that make the chain disappear.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="A print that does not ask for the type"><pre>#include &lt;iostream&gt;
+#include &lt;memory&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+struct Shape {
+  virtual std::string name() const = 0;
+  virtual double area() const = 0;
+  virtual ~Shape() = default;
+};
+struct Circle : Shape {
+  double r;
+  explicit Circle(double r) : r{r} {}
+  std::string name() const override { return "circle"; }
+  double area() const override { return 3.14159 * r * r; }
+};
+struct Square : Shape {
+  double a;
+  explicit Square(double a) : a{a} {}
+  std::string name() const override { return "square"; }
+  double area() const override { return a * a; }
+};
+void print(const Shape&amp; s) { std::cout &lt;&lt; s.name() &lt;&lt; " " &lt;&lt; s.area() &lt;&lt; "\n"; }
+
+int main() {
+  std::vector&lt;std::unique_ptr&lt;Shape&gt;&gt; v;
+  v.push_back(std::make_unique&lt;Circle&gt;(1));
+  v.push_back(std::make_unique&lt;Square&gt;(2));
+  for (const auto&amp; s : v) print(*s);
+}</pre><pre class="out">circle 3.14159
+square 4
+</pre></div>
+<p>With the chain, <code>print</code> and every function like it changes for each new shape, and if you forget one, the compiler is silent. With virtual functions a new shape stays in its own file, and if you forget <code>name</code>, the class remains abstract, so the compiler tells you.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

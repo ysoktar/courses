@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalıtım · C++ ile Programlama</title>
+<meta name="description" content="Taban ve türemiş sınıf, kurucu sırası, protected, dilimlenme.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="inheritance">
+<main><div class="content">
+
+<h1>Kalıtım</h1>
+<p class="lead">“Öğrenci bir kişidir”: öğrenci, kişinin yapabildiği her şeyi yapar, üstüne kendine ait bir şeyler ekler. <strong>Türemiş</strong> nesnenin içinde gerçekten bir <strong>taban</strong> nesnesi durur; kalıtımın bütün kuralları bu resimden çıkar.</p>
+<div class="callout goals"><ul>
+<li>Türemiş sınıf yazmak ve taban kurucusunu çağırmak</li>
+<li>Kurucu ve yıkıcı sırasını söylemek</li>
+<li>Dilimlenmeyi tanımak</li>
+<li>public, protected ve private arasında seçim yapmak</li>
+</ul></div>
+<h2 id="derive">İçinde taban olan nesne</h2>
+<div data-widget="cpp" data-title="Önce taban doğar" data-steps data-open="steps" data-predict="6"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+class Person {
+public:
+  explicit Person(std::string name) : name_{name} { std::cout &lt;&lt; "Person\n"; }
+  ~Person() { std::cout &lt;&lt; "~Person\n"; }
+  const std::string&amp; name() const { return name_; }
+private:
+  std::string name_;
+};
+class Student : public Person {
+public:
+  Student(std::string name, int year) : Person{name}, year_{year} {
+    std::cout &lt;&lt; "Student\n";
+  }
+  ~Student() { std::cout &lt;&lt; "~Student\n"; }
+  int year() const { return year_; }
+private:
+  int year_;
+};
+int main() {
+  Student s{"Ada", 2};
+  std::cout &lt;&lt; s.name() &lt;&lt; " " &lt;&lt; s.year() &lt;&lt; "\n";
+  Person&amp; p = s;               // öğrenci bir kişidir
+  std::cout &lt;&lt; p.name() &lt;&lt; "\n";
+}</pre><pre class="out">Person
+Student
+Ada 2
+Ada
+~Student
+~Person
+</pre><pre class="key" hidden>239cce04992f</pre></div>
+<ul><li>Taban, üye başlatma listesinde kurulur: <code>Person{name}</code>. Yazmazsanız tabanın argümansız kurucusu aranır.</li><li>Doğuş sırası: taban, üyeler, kurucunun gövdesi. Ölüm sırası tam tersi.</li><li><code>name_</code> private olduğu için <code>Student</code> ona doğrudan dokunamaz, <code>name()</code>'i kullanır. Nesnenin içindedir ama kapalı bir kutudur.</li><li><code>Person&amp;</code> ve <code>Person*</code> bir <code>Student</code>'ı gösterebilir; tersi olmaz.</li></ul>
+<h2 id="access">Kim neyi görür?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Üye</th><th>Sınıfın kendisi</th><th>Türemiş sınıf</th><th>Dışarısı</th></tr></thead><tbody><tr><td><code>public</code></td><td>✓</td><td>✓</td><td>✓</td></tr><tr><td><code>protected</code></td><td>✓</td><td>✓</td><td>✗</td></tr><tr><td><code>private</code></td><td>✓</td><td>✗</td><td>✗</td></tr></tbody></table></div>
+<p>Veri üyelerini <code>private</code> bırakın. <code>protected</code> bir değişkeni her türemiş sınıf bozabilir ve o zaman değişmezi koruyan yer kalmaz. Türemiş sınıfların gerçekten gereksindiği <em>işlemleri</em> <code>protected</code> yapabilirsiniz. <code>class B : public A</code> yazmayı unutmayın: <code>class</code>'ta varsayılan kalıtım <code>private</code>'tır ve “B bir A'dır” ilişkisini dışarıdan gizler.</p>
+<h2 id="hide">Aynı adlı metot</h2>
+<div data-widget="cpp" data-title="Türü kim belirler?" data-predict="3"><pre>#include &lt;iostream&gt;
+
+struct Shape {
+  void print() const { std::cout &lt;&lt; "a shape\n"; }
+};
+struct Circle : Shape {
+  void print() const {
+    Shape::print();                // tabandakini de çağır
+    std::cout &lt;&lt; "with a radius\n";
+  }
+};
+int main() {
+  Circle c;
+  c.print();
+  const Shape&amp; s = c;
+  s.print();
+}</pre><pre class="out">a shape
+with a radius
+a shape
+</pre></div>
+<p>Son satır yalnız “a shape” yazar. Derleyici, başvurunun türüne (<code>Shape</code>) bakıp kararını derlerken vermiştir. Nesnenin gerçek türüne göre seçim istiyorsanız metot <code>virtual</code> olmalıdır; <a href="polymorphism.html">sonraki konu</a> bu.</p>
+<h2 id="slicing">Dilimlenme</h2>
+<div data-widget="vary" data-title="Fonksiyona ne ulaşır?"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+struct Animal {
+  std::string name;
+  virtual std::string sound() const { return "?"; }
+  virtual ~Animal() = default;
+};
+struct Dog : Animal {
+  using Animal::Animal;
+  Dog(std::string n) { name = n; }
+  std::string sound() const override { return "woof"; }
+};
+void hear(⟪Animal¦const Animal&amp;¦const Animal*⟫ a) { std::cout &lt;&lt; ⟪a.sound()¦a-&gt;sound()⟫ &lt;&lt; "\n"; }
+
+int main() {
+  Dog rex{"Rex"};
+  hear(⟪rex¦&amp;rex⟫);
+}</pre><script type="application/json">[{"ok":1,"out":"?\n"},{"ok":1,"out":"woof\n"},{"ok":0,"text":"main.cpp: In function ‘void hear(const Animal*)’:\nmain.cpp:14:45: error: request for member ‘sound’ in ‘a’, which is of pointer type ‘const Animal*’ (maybe you meant to use ‘->’ ?)\n   14 | void hear(const Animal* a) { std::cout \u003c\u003c a.sound() \u003c\u003c \"\\n\"; }\n      |                                             ^~~~~\nmain.cpp: In function ‘int main()’:\nmain.cpp:18:8: error: cannot convert ‘Dog’ to ‘const Animal*’\n   18 |   hear(rex);\n      |        ^~~\n      |        |\n      |        Dog\nmain.cpp:14:25: note:   initializing argument 1 of ‘void hear(const Animal*)’\n   14 | void hear(const Animal* a) { std::cout \u003c\u003c a.sound() \u003c\u003c \"\\n\"; }\n      |           ~~~~~~~~~~~~~~^"},{"ok":0,"text":"main.cpp: In function ‘void hear(Animal)’:\nmain.cpp:14:37: error: base operand of ‘->’ has non-pointer type ‘Animal’\n   14 | void hear(Animal a) { std::cout \u003c\u003c a->sound() \u003c\u003c \"\\n\"; }\n      |                                     ^~"},{"ok":0,"text":"main.cpp: In function ‘void hear(const Animal&)’:\nmain.cpp:14:44: error: base operand of ‘->’ has non-pointer type ‘const Animal’\n   14 | void hear(const Animal& a) { std::cout \u003c\u003c a->sound() \u003c\u003c \"\\n\"; }\n      |                                            ^~"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:18:8: error: cannot convert ‘Dog’ to ‘const Animal*’\n   18 |   hear(rex);\n      |        ^~~\n      |        |\n      |        Dog\nmain.cpp:14:25: note:   initializing argument 1 of ‘void hear(const Animal*)’\n   14 | void hear(const Animal* a) { std::cout \u003c\u003c a->sound() \u003c\u003c \"\\n\"; }\n      |           ~~~~~~~~~~~~~~^"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:18:8: error: could not convert ‘& rex’ from ‘Dog*’ to ‘Animal’\n   18 |   hear(&rex);\n      |        ^~~~\n      |        |\n      |        Dog*"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:18:8: error: invalid initialization of reference of type ‘const Animal&’ from expression of type ‘Dog*’\n   18 |   hear(&rex);\n      |        ^~~~\nmain.cpp:14:25: note: in passing argument 1 of ‘void hear(const Animal&)’\n   14 | void hear(const Animal& a) { std::cout \u003c\u003c a.sound() \u003c\u003c \"\\n\"; }\n      |           ~~~~~~~~~~~~~~^"},{"ok":0,"text":"main.cpp: In function ‘void hear(const Animal*)’:\nmain.cpp:14:45: error: request for member ‘sound’ in ‘a’, which is of pointer type ‘const Animal*’ (maybe you meant to use ‘->’ ?)\n   14 | void hear(const Animal* a) { std::cout \u003c\u003c a.sound() \u003c\u003c \"\\n\"; }\n      |                                             ^~~~~"},{"ok":0,"text":"main.cpp: In function ‘void hear(Animal)’:\nmain.cpp:14:37: error: base operand of ‘->’ has non-pointer type ‘Animal’\n   14 | void hear(Animal a) { std::cout \u003c\u003c a->sound() \u003c\u003c \"\\n\"; }\n      |                                     ^~\nmain.cpp: In function ‘int main()’:\nmain.cpp:18:8: error: could not convert ‘& rex’ from ‘Dog*’ to ‘Animal’\n   18 |   hear(&rex);\n      |        ^~~~\n      |        |\n      |        Dog*"},{"ok":0,"text":"main.cpp: In function ‘void hear(const Animal&)’:\nmain.cpp:14:44: error: base operand of ‘->’ has non-pointer type ‘const Animal’\n   14 | void hear(const Animal& a) { std::cout \u003c\u003c a->sound() \u003c\u003c \"\\n\"; }\n      |                                            ^~\nmain.cpp: In function ‘int main()’:\nmain.cpp:18:8: error: invalid initialization of reference of type ‘const Animal&’ from expression of type ‘Dog*’\n   18 |   hear(&rex);\n      |        ^~~~\nmain.cpp:14:25: note: in passing argument 1 of ‘void hear(const Animal&)’\n   14 | void hear(const Animal& a) { std::cout \u003c\u003c a->sound() \u003c\u003c \"\\n\"; }\n      |           ~~~~~~~~~~~~~~^"},{"ok":1,"out":"woof\n"}]</script></div>
+<p><code>Animal a</code> tam bir <code>Animal</code> boyundadır; <code>Dog</code>'dan yalnız taban kısmı kopyalanır, gerisi kesilir. Derleyici hata vermez. Aynı şey <code>std::vector&lt;Animal&gt;</code>'a <code>Dog</code> eklerken de olur. Bir hiyerarşinin nesnelerini hep <strong>başvuru ya da işaretçiyle</strong> taşıyın; kapta ise <code>std::vector&lt;std::unique_ptr&lt;Animal&gt;&gt;</code> kullanın.</p>
+<h2 id="when">Kalıtım ne zaman?</h2>
+<p>Kalıtım kod paylaşmak için değil, <strong>yerine geçebilmek</strong> içindir. Sınayın: tabanı bekleyen <em>her</em> kod türemiş nesneyle de doğru çalışır mı? Kare bir dikdörtgen midir? Dikdörtgenin genişliği tek başına değişebiliyorsa hayır, çünkü kareyle bu söz bozulur. Yalnız kodunu kullanmak istediğiniz nesneyi üye yapın: arabanın motoru <em>vardır</em>, araba bir motor değildir. Buna <a href="design.html">bileşim</a> denir ve çoğu zaman doğru yanıttır.</p>
+<div class="quiz" data-answer="3">
+<p><code>struct A { ~A() { cout &lt;&lt; "a"; } }; struct M { ~M() { cout &lt;&lt; "m"; } }; struct B : A { M m; ~B() { cout &lt;&lt; "b"; } };</code> Yerel bir <code>B</code> ölünce ne yazılır?</p>
+<ol>
+<li data-why="Bu, doğuş sırası."><code>amb</code></li>
+<li><code>bma</code></li>
+<li data-why="Üyeler tabandan önce ölür."><code>bam</code></li>
+<li data-why="Üyeler ve taban kendiliğinden yıkılır."><code>b</code></li>
+</ol>
+<div class="explain">Doğuşun tersi: önce kendi gövdesi, sonra üyeler, en son taban.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>Dört ilişki: Araba ile Motor, Öğrenci ile Kişi, Yığın ile <code>std::vector</code>, Kare ile Dikdörtgen (kenarları ayrı ayrı değiştirilebiliyor). Hangisi kalıtım, hangisi üye olmalı? Kullandığınız ölçütü yazın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Ölçüt: “B beklenen <em>her yerde</em> D kullanılabilir mi?” Evetse public kalıtım, “içinde var” ya da “onunla yapılmış” ise üye.</p>
+<ul><li>Araba, Motor: üye. Araba bir motor değildir.</li><li>Öğrenci, Kişi: kalıtım olabilir. Aynı kişi sonradan mezun ya da çalışan da oluyorsa rol olarak üye daha iyidir, çünkü nesnenin türü sonradan değişmez.</li><li>Yığın, vektör: üye. Kalıtımla <code>insert</code> de miras alınır ve “yalnız üstten” sözü bozulur.</li><li>Kare, dikdörtgen: ikisi de değil. <code>set_width</code>'in yüksekliği değiştirmeyeceğine güvenen kod karede bozulur.</li></ul>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Kod derlenmiyor. Her hatanın nedenini söyleyip düzeltin.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> Person {</span><span class="jl">  std::<i class="j-t">string</i> name;</span><span class="jl"><i class="j-k">public</i>:</span><span class="jl">  <i class="j-k">explicit</i> <i class="j-m">Person</i>(std::<i class="j-t">string</i> n) : name{n} {}</span><span class="jl">};</span><span class="jl"><i class="j-k">class</i> Teacher : <i class="j-k">public</i> Person {</span><span class="jl">  std::<i class="j-t">string</i> subject;</span><span class="jl"><i class="j-k">public</i>:</span><span class="jl">  <i class="j-m">Teacher</i>(std::<i class="j-t">string</i> n, std::<i class="j-t">string</i> s) { name = n; subject = s; }</span><span class="jl">};</span></code></pre>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ol><li><code>name</code> <code>private</code>: türemiş sınıf bile göremez. <code>protected</code> yapmak derletir ama değişmezi her türemiş sınıfa açar.</li><li>Taban, türemişin gövdesinden <em>önce</em> kurulur ve <code>Person</code>'ın argümansız kurucusu yok. Taban, başlatma listesinde kurulmalı.</li></ol>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-m">Teacher</i>(std::<i class="j-t">string</i> n, std::<i class="j-t">string</i> s) : Person{std::<i class="j-m">move</i>(n)}, subject{std::<i class="j-m">move</i>(s)} {}</span></code></pre>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

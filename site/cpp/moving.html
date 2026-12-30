@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taşımak · C++ ile Programlama</title>
+<meta name="description" content="Sağ değer, std::move, taşıma kurucusu, atlanan kopyalar, beş ve sıfır kuralı.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="moving">
+<main><div class="content">
+
+<h1>Taşımak</h1>
+<p class="lead">Bir milyon elemanlı vector'ün kopyası bir milyon kopyadır. Kaynak nesneye artık gerek yoksa bloğu olduğu gibi devralmak yeter: üç işaretçi değişir. <strong>Taşıma</strong> budur. Kimden alınabileceğini ise derleyici, değerin <em>türünden</em> değil, <em>kategorisinden</em> anlar.</p>
+<div class="callout goals"><ul>
+<li>Sol değer ile sağ değeri ayırmak</li>
+<li>Taşıma kurucusu ve taşıma ataması yazmak</li>
+<li>std::move'un ne yapmadığını söylemek</li>
+<li>Kopya atlamanın ne zaman devreye girdiğini bilmek</li>
+</ul></div>
+<h2 id="idea">Devralmak</h2>
+<div data-widget="cpp" data-title="Kopya ve taşıma yan yana" data-steps data-open="steps"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;utility&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; a{1, 2, 3, 4};
+  std::vector&lt;int&gt; b = a;              // yeni blok, dört kopya
+  std::vector&lt;int&gt; c = std::move(a);   // aynı blok, yeni sahip
+  std::cout &lt;&lt; a.size() &lt;&lt; " " &lt;&lt; b.size() &lt;&lt; " " &lt;&lt; c.size() &lt;&lt; "\n";
+}</pre><pre class="out">0 4 4
+</pre><pre class="key" hidden>cd08a28fbc3e</pre></div>
+<p><code>std::move</code> hiçbir şeyi taşımaz. Yalnızca “bu nesnenin içini alabilirsin” diyen bir dönüşümdür; taşıyan, <code>c</code>'nin kurucusudur. Taşınmış nesne ölmez: geçerlidir ama içeriğine güvenilmez. Ona yeni bir değer atayabilir ya da yok olmasını bekleyebilirsiniz.</p>
+<h2 id="category">Sol değer, sağ değer</h2>
+<div data-widget="cpp" data-title="Hangi sürüm çağrılır?" data-predict="4"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;utility&gt;
+
+void take(const std::string&amp;) { std::cout &lt;&lt; "copy it\n"; }
+void take(std::string&amp;&amp;) { std::cout &lt;&lt; "take it\n"; }
+
+int main() {
+  std::string s = "text";
+  take(s);
+  take(s + "!");
+  take(std::move(s));
+  std::string&amp;&amp; r = "other";
+  take(r);                    // r'nin adı var
+}</pre><pre class="out">copy it
+take it
+take it
+copy it
+</pre></div>
+<ul><li><strong>Sol değer</strong>: adı ya da adresi olan, sonra yine kullanılabilecek şey (<code>s</code>, <code>v[0]</code>, <code>*p</code>).</li><li><strong>Sağ değer</strong>: birazdan yok olacak şey (<code>s + "!"</code>, <code>f()</code>'nin döndürdüğü değer) ya da <code>std::move</code> ile öyle ilan edilen.</li><li><code>T&amp;&amp;</code> yalnız sağ değere bağlanır; bu yüzden içini almak güvenlidir.</li><li>Son satır şaşırtır: <code>r</code>'nin türü <code>std::string&amp;&amp;</code>'dir ama <strong>adı olduğu için</strong> kendisi bir sol değerdir. İçini vermek isterseniz yine <code>std::move(r)</code> yazmanız gerekir.</li></ul>
+<h2 id="write">Kendi sınıfınızda</h2>
+<div data-widget="cpp" data-title="Beş kuralı" data-steps><pre>#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;utility&gt;
+
+class Buffer {
+public:
+  explicit Buffer(int n) : size_{n}, data_{new int[n]{}} {}
+  Buffer(const Buffer&amp; o) : size_{o.size_}, data_{new int[o.size_]} {
+    std::copy(o.data_, o.data_ + size_, data_);
+  }
+  Buffer(Buffer&amp;&amp; o) noexcept
+      : size_{std::exchange(o.size_, 0)}, data_{std::exchange(o.data_, nullptr)} {}
+  Buffer&amp; operator=(Buffer o) noexcept {   // kopya da taşıma da buraya gelir
+    std::swap(size_, o.size_);
+    std::swap(data_, o.data_);
+    return *this;
+  }
+  ~Buffer() { delete[] data_; }            // nullptr'ı silmek zararsızdır
+  int size() const { return size_; }
+private:
+  int size_;
+  int* data_;
+};
+int main() {
+  Buffer a(4);
+  Buffer b = std::move(a);
+  std::cout &lt;&lt; a.size() &lt;&lt; " " &lt;&lt; b.size() &lt;&lt; "\n";
+  a = Buffer(2);
+  std::cout &lt;&lt; a.size() &lt;&lt; " " &lt;&lt; b.size() &lt;&lt; "\n";
+}</pre><pre class="out">0 4
+2 4
+</pre><pre class="key" hidden>1138d45f29b8</pre></div>
+<p>Taşıma kurucusu iki iş yapar: kaynağı <strong>alır</strong>, eskisini <strong>boşaltır</strong>. <code>std::exchange(x, y)</code> bunu tek adımda yazar: eski değeri verir, yerine <code>y</code>'yi koyar. Boşaltmayı unutursanız iki nesne aynı bloğu siler. Taşımaya <code>noexcept</code> yazmak önemlidir: <code>std::vector</code> büyürken elemanları ancak o zaman taşır, yoksa güvenli olsun diye kopyalar.</p>
+<div data-widget="vary" data-title="vector büyürken"><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+struct Item {
+  Item() = default;
+  Item(const Item&amp;) { std::cout &lt;&lt; "copy "; }
+  Item(Item&amp;&amp;) ⟪noexcept¦⟫ { std::cout &lt;&lt; "move "; }
+};
+int main() {
+  std::vector&lt;Item&gt; v(2);
+  v.emplace_back();
+  std::cout &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"move move \n"},{"ok":1,"out":"copy copy \n"}]</script></div>
+<h2 id="elision">Kopya atlama</h2>
+<div data-widget="cpp" data-title="Hiç kopya, hiç taşıma" data-warns><pre>#include &lt;iostream&gt;
+#include &lt;utility&gt;
+
+struct Big {
+  Big() { std::cout &lt;&lt; "made\n"; }
+  ~Big() {}
+  Big(const Big&amp;) { std::cout &lt;&lt; "copied\n"; }
+  Big(Big&amp;&amp;) noexcept { std::cout &lt;&lt; "moved\n"; }
+};
+Big direct() { return Big{}; }          // kesin: C++17'den beri
+Big named() { Big b; return b; }        // izinli: derleyiciler yapar
+Big worse() { Big b; return std::move(b); }
+
+int main() {
+  Big a = direct();
+  Big b = named();
+  std::cout &lt;&lt; "--\n";
+  Big c = worse();
+}</pre><pre class="out">made
+made
+--
+made
+moved
+</pre><pre class="said">main.cpp: In function ‘Big worse()’:
+main.cpp:12:38: warning: moving a local object in a return statement prevents copy elision [-Wpessimizing-move]
+   12 | Big worse() { Big b; return std::move(b); }
+      |                             ~~~~~~~~~^~~
+main.cpp:12:38: note: remove ‘std::move’ call</pre></div>
+<p>Değerle döndürülen nesne doğrudan çağıranın yerinde kurulur. <code>return std::move(b);</code> yazmak iyileştirme değildir: atlamayı engeller ve bir taşıma ekler. Yalnızca <code>return b;</code> yazın. Atlama olmasa bile <code>return</code>'deki yerel nesne zaten sağ değer sayılır.</p>
+<h2 id="use">Günlük kullanım</h2>
+<ul><li><strong>Saklayacağınız parametreyi</strong> değerle alıp taşıyın: <code>Player(std::string name) : name_{std::move(name)} {}</code>. Çağıran geçici verdiyse hiç kopya çıkmaz.</li><li>Son kullanımda taşıyın: <code>list.push_back(std::move(line));</code></li><li><code>const</code> bir nesne taşınamaz: içi alınamaz, sessizce kopyalanır.</li><li>Kendi sınıfınızda sıfır kuralına uyarsanız taşıma da kendiliğinden gelir. Elle bir yıkıcı yazarsanız gelmez.</li></ul>
+<div class="quiz" data-answer="3">
+<p><code>std::string a = "x"; std::move(a); std::cout &lt;&lt; a;</code> ne yazar?</p>
+<ol>
+<li data-why="Onu boşaltacak kimse yok.">hiçbir şey; <code>a</code> boşaldı</li>
+<li data-why="Yalnız “sonuç kullanılmadı” uyarısı gelir.">derlenmez</li>
+<li><code>x</code></li>
+<li data-why="<code>a</code>'ya hiç dokunulmadı.">tanımsız davranış</li>
+</ol>
+<div class="explain"><code>std::move</code> yalnız bir dönüşümdür. Sonucu alan bir kurucu ya da atama olmadığı için hiçbir şey taşınmadı.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>1000 elemanlı bir <code>std::vector&lt;std::string&gt;</code>'de her metin 200 karakter. (a) Vektörü kopyalamak, (b) taşımak kaç baytlık karakter kopyalar ve kaç kez heap'ten yer ister? (c) <code>push_back</code> ile büyürken taşıma kurucusu <code>noexcept</code> olmayan bir türde ne olur?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>(a) \(1000 \cdot 200 = 200\,000\) bayt (sondaki sıfırlarla 201 000) ve \(1 + 1000 = 1001\) istek. (b) 0 bayt metin, 0 istek: üç işaretçi (24 bayt) el değiştirir. (c) Vektör, yarı yolda istisna çıkarsa eski hâline dönemeyeceği için <em>kopyalamayı</em> seçer. Doğru çalışır ama yavaştır; bu yüzden taşıma işlemlerine <code>noexcept</code> yazılır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Üç yazılışı değerlendirin: (a) <code>return std::move(result);</code> (b) <code>names.push_back(std::move(name));</code> (c) <code>const std::string s = f(); g(std::move(s));</code>. Hangisi yararlı, hangisi boşuna, hangisi zararlı?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<ul><li>(a) Zararlı. Yerel değişken döndürülürken derleyici onu doğrudan çağıranın yerinde kurabilir; <code>std::move</code> buna engel olur ve bir taşıma ekler. <code>return result;</code> yazın.</li><li>(b) Yararlı: <code>name</code> artık kullanılmayacaksa metin kopyalanmadan vektöre geçer. Sonra <code>name</code>'i okumayın.</li><li>(c) Boşuna: <code>const</code> nesnenin içi alınamaz, <code>const std::string&amp;&amp;</code> kopya kurucuya bağlanır. Taşınacak şeyi <code>const</code> yapmayın.</li></ul>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Containers · Programming in C++</title>
+<meta name="description" content="map, set, unordered_map, deque, list: which one when, and what they cost.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="containers">
+<main><div class="content">
+
+<h1>Containers</h1>
+<p class="lead">The standard library has more than a dozen containers, but three do most of the daily work: <code>vector</code>, <code>unordered_map</code> and <code>map</code>. The others exist to make one particular operation fast. The right question is not “which is best” but “which operation do I do most”.</p>
+<div class="callout goals"><ul>
+<li>choose a container for a job and give the reason</li>
+<li>count with map and unordered_map</li>
+<li>know the difference between [ ] and find</li>
+<li>use stack, queue and priority_queue</li>
+</ul></div>
+<h2 id="table">How long does each operation take?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Container</th><th>Structure</th><th>i-th element</th><th>Finding a value</th><th>Inserting</th><th>Sorted?</th></tr></thead><tbody><tr><td><code>vector</code></td><td>one block</td><td>\(O(1)\)</td><td>\(O(n)\)</td><td>at the end \(O(1)\), inside \(O(n)\)</td><td>if you sort it</td></tr><tr><td><code>deque</code></td><td>a row of blocks</td><td>\(O(1)\)</td><td>\(O(n)\)</td><td>at both ends \(O(1)\)</td><td>if you sort it</td></tr><tr><td><code>list</code></td><td>a doubly linked list</td><td>\(O(n)\)</td><td>\(O(n)\)</td><td>at a known place \(O(1)\)</td><td>if you sort it</td></tr><tr><td><code>set</code>, <code>map</code></td><td>a balanced tree</td><td>✗</td><td>\(O(\log n)\)</td><td>\(O(\log n)\)</td><td>yes, always</td></tr><tr><td><code>unordered_set</code>, <code>unordered_map</code></td><td>a hash table</td><td>✗</td><td>on average \(O(1)\)</td><td>on average \(O(1)\)</td><td>no</td></tr></tbody></table></div>
+<p>The table does not tell everything. The elements of a <code>vector</code> lie side by side, so the processor fetches the next ones in advance; up to a few hundred elements a plain search is often faster than a tree. A <code>list</code> is needed very rarely in practice.</p>
+<h2 id="map">Counting: map</h2>
+<div data-widget="cpp" data-title="Counting words"><pre>#include &lt;iostream&gt;
+#include &lt;map&gt;
+#include &lt;sstream&gt;
+#include &lt;string&gt;
+
+int main() {
+  std::istringstream text("the cat and the dog and the bird");
+  std::map&lt;std::string, int&gt; count;
+  for (std::string w; text &gt;&gt; w;) ++count[w];       // added with 0 if missing
+  for (const auto&amp; [word, n] : count) std::cout &lt;&lt; word &lt;&lt; ":" &lt;&lt; n &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">and:2 bird:1 cat:1 dog:1 the:3 
+</pre></div>
+<p>A <code>map</code> is walked in the order of its keys: <code>and bird cat …</code>. If you do not need the order, write <code>unordered_map</code>; the rest of the code is the same, only the order of the walk is arbitrary.</p>
+<div data-widget="vary" data-title="Even looking inserts"><pre>#include &lt;iostream&gt;
+#include &lt;map&gt;
+#include &lt;string&gt;
+
+int main() {
+  std::map&lt;std::string, int&gt; age{{"Ada", 36}};
+  if (⟪age["Bob"] &gt; 0¦age.contains("Bob")¦age.find("Bob") != age.end()¦age.at("Bob") &gt; 0⟫)
+    std::cout &lt;&lt; "found\n";
+  std::cout &lt;&lt; age.size() &lt;&lt; " entries\n";
+}</pre><script type="application/json">[{"ok":1,"out":"2 entries\n"},{"ok":1,"out":"1 entries\n"},{"ok":1,"out":"1 entries\n"},{"ok":1,"out":"","err":"terminate called after throwing an instance of 'std::out_of_range'\n  what():  map::at\n","code":134}]</script></div>
+<p><code>[ ]</code> <strong>inserts</strong> a key that is missing. For counting that is wonderful, for asking it is wrong. Use <code>contains</code> if you only ask, <code>find</code> if you also want the value, and <code>at</code> if a missing key is an error. That is also why <code>[ ]</code> does not compile on a <code>const</code> <code>map</code>.</p>
+<h2 id="set">set, and your own types</h2>
+<div data-widget="cpp" data-title="What it takes to be a key"><pre>#include &lt;iostream&gt;
+#include &lt;set&gt;
+#include &lt;unordered_set&gt;
+
+struct Cell {
+  int row, col;
+  auto operator&lt;=&gt;(const Cell&amp;) const = default;           // for set: an order
+};
+struct CellHash {                                 // for unordered_set: a hash
+  std::size_t operator()(const Cell&amp; c) const { return c.row * 31u + c.col; }
+};
+int main() {
+  std::set&lt;Cell&gt; a{{2, 1}, {1, 5}, {2, 1}};
+  std::unordered_set&lt;Cell, CellHash&gt; b(a.begin(), a.end());
+  auto [row, col] = *a.begin();
+  std::cout &lt;&lt; a.size() &lt;&lt; " cells, first " &lt;&lt; row &lt;&lt; "," &lt;&lt; col &lt;&lt; "\n";
+  std::cout &lt;&lt; b.contains({1, 5}) &lt;&lt; b.contains({5, 1}) &lt;&lt; "\n";
+}</pre><pre class="out">2 cells, first 1,5
+10
+</pre></div>
+<p>Sorted containers need <code>&lt;</code>; hash tables need <code>==</code> and a hash function. Two values that count as equal must have equal hashes. An element of a <code>set</code> cannot be changed afterwards because its place depends on its value: remove it and insert it again.</p>
+<h2 id="adapters">stack, queue, priority_queue</h2>
+<div data-widget="cpp" data-title="Three queues, three rules" data-predict="1"><pre>#include &lt;functional&gt;
+#include &lt;iostream&gt;
+#include &lt;queue&gt;
+#include &lt;stack&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::stack&lt;int&gt; s;
+  std::queue&lt;int&gt; q;
+  std::priority_queue&lt;int&gt; big;
+  std::priority_queue&lt;int, std::vector&lt;int&gt;, std::greater&lt;&gt;&gt; small;
+  for (int x : {4, 9, 2}) { s.push(x); q.push(x); big.push(x); small.push(x); }
+  std::cout &lt;&lt; s.top() &lt;&lt; q.front() &lt;&lt; big.top() &lt;&lt; small.top() &lt;&lt; "\n";
+}</pre><pre class="out">2492
+</pre></div>
+<p>These are not new containers but wrappers that open only certain ends of an existing one. <code>pop()</code> returns nothing: first read with <code>top()</code> or <code>front()</code>, then <code>pop()</code>.</p>
+<div class="quiz" data-answer="3">
+<p>A dictionary program loads 200,000 words once and is then asked “is it there?” millions of times. No alphabetical list is needed. What should be the first choice?</p>
+<ol>
+<li data-why="Each question may take up to 200,000 comparisons."><code>std::vector&lt;std::string&gt;</code></li>
+<li data-why="As many comparisons, and in scattered memory."><code>std::list&lt;std::string&gt;</code></li>
+<li><code>std::unordered_set&lt;std::string&gt;</code></li>
+<li data-why="It works, but takes about 18 comparisons and stores a value for nothing."><code>std::map&lt;std::string, bool&gt;</code></li>
+</ol>
+<div class="explain">Only membership is asked and no order is needed: a hash set, constant time on average.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>A library program has to (a) find a book by ISBN, (b) handle overdue returns from the oldest date on, (c) keep those waiting for a book in order of arrival, (d) list the books of an author without repeats and in alphabetical order. Choose containers and state the costs. If (a) and (b) hold the same books, how do you avoid copies?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Job</th><th>Container</th><th>Cost</th></tr></thead><tbody><tr><td>a</td><td><code>unordered_map&lt;string, Book&gt;</code></td><td>finding \(O(1)\) on average</td></tr><tr><td>b</td><td><code>multimap&lt;Date, …&gt;</code></td><td>inserting and taking the oldest \(O(\log n)\); a <code>priority_queue</code> works too, but cannot remove a returned book from the middle</td></tr><tr><td>c</td><td><code>queue&lt;Member&gt;</code></td><td>\(O(1)\) at both ends</td></tr><tr><td>d</td><td><code>set&lt;string&gt;</code></td><td>inserting \(O(\log n)\), walking in order</td></tr></tbody></table></div>
+<p>In (b) store the ISBN and not the book, and look it up in (a). An <code>unordered_map</code> does not move its elements when it grows, so a <code>Book*</code> would work as well; but when a book is removed the pointer dangles and an ISBN does not.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A million integers are to be stored. About how many bytes do a <code>vector&lt;int&gt;</code>, a <code>list&lt;int&gt;</code> and a <code>set&lt;int&gt;</code> take? (64 bits; for every node <code>malloc</code> adds 8 bytes and rounds up to a multiple of 16; a <code>set</code> node has three pointers and a colour.)</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li><code>vector</code>: \(4 \cdot 10^6\) bytes = 4 MB (without <code>reserve</code> up to twice that).</li><li><code>list</code>: two pointers + <code>int</code> + padding = 24; \(24 + 8 = 32\) bytes, 32 MB in all.</li><li><code>set</code>: colour 4 + padding 4 + three pointers 24 + <code>int</code> 4 + padding 4 = 40; \(40 + 8 = 48\) bytes, 48 MB in all.</li></ul>
+<p>That is 8 and 12 times as much. The nodes are also scattered: in one cache line of 64 bytes the processor gets 16 elements of the <code>vector</code>, but at most two nodes of the list.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

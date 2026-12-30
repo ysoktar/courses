@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classes · Programming in C++</title>
+<meta name="description" content="Members, constructors, private, const methods, static; keeping an invariant.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="classes">
+<main><div class="content">
+
+<h1>Classes</h1>
+<p class="lead">A class joins data that belong together with the operations that keep them right. The real gain is this: a value that is <code>private</code> can change only from inside the class. If it is wrong, the place to look is no longer the whole program but a few methods.</p>
+<div class="callout goals"><ul>
+<li>write a class that protects a rule</li>
+<li>use constructors and member initialiser lists</li>
+<li>explain what a const method promises</li>
+<li>explain static members and the difference between struct and class</li>
+</ul></div>
+<h2 id="struct">From struct to class</h2>
+<div data-widget="cpp" data-title="A clock that keeps its rule"><pre>#include &lt;format&gt;
+#include &lt;iostream&gt;
+
+class Clock {
+public:
+  Clock(int hour, int minute) : total_{0} { add(hour * 60 + minute); }
+
+  void add(int minutes) { total_ = ((total_ + minutes) % 1440 + 1440) % 1440; }
+  int hour() const { return total_ / 60; }
+  int minute() const { return total_ % 60; }
+
+private:
+  int total_;              // rule: 0 &lt;= total_ &lt; 1440
+};
+
+int main() {
+  Clock c{23, 50};
+  c.add(25);
+  std::cout &lt;&lt; std::format("{:02}:{:02}\n", c.hour(), c.minute());
+  c.add(-30);
+  std::cout &lt;&lt; std::format("{:02}:{:02}\n", c.hour(), c.minute());
+}</pre><pre class="out">00:15
+23:45
+</pre></div>
+<p>The rule “the time is always between 00:00 and 23:59” is called the <strong>invariant</strong> of the class. The constructor sets it up, <code>add</code> keeps it, and nobody else can touch <code>total_</code>. Outside, nobody knows that minutes are stored; if you decide tomorrow to store seconds, <code>main</code> stays as it is.</p>
+<p>There is only one difference between <code>struct</code> and <code>class</code>: in a <code>struct</code> members are <code>public</code> by default. The custom is: <code>struct</code> if there is no rule to protect (<code>struct Point { int x, y; };</code>), <code>class</code> if there is.</p>
+<h2 id="ctor">Constructors</h2>
+<div data-widget="cpp" data-title="Members begin before the body" data-steps><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+class Player {
+public:
+  Player(std::string name, int level) : name_{name}, level_{level} {
+    if (level_ &lt; 1) level_ = 1;
+  }
+  // leaves the work to the other constructor
+  explicit Player(std::string name) : Player{name, 1} {}
+
+  void print() const {
+    std::cout &lt;&lt; name_ &lt;&lt; " " &lt;&lt; level_ &lt;&lt; " " &lt;&lt; lives_ &lt;&lt; "\n";
+  }
+
+private:
+  std::string name_;
+  int level_;
+  int lives_ = 3;          // unless a constructor says otherwise
+};
+
+int main() {
+  Player a{"Ada", 7}, b{"Bo"};
+  a.print();
+  b.print();
+}</pre><pre class="out">Ada 7 3
+Bo 1 3
+</pre><pre class="key" hidden>9584e3db1e69</pre></div>
+<ul><li>What follows the colon is the <strong>member initialiser list</strong>. The members are born there, before the body begins. <code>const</code> and reference members, and members without a default constructor, can be initialised <em>only</em> there; an <code>=</code> in the body is already an assignment.</li><li>The order is that of the <strong>definitions</strong> in the class, not that of the list.</li><li>As soon as you write any constructor, the one without arguments is no longer supplied. If you want it, write <code>Player() = default;</code>.</li><li>Put <code>explicit</code> on a constructor with one argument; otherwise a string may silently turn into a <code>Player</code> where you do not expect it.</li></ul>
+<h2 id="const">const methods</h2>
+<div data-widget="vary" data-title="Which method on a read-only object?"><pre>#include &lt;iostream&gt;
+
+class Counter {
+public:
+  void next() { ++n_; }
+  int value() ⟪¦const⟫ { return n_; }
+private:
+  int n_ = 0;
+};
+void show(⟪const Counter&amp;¦Counter⟫ c) { std::cout &lt;&lt; c.value() &lt;&lt; "\n"; }
+
+int main() {
+  Counter c;
+  c.next();
+  show(c);
+}</pre><script type="application/json">[{"ok":0,"text":"main.cpp: In function ‘void show(const Counter&)’:\nmain.cpp:10:51: error: passing ‘const Counter’ as ‘this’ argument discards qualifiers [-fpermissive]\n   10 | void show(const Counter& c) { std::cout \u003c\u003c c.value() \u003c\u003c \"\\n\"; }\n      |                                            ~~~~~~~^~\nmain.cpp:6:7: note:   in call to ‘int Counter::value()’\n    6 |   int value()  { return n_; }\n      |       ^~~~~"},{"ok":1,"out":"1\n"},{"ok":1,"out":"1\n"},{"ok":1,"out":"1\n"}]</script></div>
+<p>A <code>const</code> method promises not to change the object. On an object that came in by <code>const &amp;</code> only methods that promise this can be called. One forgotten <code>const</code> forces every function that uses the method to do without it too, so write it from the start on every method that changes nothing.</p>
+<h2 id="this">this, and chaining</h2>
+<div data-widget="cpp" data-title="A method that returns its object"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+class Text {
+public:
+  Text&amp; add(const std::string&amp; s) { data_ += s; return *this; }
+  Text&amp; line() { data_ += "\n"; return *this; }
+  const std::string&amp; str() const { return data_; }
+private:
+  std::string data_;
+};
+int main() {
+  Text t;
+  t.add("one ").add("two").line().add("three").line();
+  std::cout &lt;&lt; t.str();
+}</pre><pre class="out">one two
+three
+</pre></div>
+<p><code>this</code> is the address of the object a method works on; <code>*this</code> is the object itself. Because it is returned by <code>&amp;</code>, every call works on the same object. If you forget the <code>&amp;</code>, each step writes into a copy and <code>t</code> sees only the first addition.</p>
+<h2 id="static">Static members</h2>
+<div data-widget="cpp" data-title="One counter for all objects" data-steps><pre>#include &lt;iostream&gt;
+
+class Ticket {
+public:
+  Ticket() : number_{++last_} {}
+  int number() const { return number_; }
+  static int sold() { return last_; }    // needs no object
+private:
+  int number_;
+  static inline int last_ = 0;           // shared by all of them
+};
+int main() {
+  Ticket a, b, c;
+  std::cout &lt;&lt; b.number() &lt;&lt; " of " &lt;&lt; Ticket::sold() &lt;&lt; "\n";
+}</pre><pre class="out">2 of 3
+</pre><pre class="key" hidden>d428dc6dd07e</pre></div>
+<div class="quiz" data-answer="4">
+<p>Given <code>class Box { public: Box(int w) : w_{w} {} private: int w_; };</code>, which one does <strong>not</strong> compile?</p>
+<ol>
+<li data-why="That is what the constructor is for."><code>Box a{5};</code></li>
+<li data-why="The constructor is not <code>explicit</code>, so 5 is converted silently."><code>Box b = 5;</code></li>
+<li data-why="A longer way to write the same."><code>Box c = Box(5);</code></li>
+<li><code>Box d;</code></li>
+</ol>
+<div class="explain">With a constructor of your own, none without arguments is supplied. With <code>explicit</code>, <code>Box b = 5;</code> would not compile either.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>What is the invariant of a class <code>Date</code>? Design an interface with which 31 April can never come about (bodies are not needed), and explain why you do not write <code>setDay(int)</code>.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> Date {</span><span class="jl"><i class="j-k">public</i>:</span><span class="jl">  <i class="j-m">Date</i>(<i class="j-t">int</i> year, <i class="j-t">int</i> month, <i class="j-t">int</i> day);       <i class="j-c">// throws if invalid</i></span><span class="jl">  <i class="j-t">int</i> <i class="j-m">year</i>() <i class="j-k">const</i>;  <i class="j-t">int</i> <i class="j-m">month</i>() <i class="j-k">const</i>;  <i class="j-t">int</i> <i class="j-m">day</i>() <i class="j-k">const</i>;</span><span class="jl">  Date <i class="j-m">plus_days</i>(<i class="j-t">int</i> n) <i class="j-k">const</i>;              <i class="j-c">// gives a new date</i></span><span class="jl">  <i class="j-k">static</i> <i class="j-t">bool</i> <i class="j-m">valid</i>(<i class="j-t">int</i> year, <i class="j-t">int</i> month, <i class="j-t">int</i> day);</span><span class="jl"><i class="j-k">private</i>:</span><span class="jl">  <i class="j-t">int</i> year_, month_, day_;</span><span class="jl">};</span></code></pre>
+<p>The invariant: month 1 to 12, day within that month, leap years included. The constructor is the only entrance, and it checks. <code>setDay</code> cannot decide by looking at one field: turning 31 March into 30 April by changing the month first passes through 31 April. Replace the whole date (<code>d = Date{…}</code>) or produce a new one.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Somebody wrote <code>double Account::balance() { return balance_; }</code>, and <code>a.balance()</code> inside <code>void print(const Account&amp; a)</code> does not compile. Why? Argue that the repair is <em>not</em> to delete the <code>const</code> from <code>print</code>.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>On a <code>const</code> object only <code>const</code> methods can be called; <code>balance</code> did not say that it leaves the object alone. The compiler looks at the signature, not at the body.</p>
+<p>Correct is <code>double balance() const</code>. If you delete the <code>const</code> in <code>print</code>: (1) the promise “printing does not change the account” is lost, (2) <code>const</code> accounts and temporaries can no longer be printed, (3) the problem comes back in every function that takes such a reference. Give the missing promise where it is missing.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

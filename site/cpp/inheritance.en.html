@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inheritance · Programming in C++</title>
+<meta name="description" content="Base and derived classes, order of constructors, protected, slicing.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="inheritance">
+<main><div class="content">
+
+<h1>Inheritance</h1>
+<p class="lead">“A student is a person”: a student can do everything a person can, and adds something of its own. A <strong>derived</strong> object really has a <strong>base</strong> object inside it, and all the rules of inheritance follow from that picture.</p>
+<div class="callout goals"><ul>
+<li>write a derived class and call the base constructor</li>
+<li>give the order of constructors and destructors</li>
+<li>recognise slicing</li>
+<li>choose between public, protected and private</li>
+</ul></div>
+<h2 id="derive">An object with a base inside</h2>
+<div data-widget="cpp" data-title="The base is born first" data-steps data-open="steps" data-predict="6"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+class Person {
+public:
+  explicit Person(std::string name) : name_{name} { std::cout &lt;&lt; "Person\n"; }
+  ~Person() { std::cout &lt;&lt; "~Person\n"; }
+  const std::string&amp; name() const { return name_; }
+private:
+  std::string name_;
+};
+class Student : public Person {
+public:
+  Student(std::string name, int year) : Person{name}, year_{year} {
+    std::cout &lt;&lt; "Student\n";
+  }
+  ~Student() { std::cout &lt;&lt; "~Student\n"; }
+  int year() const { return year_; }
+private:
+  int year_;
+};
+int main() {
+  Student s{"Ada", 2};
+  std::cout &lt;&lt; s.name() &lt;&lt; " " &lt;&lt; s.year() &lt;&lt; "\n";
+  Person&amp; p = s;               // a student is a person
+  std::cout &lt;&lt; p.name() &lt;&lt; "\n";
+}</pre><pre class="out">Person
+Student
+Ada 2
+Ada
+~Student
+~Person
+</pre><pre class="key" hidden>239cce04992f</pre></div>
+<ul><li>The base is built in the member initialiser list: <code>Person{name}</code>. If you leave it out, the base's constructor without arguments is looked for.</li><li>Order of birth: base, members, body of the constructor. The order of death is the exact reverse.</li><li><code>name_</code> is private, so <code>Student</code> cannot touch it directly and uses <code>name()</code>. It is inside the object, but in a closed box.</li><li>A <code>Person&amp;</code> or <code>Person*</code> can point to a <code>Student</code>, but not the other way round.</li></ul>
+<h2 id="access">Who sees what?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Member</th><th>The class itself</th><th>Derived classes</th><th>Everybody else</th></tr></thead><tbody><tr><td><code>public</code></td><td>✓</td><td>✓</td><td>✓</td></tr><tr><td><code>protected</code></td><td>✓</td><td>✓</td><td>✗</td></tr><tr><td><code>private</code></td><td>✓</td><td>✗</td><td>✗</td></tr></tbody></table></div>
+<p>Leave data members <code>private</code>. Any derived class could spoil a <code>protected</code> variable, and then no single place keeps the invariant. <em>Operations</em> that derived classes really need may be <code>protected</code>. Do not forget to write <code>class B : public A</code>: for a <code>class</code> inheritance is <code>private</code> by default, which hides the relation “B is an A” from the outside.</p>
+<h2 id="hide">A method with the same name</h2>
+<div data-widget="cpp" data-title="Whose type decides?" data-predict="3"><pre>#include &lt;iostream&gt;
+
+struct Shape {
+  void print() const { std::cout &lt;&lt; "a shape\n"; }
+};
+struct Circle : Shape {
+  void print() const {
+    Shape::print();                // call the one in the base as well
+    std::cout &lt;&lt; "with a radius\n";
+  }
+};
+int main() {
+  Circle c;
+  c.print();
+  const Shape&amp; s = c;
+  s.print();
+}</pre><pre class="out">a shape
+with a radius
+a shape
+</pre></div>
+<p>The last line prints only “a shape”. The compiler looked at the type of the reference (<code>Shape</code>) and decided while compiling. If you want the choice to follow the real type of the object, the method has to be <code>virtual</code>; that is the <a href="polymorphism.en.html">next topic</a>.</p>
+<h2 id="slicing">Slicing</h2>
+<div data-widget="vary" data-title="What reaches the function?"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+struct Animal {
+  std::string name;
+  virtual std::string sound() const { return "?"; }
+  virtual ~Animal() = default;
+};
+struct Dog : Animal {
+  using Animal::Animal;
+  Dog(std::string n) { name = n; }
+  std::string sound() const override { return "woof"; }
+};
+void hear(⟪Animal¦const Animal&amp;¦const Animal*⟫ a) { std::cout &lt;&lt; ⟪a.sound()¦a-&gt;sound()⟫ &lt;&lt; "\n"; }
+
+int main() {
+  Dog rex{"Rex"};
+  hear(⟪rex¦&amp;rex⟫);
+}</pre><script type="application/json">[{"ok":1,"out":"?\n"},{"ok":1,"out":"woof\n"},{"ok":0,"text":"main.cpp: In function ‘void hear(const Animal*)’:\nmain.cpp:14:45: error: request for member ‘sound’ in ‘a’, which is of pointer type ‘const Animal*’ (maybe you meant to use ‘->’ ?)\n   14 | void hear(const Animal* a) { std::cout \u003c\u003c a.sound() \u003c\u003c \"\\n\"; }\n      |                                             ^~~~~\nmain.cpp: In function ‘int main()’:\nmain.cpp:18:8: error: cannot convert ‘Dog’ to ‘const Animal*’\n   18 |   hear(rex);\n      |        ^~~\n      |        |\n      |        Dog\nmain.cpp:14:25: note:   initializing argument 1 of ‘void hear(const Animal*)’\n   14 | void hear(const Animal* a) { std::cout \u003c\u003c a.sound() \u003c\u003c \"\\n\"; }\n      |           ~~~~~~~~~~~~~~^"},{"ok":0,"text":"main.cpp: In function ‘void hear(Animal)’:\nmain.cpp:14:37: error: base operand of ‘->’ has non-pointer type ‘Animal’\n   14 | void hear(Animal a) { std::cout \u003c\u003c a->sound() \u003c\u003c \"\\n\"; }\n      |                                     ^~"},{"ok":0,"text":"main.cpp: In function ‘void hear(const Animal&)’:\nmain.cpp:14:44: error: base operand of ‘->’ has non-pointer type ‘const Animal’\n   14 | void hear(const Animal& a) { std::cout \u003c\u003c a->sound() \u003c\u003c \"\\n\"; }\n      |                                            ^~"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:18:8: error: cannot convert ‘Dog’ to ‘const Animal*’\n   18 |   hear(rex);\n      |        ^~~\n      |        |\n      |        Dog\nmain.cpp:14:25: note:   initializing argument 1 of ‘void hear(const Animal*)’\n   14 | void hear(const Animal* a) { std::cout \u003c\u003c a->sound() \u003c\u003c \"\\n\"; }\n      |           ~~~~~~~~~~~~~~^"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:18:8: error: could not convert ‘& rex’ from ‘Dog*’ to ‘Animal’\n   18 |   hear(&rex);\n      |        ^~~~\n      |        |\n      |        Dog*"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:18:8: error: invalid initialization of reference of type ‘const Animal&’ from expression of type ‘Dog*’\n   18 |   hear(&rex);\n      |        ^~~~\nmain.cpp:14:25: note: in passing argument 1 of ‘void hear(const Animal&)’\n   14 | void hear(const Animal& a) { std::cout \u003c\u003c a.sound() \u003c\u003c \"\\n\"; }\n      |           ~~~~~~~~~~~~~~^"},{"ok":0,"text":"main.cpp: In function ‘void hear(const Animal*)’:\nmain.cpp:14:45: error: request for member ‘sound’ in ‘a’, which is of pointer type ‘const Animal*’ (maybe you meant to use ‘->’ ?)\n   14 | void hear(const Animal* a) { std::cout \u003c\u003c a.sound() \u003c\u003c \"\\n\"; }\n      |                                             ^~~~~"},{"ok":0,"text":"main.cpp: In function ‘void hear(Animal)’:\nmain.cpp:14:37: error: base operand of ‘->’ has non-pointer type ‘Animal’\n   14 | void hear(Animal a) { std::cout \u003c\u003c a->sound() \u003c\u003c \"\\n\"; }\n      |                                     ^~\nmain.cpp: In function ‘int main()’:\nmain.cpp:18:8: error: could not convert ‘& rex’ from ‘Dog*’ to ‘Animal’\n   18 |   hear(&rex);\n      |        ^~~~\n      |        |\n      |        Dog*"},{"ok":0,"text":"main.cpp: In function ‘void hear(const Animal&)’:\nmain.cpp:14:44: error: base operand of ‘->’ has non-pointer type ‘const Animal’\n   14 | void hear(const Animal& a) { std::cout \u003c\u003c a->sound() \u003c\u003c \"\\n\"; }\n      |                                            ^~\nmain.cpp: In function ‘int main()’:\nmain.cpp:18:8: error: invalid initialization of reference of type ‘const Animal&’ from expression of type ‘Dog*’\n   18 |   hear(&rex);\n      |        ^~~~\nmain.cpp:14:25: note: in passing argument 1 of ‘void hear(const Animal&)’\n   14 | void hear(const Animal& a) { std::cout \u003c\u003c a->sound() \u003c\u003c \"\\n\"; }\n      |           ~~~~~~~~~~~~~~^"},{"ok":1,"out":"woof\n"}]</script></div>
+<p><code>Animal a</code> has exactly the size of an <code>Animal</code>; only the base part of the <code>Dog</code> is copied and the rest is cut off. The compiler reports no error. The same happens when you add a <code>Dog</code> to a <code>std::vector&lt;Animal&gt;</code>. Always pass objects of a hierarchy by <strong>reference or pointer</strong>, and in containers use <code>std::vector&lt;std::unique_ptr&lt;Animal&gt;&gt;</code>.</p>
+<h2 id="when">When to inherit</h2>
+<p>Inheritance is not for sharing code but for <strong>being able to stand in</strong>. The test: does <em>every</em> piece of code that expects the base also work with the derived object? Is a square a rectangle? Not if the width of a rectangle can be changed on its own, because a square breaks that promise. If you only want to use an object's code, make it a member: a car <em>has</em> an engine, it is not an engine. This is called <a href="design.en.html">composition</a> and is the right answer most of the time.</p>
+<div class="quiz" data-answer="3">
+<p><code>struct A { ~A() { cout &lt;&lt; "a"; } }; struct M { ~M() { cout &lt;&lt; "m"; } }; struct B : A { M m; ~B() { cout &lt;&lt; "b"; } };</code> What is printed when a local <code>B</code> dies?</p>
+<ol>
+<li data-why="That is the order of birth."><code>amb</code></li>
+<li><code>bma</code></li>
+<li data-why="Members die before the base."><code>bam</code></li>
+<li data-why="Members and base are destroyed automatically."><code>b</code></li>
+</ol>
+<div class="explain">The reverse of birth: first its own body, then the members, last the base.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>Four relations: car and engine, student and person, stack and <code>std::vector</code>, square and rectangle (whose sides can be changed separately). Which should be inheritance and which a member? State the test you use.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The test: “Can a D be used <em>everywhere</em> a B is expected?” If so, public inheritance; if it “has one” or “is made with one”, a member.</p>
+<ul><li>Car, engine: a member. A car is not an engine.</li><li>Student, person: may be inheritance. If the same person later becomes a graduate or an employee, a role as a member is better, because the type of an object never changes.</li><li>Stack, vector: a member. Inheritance would bring <code>insert</code> along and break the promise “only from the top”.</li><li>Square, rectangle: neither. Code relying on <code>set_width</code> to leave the height alone breaks with a square.</li></ul>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>The code does not compile. Give the reason for each error and repair it.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">class</i> Person {</span><span class="jl">  std::<i class="j-t">string</i> name;</span><span class="jl"><i class="j-k">public</i>:</span><span class="jl">  <i class="j-k">explicit</i> <i class="j-m">Person</i>(std::<i class="j-t">string</i> n) : name{n} {}</span><span class="jl">};</span><span class="jl"><i class="j-k">class</i> Teacher : <i class="j-k">public</i> Person {</span><span class="jl">  std::<i class="j-t">string</i> subject;</span><span class="jl"><i class="j-k">public</i>:</span><span class="jl">  <i class="j-m">Teacher</i>(std::<i class="j-t">string</i> n, std::<i class="j-t">string</i> s) { name = n; subject = s; }</span><span class="jl">};</span></code></pre>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ol><li><code>name</code> is <code>private</code>: not even a derived class can see it. Making it <code>protected</code> would compile but opens the invariant to every derived class.</li><li>The base is built <em>before</em> the body of the derived constructor, and <code>Person</code> has no constructor without arguments. The base has to be built in the initialiser list.</li></ol>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-m">Teacher</i>(std::<i class="j-t">string</i> n, std::<i class="j-t">string</i> s) : Person{std::<i class="j-m">move</i>(n)}, subject{std::<i class="j-m">move</i>(s)} {}</span></code></pre>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

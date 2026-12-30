@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart pointers · Programming in C++</title>
+<meta name="description" content="unique_ptr, shared_ptr, weak_ptr: who deletes, and how ownership is handed over.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="smart-pointers">
+<main><div class="content">
+
+<h1>Smart pointers</h1>
+<p class="lead">A bare <code>T*</code> does not say who will delete the object. A smart pointer does: <code>unique_ptr</code> means “I am its only owner”, <code>shared_ptr</code> means “we own it together, and the last one out turns off the light”. Both delete the object themselves when the time comes.</p>
+<div class="callout goals"><ul>
+<li>hand over ownership with unique_ptr</li>
+<li>follow the count of a shared_ptr step by step</li>
+<li>break a cycle with weak_ptr</li>
+<li>decide what to take as a parameter</li>
+</ul></div>
+<h2 id="unique">unique_ptr: one owner</h2>
+<div data-widget="cpp" data-title="Ownership changes hands" data-steps data-open="steps"><pre>#include &lt;iostream&gt;
+#include &lt;memory&gt;
+#include &lt;string&gt;
+
+struct Robot {
+  std::string name;
+  ~Robot() { std::cout &lt;&lt; name &lt;&lt; " is gone\n"; }
+};
+std::unique_ptr&lt;Robot&gt; build(std::string name) {
+  return std::make_unique&lt;Robot&gt;(name);
+}
+void scrap(std::unique_ptr&lt;Robot&gt; r) {
+  std::cout &lt;&lt; "scrapping " &lt;&lt; r-&gt;name &lt;&lt; "\n";
+}
+
+int main() {
+  auto a = build("R2");
+  auto b = build("C3");
+  scrap(std::move(a));         // a is empty now
+  std::cout &lt;&lt; std::boolalpha &lt;&lt; (a == nullptr) &lt;&lt; " " &lt;&lt; b-&gt;name &lt;&lt; "\n";
+}</pre><pre class="out">scrapping R2
+R2 is gone
+true C3
+C3 is gone
+</pre><pre class="key" hidden>88efe3034f6c</pre></div>
+<p>A <code>unique_ptr</code> cannot be copied, only moved; so two owners deleting the same object <em>cannot even be written down</em>. It costs nothing extra: inside there is a single pointer. Write <code>std::make_unique&lt;T&gt;(…)</code> instead of <code>new</code>. When you need an object on the heap, make this your first choice.</p>
+<div data-widget="cpp" data-title="An attempt to copy it" data-fails><pre>#include &lt;memory&gt;
+
+int main() {
+  auto a = std::make_unique&lt;int&gt;(5);
+  auto b = a;
+}</pre><pre class="said">main.cpp: In function ‘int main()’:
+main.cpp:5:12: error: use of deleted function ‘std::unique_ptr&lt;_Tp, _Dp&gt;::unique_ptr(const std::unique_ptr&lt;_Tp, _Dp&gt;&amp;) [with _Tp = int; _Dp = std::default_delete&lt;int&gt;]’
+    5 |   auto b = a;
+      |            ^
+bits/unique_ptr.h:522:7: note: declared here
+  522 |       unique_ptr(const unique_ptr&amp;) = delete;
+      |       ^~~~~~~~~~</pre></div>
+<h2 id="shared">shared_ptr: owners with a count</h2>
+<div data-widget="cpp" data-title="The last one deletes" data-steps data-predict="4"><pre>#include &lt;iostream&gt;
+#include &lt;memory&gt;
+
+int main() {
+  auto a = std::make_shared&lt;int&gt;(7);
+  std::cout &lt;&lt; a.use_count() &lt;&lt; "\n";
+  auto b = a;                      // the count goes up
+  {
+    std::shared_ptr&lt;int&gt; c = b;
+    std::cout &lt;&lt; a.use_count() &lt;&lt; "\n";
+  }                                // c is gone
+  std::cout &lt;&lt; a.use_count() &lt;&lt; "\n";
+  a.reset();
+  std::cout &lt;&lt; *b &lt;&lt; b.use_count() &lt;&lt; "\n";
+}</pre><pre class="out">1
+3
+2
+71
+</pre><pre class="key" hidden>6ac0952952e2</pre></div>
+<p>The count stands in a <em>control block</em> next to the object. Every copy raises it, every destruction lowers it, and at zero the object is deleted. These operations are safe across several <a href="threads.en.html">threads</a>, and therefore not free. Use <code>shared_ptr</code> when you really cannot know beforehand who will be the last to need the object.</p>
+<h2 id="cycle">Cycles and weak_ptr</h2>
+<div data-widget="vary" data-title="Two friends" data-flags="-fsanitize=address -g"><pre>#include &lt;iostream&gt;
+#include &lt;memory&gt;
+
+struct Friend {
+  ⟪std::shared_ptr&lt;Friend&gt;¦std::weak_ptr&lt;Friend&gt;⟫ other;
+  ~Friend() { std::cout &lt;&lt; "bye\n"; }
+};
+int main() {
+  auto a = std::make_shared&lt;Friend&gt;(), b = std::make_shared&lt;Friend&gt;();
+  a-&gt;other = b;
+  b-&gt;other = a;
+  std::cout &lt;&lt; a.use_count() &lt;&lt; " " &lt;&lt; b.use_count() &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"","err":"ERROR: LeakSanitizer: detected memory leaks\nIndirect leak of 32 byte(s) in 1 object(s) allocated from:\n    #8 0x… in std::shared_ptr\u003cFriend> std::make_shared\u003cFriend>() shared_ptr.h:1010\n    #9 0x… in main main.cpp:9\nIndirect leak of 32 byte(s) in 1 object(s) allocated from:\n    #8 0x… in std::shared_ptr\u003cFriend> std::make_shared\u003cFriend>() shared_ptr.h:1010\n    #9 0x… in main main.cpp:9","code":1},{"ok":1,"out":"1 1\nbye\nbye\n"}]</script></div>
+<p>With <code>shared_ptr</code> the two objects keep each other alive: when <code>main</code> ends the counts drop from 2 to 1, never reach 0, and both leak. A <code>weak_ptr</code> looks at the object without being counted. Before use you ask: <code>if (auto p = a-&gt;other.lock())</code> gives a temporary <code>shared_ptr</code> if the object is still alive. In a tree the parent owns the child (<code>unique_ptr</code> or <code>shared_ptr</code>), and the child only looks at its parent.</p>
+<h2 id="params">What should a function take?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>What will the function do?</th><th>Parameter</th></tr></thead><tbody><tr><td>Just use the object (most cases)</td><td><code>const T&amp;</code>, <code>T&amp;</code></td></tr><tr><td>Use it, but there may be none</td><td><code>T*</code> (passed with <code>p.get()</code>)</td></tr><tr><td>Take over ownership</td><td><code>std::unique_ptr&lt;T&gt;</code></td></tr><tr><td>Become a co-owner</td><td><code>std::shared_ptr&lt;T&gt;</code></td></tr></tbody></table></div>
+<p>Bare pointers are not forbidden. They are the way to say “I do not own this, I am only looking”. What is forbidden is a bare pointer that <em>owns</em>.</p>
+<h2 id="list">Example: a linked list</h2>
+<div data-widget="cpp" data-title="Without a single delete" data-steps><pre>#include &lt;iostream&gt;
+#include &lt;memory&gt;
+
+struct Node {
+  int value;
+  std::unique_ptr&lt;Node&gt; next;     // each node owns the next one
+};
+int main() {
+  std::unique_ptr&lt;Node&gt; head;
+  for (int x : {3, 2, 1})
+    head = std::make_unique&lt;Node&gt;(x, std::move(head));
+  for (Node* p = head.get(); p; p = p-&gt;next.get()) std::cout &lt;&lt; p-&gt;value &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+  head = std::move(head-&gt;next);   // delete the first one
+  std::cout &lt;&lt; head-&gt;value &lt;&lt; "\n";
+}</pre><pre class="out">1 2 3 
+2
+</pre><pre class="key" hidden>e92afa7d9099</pre></div>
+<div class="quiz" data-answer="2">
+<p>In a game the <code>World</code> holds all <code>Enemy</code> objects; the <code>Radar</code> shows the nearest one. Which types fit best?</p>
+<ol>
+<li data-why="The radar would keep a dead enemy alive."><code>shared_ptr</code> in both</li>
+<li><code>unique_ptr</code> in <code>World</code>, <code>Enemy*</code> in <code>Radar</code></li>
+<li data-why="An object cannot have two sole owners."><code>unique_ptr</code> in both</li>
+<li data-why="Ownership the wrong way round: a radar should not destroy what it shows."><code>Enemy*</code> in <code>World</code>, <code>shared_ptr</code> in <code>Radar</code></li>
+</ol>
+<div class="explain">The owner is clear: the world. The radar only looks and has to let go when an enemy is deleted. If that could be forgotten, choose <code>shared_ptr</code> + <code>weak_ptr</code>.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>In a drawing program a page owns its shapes. The “selected shape” may be deleted, several shapes use the same large picture, and every shape knows its page. Choose a kind of pointer for each of the four relations and give your reasons.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Relation</th><th>Type</th><th>Why</th></tr></thead><tbody><tr><td>page → shapes</td><td><code>vector&lt;unique_ptr&lt;Shape&gt;&gt;</code></td><td>one owner; the shapes go with the page</td></tr><tr><td>shape → picture</td><td><code>shared_ptr&lt;const Image&gt;</code></td><td>truly shared; the last user deletes it</td></tr><tr><td>shape → page</td><td><code>Page*</code></td><td>not an owner; the page outlives its shapes</td></tr><tr><td>selected shape</td><td><code>Shape*</code>, set to <code>nullptr</code> on deletion</td><td>not an owner; the page deletes the shape, so it clears the selection as well</td></tr></tbody></table></div>
+<p>A <code>weak_ptr</code> is also possible for the selection, but it would require the shapes to be <code>shared_ptr</code>. A <code>shared_ptr</code> from shape to page would make a cycle, and nothing would ever be deleted.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write appending to a singly linked list with <code>std::unique_ptr&lt;Node&gt; next</code>. Why may the destructor of a list with 100 000 nodes overflow the stack? Suggest a cure.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Destruction without recursion"><pre>#include &lt;iostream&gt;
+#include &lt;memory&gt;
+
+struct Node { int value; std::unique_ptr&lt;Node&gt; next; };
+
+class List {
+public:
+  void add(int x) {
+    *end_ = std::make_unique&lt;Node&gt;(x, nullptr);
+    end_ = &amp;(*end_)-&gt;next;
+    ++size_;
+  }
+  int size() const { return size_; }
+  List() = default;
+  List(const List&amp;) = delete;
+  ~List() {
+    while (head_) head_ = std::move(head_-&gt;next);     // one at a time
+  }
+private:
+  std::unique_ptr&lt;Node&gt; head_;
+  std::unique_ptr&lt;Node&gt;* end_ = &amp;head_;
+  int size_ = 0;
+};
+int main() {
+  List l;
+  for (int i = 0; i &lt; 1'000'000; ++i) l.add(i);
+  std::cout &lt;&lt; l.size() &lt;&lt; "\n";
+}</pre><pre class="out">1000000
+</pre></div>
+<p>With the generated destructor the first node deletes its <code>next</code>, which deletes its own <code>next</code>: one nested call per node. Hundreds of thousands of calls do not fit on a stack of a few MB. In the loop every node gives up its successor before it is deleted, and the depth is always 1.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

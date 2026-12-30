@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fonksiyon şablonları · C++ ile Programlama</title>
+<meta name="description" content="Tür çıkarımı, örnekleme, özelleştirme, auto parametre, değişken sayıda argüman.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="function-templates">
+<main><div class="content">
+
+<h1>Fonksiyon şablonları</h1>
+<p class="lead">İki <code>int</code>'in büyüğünü bulan kod ile iki <code>std::string</code>'in büyüğünü bulan kod aynıdır, yalnız tür değişir. <strong>Şablon</strong>, türü boş bırakılmış bir tariftir. Derleyici onu kullandığınız her tür için bir kez doldurur, bu yüzden elle yazılmış kadar hızlıdır.</p>
+<div class="callout goals"><ul>
+<li>Fonksiyon şablonu yazmak ve çağırmak</li>
+<li>Tür çıkarımının sonucunu bulmak</li>
+<li>Çıkarımın çatıştığı yerde ne yapılacağını bilmek</li>
+<li>Şablonun neden başlık dosyasında durduğunu açıklamak</li>
+</ul></div>
+<h2 id="first">Bir tarif, çok tür</h2>
+<div data-widget="cpp" data-title="Büyüğü bul"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+template &lt;typename T&gt;
+const T&amp; larger(const T&amp; a, const T&amp; b) {
+  return a &lt; b ? b : a;
+}
+int main() {
+  std::cout &lt;&lt; larger(3, 8) &lt;&lt; "\n";                      // T = int
+  std::cout &lt;&lt; larger(2.5, 1.5) &lt;&lt; "\n";                  // T = double
+  std::string x = "fig", y = "apple";
+  std::cout &lt;&lt; larger(x, y) &lt;&lt; "\n";                      // T = std::string
+}</pre><pre class="out">8
+2.5
+fig
+</pre></div>
+<p>Derleyici üç ayrı fonksiyon üretir: <code>larger&lt;int&gt;</code>, <code>larger&lt;double&gt;</code>, <code>larger&lt;std::string&gt;</code>. Buna <strong>örnekleme</strong> denir. Şablonun <code>T</code>'den istediği tek şey <code>&lt;</code> ile karşılaştırılabilmesidir. Bu koşul hiçbir yerde yazmaz; <a href="concepts.html">kavramlar</a> onu yazmanın yoludur.</p>
+<p>Java'daki genel türlerden (generics) farkı şudur: Java bütün türler için tek kod üretir ve türü çalışırken unutur. C++ her tür için ayrı kod üretir; <code>int</code> kutulanmaz, ama derleme uzar.</p>
+<h2 id="deduce">T nasıl bulunur?</h2>
+<div data-widget="vary" data-title="Çıkarım çatışırsa"><pre>#include &lt;iostream&gt;
+
+template &lt;typename T&gt;
+T larger(T a, T b) { return a &lt; b ? b : a; }
+
+int main() {
+  std::cout &lt;&lt; ⟪larger(3, 2.5)¦larger&lt;double&gt;(3, 2.5)¦larger&lt;int&gt;(3, 2.5)¦larger(3.0, 2.5)⟫ &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:7:22: error: no matching function for call to ‘larger(int, double)’\n    7 |   std::cout \u003c\u003c larger(3, 2.5) \u003c\u003c \"\\n\";\n      |                ~~~~~~^~~~~~~~\nmain.cpp:4:3: note: candidate: ‘template\u003cclass T> T larger(T, T)’\n    4 | T larger(T a, T b) { return a \u003c b ? b : a; }\n      |   ^~~~~~\nmain.cpp:4:3: note:   template argument deduction/substitution failed:\nmain.cpp:7:22: note:   deduced conflicting types for parameter ‘T’ (‘int’ and ‘double’)\n    7 |   std::cout \u003c\u003c larger(3, 2.5) \u003c\u003c \"\\n\";\n      |                ~~~~~~^~~~~~~~"},{"ok":1,"out":"3\n"},{"ok":1,"out":"3\n"},{"ok":1,"out":"3\n"}]</script></div>
+<p><code>larger(3, 2.5)</code>'te birinci argüman <code>T = int</code>, ikinci <code>T = double</code> der. Derleyici taraf tutmaz ve dönüşüm denemez. Türü kendiniz verin ya da iki ayrı tür parametresi kullanın.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Parametre</th><th>Argüman</th><th><code>T</code></th><th>Neden?</th></tr></thead><tbody><tr><td><code>T x</code></td><td><code>const int c</code></td><td><code>int</code></td><td>kopya alınıyor, kaynağın const'u önemsiz</td></tr><tr><td><code>T&amp; x</code></td><td><code>const int c</code></td><td><code>const int</code></td><td>başvuru const'u korumak zorunda</td></tr><tr><td><code>const T&amp; x</code></td><td><code>const int c</code></td><td><code>int</code></td><td>const zaten yazılı</td></tr><tr><td><code>T x</code></td><td><code>"abc"</code></td><td><code>const char*</code></td><td>dizi işaretçiye bozunur</td></tr></tbody></table></div>
+<h2 id="two">İki tür, sayı parametresi</h2>
+<div data-widget="cpp" data-title="Tür yerine sayı"><pre>#include &lt;array&gt;
+#include &lt;iostream&gt;
+
+template &lt;typename A, typename B&gt;
+auto add(A a, B b) { return a + b; }   // dönüş türü ifadeden çıkar
+
+template &lt;typename T, std::size_t N&gt;
+T sum(const std::array&lt;T, N&gt;&amp; a) {          // N de çıkarılır
+  T s{};
+  for (const T&amp; x : a) s += x;
+  return s;
+}
+int main() {
+  std::cout &lt;&lt; add(3, 2.5) &lt;&lt; "\n";
+  std::cout &lt;&lt; sum(std::array{1, 2, 3, 4}) &lt;&lt; "\n";
+}</pre><pre class="out">5.5
+10
+</pre></div>
+<p><code>T s{}</code> “T'nin sıfırı” demektir: <code>int</code> için 0, <code>std::string</code> için boş metin. Kısa şablonlar için C++20'nin yazılışı daha da kısadır: <code>auto add(auto a, auto b) { return a + b; }</code>.</p>
+<h2 id="special">Bir tür için ayrı davranış</h2>
+<div data-widget="cpp" data-title="if constexpr"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;type_traits&gt;
+
+template &lt;typename T&gt;
+std::string describe(const T&amp; x) {
+  if constexpr (std::is_arithmetic_v&lt;T&gt;)     // seçim derlerken yapılır
+    return "number " + std::to_string(x);
+  else
+    return "text of length " + std::to_string(x.size());
+}
+int main() {
+  std::cout &lt;&lt; describe(42) &lt;&lt; "\n" &lt;&lt; describe(std::string("hello")) &lt;&lt; "\n";
+}</pre><pre class="out">number 42
+text of length 5
+</pre></div>
+<p>Sıradan bir <code>if</code> burada derlenmezdi: <code>T = int</code> iken <code>x.size()</code> geçersizdir. <code>if constexpr</code> seçilmeyen dalı o tür için hiç üretmez. Bir başka yol, aynı adda sıradan bir fonksiyon yazmaktır; uyum eşitse derleyici şablon olmayanı seçer.</p>
+<h2 id="variadic">Kaç argüman olursa</h2>
+<div data-widget="cpp" data-title="Parametre paketi"><pre>#include &lt;iostream&gt;
+
+template &lt;typename... Ts&gt;
+auto total(Ts... xs) { return (xs + ... + 0); }         // aralarına + koyar
+
+template &lt;typename... Ts&gt;
+void print(const Ts&amp;... xs) {
+  ((std::cout &lt;&lt; xs &lt;&lt; " "), ...);                      // her biri için bir kez
+  std::cout &lt;&lt; sizeof...(xs) &lt;&lt; " values\n";
+}
+int main() {
+  std::cout &lt;&lt; total(1, 2, 3.5) &lt;&lt; "\n";
+  print("a", 'b', 3, 4.5);
+}</pre><pre class="out">6.5
+a b 3 4.5 4 values
+</pre></div>
+<h2 id="header">Neden başlıkta?</h2>
+<p>Şablon bir fonksiyon değil, tariftir; makine kodu ancak bir tür verilince oluşur. <code>main.cpp</code> derlenirken gövde görünmüyorsa üretilecek bir şey yoktur ve sonunda bağlayıcı <code>undefined reference</code> der. Bu yüzden şablonların <strong>gövdesi de başlıkta</strong> durur. Hata iletileri de bundan uzundur: derleyici, tarifin içindeki bir satırda takılıp oraya nasıl geldiğini anlatır. “required from here” yazan satırı arayın, sizin satırınız odur.</p>
+<div data-widget="cpp" data-title="Uzun iletide doğru satır" data-fails><pre>#include &lt;vector&gt;
+
+struct Point { int x, y; };
+
+template &lt;typename T&gt;
+T largest(const std::vector&lt;T&gt;&amp; v) {
+  T best = v[0];
+  for (const T&amp; x : v)
+    if (best &lt; x) best = x;
+  return best;
+}
+int main() {
+  largest(std::vector&lt;Point&gt;{{1, 2}, {3, 4}});
+}</pre><pre class="said">main.cpp: In instantiation of ‘T largest(const std::vector&lt;T&gt;&amp;) [with T = Point]’:
+main.cpp:13:10:   required from here
+main.cpp:9:14: error: no match for ‘operator&lt;’ (operand types are ‘Point’ and ‘const Point’)
+    9 |     if (best &lt; x) best = x;
+      |         ~~~~~^~~</pre></div>
+<div class="quiz" data-answer="1">
+<p><code>template &lt;typename T&gt; void f(T x);</code> için <code>const std::string&amp; r = s; f(r);</code> çağrısında <code>T</code> nedir?</p>
+<ol>
+<li><code>std::string</code></li>
+<li data-why="Değerle alınan parametrede başvuru ve en dıştaki const düşer."><code>const std::string&amp;</code></li>
+<li data-why="<code>const</code> da düşer; kopya sizindir."><code>const std::string</code></li>
+<li data-why="Tek argüman, tek <code>T</code>.">çıkarılamaz</li>
+</ol>
+<div class="explain">Fonksiyon kendi kopyasını alır. Kopya istemiyorsanız parametreyi <code>const T&amp; x</code> yazın.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p><code>template &lt;typename T&gt; void f(T&amp; x)</code>, <code>template &lt;typename T&gt; void g(T x)</code> ve <code>template &lt;typename T&gt; void h(T&amp;&amp; x)</code> tanımlı. <code>const int c = 1;</code> ve <code>int n = 2;</code> için <code>f(c)</code>, <code>f(5)</code>, <code>g(c)</code>, <code>h(n)</code>, <code>h(5)</code> çağrılarında <code>T</code> nedir, hangisi derlenmez?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Çağrı</th><th><code>T</code></th><th>Neden?</th></tr></thead><tbody><tr><td><code>f(c)</code></td><td><code>const int</code></td><td>başvuru const'u korumalı</td></tr><tr><td><code>f(5)</code></td><td><code>int</code></td><td><strong>derlenmez</strong>: <code>int&amp;</code> geçici değere bağlanmaz</td></tr><tr><td><code>g(c)</code></td><td><code>int</code></td><td>kopya; const düşer</td></tr><tr><td><code>h(n)</code></td><td><code>int&amp;</code></td><td>iletme başvurusu: sol değerde <code>T</code> başvuru olur</td></tr><tr><td><code>h(5)</code></td><td><code>int</code></td><td><code>x</code>'in türü <code>int&amp;&amp;</code></td></tr></tbody></table></div>
+<p><code>T&amp;&amp;</code> yalnız <code>T</code> çıkarılırken bu özel anlamı taşır; <code>std::string&amp;&amp;</code> sıradan bir sağ değer başvurusudur.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Bir aralığın elemanlarını araya ayraç koyarak birleştiren <code>join</code> şablonunu yazın: <code>join(std::vector{1, 2, 3}, ", ")</code> → <code>"1, 2, 3"</code>. Hangi türlerle çalışır, <code>T</code>'den ne istiyorsunuz?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="join"><pre>#include &lt;iostream&gt;
+#include &lt;set&gt;
+#include &lt;sstream&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+template &lt;typename Range&gt;
+std::string join(const Range&amp; r, const std::string&amp; sep) {
+  std::ostringstream out;
+  bool first = true;
+  for (const auto&amp; x : r) {
+    if (!first) out &lt;&lt; sep;
+    first = false;
+    out &lt;&lt; x;
+  }
+  return out.str();
+}
+int main() {
+  std::cout &lt;&lt; join(std::vector{1, 2, 3}, ", ") &lt;&lt; "\n";
+  std::cout &lt;&lt; join(std::set&lt;std::string&gt;{"b", "a"}, "-") &lt;&lt; "\n";
+  std::cout &lt;&lt; "[" &lt;&lt; join(std::vector&lt;double&gt;{}, ", ") &lt;&lt; "]\n";
+}</pre><pre class="out">1, 2, 3
+a-b
+[]
+</pre></div>
+<p>İstenenler: <code>Range</code>, <code>begin</code> ve <code>end</code> vermeli; elemanı <code>&lt;&lt;</code> ile yazılabilmeli. İndis istemediğimiz için <code>set</code> ve <code>list</code> de olur. Ayracı elemandan <em>önce</em> koymak, sonda fazla ayraç kalmasını ve boş aralığın özel durum olmasını önler.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

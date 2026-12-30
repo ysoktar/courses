@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ranges and views · Programming in C++</title>
+<meta name="description" content="std::ranges, chaining with |, lazy evaluation, projections.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="ranges">
+<main><div class="content">
+
+<h1>Ranges and views</h1>
+<p class="lead">The ranges of C++20 remove two nuisances: writing <code>v.begin(), v.end()</code> in every call and keeping intermediate results in containers. The sentence “take the even ones, square them, give the first three” can now be written from left to right, and an element nobody asks for is never computed.</p>
+<div class="callout goals"><ul>
+<li>use the std::ranges algorithms with a projection</li>
+<li>build a pipeline of filter, transform and take</li>
+<li>follow the order of lazy evaluation</li>
+<li>state the lifetime rule of views</li>
+</ul></div>
+<h2 id="algorithms">Passing the whole container</h2>
+<div data-widget="cpp" data-title="A projection: by what?"><pre>#include &lt;algorithm&gt;
+#include &lt;functional&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+struct City { std::string name; int people; };
+
+int main() {
+  std::vector&lt;City&gt; c{{"Izmir", 4400}, {"Bursa", 3200}, {"Ankara", 5800}};
+  // by people, falling
+  std::ranges::sort(c, std::greater{}, &amp;City::people);
+  for (const auto&amp; x : c) std::cout &lt;&lt; x.name &lt;&lt; " ";
+  auto it = std::ranges::find(c, "Bursa", &amp;City::name);
+  std::cout &lt;&lt; "\nBursa: " &lt;&lt; it-&gt;people &lt;&lt; "\n";
+}</pre><pre class="out">Ankara Izmir Bursa 
+Bursa: 3200
+</pre></div>
+<p>The third argument is a <strong>projection</strong>: it is applied to each element before comparing. <code>&amp;City::people</code> means “take the member people”. For the same job one used to write a lambda with two parameters.</p>
+<h2 id="views">The pipeline</h2>
+<div data-widget="cpp" data-title="Even, squared, first three"><pre>#include &lt;iostream&gt;
+#include &lt;ranges&gt;
+#include &lt;vector&gt;
+
+int main() {
+  namespace rv = std::views;
+  std::vector&lt;int&gt; v{5, 2, 8, 3, 6, 4, 10};
+  auto result = v | rv::filter([](int x) { return x % 2 == 0; })
+                  | rv::transform([](int x) { return x * x; })
+                  | rv::take(3);
+  for (int x : result) std::cout &lt;&lt; x &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+  auto fits = [](int n) { return n % 7 == 3; };
+  for (int x : rv::iota(1) | rv::filter(fits) | rv::take(4))
+    std::cout &lt;&lt; x &lt;&lt; " ";      // four numbers from an endless source
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">4 64 36 
+3 10 17 24 
+</pre></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>View</th><th>Gives</th></tr></thead><tbody><tr><td><code>iota(a, b)</code></td><td>a, a+1, …, b−1 (endless without b)</td></tr><tr><td><code>filter(f)</code>, <code>transform(f)</code></td><td>those that satisfy f; the results of f</td></tr><tr><td><code>take(n)</code>, <code>drop(n)</code></td><td>the first n; all but the first n</td></tr><tr><td><code>take_while(f)</code>, <code>drop_while(f)</code></td><td>until the condition fails; from there on</td></tr><tr><td><code>reverse</code>, <code>keys</code>, <code>values</code></td><td>backwards; the keys and values of a <code>map</code></td></tr><tr><td><code>split(' ')</code>, <code>join</code></td><td>cut into pieces; flatten nested ranges</td></tr><tr><td><code>enumerate</code>, <code>zip</code> (C++23)</td><td>with their index; in pairs</td></tr></tbody></table></div>
+<h2 id="lazy">Lazy: computed on demand</h2>
+<div data-widget="cpp" data-title="Who runs when?" data-predict="2"><pre>#include &lt;iostream&gt;
+#include &lt;ranges&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v{1, 2, 3, 4, 5, 6};
+  auto even = [](int x) { std::cout &lt;&lt; "f" &lt;&lt; x &lt;&lt; " "; return x % 2 == 0; };
+  auto ten = [](int x) { std::cout &lt;&lt; "t" &lt;&lt; x &lt;&lt; " "; return x * 10; };
+  namespace rv = std::views;
+  auto pipe = v | rv::filter(even) | rv::transform(ten) | rv::take(1);
+  std::cout &lt;&lt; "built\n";
+  for (int x : pipe) std::cout &lt;&lt; "-&gt; " &lt;&lt; x &lt;&lt; "\n";
+}</pre><pre class="out">built
+f1 f2 t2 -&gt; 20
+f3 f4 </pre></div>
+<p>Building the pipeline computes nothing. When the loop asks for an element, the request travels backwards: <code>take</code> asks <code>transform</code>, which asks <code>filter</code>. 1 is dropped, 2 passes and is transformed. The <code>f3 f4</code> in the last line may surprise you: <code>++</code> first moves the range underneath and only then is the end checked, so the filter also finds the next even number. But 4 is not transformed, nobody looks at 5 and 6, and no container is needed in between.</p>
+<p>This has another consequence: if you walk a view twice, it is computed twice. To keep the result, pour it into a container. In C++23 that is <code>| std::ranges::to&lt;std::vector&gt;()</code>; in C++20 use a loop or <code>std::vector&lt;int&gt; r(b.begin(), b.end())</code>.</p>
+<h2 id="life">A view owns nothing</h2>
+<div data-widget="vary" data-title="If the source dies" data-flags="-fsanitize=address -g"><pre>#include &lt;iostream&gt;
+#include &lt;ranges&gt;
+#include &lt;vector&gt;
+
+auto big_ones(⟪std::vector&lt;int&gt;¦const std::vector&lt;int&gt;&amp;⟫ v) {
+  return v | std::views::filter([](int x) { return x &gt; 2; });
+}
+int main() {
+  std::vector&lt;int&gt; data{1, 2, 3, 4};
+  for (int x : big_ones(data)) std::cout &lt;&lt; x &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"","err":"ERROR: AddressSanitizer: stack-use-after-scope on address 0x… at pc 0x… bp 0x… sp 0x…\nREAD of size 8 at 0x… thread T0\n    #6 0x… in main main.cpp:10\nAddress 0x… is located in stack of thread T0 at offset 232 in frame\n    #0 0x… in main main.cpp:8\n  This frame has 7 object(s):\n    [48, 49) '\u003cunknown>'\n    [64, 80) '\u003cunknown>'\n    [96, 112) '__for_begin' (line 10)\n    [128, 144) '__for_end' (line 10)\n    [160, 184) 'data' (line 9)\n    [224, 248) '\u003cunknown>' \u003c== Memory access at offset 232 is inside this variable\n    [288, 304) '\u003cunknown>'","code":1},{"ok":1,"out":"3 4 \n"}]</script></div>
+<p>A view only looks, like <code>std::string_view</code>. In the first choice the vector it looks at is a parameter that dies with the function. The rule is the same: the source has to outlive the view. When a function returns a result, returning a container is usually the better choice.</p>
+<div class="quiz" data-answer="2">
+<p>drop(1) | filter(tek) | transform(×2)</code> ne verir?|For <code>v = {1, 2, 3, 4, 5}</code>, what does <code>v | drop(1) | filter(odd) | transform(×2)</code> give?</p>
+<ol>
+<li data-why="<code>drop(1)</code> removes the leading 1.">2 6 10</li>
+<li>6 10</li>
+<li data-why="That is twice the even ones.">4 8</li>
+<li data-why="<code>drop</code> comes before the filter and removes one element.">10</li>
+</ol>
+<div class="explain">2 3 4 5 → 3 5 → 6 10. Order matters: with <code>filter</code> first, <code>drop(1)</code> would still remove the 1 here, but with other data the result differs.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>With views, write code that joins the capital first letters of all words longer than 3 letters: <code>"north atlantic to sea org"</code> → <code>"NA"</code>.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="An acronym"><pre>#include &lt;cctype&gt;
+#include &lt;iostream&gt;
+#include &lt;ranges&gt;
+#include &lt;string&gt;
+#include &lt;string_view&gt;
+
+std::string acronym(std::string_view text) {
+  std::string out;
+  for (auto word : text | std::views::split(' ')) {
+    if (std::ranges::distance(word) &lt;= 3) continue;
+    out += static_cast&lt;char&gt;(std::toupper(static_cast&lt;unsigned char&gt;(*word.begin())));
+  }
+  return out;
+}
+int main() {
+  std::cout &lt;&lt; acronym("north atlantic to sea org") &lt;&lt; "\n";
+}</pre><pre class="out">NA
+</pre></div>
+<p>Each <code>word</code> is not a new text but a piece that looks into <code>text</code>; nothing is copied. You could write the condition with <code>filter</code> as well, but if the body of the loop reads like a sentence, a longer chain is no gain.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>After <code>auto big = v | filter(f);</code> comes <code>v.push_back(9)</code>, and then <code>big</code> is walked. What happens? What if <code>v</code> were a temporary vector returned by a function? What does walking <code>big</code> twice mean for an expensive <code>f</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li>Nothing is computed while the view is built; the walk looks at the elements <code>v</code> has <em>at that moment</em>. If 9 satisfies the condition, it appears. But if <code>big</code> has been walked before, <code>filter</code> remembers the place of the first match, and if <code>push_back</code> moved the memory that place dangles: do not change the container after a walk.</li><li>A temporary vector is moved into the view (<code>owning_view</code>), so that case is safe. The danger lies in chains that hold a <em>reference</em> to a temporary.</li><li><code>f</code> is called again for every element in every walk. If you need the result twice, pour it into a vector.</li></ul>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

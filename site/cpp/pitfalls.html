@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tanımsız davranış · C++ ile Programlama</title>
+<meta name="description" content="Sarkan başvuru, sınır aşımı, çift silme; denetleyicilerle yakalamak.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pitfalls">
+<main><div class="content">
+
+<h1>Tanımsız davranış ve hata avı</h1>
+<p class="lead">Java sınırın dışına çıkınca istisna fırlatır. C++ ise hiçbir söz vermez: program çökebilir, yanlış sayı yazabilir ya da yıllarca doğru çalışıp bir güncellemeden sonra bozulabilir. Buna <strong>tanımsız davranış</strong> denir. Neyse ki onu yakalayan araçlar var ve kullanmak tek seçenek yazmaktan ibaret.</p>
+<div class="callout goals"><ul>
+<li>En sık görülen tanımsız davranışları tanımak</li>
+<li>Derleyicinin bundan neden yararlandığını açıklamak</li>
+<li>Adres ve tanımsızlık denetleyicilerini kullanmak</li>
+<li>Hatayı sistemli biçimde aramak</li>
+</ul></div>
+<h2 id="zoo">Sık görülenler</h2>
+<div data-widget="vary" data-title="Hangisinde ne olur?" data-sub="Her seçenek denetleyicilerle derlendi: -fsanitize=address,undefined" data-flags="-fsanitize=address,undefined -g -Wno-unused-variable"><pre>#include &lt;iostream&gt;
+#include &lt;limits&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; v{1, 2, 3};
+  int big = std::numeric_limits&lt;int&gt;::max(), zero = 0;
+  int* p = nullptr;
+  int* gone = new int{4};
+  delete gone;
+  std::cout &lt;&lt; ⟪v[7]¦big + 1¦*p¦*gone¦5 / zero¦(1 &lt;&lt; (32 + zero))⟫ &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"","err":"ERROR: AddressSanitizer: heap-buffer-overflow on address 0x… at pc 0x… bp 0x… sp 0x…\nREAD of size 4 at 0x… thread T0\n    #0 0x… in main main.cpp:11\n0x… is located 16 bytes after 12-byte region [0x…,0x…)\nallocated by thread T0 here:\n    #7 0x… in main main.cpp:6","code":1},{"ok":1,"out":"-2147483648\n","err":"main.cpp:11:27: runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'"},{"ok":1,"out":"","err":"main.cpp:11:22: runtime error: load of null pointer of type 'int'\nAddressSanitizer:DEADLYSIGNAL\nERROR: AddressSanitizer: SEGV on unknown address 0x… (pc 0x… bp 0x… sp 0x… T0)\nThe signal is caused by a READ memory access.\nHint: address points to the zero page.\n    #0 0x… in main main.cpp:11\nAddressSanitizer can not provide additional info.","code":1},{"ok":1,"out":"","err":"ERROR: AddressSanitizer: heap-use-after-free on address 0x… at pc 0x… bp 0x… sp 0x…\nREAD of size 4 at 0x… thread T0\n    #0 0x… in main main.cpp:11\n0x… is located 0 bytes inside of 4-byte region [0x…,0x…)\nfreed by thread T0 here:\n    #1 0x… in main main.cpp:10\npreviously allocated by thread T0 here:\n    #1 0x… in main main.cpp:9","code":1},{"ok":1,"out":"","err":"main.cpp:11:18: runtime error: division by zero\nAddressSanitizer:DEADLYSIGNAL\nERROR: AddressSanitizer: FPE on unknown address 0x… (pc 0x… bp 0x… sp 0x… T0)\n    #0 0x… in main main.cpp:11\nAddressSanitizer can not provide additional info.","code":1},{"ok":1,"out":"1\n","err":"main.cpp:11:19: runtime error: shift exponent 32 is too large for 32-bit type 'int'"}]</script></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Hata</th><th>Çoğunlukla nasıl olur?</th><th>Önlemi</th></tr></thead><tbody><tr><td>sınırın dışı</td><td><code>&lt;=</code> ile biten döngü</td><td><code>for (auto&amp; x : v)</code>, <code>at()</code></td></tr><tr><td>başlatılmamış değişken</td><td><code>int n;</code></td><td><code>int n = 0;</code></td></tr><tr><td>sarkan işaretçi ya da başvuru</td><td>yerele başvuru döndürmek; büyüyen <code>vector</code></td><td>değerle döndürmek, indis saklamak</td></tr><tr><td><code>nullptr</code> izlemek</td><td>bulunamayanı denetlememek</td><td>önce <code>if (p)</code></td></tr><tr><td>işaretli taşma</td><td>büyük toplam ya da çarpım</td><td><code>long long</code></td></tr><tr><td>iki kez silmek</td><td>sahibi iki olan çıplak işaretçi</td><td><code>std::unique_ptr</code></td></tr><tr><td>veri yarışı</td><td>iki iş parçacığı, bir değişken</td><td><a href="threads.html"><code>std::mutex</code></a></td></tr></tbody></table></div>
+<h2 id="why">Derleyici neden yardım etmiyor?</h2>
+<div data-widget="vary" data-title="Aynı program, iki derleme" data-sub="Seçilen: iyileştirme düzeyi"><pre>#include &lt;iostream&gt;
+#include &lt;limits&gt;
+
+⟪__attribute__((optimize("O0")))¦__attribute__((optimize("O2")))⟫
+bool grows(int x) {
+  int next = x + 1;
+  return next &gt; x;
+}
+
+int main() {
+  std::cout &lt;&lt; std::boolalpha &lt;&lt; grows(std::numeric_limits&lt;int&gt;::max()) &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"false\n"},{"ok":1,"out":"true\n"}]</script></div>
+<p>Kural “işaretli sayı taşmaz” der. Derleyici buna güvenir: taşma olmuyorsa <code>next &gt; x</code> hep doğrudur, o hâlde toplamaya bile gerek yoktur. Programınız kuralı çiğnediyse iki derleme iki ayrı yanıt verir. “Bende çalışıyor” sözünün C++'ta kanıt sayılmamasının nedeni budur. <code>g++</code> yazı tura atmaz; söz verilmemiş bir şeyi beklemiş olursunuz.</p>
+<h2 id="sanitizers">Denetleyiciler</h2>
+<div data-widget="cpp" data-title="Uyarı yok, hata var" data-crashes data-flags="-fsanitize=address,undefined -g -Wno-unused-variable"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;string_view&gt;
+
+std::string_view first_word(const std::string&amp; s) {
+  std::string word = s.substr(0, s.find(' '));
+  std::string_view result = word;
+  return result;                       // word burada ölüyor
+}
+int main() {
+  std::string s = "international competition";
+  std::cout &lt;&lt; first_word(s) &lt;&lt; "\n";
+}</pre><pre class="out" data-code="1"></pre><pre class="err">ERROR: AddressSanitizer: stack-use-after-return on address 0x… at pc 0x… bp 0x… sp 0x…
+READ of size 13 at 0x… thread T0
+    #3 0x… in main main.cpp:12
+Address 0x… is located in stack of thread T0 at offset 80 in frame
+  This frame has 2 object(s):
+    [32, 48) 'result' (line 7)
+    [64, 96) 'word' (line 6) &lt;== Memory access at offset 80 is inside this variable</pre></div>
+<pre class="jcode" tabindex="0"><code><span class="jl">$ g++ -std=c++20 -Wall -Wextra -g -fsanitize=address,undefined main.cpp &amp;&amp; ./a.out</span></code></pre>
+<ul><li><strong>address</strong>: sınırın dışı, silinmiş bellek, iki kez silme, sızıntı.</li><li><strong>undefined</strong>: taşma, <code>nullptr</code>, sıfıra bölme, yanlış kaydırma.</li><li><strong>thread</strong>: veri yarışı; ötekilerle birlikte kullanılamaz.</li></ul>
+<p>Raporu üstten okuyun: ilk satır <em>ne</em> olduğunu, <code>#0</code> satırı <em>nerede</em> olduğunu, “freed by” ile “allocated by” bölümleri de belleğin kim tarafından alınıp verildiğini söyler. Program iki kata kadar yavaşlar; geliştirirken ve testlerde açık tutun, dağıtırken kapatın.</p>
+<h2 id="assert">assert ile varsayımı yazmak</h2>
+<div data-widget="cpp" data-title="Yanlış kullanımı erken yakala" data-crashes><pre>#include &lt;cassert&gt;
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+double mean(const std::vector&lt;double&gt;&amp; v) {
+  assert(!v.empty() &amp;&amp; "mean of nothing");
+  double s = 0;
+  for (double x : v) s += x;
+  return s / v.size();
+}
+int main() {
+  std::cout &lt;&lt; mean({2, 4}) &lt;&lt; "\n";
+  std::cout &lt;&lt; mean({}) &lt;&lt; "\n";
+}</pre><pre class="out" data-code="134"></pre><pre class="err">a.out: main.cpp:6: double mean(const std::vector&lt;double&gt;&amp;): Assertion `!v.empty() &amp;&amp; "mean of nothing"' failed.
+</pre></div>
+<p><code>assert</code> “burada bu doğru olmak zorunda, değilse program hatalıdır” demektir. <code>-DNDEBUG</code> ile derlenince tümüyle yok olur; o yüzden içine iş yapan kod koymayın ve kullanıcının girdisini onunla denetlemeyin.</p>
+<h2 id="hunt">Hata nasıl aranır?</h2>
+<ol><li><strong>Yinelenebilir yapın.</strong> Hatayı her seferinde veren en kısa girdiyi bulun.</li><li><strong>Uyarıları ve denetleyicileri açın.</strong> Belleğe ilişkin hataların çoğu burada biter.</li><li><strong>İkiye bölün.</strong> Ortadaki bir değere bakın: doğruysa hata sonrasında, yanlışsa öncesindedir.</li><li><strong>Bir varsayım yazın, sonra bakın.</strong> “Burada <code>n</code> 3 olmalı.” Hata ayıklayıcıda (<code>gdb ./a.out</code>: <code>break 12</code>, <code>run</code>, <code>print n</code>, <code>next</code>) ya da <code>std::cerr</code> ile denetleyin.</li><li><strong>Nedenini açıklayabilene kadar bitmiş saymayın</strong> ve o girdiyi bir <a href="design.html">test</a> yapın.</li></ol>
+<div class="quiz" data-answer="2">
+<p>Bir program <code>-O0</code> ile doğru, <code>-O2</code> ile yanlış sonuç veriyor. En olası neden nedir?</p>
+<ol>
+<li data-why="Olur ama çok seyrektir.">Derleyicide hata var</li>
+<li>Programda tanımsız davranış var</li>
+<li data-why="Tam sayılarda hiç; ondalıklarda da standarda uyar."><code>-O2</code> hesapları yuvarlar</li>
+<li data-why="Belirtiyi gizler, nedeni bırakır."><code>-O2</code> kullanmamak gerekir</li>
+</ol>
+<div class="explain">İyileştirme, kurallara uyan programın sonucunu değiştirmez. <code>-fsanitize=address,undefined</code> ile yeniden deneyin.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>Raporu okuyun: ne oldu, hangi satırda, bellek nerede ayrıldı ve nerede silindi? Bu raporu doğuracak en kısa programı yazın.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">ERROR: AddressSanitizer: heap-use-after-free on address 0x… </span><span class="jl">READ of size 4 at 0x… thread T0</span><span class="jl">    #0 in main main.cpp:9</span><span class="jl">freed by thread T0 here:</span><span class="jl">    #1 in main main.cpp:8</span><span class="jl">previously allocated by thread T0 here:</span><span class="jl">    #1 in main main.cpp:6</span></code></pre>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>9. satırda 4 bayt (büyük olasılıkla bir <code>int</code>) okundu, ama bu bellek 8. satırda silinmişti; 6. satırda ayrılmıştı. Raporda asıl aranan 8. satırdır: neden bu kadar erken silindi ya da neden hâlâ kullanılıyor?</p>
+<pre class="jcode numbered" tabindex="0"><code><span class="jl"><i class="j-a">#include &lt;iostream&gt;</i></span><span class="jl">​</span><span class="jl"><i class="j-t">int</i> <i class="j-m">main</i>() {</span><span class="jl">  <i class="j-c">// ...</i></span><span class="jl">​</span><span class="jl">  <i class="j-t">int</i>* p = <i class="j-k">new</i> <i class="j-t">int</i>{<i class="j-n">5</i>};</span><span class="jl">  <i class="j-t">int</i>* q = p;</span><span class="jl">  <i class="j-k">delete</i> p;</span><span class="jl">  std::cout &lt;&lt; *q &lt;&lt; <i class="j-s">"\n"</i>;</span><span class="jl">}</span></code></pre>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>“Tanımsız davranış yalnızca rastgele bir değer verir” diyen birine neden bunun yanlış olduğunu bir örnekle anlatın.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Derleyici, tanımsız davranışın hiç olmadığını varsayarak kodu dönüştürür; etkilenen yalnız o satır değildir. Örnek: <code>int v = *p; if (!p) return; use(v);</code>. <code>*p</code> kurallıysa <code>p</code> boş olamaz, öyleyse denetim gereksizdir ve silinebilir. Yazdığınız koruma programdan yok olur.</p>
+<p>Sonuç: hata, tanımsız satırdan önce ya da çok sonra görünebilir, iyileştirme düzeyiyle değişebilir ve testte hiç çıkmayabilir. Bu yüzden belirtiyi değil nedeni aramak ve denetleyicileri açmak gerekir.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

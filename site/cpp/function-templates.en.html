@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Function templates · Programming in C++</title>
+<meta name="description" content="Type deduction, instantiation, specialisation, auto parameters, variadic arguments.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="function-templates">
+<main><div class="content">
+
+<h1>Function templates</h1>
+<p class="lead">The code that finds the larger of two <code>int</code>s is the same as for two <code>std::string</code>s; only the type differs. A <strong>template</strong> is a recipe with the type left open. The compiler fills it in once for every type you use, so it is as fast as code written by hand.</p>
+<div class="callout goals"><ul>
+<li>write and call a function template</li>
+<li>work out the result of type deduction</li>
+<li>know what to do when deduction conflicts</li>
+<li>explain why templates live in headers</li>
+</ul></div>
+<h2 id="first">One recipe, many types</h2>
+<div data-widget="cpp" data-title="Find the larger one"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+template &lt;typename T&gt;
+const T&amp; larger(const T&amp; a, const T&amp; b) {
+  return a &lt; b ? b : a;
+}
+int main() {
+  std::cout &lt;&lt; larger(3, 8) &lt;&lt; "\n";                      // T = int
+  std::cout &lt;&lt; larger(2.5, 1.5) &lt;&lt; "\n";                  // T = double
+  std::string x = "fig", y = "apple";
+  std::cout &lt;&lt; larger(x, y) &lt;&lt; "\n";                      // T = std::string
+}</pre><pre class="out">8
+2.5
+fig
+</pre></div>
+<p>The compiler makes three separate functions: <code>larger&lt;int&gt;</code>, <code>larger&lt;double&gt;</code> and <code>larger&lt;std::string&gt;</code>. This is called <strong>instantiation</strong>. All the template asks of <code>T</code> is that it can be compared with <code>&lt;</code>. This condition is written nowhere; <a href="concepts.en.html">concepts</a> are the way to write it down.</p>
+<p>This differs from generics in Java: Java makes one piece of code for all types and forgets the type at run time. C++ makes separate code for each type; an <code>int</code> is never boxed, but compiling takes longer.</p>
+<h2 id="deduce">How is T found?</h2>
+<div data-widget="vary" data-title="When deduction conflicts"><pre>#include &lt;iostream&gt;
+
+template &lt;typename T&gt;
+T larger(T a, T b) { return a &lt; b ? b : a; }
+
+int main() {
+  std::cout &lt;&lt; ⟪larger(3, 2.5)¦larger&lt;double&gt;(3, 2.5)¦larger&lt;int&gt;(3, 2.5)¦larger(3.0, 2.5)⟫ &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:7:22: error: no matching function for call to ‘larger(int, double)’\n    7 |   std::cout \u003c\u003c larger(3, 2.5) \u003c\u003c \"\\n\";\n      |                ~~~~~~^~~~~~~~\nmain.cpp:4:3: note: candidate: ‘template\u003cclass T> T larger(T, T)’\n    4 | T larger(T a, T b) { return a \u003c b ? b : a; }\n      |   ^~~~~~\nmain.cpp:4:3: note:   template argument deduction/substitution failed:\nmain.cpp:7:22: note:   deduced conflicting types for parameter ‘T’ (‘int’ and ‘double’)\n    7 |   std::cout \u003c\u003c larger(3, 2.5) \u003c\u003c \"\\n\";\n      |                ~~~~~~^~~~~~~~"},{"ok":1,"out":"3\n"},{"ok":1,"out":"3\n"},{"ok":1,"out":"3\n"}]</script></div>
+<p>In <code>larger(3, 2.5)</code> the first argument says <code>T = int</code> and the second <code>T = double</code>. The compiler does not take sides and tries no conversion. State the type yourself, or use two type parameters.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Parameter</th><th>Argument</th><th><code>T</code></th><th>Why?</th></tr></thead><tbody><tr><td><code>T x</code></td><td><code>const int c</code></td><td><code>int</code></td><td>a copy is taken, the const of the source does not matter</td></tr><tr><td><code>T&amp; x</code></td><td><code>const int c</code></td><td><code>const int</code></td><td>a reference has to keep the const</td></tr><tr><td><code>const T&amp; x</code></td><td><code>const int c</code></td><td><code>int</code></td><td>the const is written already</td></tr><tr><td><code>T x</code></td><td><code>"abc"</code></td><td><code>const char*</code></td><td>the array decays to a pointer</td></tr></tbody></table></div>
+<h2 id="two">Two types, and number parameters</h2>
+<div data-widget="cpp" data-title="A number instead of a type"><pre>#include &lt;array&gt;
+#include &lt;iostream&gt;
+
+template &lt;typename A, typename B&gt;
+auto add(A a, B b) { return a + b; }   // the type comes from a + b
+
+template &lt;typename T, std::size_t N&gt;
+T sum(const std::array&lt;T, N&gt;&amp; a) {          // N is deduced as well
+  T s{};
+  for (const T&amp; x : a) s += x;
+  return s;
+}
+int main() {
+  std::cout &lt;&lt; add(3, 2.5) &lt;&lt; "\n";
+  std::cout &lt;&lt; sum(std::array{1, 2, 3, 4}) &lt;&lt; "\n";
+}</pre><pre class="out">5.5
+10
+</pre></div>
+<p><code>T s{}</code> means “the zero of T”: 0 for <code>int</code>, an empty text for <code>std::string</code>. For short templates C++20 has an even shorter form: <code>auto add(auto a, auto b) { return a + b; }</code>.</p>
+<h2 id="special">Different behaviour for one type</h2>
+<div data-widget="cpp" data-title="if constexpr"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;type_traits&gt;
+
+template &lt;typename T&gt;
+std::string describe(const T&amp; x) {
+  if constexpr (std::is_arithmetic_v&lt;T&gt;)     // the choice is made at compile time
+    return "number " + std::to_string(x);
+  else
+    return "text of length " + std::to_string(x.size());
+}
+int main() {
+  std::cout &lt;&lt; describe(42) &lt;&lt; "\n" &lt;&lt; describe(std::string("hello")) &lt;&lt; "\n";
+}</pre><pre class="out">number 42
+text of length 5
+</pre></div>
+<p>An ordinary <code>if</code> would not compile here: for <code>T = int</code>, <code>x.size()</code> is invalid. <code>if constexpr</code> does not generate the branch that was not chosen. Another way is an ordinary function with the same name; when both fit equally well, the compiler prefers the one that is not a template.</p>
+<h2 id="variadic">Any number of arguments</h2>
+<div data-widget="cpp" data-title="A parameter pack"><pre>#include &lt;iostream&gt;
+
+template &lt;typename... Ts&gt;
+auto total(Ts... xs) { return (xs + ... + 0); }         // puts a + between them
+
+template &lt;typename... Ts&gt;
+void print(const Ts&amp;... xs) {
+  ((std::cout &lt;&lt; xs &lt;&lt; " "), ...);                      // once for each
+  std::cout &lt;&lt; sizeof...(xs) &lt;&lt; " values\n";
+}
+int main() {
+  std::cout &lt;&lt; total(1, 2, 3.5) &lt;&lt; "\n";
+  print("a", 'b', 3, 4.5);
+}</pre><pre class="out">6.5
+a b 3 4.5 4 values
+</pre></div>
+<h2 id="header">Why in the header?</h2>
+<p>A template is not a function but a recipe; machine code exists only once a type is given. If the body is not visible while <code>main.cpp</code> is compiled, there is nothing to generate, and in the end the linker says <code>undefined reference</code>. So the <strong>body of a template stands in the header too</strong>. This is also why the messages are long: the compiler gets stuck in some line inside the recipe and tells how it came there. Look for “required from here”; that line is yours.</p>
+<div data-widget="cpp" data-title="The right line in a long message" data-fails><pre>#include &lt;vector&gt;
+
+struct Point { int x, y; };
+
+template &lt;typename T&gt;
+T largest(const std::vector&lt;T&gt;&amp; v) {
+  T best = v[0];
+  for (const T&amp; x : v)
+    if (best &lt; x) best = x;
+  return best;
+}
+int main() {
+  largest(std::vector&lt;Point&gt;{{1, 2}, {3, 4}});
+}</pre><pre class="said">main.cpp: In instantiation of ‘T largest(const std::vector&lt;T&gt;&amp;) [with T = Point]’:
+main.cpp:13:10:   required from here
+main.cpp:9:14: error: no match for ‘operator&lt;’ (operand types are ‘Point’ and ‘const Point’)
+    9 |     if (best &lt; x) best = x;
+      |         ~~~~~^~~</pre></div>
+<div class="quiz" data-answer="1">
+<p>For <code>template &lt;typename T&gt; void f(T x);</code>, what is <code>T</code> in the call <code>const std::string&amp; r = s; f(r);</code>?</p>
+<ol>
+<li><code>std::string</code></li>
+<li data-why="For a parameter taken by value the reference and the outer const are dropped."><code>const std::string&amp;</code></li>
+<li data-why="The <code>const</code> goes too; the copy is yours."><code>const std::string</code></li>
+<li data-why="One argument, one <code>T</code>.">it cannot be deduced</li>
+</ol>
+<div class="explain">The function takes its own copy. If you do not want one, write the parameter as <code>const T&amp; x</code>.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>Given are <code>template &lt;typename T&gt; void f(T&amp; x)</code>, <code>template &lt;typename T&gt; void g(T x)</code> and <code>template &lt;typename T&gt; void h(T&amp;&amp; x)</code>. With <code>const int c = 1;</code> and <code>int n = 2;</code>, what is <code>T</code> in <code>f(c)</code>, <code>f(5)</code>, <code>g(c)</code>, <code>h(n)</code>, <code>h(5)</code>, and which does not compile?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Call</th><th><code>T</code></th><th>Why?</th></tr></thead><tbody><tr><td><code>f(c)</code></td><td><code>const int</code></td><td>a reference must keep the const</td></tr><tr><td><code>f(5)</code></td><td><code>int</code></td><td><strong>does not compile</strong>: an <code>int&amp;</code> cannot bind to a temporary</td></tr><tr><td><code>g(c)</code></td><td><code>int</code></td><td>a copy; the const is dropped</td></tr><tr><td><code>h(n)</code></td><td><code>int&amp;</code></td><td>a forwarding reference: for an lvalue <code>T</code> becomes a reference</td></tr><tr><td><code>h(5)</code></td><td><code>int</code></td><td>the type of <code>x</code> is <code>int&amp;&amp;</code></td></tr></tbody></table></div>
+<p><code>T&amp;&amp;</code> has this special meaning only while <code>T</code> is being deduced; <code>std::string&amp;&amp;</code> is an ordinary rvalue reference.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a template <code>join</code> that puts the elements of a range together with a separator: <code>join(std::vector{1, 2, 3}, ", ")</code> → <code>"1, 2, 3"</code>. For which types does it work, and what do you demand of <code>T</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="join"><pre>#include &lt;iostream&gt;
+#include &lt;set&gt;
+#include &lt;sstream&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+template &lt;typename Range&gt;
+std::string join(const Range&amp; r, const std::string&amp; sep) {
+  std::ostringstream out;
+  bool first = true;
+  for (const auto&amp; x : r) {
+    if (!first) out &lt;&lt; sep;
+    first = false;
+    out &lt;&lt; x;
+  }
+  return out.str();
+}
+int main() {
+  std::cout &lt;&lt; join(std::vector{1, 2, 3}, ", ") &lt;&lt; "\n";
+  std::cout &lt;&lt; join(std::set&lt;std::string&gt;{"b", "a"}, "-") &lt;&lt; "\n";
+  std::cout &lt;&lt; "[" &lt;&lt; join(std::vector&lt;double&gt;{}, ", ") &lt;&lt; "]\n";
+}</pre><pre class="out">1, 2, 3
+a-b
+[]
+</pre></div>
+<p>The demands: <code>Range</code> supplies <code>begin</code> and <code>end</code>, and its element can be written with <code>&lt;&lt;</code>. Because no index is needed, a <code>set</code> or <code>list</code> works too. Putting the separator <em>before</em> an element avoids a stray one at the end and a special case for the empty range.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lambdas and function objects · Programming in C++</title>
+<meta name="description" content="Capture lists, operator(), std::function, dangling captures.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="lambdas">
+<main><div class="content">
+
+<h1>Lambdas</h1>
+<p class="lead">To sort a list “by price” you have to hand the sort function a small decision: which one comes first? A <strong>lambda</strong> lets you write that decision where it is used, without giving it a name. It can take variables around it along, and the square brackets say how.</p>
+<div class="callout goals"><ul>
+<li>write a lambda and hand it to an algorithm</li>
+<li>tell [=], [&amp;] and single captures apart</li>
+<li>spot a lifetime mistake</li>
+<li>choose between std::function and auto</li>
+</ul></div>
+<h2 id="parts">Its parts</h2>
+<div data-widget="cpp" data-title="Sort by price"><pre>#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+struct Item { std::string name; double price; };
+
+int main() {
+  std::vector&lt;Item&gt; items{{"pen", 12}, {"book", 90}, {"eraser", 5}};
+  std::sort(items.begin(), items.end(),
+            [](const Item&amp; a, const Item&amp; b) { return a.price &lt; b.price; });
+  for (const auto&amp; i : items) std::cout &lt;&lt; i.name &lt;&lt; " ";
+
+  double limit = 10;
+  auto n = std::count_if(items.begin(), items.end(),
+                         [limit](const Item&amp; i) { return i.price &gt; limit; });
+  std::cout &lt;&lt; "\n" &lt;&lt; n &lt;&lt; " cost more than " &lt;&lt; limit &lt;&lt; "\n";
+}</pre><pre class="out">eraser pen book 
+2 cost more than 10
+</pre></div>
+<pre class="jcode" tabindex="0"><code><span class="jl">[limit]        (const Item&amp; i)     -&gt; bool     { return i.price &gt; limit; }</span></code></pre>
+<p>In order: the <strong>capture</strong> (what is taken from outside), the parameters, the return type (usually left out) and the body. From this the compiler makes a small class with a member called <code>limit</code> and an <code>operator()</code>; so a lambda is the short way to write a <a href="operators.en.html#call">function object</a>.</p>
+<h2 id="capture">By copy or by reference?</h2>
+<div data-widget="vary" data-title="When is x read?"><pre>#include &lt;iostream&gt;
+
+int main() {
+  int x = 1;
+  auto f = ⟪[x]¦[&amp;x]¦[x = x * 10]⟫() { return x; };
+  x = 5;
+  std::cout &lt;&lt; f() &lt;&lt; " " &lt;&lt; x &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"1 5\n"},{"ok":1,"out":"5 5\n"},{"ok":1,"out":"10 5\n"}]</script></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Written</th><th>Meaning</th></tr></thead><tbody><tr><td><code>[ ]</code></td><td>take nothing</td></tr><tr><td><code>[x]</code></td><td>a copy of <code>x</code>, made where the lambda is written</td></tr><tr><td><code>[&amp;x]</code></td><td><code>x</code> itself</td></tr><tr><td><code>[=]</code>, <code>[&amp;]</code></td><td>everything that is used: by copy, by reference</td></tr><tr><td><code>[p = std::move(p)]</code></td><td>a new name; also the way to move something in</td></tr><tr><td><code>[this]</code></td><td>the members of the object (as long as it lives)</td></tr></tbody></table></div>
+<h2 id="mutable">A lambda with a memory</h2>
+<div data-widget="cpp" data-title="A function that makes counters" data-predict="1"><pre>#include &lt;iostream&gt;
+
+auto counter(int start) {
+  return [n = start]() mutable { return n++; };
+}
+int main() {
+  auto a = counter(1), b = counter(100);
+  a();
+  a();
+  std::cout &lt;&lt; a() &lt;&lt; " " &lt;&lt; b() &lt;&lt; "\n";
+}</pre><pre class="out">3 100
+</pre></div>
+<p>What was captured by copy is <code>const</code> in the body; to change it you write <code>mutable</code>. What changes is the lambda's own copy, not the variable outside. Every lambda object carries its own <code>n</code>.</p>
+<h2 id="life">The lifetime trap</h2>
+<div data-widget="vary" data-title="A lambda that leaves its function" data-flags="-fsanitize=address -g"><pre>#include &lt;functional&gt;
+#include &lt;iostream&gt;
+
+std::function&lt;int(int)&gt; adder(int n) {
+  return ⟪[&amp;n]¦[n]⟫(int x) { return x + n; };
+}
+int main() {
+  auto add5 = adder(5);
+  std::cout &lt;&lt; add5(1) &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"","err":"ERROR: AddressSanitizer: stack-use-after-return on address 0x… at pc 0x… bp 0x… sp 0x…\nREAD of size 4 at 0x… thread T0\n    #0 0x… in operator() main.cpp:5\n    #1 0x… in __invoke_impl\u003cint, adder(int)::\u003clambda(int)>&, int> invoke.h:61\n    #2 0x… in __invoke_r\u003cint, adder(int)::\u003clambda(int)>&, int> invoke.h:114\n    #3 0x… in _M_invoke std_function.h:290\n    #4 0x… in std::function\u003cint (int)>::operator()(int) const std_function.h:591\n    #5 0x… in main main.cpp:9\nAddress 0x… is located in stack of thread T0 at offset 48 in frame\n    #0 0x… in adder(int) main.cpp:4\n  This frame has 2 object(s):\n    [48, 52) 'n' (line 4) \u003c== Memory access at offset 48 is inside this variable\n    [64, 72) '\u003cunknown>'","code":1},{"ok":1,"out":"6\n"}]</script></div>
+<p><code>[&amp;n]</code> points to a parameter that dies when <code>adder</code> ends. The rule: if the lambda is used on the spot and is then done (as in <code>std::sort</code>), <code>[&amp;]</code> is fine. <strong>If it will be stored, returned or handed to another thread, capture by copy.</strong></p>
+<h2 id="function">Storing and taking lambdas</h2>
+<div data-widget="cpp" data-title="A menu: jobs with names"><pre>#include &lt;functional&gt;
+#include &lt;iostream&gt;
+#include &lt;map&gt;
+#include &lt;string&gt;
+
+template &lt;typename F&gt;
+void repeat(int n, F f) {              // anything callable
+  for (int i = 0; i &lt; n; ++i) f(i);
+}
+
+int main() {
+  std::map&lt;std::string, std::function&lt;double(double, double)&gt;&gt; ops{
+      {"+", [](double a, double b) { return a + b; }},
+      {"*", [](double a, double b) { return a * b; }}};
+  std::cout &lt;&lt; ops["*"](6, 7) &lt;&lt; "\n";
+  repeat(3, [](int i) { std::cout &lt;&lt; i * i &lt;&lt; " "; });
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">42
+0 1 4 
+</pre></div>
+<p>Every lambda has a type of its own, and that type has no name. For <strong>a single variable</strong> <code>auto</code> is enough. As a <strong>parameter</strong> use a template: the call is pasted in place and costs nothing. <strong>To keep different lambdas in one place</strong> you need <code>std::function</code>, which takes an indirect step in every call and sometimes room on the heap.</p>
+<div class="quiz" data-answer="2">
+<p><code>int k = 2; auto f = [k](int x) { return k * x; }; k = 10;</code> What is <code>f(3)</code>?</p>
+<ol>
+<li data-why="It would be with <code>[&amp;amp;k]</code>.">30</li>
+<li>6</li>
+<li data-why="<code>k</code> is only read, no <code>mutable</code> is needed.">does not compile</li>
+<li data-why="The copy is safe inside the lambda.">undefined</li>
+</ol>
+<div class="explain">The copy is taken where the lambda is written: <code>k</code> was 2.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>Compare three captures inside a class: <code>[this]</code>, <code>[=, *this]</code>, <code>[n = count_]</code>. The lambda goes into a list of events, and the object may die before it. What happens with each?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li><code>[this]</code>: only the address is stored. Once the object is dead, reading <code>count_</code> reads deleted memory: undefined behaviour.</li><li><code>[=, *this]</code>: takes a copy of the whole object. Safe, but expensive for a large one, and it does not see later changes.</li><li><code>[n = count_]</code>: only the value needed. Safe and cheap; it shows the value of that moment.</li></ul>
+<p>If the current value is needed, keep the object alive with a <code>shared_ptr</code>, or capture a <code>weak_ptr</code> and ask with <code>lock()</code>. This is why C++20 deprecates <code>[=]</code> silently taking <code>this</code>.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write the lambda that sorts students by mark, falling, and on a tie by name, rising. Then explain why a friend's lambda that uses <code>&lt;=</code> is dangerous.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Sorting by two criteria"><pre>#include &lt;algorithm&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;tuple&gt;
+#include &lt;vector&gt;
+
+struct Student { std::string name; int mark; };
+
+int main() {
+  std::vector&lt;Student&gt; v{{"Can", 80}, {"Ada", 95}, {"Bob", 80}};
+  std::sort(v.begin(), v.end(), [](const Student&amp; a, const Student&amp; b) {
+    return std::tie(b.mark, a.name) &lt; std::tie(a.mark, b.name);   // mark swapped
+  });
+  for (const auto&amp; s : v) std::cout &lt;&lt; s.name &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">Ada Bob Can 
+</pre></div>
+<p><code>std::sort</code> needs a strict order: <code>f(a, a)</code> must be false, and <code>f(a, b)</code> and <code>f(b, a)</code> cannot both be true. For equal elements <code>&lt;=</code> says “yes” to both; the algorithm may miss the place to stop and walk out of the array. A small test does not show it; many equal values crash it.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

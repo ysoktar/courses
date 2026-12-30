@@ -73,6 +73,13 @@ export const COURSES = [
     logo: '<rect x="2.500" y="4.500" width="23" height="19" rx="3.500" fill="none" stroke="var(--text-2)" stroke-width="1.700"/><path d="M7 11l4 3.500-4 3.500" fill="none" stroke="var(--accent)" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 18.500h6.500" stroke="var(--accent)" stroke-width="2.600" stroke-linecap="round"/>',
   },
   {
+    id: "cpp", code: "C++20", layout: "suffix", accent: ["#4338ca", "#a5b0ff"],
+    title: "C++ ile Programlama", title_en: "Programming in C++", brand: "C++", brand_en: "C++",
+    desc: "İlk derlemeden kavramlara ve iş parçacıklarına otuz üç konu; programlar gerçek g++ ile derlenir, bellek satır satır izlenir.",
+    desc_en: "Thirty-three topics from the first compile to concepts and threads; programs are compiled by the real g++ and memory is shown line by line.",
+    logo: '<path d="M14.500 8.200a7 7 0 1 0 0 11.600" fill="none" stroke="var(--text-2)" stroke-width="2.800" stroke-linecap="round"/><path d="M17.500 10.500v7M14 14h7M24 10.500v7M20.500 14h7" stroke="var(--accent)" stroke-width="2.200" stroke-linecap="round"/>',
+  },
+  {
     id: "algorithms", code: "BİL 331", layout: "suffix", accent: ["#92600a", "#e3b341"],
     title: "Algoritma Analizi", title_en: "Analysis of Algorithms", brand: "Algoritmalar", brand_en: "Algorithms",
     desc: "Böl ve fethetten çizgelere yirmi dokuz konu; sözde kodu gerçekten çalıştıran, adımlarını size soran bir atölyeyle.",

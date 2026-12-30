@@ -15,7 +15,7 @@ export const inlineText = (html) => squash(decode(html.replace(/<[^>]+>/g, "")))
 /** Readable text of a piece of an article, for the search: no scripts, drawings or TeX source. */
 export function plainText(html) {
   return squash(decode(html
-    .replace(/<(script|style|svg|template)\b[\s\S]*?<\/\1>/g, " ").replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(script|style|svg|template)\b[\s\S]*?<\/\1>/g, " ").replace(/<!--[\s\S]*?-->/g, " ").replace(/<pre\b[^>]*\shidden>[\s\S]*?<\/pre>/g, " ")
     .replace(/\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$\$[\s\S]*?\$\$/g, " … ")
     .replace(/<\/?(?:strong|em|b|i|u|span|a|code|sub|sup|abbr|kbd|mark)(?:\s[^>]*)?>/g, "").replace(/<[^>]+>/g, " "))
     .replace(/(?:…\s*){2,}/g, "… "));

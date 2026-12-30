@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metin ve akımlar · C++ ile Programlama</title>
+<meta name="description" content="std::string, string_view, getline, stringstream ve çıktıyı biçimlemek.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="strings">
+<main><div class="content">
+
+<h1>Metin ve akımlar</h1>
+<p class="lead"><code>std::string</code> kendi belleğini yönetir: büyür, kopyalanır, <code>+</code> ile birleşir ve <code>==</code> ile içeriği karşılaştırılır. C'deki gibi yer ayırmak ya da sondaki sıfır baytını düşünmek gerekmez.</p>
+<div class="callout goals"><ul>
+<li>string ile arama, kesme ve değiştirme yapmak</li>
+<li>Sayı ile metin arasında çevirmek</li>
+<li>Çıktıyı std::format ve düzenleyicilerle biçimlemek</li>
+<li>string_view'un ne zaman tehlikeli olduğunu söylemek</li>
+</ul></div>
+<h2 id="string">std::string</h2>
+<div data-widget="cpp" data-title="Bir dosya adını parçala"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+int main() {
+  std::string path = "photos/summer.jpeg";
+  auto slash = path.find('/'), dot = path.rfind('.');
+  std::string folder = path.substr(0, slash);
+  std::string name = path.substr(slash + 1, dot - slash - 1);
+  std::cout &lt;&lt; folder &lt;&lt; " | " &lt;&lt; name &lt;&lt; " | " &lt;&lt; path.substr(dot + 1) &lt;&lt; "\n";
+
+  name[0] = 'S';
+  name += "_2026";
+  std::cout &lt;&lt; name &lt;&lt; " has " &lt;&lt; name.size() &lt;&lt; " characters\n";
+  std::cout &lt;&lt; std::boolalpha &lt;&lt; (path.find('#') == std::string::npos) &lt;&lt; "\n";
+}</pre><pre class="out">photos | summer | jpeg
+Summer_2026 has 11 characters
+true
+</pre></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>İş</th><th>Yazılış</th><th>Not</th></tr></thead><tbody><tr><td>uzunluk, boş mu?</td><td><code>s.size()</code>, <code>s.empty()</code></td><td> </td></tr><tr><td>bir karakter</td><td><code>s[i]</code>, <code>s.at(i)</code>, <code>s.back()</code></td><td><code>at</code> sınırı denetler ve istisna fırlatır</td></tr><tr><td>aramak</td><td><code>s.find("ab")</code></td><td>bulamazsa <code>std::string::npos</code></td></tr><tr><td>kesmek</td><td><code>s.substr(start, count)</code></td><td>ikinci sayı uzunluktur, bitiş yeri değil</td></tr><tr><td>değiştirmek</td><td><code>s.replace(…)</code>, <code>s.insert(…)</code>, <code>s.erase(…)</code></td><td>metnin kendisi değişir</td></tr><tr><td>başı, sonu</td><td><code>s.starts_with("ab")</code>, <code>s.ends_with(".h")</code></td><td>C++20</td></tr></tbody></table></div>
+<div class="callout warning" data-label="Bir karakter her zaman bir harf değildir">
+<p><code>std::string</code> bayt tutar. UTF-8'de <code>ş</code>, <code>ğ</code> ve <code>é</code> iki bayttır: <code>std::string("şu").size()</code> 3 verir. Metni olduğu gibi taşımak ve yazmak sorunsuzdur; harf saymak ya da tek tek harflere dokunmak için bir Unicode kütüphanesi gerekir.</p>
+</div>
+<h2 id="literal">Tırnak içindeki metin string değildir</h2>
+<div data-widget="vary" data-title="Hangisi birleşir?"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+using namespace std::string_literals;
+
+int main() {
+  std::string name = "Ada";
+  auto s = ⟪"Hello, " + name¦"Hello, " + "Ada"¦"Hello, "s + "Ada"¦"Hello, " + 'A'⟫;
+  std::cout &lt;&lt; s &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"Hello, Ada\n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:7:22: error: invalid operands of types ‘const char [8]’ and ‘const char [4]’ to binary ‘operator+’\n    7 |   auto s = \"Hello, \" + \"Ada\";\n      |            ~~~~~~~~~ ^ ~~~~~\n      |            |           |\n      |            |           const char [4]\n      |            const char [8]"},{"ok":1,"out":"Hello, Ada\n"},{"ok":1,"out":"\n"}]</script></div>
+<p><code>"Hello, "</code> bir karakter dizisidir (<code>const char[8]</code>). İki diziyi toplayamazsınız; en az biri <code>std::string</code> olmalı. Dördüncü seçenek en kötüsüdür: derlenir, çünkü dizinin adresine 65 (<code>'A'</code>) eklenir ve program kendisinin olmayan bir yeri okur. Sondaki <code>s</code> metni doğrudan <code>std::string</code> yapar.</p>
+<h2 id="convert">Sayı ↔ metin</h2>
+<div data-widget="cpp" data-title="İki yönde çeviri"><pre>#include &lt;iostream&gt;
+#include &lt;sstream&gt;
+#include &lt;string&gt;
+
+int main() {
+  std::string text = std::to_string(42) + "0";
+  std::cout &lt;&lt; std::stoi(text) + 1 &lt;&lt; "\n";
+  std::cout &lt;&lt; std::stod("2.5e3") &lt;&lt; "\n";
+
+  std::istringstream line("pen 12 1.75");  // bellekteki bir metinden oku
+  std::string item;
+  int count;
+  double price;
+  line &gt;&gt; item &gt;&gt; count &gt;&gt; price;
+  std::cout &lt;&lt; item &lt;&lt; " costs " &lt;&lt; count * price &lt;&lt; "\n";
+}</pre><pre class="out">421
+2500
+pen costs 21
+</pre></div>
+<p><code>std::stoi("12abc")</code> 12 verir, <code>std::stoi("abc")</code> ise <a href="exceptions.html">istisna</a> fırlatır. Bir satırı parçalara ayırmanın en kolay yolu <code>std::istringstream</code>'dir: satırı <code>std::getline(std::cin, s)</code> ile alın, sonra o metinden <code>&gt;&gt;</code> ile okuyun.</p>
+<h2 id="format">Biçimlemek</h2>
+<div data-widget="cpp" data-title="std::format"><pre>#include &lt;format&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+int main() {
+  std::string row = std::format("{:&lt;8}|{:&gt;6}|{:^7}|", "pen", 12, "ok");
+  std::cout &lt;&lt; row &lt;&lt; "\n";
+  std::cout &lt;&lt; std::format("{:.2f} {:08.3f} {:x} {:#b}\n", 3.1415, 3.1415, 255, 5);
+  std::cout &lt;&lt; std::format("{1} before {0}\n", "B", "A");
+}</pre><pre class="out">pen     |    12|  ok   |
+3.14 0003.142 ff 0b101
+A before B
+</pre></div>
+<ul><li><code>:</code>'dan sonra sırayla hizalama (<code>&lt;</code> sola, <code>&gt;</code> sağa, <code>^</code> ortaya), en az genişlik, <code>.</code> ve basamak sayısı, son olarak tür (<code>f</code> ondalık, <code>x</code> on altılık, <code>b</code> ikilik) gelir.</li><li>Yer tutucu sayısı ve türler <strong>derlerken</strong> denetlenir: <code>std::format("{:d}", "abc")</code> derlenmez.</li><li>Aynı işi akımlarla da yapabilirsiniz: <code>std::cout &lt;&lt; std::fixed &lt;&lt; std::setprecision(2) &lt;&lt; std::setw(8) &lt;&lt; x</code>. <code>setw</code> yalnız bir sonraki değeri etkiler, ötekiler kalıcıdır.</li><li>C++23'te <code>std::println("{} items", n);</code> doğrudan yazar.</li></ul>
+<h2 id="view">string_view</h2>
+<div data-widget="cpp" data-title="Kopyalamadan bakmak"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;string_view&gt;
+
+int count(std::string_view text, char c) {   // yalnız adres ve uzunluk gelir
+  int n = 0;
+  for (char x : text) n += x == c;
+  return n;
+}
+int main() {
+  std::string s = "banana";
+  std::cout &lt;&lt; count(s, 'a') &lt;&lt; count("tree", 'e') &lt;&lt; "\n";
+  std::string_view middle = std::string_view(s).substr(1, 3);
+  std::cout &lt;&lt; middle &lt;&lt; "\n";
+}</pre><pre class="out">32
+ana
+</pre></div>
+<p><code>std::string_view</code> bir metnin sahibi değildir, ona yalnızca bakar. Okuyan fonksiyonların parametresi için idealdir: hem <code>std::string</code> hem tırnaklı metin kopyasız geçer. Tehlikesi de aynı yerdedir. <code>std::string_view v = std::string("a") + "b";</code> satırında geçici metin noktalı virgülde yok olur ve <code>v</code> boşluğa bakar. Kural: parametre olarak rahatça kullanın, <strong>saklamadan önce iki kez düşünün</strong>.</p>
+<div class="quiz" data-answer="3">
+<p><code>std::string s = "abcdef"; std::cout &lt;&lt; s.substr(2, 3);</code> ne yazar?</p>
+<ol>
+<li data-why="3 bitiş yeri olsaydı öyle olurdu."><code>c</code></li>
+<li data-why="Sayma 0'dan başlar: 2 numaralı karakter <code>c</code>'dir."><code>bcd</code></li>
+<li data-why="İkinci sayı verilmeseydi sona kadar giderdi."><code>cdef</code></li>
+<li><code>cde</code></li>
+</ol>
+<div class="explain">2. yerden başlayarak 3 karakter.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>“ad=değer” satırlarından oluşan bir metin için <code>std::string value(const std::string&amp; text, const std::string&amp; key)</code> yazın. Anahtar yoksa ne döndüreceğinize karar verin ve gerekçelendirin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Ayar oku"><pre>#include &lt;iostream&gt;
+#include &lt;optional&gt;
+#include &lt;sstream&gt;
+#include &lt;string&gt;
+
+std::optional&lt;std::string&gt; value(const std::string&amp; text, const std::string&amp; key) {
+  std::istringstream in(text);
+  for (std::string line; std::getline(in, line);) {
+    auto eq = line.find('=');
+    if (eq != std::string::npos &amp;&amp; line.substr(0, eq) == key) return line.substr(eq + 1);
+  }
+  return std::nullopt;
+}
+int main() {
+  std::string text = "port=80\nhost=a=b\nempty=\n";
+  std::cout &lt;&lt; value(text, "host").value_or("?") &lt;&lt; " [" &lt;&lt; value(text, "empty").value_or("?")
+            &lt;&lt; "] " &lt;&lt; value(text, "por").value_or("?") &lt;&lt; "\n";
+}</pre><pre class="out">a=b [] ?
+</pre></div>
+<p>Boş metin döndürmek “değeri boş” ile “anahtar yok”u karıştırırdı; <code>std::optional</code> ikisini ayırır. Dikkat edilecek yerler: değerin içinde <code>=</code> olabilir (yalnız ilki ayırır), <code>por</code> ile <code>port</code> aynı değildir ve <code>=</code>'siz satır atlanır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Kullanıcı yaşını, sonra adını yazıyor: <code>std::cin &gt;&gt; age; std::getline(std::cin, name);</code>. Ad hep boş çıkıyor. Akımda ne kaldığını karakter karakter yazarak açıklayın ve düzeltin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Yazılan: <code>4 2 \n A d a \n</code>. <code>&gt;&gt;</code> 42'yi okur ve sayı olmayan ilk karakterde durur: <code>\n</code> akımda kalır. <code>getline</code> ilk <code>\n</code>'ye kadar okur; önünde hemen bir tane vardır, sonuç boş satırdır.</p>
+<p>Düzeltme: <code>std::getline(std::cin &gt;&gt; std::ws, name);</code> (<code>ws</code> boşlukları atlar). Daha sağlamı, her şeyi satır satır okuyup sayıyı satırın içinden çıkarmaktır.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

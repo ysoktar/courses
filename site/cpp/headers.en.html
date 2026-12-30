@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splitting into files · Programming in C++</title>
+<meta name="description" content="Header and source file, linker errors, namespaces, static, modules.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="headers">
+<main><div class="content">
+
+<h1>More than one file</h1>
+<p class="lead">The compiler translates each <code>.cpp</code> file alone and does not see the others. To use a function from another file it only needs to know its shape. That information stands in a <strong>header</strong>, and the body is found at the very end by the <strong>linker</strong>.</p>
+<div class="callout goals"><ul>
+<li>tell a declaration from a definition</li>
+<li>split a program into .h and .cpp files</li>
+<li>cure undefined reference and multiple definition</li>
+<li>use namespaces</li>
+</ul></div>
+<h2 id="split">A program in three files</h2>
+<div data-widget="cpp" data-title="Computing areas"><pre>--- main.cpp
+#include &lt;iostream&gt;
+#include "area.h"
+
+int main() {
+  std::cout &lt;&lt; area::rectangle(3, 4) &lt;&lt; "\n";
+  std::cout &lt;&lt; area::circle(1) &lt;&lt; "\n";
+}
+--- area.h
+#pragma once
+namespace area {
+inline constexpr double pi = 3.14159265358979;
+double rectangle(double a, double b);   // declaration: only the shape
+double circle(double r);
+}
+--- area.cpp
+#include "area.h"
+namespace area {
+double rectangle(double a, double b) { return a * b; }   // definition
+double circle(double r) { return pi * r * r; }
+}</pre><pre class="out">12
+3.14159
+</pre></div>
+<pre class="jcode" tabindex="0"><code><span class="jl">$ g++ -std=c++20 -Wall main.cpp area.cpp -o area</span></code></pre>
+<figure class="draw">
+<svg viewBox="0 0 600 190" role="img" aria-label="Each .cpp is compiled alone"><g fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"><rect x="20" y="15" width="110" height="36" rx="8"/><rect x="20" y="137" width="110" height="36" rx="8"/><rect x="290" y="15" width="90" height="36" rx="8"/><rect x="290" y="137" width="90" height="36" rx="8"/></g><rect x="20" y="76" width="110" height="36" rx="8" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="5 3"/><g fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.6"><rect x="480" y="76" width="100" height="36" rx="8"/></g><g fill="none" stroke="var(--text-2)" stroke-width="1.7"><path d="M130 33H284M130 155H284M380 33C430 33 430 88 474 92M380 155C430 155 430 100 474 96"/><path d="M75 76V57M75 112V131" stroke-dasharray="4 3"/></g><g fill="var(--text-2)"><path d="M284 28l8 5-8 5zM284 150l8 5-8 5zM472 87l9 6-9 5zM70 58l5-8 5 8zM70 130l5 8 5-8z"/></g><g font-family="var(--mono)" font-size="13" text-anchor="middle"><text x="75" y="38">main.cpp</text><text x="75" y="99">area.h</text><text x="75" y="160">area.cpp</text><text x="335" y="38">main.o</text><text x="335" y="160">area.o</text><text x="530" y="99">area</text></g><g font-size="12.500" fill="var(--text-2)" text-anchor="middle"><text x="208" y="25">compile</text><text x="208" y="147">compile</text><text x="118" y="68" text-anchor="start">#include</text><text x="118" y="128" text-anchor="start">#include</text><text x="420" y="99">link</text></g></svg>
+<figcaption>The two compilations do not see each other; only the header is shared.</figcaption>
+</figure>
+<ul><li><code>#include</code> pastes the text of the file into this place. <code>&lt;…&gt;</code> looks in the library, <code>"…"</code> in your own directory first.</li><li><code>#pragma once</code> keeps the same header from entering a <code>.cpp</code> twice. In older code <code>#ifndef AREA_H</code> … <code>#endif</code> does the same.</li><li><code>area.cpp</code> includes its own header, so the compiler notices if declaration and definition disagree.</li></ul>
+<h2 id="what">What goes where?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Into the header (.h)</th><th>Into the source (.cpp)</th></tr></thead><tbody><tr><td>function declarations</td><td>function bodies</td></tr><tr><td>classes with their members</td><td>the longer bodies of methods</td></tr><tr><td><a href="function-templates.en.html">templates</a>, <code>inline</code> and <code>constexpr</code> functions</td><td>helpers used only here (in an unnamed namespace)</td></tr></tbody></table></div>
+<p>Do not write <code>using namespace std;</code> in a header: you would interfere with the names of everybody who includes it.</p>
+<h2 id="link">Linker errors</h2>
+<div data-widget="cpp" data-title="Promised but never written" data-fails><pre>--- main.cpp
+#include &lt;iostream&gt;
+#include "tax.h"
+
+int main() { std::cout &lt;&lt; with_tax(100) &lt;&lt; "\n"; }
+--- tax.h
+#pragma once
+double with_tax(double price);
+--- tax.cpp
+#include "tax.h"
+double with_tax(float price) { return price * 1.2; }</pre><pre class="said">ld: in function `main':
+main.cpp:(.text+0x15): undefined reference to `with_tax(double)'
+collect2: error: ld returned 1 exit status</pre></div>
+<p>Each file is correct on its own: <code>main.cpp</code> trusts the declaration, and <code>tax.cpp</code> defines <strong>another</strong> function, one that takes a <code>float</code>. Only the linker sees that they do not fit. When you meet <code>undefined reference</code>, ask: was the definition written, are the parameters the same, and is that <code>.cpp</code> on the command line?</p>
+<div data-widget="vary" data-title="If the definition is in the header"><pre>--- main.cpp
+#include &lt;iostream&gt;
+#include "twice.h"
+int six();
+
+int main() { std::cout &lt;&lt; twice(5) + six() &lt;&lt; "\n"; }
+--- twice.h
+#pragma once
+⟪int¦inline int⟫ twice(int x) { return 2 * x; }
+--- other.cpp
+#include "twice.h"
+int six() { return twice(3); }</pre><script type="application/json">[{"ok":0,"text":"ld: in function `twice(int)':\nother.cpp:(.text+0x0): multiple definition of `twice(int)'; main.o:main.cpp:(.text+0x0): first defined here\ncollect2: error: ld returned 1 exit status"},{"ok":1,"out":"16\n"}]</script></div>
+<p>Since the header enters two <code>.cpp</code> files, <code>twice</code> is defined twice and the linker says <code>multiple definition</code>. <code>#pragma once</code> does not help; it only looks after repetition inside <em>one</em> <code>.cpp</code>. The <strong>one definition rule</strong> says that everything has one definition in the whole program. <code>inline</code> means “they are all the same, take one”.</p>
+<h2 id="make">The growing program</h2>
+<p>You do not have to compile every file after every change. <code>g++ -c area.cpp</code> makes only <code>area.o</code>, and the <code>.o</code> files that did not change are used again. A tool such as <code>make</code> or CMake decides which to rebuild. For a small project the <code>CMakeLists.txt</code> looks like this:</p>
+<pre class="jcode" tabindex="0"><code><span class="jl">cmake_minimum_required(VERSION 3.20)</span><span class="jl">project(area CXX)</span><span class="jl">set(CMAKE_CXX_STANDARD 20)</span><span class="jl">add_executable(area main.cpp area.cpp)</span><span class="jl">target_compile_options(area PRIVATE -Wall -Wextra)</span></code></pre>
+<p>If a header changes, every <code>.cpp</code> that includes it is compiled again. So put only what is needed into a header. C++20 also brought a successor, <strong>modules</strong> (<code>export module area;</code> … <code>import area;</code>): the interface is no longer pasted as text but compiled once. Support in the tools is still maturing, so this course uses headers.</p>
+<div class="quiz" data-answer="3">
+<p><code>main.cpp</code> compiles, but linking reports <code>undefined reference to `area::circle(double)'</code>. The command was <code>g++ main.cpp -o area</code>. What is wrong?</p>
+<ol>
+<li data-why="Then the compiler would have said “was not declared”."><code>#include "area.h"</code> is missing</li>
+<li data-why="That matters only if the header is included twice."><code>#pragma once</code> is missing</li>
+<li><code>area.cpp</code> is not on the command line</li>
+<li data-why="The linker is looking for <code>circle</code>."><code>pi</code> is not const</li>
+</ol>
+<div class="explain">The declaration was found but not the body: add the file that contains it.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>Two linker errors: (1) <code>undefined reference to 'area(double)'</code>, (2) <code>multiple definition of 'area(double)'</code>. For each, write the two smallest files that cause it and the repair.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">(1) main.cpp: double area(double); int main() { area(1); }</span><span class="jl">    area.cpp: double area(int r) { return 3.14 * r * r; }</span><span class="jl">(2) area.h:   double area(double r) { return 3.14 * r * r; }</span><span class="jl">    main.cpp, util.cpp: #include "area.h"</span></code></pre>
+<p>(1) The declared <code>area(double)</code> has no body; <code>area(int)</code> is a different function. Make the signatures agree. Including the header in <code>area.cpp</code> as well shows such a mismatch early. The same error appears when you forget to name <code>area.cpp</code> on the <code>g++</code> line. (2) The body was copied into two files. Leave only the declaration in the header, or write <code>inline</code>. <code>#pragma once</code> does not help: it prevents the repetition within <em>one</em> file only.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>There is a single <code>main.cpp</code> of 600 lines: a class <code>Matrix</code>, functions that read files, a template and <code>main</code>. How do you split it? What stands in which file, and who includes whom?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<pre class="jcode" tabindex="0"><code><span class="jl">matrix.h     class Matrix { … };            (declarations)</span><span class="jl">matrix.cpp   #include "matrix.h"            bodies</span><span class="jl">input.h      #include "matrix.h"            Matrix read_matrix(std::istream&amp;);</span><span class="jl">input.cpp    #include "input.h", &lt;fstream&gt;  bodies</span><span class="jl">clamp.h      template &lt;typename T&gt; …        with its body</span><span class="jl">main.cpp     #include "input.h", "clamp.h"</span></code></pre>
+<p>The measure: what changes together stays together. A header includes only what it needs itself and should compile on its own. Write no <code>using namespace std;</code> in a header: it infects every file that includes it. The gain: when <code>matrix.cpp</code> changes, only that file is compiled again.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

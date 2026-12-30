@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İşleçleri tanımlamak · C++ ile Programlama</title>
+<meta name="description" content="+, ==, <=>, [] ve << kendi türlerinizde; friend ve explicit.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="operators">
+<main><div class="content">
+
+<h1>İşleçleri yüklemek</h1>
+<p class="lead">Kendi türünüz de <code>+</code>, <code>==</code> ve <code>&lt;&lt;</code> ile çalışabilir. Bunlar özel adlı fonksiyonlardan ibarettir: <code>a + b</code>, <code>operator+(a, b)</code> çağrısıdır. Kural tektir: işleç, okuyanın zaten beklediği şeyi yapsın.</p>
+<div class="callout goals"><ul>
+<li>Aritmetik, karşılaştırma ve çıktı işleçlerini yazmak</li>
+<li>Üye mi, serbest fonksiyon mu olacağına karar vermek</li>
+<li>= default ile <=> kullanmak</li>
+<li>Fonksiyon gibi çağrılan nesne yazmak</li>
+</ul></div>
+<h2 id="fraction">Bir kesir sınıfı</h2>
+<div data-widget="cpp" data-title="1/2 + 1/3"><pre>#include &lt;iostream&gt;
+#include &lt;numeric&gt;
+#include &lt;stdexcept&gt;
+
+class Fraction {
+public:
+  Fraction(int top, int bottom = 1) : top_{top}, bottom_{bottom} {
+    if (bottom_ == 0) throw std::invalid_argument("zero below the line");
+    if (bottom_ &lt; 0) { top_ = -top_; bottom_ = -bottom_; }
+    int g = std::gcd(top_, bottom_);
+    top_ /= g; bottom_ /= g;                       // kural: hep sadeleşmiş
+  }
+  Fraction&amp; operator+=(const Fraction&amp; o) {
+    return *this = {top_ * o.bottom_ + o.top_ * bottom_, bottom_ * o.bottom_};
+  }
+  friend Fraction operator+(Fraction a, const Fraction&amp; b) { return a += b; }
+  friend bool operator==(const Fraction&amp;, const Fraction&amp;) = default;
+  friend std::ostream&amp; operator&lt;&lt;(std::ostream&amp; out, const Fraction&amp; f) {
+    return out &lt;&lt; f.top_ &lt;&lt; "/" &lt;&lt; f.bottom_;
+  }
+private:
+  int top_, bottom_;
+};
+
+int main() {
+  Fraction half{1, 2}, third{1, 3};
+  std::cout &lt;&lt; half + third &lt;&lt; "\n";
+  std::cout &lt;&lt; 1 + half &lt;&lt; "\n";                   // int → Fraction
+  std::cout &lt;&lt; std::boolalpha &lt;&lt; (Fraction{2, 4} == half) &lt;&lt; "\n";
+}</pre><pre class="out">5/6
+3/2
+true
+</pre></div>
+<ul><li>Önce <code>+=</code> yazılır, <code>+</code> onu kullanır. <code>a</code> değerle alındığı için kopya hazırdır.</li><li><code>==</code> üyeleri tek tek karşılaştırır. Bu ancak kesir hep sadeleşmiş tutulduğu için doğrudur; değişmez burada işe yarar.</li><li><code>&lt;&lt;</code> akımı döndürür ki zincir sürebilsin.</li><li>Kurucu <code>explicit</code> değil, çünkü bir tam sayı gerçekten bir kesirdir. <code>1 + half</code> bu yüzden çalışır.</li></ul>
+<h2 id="member">Üye mi, dışarıda mı?</h2>
+<div data-widget="vary" data-title="Solda sayı olunca"><pre>#include &lt;iostream&gt;
+
+struct Money {
+  int cents;
+  Money(int c) : cents{c} {}
+  ⟪Money operator+(Money o) const { return cents + o.cents; }¦friend Money operator+(Money a, Money b) { return a.cents + b.cents; }⟫
+};
+int main() {
+  Money m{250};
+  Money sum = ⟪m + 50¦50 + m⟫;
+  std::cout &lt;&lt; sum.cents &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"300\n"},{"ok":1,"out":"300\n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:10:18: error: no match for ‘operator+’ (operand types are ‘int’ and ‘Money’)\n   10 |   Money sum = 50 + m;\n      |               ~~ ^ ~\n      |               |    |\n      |               int  Money"},{"ok":1,"out":"300\n"}]</script></div>
+<p>Üye olarak yazılınca soldaki işlenen nesnenin kendisi olmalıdır; <code>50 + m</code>'de solda <code>int</code> vardır ve <code>int</code>'in metodu olmaz. Serbest fonksiyonda iki taraf da dönüştürülebilir.</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>İşleç</th><th>Nerede?</th><th>Döndürdüğü</th></tr></thead><tbody><tr><td><code>+ - * /</code></td><td>serbest (gerekiyorsa <code>friend</code>)</td><td>yeni değer</td></tr><tr><td><code>+= -= ++x</code></td><td>üye</td><td><code>*this</code> (<code>T&amp;</code>)</td></tr><tr><td><code>x++</code></td><td>üye, <code>operator++(int)</code></td><td>eski değer</td></tr><tr><td><code>== &lt;=&gt;</code></td><td>serbest ya da <code>= default</code></td><td><code>bool</code>, sıra</td></tr><tr><td><code>&lt;&lt; &gt;&gt;</code></td><td>serbest: solda akım var</td><td>akım (<code>&amp;</code>)</td></tr><tr><td><code>= [ ] ( ) -&gt;</code></td><td>üye olmak zorunda</td><td>duruma göre</td></tr></tbody></table></div>
+<h2 id="compare">Karşılaştırma: tek satır</h2>
+<div data-widget="cpp" data-title="Sürüm numaraları"><pre>#include &lt;algorithm&gt;
+#include &lt;compare&gt;
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+struct Version {
+  int major, minor, patch;
+  auto operator&lt;=&gt;(const Version&amp;) const = default;
+};
+int main() {
+  std::vector&lt;Version&gt; v{{1, 10, 0}, {1, 9, 3}, {1, 9, 12}};
+  std::sort(v.begin(), v.end());
+  for (auto [a, b, c] : v) std::cout &lt;&lt; a &lt;&lt; "." &lt;&lt; b &lt;&lt; "." &lt;&lt; c &lt;&lt; "  ";
+  std::cout &lt;&lt; "\n" &lt;&lt; std::boolalpha &lt;&lt; (Version{2, 0, 0} &gt;= v.back()) &lt;&lt; "\n";
+}</pre><pre class="out">1.9.3  1.9.12  1.10.0  
+true
+</pre></div>
+<p><code>&lt;=&gt;</code> (uzay gemisi) iki değeri bir kez karşılaştırır ve küçük, eşit ya da büyük der. <code>= default</code> üyeleri <strong>yazılış sırasıyla</strong> karşılaştırır ve altı işlecin hepsini (<code>&lt; &lt;= &gt; &gt;= == !=</code>) sağlar. Üyelerin sırası istediğiniz sıra değilse kendiniz yazın: <code>return last &lt;=&gt; o.last;</code>.</p>
+<h2 id="call">[ ] ve ( )</h2>
+<div data-widget="cpp" data-title="Tablo ve çağrılan nesne"><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+class Grid {
+public:
+  Grid(int rows, int cols) : cols_{cols}, data_(rows * cols) {}
+  int&amp; operator()(int r, int c) { return data_[r * cols_ + c]; }
+  int operator()(int r, int c) const { return data_[r * cols_ + c]; }
+private:
+  int cols_;
+  std::vector&lt;int&gt; data_;
+};
+struct Above {              // ayarını hatırlayan fonksiyon
+  int limit;
+  bool operator()(int x) const { return x &gt; limit; }
+};
+int main() {
+  Grid g(2, 3);
+  g(1, 2) = 7;
+  std::cout &lt;&lt; g(1, 2) &lt;&lt; g(0, 0) &lt;&lt; "\n";
+  Above over50{50};
+  std::cout &lt;&lt; over50(60) &lt;&lt; over50(40) &lt;&lt; "\n";
+}</pre><pre class="out">70
+10
+</pre></div>
+<p>İlk sürüm <code>int&amp;</code> döndürdüğü için soluna atama yapılabilir; ikincisi <code>const</code> tablolar içindir. <code>Above</code> gibi <code>( )</code>'li nesnelere <em>fonksiyon nesnesi</em> denir. <a href="lambdas.html">Lambdalar</a> bunun kısa yazılışıdır.</p>
+<div class="quiz" data-answer="1">
+<p><code>struct Card { int suit; int rank; auto operator&lt;=&gt;(const Card&amp;) const = default; };</code> ile <code>Card{1, 9} &lt; Card{2, 3}</code> nedir?</p>
+<ol>
+<li><code>true</code></li>
+<li data-why="Önce <code>rank</code> karşılaştırılsaydı öyle olurdu."><code>false</code></li>
+<li data-why="<code>&amp;lt;=&amp;gt;</code> bütün karşılaştırmaları sağlar.">derlenmez</li>
+<li data-why="Sıra kesindir: üyelerin yazılış sırası.">belirsiz</li>
+</ol>
+<div class="explain">İlk üye <code>suit</code>: 1 &lt; 2 olduğu için karar orada verilir.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Süreyi saniye olarak tutan bir <code>Duration</code> için <code>+</code>, <code>+=</code>, <code>&lt;=&gt;</code> ve <code>&lt;&lt;</code> yazın. Hangileri üye, hangileri serbest fonksiyon olmalı? <code>90 + d</code> çalışmalı mı?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Duration"><pre>#include &lt;compare&gt;
+#include &lt;iostream&gt;
+
+class Duration {
+public:
+  explicit Duration(int seconds) : s_{seconds} {}
+  Duration&amp; operator+=(Duration o) { s_ += o.s_; return *this; }
+  auto operator&lt;=&gt;(const Duration&amp;) const = default;
+  friend Duration operator+(Duration a, Duration b) { return a += b; }
+  friend std::ostream&amp; operator&lt;&lt;(std::ostream&amp; o, Duration d) {
+    return o &lt;&lt; d.s_ / 60 &lt;&lt; "m" &lt;&lt; d.s_ % 60 &lt;&lt; "s";
+  }
+private:
+  int s_;
+};
+int main() {
+  Duration a{100}, b{50};
+  a += b;
+  std::cout &lt;&lt; a + b &lt;&lt; " " &lt;&lt; (b &lt; a) &lt;&lt; "\n";
+}</pre><pre class="out">3m20s 1
+</pre></div>
+<p><code>+=</code> sol tarafı değiştirir: üye. <code>+</code> iki tarafa eşit davranır: serbest (<code>friend</code>), <code>+=</code> üstünden bir satır. <code>&lt;&lt;</code>'nin sol tarafı <code>ostream</code>'dir, bizim sınıfımız değil: serbest olmak zorunda.</p>
+<p><code>90 + d</code>, kurucu <code>explicit</code> olduğu için derlenmez. Bu iyidir: 90 saniye mi, dakika mı? Okuyan bilemez; <code>Duration{90} + d</code> yazdırmak doğru karardır.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>Bir arkadaşınız <code>Matrix</code> için <code>a * b</code>'yi eleman eleman çarpma, <code>Playlist</code> için <code>p + song</code>'u şarkı ekleme, <code>Logger</code> için <code>log - "text"</code>'i yazma olarak tanımlamış. Üçünü değerlendirin.</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p>Ölçü: okuyan, sınıfın belgesine bakmadan anlamı doğru tahmin eder mi?</p>
+<ul><li><strong>Matris:</strong> tehlikeli. Matematikte \(AB\) satır sütun çarpımıdır; okuyan yanılır ve hata sessiz kalır. Eleman eleman çarpma için <code>hadamard(a, b)</code>.</li><li><strong>Liste:</strong> tartışılır. <code>std::string</code>'deki <code>+</code>'a benzer; ama <code>+</code> yeni bir liste mi verir, <code>p</code>'yi mi değiştirir? <code>p.add(song)</code> soruyu ortadan kaldırır.</li><li><strong>Kayıt:</strong> kötü. <code>-</code>'nin çıkarma ile ilgisi yok; <code>log.write("text")</code> ya da alışılmış <code>&lt;&lt;</code>.</li></ul>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

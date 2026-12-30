@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nesnelerin ömrü · C++ ile Programlama</title>
+<meta name="description" content="Kurucu ile yıkıcının sırası, yığın ile heap, geçici nesneler, RAII.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="lifetime">
+<main><div class="content">
+
+<h1>Ömür, yıkıcı ve RAII</h1>
+<p class="lead">C++'ta her nesnenin ne zaman yok olacağı bellidir ve o anda sizin yazdığınız bir fonksiyon çalışır: <strong>yıkıcı</strong>. Dosya kapatmak, kilit bırakmak, bellek geri vermek oraya yazılır ve bir daha unutulamaz. Dilin en önemli fikri budur.</p>
+<div class="callout goals"><ul>
+<li>Nesnelerin doğma ve ölme sırasını bulmak</li>
+<li>Yığın ile heap'i karşılaştırmak</li>
+<li>new ve delete'in getirdiği üç hatayı tanımak</li>
+<li>Bir kaynağı RAII ile yönetmek</li>
+</ul></div>
+<h2 id="order">Doğum ve ölüm sırası</h2>
+<div data-widget="cpp" data-title="Kim ne zaman gider?" data-steps data-open="steps" data-predict="8"><pre>#include &lt;iostream&gt;
+
+struct Noisy {
+  char name;
+  Noisy(char c) : name{c} { std::cout &lt;&lt; "+" &lt;&lt; name &lt;&lt; "\n"; }
+  ~Noisy() { std::cout &lt;&lt; "-" &lt;&lt; name &lt;&lt; "\n"; }
+};
+void work() {
+  Noisy c{'c'};
+}
+int main() {
+  Noisy a{'a'};
+  {
+    Noisy b{'b'};
+    work();
+  }
+  Noisy d{'d'};
+}</pre><pre class="out">+a
++b
++c
+-c
+-b
++d
+-d
+-a
+</pre><pre class="key" hidden>506e0cb2b1f2</pre></div>
+<ul><li>Yerel nesne, kapsamının <code>&#125;</code>'sinde ölür.</li><li>Aynı kapsamdakiler <strong>doğuşun ters sırasıyla</strong> ölür; sonra gelen öncekini kullanıyor olabilir.</li><li>Bir nesnenin üyeleri onunla birlikte ölür: önce yıkıcının gövdesi çalışır, sonra üyeler ters sırayla gider.</li><li><code>static</code> ve dışarıda tanımlı nesneler program biterken, <em>geçici nesneler</em> içinde doğdukları deyimin sonunda ölür.</li></ul>
+<h2 id="heap">Heap: ömrü siz belirlersiniz</h2>
+<div data-widget="cpp" data-title="Fonksiyondan uzun yaşayan nesne" data-steps><pre>#include &lt;iostream&gt;
+
+int* make(int n) {
+  int* a = new int[n];           // heap'te n tane
+  for (int i = 0; i &lt; n; ++i) a[i] = i * i;
+  return a;                      // a ölür, blok kalır
+}
+int main() {
+  int* squares = make(4);
+  std::cout &lt;&lt; squares[3] &lt;&lt; "\n";
+  delete[] squares;              // new[] ile alınan delete[] ile verilir
+}</pre><pre class="out">9
+</pre><pre class="key" hidden>d79561651dbe</pre></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Yığın</th><th>Heap</th></tr></thead><tbody><tr><td>Ömür</td><td>kapsam bitince biter</td><td><code>delete</code>'e kadar</td></tr><tr><td>Hız</td><td>neredeyse bedava</td><td>uygun boş yer aramak gerekir</td></tr><tr><td>Boyut</td><td>birkaç MB, derlerken belli</td><td>belleğin izin verdiği kadar</td></tr></tbody></table></div>
+<p>Çıplak <code>new</code> üç hataya kapı açar: unutmak (<strong>sızıntı</strong>), iki kez silmek ve sildikten sonra kullanmak. Aradaki bir <code>return</code> ya da istisna <code>delete</code>'i atlayabilir. Bu yüzden günlük kodda <code>new</code> ve <code>delete</code> yazmayız; <code>vector</code>, <code>string</code> ve <a href="smart-pointers.html">akıllı işaretçiler</a> bunu bizim için yapar.</p>
+<div data-widget="vary" data-title="Bir satır eksik, bir satır fazla" data-flags="-fsanitize=address -g"><pre>#include &lt;iostream&gt;
+
+int main() {
+  int* p = new int{5};
+  std::cout &lt;&lt; *p &lt;&lt; "\n";
+  ⟪delete p;¦¦delete p; delete p;¦delete[] p;⟫
+}</pre><script type="application/json">[{"ok":1,"out":"5\n"},{"ok":1,"out":"","err":"ERROR: LeakSanitizer: detected memory leaks\nDirect leak of 4 byte(s) in 1 object(s) allocated from:\n    #1 0x… in main main.cpp:4","code":1},{"ok":1,"out":"","err":"ERROR: AddressSanitizer: attempting double-free on 0x… in thread T0:\n    #1 0x… in main main.cpp:6\n0x… is located 0 bytes inside of 4-byte region [0x…,0x…)\nfreed by thread T0 here:\n    #1 0x… in main main.cpp:6\npreviously allocated by thread T0 here:\n    #1 0x… in main main.cpp:4","code":1},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:12: warning: ‘void operator delete [](void*)’ called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]\n    6 |   delete[] p;\n      |            ^\nmain.cpp:4:21: note: returned from ‘void* operator new(std::size_t)’\n    4 |   int* p = new int{5};\n      |                     ^","out":"","err":"ERROR: AddressSanitizer: alloc-dealloc-mismatch (operator new vs operator delete []) on 0x…\n    #1 0x… in main main.cpp:6\n0x… is located 0 bytes inside of 4-byte region [0x…,0x…)\nallocated by thread T0 here:\n    #1 0x… in main main.cpp:4","code":1}]</script></div>
+<h2 id="raii">RAII: kaynak nesneye bağlıdır</h2>
+<div data-widget="cpp" data-title="Kendini kapatan dosya"><pre>#include &lt;cstdio&gt;
+#include &lt;iostream&gt;
+#include &lt;stdexcept&gt;
+
+class File {
+public:
+  File(const char* name, const char* mode) : f_{std::fopen(name, mode)} {
+    if (!f_) throw std::runtime_error("cannot open");
+  }
+  ~File() { std::fclose(f_); std::cout &lt;&lt; "closed\n"; }
+  File(const File&amp;) = delete;               // iki sahip olmasın
+  File&amp; operator=(const File&amp;) = delete;
+  void write(const char* s) { std::fputs(s, f_); }
+private:
+  std::FILE* f_;
+};
+void save(int n) {
+  File out("notes.txt", "w");
+  out.write("first line\n");
+  if (n &lt; 0) throw std::invalid_argument("negative");
+  out.write("second line\n");
+}
+int main() {
+  save(1);
+  try {
+    save(-1);
+  } catch (const std::exception&amp; e) {
+    std::cout &lt;&lt; e.what() &lt;&lt; "\n";
+  }
+}</pre><pre class="out">closed
+closed
+negative
+</pre></div>
+<p>RAII, “kaynağı alan kurucudur, bırakan yıkıcıdır” demektir. <code>save</code> olağan yoldan da bitse, istisnayla da bitse dosya kapanır; <code>save</code>'in içinde bunun için tek satır yoktur. Standart kütüphane bu kalıpla doludur:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Kaynak</th><th>Sınıf</th></tr></thead><tbody><tr><td>bellek</td><td><code>std::vector</code>, <code>std::string</code>, <code>std::unique_ptr</code></td></tr><tr><td>dosya</td><td><a href="files.html"><code>std::ifstream</code>, <code>std::ofstream</code></a></td></tr><tr><td>kilit</td><td><a href="threads.html"><code>std::lock_guard</code>, <code>std::scoped_lock</code></a></td></tr><tr><td>iş parçacığı</td><td><a href="threads.html"><code>std::jthread</code></a></td></tr></tbody></table></div>
+<p>Yukarıdaki <code>File</code> sınıfını kopyalamayı yasakladık. Yasaklamasaydık iki nesne aynı dosyayı iki kez kapatırdı. <a href="copying.html">Bir sonraki konu</a> tam olarak bunun üzerine.</p>
+<div class="quiz" data-answer="4">
+<p>Bir fonksiyonda sırayla <code>std::ofstream log("a.txt");</code>, <code>int* p = new int[100];</code> ve istisna fırlatan <code>check();</code> var. <code>delete[] p;</code> en sonda. İstisna çıkınca ne olur?</p>
+<ol>
+<li data-why="<code>log</code> yerel bir nesnedir; yıkıcısı çalışır.">İkisi de sızar</li>
+<li data-why="<code>p</code>'nin yıkıcısı yalnız işaretçiyi yok eder, bloğu silmez.">İkisi de düzgün bırakılır</li>
+<li data-why="Tam tersi.">Bellek geri verilir, dosya açık kalır</li>
+<li>Dosya kapanır, 400 bayt sızar</li>
+</ol>
+<div class="explain">RAII nesnesi kendini temizler, çıplak <code>new</code> temizlemez. Çare: <code>std::vector&lt;int&gt; p(100);</code>.</div>
+</div>
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Fonksiyonda üç çıkış var ve biri sızdırıyor. Bulun; sonra fonksiyonu <code>delete</code> yazmadan yeniden yazın ve neden artık unutulamayacağını söyleyin.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">int</i> <i class="j-m">count_lines</i>(<i class="j-k">const</i> <i class="j-t">char</i>* name) {</span><span class="jl">  <i class="j-t">char</i>* buffer = <i class="j-k">new</i> <i class="j-t">char</i>[<i class="j-n">4096</i>];</span><span class="jl">  std::<i class="j-t">ifstream</i> <i class="j-m">in</i>(name);</span><span class="jl">  <i class="j-k">if</i> (!in) <i class="j-k">return</i> -<i class="j-n">1</i>;</span><span class="jl">  <i class="j-t">int</i> n = <i class="j-n">0</i>;</span><span class="jl">  <i class="j-k">while</i> (in.<i class="j-m">getline</i>(buffer, <i class="j-n">4096</i>)) ++n;</span><span class="jl">  <i class="j-k">if</i> (n == <i class="j-n">0</i>) { <i class="j-k">delete</i>[] buffer; <i class="j-k">return</i> <i class="j-n">0</i>; }</span><span class="jl">  <i class="j-k">delete</i>[] buffer;</span><span class="jl">  <i class="j-k">return</i> n;</span><span class="jl">}</span></code></pre>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<p><code>return -1</code> yolu 4096 bayt sızdırır. Bir istisna çıksaydı dördüncü bir yol daha olurdu.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">int</i> <i class="j-m">count_lines</i>(<i class="j-k">const</i> std::<i class="j-t">string</i>&amp; name) {</span><span class="jl">  std::<i class="j-t">ifstream</i> <i class="j-m">in</i>(name);</span><span class="jl">  <i class="j-k">if</i> (!in) <i class="j-k">return</i> -<i class="j-n">1</i>;</span><span class="jl">  <i class="j-t">int</i> n = <i class="j-n">0</i>;</span><span class="jl">  <i class="j-k">for</i> (std::<i class="j-t">string</i> line; std::<i class="j-m">getline</i>(in, line);) ++n;</span><span class="jl">  <i class="j-k">return</i> n;</span><span class="jl">}</span></code></pre>
+<p>Belleğin sahibi artık yerel bir <code>std::string</code>. Yıkıcı her çıkışta, istisnada da çalışır; yazılmayan şey unutulamaz. 4096 karakterden uzun satırlar da artık doğru sayılıyor.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Kapsam ne kadar sürdüyse onu yazan bir <code>Timer</code> yazın: kurucu saati tutar, yıkıcı farkı basar. Kullanırken neden <code>Timer t{"sort"};</code> yazmalı, <code>Timer{"sort"};</code> yazmamalısınız?</p>
+<details class="disclosure"><summary>Çözüm</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Kapsam ölçer"><pre>#include &lt;chrono&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+class Timer {
+public:
+  explicit Timer(std::string name) : name_{std::move(name)} {}
+  ~Timer() {
+    std::chrono::duration&lt;double&gt; d = std::chrono::steady_clock::now() - start_;
+    std::cout &lt;&lt; name_ &lt;&lt; (d.count() &lt; 1 ? ": under a second\n" : ": slow\n");
+  }
+  Timer(const Timer&amp;) = delete;
+private:
+  std::string name_;
+  std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now();
+};
+int main() {
+  Timer t{"whole"};
+  {
+    Timer u{"inner"};
+  }
+  std::cout &lt;&lt; "after inner\n";
+}</pre><pre class="out">inner: under a second
+after inner
+whole: under a second
+</pre></div>
+<p>Adsız nesne o deyimin sonunda, yani noktalı virgülde yıkılır: ölçülen süre sıfırdır. Ad vermek ömrü kapsamın sonuna uzatır. Aynı hata <code>std::scoped_lock{m};</code>'de de yapılır.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

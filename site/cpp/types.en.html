@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Types and variables · Programming in C++</title>
+<meta name="description" content="Integers and floating point, initialisation, auto, const, limits and rounding.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="types">
+<main><div class="content">
+
+<h1>Types and variables</h1>
+<p class="lead">The type of a variable decides two things: how many bytes it takes in memory and how those bytes are read. Knowing a type means knowing its limits: an <code>int</code> ends a little above two billion, and a <code>double</code> cannot hold 0.1 exactly.</p>
+<div class="callout goals"><ul>
+<li>name the basic types, their sizes and limits</li>
+<li>initialise with { } and say why it is safer</li>
+<li>use auto and const</li>
+<li>explain why floating-point results are not exact</li>
+</ul></div>
+<h2 id="list">The basic types</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Type</th><th>Size*</th><th>What does it hold?</th><th>Written as</th></tr></thead><tbody><tr><td><code>int</code></td><td>4</td><td>−2,147,483,648 … 2,147,483,647</td><td><code>42</code>, <code>1'000'000</code>, <code>0xff</code></td></tr><tr><td><code>long long</code></td><td>8</td><td>about ±9.2 · 10¹⁸</td><td><code>42LL</code></td></tr><tr><td><code>unsigned</code></td><td>4</td><td>0 … 4 294 967 295</td><td><code>42u</code></td></tr><tr><td><code>std::size_t</code></td><td>8</td><td>sizes and positions, never negative</td><td><code>42uz</code> (C++23)</td></tr><tr><td><code>double</code></td><td>8</td><td>floating point, 15–16 significant digits</td><td><code>3.14</code>, <code>6e23</code></td></tr><tr><td><code>float</code></td><td>4</td><td>floating point, 6–7 digits</td><td><code>3.14f</code></td></tr><tr><td><code>bool</code></td><td>1</td><td>true or false</td><td><code>true</code></td></tr><tr><td><code>char</code></td><td>1</td><td>one byte, usually the code of a letter</td><td><code>'A'</code>, <code>'\n'</code></td></tr></tbody></table></div>
+<p class="small">* In bytes on today's 64-bit computers. The language only gives minimum sizes. If the size matters, use names such as <code>std::int32_t</code> and <code>std::uint8_t</code> from <code>&lt;cstdint&gt;</code>.</p>
+<div data-widget="cpp" data-title="Sizes and limits"><pre>#include &lt;iostream&gt;
+#include &lt;limits&gt;
+
+int main() {
+  std::cout &lt;&lt; "int:       " &lt;&lt; sizeof(int) &lt;&lt; " bytes, max "
+            &lt;&lt; std::numeric_limits&lt;int&gt;::max() &lt;&lt; "\n";
+  std::cout &lt;&lt; "long long: " &lt;&lt; sizeof(long long) &lt;&lt; " bytes, max "
+            &lt;&lt; std::numeric_limits&lt;long long&gt;::max() &lt;&lt; "\n";
+  std::cout &lt;&lt; "double:    " &lt;&lt; sizeof(double) &lt;&lt; " bytes, digits "
+            &lt;&lt; std::numeric_limits&lt;double&gt;::digits10 &lt;&lt; "\n";
+  std::cout &lt;&lt; "char 'A':  " &lt;&lt; 'A' &lt;&lt; " = " &lt;&lt; int{'A'} &lt;&lt; "\n";
+}</pre><pre class="out">int:       4 bytes, max 2147483647
+long long: 8 bytes, max 9223372036854775807
+double:    8 bytes, digits 15
+char 'A':  A = 65
+</pre></div>
+<h2 id="init">Initialisation</h2>
+<div data-widget="vary" data-title="Three ways to initialise"><pre>#include &lt;iostream&gt;
+
+int main() {
+  int n⟪{7.9}¦ = 7.9¦(7.9)¦{7}¦{}¦⟫;
+  std::cout &lt;&lt; n &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:4:9: error: narrowing conversion of ‘7.9000000000000004e+0’ from ‘double’ to ‘int’ [-Wnarrowing]\n    4 |   int n{7.9};\n      |         ^~~"},{"ok":1,"out":"7\n"},{"ok":1,"out":"7\n"},{"ok":1,"out":"7\n"},{"ok":1,"out":"0\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:5:21: warning: ‘n’ is used uninitialized [-Wuninitialized]\n    5 |   std::cout \u003c\u003c n \u003c\u003c \"\\n\";\n      |                     ^~~~\nmain.cpp:4:7: note: ‘n’ was declared here\n    4 |   int n;\n      |       ^","out":"32767\n"}]</script></div>
+<ul><li><code>int n{7.9};</code> does not compile: braces forbid a conversion that loses the value (<em>narrowing</em>).</li><li><code>int n = 7.9;</code> compiles and silently becomes 7.</li><li><code>int n{};</code> starts at zero.</li><li><code>int n;</code> gives no value at all. A local variable then holds whatever bytes were there, and reading it is <a href="pitfalls.en.html">undefined behaviour</a>. Initialise a variable where you define it.</li></ul>
+<h2 id="auto">auto and const</h2>
+<p><code>auto</code> works out the type from the value it starts with. The type is still fixed at compile time; you just do not write it. <code>const</code> is the promise “this value will not change again”, and the compiler makes you keep it.</p>
+<div data-widget="cpp" data-title="What does auto choose?" data-predict="4"><pre>#include &lt;iostream&gt;
+
+int main() {
+  auto a = 7 / 2;        // int / int
+  auto b = 7 / 2.0;      // int / double
+  auto c = 'x';          // char
+  const auto d = a + 1;  // const int
+  std::cout &lt;&lt; a &lt;&lt; "\n" &lt;&lt; b &lt;&lt; "\n" &lt;&lt; c &lt;&lt; "\n" &lt;&lt; d &lt;&lt; "\n";
+}</pre><pre class="out">3
+3.5
+x
+4
+</pre></div>
+<p>When should you use <code>auto</code>? When the type is already visible on the right, or long and unimportant. If the reader needs to know the type, write it. The rule for <code>const</code> is shorter: put it on everything that will not change. The reader learns the value once and can stop watching it.</p>
+<h2 id="overflow">The end of the integers</h2>
+<div data-widget="number" data-value="300" data-type="std::uint8_t"></div>
+<p>Unsigned types start again at the bottom, and that is defined: for <code>std::uint8_t</code>, 255 + 1 = 0. For signed types (<code>int</code>) overflow is <strong>undefined behaviour</strong>: the compiler assumes that it never happens, and the program may behave in unexpected ways. If a sum may pass two billion, use <code>long long</code>.</p>
+<h2 id="float">Floating-point numbers are approximate</h2>
+<div data-widget="floating" data-value="0.1"></div>
+<div data-widget="cpp" data-title="0.1 + 0.2"><pre>#include &lt;cmath&gt;
+#include &lt;iomanip&gt;
+#include &lt;iostream&gt;
+
+int main() {
+  double sum = 0.1 + 0.2;
+  std::cout &lt;&lt; sum &lt;&lt; "\n" &lt;&lt; std::setprecision(17) &lt;&lt; sum &lt;&lt; "\n";
+  std::cout &lt;&lt; std::boolalpha &lt;&lt; (sum == 0.3) &lt;&lt; "\n"
+            &lt;&lt; (std::abs(sum - 0.3) &lt; 1e-9) &lt;&lt; "\n";
+}</pre><pre class="out">0.3
+0.30000000000000004
+false
+true
+</pre></div>
+<p>A <code>double</code> stores a binary fraction. Just as 1/3 never ends in the decimal system, 1/10 never ends in binary, and what is stored is another number very close to 0.1. So do not compare floating-point numbers with <code>==</code>; ask whether the difference is small. Keep things that must be exact, such as money, as whole cents in an integer.</p>
+<div class="quiz" data-answer="2">
+<p>Which type would you use for the number of people on Earth (about 8.2 billion)?</p>
+<ol>
+<li data-why="It ends at 2.1 billion."><code>int</code></li>
+<li><code>long long</code></li>
+<li data-why="It keeps only 6–7 digits: adding one person changes nothing."><code>float</code></li>
+<li data-why="It ends at 4.3 billion."><code>unsigned</code></li>
+</ol>
+<div class="explain">Counting calls for an integer, and <code>long long</code> is the first whose limit lies above 4.3 billion.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A program counts milliseconds in a 32-bit <code>int</code>. After how many days does it overflow? How long does an <code>unsigned</code> last? Which type would you choose?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>A day has \(86\,400\,000\) ms. <code>int</code>: \((2^{31} - 1)/86\,400\,000 \approx 24.9\) days; <code>unsigned</code>: twice as long, \(\approx 49.7\) days.</p>
+<p>Both are too short for a server. A <code>std::int64_t</code> lasts about 292 million years; for times <a href="files.en.html#chrono"><code>std::chrono</code></a> is better still, because it carries its unit in the type. Besides, overflow of an <code>int</code> is undefined behaviour, while an <code>unsigned</code> silently returns to 0.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p><code>0.1 + 0.2 == 0.3</code> gives false and <code>0.5 + 0.25 == 0.75</code> true. Why? In which type do you store amounts of money?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>A <code>double</code> stores a number as \(m \cdot 2^e\). 0.5, 0.25 and 0.75 are sums of powers of two and stored exactly. 0.1, 0.2 and 0.3 have endlessly many binary digits; each is rounded on its own and the errors do not match.</p>
+<p>For money use an integer that counts cents (<code>long long</code>). When you compare floating-point results, leave some room, as in <code>std::abs(a - b) &lt; 1e-9</code>, instead of testing for equality.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The life of objects · Programming in C++</title>
+<meta name="description" content="The order of constructors and destructors, stack and heap, temporaries, RAII.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="lifetime">
+<main><div class="content">
+
+<h1>Lifetime, destructors and RAII</h1>
+<p class="lead">In C++ it is certain when each object will be gone, and at that moment a function you wrote runs: the <strong>destructor</strong>. Closing a file, releasing a lock and giving memory back go there and can no longer be forgotten. This is the most important idea of the language.</p>
+<div class="callout goals"><ul>
+<li>find the order in which objects are born and die</li>
+<li>compare the stack and the heap</li>
+<li>recognise the three mistakes new and delete bring</li>
+<li>manage a resource with RAII</li>
+</ul></div>
+<h2 id="order">The order of birth and death</h2>
+<div data-widget="cpp" data-title="Who goes when?" data-steps data-open="steps" data-predict="8"><pre>#include &lt;iostream&gt;
+
+struct Noisy {
+  char name;
+  Noisy(char c) : name{c} { std::cout &lt;&lt; "+" &lt;&lt; name &lt;&lt; "\n"; }
+  ~Noisy() { std::cout &lt;&lt; "-" &lt;&lt; name &lt;&lt; "\n"; }
+};
+void work() {
+  Noisy c{'c'};
+}
+int main() {
+  Noisy a{'a'};
+  {
+    Noisy b{'b'};
+    work();
+  }
+  Noisy d{'d'};
+}</pre><pre class="out">+a
++b
++c
+-c
+-b
++d
+-d
+-a
+</pre><pre class="key" hidden>506e0cb2b1f2</pre></div>
+<ul><li>A local object dies at the <code>&#125;</code> of its scope.</li><li>Objects in the same scope die in the <strong>reverse order of their birth</strong>; a later one may be using an earlier one.</li><li>The members of an object die with it: first the body of the destructor runs, then the members go in reverse order.</li><li><code>static</code> objects and those outside functions die when the program ends, <em>temporaries</em> at the end of the statement they were born in.</li></ul>
+<h2 id="heap">The heap: you decide the lifetime</h2>
+<div data-widget="cpp" data-title="An object that outlives its function" data-steps><pre>#include &lt;iostream&gt;
+
+int* make(int n) {
+  int* a = new int[n];           // n of them on the heap
+  for (int i = 0; i &lt; n; ++i) a[i] = i * i;
+  return a;                      // a dies, the block stays
+}
+int main() {
+  int* squares = make(4);
+  std::cout &lt;&lt; squares[3] &lt;&lt; "\n";
+  delete[] squares;              // what came from new[] goes back with delete[]
+}</pre><pre class="out">9
+</pre><pre class="key" hidden>d79561651dbe</pre></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Stack</th><th>Heap</th></tr></thead><tbody><tr><td>Lifetime</td><td>ends with the scope</td><td>until <code>delete</code></td></tr><tr><td>Speed</td><td>almost free</td><td>a free place has to be found</td></tr><tr><td>Size</td><td>a few MB, known at compile time</td><td>as much as memory allows</td></tr></tbody></table></div>
+<p>A bare <code>new</code> opens the door to three mistakes: forgetting (a <strong>leak</strong>), deleting twice and using after deleting. A <code>return</code> or an exception in between can skip the <code>delete</code>. So in everyday code we write neither <code>new</code> nor <code>delete</code>; <code>vector</code>, <code>string</code> and <a href="smart-pointers.en.html">smart pointers</a> do it for us.</p>
+<div data-widget="vary" data-title="One line too few, one too many" data-flags="-fsanitize=address -g"><pre>#include &lt;iostream&gt;
+
+int main() {
+  int* p = new int{5};
+  std::cout &lt;&lt; *p &lt;&lt; "\n";
+  ⟪delete p;¦¦delete p; delete p;¦delete[] p;⟫
+}</pre><script type="application/json">[{"ok":1,"out":"5\n"},{"ok":1,"out":"","err":"ERROR: LeakSanitizer: detected memory leaks\nDirect leak of 4 byte(s) in 1 object(s) allocated from:\n    #1 0x… in main main.cpp:4","code":1},{"ok":1,"out":"","err":"ERROR: AddressSanitizer: attempting double-free on 0x… in thread T0:\n    #1 0x… in main main.cpp:6\n0x… is located 0 bytes inside of 4-byte region [0x…,0x…)\nfreed by thread T0 here:\n    #1 0x… in main main.cpp:6\npreviously allocated by thread T0 here:\n    #1 0x… in main main.cpp:4","code":1},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:12: warning: ‘void operator delete [](void*)’ called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]\n    6 |   delete[] p;\n      |            ^\nmain.cpp:4:21: note: returned from ‘void* operator new(std::size_t)’\n    4 |   int* p = new int{5};\n      |                     ^","out":"","err":"ERROR: AddressSanitizer: alloc-dealloc-mismatch (operator new vs operator delete []) on 0x…\n    #1 0x… in main main.cpp:6\n0x… is located 0 bytes inside of 4-byte region [0x…,0x…)\nallocated by thread T0 here:\n    #1 0x… in main main.cpp:4","code":1}]</script></div>
+<h2 id="raii">RAII: the resource belongs to an object</h2>
+<div data-widget="cpp" data-title="A file that closes itself"><pre>#include &lt;cstdio&gt;
+#include &lt;iostream&gt;
+#include &lt;stdexcept&gt;
+
+class File {
+public:
+  File(const char* name, const char* mode) : f_{std::fopen(name, mode)} {
+    if (!f_) throw std::runtime_error("cannot open");
+  }
+  ~File() { std::fclose(f_); std::cout &lt;&lt; "closed\n"; }
+  File(const File&amp;) = delete;               // no two owners
+  File&amp; operator=(const File&amp;) = delete;
+  void write(const char* s) { std::fputs(s, f_); }
+private:
+  std::FILE* f_;
+};
+void save(int n) {
+  File out("notes.txt", "w");
+  out.write("first line\n");
+  if (n &lt; 0) throw std::invalid_argument("negative");
+  out.write("second line\n");
+}
+int main() {
+  save(1);
+  try {
+    save(-1);
+  } catch (const std::exception&amp; e) {
+    std::cout &lt;&lt; e.what() &lt;&lt; "\n";
+  }
+}</pre><pre class="out">closed
+closed
+negative
+</pre></div>
+<p>RAII means “the constructor acquires the resource, the destructor releases it”. Whether <code>save</code> ends normally or by an exception, the file is closed, and there is not one line about it inside <code>save</code>. The standard library is full of this pattern:</p>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Resource</th><th>Class</th></tr></thead><tbody><tr><td>memory</td><td><code>std::vector</code>, <code>std::string</code>, <code>std::unique_ptr</code></td></tr><tr><td>a file</td><td><a href="files.en.html"><code>std::ifstream</code>, <code>std::ofstream</code></a></td></tr><tr><td>a lock</td><td><a href="threads.en.html"><code>std::lock_guard</code>, <code>std::scoped_lock</code></a></td></tr><tr><td>a thread</td><td><a href="threads.en.html"><code>std::jthread</code></a></td></tr></tbody></table></div>
+<p>We forbade copying the class <code>File</code> above. Otherwise two objects would close the same file twice. <a href="copying.en.html">The next topic</a> is exactly about that.</p>
+<div class="quiz" data-answer="4">
+<p>A function contains, in this order, <code>std::ofstream log("a.txt");</code>, <code>int* p = new int[100];</code> and <code>check();</code>, which throws. <code>delete[] p;</code> stands at the end. What happens on the exception?</p>
+<ol>
+<li data-why="<code>log</code> is a local object; its destructor runs.">Both leak</li>
+<li data-why="When <code>p</code> goes, only the pointer goes; nothing deletes the block.">Both are released properly</li>
+<li data-why="The other way round.">The memory is returned, the file stays open</li>
+<li>The file is closed, 400 bytes leak</li>
+</ol>
+<div class="explain">The RAII object cleans up after itself, the bare <code>new</code> does not. The cure: <code>std::vector&lt;int&gt; p(100);</code>.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>The function has three ways out and one of them leaks. Find it; then rewrite the function without a <code>delete</code> and say why it can no longer be forgotten.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">int</i> <i class="j-m">count_lines</i>(<i class="j-k">const</i> <i class="j-t">char</i>* name) {</span><span class="jl">  <i class="j-t">char</i>* buffer = <i class="j-k">new</i> <i class="j-t">char</i>[<i class="j-n">4096</i>];</span><span class="jl">  std::<i class="j-t">ifstream</i> <i class="j-m">in</i>(name);</span><span class="jl">  <i class="j-k">if</i> (!in) <i class="j-k">return</i> -<i class="j-n">1</i>;</span><span class="jl">  <i class="j-t">int</i> n = <i class="j-n">0</i>;</span><span class="jl">  <i class="j-k">while</i> (in.<i class="j-m">getline</i>(buffer, <i class="j-n">4096</i>)) ++n;</span><span class="jl">  <i class="j-k">if</i> (n == <i class="j-n">0</i>) { <i class="j-k">delete</i>[] buffer; <i class="j-k">return</i> <i class="j-n">0</i>; }</span><span class="jl">  <i class="j-k">delete</i>[] buffer;</span><span class="jl">  <i class="j-k">return</i> n;</span><span class="jl">}</span></code></pre>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>The path with <code>return -1</code> leaks 4096 bytes. If an exception were thrown, there would be a fourth way out.</p>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-t">int</i> <i class="j-m">count_lines</i>(<i class="j-k">const</i> std::<i class="j-t">string</i>&amp; name) {</span><span class="jl">  std::<i class="j-t">ifstream</i> <i class="j-m">in</i>(name);</span><span class="jl">  <i class="j-k">if</i> (!in) <i class="j-k">return</i> -<i class="j-n">1</i>;</span><span class="jl">  <i class="j-t">int</i> n = <i class="j-n">0</i>;</span><span class="jl">  <i class="j-k">for</i> (std::<i class="j-t">string</i> line; std::<i class="j-m">getline</i>(in, line);) ++n;</span><span class="jl">  <i class="j-k">return</i> n;</span><span class="jl">}</span></code></pre>
+<p>The memory now belongs to a local <code>std::string</code>. Its destructor runs at every way out, exceptions included; what is not written cannot be forgotten. Lines longer than 4096 characters are counted correctly now, too.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a <code>Timer</code> that reports how long a scope took: the constructor notes the time, the destructor prints the difference. Why must you write <code>Timer t{"sort"};</code> and not <code>Timer{"sort"};</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Measuring a scope"><pre>#include &lt;chrono&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+class Timer {
+public:
+  explicit Timer(std::string name) : name_{std::move(name)} {}
+  ~Timer() {
+    std::chrono::duration&lt;double&gt; d = std::chrono::steady_clock::now() - start_;
+    std::cout &lt;&lt; name_ &lt;&lt; (d.count() &lt; 1 ? ": under a second\n" : ": slow\n");
+  }
+  Timer(const Timer&amp;) = delete;
+private:
+  std::string name_;
+  std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now();
+};
+int main() {
+  Timer t{"whole"};
+  {
+    Timer u{"inner"};
+  }
+  std::cout &lt;&lt; "after inner\n";
+}</pre><pre class="out">inner: under a second
+after inner
+whole: under a second
+</pre></div>
+<p>An object without a name dies at the end of the statement, at the semicolon: it measures nothing. Giving it a name extends its life to the end of the scope. The same mistake happens with <code>std::scoped_lock{m};</code>.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compile-time computation · Programming in C++</title>
+<meta name="description" content="constexpr, consteval, static_assert, if constexpr and the preprocessor.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="compile-time">
+<main><div class="content">
+
+<h1>Computing at compile time</h1>
+<p class="lead">If a value is known beforehand there is no need to compute it on every run. <code>constexpr</code> lets the compiler do the work, and <code>static_assert</code> tests an assumption while compiling. These jobs used to be done with <code>#define</code> macros; we learn to read those too, because you will still meet them.</p>
+<div class="callout goals"><ul>
+<li>tell const, constexpr and consteval apart</li>
+<li>build a table at compile time</li>
+<li>write an assumption with static_assert</li>
+<li>recognise the traps of macros</li>
+</ul></div>
+<h2 id="constexpr">constexpr</h2>
+<div data-widget="cpp" data-title="The table is ready inside the program"><pre>#include &lt;array&gt;
+#include &lt;iostream&gt;
+
+constexpr bool is_prime(int n) {
+  if (n &lt; 2) return false;
+  for (int d = 2; d * d &lt;= n; ++d)
+    if (n % d == 0) return false;
+  return true;
+}
+constexpr auto first_primes() {
+  std::array&lt;int, 8&gt; a{};
+  for (int n = 2, i = 0; i &lt; 8; ++n)
+    if (is_prime(n)) a[i++] = n;
+  return a;
+}
+constexpr auto primes = first_primes();     // computed while compiling
+static_assert(primes[7] == 19);             // tested while compiling
+
+int main() {
+  int n = 0;
+  for (int p : primes) std::cout &lt;&lt; p &lt;&lt; " ";
+  std::cout &lt;&lt; "\n" &lt;&lt; is_prime(n + 97) &lt;&lt; "\n";  // at run time too
+}</pre><pre class="out">2 3 5 7 11 13 17 19 
+1
+</pre></div>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Word</th><th>Meaning</th></tr></thead><tbody><tr><td><code>const</code></td><td>does not change; the value may be known only at run time</td></tr><tr><td><code>constexpr</code> variable</td><td>the value has to be known at compile time</td></tr><tr><td><code>constexpr</code> function</td><td>can also be called at compile time</td></tr><tr><td><code>consteval</code></td><td>can be called <em>only</em> at compile time</td></tr></tbody></table></div>
+<div data-widget="vary" data-title="Which one counts as a constant?"><pre>#include &lt;array&gt;
+#include &lt;iostream&gt;
+
+⟪int¦constexpr int¦consteval int⟫ square(int x) { return x * x; }
+
+int main() {
+  ⟪constexpr int n = 3;¦int n = 3;⟫
+  ⟪std::array&lt;int, square(n)&gt; a{};¦int m = square(n);⟫
+  std::cout &lt;&lt; ⟪a.size()¦m⟫ &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:8:25: error: call to non-‘constexpr’ function ‘int square(int)’\n    8 |   std::array\u003cint, square(n)> a{};\n      |                   ~~~~~~^~~\nmain.cpp:4:5: note: ‘int square(int)’ declared here\n    4 | int square(int x) { return x * x; }\n      |     ^~~~~~\nmain.cpp:8:25: error: call to non-‘constexpr’ function ‘int square(int)’\n    8 |   std::array\u003cint, square(n)> a{};\n      |                   ~~~~~~^~~\nmain.cpp:4:5: note: ‘int square(int)’ declared here\n    4 | int square(int x) { return x * x; }\n      |     ^~~~~~\nmain.cpp:8:25: note: in template argument for type ‘long unsigned int’\n    8 |   std::array\u003cint, square(n)> a{};\n      |                   ~~~~~~^~~\nmain.cpp:9:18: error: request for member ‘size’ in ‘a’, which is of non-class type ‘int’\n    9 |   std::cout \u003c\u003c a.size() \u003c\u003c \"\\n\";\n      |                  ^~~~"},{"ok":1,"out":"9\n"},{"ok":1,"out":"9\n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:8:25: error: call to non-‘constexpr’ function ‘int square(int)’\n    8 |   std::array\u003cint, square(n)> a{};\n      |                   ~~~~~~^~~\nmain.cpp:4:5: note: ‘int square(int)’ declared here\n    4 | int square(int x) { return x * x; }\n      |     ^~~~~~\nmain.cpp:8:25: error: call to non-‘constexpr’ function ‘int square(int)’\n    8 |   std::array\u003cint, square(n)> a{};\n      |                   ~~~~~~^~~\nmain.cpp:4:5: note: ‘int square(int)’ declared here\n    4 | int square(int x) { return x * x; }\n      |     ^~~~~~\nmain.cpp:8:25: note: in template argument for type ‘long unsigned int’\n    8 |   std::array\u003cint, square(n)> a{};\n      |                   ~~~~~~^~~\nmain.cpp:9:18: error: request for member ‘size’ in ‘a’, which is of non-class type ‘int’\n    9 |   std::cout \u003c\u003c a.size() \u003c\u003c \"\\n\";\n      |                  ^~~~"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:8:27: error: the value of ‘n’ is not usable in a constant expression\n    8 |   std::array\u003cint, square(n)> a{};\n      |                           ^\nmain.cpp:7:7: note: ‘int n’ is not const\n    7 |   int n = 3;\n      |       ^\nmain.cpp:8:28: error: the value of ‘n’ is not usable in a constant expression\n    8 |   std::array\u003cint, square(n)> a{};\n      |                            ^\nmain.cpp:7:7: note: ‘int n’ is not const\n    7 |   int n = 3;\n      |       ^\nmain.cpp:8:25: note: in template argument for type ‘long unsigned int’\n    8 |   std::array\u003cint, square(n)> a{};\n      |                   ~~~~~~^~~\nmain.cpp:9:18: error: request for member ‘size’ in ‘a’, which is of non-class type ‘int’\n    9 |   std::cout \u003c\u003c a.size() \u003c\u003c \"\\n\";\n      |                  ^~~~"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:8:25: error: the value of ‘n’ is not usable in a constant expression\n    8 |   std::array\u003cint, square(n)> a{};\n      |                   ~~~~~~^~~\nmain.cpp:7:7: note: ‘int n’ is not const\n    7 |   int n = 3;\n      |       ^\nmain.cpp:8:28: error: template argument 2 is invalid\n    8 |   std::array\u003cint, square(n)> a{};\n      |                            ^\nmain.cpp:9:18: error: request for member ‘size’ in ‘a’, which is of non-class type ‘int’\n    9 |   std::cout \u003c\u003c a.size() \u003c\u003c \"\\n\";\n      |                  ^~~~"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:9:16: error: ‘a’ was not declared in this scope\n    9 |   std::cout \u003c\u003c a.size() \u003c\u003c \"\\n\";\n      |                ^\nmain.cpp:8:7: warning: unused variable ‘m’ [-Wunused-variable]\n    8 |   int m = square(n);\n      |       ^"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:9:16: error: ‘a’ was not declared in this scope\n    9 |   std::cout \u003c\u003c a.size() \u003c\u003c \"\\n\";\n      |                ^\nmain.cpp:8:7: warning: unused variable ‘m’ [-Wunused-variable]\n    8 |   int m = square(n);\n      |       ^"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:9:16: error: ‘a’ was not declared in this scope\n    9 |   std::cout \u003c\u003c a.size() \u003c\u003c \"\\n\";\n      |                ^\nmain.cpp:8:7: warning: unused variable ‘m’ [-Wunused-variable]\n    8 |   int m = square(n);\n      |       ^"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:9:16: error: ‘a’ was not declared in this scope\n    9 |   std::cout \u003c\u003c a.size() \u003c\u003c \"\\n\";\n      |                ^\nmain.cpp:8:7: warning: unused variable ‘m’ [-Wunused-variable]\n    8 |   int m = square(n);\n      |       ^"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:9:16: error: ‘a’ was not declared in this scope\n    9 |   std::cout \u003c\u003c a.size() \u003c\u003c \"\\n\";\n      |                ^\nmain.cpp:8:7: warning: unused variable ‘m’ [-Wunused-variable]\n    8 |   int m = square(n);\n      |       ^"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:8:18: error: the value of ‘n’ is not usable in a constant expression\n    8 |   int m = square(n);\n      |                  ^\nmain.cpp:7:7: note: ‘int n’ is not const\n    7 |   int n = 3;\n      |       ^\nmain.cpp:9:16: error: ‘a’ was not declared in this scope\n    9 |   std::cout \u003c\u003c a.size() \u003c\u003c \"\\n\";\n      |                ^\nmain.cpp:8:7: warning: unused variable ‘m’ [-Wunused-variable]\n    8 |   int m = square(n);\n      |       ^"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:8:25: error: call to non-‘constexpr’ function ‘int square(int)’\n    8 |   std::array\u003cint, square(n)> a{};\n      |                   ~~~~~~^~~\nmain.cpp:4:5: note: ‘int square(int)’ declared here\n    4 | int square(int x) { return x * x; }\n      |     ^~~~~~\nmain.cpp:8:25: error: call to non-‘constexpr’ function ‘int square(int)’\n    8 |   std::array\u003cint, square(n)> a{};\n      |                   ~~~~~~^~~\nmain.cpp:4:5: note: ‘int square(int)’ declared here\n    4 | int square(int x) { return x * x; }\n      |     ^~~~~~\nmain.cpp:8:25: note: in template argument for type ‘long unsigned int’\n    8 |   std::array\u003cint, square(n)> a{};\n      |                   ~~~~~~^~~\nmain.cpp:9:16: error: ‘m’ was not declared in this scope\n    9 |   std::cout \u003c\u003c m \u003c\u003c \"\\n\";\n      |                ^\nmain.cpp:8:30: warning: unused variable ‘a’ [-Wunused-variable]\n    8 |   std::array\u003cint, square(n)> a{};\n      |                              ^"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:9:16: error: ‘m’ was not declared in this scope\n    9 |   std::cout \u003c\u003c m \u003c\u003c \"\\n\";\n      |                ^\nmain.cpp:8:30: warning: unused variable ‘a’ [-Wunused-variable]\n    8 |   std::array\u003cint, square(n)> a{};\n      |                              ^"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:9:16: error: ‘m’ was not declared in this scope\n    9 |   std::cout \u003c\u003c m \u003c\u003c \"\\n\";\n      |                ^\nmain.cpp:8:30: warning: unused variable ‘a’ [-Wunused-variable]\n    8 |   std::array\u003cint, square(n)> a{};\n      |                              ^"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:8:25: error: call to non-‘constexpr’ function ‘int square(int)’\n    8 |   std::array\u003cint, square(n)> a{};\n      |                   ~~~~~~^~~\nmain.cpp:4:5: note: ‘int square(int)’ declared here\n    4 | int square(int x) { return x * x; }\n      |     ^~~~~~\nmain.cpp:8:25: error: call to non-‘constexpr’ function ‘int square(int)’\n    8 |   std::array\u003cint, square(n)> a{};\n      |                   ~~~~~~^~~\nmain.cpp:4:5: note: ‘int square(int)’ declared here\n    4 | int square(int x) { return x * x; }\n      |     ^~~~~~\nmain.cpp:8:25: note: in template argument for type ‘long unsigned int’\n    8 |   std::array\u003cint, square(n)> a{};\n      |                   ~~~~~~^~~\nmain.cpp:9:16: error: ‘m’ was not declared in this scope\n    9 |   std::cout \u003c\u003c m \u003c\u003c \"\\n\";\n      |                ^\nmain.cpp:8:30: warning: unused variable ‘a’ [-Wunused-variable]\n    8 |   std::array\u003cint, square(n)> a{};\n      |                              ^"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:8:27: error: the value of ‘n’ is not usable in a constant expression\n    8 |   std::array\u003cint, square(n)> a{};\n      |                           ^\nmain.cpp:7:7: note: ‘int n’ is not const\n    7 |   int n = 3;\n      |       ^\nmain.cpp:8:28: error: the value of ‘n’ is not usable in a constant expression\n    8 |   std::array\u003cint, square(n)> a{};\n      |                            ^\nmain.cpp:7:7: note: ‘int n’ is not const\n    7 |   int n = 3;\n      |       ^\nmain.cpp:8:25: note: in template argument for type ‘long unsigned int’\n    8 |   std::array\u003cint, square(n)> a{};\n      |                   ~~~~~~^~~\nmain.cpp:9:16: error: ‘m’ was not declared in this scope\n    9 |   std::cout \u003c\u003c m \u003c\u003c \"\\n\";\n      |                ^\nmain.cpp:8:30: warning: unused variable ‘a’ [-Wunused-variable]\n    8 |   std::array\u003cint, square(n)> a{};\n      |                              ^"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:8:25: error: the value of ‘n’ is not usable in a constant expression\n    8 |   std::array\u003cint, square(n)> a{};\n      |                   ~~~~~~^~~\nmain.cpp:7:7: note: ‘int n’ is not const\n    7 |   int n = 3;\n      |       ^\nmain.cpp:8:28: error: template argument 2 is invalid\n    8 |   std::array\u003cint, square(n)> a{};\n      |                            ^\nmain.cpp:9:16: error: ‘m’ was not declared in this scope\n    9 |   std::cout \u003c\u003c m \u003c\u003c \"\\n\";\n      |                ^\nmain.cpp:8:30: warning: unused variable ‘a’ [-Wunused-variable]\n    8 |   std::array\u003cint, square(n)> a{};\n      |                              ^"},{"ok":1,"out":"9\n"},{"ok":1,"out":"9\n"},{"ok":1,"out":"9\n"},{"ok":1,"out":"9\n"},{"ok":1,"out":"9\n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:8:18: error: the value of ‘n’ is not usable in a constant expression\n    8 |   int m = square(n);\n      |                  ^\nmain.cpp:7:7: note: ‘int n’ is not const\n    7 |   int n = 3;\n      |       ^"}]</script></div>
+<p>The size of an array, a template argument and a <code>case</code> value have to be known at compile time. If something overflows or leaves an array during a <code>constexpr</code> calculation, the compiler stops: undefined behaviour becomes a compile error. That makes <code>static_assert</code> a testing tool for free.</p>
+<h2 id="static-assert">static_assert</h2>
+<div data-widget="cpp" data-title="When the assumption fails" data-fails><pre>#include &lt;cstdint&gt;
+
+struct Header {
+  std::uint8_t version;
+  std::uint32_t length;
+};
+static_assert(sizeof(Header) == 5, "the file format has 5 bytes here");
+
+int main() {}</pre><pre class="said">main.cpp:7:30: error: static assertion failed: the file format has 5 bytes here
+    7 | static_assert(sizeof(Header) == 5, "the file format has 5 bytes here");
+      |               ~~~~~~~~~~~~~~~^~~~
+main.cpp:7:30: note: the comparison reduces to ‘(8 == 5)’</pre></div>
+<p>A <code>Header</code> has 8 bytes: 3 bytes of padding are inserted so that the 4-byte number sits at an address divisible by 4. Somebody who plans to write the struct straight into a file learns this here and not in production.</p>
+<h2 id="macros">Macros are text</h2>
+<div data-widget="vary" data-title="Three ways to square"><pre>#include &lt;iostream&gt;
+
+⟪#define SQUARE(x) x * x¦#define SQUARE(x) ((x) * (x))¦constexpr int SQUARE(int x) { return x * x; }⟫
+
+int main() {
+  int i = 3;
+  std::cout &lt;&lt; ⟪SQUARE(1 + 2)¦SQUARE(++i)¦100 / SQUARE(5)⟫ &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:7: warning: unused variable ‘i’ [-Wunused-variable]\n    6 |   int i = 3;\n      |       ^","out":"5\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:7: warning: unused variable ‘i’ [-Wunused-variable]\n    6 |   int i = 3;\n      |       ^","out":"9\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:7: warning: unused variable ‘i’ [-Wunused-variable]\n    6 |   int i = 3;\n      |       ^","out":"9\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:7:23: warning: operation on ‘i’ may be undefined [-Wsequence-point]\n    7 |   std::cout \u003c\u003c SQUARE(++i) \u003c\u003c \"\\n\";\n      |                       ^~~\nmain.cpp:3:19: note: in definition of macro ‘SQUARE’\n    3 | #define SQUARE(x) x * x\n      |                   ^\nmain.cpp:7:23: warning: operation on ‘i’ may be undefined [-Wsequence-point]\n    7 |   std::cout \u003c\u003c SQUARE(++i) \u003c\u003c \"\\n\";\n      |                       ^~~\nmain.cpp:3:19: note: in definition of macro ‘SQUARE’\n    3 | #define SQUARE(x) x * x\n      |                   ^","out":"25\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:7:23: warning: operation on ‘i’ may be undefined [-Wsequence-point]\n    7 |   std::cout \u003c\u003c SQUARE(++i) \u003c\u003c \"\\n\";\n      |                       ^\nmain.cpp:3:21: note: in definition of macro ‘SQUARE’\n    3 | #define SQUARE(x) ((x) * (x))\n      |                     ^\nmain.cpp:7:23: warning: operation on ‘i’ may be undefined [-Wsequence-point]\n    7 |   std::cout \u003c\u003c SQUARE(++i) \u003c\u003c \"\\n\";\n      |                       ^\nmain.cpp:3:21: note: in definition of macro ‘SQUARE’\n    3 | #define SQUARE(x) ((x) * (x))\n      |                     ^","out":"25\n"},{"ok":1,"out":"16\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:7: warning: unused variable ‘i’ [-Wunused-variable]\n    6 |   int i = 3;\n      |       ^","out":"100\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:7: warning: unused variable ‘i’ [-Wunused-variable]\n    6 |   int i = 3;\n      |       ^","out":"4\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:7: warning: unused variable ‘i’ [-Wunused-variable]\n    6 |   int i = 3;\n      |       ^","out":"4\n"}]</script></div>
+<p>The preprocessor knows neither types nor precedence and just replaces text: <code>1 + 2 * 1 + 2</code> makes 5. Parentheses cure that, but not the double execution of <code>++i</code>. Write <code>constexpr</code> for constants and a function or template for calculations.</p>
+<p>Where the preprocessor is still useful: <code>#pragma once</code> and conditional compilation with <code>#ifdef</code>, <code>assert</code>, and test macros that need the line number. For the line number there is now also <code>std::source_location</code>.</p>
+<div class="quiz" data-answer="2">
+<p>Why is <code>const int n = read_size(); int a[n];</code> not standard C++?</p>
+<ol>
+<li data-why="A <code>const</code> does not change."><code>n</code> could change later</li>
+<li>the value of <code>n</code> is not known at compile time</li>
+<li data-why="A constant <code>int</code> is fine too.">arrays want a <code>std::size_t</code></li>
+<li data-why="That has nothing to do with it."><code>read_size</code> is not <code>inline</code></li>
+</ol>
+<div class="explain"><code>const</code> says “does not change”, not “known beforehand”. If the size is known only at run time: <code>std::vector&lt;int&gt; a(n);</code>.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p><code>#define MAX(a, b) a &gt; b ? a : b</code> can go wrong in three different ways. Show each with a call and write a correct version without a macro.</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<ul><li><code>2 * MAX(3, 5)</code> → <code>2 * 3 &gt; 5 ? 3 : 5</code> = 3 (expected 10): no parentheses around the whole.</li><li><code>MAX(x &amp; 6, 1)</code> → <code>x &amp; 6 &gt; 1 ? …</code>: <code>&gt;</code> comes before <code>&amp;</code>. No parentheses around the arguments.</li><li><code>MAX(i++, 5)</code>: if <code>i</code> is larger it goes up twice. Parentheses do not save this one.</li></ul>
+<pre class="jcode" tabindex="0"><code><span class="jl"><i class="j-k">template</i> &lt;<i class="j-k">typename</i> T&gt;</span><span class="jl"><i class="j-k">constexpr</i> <i class="j-k">const</i> T&amp; <i class="j-m">max</i>(<i class="j-k">const</i> T&amp; a, <i class="j-k">const</i> T&amp; b) { <i class="j-k">return</i> a &lt; b ? b : a; }    <i class="j-c">// std::max</i></span></code></pre>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a <code>constexpr</code> function that computes the hash of a text at compile time and use it to compare texts in a <code>switch</code>. What is the danger of this method?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="A switch on text"><pre>#include &lt;cstdint&gt;
+#include &lt;iostream&gt;
+#include &lt;string_view&gt;
+
+constexpr std::uint32_t hash(std::string_view s) {
+  std::uint32_t h = 2166136261u;
+  for (char c : s) h = (h ^ static_cast&lt;unsigned char&gt;(c)) * 16777619u;
+  return h;
+}
+void run(std::string_view command) {
+  switch (hash(command)) {
+    case hash("start"): std::cout &lt;&lt; "starting\n"; break;
+    case hash("stop"): std::cout &lt;&lt; "stopping\n"; break;
+    default: std::cout &lt;&lt; "what?\n";
+  }
+}
+int main() {
+  run("stop");
+  run("dance");
+}</pre><pre class="out">stopping
+what?
+</pre></div>
+<p>A <code>case</code> has to be a constant, and <code>constexpr</code> makes it one. The danger is a collision: two different texts may have the same hash. If two <code>case</code>s collide, the compiler says “duplicate case”, but if something <em>the user</em> types collides with “stop”, nobody warns. Where it matters, compare the text itself inside the branch.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

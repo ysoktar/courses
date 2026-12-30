@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decisions and loops · Programming in C++</title>
+<meta name="description" content="if, switch, for, while, range-based for; scope and break.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="control">
+<main><div class="content">
+
+<h1>Decisions and loops</h1>
+<p class="lead">If you know Java or C, <code>if</code>, <code>while</code> and <code>for</code> will look familiar. What C++ adds: a variable defined inside the condition, a loop over all elements of a container in one line, and <code>&amp;</code> to touch the element itself.</p>
+<div class="callout goals"><ul>
+<li>choose well between if, switch and the loops</li>
+<li>tell a copy from a reference in a range-based for</li>
+<li>say where a variable's scope ends</li>
+<li>use break, continue and early exits</li>
+</ul></div>
+<h2 id="if">if and its initialiser</h2>
+<div data-widget="cpp" data-title="Use it if it was found"><pre>#include &lt;iostream&gt;
+#include &lt;map&gt;
+#include &lt;string&gt;
+
+int main() {
+  std::map&lt;std::string, int&gt; stock{{"pen", 12}, {"ink", 0}};
+  for (std::string name : {"pen", "ink", "cup"}) {
+    if (auto it = stock.find(name); it == stock.end())
+      std::cout &lt;&lt; name &lt;&lt; ": unknown\n";
+    else if (it-&gt;second &gt; 0)
+      std::cout &lt;&lt; name &lt;&lt; ": " &lt;&lt; it-&gt;second &lt;&lt; " left\n";
+    else
+      std::cout &lt;&lt; name &lt;&lt; ": sold out\n";
+  }                       // it does not exist here any more
+}</pre><pre class="out">pen: 12 left
+ink: sold out
+cup: unknown
+</pre></div>
+<p>The form <code>if (initialise; condition)</code> keeps the variable alive only where it is needed. The <strong>scope</strong> of a variable runs from its definition to the <code>&#125;</code> around it. The smaller the scope, the less the reader has to remember.</p>
+<div data-widget="vary" data-title="Braces and a single equals sign"><pre>#include &lt;iostream&gt;
+
+int main() {
+  int x = 0;
+  if (x ⟪==¦=⟫ 5) ⟪{ std::cout &lt;&lt; "five\n"; std::cout &lt;&lt; "found\n"; }¦std::cout &lt;&lt; "five\n"; std::cout &lt;&lt; "found\n";⟫
+  std::cout &lt;&lt; "x is " &lt;&lt; x &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"x is 0\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:5:9: warning: suggest parentheses around assignment used as truth value [-Wparentheses]\n    5 |   if (x = 5) { std::cout \u003c\u003c \"five\\n\"; std::cout \u003c\u003c \"found\\n\"; }\n      |       ~~^~~","out":"five\nfound\nx is 5\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:5:3: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]\n    5 |   if (x == 5) std::cout \u003c\u003c \"five\\n\"; std::cout \u003c\u003c \"found\\n\";\n      |   ^~\nmain.cpp:5:38: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’\n    5 |   if (x == 5) std::cout \u003c\u003c \"five\\n\"; std::cout \u003c\u003c \"found\\n\";\n      |                                      ^~~","out":"found\nx is 0\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:5:9: warning: suggest parentheses around assignment used as truth value [-Wparentheses]\n    5 |   if (x = 5) std::cout \u003c\u003c \"five\\n\"; std::cout \u003c\u003c \"found\\n\";\n      |       ~~^~~\nmain.cpp:5:3: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]\n    5 |   if (x = 5) std::cout \u003c\u003c \"five\\n\"; std::cout \u003c\u003c \"found\\n\";\n      |   ^~\nmain.cpp:5:37: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’\n    5 |   if (x = 5) std::cout \u003c\u003c \"five\\n\"; std::cout \u003c\u003c \"found\\n\";\n      |                                     ^~~","out":"five\nfound\nx is 5\n"}]</script></div>
+<p><code>x = 5</code> is an assignment whose value is 5, and every number except zero counts as true. An <code>if</code> without braces covers only <strong>one</strong> statement. Warnings catch both mistakes.</p>
+<h2 id="switch">switch</h2>
+<div data-widget="vary" data-title="The forgotten break"><pre>#include &lt;iostream&gt;
+
+int main() {
+  char grade = ⟪'A'¦'B'¦'F'⟫;
+  switch (grade) {
+    case 'A': std::cout &lt;&lt; "excellent\n"; ⟪¦break;⟫
+    case 'B': std::cout &lt;&lt; "good\n"; break;
+    default:  std::cout &lt;&lt; "try again\n";
+  }
+}</pre><script type="application/json">[{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:28: warning: this statement may fall through [-Wimplicit-fallthrough=]\n    6 |     case 'A': std::cout \u003c\u003c \"excellent\\n\";\n      |                            ^~~~~~~~~~~~~\nmain.cpp:7:5: note: here\n    7 |     case 'B': std::cout \u003c\u003c \"good\\n\"; break;\n      |     ^~~~","out":"excellent\ngood\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:28: warning: this statement may fall through [-Wimplicit-fallthrough=]\n    6 |     case 'A': std::cout \u003c\u003c \"excellent\\n\";\n      |                            ^~~~~~~~~~~~~\nmain.cpp:7:5: note: here\n    7 |     case 'B': std::cout \u003c\u003c \"good\\n\"; break;\n      |     ^~~~","out":"good\n"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:28: warning: this statement may fall through [-Wimplicit-fallthrough=]\n    6 |     case 'A': std::cout \u003c\u003c \"excellent\\n\";\n      |                            ^~~~~~~~~~~~~\nmain.cpp:7:5: note: here\n    7 |     case 'B': std::cout \u003c\u003c \"good\\n\"; break;\n      |     ^~~~","out":"try again\n"},{"ok":1,"out":"excellent\n"},{"ok":1,"out":"good\n"},{"ok":1,"out":"try again\n"}]</script></div>
+<p><code>switch</code> branches on an integer, a character or an <code>enum</code>; it does not work with strings. Without <code>break</code> it falls into the next <code>case</code>. If you want that, write <code>[[fallthrough]];</code>, so that both the compiler and the reader know. Empty cases in a row (<code>case 'a': case 'e':</code>) do not need it.</p>
+<h2 id="loops">Which loop?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th>Situation</th><th>Loop</th></tr></thead><tbody><tr><td>Every element of a container</td><td><code>for (const auto&amp; x : v)</code></td></tr><tr><td>You need a counter or an index</td><td><code>for (int i = 0; i &lt; n; ++i)</code></td></tr><tr><td>You do not know how often</td><td><code>while (std::cin &gt;&gt; x)</code></td></tr><tr><td>At least once</td><td><code>do { … } while (…);</code></td></tr></tbody></table></div>
+<div data-widget="cpp" data-title="Until the input ends" data-stdin="4 8 15|16 23 42"><pre>#include &lt;iostream&gt;
+
+int main() {
+  int x, count = 0, sum = 0;
+  while (std::cin &gt;&gt; x) {       // true as long as it could read
+    ++count;
+    sum += x;
+  }
+  std::cout &lt;&lt; count &lt;&lt; " numbers, sum " &lt;&lt; sum &lt;&lt; "\n";
+}</pre><pre class="out">6 numbers, sum 108
+</pre></div>
+<h2 id="range">A copy or the thing itself?</h2>
+<div data-widget="vary" data-title="Raise all prices"><pre>#include &lt;iostream&gt;
+#include &lt;vector&gt;
+
+int main() {
+  std::vector&lt;int&gt; prices{10, 20, 30};
+  for (⟪auto¦auto&amp;¦const auto&amp;⟫ p : prices) p *= 2;
+  for (int p : prices) std::cout &lt;&lt; p &lt;&lt; " ";
+  std::cout &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"out":"10 20 30 \n"},{"ok":1,"out":"20 40 60 \n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:34: error: assignment of read-only reference ‘p’\n    6 |   for (const auto& p : prices) p *= 2;\n      |                                ~~^~~~"}]</script></div>
+<ul><li><code>auto p</code>: a <strong>copy</strong> of the element in each round. Changes stay in the copy.</li><li><code>auto&amp; p</code>: the element <strong>itself</strong>. Write this to change it.</li><li><code>const auto&amp; p</code>: the element itself, for reading only. Nothing is copied; make this your default for large elements such as strings.</li></ul>
+<h2 id="leave">Leaving a loop</h2>
+<p><code>break</code> ends the innermost loop, <code>continue</code> goes on to the next round. To leave two nested loops at once, put the search into a function and use <code>return</code>: it is shorter, and what you search for gets a name.</p>
+<div data-widget="cpp" data-title="The first pair with a given product"><pre>#include &lt;iostream&gt;
+#include &lt;utility&gt;
+
+std::pair&lt;int, int&gt; factors(int n) {
+  for (int a = 2; a * a &lt;= n; ++a)
+    if (n % a == 0) return {a, n / a};   // would end two loops as well
+  return {1, n};
+}
+int main() {
+  for (int n : {91, 97}) {
+    auto [a, b] = factors(n);            // split the pair into two names
+    std::cout &lt;&lt; n &lt;&lt; " = " &lt;&lt; a &lt;&lt; " * " &lt;&lt; b &lt;&lt; "\n";
+  }
+}</pre><pre class="out">91 = 7 * 13
+97 = 1 * 97
+</pre></div>
+<div class="quiz" data-answer="4">
+<p>How many times does <code>for (unsigned i = 5; i &gt;= 0; --i)</code> run?</p>
+<ol>
+<li data-why="It runs for 0 too; but the real trouble starts after that.">5</li>
+<li data-why="It would, if <code>i</code> could become negative.">6</li>
+<li data-why="The first value is 5 and the condition is true.">not at all</li>
+<li>for ever</li>
+</ol>
+<div class="explain">An unsigned number is always 0 or more: after 0 comes 4,294,967,295. When counting down use a signed type or <code>std::views::reverse</code>.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Write a loop that prints the prime factors of a number in rising order (360 → 2 2 2 3 3 5). Explain why it may stop at \(\sqrt{n}\).</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div data-widget="cpp" data-title="Prime factors"><pre>#include &lt;iostream&gt;
+
+int main() {
+  int n = 360;
+  for (int d = 2; d * d &lt;= n; ++d)
+    while (n % d == 0) {
+      std::cout &lt;&lt; d &lt;&lt; " ";
+      n /= d;
+    }
+  if (n &gt; 1) std::cout &lt;&lt; n;
+  std::cout &lt;&lt; "\n";
+}</pre><pre class="out">2 2 2 3 3 5
+</pre></div>
+<p>What is left of <code>n</code> has no factor smaller than <code>d</code>, because all of them were divided out. Once \(d^2 \gt n\), <code>n</code> cannot be a product of two factors: both would be at least <code>d</code>, and their product would exceed <code>n</code>. So what is left is 1 or a prime; that is what the last <code>if</code> is for.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>Give one case that you can write both as an <code>if</code> / <code>else if</code> chain and as a <code>switch</code>, and one where a <code>switch</code> does not work. How do you make the compiler find a forgotten <code>break</code>?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>It fits: choosing an action by a single character from a menu (<code>'a'</code>, <code>'q'</code>); one integer or <code>enum</code> value is compared with constants. It does not fit: intervals (<code>mark &gt;= 90</code>), texts, and conditions on two variables.</p>
+<p><code>-Wimplicit-fallthrough</code>, part of <code>-Wextra</code>, reports it. If you fall through on purpose, write <code>[[fallthrough]];</code>. With an <code>enum class</code> and no <code>default</code>, the compiler also names a missing case.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

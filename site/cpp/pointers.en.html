@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pointers · Programming in C++</title>
+<meta name="description" content="Addresses, *, ->, nullptr, where const goes, arrays and pointer arithmetic.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="pointers">
+<main><div class="content">
+
+<h1>Pointers</h1>
+<p class="lead">Every object sits at some address in memory. A <strong>pointer</strong> is a variable whose value is an address. It can do two things a reference cannot: point to nothing (<code>nullptr</code>), and turn to another object later.</p>
+<div class="callout goals"><ul>
+<li>read &, * and -></li>
+<li>draw the picture of boxes and arrows step by step</li>
+<li>say what a const belongs to in a pointer</li>
+<li>explain how arrays and pointers are related</li>
+</ul></div>
+<h2 id="basics">Address and contents</h2>
+<div data-widget="cpp" data-title="Follow the arrow" data-steps data-open="steps" data-predict="1"><pre>#include &lt;iostream&gt;
+
+int main() {
+  int a = 5, b = 8;
+  int* p = &amp;a;        // p holds the address of a
+  *p = 6;             // change what the arrow points to
+  p = &amp;b;             // turn the arrow elsewhere
+  *p += *p;
+  int* q = p;         // a second arrow to the same place
+  *q = a;
+  std::cout &lt;&lt; a &lt;&lt; " " &lt;&lt; b &lt;&lt; "\n";
+}</pre><pre class="out">6 6
+</pre><pre class="key" hidden>0a5b8701742c</pre></div>
+<ul><li><code>&amp;a</code>: the address of <code>a</code>. Its type is <code>int*</code>.</li><li><code>*p</code>: the object at the end of the arrow itself. It can be read and assigned to.</li><li><code>p = …</code> turns the arrow, <code>*p = …</code> changes what it points to. Most mistakes come from mixing these two up.</li><li><code>p-&gt;name</code> is short for <code>(*p).name</code>.</li></ul>
+<p>The sign <code>&amp;</code> has two meanings: in a <strong>type</strong> it makes a reference (<code>int&amp; r</code>), in an <strong>expression</strong> it takes an address (<code>&amp;a</code>). The same goes for <code>*</code>: a pointer in a type, the end of the arrow in an expression.</p>
+<h2 id="null">nullptr</h2>
+<div data-widget="cpp" data-title="It may not be there"><pre>#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+struct Person { std::string name; int age; };
+
+const Person* find(const std::vector&lt;Person&gt;&amp; list, const std::string&amp; name) {
+  for (const auto&amp; p : list)
+    if (p.name == name) return &amp;p;    // the address of the object in the list
+  return nullptr;
+}
+int main() {
+  std::vector&lt;Person&gt; list{{"Ada", 36}, {"Alan", 41}};
+  for (std::string who : {"Alan", "Grace"}) {
+    const Person* p = find(list, who);
+    if (p) std::cout &lt;&lt; p-&gt;name &lt;&lt; " " &lt;&lt; p-&gt;age &lt;&lt; "\n";
+    else std::cout &lt;&lt; who &lt;&lt; " not found\n";
+  }
+}</pre><pre class="out">Alan 41
+Grace not found
+</pre></div>
+<p>As a condition, <code>nullptr</code> counts as false and everything else as true. Following <code>nullptr</code> (<code>*p</code>, <code>p-&gt;age</code>) is undefined behaviour; on most systems the program crashes on the spot. In old code you will also see <code>NULL</code> or <code>0</code>; in new code write only <code>nullptr</code>.</p>
+<h2 id="choose">Reference or pointer?</h2>
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th>Reference <code>T&amp;</code></th><th>Pointer <code>T*</code></th></tr></thead><tbody><tr><td>Can it be empty?</td><td>no</td><td>yes, <code>nullptr</code></td></tr><tr><td>Can it turn to another object?</td><td>no</td><td>yes</td></tr><tr><td>How it is used</td><td>like the object's name: <code>r.x</code></td><td><code>p-&gt;x</code>, <code>*p</code></td></tr><tr><td>When?</td><td>the default choice</td><td>if there may be none, or the target will change</td></tr></tbody></table></div>
+<h2 id="const">What does const belong to?</h2>
+<div data-widget="vary" data-title="What may I change?"><pre>#include &lt;iostream&gt;
+
+int main() {
+  int a = 1, b = 2;
+  ⟪int*¦const int*¦int* const¦const int* const⟫ p = &amp;a;
+  ⟪*p = 10;¦p = &amp;b;⟫
+  std::cout &lt;&lt; *p &lt;&lt; "\n";
+}</pre><script type="application/json">[{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:4:14: warning: unused variable ‘b’ [-Wunused-variable]\n    4 |   int a = 1, b = 2;\n      |              ^","out":"10\n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:6: error: assignment of read-only location ‘* p’\n    6 |   *p = 10;\n      |   ~~~^~~~\nmain.cpp:4:14: warning: unused variable ‘b’ [-Wunused-variable]\n    4 |   int a = 1, b = 2;\n      |              ^"},{"ok":1,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:4:14: warning: unused variable ‘b’ [-Wunused-variable]\n    4 |   int a = 1, b = 2;\n      |              ^","out":"10\n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:6: error: assignment of read-only location ‘*(const int*)p’\n    6 |   *p = 10;\n      |   ~~~^~~~\nmain.cpp:4:14: warning: unused variable ‘b’ [-Wunused-variable]\n    4 |   int a = 1, b = 2;\n      |              ^"},{"ok":1,"out":"2\n"},{"ok":1,"out":"2\n"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:5: error: assignment of read-only variable ‘p’\n    6 |   p = &b;\n      |   ~~^~~~"},{"ok":0,"text":"main.cpp: In function ‘int main()’:\nmain.cpp:6:5: error: assignment of read-only variable ‘p’\n    6 |   p = &b;\n      |   ~~^~~~"}]</script></div>
+<p>Read the type from right to left. <code>const int* p</code>: p is a pointer to a <em>constant int</em>; the target cannot be changed, the arrow can turn. <code>int* const p</code>: p is a <em>constant pointer</em>; the arrow cannot turn, the target can change. For parameters it is almost always the first you need.</p>
+<h2 id="arrays">Arrays and pointer arithmetic</h2>
+<div data-widget="cpp" data-title="Walking along an array" data-steps><pre>#include &lt;iostream&gt;
+
+int sum(const int* first, const int* last) {  // [first, last): the end is not included
+  int s = 0;
+  for (; first != last; ++first) s += *first;
+  return s;
+}
+int main() {
+  int a[4] = {3, 1, 4, 1};
+  int* p = a;          // the address of its first element
+  std::cout &lt;&lt; *(p + 2) &lt;&lt; " " &lt;&lt; p[2] &lt;&lt; "\n";
+  int total = sum(a, a + 4);
+  std::cout &lt;&lt; total &lt;&lt; "\n";
+}</pre><pre class="out">4 4
+9
+</pre><pre class="key" hidden>0bade49748da</pre></div>
+<p><code>p + 2</code> moves on by two <em>elements</em>, not two <em>bytes</em>: 8 bytes for <code>int</code>. <code>p[2]</code> and <code>*(p + 2)</code> are the same thing. When a C array is passed to a function, only the address of the first element goes and the size is lost; this is called <strong>decay</strong>. That is why we pass a beginning and an end. The <a href="algorithms.en.html">standard algorithms</a> work in the same way.</p>
+<p>In new code use <code>std::span&lt;const int&gt;</code> (C++20) for the same purpose: it carries the address together with the length and accepts a <code>vector</code>, an <code>array</code> and a C array alike.</p>
+<div data-widget="cpp" data-title="std::span"><pre>#include &lt;iostream&gt;
+#include &lt;span&gt;
+#include &lt;vector&gt;
+
+int sum(std::span&lt;const int&gt; v) {
+  int s = 0;
+  for (int x : v) s += x;
+  return s;
+}
+int main() {
+  int a[] = {3, 1, 4};
+  std::vector&lt;int&gt; b{1, 5, 9, 2};
+  std::cout &lt;&lt; sum(a) &lt;&lt; " " &lt;&lt; sum(b) &lt;&lt; " " &lt;&lt; sum(std::span(b).first(2)) &lt;&lt; "\n";
+}</pre><pre class="out">8 17 6
+</pre></div>
+<div class="quiz" data-answer="2">
+<p>After <code>int x = 1; int* p = &amp;x; int** q = &amp;p; **q = 7;</code>, which variable has changed?</p>
+<ol>
+<li data-why="<code>q</code> still points to <code>p</code>."><code>q</code></li>
+<li data-why="<code>*q = …</code> would change <code>p</code>."><code>p</code></li>
+<li><code>x</code></li>
+<li data-why="A pointer to a pointer is quite ordinary.">none; it does not compile</li>
+</ol>
+<div class="explain">Two arrows are followed: <code>q</code> → <code>p</code> → <code>x</code>.</div>
+</div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Draw</p>
+<p>Draw the boxes and arrows after every line and find the final values: <code>int a = 1, b = 2; int* p = &amp;a; int* q = p; p = &amp;b; *q = *p + 5; int** r = &amp;q; *r = p; *q = 0;</code> What are <code>a</code> and <code>b</code> now?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th>Line</th><th>a</th><th>b</th><th>p →</th><th>q →</th></tr></thead><tbody><tr><td><code>p = &amp;a; q = p;</code></td><td>1</td><td>2</td><td>a</td><td>a</td></tr><tr><td><code>p = &amp;b;</code></td><td>1</td><td>2</td><td>b</td><td>a</td></tr><tr><td><code>*q = *p + 5;</code></td><td><strong>7</strong></td><td>2</td><td>b</td><td>a</td></tr><tr><td><code>r = &amp;q; *r = p;</code></td><td>7</td><td>2</td><td>b</td><td><strong>b</strong></td></tr><tr><td><code>*q = 0;</code></td><td>7</td><td><strong>0</strong></td><td>b</td><td>b</td></tr></tbody></table></div>
+<p>a = 7, b = 0. <code>q = p</code> copies the arrow; when <code>p</code> turns later, <code>q</code> stays. <code>*r</code> is <code>q</code> itself.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>A function can take an array in three ways: <code>(int* p, int n)</code>, <code>(const std::vector&lt;int&gt;&amp; v)</code>, <code>(std::span&lt;const int&gt; s)</code>. Compare them for safety, flexibility and copying. Which one when?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<div class="scroll-x"><table class="simple"><thead><tr><th></th><th><code>int* p, int n</code></th><th><code>const vector&amp;</code></th><th><code>span&lt;const int&gt;</code></th></tr></thead><tbody><tr><td>length</td><td>comes separately and may be wrong</td><td>inside</td><td>inside</td></tr><tr><td>accepts</td><td>any array</td><td>only a <code>vector</code></td><td>a <code>vector</code>, an <code>array</code>, a plain array, a part of one</td></tr><tr><td>may it change it?</td><td>yes (no <code>const</code>)</td><td>no</td><td>no</td></tr><tr><td>copy</td><td>none</td><td>none</td><td>none (16 bytes)</td></tr></tbody></table></div>
+<p>For reading only: <code>span&lt;const int&gt;</code>. For talking to a C library: pointer and length. If its size will change: <code>std::vector&lt;int&gt;&amp;</code>, because a <code>span</code> cannot add elements. Do not store a <code>span</code>: it might outlive the array.</p>
+</div></details>
+</div>
+
+
+</div></main>
+</body>
+</html>

@@ -47,6 +47,7 @@ const TERMS = {
   java: (lang) => lectureTerms("java", lang),
   "data-structures": (lang) => lectureTerms("data-structures", lang),
   "systems-programming": (lang) => lectureTerms("systems-programming", lang),
+  cpp: (lang) => lectureTerms("cpp", lang),
   algorithms: (lang) => lectureTerms("algorithms", lang),
   probability: (lang) => lectureTerms("probability", lang),
   statistics: (lang) => lectureTerms("statistics", lang),

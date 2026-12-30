@@ -6,6 +6,7 @@ import { ALGORITHMS } from "../../../site/algorithms/js/lib/all.js";
 import { GRAPHS, Graph } from "../../../site/algorithms/js/lib/graph.js";
 import { play } from "../../../site/algorithms/js/lib/play.js";
 import { startValues } from "../../../site/algorithms/js/lib/inputs.js";
+import { openTests } from "../../../test/mocks.mjs";
 
 const PAGES = new Map(NAV.flatMap((p) => p.items).map((p) => [p.id, p]));
 for (const [name, exam] of Object.entries(EXAMS)) {
@@ -40,3 +41,4 @@ test("the algorithms of the course find the answers marked as right", () => {
   assert.equal(right("Kenarlar AB 1"), String(run("kruskal", { G: graph("AB1 BC4 AC3 CD2 BD5", { weighted: true, at: GRAPHS.small.at }) }).sum));
   assert.equal(right("kesinleştirir"), Object.entries(run("dijkstra", { G: graph("AB5 AC2 CB1 BD2 CD6", { weighted: true, directed: true, at: GRAPHS.small.at }), s: "A" })).sort((x, y) => x[1] - y[1]).map((x) => x[0]).join(", "));
 });
+openTests({ EXAMS, NAV });

@@ -111,6 +111,28 @@ FirstAtLeast(A, n, x)  // the first place with a value ≥ x; n + 1 if there is 
     else  r = m
   return p</pre></div>
 <div data-widget="drill" data-topic="divide-design"></div>
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>\(A[1..n]\) holds the daily prices of a share. You buy on one day and sell on a later one; what is the largest profit? (0 if the price only falls.) Build a divide-and-conquer algorithm by answering the four questions: first \(O(n\log n)\), then \(O(n)\).</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Base: one day, profit 0. The halves give the best profit inside them; what is missing is buying on the left and selling on the right: \(\max(\text{right}) - \min(\text{left})\). Scanning for them takes \(O(n)\): \(2T(n/2) + O(n) = O(n\log n)\). Ask the halves for more: (best profit, smallest, largest). Then combining is</p>
+<pre>Solve(A, p, r)
+  if p == r  return (0, A[p], A[p])
+  m = ⌊(p + r)/2⌋
+  (k1, a1, b1) = Solve(A, p, m)
+  (k2, a2, b2) = Solve(A, m + 1, r)
+  return (max(k1, k2, b2 - a1), min(a1, a2), max(b1, b2))</pre>
+<p>\(O(1)\), in total \(2T(n/2) + O(1) = O(n)\). The same idea turns into a single scan from left to right: keep the smallest so far and try selling on every day.</p>
+</div></details>
+</div>
+<div class="problem ask">
+<p class="kind">Prove</p>
+<p>\(A[1..n]\) is sorted and has distinct integers. Is there a place with \(A[i] = i\)? Give an \(O(\log n)\) algorithm and prove that throwing away a half is right. Where would the proof fail if elements could be equal?</p>
+<details class="disclosure"><summary>Solution</summary><div class="disclosure-body">
+<p>Look at the middle: if \(A[m] = m\), done. If \(A[m] \gt m\), throw away the right half: distinct integers in increasing order grow by at least 1 per step, so for \(j \gt m\), \(A[j] \ge A[m] + (j - m) \gt j\). If \(A[m] \lt m\), throw away the left half by symmetry. \(T(n) = T(n/2) + O(1)\). In other words \(A[i] - i\) never decreases, and we search for 0 in it. With equal elements “grows by at least 1” is false: in \([3, 3, 3]\) the middle says \(3 \gt 2\), yet the answer is on the right (\(A[3] = 3\)).</p>
+</div></details>
+</div>
 
 </div></main>
 </body>

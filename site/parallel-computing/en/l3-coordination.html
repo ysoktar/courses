@@ -270,6 +270,61 @@ public:
   <p><strong>The CPU ↔ GPU bridge:</strong> <code>std::thread</code> + <code>join</code> ≈ kernel launch + <code>cudaDeviceSynchronize()</code>; a barrier ≈ <code>__syncthreads()</code> (but within a block only); <code>std::atomic</code> ≈ <code>atomicAdd</code>; the histogram exercise shows the same race problem in both worlds.</p>
 </div>
 
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>The consumer thread sometimes reads from an empty queue and crashes. Find two mistakes and repair the code.</p>
+<pre class="code snippet">
+void consume() {
+    std::unique_lock&lt;std::mutex&gt; lk(m);
+    if (q.empty())
+        cv.wait(lk);
+    int x = q.front(); q.pop();
+    lk.unlock();
+    use(x);
+}
+void produce(int x) {
+    q.push(x);
+    cv.notify_one();
+}
+</pre>
+<div class="hint">
+<p>First, the <code>if</code>: before the woken thread gets the lock back, another consumer may have taken the element; and <code>wait</code> may also wake without a notification (a spurious wakeup). The condition must be tested again after waking. Second, <code>produce</code> changes the queue without the lock: a data race, and the notification can also fall between the consumer seeing "empty" and going to sleep, and be lost.</p>
+<pre class="code snippet">
+cv.wait(lk, [] { return !q.empty(); });     // same as while (q.empty()) wait
+// ...
+void produce(int x) {
+    { std::lock_guard&lt;std::mutex&gt; g(m); q.push(x); }
+    cv.notify_one();
+}
+</pre>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>A transfer locks first the sender's account and then the receiver's. When A→B and B→A happen at once the program freezes. (a) Write the order of events that leads there. (b) Point out the four conditions of deadlock in this example. (c) Which condition do you break, and how?</p>
+<div class="hint">
+<p>(a) T1 locks A, T2 locks B; T1 waits for B, T2 for A. (b) Mutual exclusion: an account belongs to one thread at a time. Hold and wait: each holds one and waits for the other. No preemption: a lock opens only when its owner releases it. Circular wait: T1 → T2 → T1.</p>
+<p>(c) The easiest is to break the cycle: always take the locks in the same order (the lower account number first). In C++ <code>std::scoped_lock lk(a.m, b.m);</code> takes both without deadlock. A transfer from an account to itself needs separate treatment: the same mutex cannot be locked twice.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Update <code>std::atomic&lt;int&gt; best;</code> with compare-exchange for the operation <code>best = max(best, x)</code> called by many threads. Why is <code>best = std::max(best.load(), x)</code> not enough? Can the loop run forever?</p>
+<div class="hint">
+<pre class="code snippet">
+void updateMax(std::atomic&lt;int&gt;&amp; best, int x) {
+    int seen = best.load();
+    while (x &gt; seen &amp;&amp; !best.compare_exchange_weak(seen, x)) {
+        // on failure seen gets the current value; try again
+    }
+}
+</pre>
+<p>In the one-line form the load and the store are each atomic, but not the pair: we read 5, another thread writes 9, we write 7 and the 9 is lost. Compare-exchange writes only if the value is still <code>seen</code>.</p>
+<p>A failure mostly means that another thread made progress, and <code>best</code> only grows; with a finite number of updates the loop ends. Under heavy contention it is still slow: finding a local maximum per thread first is better.</p>
+</div>
+</div>
+
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="4">
   <p>Thread A locks m1 then m2, thread B locks m2 then m1. What is the simplest fix?</p>

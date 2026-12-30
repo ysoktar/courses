@@ -232,6 +232,41 @@ MatMulTiled&lt;&lt;&lt;grid, block&gt;&gt;&gt;(M, N, P, K, C);   // C = 24 colum
   <li>Alternative: <code>TK = 32</code> with <code>Mds[32][32]</code> (each thread loads 4 elements) and <code>Nds[32][8]</code> (each thread 1). Fewer phases, more shared memory. Whichever you choose in the exam, write clearly <strong>who loads what</strong> and the <strong>two <code>__syncthreads()</code></strong>.</li>
 </ul>
 
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Matrix product with width = 1024. (a) How many floats does the simple kernel read from global memory? (b) How many with tiles of 16 × 16 and 32 × 32? (c) How much shared memory does a block need, and how many blocks fit if an SM has 48 KB? (d) Why does a 64 × 64 tile not work in this scheme?</p>
+<div class="hint">
+<p>(a) 2·1024³ ≈ 2.15·10⁹ (8.6 GB). (b) One sixteenth: 1.34·10⁸ (0.54 GB); one thirty-second: 6.7·10⁷ (0.27 GB). (c) 16: 2 tiles × 1 KB = 2 KB → 24 blocks; 32: 2 × 4 KB = 8 KB → 6 blocks.</p>
+<p>(d) With one thread per element a block would need 4096 threads; the limit is 1024. Each thread would have to compute several output elements, which takes more registers.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>Below is the inner part of the tiled matrix product. One barrier is missing. Which one, how does the result go wrong, and why may a small test not show it?</p>
+<pre class="code snippet">
+for (int m = 0; m &lt; tiles; m++) {
+    Mds[ty][tx] = M[/* m. karo ~~ tile m */];
+    Nds[ty][tx] = N[/* m. karo ~~ tile m */];
+    __syncthreads();
+    for (int k = 0; k &lt; TILE; k++)
+        sum += Mds[ty][k] * Nds[k][tx];
+}
+</pre>
+<div class="hint">
+<p>A <code>__syncthreads()</code> is also needed at the <strong>end</strong> of the loop. A fast warp finishes and loads tile m + 1, overwriting tile m while a slow warp is still reading it. The slow thread's sum mixes two tiles.</p>
+<p>If width = TILE there is a single tile and the bug cannot occur. With a few tiles the warps mostly advance together, so the result is often right. <code>compute-sanitizer --tool racecheck</code> reports it in the first run: <a href="debugging.html">B.2</a>.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>A 5 × 5 blur is applied to a whole image. How many global reads per pixel does the simple kernel make? What do they drop to if blocks of 16 × 16 load their area plus halo into shared memory? And with 32 × 32?</p>
+<div class="hint">
+<p>Simple: 25. 16 × 16: (16 + 4)² = 400 reads / 256 pixels = 1.56. 32 × 32: 36² / 1024 = 1.27. That is 16 and 20 times fewer (ignoring the cache). The halo keeps it above 1; its share falls as the block grows, but 32 × 32 already reaches the limit of 1024 threads.</p>
+<p>In the loading step 400 reads are divided among 256 threads: everyone reads their own pixel and some also a halo pixel; then a single <code>__syncthreads()</code>.</p>
+</div>
+</div>
+
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="2">
   <p>The inner loop of the simple matmul kernel reads one element of Md and one of Nd per step and does one multiply and one add. What is the CGMA?</p>

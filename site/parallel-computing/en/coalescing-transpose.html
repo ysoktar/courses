@@ -145,6 +145,23 @@ __shared__ float tile[TILE_DIM][TILE_DIM + 1];   // bank (33r + c) % 32 = (r + c
 </table>
 <p>Effective bandwidth = 2 × matrix size (one read + one write) / time. Conclusion: <strong>coalescing global memory is the most critical factor</strong>; the cost of shared memory and synchronisation is much smaller.</p>
 
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A 4096 × 4096 float matrix is transposed. (a) How many segments do the read and the write of one warp touch in the simple kernel (read <code>in[row·W + col]</code>, write <code>out[col·W + row]</code>)? (b) And in the version with 32 × 32 tiles in shared memory? (c) Compare the total segment traffic of both versions in GB.</p>
+<div class="hint">
+<p>(a) The read is consecutive: 4 segments. In the write consecutive threads go to different rows: 32 segments (4 useful bytes in each). (b) Both are consecutive: 4 + 4. (c) The matrix has 64 MiB. Simple: reading 64 MiB, writing 8 times that, 512 MiB: ≈ 0.6 GB. Tiled: 64 + 64 = 128 MiB ≈ 0.13 GB: 4.5 times less. (The L2 may merge some of the scattered writes of the simple version, so a measured gap can be smaller.)</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>The tiled transpose writes the data to an extra place (shared memory) and reads it again. How can code that does twice the work be faster? Where does writing <code>tile[32][33]</code> instead of <code>tile[32][32]</code> fit into the explanation?</p>
+<div class="hint">
+<p>What counts is not the number of instructions but the data that passes the bottleneck. A shared memory access is ten or more times cheaper than a global one, and the extra write and read cut the global write from 32 segments to 4. The change of direction is moved to where scattered access is cheap.</p>
+<p>Shared memory has its own rule: different banks. With a width of 32, reading a column piles all threads onto one bank (32 rounds), and the bottleneck reappears there. The 33rd column shifts every row by one bank and the column read drops to 1 round.</p>
+</div>
+</div>
+
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="2">
   <p>In the naive transpose <code>out[x * N + y] = in[y * N + x]</code>, which access does not coalesce?</p>

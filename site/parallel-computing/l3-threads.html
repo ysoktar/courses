@@ -211,6 +211,60 @@ release() {
   </tbody>
 </table>
 
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>İki thread <code>counter++</code> işlemini ikişer kez yapıyor, <code>counter</code> 0'dan başlıyor, kilit yok. Her <code>++</code> oku–ekle–yaz adımlarından oluşuyor. Sonunda görülebilecek bütün değerleri bulun. En küçük değeri veren sırayı yazın.</p>
+<div class="hint">
+<p>2, 3 ve 4 olabilir. 4: hiç çakışma yok. 3: bir artış kaybolur. 2: örneğin ikisi 0 okur, ikisi 1 yazar; ikisi 1 okur, ikisi 2 yazar.</p>
+<p>1 olamaz mı? Son yazan thread ikinci artışını yapıyorsa okuduğu değer, kendi ilk yazdığından sonradır, yani en az 1'dir; yazdığı en az 2 olur. (Artış sayısı 3 ve üstü olsa da en küçük değer yine 2'dir.) C++'ta bu bir data race olduğu için standart açısından davranış tanımsızdır; hesap, donanımda gözleneni anlatır.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Aşağıdaki kodda her erişim kilit altında ama bakiye yine de eksiye düşebiliyor. Bu bir data race mi, race condition mı? Düzeltin.</p>
+<pre class="code snippet">
+int read()        { std::lock_guard&lt;std::mutex&gt; g(m); return balance; }
+void take(int x)  { std::lock_guard&lt;std::mutex&gt; g(m); balance -= x; }
+
+if (read() &gt;= 80)
+    take(80);        // iki thread, bakiye 100
+</pre>
+<div class="hint">
+<p>Data race yok: <code>balance</code>'a her erişim kilitli. Race condition var: iki thread de 100 okur, ikisi de 80 çeker, sonuç −60. "Denetle" ile "çek" arasında kilit bırakılıyor. İkisi tek kritik bölgede olmalı:</p>
+<pre class="code snippet">
+bool tryTake(int x) {
+    std::lock_guard&lt;std::mutex&gt; g(m);
+    if (balance &lt; x) return false;
+    balance -= x;
+    return true;
+}
+</pre>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Bir bağlantı havuzunda 3 veritabanı bağlantısı var, 20 thread kullanmak istiyor. (a) Neden bir mutex tek başına uygun değil, neden semafor uygun? (b) Kullanımı yazın. (c) Thread iş sırasında istisna (exception) fırlatırsa ne olur?</p>
+<div class="hint">
+<p>(a) Mutex bir anda tek thread'i geçirir: 3 bağlantının 2'si boş durur. Sayan semafor 3 ile başlar ve en çok 3 thread'i geçirir.</p>
+<pre class="code snippet">
+std::counting_semaphore&lt;3&gt; freeSlots(3);
+std::mutex m;                       // listenin kendisini korur
+std::vector&lt;Connection*&gt; pool;
+
+void useOne() {
+    freeSlots.acquire();            // boş yer yoksa bekle
+    Connection* c;
+    { std::lock_guard&lt;std::mutex&gt; g(m); c = pool.back(); pool.pop_back(); }
+    c-&gt;query();
+    { std::lock_guard&lt;std::mutex&gt; g(m); pool.push_back(c); }
+    freeSlots.release();
+}
+</pre>
+<p>(c) <code>query</code> istisna fırlatırsa bağlantı geri konmaz ve <code>release</code> çağrılmaz: üç hatadan sonra herkes sonsuza dek bekler. Geri koyma ve <code>release</code> bir nesnenin yıkıcısına (RAII) alınmalıdır.</p>
+</div>
+</div>
+
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="3">
   <p>Aynı process içindeki iki thread neyi paylaşır?</p>

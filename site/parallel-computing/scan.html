@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prefix sum (scan) · Paralel Hesaplama</title>
+<meta name="description" content="Prefix sum (scan): inclusive ve exclusive tanım, shared memory ile blok içi scan, warp shuffle ile scan, bütün dizi için üç adımlı global scan.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+<script type="module" src="js/pattern-widgets.js"></script>
+</head>
+<body data-page="scan">
+<main><div class="content">
+
+<h1>Prefix sum (scan)</h1>
+<p class="lead">Reduction bütün diziyi tek sayıya indirir. Scan ise yoldaki bütün ara toplamları da verir. Seri kodda bir döngüden ibarettir. Paralel kodda birçok algoritmanın temelidir, çünkü her thread'e "benden önce ne kadar var?" sorusunun cevabını verir.</p>
+<div class="callout goals">
+<ul>
+<li>Inclusive ve exclusive scan'i elle hesaplamak ve birinden ötekine geçmek.</li>
+<li>Blok içi scan'de neden adım başına iki bariyer gerektiğini açıklamak.</li>
+<li>Bloklar arası scan'i üç adımda kurmak ve iş miktarını saymak.</li>
+</ul>
+</div>
+
+<h2>Tanım</h2>
+<p>Girdi <code>2 1 4 3 0 5 1 2</code> olsun.</p>
+<table class="simple"><thead><tr><th>Tür</th><th>Eleman i neyi tutar?</th><th>Sonuç</th></tr></thead><tbody>
+<tr><td>inclusive</td><td>a[0] + … + a[i], kendisi dâhil</td><td><code>2 3 7 10 10 15 16 18</code></td></tr>
+<tr><td>exclusive</td><td>a[0] + … + a[i − 1], kendisi hariç</td><td><code>0 2 3 7 10 10 15 16</code></td></tr>
+</tbody></table>
+<ul>
+<li>Exclusive sonuç, inclusive sonucun bir sağa kaydırılmış hâlidir. Başa birim eleman (toplamada 0) gelir.</li>
+<li>Kaydırınca dışarıda kalan son değer (18) bütün dizinin toplamıdır. Yani bir scan, reduction'ın sonucunu da verir.</li>
+<li>Toplama yerine max, min, çarpma gibi <strong>birleşmeli</strong> her işlem kullanılabilir. Değişme özelliği gerekmez, çünkü elemanların sırası hiç bozulmaz.</li>
+</ul>
+<div class="callout key" data-label="Seri kodda neden kimse bundan söz etmez?">
+<p>Seri döngüde "benden öncekilerin toplamı" zaten elinizdeki değişkendedir. Paralel kodda her thread aynı anda başlar ve öncekileri bilmez. Scan bu eksik bilgiyi log₂N adımda dağıtır.</p>
+</div>
+
+<h2>Blok içi scan: shared memory</h2>
+<p>Her thread bir elemanın sahibidir. 1. adımda bir solundakini, 2. adımda iki solundakini, 3. adımda dört solundakini ekler. Uzaklık d her adımda ikiye katlanır. d'lik adım bittiğinde her thread kendisiyle birlikte en fazla 2d elemanın toplamını tutar.</p>
+<div data-pattern="scan"></div>
+<pre class="code" data-run="scan.cu" data-title="Shared memory ile inclusive scan (256 thread'lik blok)">
+// host
+dim3 oneGrid(1);
+dim3 block(BLOCK);
+blockScanShared&lt;&lt;&lt;oneGrid, block&gt;&gt;&gt;(d_in, d_out);
+
+__global__ void blockScanShared(const int* in, int* out) {
+    __shared__ int s[BLOCK];
+    int t = threadIdx.x;
+    int i = blockIdx.x * blockDim.x + t;
+    s[t] = in[i];
+    __syncthreads();
+    for (int d = 1; d &lt; blockDim.x; d *= 2) {
+        int left = (t &gt;= d) ? s[t - d] : 0;   // komşunun ESKİ değeri
+        __syncthreads();                      // herkes okudu
+        s[t] += left;
+        __syncthreads();                      // herkes yazdı
+    }
+    out[i] = s[t];
+}
+</pre>
+<p>Döngüde iki bariyer var, çünkü iki ayrı tehlike var:</p>
+<ul>
+<li><strong>Birinci bariyer olmasa:</strong> thread 5 kendi elemanını günceller, thread 6 sonra okur ve eski değer yerine yeni değeri ekler. Bir eleman iki kez sayılır.</li>
+<li><strong>İkinci bariyer olmasa:</strong> thread 6 bir sonraki adıma geçer ve komşusunun henüz güncellenmemiş değerini okur. Bir eleman eksik kalır.</li>
+</ul>
+<p>Reduction'da adım başına tek bariyer yetiyordu, çünkü orada bir adımda okunan eleman aynı adımda yazılmaz. Burada herkes hem okunur hem yazılır.</p>
+
+<h2>İş miktarı: hızlı ama savurgan</h2>
+<div class="formula-box">adım sayısı      = log₂N
+toplama sayısı  = (N − 1) + (N − 2) + (N − 4) + … + N/2 = N·log₂N − (N − 1)
+
+N = 256: 8 adım, 256·8 − 255 = 1793 toplama; seri döngüde 255</div>
+<p>Yedi kat fazla toplama yapılıyor. Buna rağmen blok içinde sorun olmaz: thread'ler zaten ayrılmıştır, boş duracaklarına toplarlar. Ama bütün diziyi böyle taramak pahalıdır. N = 1 milyon için yaklaşık 20 kat fazla iş demektir. Bu yüzden büyük dizide bu yöntem yalnız küçük parçalarda kullanılır.</p>
+
+<h2>Warp shuffle ile</h2>
+<p>Bir warp içindeki scan için shared memory de bariyer de gerekmez. <code>__shfl_up_sync(mask, v, d)</code> lane i'ye, lane i − d'nin değerini verir.</p>
+<pre class="code" data-run="scan.cu" data-title="32 lane'in inclusive scan'i">
+__device__ int warpScan(int v) {
+    int lane = threadIdx.x % 32;
+    for (int d = 1; d &lt; 32; d *= 2) {
+        int left = __shfl_up_sync(FULL, v, d);
+        if (lane &gt;= d) {                      // d'den küçük lane kendi değerini geri alır: ekleme
+            v += left;
+        }
+    }
+    return v;
+}
+</pre>
+<div class="callout gotcha" data-label="Aralık dışı lane 0 almaz">
+<p><code>if (lane &gt;= d)</code> unutulursa lane 0 her adımda kendi değerini kendine ekler ve ikiye katlanır. 5 adım sonunda lane 0'da 32 kat değer vardır.</p>
+</div>
+<p>256 thread'lik blok için üç aşama yeter: (1) sekiz warp kendi içinde tarar, son lane'ler warp toplamlarını <code>warpSum</code> dizisine yazar; (2) warp 0 bu sekiz toplamı tarar; (3) her warp kendinden önceki warp'ların toplamını ekler. Shared memory'de 256 yerine yalnız 32 sayı durur, bariyer sayısı 16'dan 2'ye iner.</p>
+
+<h2>Bütün dizi: üç adım</h2>
+<p>Bloklar arasında bariyer yoktur. Çare, işi kernel sınırlarıyla bölmektir: bir kernel bitmeden aynı stream'deki sonraki kernel başlamaz.</p>
+<figure class="memmap" role="img" aria-label="Üç adımlı global scan">
+<div class="oc-scroll"><svg viewBox="0 0 680 250" width="100%" style="min-width:560px;font-family:var(--font)">
+<style>.sc-b{fill:var(--surface-2);stroke:var(--border-strong)}.sc-t{fill:color-mix(in srgb,var(--s4) 30%,var(--surface));stroke:var(--s4)}.sc-d{fill:color-mix(in srgb,var(--s3) 26%,var(--surface));stroke:var(--s3)}.sc-x{fill:var(--text);font-size:13px}.sc-m{fill:var(--text-2);font-size:12px}</style>
+<text class="sc-m" x="0" y="26">girdi</text><text class="sc-m" x="0" y="82">1. blok içi scan</text><text class="sc-m" x="0" y="146">2. toplamların</text><text class="sc-m" x="0" y="162">exclusive scan'i</text><text class="sc-m" x="0" y="222">3. ekle</text>
+<g text-anchor="middle"><rect class="sc-b" x="130" y="8" width="160" height="28" rx="4"/><text class="sc-x" x="210" y="27">3  1  2  4</text><rect class="sc-b" x="310" y="8" width="160" height="28" rx="4"/><text class="sc-x" x="390" y="27">0  5  1  1</text><rect class="sc-b" x="490" y="8" width="160" height="28" rx="4"/><text class="sc-x" x="570" y="27">2  2  6  0</text>
+<rect class="sc-b" x="130" y="64" width="160" height="28" rx="4"/><text class="sc-x" x="210" y="83">3  4  6  10</text><rect class="sc-b" x="310" y="64" width="160" height="28" rx="4"/><text class="sc-x" x="390" y="83">0  5  6  7</text><rect class="sc-b" x="490" y="64" width="160" height="28" rx="4"/><text class="sc-x" x="570" y="83">2  4  10  10</text>
+<rect class="sc-t" x="170" y="132" width="80" height="34" rx="4"/><text class="sc-x" x="210" y="154">+0</text><rect class="sc-t" x="350" y="132" width="80" height="34" rx="4"/><text class="sc-x" x="390" y="154">+10</text><rect class="sc-t" x="530" y="132" width="80" height="34" rx="4"/><text class="sc-x" x="570" y="154">+17</text>
+<text class="sc-m" x="210" y="114">toplam 10</text><text class="sc-m" x="390" y="114">toplam 7</text><text class="sc-m" x="570" y="114">toplam 10</text>
+<rect class="sc-d" x="130" y="204" width="160" height="28" rx="4"/><text class="sc-x" x="210" y="223">3  4  6  10</text><rect class="sc-d" x="310" y="204" width="160" height="28" rx="4"/><text class="sc-x" x="390" y="223">10  15  16  17</text><rect class="sc-d" x="490" y="204" width="160" height="28" rx="4"/><text class="sc-x" x="570" y="223">19  21  27  27</text></g>
+</svg></div>
+<p class="fig-how">Üç blokluk örnek. İkinci blok, kendinden önceki 10'u; üçüncü blok 10 + 7 = 17'yi ekler.</p>
+</figure>
+<ol>
+<li>Her blok kendi parçasını tarar ve blok toplamını ayrı bir diziye yazar (<code>localScan</code>).</li>
+<li>Blok toplamlarının exclusive scan'i alınır. Toplam sayısı azsa bunu host yapabilir. Çoksa aynı yöntem toplamlara yeniden uygulanır.</li>
+<li>Her blok, kendinden önceki blokların toplamını bütün elemanlarına ekler (<code>addBefore</code>).</li>
+</ol>
+<pre class="code" data-run="scan.cu" data-title="Üçüncü adımın kernel'i ve iki başlatma">
+dim3 grid(blocks);                        // blocks = ceil(n / 256)
+dim3 block(BLOCK);
+localScan&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d_in, d_out, d_total, n);
+addBefore&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d_out, d_total, n);
+
+__global__ void addBefore(int* out, const int* before, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) {
+        out[i] += before[blockIdx.x];
+    }
+}
+</pre>
+<p><strong>Trafik hesabı.</strong> 1. adım n okur ve n yazar, 3. adım yeniden n okur ve n yazar: 4n erişim. Önce yalnız blok toplamlarını hesaplayıp (n okuma) sonra tek kernel'de hem taramak hem eklemek (n okuma, n yazma) 3n erişimle biter. Hazır kütüphaneler (CUB, Thrust) bunu tek geçişe, yaklaşık 2n erişime indirir.</p>
+
+<h2>Nerede kullanılır?</h2>
+<ul>
+<li><strong>Yer ayırma:</strong> her thread farklı sayıda sonuç üretiyorsa, sayıların exclusive scan'i herkesin yazmaya başlayacağı yeri verir. Compaction bunun 0/1 hâlidir: <a href="compaction.html">A.2</a>.</li>
+<li><strong>Sıralama:</strong> radix sort'un her geçişi bir scan'dir: <a href="sorting.html">A.3</a>.</li>
+<li><strong>Segmented scan:</strong> dizide sınır işaretleri vardır ve toplam sınırı geçmez. Farklı uzunlukta birçok toplamı aynı anda verir; seyrek matris çarpımında satırlar böyle toplanabilir: <a href="sparse.html">A.5</a>.</li>
+</ul>
+
+<h2>Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Girdi <code>4 0 3 3 1 6 2 5</code>. (a) Inclusive ve exclusive scan'i yazın. (b) Shared memory'li kernel'in d = 1, 2, 4 adımlarından sonra <code>s</code> dizisini yazın.</p>
+<div class="hint">
+<p>(a) Inclusive: <code>4 4 7 10 11 17 19 24</code>. Exclusive: <code>0 4 4 7 10 11 17 19</code>.</p>
+<p>(b) d = 1: <code>4 4 3 6 4 7 8 7</code>. d = 2: <code>4 4 7 10 7 13 12 14</code>. d = 4: <code>4 4 7 10 11 17 19 24</code>. Her adımda soldaki <strong>eski</strong> değer eklenir. Örneğin d = 2'de thread 7: 7 + 7 = 14 (thread 5'in d = 1'den kalan 7'si).</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bir arkadaşınız döngüyü şöyle kısalttı. Girdi <code>1 1 1 1</code> ve 4 thread için hatanın sonucu nasıl bozabileceğini bir örnekle gösterin.</p>
+<pre class="code snippet">
+for (int d = 1; d &lt; blockDim.x; d *= 2) {
+    if (t &gt;= d) s[t] += s[t - d];
+    __syncthreads();
+}
+</pre>
+<div class="hint">
+<p>Okuma ile yazma arasında bariyer yok. Doğru sonuç <code>1 2 3 4</code>. d = 1 adımında thread 1 önce çalışıp <code>s[1] = 2</code> yaparsa, ardından gelen thread 2 eski 1 yerine yeni 2'yi okur ve <code>s[2] = 3</code> olur (olması gereken 2). Sonra thread 3 <code>s[3] = 4</code> yapar.</p>
+<p>d = 2 adımında <code>s[2] = 3 + 1 = 4</code>, <code>s[3] = 4 + 2 = 6</code> olur: <code>1 2 4 6</code>. Sonuç çalışma sırasına bağlıdır, yani hata her çalıştırmada görünmeyebilir. Çare: komşuyu yerel değişkene okumak, bariyer, yazmak, bariyer.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>n = 1 048 576 eleman, 256 thread'lik bloklar. (a) Kaç blok toplamı oluşur ve bunların scan'i host'ta yapılırsa kaç bayt kopyalanır? (b) Bütün dizi <code>N·log₂N</code> yöntemiyle taransaydı kaç toplama gerekirdi? Üç adımlı yöntemle oranlayın.</p>
+<div class="hint">
+<p>(a) 1 048 576 / 256 = 4096 toplam. Gidiş ve dönüş 2 × 4096 × 4 bayt = 32 KiB: PCIe için önemsiz.</p>
+<p>(b) 2²⁰ · 20 − (2²⁰ − 1) ≈ 19,9 milyon toplama. Üç adımlı yöntem blok içinde yine savurgandır: 4096 blok × 1793 ≈ 7,3 milyon. 3. adımda 1 milyon toplama daha gelir: ≈ 8,4 milyon. Yani 2,4 kat az. Asıl kazanç başka yerdedir: 20 adımın her biri global belleği baştan sona okumak zorunda kalırdı, burada iki geçiş yeter.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Aynı kernel'i, her elemanın o ana kadarki <strong>en büyük</strong> değeri verecek biçimde değiştirin (running maximum). Hangi satırlar değişir? Dizide negatif sayılar da olabilir.</p>
+<div class="hint">
+<p>Yalnız işlem ve birim eleman değişir:</p>
+<pre class="code snippet">
+int left = (t &gt;= d) ? s[t - d] : INT_MIN;   // max'ın birim elemanı
+__syncthreads();
+s[t] = max(s[t], left);
+__syncthreads();
+</pre>
+<p>Birim eleman 0 bırakılırsa, baştaki negatif sayılar yanlışlıkla 0 olur. max birleşmeli olduğu için algoritmanın geri kalanı aynıdır. Ayrıca max'ta bir elemanı iki kez saymak sonucu değiştirmez; bu yüzden toplamadaki yarış burada sonucu bozmaz. Yine de bariyeri kaldırmayın: d'lik adım bittiğinde komşunun güncel olması gerekir.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>1000 öğrencinin her biri farklı sayıda (0–5) ders kaydı üretiyor. Her öğrenciyi bir thread işliyor. Bütün kayıtlar tek bir sıkışık dizide, öğrenci sırasıyla dursun istiyorsunuz. Kernel'leri ve aralarındaki veriyi yazın.</p>
+<div class="hint">
+<ol>
+<li><strong>Say:</strong> kernel 1, öğrenci i'nin kaç kayıt üreteceğini <code>count[i]</code>'ye yazar, kayıtları henüz yazmaz.</li>
+<li><strong>Yer bul:</strong> <code>start = exclusive_scan(count)</code>. Son eleman + son sayı, toplam kayıt sayısıdır; çıktı dizisi tam bu boyda ayrılır.</li>
+<li><strong>Yaz:</strong> kernel 2'de öğrenci i, kayıtlarını <code>out[start[i]]</code>'den başlayarak yazar. Yerler çakışmadığı için atomik işlem gerekmez.</li>
+</ol>
+<p>Bedeli, üretme işinin iki kez (sayarken ve yazarken) yapılmasıdır. Bunu istemezseniz her öğrenciye sabit 5 yer ayırıp sonradan sıkıştırabilirsiniz.</p>
+</div>
+</div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="3">
+  <p>Shared memory'li blok scan'inde döngüdeki ilk <code>__syncthreads()</code> neyi önler?</p>
+  <ol>
+    <li data-why="Bariyer yalnız blok içinde çalışır.">Blokların birbirinden önce bitmesini</li>
+    <li data-why="Onu döngüden önceki bariyer sağlar.">Girdinin shared memory'ye eksik yüklenmesini</li>
+    <li data-why="Doğru: herkes eski değeri aldıktan sonra yazılır.">Bir thread'in, komşusu eski değeri okumadan önce kendi elemanını değiştirmesini</li>
+    <li data-why="Bank conflict bariyerle ilgili değildir; bir warp'ın aynı anda eriştiği adreslerle ilgilidir.">Bank conflict'i</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="2">
+  <p>Bir dizinin exclusive scan'i <code>0 3 3 8 9</code>, son elemanı 4. Dizinin toplamı kaçtır?</p>
+  <ol>
+    <li data-why="Exclusive scan'in son değeri son elemanı içermez.">9</li>
+    <li data-why="Doğru: 9 + 4.">13</li>
+    <li data-why="Scan değerleri toplanmaz; onlar zaten toplamdır.">23</li>
+    <li data-why="Son scan değeri ile son eleman yeter.">Bu bilgiyle bulunamaz</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

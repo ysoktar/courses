@@ -270,6 +270,61 @@ public:
   <p><strong>CPU ↔ GPU köprüsü:</strong> <code>std::thread</code> + <code>join</code> ≈ kernel başlatma + <code>cudaDeviceSynchronize()</code>; bariyer ≈ <code>__syncthreads()</code> (ama sadece blok içi); <code>std::atomic</code> ≈ <code>atomicAdd</code>; histogram alıştırması iki dünyada da aynı yarış problemini gösterir.</p>
 </div>
 
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Tüketici thread ara sıra boş kuyruktan okuyup çöküyor. İki hatayı bulun ve kodu düzeltin.</p>
+<pre class="code snippet">
+void consume() {
+    std::unique_lock&lt;std::mutex&gt; lk(m);
+    if (q.empty())
+        cv.wait(lk);
+    int x = q.front(); q.pop();
+    lk.unlock();
+    use(x);
+}
+void produce(int x) {
+    q.push(x);
+    cv.notify_one();
+}
+</pre>
+<div class="hint">
+<p>Birincisi <code>if</code>: uyanan thread'in kilidi yeniden alana kadar başka bir tüketici elemanı kapmış olabilir; ayrıca <code>wait</code> bildirim olmadan da uyanabilir (spurious wakeup). Koşul uyandıktan sonra yeniden sınanmalı. İkincisi <code>produce</code> kuyruğa kilitsiz yazıyor: data race; üstelik bildirim, tüketicinin "boş" görmesi ile uyuması arasına düşüp kaybolabilir.</p>
+<pre class="code snippet">
+cv.wait(lk, [] { return !q.empty(); });     // while (q.empty()) wait ile aynı
+// ...
+void produce(int x) {
+    { std::lock_guard&lt;std::mutex&gt; g(m); q.push(x); }
+    cv.notify_one();
+}
+</pre>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Havale işlevi önce gönderenin, sonra alanın hesabını kilitliyor. A→B ve B→A aynı anda yapılınca program donuyor. (a) Donmaya giden sırayı yazın. (b) Deadlock'ın dört koşulunu bu örnekte gösterin. (c) Hangi koşulu bozarak, nasıl çözersiniz?</p>
+<div class="hint">
+<p>(a) T1 A'yı, T2 B'yi kilitler; T1 B'yi, T2 A'yı bekler. (b) Karşılıklı dışlama: hesap tek thread'de. Tut ve bekle: herkes birini tutup ötekini bekliyor. Zorla alınamama: kilit ancak sahibi bırakınca açılır. Döngüsel bekleme: T1 → T2 → T1.</p>
+<p>(c) En kolayı döngüyü bozmak: kilitleri her zaman aynı sırayla (küçük hesap numarası önce) almak. C++'ta <code>std::scoped_lock lk(a.m, b.m);</code> ikisini birden, kilitlenmeye düşmeden alır. Bir hesabın kendisine havalesi ayrıca ele alınmalıdır: aynı mutex iki kez kilitlenemez.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p><code>std::atomic&lt;int&gt; best;</code> değişkenini, birçok thread'in çağırdığı <code>best = max(best, x)</code> işlemi için compare-exchange ile güncelleyin. Neden <code>best = std::max(best.load(), x)</code> yetmez? Döngü sonsuza dek sürebilir mi?</p>
+<div class="hint">
+<pre class="code snippet">
+void updateMax(std::atomic&lt;int&gt;&amp; best, int x) {
+    int seen = best.load();
+    while (x &gt; seen &amp;&amp; !best.compare_exchange_weak(seen, x)) {
+        // başarısızsa seen, güncel değeri alır; yeniden dene
+    }
+}
+</pre>
+<p>Tek satırlık biçimde okuma ve yazma ayrı ayrı atomiktir, ikisinin arası değildir: 5 okunur, başkası 9 yazar, biz 7 yazarız ve 9 kaybolur. Compare-exchange yalnız değer hâlâ <code>seen</code> ise yazar.</p>
+<p>Her başarısızlık çoğunlukla başka bir thread'in ilerlediğini gösterir ve <code>best</code> yalnız büyür; sonlu sayıda güncelleme olduğu için döngü biter. Çok thread çekişirse yine de yavaştır: önce thread başına yerel en büyüğü bulmak daha iyidir.</p>
+</div>
+</div>
+
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="4">
   <p>Thread A önce m1 sonra m2'yi, thread B önce m2 sonra m1'i kilitliyor. En basit düzeltme nedir?</p>

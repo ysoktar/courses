@@ -51,6 +51,20 @@ export const NAV = [
     { id: "l8-shuffle", title: "Warp shuffle ve warp düzeyi işlemler", title_en: "Warp shuffle and warp-level primitives", lec: "L8", num: "8.2" },
     { id: "l8-streams", title: "CUDA stream'leri ve kopya–hesap örtüşmesi", title_en: "CUDA streams and copy–compute overlap", lec: "L8", num: "8.3" },
   ] },
+  { part: "Ek A · GPU algoritmaları", part_en: "Extra A · GPU algorithms", lecture: true, items: [
+    { id: "scan", title: "Prefix sum (scan)", title_en: "Prefix sum (scan)", num: "A.1" },
+    { id: "compaction", title: "Compaction, histogram ve atomikler", title_en: "Compaction, histograms and atomics", num: "A.2" },
+    { id: "sorting", title: "GPU'da sıralama", title_en: "Sorting on a GPU", num: "A.3" },
+    { id: "stencil", title: "Stencil ve Laplace denklemi", title_en: "Stencils and the Laplace equation", num: "A.4" },
+    { id: "sparse", title: "Seyrek matris–vektör çarpımı", title_en: "Sparse matrix–vector products", num: "A.5" },
+    { id: "monte-carlo", title: "Monte Carlo ve kayan nokta hatası", title_en: "Monte Carlo and floating-point error", num: "A.6" },
+  ] },
+  { part: "Ek B · Gerçek bir uygulama", part_en: "Extra B · A real application", lecture: true, items: [
+    { id: "cost-model", title: "GPU'ya değer mi? Maliyet modeli", title_en: "Is the GPU worth it? A cost model", num: "B.1" },
+    { id: "debugging", title: "Hata ayıklama ve profil çıkarma", title_en: "Debugging and profiling", num: "B.2" },
+    { id: "libraries", title: "Hazır kütüphaneler ve Thrust", title_en: "Libraries and Thrust", num: "B.3" },
+    { id: "multi-gpu", title: "Birden fazla GPU, yeni bir uygulama", title_en: "Several GPUs, a new application", num: "B.4" },
+  ] },
   { part: "Pratik ve sınav hazırlığı", part_en: "Practice and exam prep", items: [
     { id: "lab", title: "İndeks ve coalescing lab", title_en: "Index & coalescing lab", desc: "Hangi thread hangi elemana dokunur? Kaç transaction?", desc_en: "Which thread touches which element? How many transactions?" },
     { id: "calculations", title: "Hesap soruları ve formüller", title_en: "Calculation questions and formulas", desc: "İndeks, grid, occupancy, coalescing, pitch, bank, CGMA, divergence, reduction, shuffle, stream: formül, çözümlü örnek, alıştırma.", desc_en: "Indexing, grid, occupancy, coalescing, pitch, banks, CGMA, divergence, reduction, shuffle, streams: formula, worked example, exercise." },

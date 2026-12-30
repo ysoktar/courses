@@ -55,4 +55,24 @@ export default {
       await trace.locator(".mock-feedback").waitFor();
     }
   },
+  async "algorithm figures: scan steps, sparse formats and the cost estimate answer the reader"(open) {
+    for (const lang of LANGS) {
+      const scan = await open(`${lang}scan.html`), w = scan.locator(".wgt").first();
+      const next = w.locator("button").last();
+      for (let i = 0; i < 4; i++) await next.click();
+      assert.equal(await next.isDisabled(), true);
+      assert.match((await w.locator("tr").last().innerText()).replace(/\s+/g, " "), /exclusive 0 2 3 7 10 10 15 16/);
+      await w.locator("input").fill("1 1 1 1");
+      assert.equal(await w.locator("input").getAttribute("aria-invalid"), "true");
+      for (const page of ["compaction", "sorting", "sparse", "cost-model"]) {
+        const p = await open(`${lang}${page}.html`), f = p.locator(".wgt").first(), before = await f.innerText();
+        const pick = f.locator("select").last();
+        if (await pick.count()) {
+          const values = await pick.locator("option").evaluateAll((o) => o.map((x) => x.value)), now = await pick.inputValue();
+          await pick.selectOption(values.find((v) => v !== now));
+        } else await f.locator("button").last().click();
+        assert.notEqual(await f.innerText(), before, `${lang}${page}`);
+      }
+    }
+  },
 };

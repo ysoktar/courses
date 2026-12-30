@@ -219,6 +219,55 @@ __global__ void MatMulKernel(float* Md, float* Nd, float* Pd, int width)
 </div>
 </div>
 
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>Turn the serial loop into a kernel and write the launch (n = 1,000,000): <code>for (i = 1; i &lt; n − 1; i++) b[i] = (a[i−1] + a[i] + a[i+1]) / 3;</code>. Why would the serial and the parallel result differ if the output went to <code>a</code> instead of <code>b</code>?</p>
+<div class="hint">
+<pre class="code snippet">
+dim3 block(256);
+dim3 grid((n + 255) / 256);            // 3907
+smooth&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d_a, d_b, n);
+
+__global__ void smooth(const float* a, float* b, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &gt; 0 &amp;&amp; i &lt; n - 1)
+        b[i] = (a[i - 1] + a[i] + a[i + 1]) / 3.0f;
+}
+</pre>
+<p>With <code>a</code> as output, step i of the serial code reads the <strong>new</strong> value of element i − 1: the steps depend on each other. In the parallel code it is undetermined whether a neighbour is read before or after its update. So the serial code computes something else, and the parallel one may differ every time. The question to ask before converting a loop: does a step read what another step writes?</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>This host code has four mistakes. Find them, describe the symptom of each and repair them.</p>
+<pre class="code snippet">
+float *d_a;
+cudaMalloc((void**)&amp;d_a, n);
+cudaMemcpy(h_a, d_a, n * sizeof(float), cudaMemcpyHostToDevice);
+dim3 block(256);
+dim3 grid(n / 256);
+work&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d_a, n);
+printf("%f\n", d_a[0]);
+</pre>
+<div class="hint">
+<ol>
+<li><code>cudaMalloc(…, n)</code>: the size is in bytes, so <code>n * sizeof(float)</code>. Symptom: writes out of bounds, an error from <code>cudaMemcpy</code>, or other data corrupted.</li>
+<li><code>cudaMemcpy</code> takes the destination first: <code>(d_a, h_a, …)</code>. Symptom: an invalid copy; garbage on the GPU.</li>
+<li><code>n / 256</code> rounds down; if n is not a multiple of 256 the last elements are skipped. Use <code>(n + 255) / 256</code> and <code>if (i &lt; n)</code> in the kernel.</li>
+<li><code>d_a[0]</code> cannot be read on the host: it is a device address and the program crashes (segmentation fault). First <code>cudaMemcpy(h_a, d_a, …, cudaMemcpyDeviceToHost)</code>, which also waits for the kernel.</li>
+</ol>
+<p>Checking the return value of every call against <code>cudaSuccess</code> would have exposed the first two at once.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>In a matrix product, why do we assign threads to <strong>output</strong> elements and not to input elements? What would be needed if every thread took one element M[i][k] and added its share to all P[i][j] it affects?</p>
+<div class="hint">
+<p>With a thread per output element every thread writes to one place that nobody else writes; reads may coincide without harm. With threads per input element, <code>width</code> threads would add to the same P[i][j]: a race that needs <code>atomicAdd</code>. For width = 1024 that means 10⁹ atomic operations. This is why gathering for an output usually beats scattering from an input.</p>
+</div>
+</div>
+
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="1">
   <p>Which qualifier declares a function called from the host that runs on the device?</p>

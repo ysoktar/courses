@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Is the GPU worth it? A cost model · Parallel Computing</title>
+<meta name="description" content="Is the GPU worth it: the cost of host–device copies, the break-even point, effective bandwidth, compute and memory limits, correct timing, honest speedups and Amdahl.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+<script type="module" src="../js/pattern-widgets.js"></script>
+</head>
+<body data-page="cost-model">
+<main><div class="content">
+
+<h1>Is the GPU worth it? A cost model</h1>
+<p class="lead">Porting a loop to CUDA can take days. Half an hour with a sheet of paper can save them: how much data will move, how many operations are done per number, what will decide the time? This page teaches that calculation.</p>
+<div class="callout goals">
+<ul>
+<li>Estimate copy, kernel and CPU times and find the break-even point.</li>
+<li>Compute the effective bandwidth from a measured time and decide whether memory or arithmetic limits the kernel.</li>
+<li>Find what is wrong with a misleading speedup claim.</li>
+</ul>
+</div>
+
+<h2>Copies are not free</h2>
+<p>The GPU's own memory delivers hundreds of GB/s. The PCIe road to the host manages in practice about 12 GB/s (version 3), 25 GB/s (version 4) or 50 GB/s (version 5): 10 to 100 times narrower. So the total time has three parts:</p>
+<div class="formula-box">T_GPU  =  bytes in / PCIe  +  kernel time  +  bytes out / PCIe
+kernel time ≈ larger of ( bytes moved / GPU memory bandwidth ,  operations / GPU compute rate )</div>
+<div data-pattern="cost"></div>
+<p><strong>Example.</strong> 100 million floats go in and the result comes back (PCIe 4). The copies take 800 MB / 25 GB/s = 32 ms. If the CPU with all its cores does 200 GFLOP/s, k operations per element take 100·10⁶·k / (200·10⁹) = 0.5·k ms. Even with a kernel time of zero the GPU wins only for k > 64. Sending something like <code>a[i] = 2·a[i]</code> to the GPU is a loss if it is all you do there.</p>
+
+<h2>Four situations that shrink the copy</h2>
+<ul>
+<li><strong>The data stays:</strong> a matrix is moved once and hundreds of iterations run on the GPU (solvers, stencils, training neural networks). The copy is divided by the number of iterations.</li>
+<li><strong>Work grows faster than data:</strong> an N × N matrix product has N² data and 2N³ operations. The larger N is, the less the copy matters.</li>
+<li><strong>The result is small:</strong> a reduction or a search returns one number; the copy back vanishes.</li>
+<li><strong>The data is born there:</strong> Monte Carlo has no input, the random numbers are made on the GPU.</li>
+</ul>
+<p>If a copy cannot be avoided, streams can hide it behind the computation: <a href="l8-streams.html">8.3</a>.</p>
+
+<h2>What limits the kernel?</h2>
+<p>Compare two numbers: the operations per byte of the kernel and the balance of the card. With 10 000 GFLOP/s and 400 GB/s the balance is 25 operations per byte, or 100 per float. A kernel that does fewer than 100 operations per float it reads waits for memory. Most kernels are like that; then saving multiplications gains nothing, while saving reads does.</p>
+<p>The <strong>effective bandwidth</strong> tells the same from a measurement:</p>
+<div class="formula-box">BW = (bytes read + bytes written) / time</div>
+<table class="simple"><thead><tr><th>Measurement</th><th>Meaning</th><th>Next step</th></tr></thead><tbody>
+<tr><td>BW is 70–90% of the card's peak</td><td>memory limit, good access pattern</td><td>read less: shared memory, smaller types, kernel fusion</td></tr>
+<tr><td>BW low and few operations</td><td>poor access pattern or too few threads</td><td>coalescing, occupancy, divergence</td></tr>
+<tr><td>BW low and many operations</td><td>compute limit</td><td>cheaper operations, float, tables</td></tr>
+</tbody></table>
+
+<h2>Measuring correctly</h2>
+<pre class="code" data-run="break_even.cu" data-title="Measuring the three times separately">
+double t0 = now();
+cudaMemcpy(d, h, bytes, cudaMemcpyHostToDevice);
+double t1 = now();
+workKernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d, n, rounds);
+cudaDeviceSynchronize();                         // without this only the launch would be timed
+double t2 = now();
+cudaMemcpy(h, d, bytes, cudaMemcpyDeviceToHost);
+double t3 = now();
+</pre>
+<ul>
+<li>Launching a kernel does not make the host wait. Without the barrier the kernel seems to take a few microseconds and the following copy very long.</li>
+<li>The first CUDA call sets up the context, which can take hundreds of ms. Do a warm-up run before measuring.</li>
+<li>Run small kernels many times and average. Every launch itself costs a few microseconds: cutting the work into thousands of tiny kernels slows it down.</li>
+</ul>
+
+<h2>Honest speedups</h2>
+<p>When you read "the GPU is 100 times faster", ask four questions. Are the copies included? Does the CPU code use all cores and vector instructions? Do both sides use the same precision (float/double)? Was only the kernel measured, or the whole program? Amdahl answers the last one: if 80% of a program's time is ported, it speeds up at most 5 times even with an infinitely fast kernel.</p>
+
+<h2>Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>N × N float matrix product (C = A·B). PCIe 25 GB/s, GPU 5000 GFLOP/s, CPU 250 GFLOP/s; the kernel is compute-limited. (a) Write formulas for T_GPU(N) and T_CPU(N). (b) Evaluate them for N = 100 and N = 5000. (c) Find the break-even N.</p>
+<div class="hint">
+<p>(a) Three matrices move: 12N² bytes. T_GPU = 12N²/(25·10⁹) + 2N³/(5·10¹²); T_CPU = 2N³/(25·10¹⁰).</p>
+<p>(b) N = 100: GPU 4.8 µs + 0.4 µs = 5.2 µs; CPU 8 µs. A gain on paper, but a few µs of launch and copy latency wipe it out. N = 5000: GPU 12 ms + 50 ms = 62 ms; CPU 1000 ms: 16 times.</p>
+<p>(c) 12/(25·10⁹) = N·(8·10⁻¹² − 0.4·10⁻¹²) ⇒ 4.8·10⁻¹⁰ = N·7.6·10⁻¹² ⇒ N ≈ 63. With the latencies the real limit is a few hundred. For large N the speedup approaches 5000/250 = 20.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>A kernel reads every point of a 1024 × 1024 × 256 float grid once and writes it once per step (the neighbours come from the cache) and takes 7.2 ms per step. The card's peak bandwidth is 450 GB/s. Find the effective bandwidth and comment.</p>
+<div class="hint">
+<p>2²⁸ points × 8 bytes = 2.15 GB; 2.15 GB / 7.2 ms ≈ 298 GB/s, 66% of the peak. The kernel is limited by memory and does not do badly. Improving the arithmetic is useless. Worth trying: the block shape (wasted halo), and merging several time steps into one kernel.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>A report says: "Our kernel takes 40 µs, the CPU version 12 ms: a speedup of 300." The measuring code is below; n = 50 million floats. Show with a calculation that the result is impossible, and repair the code.</p>
+<pre class="code snippet">
+double t0 = now();
+workKernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d, n, 1);
+double t1 = now();
+printf("kernel: %f ms\n", t1 - t0);
+</pre>
+<div class="hint">
+<p>The kernel reads 200 MB and writes 200 MB: 400 MB / 40 µs = 10 000 GB/s. No card's memory comes near that. Only the launch was measured. A <code>cudaDeviceSynchronize()</code> is needed before <code>t1</code>, and a warm-up run as well.</p>
+<p>On a card with 400 GB/s a realistic lower bound is 1 ms. With the copies included (400 MB / 25 GB/s = 16 ms) the GPU is slower than the CPU for this job.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A kernel contains <code>if (x[i] &gt; threshold)</code>; every thread takes the expensive branch independently with probability p. What is the probability that a warp does <strong>not</strong> enter it at all? Compute it for p = 1% and p = 10%. Comment: does "only 10% of the elements are expensive" save you?</p>
+<div class="hint">
+<p>(1 − p)³². p = 0.01: 0.725; p = 0.10: 0.034. At 1% the expensive branch runs in 27% of the warps, at 10% in 97%. In terms of time 10% is almost the same as "all". Remedy: collect the expensive elements in a separate list with a compaction and process them in a second kernel (<a href="compaction.html">A.2</a>).</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>A video program does the following per frame (ms on the CPU): reading 2, denoising 30, colour correction 6, compression 10. On the GPU denoising takes 2 ms and colour correction 0.5 ms; copying a frame takes 1 ms per direction. (a) Port only the denoising. (b) Port both without bringing the frame back in between. Time per frame and speedup? (c) What would you work on next?</p>
+<div class="hint">
+<p>48 ms at the start. (a) 2 + (1 + 2 + 1) + 6 + 10 = 22 ms: 2.2 times. (b) 2 + (1 + 2 + 0.5 + 1) + 10 = 16.5 ms: 2.9 times. On its own colour correction would barely justify a copy; after denoising the frame is on the GPU anyway.</p>
+<p>(c) Compression is 60% of what is left: faster kernels can now save at most 4.5 ms. Either port the compression too (GPUs have a separate video encoder) or overlap it with the GPU work of the next frame (a pipeline): the interval between frames drops to the longest stage, 10 ms.</p>
+</div>
+</div>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="2">
+  <p>A card has 8000 GFLOP/s and 500 GB/s. A kernel does 20 operations for every float it reads. What limits it?</p>
+  <ol>
+    <li data-why="The balance is 64 operations per float, and 20 is below it.">The compute rate</li>
+    <li data-why="Right: 125 billion floats/s × 20 = 2500 GFLOP/s, less than a third of the peak.">The memory bandwidth</li>
+    <li data-why="PCIe affects only the copies, not the inside of the kernel.">PCIe</li>
+    <li data-why="Nothing in the given numbers says so.">The number of blocks</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="3">
+  <p>Which job most easily justifies moving the data to the GPU once?</p>
+  <ol>
+    <li data-why="One operation per element for three copies.">Adding two vectors once</li>
+    <li data-why="No arithmetic at all, only moving.">Reversing an array once</li>
+    <li data-why="Right: the copy is divided by 500.">A solver that makes 500 iterations with the same matrix</li>
+    <li data-why="That is work for the disk and the CPU.">Reading a file line by line</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

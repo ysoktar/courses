@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Birden fazla GPU, yeni bir uygulama · Paralel Hesaplama</title>
+<meta name="description" content="Birden fazla GPU: işi bölmek, cudaSetDevice ve stream'ler, halo değişimi ve ölçeklenme, NVLink, MPI ve NCCL; yeni bir uygulamayı GPU'ya taşırken izlenecek yol.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="multi-gpu">
+<main><div class="content">
+
+<h1>Birden fazla GPU, yeni bir uygulama</h1>
+<p class="lead">Tek GPU'nun belleği veya hızı yetmeyince iş birkaç GPU'ya bölünür. Fikirler tanıdıktır: PCAM'deki parçalama ve iletişim, yalnız bu kez "işlemci" koca bir GPU'dur. Sayfanın ikinci yarısı bütün dersi bir araya getirir: önünüze yeni bir problem geldiğinde nereden başlarsınız?</p>
+<div class="callout goals">
+<ul>
+<li>Bir diziyi GPU'lara eşit bölmek ve hepsini aynı anda çalıştırmak.</li>
+<li>Halo değişimli bir hesabın kaç GPU'ya kadar ölçekleneceğini hesaplamak.</li>
+<li>Yeni bir uygulama için parçalama, bellek ve sınama planı yazmak.</li>
+</ul>
+</div>
+
+<h2>Tek makinede birkaç GPU</h2>
+<p><code>cudaSetDevice(g)</code> çağrısından sonra gelen <code>cudaMalloc</code>, stream ve kernel çağrıları g numaralı GPU'ya gider. Her GPU'nun belleği ayrıdır. Aynı anda çalışmaları için ilk döngüde hiçbir şey beklememelidir:</p>
+<pre class="code" data-run="multi_gpu.cu" data-title="İş dağıtan döngü: her GPU'ya bir stream, bekleyen çağrı yok">
+for (int g = 0; g &lt; gpus; g++) {
+    int m = start[g + 1] - start[g];
+    cudaSetDevice(g);                                 // sonraki çağrılar GPU g'ye gider
+    cudaMalloc((void**)&amp;d[g], m * sizeof(float));
+    cudaStreamCreate(&amp;stream[g]);
+    cudaMemcpyAsync(d[g], h + start[g], m * sizeof(float), cudaMemcpyHostToDevice, stream[g]);
+    dim3 grid((m + BLOCK - 1) / BLOCK);
+    dim3 block(BLOCK);
+    squareKernel&lt;&lt;&lt;grid, block, 0, stream[g]&gt;&gt;&gt;(d[g], m);
+    cudaMemcpyAsync(h + start[g], d[g], m * sizeof(float), cudaMemcpyDeviceToHost, stream[g]);
+}
+for (int g = 0; g &lt; gpus; g++) {
+    cudaSetDevice(g);
+    cudaStreamSynchronize(stream[g]);
+    cudaStreamDestroy(stream[g]);
+    cudaFree(d[g]);
+}
+</pre>
+<p>Parça sınırı <code>start[g] = n·g / gpus</code> ile bulunur; böylece parçalar en çok bir eleman farklı olur. <code>n / gpus</code> yazıp artanı unutmak sık yapılan bir hatadır. Çarpımda taşmayı önlemek için 64 bit kullanılır.</p>
+
+<h2>Komşusu olan işler: halo değişimi</h2>
+<p>Stencil'de her GPU, komşusunun kenar satırına ihtiyaç duyar. Her adımda kenarlar değiş tokuş edilir. Beklemeyi gizlemenin yolu işi ikiye ayırmaktır:</p>
+<ol>
+<li>Önce yalnız kenar satırları hesapla.</li>
+<li>Bir stream'de kenarları komşuya kopyala; aynı anda başka bir stream'de iç noktaları hesapla.</li>
+<li>İkisi de bitince sonraki adıma geç.</li>
+</ol>
+<div class="formula-box">adım süresi ≈ kenar + en büyüğü ( iç hesap ,  halo kopyası )</div>
+<p>GPU sayısı arttıkça iç hesap küçülür ama halo küçülmez. Kopya iç hesabı geçince yeni GPU eklemek işe yaramaz. <strong>Güçlü ölçeklenme</strong> (aynı problem, daha çok GPU) bu yüzden durur. <strong>Zayıf ölçeklenmede</strong> problem GPU sayısıyla birlikte büyür ve oran korunur: Amdahl ile Gustafson arasındaki farkın aynısı (<a href="l1-performance.html">1.2</a>).</p>
+
+<h2>Yollar: PCIe, NVLink, ağ</h2>
+<table class="simple"><thead><tr><th>Ortam</th><th>Bağlantı</th><th>Programlama</th></tr></thead><tbody>
+<tr><td>tek makine, 2–4 kart</td><td>PCIe, kart başına onlarca GB/s</td><td><code>cudaSetDevice</code>, GPU'dan GPU'ya <code>cudaMemcpy</code></td></tr>
+<tr><td>sunucu, 8 GPU</td><td>NVLink, GPU başına yüzlerce GB/s – 1,8 TB/s</td><td>NCCL: all-reduce gibi toplu işlemler</td></tr>
+<tr><td>küme</td><td>ağ, bağlantı başına onlarca GB/s</td><td>MPI: GPU başına bir süreç, mesajlaşma</td></tr>
+</tbody></table>
+<p>CUDA'yı tanıyan MPI sürümlerine device göstericisi doğrudan verilebilir; veri host belleğine uğramadan gider. Kural hepsinde aynıdır: <strong>veri, işin yapıldığı yerde dursun.</strong> Managed memory bir sayfayı GPU'dan GPU'ya kendiliğinden taşır, ama her taşımanın süresini siz ödersiniz.</p>
+
+<h2>Yeni bir uygulamaya başlarken</h2>
+<ol>
+<li><strong>Paralellik nerede?</strong> Aynı işlemi binlerce kez yapan döngüyü bulun. Bir thread neyin sahibi olacak: çıktı elemanı mı, girdi elemanı mı, bir parçacık mı? Çıktı elemanını sahiplenmek yazma yarışlarını baştan önler.</li>
+<li><strong>Değer mi?</strong> Kopya, işlem ve bellek hesabı: <a href="cost-model.html">B.1</a>.</li>
+<li><strong>Bloğa ne düşer?</strong> Aynı veriyi kullanan thread'leri aynı bloğa koyun. Paylaştıkları veri shared memory'ye sığmalı.</li>
+<li><strong>Veri düzeni:</strong> bir warp'ın aynı anda okuduğu sayılar yan yana dursun. Yapı dizisi (AoS) yerine dizi yapısı (SoA) çoğu zaman bunu sağlar.</li>
+<li><strong>Divergence var mı?</strong> İşi türüne göre listelere ayırın, her listeye ayrı kernel yazın.</li>
+<li><strong>Hazır parça var mı?</strong> Reduce, scan, sort, FFT, matris: <a href="libraries.html">B.3</a>.</li>
+<li><strong>Önce doğru, sonra hızlı:</strong> basit kernel ve CPU referansı; sonra profil; en büyük parçayı iyileştir; yeniden ölç: <a href="debugging.html">B.2</a>.</li>
+</ol>
+
+<h2>Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>8192 × 8192 float ızgarada 5 noktalı stencil. Tek GPU bir adımı 2 ms'de yapıyor. Izgara y yönünde şeritlere bölünüyor; her GPU her komşusuyla bir satır gönderip bir satır alıyor; kopyanın süresi satır başına 10 µs gecikme + bayt/20 GB/s, bir GPU'nun kopyaları art arda yapılıyor. İç hesap kopyayla örtüşüyor, kenar hesabı ihmal ediliyor. (a) Ortadaki bir GPU'nun kopya süresi? (b) 2, 4, 8, 16, 32 GPU için adım süresi ve hızlanma? (c) Nerede durur?</p>
+<div class="hint">
+<p>(a) Satır 32 KiB: 10 + 1,6 = 11,6 µs; dört kopya ≈ 47 µs (uçtakilerde 23 µs). (b) İç hesap 2000/p µs: 1000, 500, 250, 125, 62,5 µs. Hepsi 47 µs'den büyük, yani kopya gizlenir ve hızlanma 2, 4, 8, 16, 32'dir.</p>
+<p>(c) 2000/p = 47 ⇒ p ≈ 43. Bundan sonra adım 47 µs'nin altına inmez: hızlanma en çok ≈ 43. Bunun %86'sı gecikmedir, bant genişliği değil. Çare: iki satırlık halo gönderip iki adımı tek değişimle yapmak.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>İki GPU'lu program tek GPU'lu kadar sürüyor. Nedeni nedir? Düzeltin.</p>
+<pre class="code snippet">
+for (int g = 0; g &lt; 2; g++) {
+    cudaSetDevice(g);
+    cudaMemcpy(d[g], h + g * m, m * sizeof(float), cudaMemcpyHostToDevice);
+    work&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d[g], m);
+    cudaMemcpy(h + g * m, d[g], m * sizeof(float), cudaMemcpyDeviceToHost);
+}
+</pre>
+<div class="hint">
+<p>Dönüş kopyası <code>cudaMemcpy</code> host'u bekletir: GPU 1'in işi ancak GPU 0 bitince başlar. İşler yan yana değil arka arkaya çalışır. Gidiş ve dönüş kopyaları <code>cudaMemcpyAsync</code> ile GPU'nun kendi stream'ine konur, <code>h</code> pinned ayrılır ve bekleme ikinci bir döngüye alınır.</p>
+<p>Yalnız dönüş kopyasını ikinci döngüye almak bile kernel'leri örtüştürür; ama gidiş kopyaları yine sırayla yapılır.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>Parçacık verisi: konum (x, y, z), hız (vx, vy, vz), kütle; hepsi float. Bir kernel yalnız konumu okuyor. AoS (28 baytlık yapı) ile SoA'da bir warp'ın okuması için kaç bayt taşınır? Bir başka kernel yedi alanın hepsini okuyorsa sonuç değişir mi?</p>
+<div class="hint">
+<p>Gereken 32 × 12 = 384 bayt. AoS: 32 yapı 32 × 28 = 896 baytlık bitişik bir alana yayılır; bu 28 segmentin hepsine dokunulur: 896 bayt, %43 yararlı. SoA: üç dizi × 128 bayt = 12 segment, 384 bayt, %100. Yedi alanın hepsi okunuyorsa ikisi de 896 bayt taşır: fark kalmaz (AoS'ta alanlar birkaç ayrı okumayla gelir ama segmentler cache'ten yeniden kullanılır).</p>
+<p>Orta yol: birlikte kullanılanları birlikte koymak. <code>float4 (x, y, z, kütle)</code> ve <code>float4 (vx, vy, vz, boş)</code> iki dizi olarak N-cisim kodlarında yaygındır; float4 tek komutla, 16 bayta hizalı okunur.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Bir metin arşivinde (2 GB) 100 anahtar kelimenin kaç kez geçtiği sayılacak. Tek bir GPU var; kelimeler 4–12 harf. "Yeni bir uygulamaya başlarken" listesini izleyerek bir plan yazın: thread neyin sahibi, blokta ne paylaşılır, metin nasıl gelir, sonuç nasıl toplanır, süreyi ne sınırlar?</p>
+<div class="hint">
+<p><strong>Paralellik:</strong> her başlangıç konumu bağımsızdır. Thread bir metin konumunun sahibi olsun ve orada 100 kelimeyi denesin. <strong>Hızlı ön eleme:</strong> ilk 4 harfi 32 bitlik bir sayı yapıp kelimelerin ilk 4 harfiyle karşılaştırmak; çoğu konum tek karşılaştırma turunda elenir. Nadir eşleşmelerin uzun denetimi divergence yaratır ama seyrektir.</p>
+<p><strong>Blokta paylaşılan:</strong> blok metnin bir parçasını (konumlar + 11 harf taşma) shared memory'ye alır, çünkü komşu thread'ler neredeyse aynı harfleri okur. Kelimeler küçük ve herkes için aynı: constant memory. <strong>Sayaç:</strong> blok başına 100 sayaçlı shared dizi, sonda global <code>atomicAdd</code>.</p>
+<p><strong>Veri ve sınır:</strong> 2 GB / 25 GB/s = 80 ms kopya. Hesap 2·10⁹ konum × 100 karşılaştırma = 2·10¹¹ işlem; 5·10¹² tam sayı işlemi/s ile 40 ms ve üstü. İkisi yakın olduğundan metin 64 MB'lik parçalarla, iki üç stream'le örtüştürülerek akıtılır; parçalar 11 harf bindirilir ki sınırda kelime kaçmasın. Toplam ≈ 80–100 ms olur ve asıl sınır çoğunlukla diskten okumadır.</p>
+</div>
+</div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="2">
+  <p>Aynı problemi giderek daha çok GPU'ya bölerken hızlanma neden sonunda durur?</p>
+  <ol>
+    <li data-why="Bu çağrının maliyeti önemsizdir."><code>cudaSetDevice</code> yavaşladığı için</li>
+    <li data-why="Doğru.">Parça başına iç hesap küçülür, halo kopyası ise aynı kalır</li>
+    <li data-why="Yalnız kendi şeridini ve halo'yu saklar.">Her GPU bütün ızgarayı saklamak zorunda olduğu için</li>
+    <li data-why="Thread sayısı parçanın boyuna göre seçilir.">Kernel'ler çok GPU'da daha az thread kullanabildiği için</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="4">
+  <p>Yazma yarışlarını baştan önleyen tasarım hangisidir?</p>
+  <ol>
+    <li data-why="Birçok thread aynı çıktıya yazar; atomik gerekir.">Her thread bir girdi elemanını alır ve etkilediği bütün çıktılara ekler</li>
+    <li data-why="Yarış önlenir ama iş seri olur.">Bütün thread'ler tek bir kilidi paylaşır</li>
+    <li data-why="Bariyer, aynı andaki yazmaları ayırmaz.">Her yazmadan önce <code>__syncthreads()</code> çağrılır</li>
+    <li data-why="Doğru: okumalar çakışabilir, yazmalar çakışmaz.">Her thread bir çıktı elemanının sahibidir ve gerekenleri okuyup toplar</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

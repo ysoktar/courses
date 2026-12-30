@@ -756,6 +756,30 @@ for (int i = 0; i < n; i++) {
 }
 </pre>
 
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>Warp'ın 32 thread'i çalışıyor: <code>for (int k = 0; k &lt;= threadIdx.x % 4; k++) work();</code>. <code>work</code> 10 çevrim. (a) Warp kaç çevrim harcar? (b) Lane'lerin yüzde kaçı işe yarar? (c) Aynı iş, thread'ler tur sayısına göre sıralanıp warp'lara dağıtılsa (4 warp'lık blok) ne olur?</p>
+<div class="hint">
+<p>(a) En uzun thread 4 tur: 40 çevrim. (b) Tur sayıları 1, 2, 3, 4: ortalama 2,5/4 = %62,5. (c) Warp'lar 10, 20, 30, 40 çevrim: toplam 100 yerine sıralanmamış hâlde 4 · 40 = 160. İş aynı, %37,5 daha az zaman; her warp %100 dolu. Koşul: işi yeniden dağıtmanın maliyeti kazançtan küçük olmalı.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p><code>if (x &lt; 0) y = 0; else if (x &gt; 255) y = 255; else y = x;</code> kodunu dallanmasız yazın. Derleyicinin kısa dallarda kendiliğinden yaptığı predication neyi değiştirir, uzun dallarda neden işe yaramaz?</p>
+<div class="hint">
+<p><code>y = min(max(x, 0), 255);</code> GPU'da <code>min</code> ve <code>max</code> tek komuttur; bütün warp aynı iki komutu çalıştırır.</p>
+<p>Predication'da iki yolun komutları da bütün thread'lere verilir, koşulu tutmayanlar sonucu yazmaz: atlama komutu ve warp'ı bölüp birleştirme maliyeti kalkar. Ama iki yolun komutları yine de yürütülür. Yol 3 komutsa önemsiz, 300 komutsa bütün warp aynı yolu seçse bile öteki 300 komut boşuna geçilir; o durumda gerçek dal daha iyidir.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Bir ışın izleme kernel'inde ışınların %15'i cam yüzeye çarpıyor (pahalı hesap, 400 çevrim), geri kalanı düz yüzeye (40 çevrim); çarpma yerleri dağınık. (a) Tek kernel'de warp'ın pahalı yola girme olasılığı ve beklenen süre? (b) Işınları iki listeye ayırıp iki kernel çalıştırırsanız warp başına ortalama süre? (c) Ayırma maliyeti hangi noktada kazancı yer?</p>
+<div class="hint">
+<p>(a) 1 − 0,85³² = 1 − 0,0055 = 0,994; düz yola da hemen her warp girer. Beklenen ≈ 0,994·400 + 40 ≈ 438 çevrim. (b) 32 ışın başına 0,15·400 + 0,85·40 = 60 + 34 = 94 çevrim. (c) Kazanç 344 çevrim: listelere ayırma (iki compaction) ve dağınık okumalar 32 ışın başına bundan az tutarsa ayırmak kârlıdır.</p>
+</div>
+</div>
+
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="1">
   <p>256 thread'lik blokta <code>if (threadIdx.x % 64 &lt; 32)</code> kaç warp'ı diverge ettirir?</p>

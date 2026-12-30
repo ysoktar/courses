@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seyrek matris–vektör çarpımı · Paralel Hesaplama</title>
+<meta name="description" content="Seyrek matris–vektör çarpımı: CSR, ELL, COO ve HYB biçimleri; satır başına thread ve satır başına warp kernel'leri; dolgu, divergence ve coalescing hesapları.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+<script type="module" src="js/pattern-widgets.js"></script>
+</head>
+<body data-page="sparse">
+<main><div class="content">
+
+<h1>Seyrek matris–vektör çarpımı</h1>
+<p class="lead">Fizik benzetimlerinde, web graflarında ve öneri sistemlerinde matrislerin büyük bölümü sıfırdır. Bir milyon satırlık ama satır başına 10 elemanlı bir matrisin sıfırlarını saklamak 4 TB ister, elemanlarını saklamak 80 MB. Sıfırları atınca geriye bir soru kalır: elemanları hangi sırayla dizelim ki GPU'nun thread'leri boş kalmasın?</p>
+<div class="callout goals">
+<ul>
+<li>Küçük bir matrisi CSR, ELL ve COO biçimlerine çevirmek.</li>
+<li>"Satır başına thread" ile "satır başına warp" kernel'lerini erişim deseni ve divergence açısından karşılaştırmak.</li>
+<li>Satır uzunluklarına bakıp uygun biçimi seçmek ve seçimi sayıyla savunmak.</li>
+</ul>
+</div>
+
+<h2>Üç biçim</h2>
+<table class="simple"><thead><tr><th>Biçim</th><th>Diziler</th><th>Fikir</th></tr></thead><tbody>
+<tr><td>CSR</td><td><code>rowPtr</code> (rows + 1), <code>col</code>, <code>val</code> (nnz)</td><td>Satırlar uç uca. Satır r, <code>rowPtr[r]</code> ile <code>rowPtr[r+1] − 1</code> arasındadır.</td></tr>
+<tr><td>ELL</td><td><code>col</code>, <code>val</code> (rows × width)</td><td>Her satıra en uzun satır kadar yer; kısalara dolgu. Sütun sütun dizilir.</td></tr>
+<tr><td>COO</td><td><code>row</code>, <code>col</code>, <code>val</code> (nnz)</td><td>Her eleman kendi satır ve sütununu taşır.</td></tr>
+</tbody></table>
+<div data-pattern="sparse"></div>
+<p>nnz, sıfırdan farklı eleman sayısıdır (number of non-zeros). <code>rowPtr</code> aslında satır uzunluklarının exclusive scan'idir: her satırın nerede başladığını söyler (<a href="scan.html">A.1</a>).</p>
+
+<h2>CSR, satır başına bir thread</h2>
+<pre class="code" data-run="spmv.cu" data-title="Satır r'yi thread r toplar">
+dim3 block(BLOCK);
+dim3 perRow((rows + BLOCK - 1) / BLOCK);
+csrScalar&lt;&lt;&lt;perRow, block&gt;&gt;&gt;(d_ptr, d_col, d_val, d_x, d_y, rows);
+
+__global__ void csrScalar(const int* rowPtr, const int* col, const float* val, const float* x, float* y, int rows) {
+    int r = blockIdx.x * blockDim.x + threadIdx.x;
+    if (r &lt; rows) {
+        float sum = 0;
+        for (int k = rowPtr[r]; k &lt; rowPtr[r + 1]; k++) {
+            sum += val[k] * x[col[k]];
+        }
+        y[r] = sum;
+    }
+}
+</pre>
+<p>Kısa ve doğru, fakat iki kusuru var:</p>
+<ul>
+<li><strong>Kötü coalescing:</strong> aynı anda çalışan 32 thread <code>val[rowPtr[r]]</code>'yi okur. Satırlar 20 elemanlıysa bu adresler 80 bayt aralıklıdır: 32 thread 32 ayrı segment ister, her segmentin sekizde biri kullanılır.</li>
+<li><strong>Divergence:</strong> döngünün tur sayısı satırın uzunluğudur. Warp, en uzun satırı bekler. 31 satır 2, bir satır 200 elemanlıysa warp 200 tur döner.</li>
+</ul>
+
+<h2>CSR, satır başına bir warp</h2>
+<pre class="code" data-run="spmv.cu" data-title="Bir satırı 32 lane paylaşır, sonunda shuffle ile toplanır">
+dim3 block(BLOCK);
+dim3 perWarp((rows + BLOCK / 32 - 1) / (BLOCK / 32));   // blok başına 8 satır
+csrVector&lt;&lt;&lt;perWarp, block&gt;&gt;&gt;(d_ptr, d_col, d_val, d_x, d_y, rows);
+
+__global__ void csrVector(const int* rowPtr, const int* col, const float* val, const float* x, float* y, int rows) {
+    int lane = threadIdx.x % 32;
+    int r = blockIdx.x * (blockDim.x / 32) + threadIdx.x / 32;   // satır = grid'deki warp numarası
+    if (r &lt; rows) {
+        float sum = 0;
+        for (int k = rowPtr[r] + lane; k &lt; rowPtr[r + 1]; k += 32) {
+            sum += val[k] * x[col[k]];
+        }
+        for (int d = 16; d &gt; 0; d /= 2) {
+            sum += __shfl_down_sync(FULL, sum, d);
+        }
+        if (lane == 0) {
+            y[r] = sum;
+        }
+    }
+}
+</pre>
+<p>Artık komşu lane'ler komşu elemanları okur: coalesced. Uzun satırlar 32'ye bölünür. Bedeli kısa satırlarda ödenir: 5 elemanlı satırda 32 lane'in 27'si boştur. Kütüphaneler bu yüzden satır başına 2, 4, 8, 16 lane'lik ara çözümler de kullanır.</p>
+
+<h2>ELL: dolguyla düzen satın almak</h2>
+<p>ELL'de k. elemanlar yan yana durur: <code>val[k·rows + r]</code>. Satır başına bir thread kullanılır ve 32 thread ardışık adres okur. Hem coalesced hem basittir.</p>
+<pre class="code" data-run="spmv.cu" data-title="ELL kernel'i">
+dim3 block(BLOCK);
+dim3 perRow((rows + BLOCK - 1) / BLOCK);
+ell&lt;&lt;&lt;perRow, block&gt;&gt;&gt;(d_ecol, d_eval, d_x, d_y, rows, width);
+
+__global__ void ell(const int* col, const float* val, const float* x, float* y, int rows, int width) {
+    int r = blockIdx.x * blockDim.x + threadIdx.x;
+    if (r &lt; rows) {
+        float sum = 0;
+        for (int k = 0; k &lt; width; k++) {
+            int c = col[k * rows + r];
+            if (c &gt;= 0) {                      // −1: dolgu
+                sum += val[k * rows + r] * x[c];
+            }
+        }
+        y[r] = sum;
+    }
+}
+</pre>
+<div class="callout gotcha" data-label="Tek uzun satır her şeyi bozar">
+<p>1 milyon satırın hepsi 5 elemanlı, biri 10 000 elemanlı olsun. ELL 10 milyar yer ayırır; 80 GB. <strong>HYB</strong> biçimi bunu çözer: her satırın ilk birkaç elemanı ELL'de, artanlar COO'da durur. Izgaradan gelen matrislerde (stencil) ise satırlar eşit uzunluktadır ve ELL kusursuzdur.</p>
+</div>
+
+<h2>x vektörü ve asıl sınır</h2>
+<p>Hangi biçim seçilirse seçilsin <code>x[col[k]]</code> okuması dağınıktır: sütun numaraları ne isterse o gelir. Eleman başına en az 8 bayt (4 val + 4 col) okunur ve yalnız 2 işlem yapılır. Yoğunluk en çok 2/8 = 0,25 işlem/bayttır. Yani SpMV hemen her zaman bellek bant genişliğiyle sınırlıdır: 400 GB/s'lik bir GPU'da en çok 100 GFLOP/s, kart 10 000 GFLOP/s yapabilse bile.</p>
+
+<h2>Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Matris (4 × 5): satır 0: <code>0 3 0 0 1</code>, satır 1: <code>0 0 0 0 0</code>, satır 2: <code>2 0 0 7 4</code>, satır 3: <code>0 0 5 0 0</code>. CSR ve ELL dizilerini yazın (dolgu için <code>×</code>). ELL kaç yer israf eder?</p>
+<div class="hint">
+<p>CSR: <code>rowPtr = 0 2 2 5 6</code>, <code>col = 1 4 0 3 4 2</code>, <code>val = 3 1 2 7 4 5</code>. Boş satırda <code>rowPtr[1] = rowPtr[2]</code>; döngü hiç dönmez.</p>
+<p>ELL (genişlik 3, sütun sütun): <code>col = 1 × 0 2 | 4 × 3 × | × × 4 ×</code>, <code>val = 3 × 2 5 | 1 × 7 × | × × 4 ×</code>. 12 yerin 6'sı dolu: 6 yer israf (%50).</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Bir warp'ın 32 satırının 24'ü 4 elemanlı, 8'i 12 elemanlı. (a) Satır başına thread'le warp kaç tur döner, thread'lerin yüzde kaçı dolu çalışır? (b) Aynı 32 satır, satır başına warp kernel'inde toplam kaç tur (warp başına) ister ve doluluk kaçtır? (c) Yorumlayın.</p>
+<div class="hint">
+<p>Eleman: 24·4 + 8·12 = 192. (a) 12 tur × 32 = 384 yuva, 192/384 = %50. (b) Her satır 32'den kısa: satır başına 1 tur, toplam 32 warp-turu = 1024 yuva, 192/1024 = %19; ayrıca satır başına 5 shuffle.</p>
+<p>(c) Kısa satırlarda satır başına warp, divergence'ı değil doluluğu kaybeder. Yine de coalesced okuduğu için bellek sınırlıysa kazanabilir. Satır başına 8 lane kullanan ara çözüm burada en uygunu olurdu: 4'lük satır 1 tur, 12'lik satır 2 tur.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Üç matris için biçim seçin ve gerekçeyi yazın: (a) 2B Laplace ızgarası, 1 milyon satır, satır başına 5 eleman; (b) sosyal ağ: çoğu kişinin 10–50, birkaç kişinin 1 milyon bağlantısı var; (c) her satırı 400–600 elemanlı bir matris.</p>
+<div class="hint">
+<p>(a) ELL: satırlar eşit, dolgu yalnız sınır satırlarında. Hatta köşegenler sabit uzaklıkta olduğundan sütun numaralarını hiç saklamadan stencil kernel'i yazmak daha iyidir. (b) HYB veya COO + segmented reduction: birkaç dev satır, ELL'i belleğe sığmaz, satır başına thread'i ise tek thread'e mahkûm eder. (c) CSR, satır başına warp: satır 13–19 tur sürer, lane'lerin çoğu dolu, okuma coalesced. ELL'in %20 dolayındaki dolgusu da kabul edilebilir.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Aşağıdaki ELL döngüsü doğru sonuç veriyor ama CSR'den bile yavaş. Diziler satır satır saklanmış: <code>val[r·width + k]</code>. Nedenini bir warp'ın ilk turundaki adreslerle gösterin ve düzeltin (width = 16).</p>
+<pre class="code snippet">
+for (int k = 0; k &lt; width; k++)
+    sum += val[r * width + k] * x[col[r * width + k]];
+</pre>
+<div class="hint">
+<p>k = 0'da thread r, <code>4·16·r</code> = 64r baytını okur: 32 thread 32 ayrı 32 baytlık segmente düşer, 1024 bayt taşınır, 128 bayt kullanılır (%12,5). Sütun sütun saklanırsa (<code>val[k·rows + r]</code>) aynı tur 4r adreslerini okur: 4 segment, %100. Aynı tuzak AoS/SoA seçiminde de vardır; CPU'da ise satır satır saklamak iyidir, çünkü tek thread bir satırı boydan boya okur.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>50 milyon elemanlı bir matris, float değerler, int sütunlar. x cache'ten geliyor sayılsın; <code>rowPtr</code> ve y'yi ihmal edin. GPU 800 GB/s. (a) Bir SpMV'nin alt sınırı kaç ms? (b) Kaç GFLOP/s'ye karşılık gelir? (c) Matrisi PCIe üzerinden (25 GB/s) taşımak kaç SpMV'ye eşittir ve bu, yinelemeli çözücüler için ne anlatır?</p>
+<div class="hint">
+<p>(a) 50·10⁶ × 8 bayt = 400 MB; 400 MB / 800 GB/s = 0,5 ms. (b) 10⁸ işlem / 0,5 ms = 200 GFLOP/s. (c) 400 MB / 25 GB/s = 16 ms = 32 SpMV. Tek çarpım için GPU'ya gitmek boşunadır. Yinelemeli çözücü matrisi bir kez taşır, yüzlerce kez çarpar; o zaman kopya maliyeti eriyip gider.</p>
+</div>
+</div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="1">
+  <p><code>rowPtr = 0 3 3 7 8</code> ise hangisi doğru?</p>
+  <ol>
+    <li data-why="Doğru: uzunluklar 3, 0, 4, 1.">Satır 1 boştur ve en uzun satır 4 elemanlıdır</li>
+    <li data-why="Dizinin boyu satır sayısından bir fazladır: 4 satır.">Matrisin 5 satırı vardır</li>
+    <li data-why="Eleman sayısı son değerdir: 8.">Matriste 21 sıfırdan farklı eleman vardır</li>
+    <li data-why="Satır 3, 7. yerdeki tek elemandır.">Satır 3'ün elemanları 3. ve 7. yerlerdedir</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="4">
+  <p>ELL'in "sütun sütun" saklanmasının nedeni nedir?</p>
+  <ol>
+    <li data-why="Dolgu en uzun satıra bağlıdır, sıraya değil.">Dolguyu azaltır</li>
+    <li data-why="Numaralar yine gerekir.">Sütun numaralarını saklamayı gereksiz kılar</li>
+    <li data-why="x'e erişim yine dağınıktır.">x'e erişimi ardışık yapar</li>
+    <li data-why="Doğru: thread r, k. turda k·rows + r'yi okur.">Aynı turdaki 32 thread ardışık adres okur</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

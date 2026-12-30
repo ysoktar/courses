@@ -140,6 +140,37 @@ nvcc x.cu -gencode arch=compute_50,code=sm_50
   <li>When timing: (1) the GPU must already be initialised (no cold runs), (2) the code must have finished. <strong>Kernel launches are asynchronous</strong>: call <code>cudaDeviceSynchronize()</code> after the kernel and before taking the time. (Otherwise you measure "miraculously short" times.) Example: <code>texRotate.cu</code>, the texture-based image rotation shared in class, times kernel + <code>cudaDeviceSynchronize()</code> in each of 100 repetitions and averages.</li>
 </ul>
 
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Interpret</p>
+<p>A program was compiled with <code>nvcc x.cu -gencode arch=compute_80,code=sm_80 -gencode arch=compute_90,code=sm_90</code>. What happens on GPUs with compute capability 7.5, 8.0, 8.6, 9.0 and 10.0? Which gap can you close by adding a single option?</p>
+<div class="hint">
+<p>7.5: does not run (no backward compatibility and no PTX). 8.0: the sm_80 binary. 8.6: the sm_80 binary (same major, larger minor). 9.0: sm_90. 10.0: does not run; binaries do not cross major versions and the file holds no PTX.</p>
+<p>Adding <code>-gencode arch=compute_90,code=compute_90</code> embeds PTX, and 10.0 and later run through JIT. For 7.5 a separate target <code>compute_75</code> is needed.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>A student times a kernel three times and gets 212 ms, 0.02 ms, 0.02 ms. (a) What is wrong with the first measurement and with the later ones? (b) Write the correct measuring procedure step by step.</p>
+<div class="hint">
+<p>(a) The first includes setting up the runtime and the context and possibly JIT compilation. The later ones time only the launch call, because launching is asynchronous; the kernel is still running.</p>
+<ol>
+<li><code>cudaSetDevice(0)</code> and one warm-up run.</li>
+<li><code>cudaDeviceSynchronize()</code>, then start the clock.</li>
+<li>Launch the kernel k times (for a short kernel k = 100 or so).</li>
+<li><code>cudaDeviceSynchronize()</code>, then stop the clock and divide by k. Repeat a few times and report the smallest or the median.</li>
+</ol>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>Why does PTX exist? What would be lost if nvcc translated every kernel straight to machine code? What does PTX cost?</p>
+<div class="hint">
+<p>The machine code of GPUs changes with every generation; there is nothing like x86 on CPUs that stays fixed for decades. A program with only SASS would not start on the next generation. PTX is a stable intermediate language that the driver compiles for the GPU at hand, and a newer driver may even produce better code.</p>
+<p>The cost: JIT time at the first start (cached afterwards), a larger file, and new hardware instructions stay unused, because old PTX does not know them.</p>
+</div>
+</div>
+
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="3">
   <p>What lets the code run on a new GPU that did not exist when the application was compiled?</p>

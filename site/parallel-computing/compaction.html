@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compaction, histogram ve atomikler · Paralel Hesaplama</title>
+<meta name="description" content="Stream compaction: bayrak, scan, dağıtma; warp başına tek atomik ile ekleme; histogram: yarış, global atomik ve blok başına shared histogram.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+<script type="module" src="js/pattern-widgets.js"></script>
+</head>
+<body data-page="compaction">
+<main><div class="content">
+
+<h1>Compaction, histogram ve atomikler</h1>
+<p class="lead">Çoğu kernel'de thread i, sonucu <code>out[i]</code>'ye yazar. Bu sayfadaki işlerde thread nereye yazacağını baştan bilmez: ya bazı elemanlar atılır ya da birçok thread aynı kutuya yazar. İki çare var: yeri scan ile hesaplamak veya yarışı atomik işlemle çözmek.</p>
+<div class="callout goals">
+<ul>
+<li>Bir diziyi bayrak, exclusive scan ve dağıtma ile sıkıştırmak; yerleri elle hesaplamak.</li>
+<li><code>count++</code>'ın neden sayı kaybettiğini zaman çizelgesiyle göstermek.</li>
+<li>Atomik işlem sayısını azaltan iki yolu (warp'ta birleştirme, blokta özel kopya) uygulamak ve kazancı hesaplamak.</li>
+</ul>
+</div>
+
+<h2>Compaction: kalanları yan yana dizmek</h2>
+<p>Bir parçacık benzetiminde yalnız duvara çarpan parçacıklar, bir görüntüde yalnız kenar pikselleri işlenecek olsun. Hepsini tarayıp çoğunda hiçbir şey yapmamak hem thread'leri boşa harcar hem de warp'ları diverge ettirir. Önce listeyi sıkıştırmak iki sorunu birden çözer.</p>
+<ol>
+<li><strong>Bayrak:</strong> her eleman için koşul sağlanıyorsa 1, yoksa 0 yazılır.</li>
+<li><strong>Exclusive scan:</strong> <code>pos[i]</code>, i'den önce kaç eleman kaldığını söyler. Bu sayı tam olarak elemanın yeni indeksidir.</li>
+<li><strong>Dağıtma (scatter):</strong> bayrağı 1 olan thread <code>out[pos[i]] = in[i]</code> yazar. Yerler farklıdır, yarış yoktur; sıra da korunur.</li>
+</ol>
+<div data-pattern="compact"></div>
+<pre class="code" data-run="compact.cu" data-title="Bayrak ve dağıtma kernel'leri; arada exclusive scan var">
+dim3 grid((n + BLOCK - 1) / BLOCK);
+dim3 block(BLOCK);
+flagKernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(in, flag, n);
+// ... pos = exclusive_scan(flag)
+scatterKernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(in, flag, pos, out, n);
+
+__global__ void flagKernel(const int* in, int* flag, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) {
+        flag[i] = keep(in[i]) ? 1 : 0;
+    }
+}
+
+__global__ void scatterKernel(const int* in, const int* flag, const int* pos, int* out, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n &amp;&amp; flag[i]) {
+        out[pos[i]] = in[i];
+    }
+}
+</pre>
+<p>Kalan eleman sayısı <code>pos[n − 1] + flag[n − 1]</code>'dir. Bayrakları ayrı bir diziye yazmak yerine scan kernel'inin içinde hesaplamak (kernel fusion) bir yazma ve bir okuma geçişini siler.</p>
+
+<h2>Sıra önemsizse: atomik sayaç</h2>
+<p>Tek bir global sayaç da yer dağıtabilir: <code>atomicAdd(count, 1)</code> eski değeri döndürür, o değer benim yerimdir. Ama her kalan eleman aynı adrese gider ve atomikler sıraya girer. Çare, <strong>warp başına tek atomik</strong> yapmaktır: warp önce kaç yer istediğini sayar, hepsini birden ayırır, sonra kendi içinde bölüşür.</p>
+<pre class="code" data-run="compact.cu" data-title="Warp başına tek atomicAdd">
+dim3 grid((n + BLOCK - 1) / BLOCK);
+dim3 block(BLOCK);
+appendKernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(in, out, count, n);   // count önceden 0 olmalı
+
+__global__ void appendKernel(const int* in, int* out, int* count, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    int lane = threadIdx.x % 32;
+    bool mine = i &lt; n &amp;&amp; keep(in[i]);
+    unsigned bits = __ballot_sync(FULL, mine);   // bit k = 1: lane k'nin elemanı kalıyor
+    int base = 0;
+    if (lane == 0) {
+        base = atomicAdd(count, __popc(bits));   // hepsine birden yer ayır
+    }
+    base = __shfl_sync(FULL, base, 0);           // başlangıcı herkese duyur
+    if (mine) {
+        out[base + __popc(bits &amp; ((1u &lt;&lt; lane) - 1))] = in[i];   // benden önceki kalan lane'ler
+    }
+}
+</pre>
+<ul>
+<li><code>__ballot_sync</code> 32 lane'in evet/hayır cevabını 32 bitlik bir sayıya toplar; <code>__popc</code> bu sayıdaki 1'leri sayar.</li>
+<li><code>bits &amp; ((1u &lt;&lt; lane) − 1)</code>, yalnız benden küçük lane'lerin bitlerini bırakır. Bunların sayısı, warp içindeki sıramdır: küçük bir exclusive scan.</li>
+<li>Warp'lar hangi sırayla atomiğe ulaşırsa çıktı o sırayla dizilir. Bu yüzden sonuç her çalıştırmada farklı sırada olabilir.</li>
+</ul>
+
+<h2>Histogram: herkes aynı kutuya</h2>
+<p>256 gri tonlu bir görüntüde her tondan kaç piksel olduğunu sayalım. <code>hist[b]++</code> tek satırdır ama üç iştir: oku, artır, yaz.</p>
+<table class="simple"><thead><tr><th>Zaman</th><th>thread 4 (b = 7)</th><th>thread 9 (b = 7)</th><th>hist[7]</th></tr></thead><tbody>
+<tr><td>1</td><td>12'yi okur</td><td></td><td>12</td></tr>
+<tr><td>2</td><td></td><td>12'yi okur</td><td>12</td></tr>
+<tr><td>3</td><td>13 yazar</td><td></td><td>13</td></tr>
+<tr><td>4</td><td></td><td>13 yazar</td><td>13 (14 olmalıydı)</td></tr>
+</tbody></table>
+<p><code>atomicAdd(&amp;hist[b], 1)</code> bu üç işi bölünmez yapar. Sonuç doğrudur, fakat her eleman için bir global atomik gerekir ve sık görülen bir tonda bütün thread'ler aynı adreste sıraya girer. İyileştirmenin yolu, reduction'dakiyle aynıdır: <strong>önce yerelde topla, sonra birleştir.</strong></p>
+<pre class="code" data-run="histogram.cu" data-title="Blok başına shared histogram, sonda birleştirme">
+dim3 fewBlocks(128);        // blok sayısı n'den bağımsız
+dim3 block(BLOCK);
+histShared&lt;&lt;&lt;fewBlocks, block&gt;&gt;&gt;(data, hist, n);
+
+__global__ void histShared(const unsigned char* data, unsigned* hist, int n) {
+    __shared__ unsigned local[BINS];
+    int t = threadIdx.x;
+    if (t &lt; BINS) {
+        local[t] = 0;                                   // shared memory sıfırla başlamaz
+    }
+    __syncthreads();
+    int i = blockIdx.x * blockDim.x + t;
+    for (; i &lt; n; i += gridDim.x * blockDim.x) {        // grid-stride döngü
+        atomicAdd(&amp;local[data[i] % BINS], 1u);
+    }
+    __syncthreads();
+    if (t &lt; BINS) {
+        atomicAdd(&amp;hist[t], local[t]);                  // blok başına BINS global atomik
+    }
+}
+</pre>
+<div class="callout key" data-label="Kazancı ne belirler?">
+<p>Global atomik sayısı <code>n</code>'den <code>blok sayısı × kutu sayısı</code>'na iner. Bu yüzden blok sayısı sabit tutulur ve her thread grid-stride döngüyle birçok eleman işler. n = 2²⁸, 128 blok, 64 kutu için: 268 milyon yerine 8192 global atomik.</p>
+</div>
+
+<h2>Compare-and-swap ile kendi atomiğini yapmak</h2>
+<p>Hazır atomikler toplama, min, max, bit işlemleri gibi sınırlı bir listedir. Listede olmayan bir işlem için <code>atomicCAS(adres, beklenen, yeni)</code> kullanılır: adreste hâlâ beklenen değer varsa yenisini yazar; her durumda eski değeri döndürür.</p>
+<pre class="code snippet">
+int old = *p, seen;
+do {
+    seen = old;
+    old = atomicCAS(p, seen, f(seen));   // arada başkası yazdıysa old != seen
+} while (old != seen);
+</pre>
+<p>Döngü, araya başkası girdikçe yeniden dener. Aynı fikirle <code>atomicCAS(&amp;lock, 0, 1)</code> bir kilit olur. Binlerce thread'in tek kilidi beklemesi paralelliği yok eder; ayrıca kilidi bırakmadan önce <code>__threadfence()</code> ile yazmaların görünür olması sağlanmalıdır. Kilit son çaredir.</p>
+
+<h2>Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Girdi <code>9 4 7 2 8 6 1 5</code>, koşul "çift sayı". <code>flag</code>, <code>pos</code> ve çıktı dizilerini yazın. Girdideki 6 hangi indekse gider, neden?</p>
+<div class="hint">
+<p><code>flag = 0 1 0 1 1 1 0 0</code>, <code>pos = 0 0 1 1 2 3 4 4</code>, çıktı <code>4 2 8 6</code>. 6 indeks 3'e gider, çünkü ondan önce üç çift sayı (4, 2, 8) kalır. Toplam: <code>pos[7] + flag[7] = 4 + 0 = 4</code>.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Bir warp'ta <code>bits = 0b…0101 1010</code> (üst 24 bit 0) ve <code>atomicAdd</code> 200 döndürdü. (a) Sayaç kaç arttı? (b) Lane 4 ve lane 6 hangi indekse yazar? (c) Lane 2 ne yapar?</p>
+<div class="hint">
+<p>1 olan bitler: 1, 3, 4, 6. (a) <code>__popc(bits) = 4</code>, sayaç 204 olur. (b) Lane 4'ün altında kalan iki lane var (1 ve 3): 200 + 2 = 202. Lane 6'nın altında üç lane var: 203. (c) Biti 0'dır, hiçbir şey yazmaz; ama <code>__ballot_sync</code> ve <code>__shfl_sync</code> çağrılarına katılmak zorundadır.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Aşağıdaki kernel, bir dizideki sıfırları sayıyor. Aynı veriyle her çalıştırmada farklı ve genellikle küçük bir sayı çıkıyor. İki hatayı bulun, düzeltin ve global atomik sayısını blok başına bire indirin.</p>
+<pre class="code snippet">
+__global__ void zeros(const int* a, int* total) {
+    __shared__ int c;
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (a[i] == 0) c++;
+    if (threadIdx.x == 0) atomicAdd(total, c);
+}
+</pre>
+<div class="hint">
+<p>(1) <code>c</code> hiç sıfırlanmıyor ve <code>c++</code> yarışıyor. (2) Thread 0, diğerleri saymayı bitirmeden toplamı ekliyor: bariyer yok.</p>
+<pre class="code snippet">
+__shared__ int c;
+if (threadIdx.x == 0) c = 0;
+__syncthreads();                      // c sıfırlandı
+if (a[i] == 0) atomicAdd(&amp;c, 1);
+__syncthreads();                      // herkes saydı
+if (threadIdx.x == 0) atomicAdd(total, c);
+</pre>
+<p>Dizi boyu bloğa bölünmüyorsa <code>i &lt; n</code> denetimi de eklenmelidir.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>100 milyon öğenin 200'ü koşulu sağlıyor. Sıralı compaction (bayrak + scan + dağıtma) ile atomik sayaçlı ekleme arasında hangisini seçersiniz? Öğelerin yarısı koşulu sağlasaydı seçiminiz değişir miydi?</p>
+<div class="hint">
+<p>200 öğede atomik sayaç çok daha ucuzdur. Dizi bir kez okunur, en fazla 200 atomik yapılır (kalan öğesi olmayan warp'larda <code>bits = 0</code> ise atomik atlanabilir). Scan'li yol bayrakları, scan'i ve dağıtmayı bütün dizi için geçirir: bellek trafiği birkaç katıdır.</p>
+<p>Yarısı kalırsa warp başına bir atomikten 3,1 milyon atomik aynı adrese gider ve darboğaz olur; scan'li yol daha dengeli olur. Sıranın korunması veya her çalıştırmada aynı sonuç isteniyorsa oran ne olursa olsun scan seçilir.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Kutu sayısı 100 000 olan bir histogram gerekiyor. Blok başına shared histogram neden olmaz? Sıralamaya dayanan bir çözüm yazın.</p>
+<div class="hint">
+<p>100 000 × 4 bayt = 400 KB; bir SM'de bütün bloklar için birkaç on ile birkaç yüz KB shared memory vardır, blok başına alışılmış sınır 48 KB'dir. Sığsa bile birleştirmede blok başına 100 000 atomik gerekirdi.</p>
+<p>Çözüm: kutu numaralarını sırala; eşit numaralar yan yana gelir. Sonra "solumdaki farklı mı?" bayraklarıyla her grubun başını bul (compaction). İki grup başının farkı o kutunun sayısıdır. Thrust'ta bu <code>sort</code> + <code>reduce_by_key</code>'dir: <a href="libraries.html">B.3</a>.</p>
+</div>
+</div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="1">
+  <p>Compaction'da neden <strong>exclusive</strong> scan kullanılır?</p>
+  <ol>
+    <li data-why="Doğru: ilk kalan eleman 0. yere gider.">Bir elemanın yeni indeksi, ondan önce kalan eleman sayısıdır; kendisi sayılmaz</li>
+    <li data-why="İkisi de aynı yolla yapılır.">Inclusive scan paralel yapılamaz</li>
+    <li data-why="Scan yalnız toplar.">Exclusive scan bayrakları yeniden hesaplar</li>
+    <li data-why="Burada atomik işlem yoktur.">Atomik işlem kullandığı için daha hızlıdır</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="4">
+  <p>256 thread'lik 1000 blok, her biri 64 kutulu shared histogram tutuyor ve sonda birleştiriyor. En fazla kaç global atomik yapılır?</p>
+  <ol>
+    <li data-why="Bu, thread sayısıdır.">256 000</li>
+    <li data-why="Birleştirme kutu başına bir atomik ister.">1000</li>
+    <li data-why="Her blok kendi 64 kutusunu ekler.">64</li>
+    <li data-why="Doğru: 1000 blok × 64 kutu.">64 000</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

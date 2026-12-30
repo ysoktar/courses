@@ -421,6 +421,30 @@ __global__ void MatAdd(float* A, float* B, float* C) {
 <h2>Compute capability</h2>
 <p>Compute capability, bir GPU'nun hangi CUDA özelliklerini desteklediğini gösteren <strong>major.minor</strong> biçiminde bir sürüm numarasıdır (ör. 8.6). Aynı major = aynı çekirdek mimarisi (1 Tesla, 2 Fermi, 3 Kepler, 5 Maxwell, 6 Pascal, 7 Volta/Turing, 8 Ampere/Lovelace, 9 Hopper…); minor = artımlı iyileştirme, yeni özellikler. Yeni mimari, daha iyi CUDA yetenekleri.</p>
 
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p><code>dim3 grid(4, 3); dim3 block(32, 8);</code> ile bir kernel başlatılıyor. (a) Toplam blok, thread ve warp sayısı? (b) blockIdx = (2, 1), threadIdx = (5, 6) olan thread'in blok içi lineer indeksi, warp'ı ve lane'i? (c) Aynı thread 128 sütunlu bir matriste hangi satır, sütun ve lineer indekse karşılık gelir?</p>
+<div class="hint">
+<p>(a) 12 blok, 12·256 = 3072 thread, 96 warp. (b) 6·32 + 5 = 197; warp 197/32 = 6, lane 197 % 32 = 5. (c) Sütun 2·32 + 5 = 69, satır 1·8 + 6 = 14, indeks 14·128 + 69 = 1861.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bir kernel'de blok k, blok k − 1'in global belleğe yazacağı <code>sum[k−1]</code> değerini <code>while (sum[k−1] == 0);</code> ile bekliyor. Yazar 4 blokla sınadı, çalıştı; 10 000 blokla program takılıyor. Neden? İki çözüm önerin.</p>
+<div class="hint">
+<p>Blokların sırası garanti değildir ve hepsi aynı anda SM'lere sığmaz. 4 blok birlikte yerleşir. 10 000 blokta, yerleşmiş blokların hepsi henüz başlamamış blokları bekleyebilir; onlar da yer açılmasını bekler: kilitlenme. Ayrıca <code>sum</code> <code>volatile</code> veya atomik değilse derleyici değeri bir kez okuyup sonsuz döngüye girebilir; gerçek değer 0 ise de bekleyiş bitmez.</p>
+<p>Çözüm 1: iki kernel'e bölün; ilki blok toplamlarını yazar, ikincisi okur (kernel sınırı tek garantidir). Çözüm 2: bağımlılığı scan'e çevirin: <a href="scan.html">A.1</a>. (Kütüphaneler blokları bir atomik sayaçtan sırayla numaralandırarak bunu tek geçişte yapar; yeni donanımın ilerleme garantilerine dayanır.)</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Bir hava durumu programı 512 × 512 × 64'lük bir hacmin her hücresini 6 komşusuyla güncelliyor. Blok boyunu ve grid'i seçin. "Yerel etkileşim blok içinde" ilkesi burada tam sağlanabilir mi? Sağlanamayan kısım nereye gider?</p>
+<div class="hint">
+<p>Örneğin <code>block(32, 4, 4)</code> = 512 thread, <code>grid(16, 128, 16)</code> = 32 768 blok. x'te 32: bir satır bir warp'a düşer ve okumalar ardışıktır. Etkileşim tam kapanmaz: blok yüzeyindeki hücrelerin komşuları başka blokların alanındadır. Bu halo değerleri eski ızgaradan <strong>global bellekten okunur</strong>, başka bloktan istenmez. Yeni değerler ayrı diziye yazıldığı için blokların sırası önemsiz kalır.</p>
+</div>
+</div>
+
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="2">
   <p><code>blockDim = (16, 8)</code> olan bir blokta <code>threadIdx = (5, 3)</code> thread'i hangi warp'tadır?</p>

@@ -250,6 +250,31 @@
 </ol>
 <p>The same reasoning appears in matrix multiplication: one output element = one task, grouping = block/tile, reducing communication = tiling with shared memory (L5).</p>
 
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>In a simulation of N particles the force on each depends on all others (N = 100,000, 64 processors, distributed memory). Write the four steps of PCAM and find how many positions a processor receives per time step.</p>
+<div class="hint">
+<p><strong>Partitioning:</strong> a task is a pair (i, j) or "the total force on i"; the second gives N tasks and avoids a race on the sum. <strong>Communication:</strong> every task reads all positions: everyone with everyone. <strong>Agglomeration:</strong> make 64 groups of about 1563 particles; tasks of one group share the positions received. <strong>Mapping:</strong> one group per processor; the work is even, since everyone computes the same number of force terms.</p>
+<p>A processor receives 100,000 − 1563 ≈ 98,400 positions per step. The work per processor is N²/64 ≈ 1.6·10⁸ terms, so communication still stays small: work grows with N², data with N.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A 3 × 3 filter is applied to a 1024 × 1024 image on 16 processors. Find how many pixels a processor in the middle receives (a) with 16 horizontal strips and (b) with 4 × 4 = 16 square tiles. (c) Which moves less data, and when may strips still be the better choice?</p>
+<div class="hint">
+<p>(a) A strip is 64 × 1024: one row above and one below, 2 · 1024 = 2048 pixels. (b) A tile is 256 × 256: its surroundings are 258² − 256² = 1028 pixels (four sides + four corners).</p>
+<p>(c) Squares move half the data. But a strip has 2 neighbours and 2 messages, a tile 8 neighbours and 8 messages, and its side columns are not contiguous in memory. If message latency is high and the image small, strips win.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>A team adds an array of a million elements on 8 cores: one task (thread) per element, and each adds to a common sum under a lock. The program is 200 times slower than the serial one. Which PCAM step was skipped? How many tasks and lock operations does a repaired design have?</p>
+<div class="hint">
+<p>Agglomeration was skipped: an addition takes less than 1 ns, while starting a thread and taking a lock cost thousands of times more. Make 8 parts (or 80 for better balance); every task adds 125,000 elements into a <strong>local</strong> variable and adds it once under the lock at the end: 8 tasks and 8 lock operations instead of a million.</p>
+</div>
+</div>
+
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="3">
   <p>In which PCAM step are small tasks combined into bigger ones to reduce communication?</p>

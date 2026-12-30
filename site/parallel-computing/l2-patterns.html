@@ -352,6 +352,34 @@ DnC(A) {
 </table>
 <p>Platformlar desen dayatır: MPI (dağıtık bellekte mesajlaşma kütüphanesi) → SPMD/MPMD, OpenMP (paylaşımlı bellekte döngüleri paralelleştiren direktifler) → loop parallelism, CUDA → SPMD (her thread aynı kernel, farklı ID).</p>
 
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Bir video hattının aşamaları kare başına 4, 10, 6 ve 5 ms sürüyor. (a) İlk karenin gecikmesi ve kararlı durumdaki hızı (kare/s)? (b) 100 karenin toplam süresi, seri çalışmaya göre hızlanma? (c) İkinci aşamaya ikinci bir çekirdek verip kareleri sırayla dağıtırsanız hız ne olur?</p>
+<div class="hint">
+<p>(a) 4 + 10 + 6 + 5 = 25 ms; kararlı hızı en yavaş aşama belirler: 1 kare / 10 ms = 100 kare/s. (b) 25 + 99·10 = 1015 ms; seri 2500 ms; 2,46 kat (4 aşama var ama dengesiz). (c) İkinci aşama etkin olarak 5 ms'ye iner, darboğaz 6 ms'lik üçüncü aşama olur: 167 kare/s. İlk karenin gecikmesi yine 25 ms'dir.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>Her durum için bir ayrıştırma deseni ve bir program yapısı deseni seçip gerekçe yazın: (a) 10 000 fotoğrafı küçültmek, dosya boyları çok farklı; (b) bir dizide en büyük elemanı bulmak, 64 thread; (c) satranç programının hamle ağacını araması.</p>
+<div class="hint">
+<p>(a) Veriye göre bağımsız görevler + master-worker: süreler çok farklı olduğundan boşalan işçiye sıradaki dosyayı vermek yükü dengeler; baştan eşit bölmek dengelemez. (b) Geometrik ayrıştırma + SPMD: 64 eşit parça, herkes kendi en büyüğünü bulur, sonda birleştirme (reduction). (c) Divide-and-conquer + fork/join: alt ağaçlar çalışma sırasında ortaya çıkar; belli bir derinlikten sonra bölmeyi durdurmak gerekir, yoksa görev açma maliyeti baskın olur.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Çizim</p>
+<p>16 elemanlı bir merge sort'un görev ağacını birleştirme seviyeleriyle çizin. m elemanlı bir birleştirme m birim sürüyorsa toplam iş, kritik yol (en uzun zincir) ve sınırsız işlemciyle en büyük hızlanma nedir?</p>
+<div class="hint">
+<div class="formula-box">seviye 1:  8 birleştirme × 2  = 16
+seviye 2:  4 birleştirme × 4  = 16
+seviye 3:  2 birleştirme × 8  = 16
+seviye 4:  1 birleştirme × 16 = 16
+iş = 64          kritik yol = 2 + 4 + 8 + 16 = 30</div>
+<p>Hızlanma en çok 64/30 ≈ 2,1. Son birleştirme tek başına yolun yarısıdır. Daha çok işlemci değil, <strong>birleştirmenin kendisini</strong> paralelleştirmek gerekir.</p>
+</div>
+</div>
+
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="2">
   <p>Bir görüntü dört yatay şeride bölünüp her şerit ayrı thread'e veriliyor; 3×3 filtre uygulanacak. Bu hangi desen ve ne gerekir?</p>

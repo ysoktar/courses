@@ -926,6 +926,29 @@ float data[256];                             // host tarafındaki tampon
 cudaMemcpyToSymbol(constData, data, sizeof(data));   // kernel'den önce kopyala
 </pre>
 
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Bir warp'ın 32 thread'i, 32 bank'lı shared memory'de şunları okuyor: (a) <code>s[6*tid]</code>, (b) <code>s[tid*tid]</code>, (c) <code>float t[32][40]</code> dizisinde <code>t[tid][3]</code>. Her biri kaç tur ister?</p>
+<div class="hint">
+<p>(a) EBOB(6, 32) = 2 → 2 tur. (b) tid² mod 32: tek tid'ler 1, 9, 17, 25 değerlerini alır, her biri dört thread'e düşer (1, 15, 17, 31 → 1). Çift tid'lerde 4 ve 0, 16 değerleri çıkar: tid = 2, 6, 10, … (8 thread) → 4. Bank 4'te 8 farklı adres var → 8 tur. (c) Adım 40, EBOB(40, 32) = 8 → 8 tur. Satırı 41'e uzatmak yeter: 41 tektir, çakışma kalmaz.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>1000 × 600 float görüntü <code>cudaMallocPitch</code> ile ayrılıyor, pitch 512'nin katına yuvarlanıyor. (a) Pitch, satır başına boş bayt, toplam israf yüzdesi? (b) (y = 2, x = 5) elemanının bayt uzaklığı? (c) Kodda <code>p[y * pitch + x]</code> (p bir <code>float*</code>) yazılırsa ne olur, doğrusu nedir?</p>
+<div class="hint">
+<p>(a) Satır 4000 bayt → pitch 4096; 96 bayt, %2,3. (b) 2·4096 + 5·4 = 8212. (c) Pitch bayttır, <code>float*</code> aritmetiği ise 4 ile çarpar: y = 2 için 32 788. bayta gider, yani 8. satıra; y = 150'den sonra dizinin dışına çıkar. Doğrusu: <code>((float*)((char*)p + y * pitch))[x]</code>.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>Kernel'e 64 float'lık bir tablo gerekiyor. Üç kullanım: (a) <code>T[k]</code>, k döngü sayacı, bütün thread'lerde aynı; (b) <code>T[data[i] % 64]</code>, her thread'de rastgele; (c) <code>T[threadIdx.x % 64]</code>. Constant memory mi, shared memory mi? Her birinde warp başına istek sayısını düşünerek seçin.</p>
+<div class="hint">
+<p>(a) Constant: 32 thread tek adres → 1 istek, üstelik blok başına yer ve yükleme istemez. (b) Constant'ta farklı adres sayısı kadar istek olur; 64 değerden 32 rastgele seçimde ortalama 64·(1 − (63/64)³²) ≈ 25 farklı adres → 25 istek. Shared'da 64 değer 32 bank'a ikişer ikişer düşer, yani en çok 2 tur: shared, tabloyu bir kez yükleme bedeliyle. (c) Shared: 32 farklı bank, 1 tur; constant'ta 32 istek.</p>
+</div>
+</div>
+
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="2">
   <p>32 bank'lı shared memory'de bir warp <code>s[2*threadIdx.x]</code> (<code>float s[64]</code>) okuyor. Bank conflict derecesi nedir?</p>

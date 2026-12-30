@@ -117,6 +117,30 @@ __global__ void uniform(float* a) {
   </tbody>
 </table>
 
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A warp runs <code>if (x &gt; 0) A; else B; C;</code>. A takes 20 cycles, B 30, C 10. How many cycles does the warp need if (a) x > 0 in all 32 threads, (b) in 31 of them, (c) in half of them? What share of the lanes does useful work in each case?</p>
+<div class="hint">
+<p>(a) 20 + 10 = 30, 100%. (b) 20 + 30 + 10 = 60; useful lane cycles 31·20 + 1·30 + 32·10 = 970 of 32·60 = 1920: 51%. (c) Again 60; useful 16·20 + 16·30 + 320 = 1120: 58%.</p>
+<p>A single deviating thread doubles the time: what counts is <strong>how many different paths</strong> are taken, not how many threads take them.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>Sort these jobs into "suits a GPU", "only part of it does" and "does not", with reasons: (a) changing the brightness of every pixel of a 4K video; (b) finding node 1000 of a linked list; (c) the same risk formula for each of 1 million patients; (d) unpacking a ZIP file; (e) a web server waiting for requests.</p>
+<div class="hint">
+<p>(a) Suits: the same operation on independent pixels; but there is little work per pixel, so it pays if the data is on the GPU anyway. (b) Does not: every step waits for the result of the previous one. (c) Suits: pure data parallelism. (d) Part of it: within one stream every symbol depends on earlier ones, but blocks compressed independently can be unpacked in parallel. (e) Does not: the time goes into waiting, not computing.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>An SM holds 4 warps; each computes for 1 cycle, waits 100 cycles for memory, and repeats. (a) What share of the time are the compute units busy? (b) How many warps are needed to approach 100%? (c) How does a CPU solve the same problem, and why does a GPU not do it that way?</p>
+<div class="hint">
+<p>(a) 4/101 ≈ 4%. (b) About 101 warps, so that one is ready in every cycle. In reality an SM holds at most 32–64, so more computation per memory access is needed as well. (c) A CPU <strong>shortens</strong> the wait with large caches and prediction, which take most of the chip. A GPU spends the area on ALUs and <strong>fills</strong> the wait with other warps. The price: the programmer has to supply enough independent threads.</p>
+</div>
+</div>
+
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="3">
   <p>Half of a warp takes the <code>if</code> branch, half the <code>else</code> branch. What is the time?</p>

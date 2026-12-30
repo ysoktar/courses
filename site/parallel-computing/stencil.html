@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stencil ve Laplace denklemi · Paralel Hesaplama</title>
+<meta name="description" content="Stencil hesabı: 2B Laplace denklemi, Jacobi ve red-black Gauss–Seidel kernel'leri, sınır noktaları, blok biçimi ve halo trafiği, üç köşegenli sistemler için PCR.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="stencil">
+<main><div class="content">
+
+<h1>Stencil ve Laplace denklemi</h1>
+<p class="lead">Isı dağılımı, akışkan, dalga, görüntü bulanıklaştırma: hepsinde bir noktanın yeni değeri komşularından hesaplanır. Bu kalıba stencil denir. GPU'ya çok yakışır, çünkü her nokta bağımsızdır ve komşular bellekte yakındır. Zor olan iki şey var: güncelleme sırası ve blokların kenarları.</p>
+<div class="callout goals">
+<ul>
+<li>Beş noktalı stencil'i türevin farklarla yazılışından elde etmek.</li>
+<li>Jacobi'nin neden iki dizi, red-black'in neden iki kernel başlatması istediğini açıklamak.</li>
+<li>Bir blok biçiminin okuduğu 32 baytlık segment sayısını hesaplayıp biçimleri karşılaştırmak.</li>
+</ul>
+</div>
+
+<h2>Denklemden kernel'e</h2>
+<p>Kenarları sabit sıcaklıkta tutulan bir levhada, denge durumunda sıcaklık Laplace denklemini sağlar. Levhayı h aralıklı bir ızgaraya bölüp ikinci türevleri farklarla yazalım:</p>
+<div class="formula-box">(u[y][x−1] − 2u[y][x] + u[y][x+1]) / h²  +  (u[y−1][x] − 2u[y][x] + u[y+1][x]) / h²  =  0
+
+⇒  u[y][x] = (u[y][x−1] + u[y][x+1] + u[y−1][x] + u[y+1][x]) / 4</div>
+<p>Yani dengede her nokta dört komşusunun ortalamasıdır. <strong>Jacobi yöntemi</strong> bunu bir tarif olarak kullanır: bütün noktaları komşularının eski ortalamasıyla değiştir, değişim küçülene kadar yinele.</p>
+<pre class="code" data-run="stencil.cu" data-title="Jacobi: eski ızgara u okunur, yeni ızgara v yazılır">
+dim3 block(32, 4);                                   // x'te geniş: satır başına bir warp
+dim3 grid((nx + 31) / 32, (ny + 3) / 4);
+for (int k = 0; k &lt; steps; k++) {
+    jacobi&lt;&lt;&lt;grid, block&gt;&gt;&gt;(u, v, nx, ny);
+    float* t = u;                                    // veri değil, göstericiler yer değiştirir
+    u = v;
+    v = t;
+}
+
+__global__ void jacobi(const float* __restrict__ u, float* __restrict__ v, int nx, int ny) {
+    int x = blockIdx.x * blockDim.x + threadIdx.x;
+    int y = blockIdx.y * blockDim.y + threadIdx.y;
+    if (x &gt;= nx || y &gt;= ny) {
+        return;                                      // grid yukarı yuvarlandı: bu thread'in noktası yok
+    }
+    int i = y * nx + x;
+    if (x == 0 || x == nx - 1 || y == 0 || y == ny - 1) {
+        v[i] = u[i];                                 // sınır: aynen kopyala
+    } else {
+        v[i] = 0.25f * (u[i - 1] + u[i + 1] + u[i - nx] + u[i + nx]);
+    }
+}
+</pre>
+<ul>
+<li><strong>Neden iki dizi?</strong> Tek dizide yerinde yazılsaydı bir thread, komşusunun kimi zaman eski kimi zaman yeni değerini okurdu. Sonuç thread'lerin sırasına bağlı kalırdı.</li>
+<li><strong><code>0.25f</code>, <code>0.25</code> değil:</strong> <code>0.25</code> double'dır; çarpma double yapılır ve tüketici GPU'larında kat kat yavaşlar.</li>
+<li><strong><code>__restrict__</code>:</strong> u ile v'nin çakışmadığını derleyiciye bildirir; derleyici okumaları yeniden sıralayabilir.</li>
+</ul>
+
+<h2>Sınırlar ve divergence</h2>
+<p>Sınır koşulu burada bir kopyadan ibarettir, <code>if</code> ucuzdur. Sınırda pahalı bir hesap olsaydı, içinde tek bir sınır noktası bulunan her warp o hesabı bekler, 31 lane boş dururdu. O zaman işi iki kernel'e ayırın: biri iç noktalar, biri yalnız sınır noktaları için.</p>
+
+<h2>Bir blok ne kadar okur?</h2>
+<p>Bir blok kendi noktalarının dışında bir sıra komşu (halo) da okur. Global bellek 32 baytlık segmentlerle, yani 8 float'la gelir. Üst ve alt halo tam segmentlerden oluşur ve boşa gitmez. Yan halo'da ise satır başına tek float için bütün bir segment okunur.</p>
+<div class="formula-box">segment = (by + 2)·(bx/8)  +  2·by        (bx, 8'in katı ve blok hizalı)
+nokta başına bayt = 32·segment / (bx·by)      en iyisi: 4 bayt</div>
+<table class="simple"><thead><tr><th>Blok bx × by</th><th>Thread</th><th>Segment</th><th>Nokta başına okunan bayt</th></tr></thead><tbody>
+<tr><td>8 × 32</td><td>256</td><td>34 + 64 = 98</td><td>12,25</td></tr>
+<tr><td>16 × 16</td><td>256</td><td>36 + 32 = 68</td><td>8,5</td></tr>
+<tr><td>32 × 8</td><td>256</td><td>40 + 16 = 56</td><td>7,0</td></tr>
+<tr><td>64 × 4</td><td>256</td><td>48 + 8 = 56</td><td>7,0</td></tr>
+<tr><td>256 × 1</td><td>256</td><td>96 + 2 = 98</td><td>12,25</td></tr>
+</tbody></table>
+<p>Aynı 256 thread'le trafik neredeyse iki kat değişiyor. x'te geniş, y'de birkaç satırlık dikdörtgenler en iyisidir: en boy oranı 8'e yakın olmalı, çünkü bir segment 8 float'tır. Kare blok sezgiye uygundur ama en iyisi değildir. L2 cache komşu blokların ortak okumalarının bir bölümünü karşılar; bu yüzden ölçülen fark tablodakinden küçük çıkar.</p>
+
+<h2>Red-black: tek diziyle, daha hızlı yakınsama</h2>
+<p>Seri kodda noktaları yerinde ve sırayla güncellemek (Gauss–Seidel) Jacobi'den yaklaşık iki kat az yineleme ister, çünkü her nokta komşusunun en taze değerini görür. Ama her nokta bir öncekini bekler: paralel değildir. Çare satranç tahtasıdır. x + y'si çift olan noktaların dört komşusunun da x + y'si tektir. Önce çiftleri, sonra tekleri güncellersek her renk kendi içinde bağımsız olur.</p>
+<pre class="code" data-run="stencil.cu" data-title="Red-black Gauss–Seidel: her renk için bir başlatma">
+dim3 block(32, 4);
+dim3 halfGrid((nx / 2 + 31) / 32, (ny + 3) / 4);     // satır başına yarısı kadar nokta
+redBlack&lt;&lt;&lt;halfGrid, block&gt;&gt;&gt;(u, nx, ny, 0);
+redBlack&lt;&lt;&lt;halfGrid, block&gt;&gt;&gt;(u, nx, ny, 1);         // ikinci başlatma: ilk renk bitti
+
+__global__ void redBlack(float* u, int nx, int ny, int colour) {
+    int y = blockIdx.y * blockDim.y + threadIdx.y;
+    int x = 2 * (blockIdx.x * blockDim.x + threadIdx.x) + ((y + colour) &amp; 1);
+    if (x &gt; 0 &amp;&amp; x &lt; nx - 1 &amp;&amp; y &gt; 0 &amp;&amp; y &lt; ny - 1) {
+        int i = y * nx + x;
+        u[i] = 0.25f * (u[i - 1] + u[i + 1] + u[i - nx] + u[i + nx]);
+    }
+}
+</pre>
+<p>Bedeli bellektedir: bir renk satırda birer atlayarak durur, okunan segmentin yarısı o turda yazılmayan noktalardır. Düzensiz ağlarda iki renk yetmez; komşu olmayan kümeler bulmak <strong>graf boyama</strong> sorununa dönüşür.</p>
+
+<h2>Üç köşegenli sistemler: PCR</h2>
+<p>Bir boyutta aynı farklar <code>a·x[i−1] + b·x[i] + c·x[i+1] = r</code> biçiminde bir denklem zinciri verir. Seri çözüm (Thomas) zinciri baştan sona, sonra sondan başa yürür: her adım öncekini bekler. <strong>Paralel döngüsel indirgeme (PCR)</strong> ise her denklemden komşularını yok eder:</p>
+<ol>
+<li>i − 1 ve i + 1 numaralı denklemler uygun katsayıyla i'ye eklenir. x[i−1] ve x[i+1] kaybolur, yerlerine x[i−2] ve x[i+2] gelir.</li>
+<li>Aynı şey 2, 4, 8… uzaklıkla yinelenir. log₂N adım sonra her denklemde tek bilinmeyen kalır.</li>
+</ol>
+<p>Yapısı scan'e benzer: uzaklık ikiye katlanır, iş O(N log N)'dir ve adım başına iki bariyer ister. Bir bloğa sığan çok sayıda küçük sistem için çok uygundur.</p>
+
+<h2>Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>Izgara 4 × 4, üst kenar 8, öteki kenarlar 0 (üst köşeler 8). İç noktalar 0'dan başlıyor. (a) İki Jacobi adımı yapın. (b) Aynı işi bir red-black yinelemesiyle yapın (önce x + y çift). Koordinatlar 0'dan başlar; iç noktalar x, y ∈ {1, 2}.</p>
+<div class="hint">
+<p>(a) Adım 1: y = 1 satırı (8 + 0 + 0 + 0)/4 = 2 ve 2; y = 2 satırı 0 ve 0. Adım 2: y = 1: (8 + 2)/4 = 2,5 ve 2,5; y = 2: 2/4 = 0,5 ve 0,5.</p>
+<p>(b) Çift noktalar (1,1) ve (2,2): (1,1) = 2, (2,2) = 0. Tek noktalar (2,1) = (8 + 2 + 0 + 0)/4 = 2,5; (1,2) = (2 + 0 + 0 + 0)/4 = 0,5. Tek yineleme, taze değerleri kullandığı için noktaların yarısını iki Jacobi adımının değerine getirdi.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>128 thread'lik bloklar için 16 × 8, 32 × 4 ve 128 × 1 biçimlerinin segment sayısını ve nokta başına okunan baytı bulun. En iyisi hangisi?</p>
+<div class="hint">
+<p>16 × 8: 10·2 + 16 = 36 segment → 1152/128 = 9 bayt. 32 × 4: 6·4 + 8 = 32 → 8 bayt. 128 × 1: 3·16 + 2 = 50 → 12,5 bayt. En iyisi 32 × 4: en boy oranı tam 8. Ayrıca satır başına tam bir warp düşer.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bir öğrenci <code>jacobi</code> kernel'ini, bellek kazanmak için <code>jacobi&lt;&lt;&lt;grid, block&gt;&gt;&gt;(u, u, nx, ny)</code> diye çağırıyor. Program çöküyor mu? Ne olur? <code>__restrict__</code> bu durumu neden daha da kötü yapar?</p>
+<div class="hint">
+<p>Çökmez, hata da vermez. Her thread komşularının o anda bellekte ne varsa onu okur: bazıları eski, bazıları yeni. Sonuç her çalıştırmada biraz farklı olabilir. Yineleme yine de aynı dengeye yaklaşabilir (buna kaotik gevşetme denir) ama adım adım karşılaştırma ve hata ayıklama olanaksızlaşır.</p>
+<p><code>__restrict__</code> ile derleyiciye u ve v'nin çakışmadığına söz verdiniz. Söz yanlışsa davranış tanımsızdır: derleyici okunmuş bir değeri register'da tutup yeniden okumayabilir.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>9 noktalı stencil çapraz komşuları da kullanıyor. İki renk neden yetmez? Kaç renk gerekir ve hangi formülle verilir?</p>
+<div class="hint">
+<p>(x, y) ile (x + 1, y + 1)'in x + y'si 2 farklıdır, yani ikisi de aynı renktir; ama artık komşudurlar. 2 × 2'lik her karenin dört noktası da birbirine komşu olduğundan en az dört renk gerekir: <code>renk = (x % 2) + 2·(y % 2)</code>. Aynı renkteki en yakın noktalar 2 uzaktadır, komşu değildir. Bir yineleme dört başlatma ister.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Yinelemenin ne zaman duracağına karar vermek için en büyük değişimi bulmak gerekiyor. <code>jacobi</code>'ye bunu nasıl eklersiniz? Her adımda host'a bir sayı kopyalamanın bedelini nasıl azaltırsınız?</p>
+<div class="hint">
+<p>Her thread <code>diff = fabsf(v[i] − u[i])</code> hesaplar; blok içinde shared memory veya shuffle ile max reduction yapılır, blok başına bir <code>atomicMax</code> ile global değere katılır:</p>
+<pre class="code snippet">
+for (int d = 16; d &gt; 0; d /= 2)
+    diff = fmaxf(diff, __shfl_down_sync(0xffffffff, diff, d));   // warp içi max
+if (threadIdx.x % 32 == 0) s[threadIdx.y] = diff;                // blok 32 x 4: satır = warp
+__syncthreads();
+// thread 0: 4 değerin max'ı, sonra tek global atomik
+</pre>
+<p><code>atomicMax</code>'ın float sürümü olmadığı için pozitif float'ın bitleri int gibi karşılaştırılabilir (<code>__float_as_int</code>) ya da blok değerleri bir diziye yazılıp ikinci bir kernel'le indirgenir. Bu işlev noktası olmayan thread'lerde de çağrılmalıdır: erken <code>return</code> yerine <code>diff = 0</code> ile devam edin.</p>
+<p>Denetimi her adımda değil, örneğin 50 adımda bir yapın: geri okuma host'u bekletir ve kernel'lerin art arda sıraya girmesini bozar. 50 fazladan adım, 50 beklemeden ucuzdur.</p>
+</div>
+</div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="3">
+  <p>Stencil için blok seçerken x yönü neden geniş tutulur?</p>
+  <ol>
+    <li data-why="Sınır toplam 1024 thread'dir; yönle ilgili değildir."><code>blockDim.x</code> daha büyük olabildiği için</li>
+    <li data-why="Stencil iki yönde aynıdır.">Isı x yönünde daha hızlı yayıldığı için</li>
+    <li data-why="Doğru.">Yan halo'da tek float için 32 baytlık segment okunur; satır sayısı azalınca bu israf azalır</li>
+    <li data-why="Bu kernel shared memory kullanmıyor.">Shared memory satır satır dolduğu için</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="2">
+  <p>Red-black'te iki renk neden iki ayrı kernel başlatmasıyla işlenir?</p>
+  <ol>
+    <li data-why="Kernel istediği kadar diziye yazabilir.">Bir kernel yalnız bir diziye yazabildiği için</li>
+    <li data-why="Doğru: __syncthreads() blok dışına uzanmaz.">İkinci renk, başka bloklardaki komşuların bittiğinden emin olmalı; bunu yalnız kernel sınırı sağlar</li>
+    <li data-why="Coalescing başlatma sayısına bağlı değildir.">Coalescing iki başlatmada daha iyi olduğu için</li>
+    <li data-why="Renk koşulu tek kernel'de de divergence'sız yazılabilir.">Divergence'ı önlemek için</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

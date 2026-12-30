@@ -103,6 +103,22 @@ __global__ void transformKernel(float* output, cudaTextureObject_t texObj, int w
   <li>Unless you use shared memory explicitly, <strong>never assume</strong> your data will be cached, or which cache will be used.</li>
 </ul>
 
+<h2 id="practice">Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>A one-dimensional texture has the texels T[0] = 10, T[1] = 20, T[2] = 40; linear filtering, unnormalised coordinates, clamp. The centre of texel i lies at i + 0.5. What does <code>tex1D</code> return at 1.5, 1.0, 2.25, −3 and 9?</p>
+<div class="hint">
+<p>1.5: exactly the centre of T[1] → 20. 1.0: halfway between T[0] and T[1] → 15. 2.25: 2.25 − 0.5 = 1.75 → 25% T[1] + 75% T[2] = 5 + 30 = 35. −3: clamp → 10. 9: clamp → 40. The most common mistake is passing whole numbers: <code>tex1D(1)</code> returns 15, not T[1].</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>Two jobs: (a) rotating an image by 30°, (b) adding two vectors. For which is a texture useful? Argue with the access pattern, the interpolation and the cost of copying.</p>
+<div class="hint">
+<p>(a) Useful: neighbouring output pixels read along a slanted line in the input; the row changes all the time, so global reads coalesce poorly, while the 2D cache keeps nearby pixels together. Interpolating 4 texels at fractional coordinates and handling reads outside the image are free in hardware. (b) Not useful: the accesses are already consecutive and coalesced and there is nothing to interpolate; copying to an array is pure cost.</p>
+</div>
+</div>
+
 <h2>Check yourself</h2>
 <div class="quiz" data-answer="4">
   <p>An image-rotation kernel reads neighbouring pixels irregularly but close together in 2D. Which memory fits best?</p>

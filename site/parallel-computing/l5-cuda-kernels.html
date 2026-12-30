@@ -219,6 +219,55 @@ __global__ void MatMulKernel(float* Md, float* Nd, float* Pd, int width)
 </div>
 </div>
 
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Seri döngüyü kernel'e çevirin ve başlatmayı yazın (n = 1 000 000): <code>for (i = 1; i &lt; n − 1; i++) b[i] = (a[i−1] + a[i] + a[i+1]) / 3;</code>. Çıktıyı <code>b</code> yerine <code>a</code>'ya yazsaydık seri ve paralel sonuç neden ayrılırdı?</p>
+<div class="hint">
+<pre class="code snippet">
+dim3 block(256);
+dim3 grid((n + 255) / 256);            // 3907
+smooth&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d_a, d_b, n);
+
+__global__ void smooth(const float* a, float* b, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &gt; 0 &amp;&amp; i &lt; n - 1)
+        b[i] = (a[i - 1] + a[i] + a[i + 1]) / 3.0f;
+}
+</pre>
+<p><code>a</code>'ya yazılırsa seri kodda i. adım, i − 1. elemanın <strong>yeni</strong> değerini okur: döngü adımları bağımlıdır. Paralel kodda komşunun eski mi yeni mi okunacağı belirsizdir. Yani seri kod başka bir şey hesaplar, paralel kod ise her seferinde farklı olabilir. Bir döngüyü çevirmeden önce sorulacak soru: bir adım, başka bir adımın yazdığını okuyor mu?</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bu host kodunda dört hata var. Bulun, her birinin belirtisini yazın ve düzeltin.</p>
+<pre class="code snippet">
+float *d_a;
+cudaMalloc((void**)&amp;d_a, n);
+cudaMemcpy(h_a, d_a, n * sizeof(float), cudaMemcpyHostToDevice);
+dim3 block(256);
+dim3 grid(n / 256);
+work&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d_a, n);
+printf("%f\n", d_a[0]);
+</pre>
+<div class="hint">
+<ol>
+<li><code>cudaMalloc(…, n)</code>: boyut bayttır, <code>n * sizeof(float)</code> olmalı. Belirti: taşan yazma, <code>cudaMemcpy</code> hatası veya başka verinin bozulması.</li>
+<li><code>cudaMemcpy</code> hedefi önce ister: <code>(d_a, h_a, …)</code>. Belirti: geçersiz kopya; GPU'da çöp veri.</li>
+<li><code>n / 256</code> aşağı yuvarlar; n 256'nın katı değilse son elemanlar işlenmez. <code>(n + 255) / 256</code> ve kernel'de <code>if (i &lt; n)</code>.</li>
+<li><code>d_a[0]</code> host'ta okunamaz: device adresidir, program çöker (segmentation fault). Önce <code>cudaMemcpy(h_a, d_a, …, cudaMemcpyDeviceToHost)</code>; bu çağrı kernel'in bitmesini de bekler.</li>
+</ol>
+<p>Her çağrının dönüş değeri <code>cudaSuccess</code> ile karşılaştırılsaydı ilk ikisi hemen görülürdü.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>M × N matris çarpımında thread'leri neden <strong>çıktı</strong> elemanlarına veririz, girdi elemanlarına değil? Her thread bir M[i][k] elemanını alıp etkilediği bütün P[i][j]'lere eklese ne gerekirdi?</p>
+<div class="hint">
+<p>Çıktı elemanına thread verince her thread tek yere yazar, başkasının yazdığı yere yazmaz; okumalar çakışsa da zararsızdır. Girdi elemanına verilirse P[i][j]'ye <code>width</code> thread birden eklerdi: yarış olurdu ve <code>atomicAdd</code> gerekirdi. width = 1024 için bu 10⁹ atomik işlem demektir. Çıktıdan toplamak (gather), girdiden dağıtmaktan (scatter) çoğu zaman bu yüzden iyidir.</p>
+</div>
+</div>
+
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="1">
   <p>Host'tan çağrılıp device'ta çalışan fonksiyon hangi niteleyiciyle tanımlanır?</p>

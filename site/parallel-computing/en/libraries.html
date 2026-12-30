@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Libraries and Thrust · Parallel Computing</title>
+<meta name="description" content="CUDA libraries: cuBLAS, cuFFT, cuSPARSE, cuSOLVER, cuRAND, CUB and Thrust; reduce, scan, sort and copy_if with Thrust; when to write your own kernel.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+</head>
+<body data-page="libraries">
+<main><div class="content">
+
+<h1>Libraries and Thrust</h1>
+<p class="lead">Writing a reduction, a scan and a radix sort by hand teaches how they work. In a real project you take them ready-made: the library versions are tuned again for every new GPU and are most likely faster than yours. This page tells where to look for which job and covers the basics of Thrust.</p>
+<div class="callout goals">
+<ul>
+<li>Match a computation with a suitable library.</li>
+<li>Split a job into <code>transform</code>, <code>reduce</code>, <code>scan</code> and <code>sort</code> and write it with Thrust.</li>
+<li>Spot hidden copies and missed fusion between library calls.</li>
+</ul>
+</div>
+
+<h2>Which job, which library?</h2>
+<table class="simple"><thead><tr><th>Job</th><th>Library</th><th>Note</th></tr></thead><tbody>
+<tr><td>dense matrices and vectors</td><td>cuBLAS</td><td>152 BLAS routines; uses the tensor cores</td></tr>
+<tr><td>Ax = b, eigenvalues, SVD</td><td>cuSOLVER</td><td>LU, QR, Cholesky</td></tr>
+<tr><td>sparse matrices</td><td>cuSPARSE, AmgX</td><td>SpMV; multigrid solvers</td></tr>
+<tr><td>Fourier transforms</td><td>cuFFT</td><td>1D, 2D, 3D; batches</td></tr>
+<tr><td>random numbers</td><td>cuRAND</td><td>Philox, MRG32k3a, Sobol</td></tr>
+<tr><td>reduce, scan, sort, histogram</td><td>Thrust, CUB</td><td>Thrust from the host, CUB also from inside a kernel</td></tr>
+<tr><td>neural network layers</td><td>cuDNN</td><td>used by PyTorch and others</td></tr>
+<tr><td>communication between GPUs</td><td>NCCL</td><td>all-reduce, broadcast</td></tr>
+</tbody></table>
+<p>On the Python side <strong>CuPy</strong> offers NumPy's array interface on the GPU, and <strong>Numba</strong> compiles a Python function to a kernel with <code>@cuda.jit</code>. The same ideas (the cost of copies, coalescing) apply there too; they are just less visible.</p>
+
+<h2>The three parts of Thrust</h2>
+<ul>
+<li><strong>Containers:</strong> <code>thrust::device_vector&lt;int&gt; d(n)</code> takes care of <code>cudaMalloc</code> and <code>cudaFree</code>. Writing <code>d = h</code> means <code>cudaMemcpy</code>.</li>
+<li><strong>Iterators:</strong> <code>d.begin()</code> and <code>d.end()</code> mark a range and know whether it lies on the host or the GPU. <code>thrust::reduce</code> uses this to decide where to run.</li>
+<li><strong>Algorithms:</strong> <code>transform</code> (an operation on every element), <code>reduce</code>, <code>inclusive_scan</code>, <code>exclusive_scan</code>, <code>sort</code>, <code>copy_if</code> (compaction), <code>reduce_by_key</code> (sums by group).</li>
+</ul>
+<pre class="code" data-run="thrust_tour.cu" data-title="The patterns of the previous pages in a few calls">
+thrust::device_vector&lt;int&gt; d = h;                       // cudaMalloc + cudaMemcpy
+
+int sum = thrust::reduce(d.begin(), d.end());
+thrust::device_vector&lt;int&gt; prefix(n);
+thrust::exclusive_scan(d.begin(), d.end(), prefix.begin());
+
+thrust::device_vector&lt;int&gt; big(n);
+int kept = thrust::copy_if(d.begin(), d.end(), big.begin(), IsBig()) - big.begin();
+</pre>
+<p><code>IsBig</code> is a small struct with an <code>operator()</code>. It is marked <code>__host__ __device__</code> because it will be called on the GPU. <code>copy_if</code> returns the place after the last element it wrote; subtracting the start gives the number of survivors.</p>
+<pre class="code" data-run="thrust_tour.cu" data-title="Histogram: sort, then count equal neighbours">
+thrust::sort(d.begin(), d.end());
+thrust::device_vector&lt;int&gt; ones(n, 1);
+thrust::device_vector&lt;int&gt; bin(n);
+thrust::device_vector&lt;int&gt; count(n);
+int bins = thrust::reduce_by_key(d.begin(), d.end(), ones.begin(), bin.begin(), count.begin()).first - bin.begin();
+</pre>
+<p><code>reduce_by_key</code> adds up the values of <strong>adjacent</strong> elements with equal keys. If all values are 1, this is a count. That is also why the sort comes first: equal keys must stand side by side.</p>
+
+<h2>Hidden costs</h2>
+<div class="callout gotcha" data-label="An innocent-looking loop">
+<p><code>for (int i = 0; i &lt; n; i++) sum += d[i];</code> compiles and gives the right result. But reading <code>d[i]</code> on the host is a separate <code>cudaMemcpy</code> of 4 bytes each time, and each takes some µs. For n = 1 million that means seconds. Use <code>thrust::reduce</code>, or copy the whole array to the host first.</p>
+</div>
+<p>The second cost is the number of passes. Every call drags the array through memory once. For a sum of squares, <code>transform</code> followed by <code>reduce</code> makes two reads and one write. <code>thrust::transform_reduce</code> fuses the two into one kernel: a single read. For a memory-limited job that is a factor of three.</p>
+
+<h2>A glance at cuBLAS</h2>
+<pre class="code snippet">
+#include &lt;cublas_v2.h&gt;              // compile: nvcc saxpy.cu -lcublas
+cublasHandle_t handle;
+cublasCreate(&amp;handle);
+float a = 3.0f;
+cublasSaxpy(handle, n, &amp;a, d_x, 1, d_y, 1);   // y = a x + y; d_x, d_y are device pointers
+cublasDestroy(handle);
+</pre>
+<p>You move the data, the library does the computation. The 1s are the strides between elements. Some calls return to the host at once, so remember <code>cudaDeviceSynchronize()</code> when timing. Units called <strong>tensor cores</strong> multiply small matrices with a single instruction and are very fast in low precision (FP16, BF16). Leave them to cuBLAS instead of programming them by hand.</p>
+
+<h2>When do I write my own kernel?</h2>
+<ul>
+<li>When the job does not split into ready-made patterns (a stencil, a special simulation).</li>
+<li>When three or four calls could be fused into one kernel and measurements show that the memory passes are the bottleneck.</li>
+<li>When you need a reduction or sort at block level inside a kernel: even then use CUB's building blocks for blocks and warps.</li>
+</ul>
+
+<h2>Work these out</h2>
+<div class="problem ask">
+<p class="kind">Code</p>
+<p>With Thrust, compute the inner product of two vectors and the <strong>index</strong> of the largest element of a vector. How many memory passes does the inner product take?</p>
+<div class="hint">
+<pre class="code snippet">
+#include &lt;thrust/inner_product.h&gt;
+#include &lt;thrust/extrema.h&gt;
+float dot = thrust::inner_product(x.begin(), x.end(), y.begin(), 0.0f);
+int where = thrust::max_element(x.begin(), x.end()) - x.begin();
+</pre>
+<p>The inner product multiplies and adds in one kernel: x and y are read once each and no intermediate array is written. Writing the products to an array with <code>transform</code> and then calling <code>reduce</code> would take four passes (reading x and y; writing and reading the intermediate array).</p>
+<p>The initial value must be <code>0.0f</code>, not <code>0</code>: it decides the type of the running sum. With <code>0</code> every partial sum is truncated to an int.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>There are 50 million sales records: <code>store[i]</code> (the shop number) and <code>amount[i]</code>. You want the total sales per shop. Write the Thrust calls in order. If there are only 200 shops, is there a better way?</p>
+<div class="hint">
+<pre class="code snippet">
+thrust::sort_by_key(store.begin(), store.end(), amount.begin());
+auto end = thrust::reduce_by_key(store.begin(), store.end(), amount.begin(), outStore.begin(), outSum.begin());
+int shops = end.first - outStore.begin();
+</pre>
+<p>The sort is the expensive part: 50 million pairs go through memory several times. For 200 shops this is a weighted histogram with 200 bins: every block keeps 200 sums in shared memory and merges them at the end. One reading pass is enough. Storing the amounts as 64-bit integers in cents also removes the ordering problem of floats.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>This code is correct but takes seconds for a million elements. Show the reason with numbers and repair it. (One small copy ≈ 8 µs.)</p>
+<pre class="code snippet">
+thrust::device_vector&lt;float&gt; d(n);
+for (int i = 0; i &lt; n; i++) d[i] = sqrtf((float)i);
+float best = 0;
+for (int i = 0; i &lt; n; i++) if (d[i] &gt; best) best = d[i];
+</pre>
+<div class="hint">
+<p>The first loop makes n small copies, the second between n and 2n: here the array rises, so nearly every <code>if</code> is true, 3 million copies × 8 µs ≈ 24 s in all. Fill the array on the host, copy it once (4 MB, < 1 ms) and find the result on the GPU:</p>
+<pre class="code snippet">
+thrust::host_vector&lt;float&gt; h(n);
+for (int i = 0; i &lt; n; i++) h[i] = sqrtf((float)i);
+thrust::device_vector&lt;float&gt; d = h;
+float best = *thrust::max_element(d.begin(), d.end());   // one small copy
+</pre>
+<p>Better still, fill the array directly on the GPU with <code>thrust::tabulate</code> or a short kernel: then no large copy is left.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Compare</p>
+<p>A colleague wrote their own tiled matrix multiplication and found it 6 times slower than cuBLAS. (a) Name three likely sources of the gap. (b) When is writing your own kernel still the right decision?</p>
+<div class="hint">
+<p>(a) It does not use the tensor cores; tile size and register use are not tuned to that GPU; the arithmetic waits while global reads are under way instead of overlapping with them. (b) If the product has a structure the library does not know: a "min-plus" product that uses min instead of addition, very small irregular matrices, or a product that can be fused with the step right after it. Decide by measuring.</p>
+</div>
+</div>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="3">
+  <p>What happens if <code>thrust::reduce_by_key</code> is called with unsorted keys?</p>
+  <ol>
+    <li data-why="The order of the keys is unknown at compile time.">A compile error</li>
+    <li data-why="It does not; sorting is your job.">It sorts them first</li>
+    <li data-why="Right.">The same key appears several times in the output, because only adjacent equal keys are merged</li>
+    <li data-why="All groups are handled, but in pieces.">Only the first key is summed</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="1">
+  <p>Which way of summing the squares of an array causes the least memory traffic?</p>
+  <ol>
+    <li data-why="Right: one reading pass, no intermediate array."><code>thrust::transform_reduce</code></li>
+    <li data-why="The intermediate array is written and read again."><code>transform</code> + <code>reduce</code></li>
+    <li data-why="Separate copies for every element.">A loop on the host over <code>d[i]*d[i]</code></li>
+    <li data-why="The sort is unnecessary and takes several passes."><code>sort</code> + <code>reduce</code></li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

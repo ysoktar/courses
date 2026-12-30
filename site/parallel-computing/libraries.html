@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hazır kütüphaneler ve Thrust · Paralel Hesaplama</title>
+<meta name="description" content="CUDA kütüphaneleri: cuBLAS, cuFFT, cuSPARSE, cuSOLVER, cuRAND, CUB ve Thrust; Thrust ile reduce, scan, sort, copy_if; kendi kernel'ini ne zaman yazmalı.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="../shared/js/boot.js"></script>
+<script type="module" src="js/layout.js"></script>
+</head>
+<body data-page="libraries">
+<main><div class="content">
+
+<h1>Hazır kütüphaneler ve Thrust</h1>
+<p class="lead">Reduction'ı, scan'i ve radix sort'u elle yazmak nasıl çalıştıklarını öğretir. Gerçek projede ise bunları hazır almak gerekir: kütüphane sürümleri her yeni GPU için yeniden ayarlanır ve büyük olasılıkla sizinkinden hızlıdır. Bu sayfa hangi iş için neye bakılacağını ve Thrust'ın temelini anlatır.</p>
+<div class="callout goals">
+<ul>
+<li>Bir hesabı uygun kütüphaneyle eşleştirmek.</li>
+<li>Thrust ile bir işi <code>transform</code>, <code>reduce</code>, <code>scan</code>, <code>sort</code> parçalarına ayırıp yazmak.</li>
+<li>Kütüphane çağrıları arasındaki gizli kopyaları ve kaçırılan birleştirmeleri görmek.</li>
+</ul>
+</div>
+
+<h2>Hangi iş, hangi kütüphane?</h2>
+<table class="simple"><thead><tr><th>İş</th><th>Kütüphane</th><th>Not</th></tr></thead><tbody>
+<tr><td>yoğun matris ve vektör</td><td>cuBLAS</td><td>152 BLAS rutini; tensor core'ları kullanır</td></tr>
+<tr><td>Ax = b, özdeğer, SVD</td><td>cuSOLVER</td><td>LU, QR, Cholesky</td></tr>
+<tr><td>seyrek matris</td><td>cuSPARSE, AmgX</td><td>SpMV; çok ızgaralı çözücü</td></tr>
+<tr><td>Fourier dönüşümü</td><td>cuFFT</td><td>1B, 2B, 3B; toplu (batch) dönüşüm</td></tr>
+<tr><td>rastgele sayı</td><td>cuRAND</td><td>Philox, MRG32k3a, Sobol</td></tr>
+<tr><td>reduce, scan, sort, histogram</td><td>Thrust, CUB</td><td>Thrust host'tan, CUB kernel'in içinden de çağrılır</td></tr>
+<tr><td>sinir ağı katmanları</td><td>cuDNN</td><td>PyTorch ve benzerleri bunu kullanır</td></tr>
+<tr><td>GPU'lar arası iletişim</td><td>NCCL</td><td>all-reduce, broadcast</td></tr>
+</tbody></table>
+<p>Python tarafında <strong>CuPy</strong>, NumPy'ın dizi arayüzünü GPU'da sunar; <strong>Numba</strong> <code>@cuda.jit</code> ile Python işlevini kernel'e derler. Aynı fikirler (kopya maliyeti, coalescing) orada da geçerlidir, yalnız daha az görünürdür.</p>
+
+<h2>Thrust'ın üç parçası</h2>
+<ul>
+<li><strong>Kaplar:</strong> <code>thrust::device_vector&lt;int&gt; d(n)</code>, <code>cudaMalloc</code> ve <code>cudaFree</code>'yi üstlenir. <code>d = h</code> yazmak <code>cudaMemcpy</code> demektir.</li>
+<li><strong>Yineleyiciler:</strong> <code>d.begin()</code> ve <code>d.end()</code> bir aralığı gösterir ve belleğin host'ta mı GPU'da mı olduğunu bilir. <code>thrust::reduce</code> hangi tarafta çalışacağını buradan anlar.</li>
+<li><strong>Algoritmalar:</strong> <code>transform</code> (her elemana işlem), <code>reduce</code>, <code>inclusive_scan</code>, <code>exclusive_scan</code>, <code>sort</code>, <code>copy_if</code> (compaction), <code>reduce_by_key</code> (gruplara göre toplam).</li>
+</ul>
+<pre class="code" data-run="thrust_tour.cu" data-title="Önceki sayfaların desenleri birkaç çağrıda">
+thrust::device_vector&lt;int&gt; d = h;                       // cudaMalloc + cudaMemcpy
+
+int sum = thrust::reduce(d.begin(), d.end());
+thrust::device_vector&lt;int&gt; prefix(n);
+thrust::exclusive_scan(d.begin(), d.end(), prefix.begin());
+
+thrust::device_vector&lt;int&gt; big(n);
+int kept = thrust::copy_if(d.begin(), d.end(), big.begin(), IsBig()) - big.begin();
+</pre>
+<p><code>IsBig</code>, <code>operator()</code>'ü olan küçük bir yapıdır. İşlev <code>__host__ __device__</code> diye işaretlenir, çünkü GPU'da çağrılacaktır. <code>copy_if</code> son yazdığı yerin ardını döndürür; başlangıcı çıkarınca kaç eleman kaldığı bulunur.</p>
+<pre class="code" data-run="thrust_tour.cu" data-title="Histogram: sırala, sonra eşit komşuları say">
+thrust::sort(d.begin(), d.end());
+thrust::device_vector&lt;int&gt; ones(n, 1);
+thrust::device_vector&lt;int&gt; bin(n);
+thrust::device_vector&lt;int&gt; count(n);
+int bins = thrust::reduce_by_key(d.begin(), d.end(), ones.begin(), bin.begin(), count.begin()).first - bin.begin();
+</pre>
+<p><code>reduce_by_key</code>, anahtarı eşit olan <strong>yan yana</strong> elemanların değerlerini toplar. Değerlerin hepsi 1 olunca bu bir sayımdır. Önce sıralamanın nedeni de budur: eşit anahtarlar yan yana gelmelidir.</p>
+
+<h2>Gizli maliyetler</h2>
+<div class="callout gotcha" data-label="Masum görünen bir döngü">
+<p><code>for (int i = 0; i &lt; n; i++) sum += d[i];</code> kodu derlenir ve doğru çalışır. Ama host'ta <code>d[i]</code> okumak her seferinde 4 baytlık ayrı bir <code>cudaMemcpy</code>'dir; her biri birkaç µs sürer. n = 1 milyon için saniyeler. Doğrusu <code>thrust::reduce</code> ya da önce bütün diziyi host'a kopyalamaktır.</p>
+</div>
+<p>İkinci maliyet geçiş sayısıdır. Her çağrı diziyi bellekten bir kez geçirir. Karelerin toplamı için önce <code>transform</code> sonra <code>reduce</code> iki okuma ve bir yazma yapar. <code>thrust::transform_reduce</code> ikisini tek kernel'de birleştirir: bir okuma. Bellekle sınırlı bir işte bu üç kat fark demektir.</p>
+
+<h2>cuBLAS'a bir bakış</h2>
+<pre class="code snippet">
+#include &lt;cublas_v2.h&gt;              // derleme: nvcc saxpy.cu -lcublas
+cublasHandle_t handle;
+cublasCreate(&amp;handle);
+float a = 3.0f;
+cublasSaxpy(handle, n, &amp;a, d_x, 1, d_y, 1);   // y = a x + y; d_x, d_y device göstericisi
+cublasDestroy(handle);
+</pre>
+<p>Veriyi siz taşırsınız, hesabı kütüphane yapar. 1'ler elemanlar arası adımdır (stride). Bazı çağrılar host'a hemen döner; süre ölçerken <code>cudaDeviceSynchronize()</code> unutulmamalıdır. <strong>Tensor core</strong> adı verilen birimler küçük matris çarpımlarını tek komutla yapar; düşük duyarlıkta (FP16, BF16) çok hızlıdırlar. Bu birimleri elle programlamak yerine cuBLAS'a bırakın.</p>
+
+<h2>Kendi kernel'imi ne zaman yazarım?</h2>
+<ul>
+<li>İş hazır desenlere bölünmüyorsa (stencil, özel bir benzetim).</li>
+<li>Üç dört çağrı tek kernel'de birleşebiliyor ve ölçüm darboğazın bellek geçişleri olduğunu gösteriyorsa.</li>
+<li>Kernel içinde blok düzeyinde bir reduction veya sort gerekiyorsa: o zaman da CUB'ın blok ve warp düzeyindeki parçalarını kullanın.</li>
+</ul>
+
+<h2>Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>Thrust ile iki vektörün iç çarpımını ve bir vektörün en büyük elemanının <strong>indeksini</strong> bulun. İç çarpımda kaç bellek geçişi olur?</p>
+<div class="hint">
+<pre class="code snippet">
+#include &lt;thrust/inner_product.h&gt;
+#include &lt;thrust/extrema.h&gt;
+float dot = thrust::inner_product(x.begin(), x.end(), y.begin(), 0.0f);
+int where = thrust::max_element(x.begin(), x.end()) - x.begin();
+</pre>
+<p>İç çarpım, çarpmayı ve toplamayı tek kernel'de yapar: x ve y birer kez okunur, ara dizi yazılmaz. <code>transform</code> ile çarpımları bir diziye yazıp sonra <code>reduce</code> etmek dört geçiş olurdu (x, y okuma; ara dizi yazma, okuma).</p>
+<p>Başlangıç değerine <code>0</code> değil <code>0.0f</code> yazılmalı: toplam değişkeninin türü ondan gelir. <code>0</code> yazılırsa her ara toplam int'e kırpılır.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Tasarım</p>
+<p>50 milyon satış kaydı var: <code>store[i]</code> (mağaza no) ve <code>amount[i]</code>. Mağaza başına toplam satışı bulmak istiyorsunuz. Thrust çağrılarını sırayla yazın. Mağaza sayısı yalnız 200 olsaydı daha iyi bir yol var mı?</p>
+<div class="hint">
+<pre class="code snippet">
+thrust::sort_by_key(store.begin(), store.end(), amount.begin());
+auto end = thrust::reduce_by_key(store.begin(), store.end(), amount.begin(), outStore.begin(), outSum.begin());
+int shops = end.first - outStore.begin();
+</pre>
+<p>Pahalı olan sıralamadır: 50 milyon çift birkaç kez bellekten geçer. 200 mağaza için bu, 200 kutulu ağırlıklı bir histogramdır: blok başına shared memory'de 200 toplam tutulur, sonda birleştirilir. Tek okuma geçişi yeter. Tutarları kuruş cinsinden 64 bit tam sayı yapmak float'ın sıra sorununu da kaldırır.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Aşağıdaki kod doğru ama 1 milyon eleman için saniyeler sürüyor. Nedenini sayıyla gösterin ve düzeltin. (Tek küçük kopya ≈ 8 µs.)</p>
+<pre class="code snippet">
+thrust::device_vector&lt;float&gt; d(n);
+for (int i = 0; i &lt; n; i++) d[i] = sqrtf((float)i);
+float best = 0;
+for (int i = 0; i &lt; n; i++) if (d[i] &gt; best) best = d[i];
+</pre>
+<div class="hint">
+<p>Birinci döngü n, ikinci döngü n ile 2n arası küçük kopya yapar: burada dizi arttığı için her <code>if</code> doğrudur, toplam 3 milyon kopya × 8 µs ≈ 24 s. Doğrusu host'ta doldurup bir kez kopyalamak (4 MB, < 1 ms) ve sonucu GPU'da bulmaktır:</p>
+<pre class="code snippet">
+thrust::host_vector&lt;float&gt; h(n);
+for (int i = 0; i &lt; n; i++) h[i] = sqrtf((float)i);
+thrust::device_vector&lt;float&gt; d = h;
+float best = *thrust::max_element(d.begin(), d.end());   // tek küçük kopya
+</pre>
+<p>Daha da iyisi, <code>thrust::tabulate</code> veya kısa bir kernel ile diziyi doğrudan GPU'da doldurmaktır: hiç büyük kopya kalmaz.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Karşılaştırma</p>
+<p>Bir iş arkadaşınız, bloklar halinde çalışan kendi matris çarpımı kernel'ini yazdı ve cuBLAS'tan 6 kat yavaş buldu. (a) Aradaki farkın üç olası kaynağını yazın. (b) Kendi kernel'ini yazmak yine de ne zaman doğru olur?</p>
+<div class="hint">
+<p>(a) Tensor core'ları kullanmaması; karo boyunun ve register kullanımının o GPU'ya göre ayarlanmaması; global okumalar sürerken hesabın beklemesi (veri getirme ile hesabın üst üste getirilmemesi). (b) Çarpım, kütüphanenin bilmediği bir yapıdaysa: toplama yerine min kullanan "min-plus" çarpım, çok küçük ve düzensiz matrisler veya hemen ardından gelen adımla aynı kernel'de birleştirilebilen bir çarpım. Karar ölçümle verilir.</p>
+</div>
+</div>
+
+<h2>Kendini sına</h2>
+<div class="quiz" data-answer="3">
+  <p><code>thrust::reduce_by_key</code> sıralanmamış anahtarlarla çağrılırsa ne olur?</p>
+  <ol>
+    <li data-why="Anahtarların sırası derleme anında bilinmez.">Derleme hatası verir</li>
+    <li data-why="Yapmaz; sıralamak sizin işinizdir.">Kendisi önce sıralar</li>
+    <li data-why="Doğru.">Aynı anahtar çıktıda birden çok kez görünür, çünkü yalnız yan yana eşitler birleşir</li>
+    <li data-why="Bütün gruplar işlenir ama bölünmüş olarak.">Yalnız ilk anahtarın toplamı bulunur</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="1">
+  <p>Bir dizinin elemanlarının kareleri toplamı için en az bellek trafiği hangisinde?</p>
+  <ol>
+    <li data-why="Doğru: tek okuma geçişi, ara dizi yok."><code>thrust::transform_reduce</code></li>
+    <li data-why="Ara dizi yazılır ve yeniden okunur."><code>transform</code> + <code>reduce</code></li>
+    <li data-why="Eleman başına ayrı kopyalar.">Host'ta döngü ile <code>d[i]*d[i]</code></li>
+    <li data-why="Sıralama gereksizdir ve birkaç geçiş ister."><code>sort</code> + <code>reduce</code></li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

@@ -145,6 +145,23 @@ __shared__ float tile[TILE_DIM][TILE_DIM + 1];   // bank (33r + c) % 32 = (r + c
 </table>
 <p>Etkin bant genişliği = 2 × matris boyu (bir okuma + bir yazma) / süre. Sonuç: <strong>global bellek coalescing'i en kritik etken</strong>; shared memory'nin ve senkronizasyonun maliyeti ondan çok küçük.</p>
 
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Hesap</p>
+<p>4096 × 4096 float matris transpose ediliyor. (a) Basit kernel'de (okuma <code>in[row·W + col]</code>, yazma <code>out[col·W + row]</code>) bir warp'ın okuma ve yazması kaç segment tutar? (b) 32 × 32 karolu, shared memory'li sürümde? (c) Toplam taşınan segment verisini iki sürüm için GB olarak karşılaştırın.</p>
+<div class="hint">
+<p>(a) Okuma ardışık: 4 segment. Yazmada ardışık thread'ler ayrı satırlara yazar: 32 segment (her birinde 4 bayt yararlı). (b) İkisi de ardışık: 4 + 4. (c) Matris 64 MiB. Basit: okuma 64 MiB, yazma 8 katı 512 MiB: ≈ 0,6 GB. Karolu: 64 + 64 = 128 MiB ≈ 0,13 GB: 4,5 kat az. (L2, basit sürümde dağınık yazmaların bir bölümünü birleştirebilir; ölçülen fark daha küçük olabilir.)</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Karolu transpose'ta veri fazladan bir yere (shared memory) yazılıp yeniden okunuyor. İki kat iş yapan kod nasıl daha hızlı olabilir? <code>tile[32][32]</code> yerine <code>tile[32][33]</code> yazmak bu açıklamanın neresine oturur?</p>
+<div class="hint">
+<p>Sayılması gereken komut değil, darboğazdan geçen veridir. Shared memory erişimi global erişimden yaklaşık on kat ve daha fazla ucuzdur; fazladan yazma–okuma, global yazmayı 32 segmentten 4'e indirir. Yön değiştirme işi, dağınık erişimin ucuz olduğu yere taşınmış olur.</p>
+<p>Shared memory'nin de bir kuralı var: farklı bank. 32 genişlikte sütun okumak bütün thread'leri aynı bank'a yığar (32 tur) ve yeni darboğaz orada oluşur. 33. sütun her satırı bir bank kaydırır, sütun okuması 1 tura iner.</p>
+</div>
+</div>
+
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="2">
   <p>Naive transpose <code>out[x * N + y] = in[y * N + x]</code> içinde hangi erişim coalesce olmaz?</p>

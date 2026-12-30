@@ -61,6 +61,40 @@ cudaError_t runErr = cudaDeviceSynchronize();     // çalışma sırasında olu�
   <p>Hata kontrolsüz bir programda kernel çökse bile program "başarılı" görünür, sonuçlar çöp çıkar; hata ancak bir sonraki <code>cudaMemcpy</code>'de, alakasız bir satırda raporlanır. Sınavda istenen: launch'tan sonra <code>cudaGetLastError()</code>, ardından <code>cudaDeviceSynchronize()</code> ve ikisinin de dönüşünü kontrol etmek.</p>
 </div>
 
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Kod</p>
+<p>32 thread'lik bir warp'ta her thread'in bir <code>int</code> değeri var. <code>__shfl_down_sync</code> ile warp'ın en büyüğünü bulan parçayı yazın. 16'dan başlayıp yarılamak ile 1'den başlayıp ikiye katlamak aynı sonucu verir mi?</p>
+<div class="hint">
+<pre class="code snippet">
+for (int d = 16; d &gt; 0; d /= 2)
+    v = max(v, __shfl_down_sync(0xffffffff, v, d));
+// lane 0: 32 değerin en büyüğü
+</pre>
+<p>Lane 0'da ikisi de doğrudur: her tur, lane 0'ın kapsadığı kümeyi iki katına çıkarır ({0, 16}, {0, 8, 16, 24}, … veya {0, 1}, {0..3}, …). Kapsam dışına taşan lane'ler kendi değerini alır; <code>max</code> için bu zararsızdır, <code>+</code> için ise yüksek lane'lerin değeri yanlış olur ama lane 0'ınki yine doğrudur.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bu parça bir bloktaki pozitif sayıları sayıyor ama kısa süre sonra hem yavaş hem hatalı olduğu anlaşılıyor. İki sorunu bulun: <code>if (x[i] &gt; 0) { count[0]++; }</code> (count global bellekte). Doğru ve hızlı bir sürüm yazın.</p>
+<div class="hint">
+<p>Yanlış: <code>++</code> oku–ekle–yaz'dır, artışlar kaybolur. Yalnız <code>atomicAdd(count, 1)</code> yazmak doğru ama yavaştır: bütün thread'ler tek adreste sıraya girer. Warp başına tek atomik yeter:</p>
+<pre class="code snippet">
+unsigned mask = __ballot_sync(0xffffffff, i &lt; n &amp;&amp; x[i] &gt; 0);
+if (threadIdx.x % 32 == 0)
+    atomicAdd(count, __popc(mask));
+</pre>
+<p>Global atomik sayısı 32'de bire iner. <code>i &lt; n</code> denetimi oylamanın içindedir, çünkü bütün lane'ler <code>__ballot_sync</code>'e ulaşmalıdır. (Dizinin dışını okumamak için <code>&amp;&amp;</code> sırası önemlidir.)</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>Bloktan bloğa veri geçirmek için <code>__syncthreads()</code> neden işe yaramaz? Bir işi iki aşamaya bölerken (2. aşama bütün blokların 1. aşama sonucunu okuyor) seçenekleriniz neler ve bedelleri nedir?</p>
+<div class="hint">
+<p>Bariyer yalnız kendi bloğunun thread'lerini bekletir; başka bloğun başlamış olup olmadığı bile belli değildir. Seçenekler: (1) iki ayrı kernel başlatmak: kernel sınırında bütün bloklar biter ve global yazmalar görünür. Bedeli birkaç µs'lik başlatma ve shared memory içeriğinin kaybolması. (2) Cooperative groups ile grid düzeyinde bariyer: shared korunur, ama bütün bloklar aynı anda GPU'ya sığmalıdır. (3) Aşamaları host'ta stream olayıyla bağlamak: aynı stream'de zaten sıralıdır.</p>
+</div>
+</div>
+
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="1">
   <p>Blok başına 2048 thread ile başlatılan bir kernel'in hatası ne zaman ve nasıl yakalanır?</p>

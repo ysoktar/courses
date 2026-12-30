@@ -12,9 +12,11 @@ slaytlarını (Lecture 1–8), alıştırmaları ve ders notlarını sırasıyla
 | Başlangıç | genel bakış, sözlük (sayfalardaki altı kesikli çizili terimler buraya bağlanır) |
 | Lecture 1–3 | çok çekirdekli sistemler ve performans yasaları, PCAM ve program desenleri, C++ thread'leri ve senkronizasyon |
 | Lecture 4–8 (CUDA) | GPU ve SIMT, indeksleme ve warp'lar, tiling, bellek türleri, texture, coalescing ve transpose, hata kontrolü ve dallanma, reduction, warp shuffle, stream'ler ve managed bellek |
+| Ek A · GPU algoritmaları | scan, compaction ve histogram, sıralama, stencil, seyrek matris, Monte Carlo (slaytların ötesi) |
+| Ek B · Gerçek bir uygulama | GPU'ya değer mi (maliyet hesabı), hata ayıklama ve profil, kütüphaneler, birden fazla GPU (slaytların ötesi) |
 | Pratik ve sınav hazırlığı | indeks ve coalescing lab, hesap soruları ve formüller, CUDA tekrarı ve zor sorular, kod yazmalı deneme sınavı, A4 kopya kâğıdı (CUDA), geçmiş sınavlar |
 
-Her ders birkaç alt sayfadan oluşur. Her alt sayfa sınama sorularıyla biter, her dersin son sayfası da özet ve açık
+Her ders birkaç alt sayfadan oluşur. Her alt sayfa yazarak çözülen sorular ve kısa bir testle biter, her dersin son sayfası da özet ve açık
 uçlu sorulardır. Sınav hazırlığında her türden yalnızca bir sayfa var; tarihli bilgiler (hangi sınavda ne çıktı,
 sınavın biçimi) yalnızca **Geçmiş sınavlar** sayfasında bulunur.
 
@@ -61,6 +63,7 @@ Bir sayfanın adını değiştirirseniz eski adını `site/404.html` içindeki `
 | `site/parallel-computing/*.html`, `site/parallel-computing/en/*.html` | Türkçe ve İngilizce sayfalar (aynı dosya adları) |
 | `site/parallel-computing/js/nav.js`, `layout.js` | site haritası; bu derse özgü sayfa parçaları (kod kutuları, ders adımları) |
 | `site/parallel-computing/js/widgets.js`, `learning-widgets.js` | etkileşimli araçlar |
+| `site/parallel-computing/js/pattern-model.js`, `pattern-widgets.js` | GPU algoritması sayfalarının hesapları ve şekilleri |
 | `site/parallel-computing/js/glossary-data.js` | sözlük: terimler, tanımlar, sayfalarda eşleşme kalıpları |
 | `site/parallel-computing/js/mock-exam*.js`, `exam-*.js` | deneme sınavı ve lab |
 | `site/parallel-computing/code/` | sayfalardaki kod bloklarının tam programları |

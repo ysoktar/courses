@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monte Carlo and floating-point error · Parallel Computing</title>
+<meta name="description" content="Monte Carlo on a GPU: independent random numbers per thread, counter-based generators, the standard error; order, absorption and reproducibility of float sums.">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../../shared/js/boot.js"></script>
+<script type="module" src="../js/layout.js"></script>
+</head>
+<body data-page="monte-carlo">
+<main><div class="content">
+
+<h1>Monte Carlo and floating-point error</h1>
+<p class="lead">Monte Carlo finds a number as the average of random trials. The trials do not wait for each other, which makes them almost ideal for a GPU. Still, two mistakes are easy to make: giving all threads the same random numbers, and adding billions of small floats into a single float.</p>
+<div class="callout goals">
+<ul>
+<li>Write a Monte Carlo kernel with independent streams and a sum inside the block.</li>
+<li>Find the number of trials needed for a given error.</li>
+<li>Show with an example why a float sum depends on the order, and name the remedies.</li>
+</ul>
+</div>
+
+<h2>The example of π</h2>
+<p>Throw random points into the unit square. The probability that a point falls inside the quarter circle (x² + y² < 1) is π/4. Four times the share of points inside gives π.</p>
+<pre class="code" data-run="montecarlo.cu" data-title="Every thread throws perThread points; the sum goes through the block">
+dim3 grid(64);                                       // 64 x 256 = 16384 threads
+dim3 block(BLOCK);
+countInside&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d, perThread);
+
+__global__ void countInside(unsigned long long* total, int perThread) {
+    __shared__ unsigned blockHits;
+    if (threadIdx.x == 0) {
+        blockHits = 0;
+    }
+    __syncthreads();
+    unsigned long long me = blockIdx.x * blockDim.x + threadIdx.x;   // my own stream
+    unsigned hits = 0;                                               // counts, not floats: exact
+    for (int k = 0; k &lt; perThread; k++) {
+        float x = uniform01(randomBits(me, 2ull * k));
+        float y = uniform01(randomBits(me, 2ull * k + 1));
+        hits += (x * x + y * y &lt; 1.0f);
+    }
+    atomicAdd(&amp;blockHits, hits);                     // one shared atomic per thread
+    __syncthreads();
+    if (threadIdx.x == 0) {
+        atomicAdd(total, (unsigned long long)blockHits); // one global atomic per block
+    }
+}
+</pre>
+<p>The loop says <code>hits += (…)</code> instead of an <code>if</code>: the comparison gives 0 or 1, there is no branch and the warp does not diverge.</p>
+
+<h2>Who makes the random numbers?</h2>
+<p>The "random" numbers of a computer come from a formula. A serial generator keeps a state and updates it in every call. Thousands of threads updating one shared state would be both a race and a bottleneck. There are two ways:</p>
+<ul>
+<li><strong>A state per thread:</strong> every thread loads its state from memory, uses it and stores it back. The starting states are chosen so that the streams do not overlap.</li>
+<li><strong>A counter-based generator:</strong> the number is a thorough mix of the triple (seed, thread number, counter). There is no state to store; the k-th number is computed directly. Philox is of this kind and is available in cuRAND.</li>
+</ul>
+<pre class="code" data-run="montecarlo.cu" data-title="A small counter-based generator">
+__device__ unsigned randomBits(unsigned long long stream, unsigned long long counter) {
+    unsigned long long z = (stream &lt;&lt; 32) + counter;
+    z = (z + 0x9E3779B97F4A7C15ull);
+    z = (z ^ (z &gt;&gt; 30)) * 0xBF58476D1CE4E5B9ull;
+    z = (z ^ (z &gt;&gt; 27)) * 0x94D049BB133111EBull;
+    return (unsigned)((z ^ (z &gt;&gt; 31)) &gt;&gt; 32);
+}
+</pre>
+<div class="callout gotcha" data-label="Same seed, same result">
+<p>If all threads start from the same seed they all throw the same points. 256 trials in each of 16 384 threads are then not 4 million trials but 256. The program runs, the result looks plausible, and the error is 128 times what it should be.</p>
+</div>
+<p>Outside of course work do not write your own generator: cuRAND's Philox and MRG32k3a have passed statistical tests. Inside a kernel they are used with <code>curand_init(seed, stream, offset, &amp;state)</code> and <code>curand_uniform(&amp;state)</code>, with the thread number as <code>stream</code>.</p>
+
+<h2>How many trials?</h2>
+<p>If one trial has standard deviation σ, the average of n trials fluctuates by σ/√n (the standard error). Making the error 10 times smaller takes 100 times the trials. The output of the program shows it:</p>
+<table class="simple"><thead><tr><th>n</th><th>π estimate</th><th>Error</th><th>Standard error</th></tr></thead><tbody>
+<tr><td>16 384</td><td>3.15674</td><td>+0.01515</td><td>0.01275</td></tr>
+<tr><td>262 144</td><td>3.14342</td><td>+0.00182</td><td>0.00320</td></tr>
+<tr><td>4 194 304</td><td>3.14232</td><td>+0.00073</td><td>0.00080</td></tr>
+</tbody></table>
+<p>Every row has 16 times the trials and a quarter of the standard error. It also shows that a result without its standard error is incomplete. "3.1423 ± 0.0008" is a measurement, "3.14232" is not.</p>
+
+<h2>A float sum depends on the order</h2>
+<p>Above the hits were <strong>counted</strong>, no floats were added. Most simulations do add floats. The 24-bit significand of a float is about 7 digits. When a small number is added to a large sum, the low digits of the small one, or all of it, are lost (absorption).</p>
+<pre class="code" data-run="float_sum.cpp" data-title="The serial sum and the tree sum of 33,554,432 ones">
+float serial = 0;
+for (float x : a) {
+    serial += x;                             // stops growing at 2^24: 16777216 + 1 rounds back to 16777216
+}
+printf("serial float sum : %.0f\n", serial);
+printf("tree float sum   : %.0f\n", treeSum(a, 0, n));
+</pre>
+<p>Output: serial 16 777 216, tree 33 554 432. A tree reduction adds numbers of similar size, so the parallel result is <strong>more accurate</strong> than the serial one. "It differs from the CPU" alone is therefore no proof of a bug.</p>
+<ul>
+<li>Because float addition is not associative, a sum with <code>atomicAdd</code> can change in its last digits from run to run, depending on the order of the blocks.</li>
+<li>If you need reproducible results, use a fixed tree: write the block results to an array and add them in the same order every time.</li>
+<li>Compare with a relative tolerance such as <code>|a − b| ≤ 10⁻⁵·|b|</code>, not with <code>==</code>.</li>
+<li>Computing in float and keeping only the sum in double is often enough, and cheap.</li>
+</ul>
+
+<h2>Work these out</h2>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>In the π program p = π/4. (a) Find σ of 4·(outcome of one trial). (b) How many trials give a standard error of 0.0001? (c) How long does this take at 2 billion trials per second? And one more digit?</p>
+<div class="hint">
+<p>(a) σ = 4·√(p(1 − p)) = 4·√(0.7854·0.2146) ≈ 1.642. (b) n = (1.642/0.0001)² ≈ 2.7·10⁸. (c) 0.13 s. One more digit takes 100 times the trials: 13 s, and the next one 22 minutes. Monte Carlo gives a rough answer fast and a precise one very slowly.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Find the mistake</p>
+<p>The result of this kernel does not improve at all when the number of threads grows. Why? Repair it by changing one line.</p>
+<pre class="code snippet">
+for (int k = 0; k &lt; perThread; k++) {
+    float x = uniform01(randomBits(blockIdx.x, 2ull * k));
+    float y = uniform01(randomBits(blockIdx.x, 2ull * k + 1));
+    hits += (x * x + y * y &lt; 1.0f);
+}
+</pre>
+<div class="hint">
+<p>The stream number is <code>blockIdx.x</code>, so all 256 threads of a block throw the same points. There are 256 times fewer independent trials and the standard error is 16 times larger. A larger block only makes copies; more blocks would help. Repair: the stream number must be unique in the whole grid, <code>me = blockIdx.x * blockDim.x + threadIdx.x</code>, used as <code>randomBits(me, …)</code>.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Calculation</p>
+<p>Imagine a decimal machine that rounds every sum to three significant digits. Compute <code>500 + 0.4 + 0.4 + 0.4 + 0.4</code> (a) from left to right, (b) adding the small ones first. What is the true result?</p>
+<div class="hint">
+<p>(a) 500 + 0.4 = 500.4 → 500, and 500 again in every step. Result 500. (b) 0.4 + 0.4 = 0.8; 0.8 + 0.8 = 1.6; 500 + 1.6 = 501.6 → 502. The true value is 501.6. Combining the small ones first is what a tree reduction does by itself.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Design</p>
+<p>You simulate 1 million paths with 100 time steps; every step needs one random number, and the numbers were generated beforehand and stored in global memory. (a) At which index should the number of path m, step n stand, and why? (b) How much space and how much reading does this take? (c) What do you gain by generating the numbers inside the kernel?</p>
+<div class="hint">
+<p>(a) <code>z[n·M + m]</code> (M the number of paths). All threads work on the same step together, so neighbouring threads read neighbouring addresses. With <code>z[m·100 + n]</code> the addresses would be 400 bytes apart and seven eighths of every segment would be wasted.</p>
+<p>(b) 10⁸ × 4 bytes = 400 MB of space and 400 MB of reading. (c) With a counter-based generator both drop to zero, in exchange for some tens of integer operations per number. Arithmetic is cheap and memory is expensive, so this is usually a gain.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Explain</p>
+<p>A team compares the sum of the GPU version with the CPU version using <code>==</code>, and the test fails now and then. Can both versions be correct? How would you write the test? How do you tell a real race from this noise?</p>
+<div class="hint">
+<p>Yes: a different order of additions gives different last digits, and since the order of the <code>atomicAdd</code>s changes from run to run it shows up "now and then". Use a relative tolerance that suits the data size (for large n the serial float sum itself is unreliable, so let the CPU reference use double).</p>
+<p>To separate the two, use small whole numbers as input (all exact in float, with a sum below 2²⁴): now every order gives the same result, and any difference is a real bug.</p>
+</div>
+</div>
+
+<h2>Check yourself</h2>
+<div class="quiz" data-answer="2">
+  <p>By which factor must the number of trials grow to make the standard error 5 times smaller?</p>
+  <ol>
+    <li data-why="The error falls with √n, not with n.">5</li>
+    <li data-why="Right: √25 = 5.">25</li>
+    <li data-why="The other way round: the root is on the error, the square on the trials.">√5 ≈ 2.24</li>
+    <li data-why="2⁵ has nothing to do with it.">32</li>
+  </ol>
+</div>
+<div class="quiz" data-answer="3">
+  <p>The GPU sum of the same float array changes in its last digit from run to run. What is the most likely reason?</p>
+  <ol>
+    <li data-why="They follow IEEE 754 and give the same result for the same order.">The adders of the GPU are faulty</li>
+    <li data-why="That would spoil the whole result, not the last digit.">Memory was not initialised</li>
+    <li data-why="Right: float addition is not associative.">The block results are added with <code>atomicAdd</code> in a different order each time</li>
+    <li data-why="Speed has nothing to do with the result.">The kernel runs too fast</li>
+  </ol>
+</div>
+
+</div></main>
+</body>
+</html>

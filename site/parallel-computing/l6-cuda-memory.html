@@ -140,6 +140,37 @@ nvcc x.cu -gencode arch=compute_50,code=sm_50
   <li>Süre ölçerken: (1) GPU önceden başlatılmış olmalı (soğuk çalıştırma olmasın), (2) kod bitmiş olmalı. <strong>Kernel başlatmaları asenkrondur</strong>: kernel'den sonra, süreyi almadan önce <code>cudaDeviceSynchronize()</code>. (Yoksa "mucizevi derecede kısa" süreler ölçersiniz.) Örnek: dersle paylaşılan, texture ile görüntü döndüren <code>texRotate.cu</code> 100 tekrarın her birinde kernel + <code>cudaDeviceSynchronize()</code> süresini ölçüp ortalamasını alır.</li>
 </ul>
 
+<h2 id="practice">Yazarak çözün</h2>
+<div class="problem ask">
+<p class="kind">Yorumlama</p>
+<p>Program şöyle derlenmiş: <code>nvcc x.cu -gencode arch=compute_80,code=sm_80 -gencode arch=compute_90,code=sm_90</code>. Compute capability'si 7.5, 8.0, 8.6, 9.0 ve 10.0 olan GPU'larda ne olur? Tek seçenek ekleyerek en çok hangi eksik giderilir?</p>
+<div class="hint">
+<p>7.5: çalışmaz (geriye uyum yok, PTX de yok). 8.0: sm_80 ikilisi. 8.6: sm_80 ikilisi (aynı major, daha büyük minor). 9.0: sm_90. 10.0: çalışmaz; ikili major'lar arası geçerli değil ve dosyada PTX yok.</p>
+<p><code>-gencode arch=compute_90,code=compute_90</code> eklenirse PTX gömülür; 10.0 ve sonrası JIT ile çalışır. 7.5 için ayrı bir <code>compute_75</code> hedefi gerekir.</p>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Hatayı bulun</p>
+<p>Bir öğrenci kernel'ini üç kez ölçüyor ve 212 ms, 0,02 ms, 0,02 ms buluyor. (a) Birinci ve sonraki ölçümler neden yanlış? (b) Doğru ölçüm düzenini sırasıyla yazın.</p>
+<div class="hint">
+<p>(a) İlki, runtime'ın ve context'in kurulmasını ve olası JIT derlemesini içerir. Sonrakiler yalnız başlatma çağrısını ölçer, çünkü başlatma asenkrondur; kernel hâlâ çalışıyordur.</p>
+<ol>
+<li><code>cudaSetDevice(0)</code> ve bir ısınma çalıştırması.</li>
+<li><code>cudaDeviceSynchronize()</code>, sonra saati başlat.</li>
+<li>Kernel'i k kez başlat (kısa kernel'de k = 100 gibi).</li>
+<li><code>cudaDeviceSynchronize()</code>, sonra saati durdur; k'ye böl. Birkaç kez yineleyip en küçüğü veya ortancayı verin.</li>
+</ol>
+</div>
+</div>
+<div class="problem ask">
+<p class="kind">Açıklama</p>
+<p>PTX neden var? nvcc her kernel'i doğrudan makine koduna çevirse ne kaybederdik? PTX'in bedeli nedir?</p>
+<div class="hint">
+<p>GPU'ların makine kodu her kuşakta değişir; CPU'daki x86 gibi onlarca yıl sabit kalan bir dil yoktur. Yalnız SASS taşıyan bir program, sonraki kuşakta açılmazdı. PTX sabit bir ara dildir; sürücü onu o GPU için derler, hatta yeni sürücü daha iyi kod üretebilir.</p>
+<p>Bedeli: ilk açılışta JIT süresi (sonra cache'lenir), daha büyük dosya ve yeni donanım komutlarının kullanılamaması: eski PTX onları bilmez.</p>
+</div>
+</div>
+
 <h2>Kendini sına</h2>
 <div class="quiz" data-answer="3">
   <p>Uygulama derlendiğinde henüz var olmayan yeni bir GPU'da kodun çalışabilmesini ne sağlar?</p>

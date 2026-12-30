@@ -59,6 +59,27 @@
 <div class="explain">\(c_t = c_{t-1}\) and \(h_t = 0\). The network holds the information for later use.</div>
 </div>
 <div data-widget="drill" data-topic="lstm"></div>
+<h2 id="python">In Python</h2>
+<div data-widget="python" data-title="One step of an LSTM cell"><pre>import numpy as np
+
+sigmoid = lambda z: 1 / (1 + np.exp(-z))
+def step(x, h, c, w):                                 # w: the weights (x, h, bias) of each gate
+    gate = {k: a * x + b * h + d for k, (a, b, d) in w.items()}
+    forget, enter, out = sigmoid(gate["f"]), sigmoid(gate["i"]), sigmoid(gate["o"])
+    c = forget * c + enter * np.tanh(gate["c"])
+    return out * np.tanh(c), c, (forget, enter, out)
+
+w = {"f": (0, 0, 5), "i": (6, 0, -3), "o": (0, 0, 4), "c": (2, 0, 0)}
+h = c = 0.0
+for t, x in enumerate([1, 0, 0, 0, 0]):
+    h, c, gates = step(x, h, c, w)
+    print(f"t = {t}  x = {x}  f, i, o = {np.round(gates, 3)}  c = {c:.3f}  h = {h:.3f}")</pre><pre class="out">t = 0  x = 1  f, i, o = [0.993 0.953 0.982]  c = 0.918  h = 0.712
+t = 1  x = 0  f, i, o = [0.993 0.047 0.982]  c = 0.912  h = 0.709
+t = 2  x = 0  f, i, o = [0.993 0.047 0.982]  c = 0.906  h = 0.706
+t = 3  x = 0  f, i, o = [0.993 0.047 0.982]  c = 0.900  h = 0.703
+t = 4  x = 0  f, i, o = [0.993 0.047 0.982]  c = 0.894  h = 0.701
+</pre></div>
+<p><strong>Try:</strong> Lower the bias of the forget gate from 5 to 0. For how many steps does the cell remember the first input?</p>
 <h2 id="practice">Work these out</h2>
 <div class="problem ask">
 <p class="kind">Calculation</p>

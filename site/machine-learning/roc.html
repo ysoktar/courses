@@ -48,6 +48,35 @@
 <div class="explain">Eşik düşünce eski pozitif tahminlerin hepsi pozitif kalır, bazıları eklenir. TP azalamaz, paydadaki TP + FN ise sabittir.</div>
 </div>
 <div data-widget="drill" data-topic="roc"></div>
+<h2 id="python">Python ile</h2>
+<div data-widget="python" data-title="AUC&#x27;yi iki yoldan bulun"><pre>import numpy as np
+from sklearn.metrics import roc_auc_score, roc_curve
+
+y     = np.array([1, 1, 0, 1, 1, 0, 0, 1, 0, 0])
+score = np.array([.95, .9, .8, .7, .65, .6, .4, .35, .3, .1])
+
+# AUC: rastgele bir artı, rastgele bir eksiden yüksek puan alır mı?
+pairs = [(p &gt; n) + 0.5 * (p == n) for p in score[y == 1] for n in score[y == 0]]
+print("pairs won:", sum(pairs), "of", len(pairs), "-&gt;", np.mean(pairs))
+print("sklearn  :", roc_auc_score(y, score))
+
+fpr, tpr, cut = roc_curve(y, score, drop_intermediate=False)
+for a, b, c in zip(fpr, tpr, cut):
+    print(f"threshold {c:4.2f}  FPR {a:.1f}  TPR {b:.1f}")</pre><pre class="out">pairs won: 20.0 of 25 -&gt; 0.8
+sklearn  : 0.8
+threshold  inf  FPR 0.0  TPR 0.0
+threshold 0.95  FPR 0.0  TPR 0.2
+threshold 0.90  FPR 0.0  TPR 0.4
+threshold 0.80  FPR 0.2  TPR 0.4
+threshold 0.70  FPR 0.2  TPR 0.6
+threshold 0.65  FPR 0.2  TPR 0.8
+threshold 0.60  FPR 0.4  TPR 0.8
+threshold 0.40  FPR 0.6  TPR 0.8
+threshold 0.35  FPR 0.6  TPR 1.0
+threshold 0.30  FPR 0.8  TPR 1.0
+threshold 0.10  FPR 1.0  TPR 1.0
+</pre></div>
+<p><strong>Deneyin:</strong> <code>score ** 3</code> ile yeniden hesaplayın. AUC neden değişmez?</p>
 <h2 id="practice">Yazarak çözün</h2>
 <div class="problem ask">
 <p class="kind">Çizim</p>

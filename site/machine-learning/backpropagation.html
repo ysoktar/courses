@@ -52,6 +52,37 @@
 <div class="explain">\(\delta\) formülündeki \(h(1-h) = 0,001\) çarpanı gradyanı bin kat küçültür. Nöron “doymuştur”; bu durum derin ağlarda <a href="training.html#vanishing">kaybolan gradyana</a> yol açar.</div>
 </div>
 <div data-widget="drill" data-topic="backpropagation"></div>
+<h2 id="python">Python ile</h2>
+<div data-widget="python" data-title="Türevi sayısal olarak denetleyin"><pre>import numpy as np
+
+rng = np.random.default_rng(0)
+x, t = np.array([0.5, -1.0, 2.0]), 1.0
+W, v = rng.normal(size=(2, 3)), rng.normal(size=2)
+sigmoid = lambda z: 1 / (1 + np.exp(-z))
+loss = lambda W, v: 0.5 * (sigmoid(v @ sigmoid(W @ x)) - t) ** 2
+
+h = sigmoid(W @ x)                               # geri yayılım
+y = sigmoid(v @ h)
+delta = (y - t) * y * (1 - y)
+grad_W = np.outer(delta * v * h * (1 - h), x)
+
+eps, num = 1e-5, np.zeros_like(W)                # her ağırlığı biraz oynat
+for i in np.ndindex(W.shape):
+    up, down = W.copy(), W.copy()
+    up[i] += eps; down[i] -= eps
+    num[i] = (loss(up, v) - loss(down, v)) / (2 * eps)
+
+print("backprop\n", grad_W.round(6))
+print("numeric\n", num.round(6))
+print("agree:", np.allclose(grad_W, num, atol=1e-8))</pre><pre class="out">backprop
+ [[-0.001685  0.00337  -0.006741]
+ [-0.001351  0.002703 -0.005405]]
+numeric
+ [[-0.001685  0.00337  -0.006741]
+ [-0.001351  0.002703 -0.005405]]
+agree: True
+</pre></div>
+<p><strong>Deneyin:</strong> <code>delta</code>'dan <code>y * (1 - y)</code>'yi silin. Denetim hatayı yakalıyor mu?</p>
 <h2 id="practice">Yazarak çözün</h2>
 <div class="problem ask">
 <p class="kind">Hesap</p>

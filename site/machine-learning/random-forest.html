@@ -46,6 +46,29 @@
 </ol>
 <div class="explain">Ortalamanın varyansında ağaç sayısına bağlı terim artık çok küçük. Hatayı düşürmek için p, derinlik ya da öznitelikler değiştirilmelidir.</div>
 </div>
+<h2 id="python">Python ile</h2>
+<div data-widget="python" data-title="Ormanın ağaçları birbirinden ne kadar farklı?"><pre>import numpy as np
+from sklearn.datasets import load_breast_cancer
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+
+data = load_breast_cancer()
+X, X_test, y, y_test = train_test_split(data.data, data.target, test_size=0.4, random_state=0)
+print("features per split   one tree   forest   correlation of the trees")
+for m in (1, 5, 30):
+    forest = RandomForestClassifier(100, max_features=m, random_state=0).fit(X, y)
+    votes = np.array([t.predict(X_test) for t in forest.estimators_])
+    alone = np.mean(votes == y_test)
+    between = np.corrcoef(votes == y_test)[np.triu_indices(100, 1)].mean()
+    print(f"{m:18} {alone:10.3f} {forest.score(X_test, y_test):8.3f} {between:10.2f}")
+best = np.argsort(forest.feature_importances_)[::-1][:3]
+print("most important:", ", ".join(data.feature_names[best]))</pre><pre class="out">features per split   one tree   forest   correlation of the trees
+                 1      0.896    0.943       0.27
+                 5      0.918    0.934       0.35
+                30      0.915    0.930       0.42
+most important: mean concave points, worst concave points, worst perimeter
+</pre></div>
+<p><strong>Deneyin:</strong> m = 30 bütün özniteliklerdir, yani torbalama. m küçülünce tek ağaç kötüleşirken orman neden kötüleşmez?</p>
 <h2 id="practice">Yazarak çözün</h2>
 <div class="problem ask">
 <p class="kind">Tasarım</p>

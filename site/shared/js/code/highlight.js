@@ -1,4 +1,4 @@
-// C and C++ as coloured pieces: [[class, text], …] per line.
+// C, C++ and Python as coloured pieces: [[class, text], …] per line.
 // Classes: k keyword, t type, s text, n number, c comment, a preprocessor, m function.
 const split = (pieces) => { const lines = [[]]; for (const [c, s] of pieces) s.split("\n").forEach((part, i) => { if (i) lines.push([]); if (part) lines.at(-1).push([c, part]); }); return lines; };
 const set = (s) => new Set(s.split(" "));
@@ -9,3 +9,9 @@ export function cpp(src) {
   return split([...src.matchAll(CPP)].map((m) => { const [all, com, pre, str, , num, id] = m; return [com ? "c" : pre ? "a" : str ? "s" : num ? "n" : id ? (KEY.has(id) ? "k" : TYPE.has(id) ? "t" : /^\s*\(/.test(src.slice(m.index + all.length, m.index + all.length + 6)) ? "m" : "") : "", all]; }));
 }
 export const plain = (src) => src.split("\n").map((l) => (l ? [["", l]] : []));
+const PYKEY = set("False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield");
+const PYTYPE = set("abs all any bool dict enumerate filter float int isinstance len list map max min np open print range reversed round set sorted str sum tuple type zip");
+const PY = /(#[^\n]*)|([rbfRBF]{0,2}(?:"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?))|(\b(?:\d|\.\d)[\w.]*(?:(?<=[eE])[+-]\d+)?)|([\p{L}_][\p{L}\p{N}_]*)|([^\p{L}\d"'_#]+|.)/gmu;
+export function python(src) {
+  return split([...src.matchAll(PY)].map((m) => { const [all, com, str, num, id] = m; return [com ? "c" : str ? "s" : num ? "n" : id ? (PYKEY.has(id) ? "k" : PYTYPE.has(id) ? "t" : /^\(/.test(src.slice(m.index + all.length, m.index + all.length + 1)) ? "m" : "") : "", all]; }));
+}

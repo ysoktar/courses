@@ -52,6 +52,37 @@
 <div class="explain">The factor \(h(1-h) = 0.001\) in \(\delta\) makes the gradient a thousand times smaller. The neuron is “saturated”; in deep networks this leads to <a href="training.en.html#vanishing">vanishing gradients</a>.</div>
 </div>
 <div data-widget="drill" data-topic="backpropagation"></div>
+<h2 id="python">In Python</h2>
+<div data-widget="python" data-title="Check the derivative numerically"><pre>import numpy as np
+
+rng = np.random.default_rng(0)
+x, t = np.array([0.5, -1.0, 2.0]), 1.0
+W, v = rng.normal(size=(2, 3)), rng.normal(size=2)
+sigmoid = lambda z: 1 / (1 + np.exp(-z))
+loss = lambda W, v: 0.5 * (sigmoid(v @ sigmoid(W @ x)) - t) ** 2
+
+h = sigmoid(W @ x)                               # backpropagation
+y = sigmoid(v @ h)
+delta = (y - t) * y * (1 - y)
+grad_W = np.outer(delta * v * h * (1 - h), x)
+
+eps, num = 1e-5, np.zeros_like(W)                # nudge every weight a little
+for i in np.ndindex(W.shape):
+    up, down = W.copy(), W.copy()
+    up[i] += eps; down[i] -= eps
+    num[i] = (loss(up, v) - loss(down, v)) / (2 * eps)
+
+print("backprop\n", grad_W.round(6))
+print("numeric\n", num.round(6))
+print("agree:", np.allclose(grad_W, num, atol=1e-8))</pre><pre class="out">backprop
+ [[-0.001685  0.00337  -0.006741]
+ [-0.001351  0.002703 -0.005405]]
+numeric
+ [[-0.001685  0.00337  -0.006741]
+ [-0.001351  0.002703 -0.005405]]
+agree: True
+</pre></div>
+<p><strong>Try:</strong> Delete <code>y * (1 - y)</code> from <code>delta</code>. Does the check catch the mistake?</p>
 <h2 id="practice">Work these out</h2>
 <div class="problem ask">
 <p class="kind">Calculation</p>

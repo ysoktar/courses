@@ -44,4 +44,15 @@ export default {
     await page.goto(new URL("../index.html", page.url()).href);
     await page.getByText("1 sayfa bitti").waitFor();
   },
+  async "a Python program shows its recorded output; without a connection the page says how to run it elsewhere"(open) {
+    const page = await open("entropy.en.html"), asked = [], box = page.locator("section.fig", { has: page.getByLabel("Python code") }).first();
+    await page.context().route("https://cdn.jsdelivr.net/**", (route) => { asked.push(route.request().url()); return route.abort(); });
+    await box.scrollIntoViewIfNeeded();
+    await box.locator(".jout", { hasText: "0.459" }).waitFor(); assert.equal(asked.length, 0);
+    await box.getByLabel("Python code").fill("print(1)");
+    await box.getByRole("button", { name: /Run/ }).click();
+    await box.getByText("Python could not be loaded").waitFor(); await box.getByText("python main.py").waitFor();
+    await box.getByRole("button", { name: "Reset" }).click();
+    await box.locator(".jout", { hasText: "0.459" }).waitFor();
+  },
 };

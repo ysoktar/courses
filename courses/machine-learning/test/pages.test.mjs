@@ -15,6 +15,15 @@ test("every topic ends with at least two questions to answer in writing, each wi
 test("both languages have the same headings, tools, questions and formulas", () => {
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".en.html"))) { const en = read(f), tr = read(f.replace(".en", "")); for (const re of [/<h[23]/g, /data-widget=/g, /class="problem/g, /<details/g, /class="quiz/g, /<svg/g]) assert.equal(count(en, re), count(tr, re), `${f} ${re}`); }
 });
+test("every Python program has a title and its recorded output, and is the same program in both languages", () => {
+  const blocks = (f) => [...read(f).matchAll(/<div data-widget="python"([^>]*)><pre>([\s\S]*?)<\/pre><pre class="out">([\s\S]*?)<\/pre>/g)], bare = (s) => s.replace(/ *#.*/g, "").replace(/\n+/g, "\n").trim();
+  let n = 0;
+  for (const f of readdirSync(dir).filter((x) => x.endsWith(".en.html"))) {
+    const en = blocks(f), tr = blocks(f.replace(".en", "")); assert.equal(en.length, count(read(f), /data-widget="python"/g), f);
+    en.forEach((b, i) => { n++; assert.match(b[1], /data-title="[^"]+"/, f); assert.ok(b[3].trim() && !/Traceback/.test(b[3]), f); assert.equal(bare(b[2]), bare(tr[i][2]), f); assert.equal(b[3], tr[i][3], f); });
+  }
+  assert.ok(n >= 34, String(n));
+});
 test("no unprocessed marks are left on a page", () => { for (const f of readdirSync(dir).filter((x) => x.endsWith(".html"))) assert.doesNotMatch(read(f), /\{\{|\[\[[^\]]*\|/, f); });
 /** The values must stand in the text of the page, with the decimal mark of the language. */
 const printed = (page, ...values) => { for (const f of [`${page}.html`, `${page}.en.html`]) { const text = read(f).replace(/<[^>]*>/g, " "); for (const v of values) assert.ok(text.includes(String(v)) || text.includes(String(v).replace(".", ",")) || text.includes(String(v).replace(".", "{,}")), `${f}: ${v}`); } };

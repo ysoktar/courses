@@ -54,6 +54,32 @@
 <div class="explain">The total is 10. The first two components carry \(6 + 3 = 9\), exactly 90%.</div>
 </div>
 <div data-widget="drill" data-topic="pca"></div>
+<h2 id="python">In Python</h2>
+<div data-widget="python" data-title="PCA by eigenvalues and by SVD"><pre>import numpy as np
+from sklearn.datasets import load_iris
+from sklearn.decomposition import PCA
+
+X = load_iris().data
+Z = X - X.mean(axis=0)                           # first take away the mean
+values, vectors = np.linalg.eigh(Z.T @ Z / (len(Z) - 1))
+order = values.argsort()[::-1]
+print("eigenvalues ", values[order].round(4))
+print("share       ", (values[order] / values.sum()).round(4))
+s = np.linalg.svd(Z, compute_uv=False)
+print("from the SVD", (s ** 2 / (len(Z) - 1)).round(4))
+print("sklearn     ", PCA().fit(X).explained_variance_.round(4))
+
+for k in (1, 2, 3):                              # rebuilding from k components
+    P = vectors[:, order[:k]]
+    print(k, "components, mean squared error", round(np.mean((Z - Z @ P @ P.T) ** 2), 4))</pre><pre class="out">eigenvalues  [4.2282 0.2427 0.0782 0.0238]
+share        [0.9246 0.0531 0.0171 0.0052]
+from the SVD [4.2282 0.2427 0.0782 0.0238]
+sklearn      [4.2282 0.2427 0.0782 0.0238]
+1 components, mean squared error 0.0856
+2 components, mean squared error 0.0253
+3 components, mean squared error 0.0059
+</pre></div>
+<p><strong>Try:</strong> Multiply the first column by 100. What does the first component show now, and why is scaling needed first?</p>
 <h2 id="practice">Work these out</h2>
 <div class="problem ask">
 <p class="kind">Calculation</p>

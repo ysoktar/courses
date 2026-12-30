@@ -53,6 +53,26 @@
 </ol>
 <div class="explain">Her K değeri için 10 kat, yani 10 ayrı eğitim gerekir: 6 · 10 = 60.</div>
 </div>
+<h2 id="python">Python ile</h2>
+<div data-widget="python" data-title="Bir tek bölme ne kadar şans işidir?"><pre>import numpy as np
+from sklearn.datasets import load_wine
+from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
+from sklearn.tree import DecisionTreeClassifier
+
+X, y = load_wine(return_X_y=True)
+model = DecisionTreeClassifier(random_state=0)
+
+one = []
+for seed in range(30):                     # aynı model, 30 ayrı hold-out
+    a, b, c, d = train_test_split(X, y, test_size=0.2, random_state=seed)
+    one.append(model.fit(a, c).score(b, d))
+print(f"hold-out  min {min(one):.3f}  max {max(one):.3f}  std {np.std(one):.3f}")
+
+ten = [cross_val_score(model, X, y, cv=StratifiedKFold(10, shuffle=True, random_state=s)).mean() for s in range(10)]
+print(f"10-fold   min {min(ten):.3f}  max {max(ten):.3f}  std {np.std(ten):.3f}")</pre><pre class="out">hold-out  min 0.806  max 0.972  std 0.046
+10-fold   min 0.866  max 0.921  std 0.015
+</pre></div>
+<p><strong>Deneyin:</strong> <code>test_size</code>'ı 0.05 yapın. Hold-out sonuçlarının yayılımı neden büyür?</p>
 <h2 id="practice">Yazarak çözün</h2>
 <div class="problem ask">
 <p class="kind">Hesap</p>

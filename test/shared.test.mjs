@@ -1,6 +1,7 @@
 // The shared core: heading ids, search, page paths and the HTML reader of the build.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { python } from "../site/shared/js/code/highlight.js";
 import { slug, uniqueId } from "../site/shared/js/headings.js";
 import { COURSES, courseOf, languagesOf, pagePath } from "../site/shared/js/courses.js";
 import { entriesOf, find, fold } from "../site/shared/js/search.js";
@@ -77,4 +78,11 @@ test("a program goes to the real compiler with its files and flags, and its answ
   assert.deepEqual([cu.ok, cu.text, cu.devices], [true, "k.cu(3): warning #177-D: unused", { PTX: ".visible .entry k()\n{\n}" }]);
   assert.ok(sent.every((x) => x.allowStoreCodeDebug === false));
   assert.equal(sent[1].options.userArguments, "-Wall b.c"); assert.equal(sent[1].source, "int main");
+});
+
+test("Python in colours: every character stays, comments and texts are found", () => {
+  const src = "import numpy as np  # say\ndef f(x):\n    return f\"{x:.2f}\" + '#no' + str(1e-3)", l = python(src);
+  assert.equal(l.map((x) => x.map(([, s]) => s).join("")).join("\n"), src);
+  const of = (c) => l.flat().filter(([k]) => k === c).map(([, s]) => s);
+  assert.deepEqual([of("c"), of("s"), of("n"), of("k"), of("m")], [["# say"], ["f\"{x:.2f}\"", "'#no'"], ["1e-3"], ["import", "as", "def", "return"], ["f"]]);
 });
